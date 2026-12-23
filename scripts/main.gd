@@ -33,6 +33,7 @@ var shop: ShopSim
 var bounty: Bounty
 var pause: PauseMenu
 var goals: Goals
+var home_lamps: Array[PointLight2D] = []   # 내 거점의 등불 (가까운 시설 몇 개만)
 var fire_lamp: PointLight2D       # 야영지 모닥불 빛
 var customers: Node
 var shop_open := false
@@ -184,7 +185,7 @@ func _ready() -> void:
 	# 카메라가 지도 밖을 너무 많이 비추지 않게 막아요.
 	cam.limit_left = int(-world.height * WorldMap.ISO_W * 0.5) - 80
 	cam.limit_right = int(world.width * WorldMap.ISO_W * 0.5) + 80
-	cam.limit_top = -int(WorldMap.HIGH_H) - 80
+	cam.limit_top = -int(WorldMap.height_of(12)) - 80
 	cam.limit_bottom = int((world.width + world.height) * WorldMap.ISO_H * 0.5) + 80
 	add_child(cam)
 	_follow()
@@ -203,6 +204,7 @@ func _ready() -> void:
 	add_child(pause)
 	player.message.connect(hud.show_message)
 	player.died.connect(_on_player_died)
+	player.floor_changed.connect(_on_floor_changed)
 	shop.notice.connect(func(text: String) -> void: hud.show_message(text, 3.0))
 	goals.notice.connect(func() -> void: Sfx.play("ui"))
 	bounty.notice.connect(func(text: String) -> void:
@@ -257,6 +259,7 @@ func _process(delta: float) -> void:
 			for n: Node2D in group.get_children():
 				if world.tile_at(world.cell_of(n.position)) == " ":
 					n.queue_free()
+	world.floors.tick(delta, player)
 	_follow()
 	_update_fx(delta)
 	# 안전 구역에 들어설 때마다 자동 저장해요 (1분에 한 번까지).
@@ -294,7 +297,7 @@ func _process(delta: float) -> void:
 		body_open = false
 		build_open = false
 		note_open = false
-	if build_open and (player.vehicle != null or player.level > 0):
+	if build_open and player.vehicle != null:
 		build_open = false
 	hud.bag.visible = bag_open
 	hud.body.visible = body_open
@@ -354,6 +357,37 @@ func _process(delta: float) -> void:
 	if beam != Vector2.ZERO:
 		torch.rotation = lerp_angle(torch.rotation, beam.angle(), minf(1.0, delta * 14.0))
 	mood.refresh(cam, world.fog, cycle.darkness)
+	_update_home_lamps()
+
+
+const HOME_LAMPS := 5
+
+## 밤이면 내 거점의 작업대, 침대, 가판대 옆에 따뜻한 불이 켜져요. 전기가 없으면 촛불이라 작고 흔들려요.
+func _update_home_lamps() -> void:
+	var near: Array[Array] = []
+	if cycle.darkness > 0.05 and world.floors.now == 0:
+		for cell: Vector2i in world.facilities:
+			if not world.facilities[cell]["type"] in ["W", "D", "S"]:
+				continue
+			# 지붕에 덮여 안 보이는 방의 불빛은 새어 나오지 않아요.
+			if world.is_indoor(cell) and world.building_at(cell) != world.building_at(world.cell_of(player.position)):
+				continue
+			near.append([world.center_of(cell).distance_squared_to(player.position), cell])
+		near.sort()
+	for i in HOME_LAMPS:
+		var l := home_lamps[i]
+		l.enabled = i < near.size() and near[i][0] < 1400.0 * 1400.0
+		if not l.enabled:
+			continue
+		var cell: Vector2i = near[i][1]
+		var power := false
+		for g: Vector2i in world.facilities:
+			if world.facilities[g]["type"] == "G" and world.facilities[g]["on"] and (g - cell).length() <= BaseSim.POWER_RANGE:
+				power = true
+		l.position = world.iso(world.center_of(cell)) - Vector2(0, 18)
+		l.texture_scale = 2.4 if power else 1.5
+		var t := Time.get_ticks_msec() / 1000.0 + i * 7.0
+		l.energy = cycle.darkness * (1.0 if power else 0.8 + 0.07 * sin(t * 7.0) + 0.05 * sin(t * 17.0))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -377,7 +411,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if key in [KEY_I, KEY_H, KEY_B, KEY_J] and not player.dead and not trade_open:
 		var was: bool = {KEY_I: bag_open, KEY_H: body_open, KEY_B: build_open, KEY_J: note_open}[key]
-		if key == KEY_B and (player.vehicle != null or player.level > 0):
+		if key == KEY_B and player.vehicle != null:
 			return
 		close_menus()
 		Sfx.play("ui")
@@ -430,7 +464,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			# 옆에 있는 것에 따라 R이 하는 일이 달라요.
 			match player.near_kind if player.vehicle == null else "":
 				"":
-					if not player.use_vehicle():
+					if not player.use_vehicle() and not player.use_stairs():
 						player.use_door()
 				"T":
 					trade_open = true
@@ -522,7 +556,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var n := key - KEY_0
 	if build_open:
-		if n >= 0 and n <= 9 and (n + 9) % 10 < Player.BUILDABLES.size():
+		if n >= 0 and n <= 9 and (n + 9) % 10 < player.build_list().size():
 			Sfx.play("ui")
 			player.pick_build((n + 9) % 10)
 			build_open = false
@@ -1015,6 +1049,13 @@ func _setup_night_look() -> void:
 	fire_lamp.color = Color(1.0, 0.6, 0.3)
 	fire_lamp.enabled = false
 	add_child(fire_lamp)
+	for i in HOME_LAMPS:
+		var l := PointLight2D.new()
+		l.texture = tex
+		l.color = Color(1.0, 0.7, 0.38)
+		l.enabled = false
+		home_lamps.append(l)
+		add_child(l)
 	torch = PointLight2D.new()
 	torch.texture = Mood.cone_texture()
 	torch.color = Color(1.0, 0.95, 0.82)
@@ -1203,6 +1244,30 @@ func _apply_difficulty() -> void:
 		_rebalance(true)
 	for z: Zombie in zombies.get_children():
 		z.runs = randf() * 100.0 < Difficulty.runner_pct
+
+
+## 처음 올라온 층에는 거기 있던 좀비들이 있어요. 계단 바로 옆은 비워 둬요.
+func _on_floor_changed() -> void:
+	_follow()
+	cam.reset_smoothing()
+	var fl := world.floors
+	var id := Vector3i(fl.rect.position.x, fl.rect.position.y, fl.now)
+	if fl.now == 0 or fl.fresh.has(id):
+		return
+	fl.fresh[id] = true
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var want := fl.rect.get_area() / 95.0 * world.plan.density_at(world.sector_key(fl.rect.position)) * Difficulty.zombie_count / 200.0 if world.plan != null else 0.0
+	var n := floori(want) + (1 if rng.randf() < want - floorf(want) else 0)
+	for i in 60:
+		if n <= 0:
+			break
+		var c := fl.rect.position + Vector2i(rng.randi_range(1, fl.rect.size.x - 2), rng.randi_range(1, fl.rect.size.y - 2))
+		if world.tile_at(c) != "f" or Vector2(c - world.cell_of(player.position)).length() < 4.0:
+			continue
+		var z := _make_zombie(c, _day_kind(rng, c))
+		z.floor_at = fl.now
+		n -= 1
 
 
 func _make_zombie(cell: Vector2i, kind: String = "walker") -> Zombie:

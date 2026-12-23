@@ -63,6 +63,8 @@ void fragment() {
 		COLOR = dark > 0.3 ? vec4(vec3(dark), 15.0 / 16.0) : vec4(0.0);
 	} else {
 		vec3 p = ro + rd * t; vec3 q = into(p, who); int m = int(c2[who].y);
+		bool coat = m == 6 || m == 9;      // 게임에서 색을 곱하는 곳 (6 칠한 쇠, 9 천)
+		if (m == 9) m = 3;
 		vec2 e = vec2(0.003, -0.003);
 		vec3 n = normalize(e.xyy * mapd(p + e.xyy) + e.yyx * mapd(p + e.yyx) + e.yxy * mapd(p + e.yxy) + e.xxx * mapd(p + e.xxx));
 		vec3 col = c3[who].rgb; float sd = float(who) * 3.7; float shine = 0.0;
@@ -93,6 +95,6 @@ void fragment() {
 		vec3 lit = vec3(1.18, 1.12, 1.0) * max(dot(n, L), 0.0) * sh + vec3(0.38, 0.41, 0.47) * ao * (0.7 + 0.3 * n.z);
 		float spec = pow(max(dot(n, normalize(L - rd)), 0.0), 40.0) * shine * sh;
 		col = m == 7 ? col : col * lit + spec * 0.45;
-		COLOR = vec4(clamp(col, 0.0, 1.0), float((m == 6 ? 6 : 1) + 1) / 16.0);
+		COLOR = vec4(clamp(col, 0.0, 1.0), float((coat && m != 2 ? 6 : 1) + 1) / 16.0);
 	}
 }

@@ -11,12 +11,13 @@ const OPEN := ".,:"          # 지붕 없는 맨땅: 포장길, 풀밭, 모래
 const ROAD := 3              # 구역 변을 따라 난 도로의 폭
 const ALLEY := 2             # 구획 사이 길의 폭
 
-## 구역 종류별 건물 구성. yard = 울타리 마당, park = 공원, empty = 빈터, high = 높은 건물 비율
+## 구역 종류별 건물 구성. yard = 울타리 마당, park = 공원, empty = 빈터
+## high = 유난히 높은 건물 비율, tall = 그 층수 [최소, 최대], whole = 구획을 쪼개지 않고 통째로 지어요
 const DISTRICTS := {
-	Region.RES: {"yard": 0.16, "park": 0.08, "empty": 0.05, "high": 0.02, "types": ["house", "house", "house", "house", "shop"]},
-	Region.COM: {"yard": 0.05, "park": 0.05, "empty": 0.04, "high": 0.14, "types": ["shop", "shop", "shop", "shop", "office", "office", "house", "garage", "pcbang", "karaoke", "bar"]},
-	Region.DOWN: {"yard": 0.0, "park": 0.06, "empty": 0.02, "high": 0.55, "types": ["office", "office", "office", "shop"]},
-	Region.IND: {"yard": 0.2, "park": 0.0, "empty": 0.1, "high": 0.05, "types": ["warehouse", "warehouse", "warehouse", "warehouse", "office", "garage"]},
+	Region.RES: {"yard": 0.04, "park": 0.08, "empty": 0.04, "high": 0.0, "tall": [2, 3], "types": ["house", "house", "house", "house", "shop"]},
+	Region.COM: {"yard": 0.03, "park": 0.05, "empty": 0.04, "high": 0.12, "tall": [4, 7], "types": ["shop", "shop", "shop", "shop", "office", "office", "apt_brick", "garage", "pcbang", "karaoke", "bar"]},
+	Region.DOWN: {"yard": 0.0, "park": 0.06, "empty": 0.02, "high": 0.6, "tall": [6, 12], "types": ["office", "office", "office", "shop", "apt_cement"]},
+	Region.IND: {"yard": 0.16, "park": 0.0, "empty": 0.1, "high": 0.0, "tall": [2, 3], "types": ["warehouse", "warehouse", "warehouse", "warehouse", "office", "garage"]},
 }
 
 var key := Vector2i.ZERO
@@ -27,7 +28,7 @@ var h := S
 var kind := 0
 var tier := 0.0
 var tiles := PackedStringArray()
-var roof := PackedByteArray()     # 칸마다 지붕 높이: 0 = 없음, 1 = 낮은 건물, 2 = 높은 건물
+var roof := PackedByteArray()     # 칸마다 그 자리 건물의 층수. 0 = 건물 없음
 var bid := PackedInt32Array()     # 칸마다 (이 구역 안에서의) 건물 번호 + 1
 var paving := PackedByteArray()   # 1 = 건물 옆 인도 (그리기용)
 var buildings: Array[Dictionary] = []
@@ -44,6 +45,7 @@ var built := false                # 건물이나 울타리가 있는지 (없으�
 var zoned := false                # 아래 두 가지를 미리 찾아 뒀는지
 var shut: Array[Dictionary] = []  # 이 구역 안에서 완전히 닫힌 작은 땅들 = 안전 구역 {"cells", "walls", "trader", "mine"}
 var loose: Array[Vector2i] = []   # 이웃 구역과 이어진 작은 땅들의 칸 하나씩 (이웃까지 봐야 닫혔는지 알 수 있어요)
+var upper := {}                   # 올라가 본 위층들. Vector2i(건물 번호, 층) → 그 층의 칸과 물건 (floors.gd)
 var extra := {}                   # 기억해 둔 구역을 되살릴 때만: 시설, 덫, 바리케이드 같은 것들
 
 
@@ -89,8 +91,9 @@ func fill_rect(r: Rect2i, t: String) -> void:
 
 
 ## 건물 한 채를 등록하고, 그 자리에 지붕 높이와 건물 번호를 적어요.
-func add_building(r: Rect2i, type: String, p_roof: int) -> int:
-	buildings.append({"x": r.position.x, "y": r.position.y, "w": r.size.x, "h": r.size.y, "type": type, "roof": p_roof})
+## st = 안에 계단이 있는지
+func add_building(r: Rect2i, type: String, p_roof: int, st: bool = false) -> int:
+	buildings.append({"x": r.position.x, "y": r.position.y, "w": r.size.x, "h": r.size.y, "type": type, "roof": p_roof, "st": st})
 	_stamp(buildings.size() - 1)
 	return buildings.size() - 1
 
@@ -110,7 +113,7 @@ func stamp_solid() -> void:
 		if tiles[i] == "#":
 			roof[i] = 1
 		elif tiles[i] == "H":
-			roof[i] = 2
+			roof[i] = 3
 
 
 ## 안전 구역을 미리 찾아 둬요. world.gd의 _flood_zone과 같은 규칙이고, 다른 스레드에서 돌아서 화면이 안 끊겨요.
@@ -333,7 +336,7 @@ func _roadside(rng: RandomNumberGenerator, flags: int) -> void:
 	fill_rect(lot, ".")
 	built = true
 	var types: Array[String] = ["house", "house", "shop", "warehouse"]
-	Buildings.build(self, rng, r, types[rng.randi_range(0, types.size() - 1)], 1)
+	Buildings.build(self, rng, r, types[rng.randi_range(0, types.size() - 1)], 0)
 
 
 func _town(rng: RandomNumberGenerator) -> void:
@@ -365,7 +368,9 @@ func _town(rng: RandomNumberGenerator) -> void:
 		elif special and i == (1 if kind == Region.START else 0):
 			_make_settlement(blocks[i])
 		elif i == main_block:
-			Buildings.build(self, rng, blocks[i], Places.LIST[place]["type"], 1)
+			Buildings.build(self, rng, blocks[i], Places.LIST[place]["type"], 0)
+		elif (special or kind == Region.RES) and not Places.DISTRICTS.has(place):
+			_home_lot(rng, blocks[i], d)
 		else:
 			_fill_block(rng, blocks[i], d)
 
@@ -406,11 +411,45 @@ func _fill_block(rng: RandomNumberGenerator, b: Rect2i, d: Dictionary) -> void:
 			_add_vehicle(rng, "helicopter", b.get_center(), rng.randf() * TAU, 0.15)
 		elif rng.randf() < 0.5:
 			fill_rect(b, ",")   # 풀이 자란 빈터
+	elif kind == Region.IND and mini(b.size.x, b.size.y) >= 9 and rng.randf() < 0.3:
+		# 공장 한 채와 굴뚝
+		Buildings.build(self, rng, b.grow_side(SIDE_RIGHT, -3), "factory", 0)
+		fill_rect(Rect2i(b.end.x - 2, b.position.y + rng.randi_range(1, b.size.y - 4), 2, 2), "H")
+	elif d.get("whole", false):
+		_raise(rng, b, d)
 	else:
 		_split(rng, b, 0, d)
 
 
-## 구획을 골목(1~2칸)으로 쪼개서 건물 여러 채로 만들어요. 좁은 골목은 지붕 사이를 뛰어넘는 길이 돼요.
+## 단독 주택 한 채: 잔디밭 가운데에 집, 옆으로 차 대는 길, 뒷마당 울타리와 나무
+func _home_lot(rng: RandomNumberGenerator, b: Rect2i, d: Dictionary) -> void:
+	if mini(b.size.x, b.size.y) < 9 or rng.randf() < 0.16:
+		_fill_block(rng, b, d)
+		return
+	fill_rect(b, ",")
+	var fenced := rng.randf() < 0.4
+	if fenced:
+		_fence(b)
+	var size := Vector2i(mini(b.size.x - 5, rng.randi_range(6, 9)), mini(b.size.y - 4, rng.randi_range(6, 8)))
+	var left := rng.randf() < 0.5    # 차 대는 길이 왼쪽인지
+	var home := Rect2i(Vector2i(b.end.x - size.x - 1 if left else b.position.x + 1, b.position.y + rng.randi_range(1, b.size.y - size.y - 1)), size)
+	if fenced:
+		home.position.x = clampi(home.position.x + (-1 if left else 1), b.position.x + 2, b.end.x - size.x - 2)
+		home.position.y = clampi(home.position.y, b.position.y + 2, b.end.y - size.y - 2)
+	var drive := Rect2i(b.position.x if left else b.end.x - 2, home.position.y + 1, 2, b.end.y - home.position.y - 1)
+	if fenced:
+		drive.position.x += 1 if left else -1
+	fill_rect(drive, ".")
+	Buildings.build(self, rng, home, "house", 0)
+	if rng.randf() < 0.3 and drive.size.y >= 4:
+		_add_vehicle(rng, "car", drive.position + Vector2i(1, drive.size.y / 2), PI * 0.5, 0.35)
+	for y in range(b.position.y, b.end.y):
+		for x in range(b.position.x, b.end.x):
+			if tiles[(y - oy) * S + x - ox] == "," and rng.randf() < 0.07 and not home.grow(1).has_point(Vector2i(x, y)):
+				set_tile(Vector2i(x, y), "t")
+
+
+## 구획을 골목(1~2칸)으로 쪼개서 건물 여러 채로 만들어요. 좁은 골목은 옥상끼리 널빤지를 걸치기 좋아요.
 func _split(rng: RandomNumberGenerator, r: Rect2i, depth: int, d: Dictionary) -> void:
 	var along_x := r.size.x >= r.size.y
 	var length := r.size.x if along_x else r.size.y
@@ -431,16 +470,23 @@ func _split(rng: RandomNumberGenerator, r: Rect2i, depth: int, d: Dictionary) ->
 		r = r.grow_side(SIDE_LEFT if rng.randf() < 0.5 else SIDE_RIGHT, -1)
 	if r.size.y >= 6 and rng.randf() < 0.3:
 		r = r.grow_side(SIDE_TOP if rng.randf() < 0.5 else SIDE_BOTTOM, -1)
-	var high: bool = rng.randf() < d["high"] + tier * 0.1
 	# 너무 작은 건 속이 찬 창고로 두고, 나머지는 안에 들어갈 수 있는 건물로 지어요.
 	if r.size.x < 4 or r.size.y < 4:
-		fill_rect(r, "H" if high else "#")
+		fill_rect(r, "#")
 		return
+	_raise(rng, r, d)
+
+
+## 이 자리에 동네에 맞는 건물 한 채를 지어요.
+func _raise(rng: RandomNumberGenerator, r: Rect2i, d: Dictionary) -> void:
+	var high: bool = d["high"] > 0.0 and rng.randf() < d["high"] + tier * 0.1
 	var types: Array = d["types"]
 	var type: String = types[rng.randi_range(0, types.size() - 1)]
-	if high and type == "house":
-		type = "office"
-	Buildings.build(self, rng, r, type, 2 if high else 1)
+	if type.begins_with("apt") and mini(r.size.x, r.size.y) < 9:
+		type = "office" if high else "shop"   # 아파트를 지을 만큼 넓지 않아요
+	if high and not (type in ["office", "shop", "pcbang", "karaoke", "chinese", "bbq"] or type.begins_with("apt")):
+		high = false   # 정비소나 창고는 높게 짓지 않아요
+	Buildings.build(self, rng, r, type, rng.randi_range(d["tall"][0], d["tall"][1]) if high else 0)
 
 
 ## 울타리로 둘러싸인 마당. 틈이 한두 군데 있어서, 막으면 내 거점이 돼요.
@@ -487,37 +533,51 @@ func _crates(rng: RandomNumberGenerator, n_ground: int, n_roof: int, n_high: int
 		for lx in w:
 			var cell := Vector2i(ox + lx, oy + ly)
 			var top := roof[ly * S + lx]
-			if top == 1:
-				roofs.append(cell)
-			elif top == 2:
-				highs.append(cell)
+			if top > 0:
+				if _roof_open(ly * S + lx, cell):
+					(roofs if grade(top) == 1 else highs).append(cell)
 			elif OPEN.contains(tiles[ly * S + lx]) and (start_cell.x < 0 or Vector2(cell - start_cell).length() >= 4.0):
 				for dir: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 					if roof_of(cell + dir) > 0:
 						ground.append(cell)
 						break
-	_place_crates(rng, ground, n_ground, 0)
-	_place_crates(rng, roofs, n_roof, 1)
-	_place_crates(rng, highs, n_high, 2)
+	_place_crates(rng, ground, n_ground)
+	_place_crates(rng, roofs, n_roof)
+	_place_crates(rng, highs, n_high)
 
 
-func _place_crates(rng: RandomNumberGenerator, cells: Array[Vector2i], count: int, level: int) -> void:
+## 사람이 계단으로 나갈 수 있는 옥상인지 (계단 자리는 빼고)
+func _roof_open(i: int, cell: Vector2i) -> bool:
+	if bid[i] == 0:
+		return false
+	var b: Dictionary = buildings[bid[i] - 1]
+	var hatch := Buildings.stair_up(b, int(b["roof"]) - 1)
+	return hatch.x >= 0 and hatch != cell
+
+
+## 층수 → 상자의 등급. 0 = 땅, 1 = 낮은 옥상, 2 = 높은 옥상
+static func grade(level: int) -> int:
+	return 0 if level <= 0 else (1 if level < 4 else 2)
+
+
+func _place_crates(rng: RandomNumberGenerator, cells: Array[Vector2i], count: int) -> void:
 	var placed: Array[Vector2i] = []
 	var tries := 0
 	while placed.size() < count and tries < count * 60 and not cells.is_empty():
 		tries += 1
 		var cell: Vector2i = cells[rng.randi_range(0, cells.size() - 1)]
+		var level := roof_of(cell)
 		var too_close := false
 		for other in placed:
-			if (other - cell).length() < (2.0 if level == 2 else 3.0):
+			if (other - cell).length() < (2.0 if grade(level) == 2 else 3.0):
 				too_close = true
 		if too_close:
 			continue
 		placed.append(cell)
-		loot[Vector3i(cell.x, cell.y, level)] = {"items": roll_items(rng, level, tier), "searched": false}
+		loot[Vector3i(cell.x, cell.y, level)] = {"items": roll_items(rng, grade(level), tier), "searched": false}
 
 
-## 상자에 들어 있을 물건. far = 얼마나 먼(위험한) 곳인지 0~1
+## 상자에 들어 있을 물건. level = 상자의 등급 (grade), far = 얼마나 먼(위험한) 곳인지 0~1
 static func roll_items(rng: RandomNumberGenerator, level: int, far: float) -> Dictionary:
 	# 지상 상자는 판자 위주, 지붕 상자는 붕대와 고철이 더 잘 나와요.
 	var table := ["plank", "plank", "plank", "plank", "food", "food", "food", "bandage", "scrap", "scrap"]
@@ -609,11 +669,12 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 		s.vehicles.append({"id": String(v["id"]), "kind": String(v["kind"]), "x": float(v["x"]), "y": float(v["y"]), "dir": float(v["dir"]),
 			"fuel": float(v["fuel"]), "hp": float(v["hp"]), "air": false, "tint": int(v["tint"])})
 	for b: Dictionary in d["buildings"]:
-		s.add_building(Rect2i(int(b["x"]), int(b["y"]), int(b["w"]), int(b["h"])), String(b["type"]), int(b["roof"]))
+		s.add_building(Rect2i(int(b["x"]), int(b["y"]), int(b["w"]), int(b["h"])), String(b["type"]), int(b["roof"]), bool(b.get("st", false)))
 	for f: Array in d["furniture"]:
 		s.furniture[Vector2i(int(f[0]), int(f[1]))] = {"type": String(f[2]), "rot": int(f[3]), "searched": bool(f[4]), "items": _items(f[5])}
 	for c: Array in d["loot"]:
 		s.loot[Vector3i(int(c[0]), int(c[1]), int(c[2]))] = {"searched": bool(c[3]), "items": _items(c[4])}
+	s.upper = Floors.unpack(d.get("upper", []))
 	var fac := {}
 	for f: Dictionary in d["facilities"]:
 		var cell := Vector2i(int(f["x"]), int(f["y"]))

@@ -6,6 +6,8 @@ extends Node2D
 
 signal message(text: String)
 signal died
+## 계단으로 다른 층이나 옥상에 왔을 때
+signal floor_changed
 
 const RADIUS := 12.0
 const WALK_SPEED := 150.0
@@ -21,8 +23,6 @@ const EXHAUST_RECOVER := 25.0     # 탈진 후 이만큼 차야 다시 달릴 �
 const NOISE_WALK := 55.0
 const NOISE_SPRINT := 230.0
 const NOISE_VAULT := 170.0
-const NOISE_CLIMB := 120.0
-const NOISE_JUMP := 200.0
 const NOISE_DROP := 240.0
 const NOISE_BUILD := 150.0
 
@@ -42,7 +42,6 @@ const HUNGER_TIME := 9000.0       # 배부른 상태에서 굶주릴 때까지 �
 const FOOD_FILLS := 30.0          # 음식 하나로 가시는 배고픔
 const NATURAL_REGEN := 0.12       # 피가 안 나고 배가 안 고프면 어디서든 조금씩 회복돼요 (1초마다)
 const FOOD_BOOST_TIME := 20.0     # 음식을 먹으면 이 시간 동안 스태미나가 2배로 회복돼요
-const FAR_JUMP_MAX_LOAD := 0.6    # 짐이 이 비율을 넘으면 2칸 도약을 못 해요
 const ZONE_REGEN := 3.0           # 안전 구역 안에서 초당 체력 회복
 
 # 전투. 왼쪽 클릭 = 몽둥이 휘두르기, 오른쪽 클릭 = 밀치기. 마우스 쪽을 향해요.
@@ -62,32 +61,36 @@ const AIM_SPREAD := 0.3           # 겨눈 방향에서 이만큼 벗어난 좀�
 # 프리러닝 기술. need = 필요한 프리러닝 레벨
 const SKILLS: Array[Dictionary] = [
 	{"id": "quick_vault", "name": "빠른 넘기", "need": 1, "desc": "울타리를 더 빨리, 더 조용히, 스태미나를 덜 쓰고 넘어요"},
-	{"id": "climber", "name": "벽 타기 숙련", "need": 1, "desc": "오르는 속도가 빨라지고 스태미나가 덜 들어요"},
-	{"id": "roll", "name": "구르기 착지", "need": 2, "desc": "내려올 때 소리가 훨씬 작아지고 빨리 일어나요"},
-	{"id": "pipe", "name": "배관 타기", "need": 3, "desc": "푸른 높은 건물에 올라갈 수 있어요. 옥상에 좋은 보급품이 있어요"},
-	{"id": "long_jump", "name": "장거리 도약", "need": 4, "desc": "지붕 사이 3칸 틈까지 뛰어넘어요"},
-	{"id": "zipline", "name": "짚라인 설치", "need": 5, "desc": "지붕에서 E: 바라보는 쪽 지붕까지 줄을 걸어요. 한 번 걸면 계속 남아요"},
+	{"id": "climber", "name": "계단 뛰기", "need": 1, "desc": "계단을 훨씬 빨리 오르내려요"},
+	{"id": "roll", "name": "구르기 착지", "need": 2, "desc": "낮은 옥상에서 뛰어내려도 다치지 않고 소리도 작아요"},
+	{"id": "pipe", "name": "배관 타고 내려오기", "need": 3, "desc": "3층짜리 옥상에서도 바깥 배관을 잡고 내려올 수 있어요. 올라가지는 못해요"},
+	{"id": "long_jump", "name": "긴 다리 놓기", "need": 4, "desc": "옥상 사이 5칸 틈까지 널빤지를 걸쳐요 (보통은 3칸)"},
+	{"id": "zipline", "name": "짚라인 설치", "need": 5, "desc": "옥상에서 바라보는 쪽 옥상까지 줄을 걸어요. 한 번 걸면 계속 남아요"},
 ]
 const ZIP_COST := {"part": 3, "scrap": 2}
 const NOISE_ZIP := 90.0
 const XP_ZIP := 8.0
 const XP_VAULT := 6.0
-const XP_CLIMB := 10.0
-const XP_CLIMB_HIGH := 20.0
+const XP_STAIRS := 1.0
+const XP_BRIDGE := 8.0
 const XP_DROP := 4.0
-const XP_JUMP := 12.0             # 틈 한 칸당
 
 # E키로 지을 수 있는 것들. B키로 고르고, zone = 내 안전 구역 안에서만 지을 수 있음
 const BUILDABLES: Array[Dictionary] = [
 	{"id": "barricade", "name": "바리케이드", "cost": {"plank": 1}, "zone": false, "desc": "출입구를 막아요. 덩치는 부술 수 있어요"},
 	{"id": "trap", "name": "덫", "cost": {"trap": 1}, "zone": false, "desc": "밟은 좀비가 크게 다쳐요"},
-	{"id": "W", "name": "작업대", "cost": {"plank": 4, "scrap": 2}, "zone": true, "desc": "물건을 만들고, 전기가 들어오면 저절로 가공해요 (안전 구역 안)"},
+	{"id": "W", "name": "작업대", "cost": {"plank": 4, "scrap": 2}, "zone": true, "desc": "물건을 만들어요. 전기가 있으면 저절로 (안전 구역 안)"},
 	{"id": "G", "name": "발전기", "cost": {"part": 5, "plank": 2}, "zone": true, "desc": "가까운 시설에 전기를 줘요. 시끄러워요 (안전 구역 안)"},
 	{"id": "L", "name": "태양광판", "cost": {"part": 10, "plank": 2}, "zone": true, "desc": "해가 떠 있을 때 조용히 전기를 줘요 (안전 구역 안)"},
 	{"id": "A", "name": "자동 포탑", "cost": {"part": 8, "scrap": 4}, "zone": true, "desc": "전기와 9mm 탄으로 다가오는 좀비를 쏴요 (안전 구역 안)"},
 	{"id": "P", "name": "텃밭", "cost": {"plank": 3}, "zone": true, "desc": "아침마다 먹을 것이 열려요 (안전 구역 안)"},
 	{"id": "D", "name": "침상", "cost": {"plank": 3}, "zone": true, "desc": "주민 한 명이 살 자리 (안전 구역 안)"},
 	{"id": "S", "name": "가판대", "cost": {"plank": 4, "part": 2}, "zone": false, "desc": "손님에게 물건을 팔아요 (안전 구역의 출입구 자리)"},
+]
+# 옥상에서 지을 수 있는 것들
+const ROOF_BUILDABLES: Array[Dictionary] = [
+	{"id": "bridge", "name": "널빤지 다리", "cost": {"plank": 2}, "desc": "건너편 옥상까지 널빤지를 걸쳐요. 틈 한 칸마다 판자가 이만큼 들어요"},
+	{"id": "zip", "name": "짚라인", "cost": {"part": 3, "scrap": 2}, "desc": "더 멀거나 낮은 옥상까지 줄을 걸어요 (기술이 필요해요)"},
 ]
 # 작업대에서 손으로 만드는 것들
 const RECIPES: Array[Dictionary] = [
@@ -101,14 +104,12 @@ const RECIPES: Array[Dictionary] = [
 ]
 
 const VAULT_COST := 10.0
-const CLIMB_COST := 25.0
-const JUMP_COST_NEAR := 12.0      # 1칸 틈
-const JUMP_COST_FAR := 20.0       # 2칸 틈
-const JUMP_COST_LONG := 28.0      # 3칸 틈 (장거리 도약 기술)
-const CLIMB_HIGH_COST := 40.0     # 높은 건물
+const STAIR_COST := 3.0
+const STAIR_TIME := 0.9
+const DROP_HURT := 9.0            # 한 층 높이에서 뛰어내렸을 때
 
 var world: WorldMap
-var level := 0                    # 0 = 지상, 1 = 지붕, 2 = 높은 건물 옥상
+var level := 0                    # 0 = 땅이나 건물 안(위층이면 world.floors.now가 몇 층인지), 1부터 = 그 층수짜리 건물의 옥상
 var stamina := MAX_STAMINA
 var health := MAX_HEALTH
 var dead := false
@@ -164,6 +165,11 @@ var job := "none"                 # 직업 (jobs.gd)
 var traits: Array = []            # 가진 특성 (traits.gd)
 var perks := {}                   # 특성들의 효과를 합친 것
 var build_index := 0              # BUILDABLES에서 지금 고른 것
+var roof_index := 0               # ROOF_BUILDABLES에서 지금 고른 것
+var near_stair := Vector2i(-1, -1)   # 옆에 있는 계단 (옥상에서는 내려가는 문)
+var _stair := Vector2i(-1, -1)    # 지금 오르내리는 계단
+var _fall := 0.0                  # 뛰어내려서 다칠 정도
+var _saved_floor := 0
 var near_kind := ""               # 바로 옆에 있는 것: "T" 상인, "W" 작업대, "G" 발전기, "P" 텃밭, "S" 가판대
 var near_cell := Vector2i.ZERO
 var near_door := Vector2i(-1, -1)        # 바로 옆의 문 칸 (없으면 -1)
@@ -272,6 +278,7 @@ func _process(delta: float) -> void:
 		repair_progress = 0.0
 		_advance_action(delta)
 		hint = ""
+		near_stair = Vector2i(-1, -1)
 	else:
 		_move(delta)
 		var zone_now := world.zone_of(world.cell_of(position)) if level == 0 else -1
@@ -298,6 +305,8 @@ func _process(delta: float) -> void:
 				"":
 					if near_vehicle != null:
 						hint = _vehicle_hint(near_vehicle)
+					elif near_stair.x >= 0:
+						hint = "R: 내려가기" if level > 0 or world.tile_at(near_stair) == "v" else "R: 올라가기"
 					elif near_door.x >= 0 and not world.broken_doors.has(near_door):
 						hint = "R: 문 닫기" if world.tile_at(near_door) == "o" else "R: 문 열기"
 		_repair(delta)
@@ -901,8 +910,9 @@ func try_action() -> void:
 	_arc = a["arc"]
 	_end_noise = a["noise"]
 	_end_xp = a["xp"]
-	pose = "climb" if a["kind"] in ["climb", "drop", "zip"] else "air"
-	Sfx.play("climb" if a["kind"] == "climb" else "whoosh")
+	_fall = a.get("fall", 0.0)
+	pose = "climb" if a["kind"] in ["drop", "zip"] else "air"
+	Sfx.play("whoosh")
 	# 동작하는 동안은 대상 쪽을 바라봐요 (지도 방향 → 화면 방향).
 	look = Vector2(facing.x - facing.y, facing.x + facing.y)
 
@@ -914,11 +924,9 @@ func _find_action() -> Dictionary:
 	var front := cell + facing
 	var t := world.tile_at(front)
 	var surf := world.surface_of(front)
-	var heavy := {"kind": "blocked", "msg": "짐이 너무 무거워서 못 올라가요", "hint": "짐이 너무 무거워요"}
-	var too_high := {"kind": "blocked", "msg": "너무 높아요. '배관 타기' 기술이 필요해요 (Tab)", "hint": "높은 건물 (배관 타기 기술 필요)"}
+	var heavy := {"kind": "blocked", "msg": "짐이 너무 무거워서 줄에 매달릴 수 없어요", "hint": "짐이 너무 무거워요"}
 
 	if level == 0:
-		# 건물 안에서는 벽을 탈 수 없어요. 문은 R로 열어요.
 		if t == "d":
 			return {"hint": "R: 문 열기"}
 		if world.is_indoor(cell) or t == "o":
@@ -938,28 +946,6 @@ func _find_action() -> Dictionary:
 					"end_level": 0, "arc": 0.6, "noise": 100.0 if quick else NOISE_VAULT, "xp": XP_VAULT,
 					"hint": "Space: 차 넘기" if world.parked.has(front) else "Space: 넘기",
 				}
-		elif surf == 1:
-			if load_ratio() > 1.0:
-				return heavy
-			var good := has_skill("climber")
-			return {
-				"kind": "climb", "target": world.center_of(front),
-				"cost": (16.0 if good else CLIMB_COST) * perk_f("climb_cost", 1.0), "time": 0.35 if good else 0.55,
-				"end_level": 1, "arc": 0.0, "noise": NOISE_CLIMB, "xp": XP_CLIMB,
-				"hint": "Space: 지붕으로 오르기",
-			}
-		elif surf == 2 and _inside_map(front):
-			if not has_skill("pipe"):
-				return too_high
-			if load_ratio() > 1.0:
-				return heavy
-			var good := has_skill("climber")
-			return {
-				"kind": "climb", "target": world.center_of(front),
-				"cost": (30.0 if good else CLIMB_HIGH_COST) * perk_f("climb_cost", 1.0), "time": 0.7 if good else 0.95,
-				"end_level": 2, "arc": 0.0, "noise": NOISE_CLIMB, "xp": XP_CLIMB_HIGH,
-				"hint": "Space: 배관을 타고 옥상으로 오르기",
-			}
 		return {}
 
 	# 지붕 위: 걸어 둔 짚라인이 있으면 그것부터 타요.
@@ -975,73 +961,102 @@ func _find_action() -> Dictionary:
 			"end_level": zip["level"], "arc": 0.0, "noise": NOISE_ZIP, "xp": XP_ZIP,
 			"hint": "Space: 줄을 잡고 올라가기   /   X: 짚라인 걷기" if up else "Space: 짚라인 타기   /   X: 짚라인 걷기",
 		}
-	# 앞이 같은 높이면 그냥 걸으면 돼요.
-	if surf == level:
+	# 앞이 같은 높이면 그냥 걸으면 돼요. 더 높은 건물은 안쪽 계단으로만 올라갈 수 있어요.
+	if surf < 0 or surf >= level or world.walkable(front, level):
 		return {}
-	if surf > level:
-		# 낮은 지붕에서 바로 옆의 높은 건물로
-		if not has_skill("pipe"):
-			return too_high
-		return {
-			"kind": "climb", "target": world.center_of(front),
-			"cost": 28.0, "time": 0.6, "end_level": 2, "arc": 0.0,
-			"noise": NOISE_CLIMB, "xp": XP_CLIMB,
-			"hint": "Space: 옥상으로 오르기",
-		}
-
-	# 가장자리: 내려가거나, 건너편 같은 높이 지붕으로 도약해요.
-	var jump := _find_jump(cell)
-	var can_drop := surf >= 0
-	var shift := Input.is_physical_key_pressed(KEY_SHIFT)
-
-	if not jump.is_empty() and shift:
-		var gap: int = jump["gap"]
-		return {
-			"kind": "jump", "target": world.center_of(jump["cell"]),
-			"cost": [JUMP_COST_NEAR, JUMP_COST_FAR, JUMP_COST_LONG][gap - 1],
-			"time": 0.22 + 0.1 * gap, "end_level": level, "arc": 0.5 + 0.2 * gap,
-			"noise": NOISE_JUMP, "xp": XP_JUMP * gap,
-			"hint": "Space: 도약!",
-		}
-	var rope := "   /   E: 짚라인 걸기 (%s)" % cost_text(ZIP_COST) if has_skill("zipline") and not world.zipline_spot(cell, facing, level).is_empty() else ""
-	if can_drop:
-		var h := "Space: 내려가기"
-		if not jump.is_empty():
-			h += "   /   Shift+Space: 건너편 지붕으로 도약"
-		var roll := has_skill("roll")
-		var fall := level - surf
-		return {
-			"kind": "drop", "target": world.center_of(front),
-			"cost": 0.0, "time": (0.25 if roll else 0.35) + 0.12 * (fall - 1),
-			"end_level": surf, "arc": 0.0,
-			"noise": (90.0 if roll else NOISE_DROP) + 60.0 * (fall - 1), "xp": XP_DROP,
-			"hint": h + rope,
-		}
-	if not jump.is_empty():
-		return {"hint": "Shift+Space: 건너편 지붕으로 도약" + rope}
-	if rope != "":
-		return {"hint": rope.substr(7)}
-	return {}
+	# 가장자리: 한 층 높이는 뛰어내릴 수 있지만 다리를 다쳐요. 더 높으면 못 뛰어내려요.
+	var fall := level - surf
+	var hang: bool = has_skill("pipe") and fall <= 3
+	if fall >= 2 and not hang:
+		return {"kind": "blocked", "msg": "너무 높아요. 뛰어내렸다간 죽어요", "hint": ""}
+	var soft := has_skill("roll") or hang
+	return {
+		"kind": "drop", "target": world.center_of(front),
+		"cost": 0.0, "time": (0.25 if soft else 0.35) + (0.7 * fall if hang else 0.0),
+		"end_level": surf, "arc": 0.0, "fall": 0.0 if soft else DROP_HURT * (1.0 + 0.6 * load_ratio()),
+		"noise": 90.0 if soft else NOISE_DROP, "xp": XP_DROP,
+		"hint": "Space: 배관 타고 내려가기" if hang else "Space: 뛰어내리기",
+	}
 
 
-## 바라보는 방향으로 틈 너머에 같은 높이의 지붕이 있는지 찾아요.
-## 기본은 2칸 틈까지, 장거리 도약 기술이 있으면 3칸까지예요.
-func _find_jump(cell: Vector2i) -> Dictionary:
-	var max_gap := 3 if has_skill("long_jump") else 2
-	for gap in range(1, max_gap + 1):
-		if gap >= 2 and load_ratio() > FAR_JUMP_MAX_LOAD:
-			break   # 짐이 무거우면 멀리 못 뛰어요
-		# 틈 사이에 같은 높이 이상의 건물이 있으면 못 넘어요.
-		if world.surface_of(cell + facing * gap) >= level:
-			break
-		var landing: Vector2i = cell + facing * (gap + 1)
-		if world.surface_of(landing) == level:
-			return {"cell": landing, "gap": gap}
-	return {}
+## R키: 옆의 계단을 오르내려요. 계단이 없으면 false
+func use_stairs() -> bool:
+	if near_stair.x < 0 or _busy or vehicle != null:
+		return false
+	_stair = near_stair
+	_busy = true
+	_t = 0.0
+	_dur = STAIR_TIME * (0.5 if has_skill("climber") else 1.0) * (1.0 + 0.5 * maxf(0.0, load_ratio() - 0.5) + 0.8 * limp())
+	_from = position
+	_to = world.center_of(_stair)
+	_h_from = lift
+	_h_to = lift
+	_arc = 0.0
+	_end_level = level
+	stamina = maxf(0.0, stamina - STAIR_COST)
+	_face_cell(_stair)
+	Sfx.play("step")
+	return true
 
 
-func _inside_map(cell: Vector2i) -> bool:
-	return world.inside(cell)
+func _face_cell(cell: Vector2i) -> void:
+	var d := world.center_of(cell) - position
+	look = Vector2(d.x - d.y, d.x + d.y)
+
+
+## 계단 끝에 닿았어요: 층을 바꾸고 계단 옆에 내려서요.
+func _change_floor() -> void:
+	var fl := world.floors
+	var b := world.building_at(_stair)
+	var was := Vector2i(fl.now, level)
+	var top := int(world.buildings[b]["roof"])
+	var going_up := level == 0 and world.tile_at(_stair) == "^"
+	var to := top - 1 if level > 0 else (fl.now + 1 if going_up else fl.now - 1)
+	fl.pull(_from, level)
+	level = 0
+	if to >= top:
+		fl.go(b, 0)
+		level = top
+	else:
+		fl.go(b, to)
+	var spot := fl.landing(_stair, level)
+	if spot.x < 0:
+		# 나갈 자리가 막혀 있어요 (계단 앞의 바리케이드). 되돌아가요.
+		fl.go(b, was.x)
+		level = was.y
+		message.emit("계단 끝이 막혀 있어요")
+		position = _from
+	else:
+		position = world.center_of(spot)
+	lift = world.lift_of(level)
+	world.set_view_level(level)
+	world.make_noise(position, NOISE_WALK * perk_f("step_noise", 1.0))
+	gain_xp(XP_STAIRS)
+	floor_changed.emit()
+
+
+## 불러오거나 다시 태어난 뒤: 있던 층으로 돌아가고, 설 수 없는 자리면 가까운 빈 칸으로 옮겨요.
+func settle() -> void:
+	var b := world.building_at(world.cell_of(position))
+	if _saved_floor > 0 and level == 0 and b >= 0 and _saved_floor < int(world.buildings[b]["roof"]) and world.buildings[b]["st"]:
+		world.floors.go(b, _saved_floor)
+		floor_changed.emit()
+	_saved_floor = 0
+	if vehicle != null or can_stand_here():
+		return
+	var here := world.cell_of(position)
+	if level > 0 and world.walkable(here, level):
+		position = world.center_of(here)
+		return
+	for reach in range(0, 40):
+		for dy in range(-reach, reach + 1):
+			for dx in range(-reach, reach + 1):
+				if maxi(absi(dx), absi(dy)) == reach and world.walkable(here + Vector2i(dx, dy), 0):
+					position = world.center_of(here + Vector2i(dx, dy))
+					level = 0
+					lift = 0.0
+					world.set_view_level(0)
+					return
 
 
 func _advance_action(delta: float) -> void:
@@ -1053,12 +1068,19 @@ func _advance_action(delta: float) -> void:
 	if p >= 1.0:
 		_busy = false
 		pose = ""
+		if _stair.x >= 0:
+			_change_floor()
+			_stair = Vector2i(-1, -1)
+			return
 		level = _end_level
 		lift = _h_to
 		world.set_view_level(level)
 		world.make_noise(position, _end_noise)
 		Sfx.play("land", null, -6.0 if _end_noise < 130.0 else 0.0)
 		gain_xp(_end_xp)
+		if _fall > 0.0:
+			hurt(_fall, ["l_foot", "r_foot", "l_shin", "r_shin"].pick_random(), true)
+			_fall = 0.0
 
 
 # ---------------------------------------------------------------- 전투
@@ -1081,7 +1103,7 @@ func _zombies_in_front(dir: Vector2, reach: float) -> Array:
 	for group in ["zombies", "raiders"]:
 		for z: Node2D in get_tree().get_nodes_in_group(group):
 			# 같은 높이에 있는 적만 닿아요.
-			if z.get("level") != level or z.get("climb_t") >= 0.0:
+			if z.get("level") != level or (z is Raider and z.climb_t >= 0.0):
 				continue
 			var to := z.position - position
 			if to.length() <= reach and to.normalized().dot(dir) >= AIM_SPREAD \
@@ -1271,6 +1293,8 @@ func _shoot(dir: Vector2, w: Dictionary, id: String) -> void:
 				var along := to.dot(d)
 				if along <= 0.0 or along > reach or absf(to.cross(d)) > 15.0:
 					continue
+				if z.get("level") < 0:
+					continue   # 같은 건물의 다른 층에 있어요
 				# 둘 다 지상이면 건물이 가로막아요. 지붕 위에서는 내려다보고 쏠 수 있어요.
 				if level == 0 and z.get("level") == 0 and not world.sight_clear(position, z.position):
 					continue
@@ -1559,24 +1583,33 @@ func cost_text(cost: Dictionary) -> String:
 
 ## E키: 지을 것을 고른 뒤면 앞 칸에 짓고, 아니면 전에 고른 것으로 자리부터 봐요.
 func _build_key() -> void:
-	if building or world.tile_at(build_cell()) == "B":
+	if building or (level == 0 and world.tile_at(build_cell()) == "B"):
 		try_build()
 	else:
-		pick_build(build_index)
+		pick_build(roof_index if level > 0 else build_index)
+
+
+## 지금 서 있는 곳에서 지을 수 있는 것들
+func build_list() -> Array[Dictionary]:
+	return ROOF_BUILDABLES if level > 0 else BUILDABLES
 
 
 func pick_build(index: int) -> void:
-	build_index = index
+	if level > 0:
+		roof_index = index
+	else:
+		build_index = index
 	building = true
-	var b := BUILDABLES[index]
+	var b := build_list()[index]
 	message.emit("%s (%s)" % [b["name"], cost_text(b["cost"])])
 
 
 ## B키로 여는 짓기 창
 func build_menu_text() -> String:
 	var lines: Array[String] = ["짓기", ""]
-	for i in BUILDABLES.size():
-		var b := BUILDABLES[i]
+	var list := build_list()
+	for i in list.size():
+		var b := list[i]
 		lines.append("  %d   %s   ← %s%s" % [(i + 1) % 10, b["name"], cost_text(b["cost"]), "" if _has_cost(b["cost"]) else "   (재료 모자람)"])
 		lines.append("        %s" % b["desc"])
 	lines.append("")
@@ -1589,7 +1622,10 @@ func try_build() -> void:
 	if _busy:
 		return
 	if level > 0:
-		_build_zipline()
+		if roof_index == 0:
+			_build_bridge()
+		else:
+			_build_zipline()
 		return
 	var cell := build_cell()
 	var t := world.tile_at(cell)
@@ -1603,6 +1639,9 @@ func try_build() -> void:
 	var b := BUILDABLES[build_index]
 	if not _has_cost(b["cost"]):
 		message.emit("재료가 모자라요 (%s 필요)" % cost_text(b["cost"]))
+		return
+	if world.floors.now > 0 and not b["id"] in ["barricade", "trap"]:
+		message.emit("너무 무거워서 위층에는 못 놓아요. 맨 아래층에 지어야 해요")
 		return
 	if b["zone"]:
 		var zone := world.zone_of(world.cell_of(position))
@@ -1637,9 +1676,33 @@ func try_build() -> void:
 	gain_tree_xp("engineer", 6.0)
 
 
+## 한 번에 걸칠 수 있는 널빤지 길이 (칸)
+func bridge_reach() -> int:
+	return 5 if has_skill("long_jump") else 3
+
+
+## 옥상 끝에서 건너편 옥상까지 널빤지를 걸쳐요.
+func _build_bridge() -> void:
+	var cells := world.bridge_spot(world.cell_of(position), facing, level, bridge_reach())
+	if cells.is_empty():
+		message.emit("널빤지가 닿을 만한 같은 높이의 옥상이 앞에 없어요")
+		return
+	var cost := {"plank": int(ROOF_BUILDABLES[0]["cost"]["plank"]) * cells.size()}
+	if not _has_cost(cost):
+		message.emit("재료가 모자라요 (%s 필요)" % cost_text(cost))
+		return
+	_pay(cost)
+	world.place_bridge(cells, facing, level)
+	world.make_noise(position, NOISE_BUILD * perk_f("build_noise", 1.0))
+	Sfx.play("hammer")
+	gain_xp(XP_BRIDGE * cells.size())
+	building = false
+
+
 ## 지붕에서 E키: 바라보는 쪽 지붕까지 짚라인을 걸어요.
 func _build_zipline() -> void:
 	if not has_skill("zipline"):
+		message.emit("줄을 안전하게 거는 법을 몰라요")
 		return
 	var cell := world.cell_of(position)
 	if not world.zipline_from(cell, facing).is_empty():
@@ -1663,6 +1726,18 @@ func _build_zipline() -> void:
 ## X키: 바로 옆 시설을 철거해요. 판자만 절반 돌려받아요.
 func dismantle() -> void:
 	if level > 0 and not _busy and vehicle == null:
+		if world.roof_of(world.cell_of(position)) == level:
+			var n := world.remove_bridge(world.cell_of(position), facing, level)
+			if n > 0:
+				planks += n * int(ROOF_BUILDABLES[0]["cost"]["plank"])
+				world.make_noise(position, NOISE_BUILD)
+				for z: Zombie in get_tree().get_nodes_in_group("zombies"):
+					if z.level == level and not world.walkable(world.cell_of(z.position), level):
+						z.level = 0   # 다리와 함께 떨어져요
+						z.lift = 0.0
+						z.hurt(45.0 * level, position)
+				message.emit("널빤지를 걷었어요")
+				return
 		var zip := world.zipline_from(world.cell_of(position), facing)
 		if not zip.is_empty():
 			world.ziplines.erase(zip["line"])
@@ -1725,16 +1800,24 @@ func _look_around() -> void:
 	for v: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		# 보트는 물 위에 떠 있어서 조금 멀어도 탈 수 있어요.
 		var d := v.position.distance_to(position) - (48.0 if v.kind == "boat" else 0.0)
-		if d < reach and v.rider == null and v.level == level:
+		if d < reach and v.rider == null and v.level == level and world.floors.now == 0:
 			reach = d
 			near_vehicle = v
-	if level != 0:
-		return
 	var cell := world.cell_of(position)
+	near_stair = Vector2i(-1, -1)
+	if level != 0:
+		var b := world.building_at(cell)
+		if b >= 0:
+			var hatch := Buildings.stair_up(world.buildings[b], level - 1)
+			if hatch.x >= 0 and maxi(absi(hatch.x - cell.x), absi(hatch.y - cell.y)) <= 1:
+				near_stair = hatch
+		return
 	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 		var t := world.tile_at(cell + dir)
 		if near_door.x < 0 and (t == "d" or t == "o"):
 			near_door = cell + dir
+		if near_stair.x < 0 and (t == "^" or t == "v"):
+			near_stair = cell + dir
 		if near_furniture.x < 0 and t == "u":
 			near_furniture = cell + dir
 	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
@@ -2225,6 +2308,9 @@ func become(new_name: String, pos: Vector2) -> void:
 	for skill: String in prof:
 		prof[skill] = 0
 	position = pos
+	_stair = Vector2i(-1, -1)
+	_saved_floor = 0
+	world.floors.go(world.floors.bid, 0)
 	level = 0
 	lift = 0.0
 	pose = ""
@@ -2323,7 +2409,7 @@ func is_busy() -> bool:
 
 func to_save() -> Dictionary:
 	return {
-		"x": position.x, "y": position.y, "level": level,
+		"x": position.x, "y": position.y, "level": level, "floor": world.floors.now,
 		"health": health, "stamina": stamina, "food_boost": food_boost,
 		"planks": planks, "food": food, "bandages": bandages, "scrap": scrap,
 		"stash_scrap": stash_scrap, "money": money, "carry_cap": carry_cap,
@@ -2341,6 +2427,7 @@ func to_save() -> Dictionary:
 func from_save(d: Dictionary) -> void:
 	position = Vector2(d["x"], d["y"])
 	level = int(d["level"])
+	_saved_floor = int(d.get("floor", 0))
 	lift = world.lift_of(level)
 	world.set_view_level(level)
 	health = float(d["health"])

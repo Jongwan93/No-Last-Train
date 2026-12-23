@@ -33,6 +33,34 @@ func inside(m, id: String, type: String) -> void:
 						return
 func shot_start(m) -> void:
 	m.player.position = m.world.center_of(m.world.start_cell); m.cam.reset_smoothing()
+func shot_complex(m) -> void: await go(m, "complex", Vector2i(50, 22))
+func shot_complex_low(m) -> void: await go(m, "complex", Vector2i(30, 59))
+func shot_flats(m) -> void: await go(m, "flats", Vector2i(32, 1))
+func shot_homes(m) -> void:
+	m.player.position = m.world.center_of(m.world.start_cell + Vector2i(-14, 24)); m.player.settle(); await create_timer(1.0).timeout; m.cam.reset_smoothing()
+func shot_down(m) -> void:
+	var pl = m.world.plan; var k: int = -1
+	for i in range(pl.kind.size()): if pl.kind[i] == Region.DOWN and not pl.is_wet(Vector2i(i % Region.SW, i / Region.SW)): k = i; break
+	m.player.position = m.world.center_of(Vector2i(k % Region.SW, k / Region.SW) * 64 + Vector2i(1, 30)); await create_timer(1.0).timeout; m.player.health = 100.0; m.cam.reset_smoothing()
+## 아파트 k층의 복도
+func upstairs(m, id: String, type: String, k: int) -> void:
+	await inside(m, id, type)
+	var b: int = m.world.building_at(m.world.cell_of(m.player.position))
+	m.player._stair = Buildings.stair_down(m.world.buildings[b], k)
+	m.world.floors.go(b, k); m.player.position = m.world.center_of(m.world.floors.landing(m.player._stair, 0)); m.player._stair = Vector2i(-1, -1)
+	m.player.floor_changed.emit(); m.player.health = 100.0
+func shot_up(m) -> void: await upstairs(m, "complex", "apt_korea", 4)
+func shot_up1(m) -> void: await upstairs(m, "school", "school", 1)
+func shot_bridge(m) -> void:
+	await go(m, "chinatown", Vector2i(20, 30))
+	for y in range(m.player.position.y / 48 - 40, m.player.position.y / 48 + 40):
+		for x in range(m.player.position.x / 48 - 40, m.player.position.x / 48 + 40):
+			var c := Vector2i(x, y); var lv: int = m.world.roof_of(c)
+			for d in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var s: Array[Vector2i] = m.world.bridge_spot(c, d, lv, 3)
+				if lv > 1 and not s.is_empty():
+					m.world.place_bridge(s, d, lv); m.player.level = lv; m.player.lift = m.world.lift_of(lv); m.player.position = m.world.center_of(s[0]); m.cam.reset_smoothing()
+					return
 func shot_military(m) -> void: await go(m, "military", Vector2i(32, 24))
 func shot_airport(m) -> void: await go(m, "airport", Vector2i(32, 30))
 func shot_chinatown(m) -> void: await go(m, "chinatown", Vector2i(32, 1))
@@ -182,3 +210,39 @@ func shot_old_night(m) -> void: m.view.swap_art(); await shot_art_night(m)
 ## 안쪽을 가까이서
 func shot_art_room(m) -> void: await shot_art_in(m); m._wheel = 1.6; m.cam.zoom = Vector2.ONE * 1.6
 func shot_old_room(m) -> void: m.view.swap_art(); await shot_art_room(m)
+## 사람들을 한 줄로: 플레이어, 약탈자 셋, 주민, 손님, 좀비 네 종류
+func shot_cast(m) -> void:
+	var t = load("res://tests/base.gd").new(); var c: Vector2i = t.yard(m, 9, 9); t.free()
+	var p = m.player; p.position = m.world.center_of(c + Vector2i(-3, 3)); p.set_process(false)
+	for w in {"head": "armyhelmet", "body": "vest", "legs": "cargo", "feet": "armyboots", "back": "hikebag"}.keys():
+		p.worn[w] = {"head": "armyhelmet", "body": "vest", "legs": "cargo", "feet": "armyboots", "back": "hikebag"}[w]
+	p.equipped = "rifle"; p.weapons["rifle"] = 0; p.look = Vector2(1, 1)
+	m.view.sight.on = false; m._wheel = 1.6; m.cam.zoom = Vector2.ONE * 1.6
+	for z in m.zombies.get_children(): z.queue_free()
+	var row := 0
+	for arm in ["", "blade", "gun"]:
+		var r = Raider.new(); r.world = m.world; r.player = p; r.weapon = arm; m.raiders.add_child(r); r.set_process(false)
+		r.position = m.world.center_of(c + Vector2i(-2 + row, 2 - row)) + Vector2(12, 12); r.look = Vector2(1, 0.6); row += 1
+	for kind in ["walker", "walker", "walker", "climber", "brute"]:
+		var z = m.make_zombie_at(p.position); z.kind = kind; z.set_process(false); z.moving = true; z.anim_phase = row * 1.3
+		z.position = m.world.center_of(c + Vector2i(-2 + row, 2 - row)); z.look = [Vector2(-1, 0.6), Vector2(0, 1), Vector2(1, 1)][row % 3]; row += 1
+	for i in 2:
+		var q = Customer.new(); q.world = m.world; q.shop_sim = m.shop; q.shop_cell = c; q.position = m.world.center_of(c + Vector2i(-1 + i, 4 - i)); m.customers.add_child(q); q.set_process(false); q.look = Vector2(0, 1)
+	m.cam.reset_smoothing()
+## 탈것 여섯 가지
+func shot_cars(m) -> void:
+	await go(m, "airport", Vector2i(32, 48)); m.player.position += Vector2(0, 90)
+	var i := 0
+	for kind in ["car", "car", "motorcycle", "bicycle", "boat", "helicopter", "plane"]:
+		m._make_vehicle({"id": "s%d" % i, "kind": kind, "x": m.player.position.x - 330 + (i % 4) * 170 + (i / 4) * 120, "y": m.player.position.y + 60 + (i % 4) * -90 - (i / 4) * 190, "dir": i * 0.9, "fuel": 100.0, "hp": 200.0 if i != 1 else 0.0})
+		i += 1
+	await create_timer(0.3).timeout; m.cam.reset_smoothing()
+## 밤의 내 거점
+func shot_home_night(m) -> void:
+	await shot_factory(m)
+	var p = m.player; var c: Vector2i = m.world.cell_of(p.position) - Vector2i(4, 4)
+	m.world.place_facility(c + Vector2i(5, 5), "D"); m.world.place_facility(c + Vector2i(1, 5), "S"); m.world.place_facility(c + Vector2i(6, 4), "P")
+	p.set_process(false); m.world.facilities[c + Vector2i(5, 2)]["on"] = true
+	m.cycle.clock = DayCycle.DAY_LEN + 600.0; m.cycle.is_night = true; m.cycle._next_wave = 1e9
+	m._wheel = 1.6; m.cam.zoom = Vector2.ONE * 1.6
+	await create_timer(0.6).timeout; m.cam.reset_smoothing()

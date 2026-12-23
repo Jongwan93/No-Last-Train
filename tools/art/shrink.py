@@ -110,7 +110,7 @@ def prop(path):
     grey = rgb.mean(-1, keepdims=True)
     own, coat, dark = solid & (mat != 6), mat == 6, mat == 14
     # 바랜 색으로, 조금 더 어둡게: 막 산 가구처럼 보이지 않게 해요
-    rgb = np.where(own[..., None], np.clip((grey + (rgb - grey) * 0.8) * 0.94, 0, 255), np.clip(grey * 1.12, 0, 255))
+    rgb = np.where(own[..., None], np.clip((grey + (rgb - grey) * 0.8) * 0.94, 0, 255), np.clip(grey * 0.96, 0, 255))
     out = {}
     pal = palette(rgb[own], 26) if own.any() else None
     pal2 = palette(rgb[coat], 10) if coat.any() else None
@@ -128,13 +128,22 @@ def prop(path):
     return out
 
 
+def kept(cache, sources, make, *args):
+    """구운 그림도 이 파일도 그대로면 지난번 결과를 써요"""
+    if os.path.exists(cache) and os.path.getmtime(cache) > max(map(os.path.getmtime, [*sources, __file__])):
+        return pickle.load(open(cache, "rb"))
+    out = make(*args)
+    pickle.dump(out, open(cache, "wb"))
+    return out
+
+
 if __name__ == "__main__":
     raw, props, to = sys.argv[1:4]
     who = sorted({os.path.basename(p).split("-")[0] for p in glob.glob(raw + "/*.png")})
     done = {}
     with Pool(4) as pool:
-        jobs = [pool.apply_async(person, (raw, w)) for w in who]
-        jobs += [pool.apply_async(prop, (p,)) for p in sorted(glob.glob(props + "/*.png"))]
+        jobs = [pool.apply_async(kept, (f"{raw}/{w}.pickle", glob.glob(f"{raw}/{w}-*.png"), person, raw, w)) for w in who]
+        jobs += [pool.apply_async(kept, (p[:-3] + "pickle", [p], prop, p)) for p in sorted(glob.glob(props + "/*.png"))]
         for j in jobs:
             done.update(j.get())
     pickle.dump(done, open(to, "wb"))

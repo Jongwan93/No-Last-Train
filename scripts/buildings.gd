@@ -83,43 +83,46 @@ const ISLANDS := {
 }
 
 ## 건물 종류. rooms = 방을 나눈 순서대로 붙는 방 종류. roof/wall/floor = 색
+## floors = 몇 층짜리로 지을지 [최소, 최대] (없으면 1층), upper = 2층부터의 방 (없으면 rooms), pitched = 뾰족지붕 (옥상이 없어요)
+## plan "flats" = 복도 하나에 집들이 늘어선 아파트, skin = 바깥벽 무늬
 const TYPES := {
-	"house": {"name": "주택", "bath": true, "rooms": ["living", "kitchen", "bedroom", "bedroom", "bedroom"],
+	"house": {"name": "주택", "bath": true, "rooms": ["living", "kitchen", "bedroom", "bedroom", "bedroom"], "upper": ["bedroom", "bedroom", "bedroom", "office"],
+		"floors": [1, 2], "pitched": true, "skin": "siding",
 		"roof": Color("8f6f5a"), "wall": Color("c9b8a0"), "floor": Color("8a6f52")},
-	"shop": {"name": "가게", "rooms": ["shop", "storage", "office"],
+	"shop": {"name": "가게", "rooms": ["shop", "storage", "office"], "upper": ["office", "storage", "oneroom"], "floors": [1, 3], "skin": "shopfront",
 		"roof": Color("5f7f8f"), "wall": Color("b9c2c8"), "floor": Color("9a9a92")},
-	"office": {"name": "사무실", "bath": true, "rooms": ["office", "office", "storage", "office"],
+	"office": {"name": "사무실", "bath": true, "rooms": ["office", "office", "storage", "office"], "floors": [3, 5], "skin": "glass",
 		"roof": Color("7d848f"), "wall": Color("aab0b8"), "floor": Color("70757e")},
 	"warehouse": {"name": "창고", "rooms": ["storage", "storage", "office"],
 		"roof": Color("6f7a6a"), "wall": Color("9aa392"), "floor": Color("6a6a64")},
 	# 여기부터는 places.gd의 장소들과 상가에 섞이는 가게. sign = 간판을 달아요. split = 방을 덜 나눠요 (클수록 넓은 방)
 	"garage": {"name": "정비소", "sign": true, "split": 2, "rooms": ["workshop", "office"],
 		"roof": Color("6b6f78"), "wall": Color("b08a4a"), "floor": Color("5c5c5a")},
-	"pcbang": {"name": "피씨방", "sign": true, "split": 2, "rooms": ["pcroom", "storage"],
+	"pcbang": {"name": "피씨방", "sign": true, "split": 2, "rooms": ["pcroom", "storage"], "upper": ["office", "storage"], "floors": [1, 3],
 		"roof": Color("3f4a66"), "wall": Color("5d6f9a"), "floor": Color("3c3f4a")},
-	"karaoke": {"name": "노래방", "sign": true, "rooms": ["singing", "singing", "singing", "barroom"],
+	"karaoke": {"name": "노래방", "sign": true, "rooms": ["singing", "singing", "singing", "barroom"], "floors": [1, 3],
 		"roof": Color("5a3f66"), "wall": Color("8a5f9a"), "floor": Color("4a3a4f")},
-	"bar": {"name": "단란주점", "sign": true, "split": 1, "rooms": ["barroom", "singing", "storage"],
+	"bar": {"name": "단란주점", "sign": true, "split": 1, "rooms": ["barroom", "singing", "storage"], "floors": [1, 2],
 		"roof": Color("4a3038"), "wall": Color("7f4a55"), "floor": Color("4f3a34")},
-	"chinese": {"name": "중국집", "sign": true, "split": 2, "rooms": ["diner", "cookroom"],
+	"chinese": {"name": "중국집", "sign": true, "split": 2, "rooms": ["diner", "cookroom"], "upper": ["diner", "oneroom"], "floors": [1, 3],
 		"roof": Color("8a2f2a"), "wall": Color("c9a24a"), "floor": Color("7a4a3a")},
-	"bbq": {"name": "고깃집", "sign": true, "split": 2, "rooms": ["grillroom", "cookroom"],
+	"bbq": {"name": "고깃집", "sign": true, "split": 2, "rooms": ["grillroom", "cookroom"], "upper": ["grillroom", "oneroom"], "floors": [1, 3],
 		"roof": Color("5f4436"), "wall": Color("b57a4a"), "floor": Color("6a5444")},
-	"grocer": {"name": "식료품점", "sign": true, "split": 1, "rooms": ["market", "storage"],
+	"grocer": {"name": "식료품점", "sign": true, "split": 1, "rooms": ["market", "storage"], "upper": ["storage", "oneroom"], "floors": [1, 2],
 		"roof": Color("4f7a55"), "wall": Color("a9b89a"), "floor": Color("8f8f84")},
 	"kiosk": {"name": "매점", "sign": true, "split": 2, "rooms": ["market", "storage"],
 		"roof": Color("7a8f5a"), "wall": Color("c2c2a0"), "floor": Color("8f8f84")},
 	"beachshop": {"name": "해변 가게", "sign": true, "split": 2, "rooms": ["market", "diner"],
 		"roof": Color("4a8a94"), "wall": Color("e0d4b0"), "floor": Color("a8956c")},
-	"lodge": {"name": "산장", "sign": true, "split": 1, "rooms": ["studio", "bedroom", "workshop"],
+	"lodge": {"name": "산장", "sign": true, "split": 1, "rooms": ["studio", "bedroom", "workshop"], "upper": ["bedroom", "bedroom"], "floors": [2, 2], "pitched": true, "skin": "siding",
 		"roof": Color("5a4030"), "wall": Color("8a6a48"), "floor": Color("6f5238")},
-	"police": {"name": "경찰서", "sign": true, "bath": true, "rooms": ["office", "armsroom", "cells", "office", "armsroom"],
+	"police": {"name": "경찰서", "sign": true, "bath": true, "rooms": ["office", "armsroom", "cells", "office", "armsroom"], "upper": ["office", "office", "dorm"], "floors": [2, 3],
 		"roof": Color("3a4f78"), "wall": Color("aab4c4"), "floor": Color("6a707c")},
-	"firehouse": {"name": "소방서", "sign": true, "split": 1, "rooms": ["fireroom", "dorm", "infirmary"],
+	"firehouse": {"name": "소방서", "sign": true, "split": 1, "rooms": ["fireroom", "dorm", "infirmary"], "upper": ["dorm", "office"], "floors": [2, 2],
 		"roof": Color("8f3a30"), "wall": Color("c4a89a"), "floor": Color("6e6a66")},
-	"museum": {"name": "박물관", "sign": true, "split": 1, "rooms": ["gallery", "gallery", "office", "gallery"],
+	"museum": {"name": "박물관", "sign": true, "split": 1, "rooms": ["gallery", "gallery", "office", "gallery"], "floors": [2, 2],
 		"roof": Color("8a8064"), "wall": Color("d4c9a8"), "floor": Color("8c7a62")},
-	"school": {"name": "학교", "sign": true, "bath": true, "rooms": ["classroom", "classroom", "classroom", "infirmary", "office", "classroom"],
+	"school": {"name": "학교", "sign": true, "bath": true, "rooms": ["classroom", "classroom", "classroom", "infirmary", "office", "classroom"], "floors": [3, 3],
 		"roof": Color("8f7a5a"), "wall": Color("d0b890"), "floor": Color("9a8260")},
 	"gym": {"name": "체육관", "sign": true, "split": 3, "rooms": ["gymhall"],
 		"roof": Color("5a7a8a"), "wall": Color("b0b8b8"), "floor": Color("a8804c")},
@@ -137,24 +140,114 @@ const TYPES := {
 		"roof": Color("4f5a3c"), "wall": Color("7a8262"), "floor": Color("62604e")},
 	"armory": {"name": "무기고", "sign": true, "split": 1, "rooms": ["armydepot", "armydepot", "office"],
 		"roof": Color("40482f"), "wall": Color("6a7050"), "floor": Color("54534a")},
+	# 아파트: 벽돌로 쌓은 낮은 것, 시멘트로 지은 것, 단지에 늘어선 높은 것
+	"apt_brick": {"name": "벽돌 아파트", "plan": "flats", "bath": true, "rooms": ["studio", "bedroom", "oneroom", "bedroom"], "floors": [4, 6], "skin": "brick",
+		"roof": Color("5a4a44"), "wall": Color("9a5140"), "floor": Color("8a6f52")},
+	"apt_cement": {"name": "시멘트 아파트", "plan": "flats", "bath": true, "rooms": ["studio", "bedroom", "oneroom", "bedroom"], "floors": [5, 9], "skin": "cement",
+		"roof": Color("6d7072"), "wall": Color("a3a49e"), "floor": Color("8f8468")},
+	"apt_korea": {"name": "아파트", "sign": true, "plan": "flats", "bath": true, "rooms": ["studio", "bedroom", "oneroom", "bedroom"], "floors": [9, 12], "skin": "danji",
+		"roof": Color("6f7f78"), "wall": Color("d8d2c0"), "floor": Color("a08458")},
 }
 
 
-## r 자리에 건물 한 채를 지어요. roof = 1 낮은 건물, 2 높은 건물
-static func build(w: Sector, rng: RandomNumberGenerator, r: Rect2i, type: String, roof: int) -> void:
+## r 자리에 건물 한 채를 지어요. floors = 층수 (0이면 건물 종류에 맞게 골라요)
+## 2층부터는 여기서 만들지 않아요. 누가 계단을 올라갈 때 plan_floor로 그때 만들어요 (floors.gd).
+static func build(w: Sector, rng: RandomNumberGenerator, r: Rect2i, type: String, floors: int) -> void:
+	if floors <= 0:
+		floors = roll_floors(rng, type)
+	var climbs := stairs_of(r, type).size() == 2
+	if not climbs:
+		floors = 1   # 계단 놓을 자리가 없을 만큼 좁아요
+	w.add_building(r, type, floors, climbs and (floors > 1 or not TYPES[type].get("pitched", false)))
+	plan_floor(w, rng, w.buildings[w.buildings.size() - 1], 0)
+
+
+static func roll_floors(rng: RandomNumberGenerator, type: String) -> int:
+	var span: Array = TYPES[type].get("floors", [1, 1])
+	return rng.randi_range(span[0], span[1])
+
+
+## 계단 두 칸의 자리. 층마다 번갈아 써요: 0층에서 첫째 칸으로 올라가면 1층의 그 칸이 내려가는 계단이고, 둘째 칸이 올라가는 계단이에요.
+static func stairs_of(r: Rect2i, type: String) -> Array[Vector2i]:
+	var room := r.grow(-1)
+	if room.size.x < 3 or room.size.y < 3:
+		return []
+	if TYPES[type].get("plan", "") == "flats" and room.size.y > room.size.x:
+		return [room.position, room.position + Vector2i(0, 2)]   # 복도가 서쪽 벽을 따라 나요
+	return [room.position, room.position + Vector2i(2, 0)]
+
+
+## 이 건물 k층에서 올라가는 계단 칸. 없으면 (-1, -1). k = 0이 땅 층이에요. 맨 위층의 계단은 옥상으로 나가요.
+static func stair_up(b: Dictionary, k: int) -> Vector2i:
+	if not b.get("st", false) or k >= int(b["roof"]) or (k == int(b["roof"]) - 1 and TYPES[b["type"]].get("pitched", false)):
+		return Vector2i(-1, -1)
+	return stairs_of(rect_of(b), b["type"])[k % 2]
+
+
+static func stair_down(b: Dictionary, k: int) -> Vector2i:
+	if not b.get("st", false) or k <= 0:
+		return Vector2i(-1, -1)
+	return stairs_of(rect_of(b), b["type"])[(k + 1) % 2]
+
+
+static func rect_of(b: Dictionary) -> Rect2i:
+	return Rect2i(b["x"], b["y"], b["w"], b["h"])
+
+
+## 건물 b의 k층을 w에 그려 넣어요: 벽, 바닥, 방, 문, 계단, 가구
+static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: int) -> void:
+	var r := rect_of(b)
+	var type: String = b["type"]
 	# 바깥벽과 바닥
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
 			var edge := x == r.position.x or y == r.position.y or x == r.end.x - 1 or y == r.end.y - 1
 			w.set_tile(Vector2i(x, y), "w" if edge else "f")
-	w.add_building(r, type, roof)
 
-	# 안쪽을 방으로 나눠요.
+	# 안쪽을 방으로 나눠요. 계단 앞은 늘 비워 둬요.
 	var rooms: Array[Rect2i] = []
 	var gaps := {}   # 방과 방 사이의 문 자리
-	_split_rooms(w, rng, r.grow(-1), rooms, gaps, TYPES[type].get("split", 0))
+	if b["st"]:
+		for c in stairs_of(r, type):
+			gaps[c] = true
+	var flats: bool = TYPES[type].get("plan", "") == "flats" and mini(r.size.x, r.size.y) >= 9
+	if flats:
+		_split_flats(w, rng, r.grow(-1), rooms, gaps)
+	else:
+		_split_rooms(w, rng, r.grow(-1), rooms, gaps, TYPES[type].get("split", 0))
+	if stair_up(b, k).x >= 0:
+		w.set_tile(stair_up(b, k), "^")
+	if stair_down(b, k).x >= 0:
+		w.set_tile(stair_down(b, k), "v")
+	if k == 0:
+		_front_doors(w, rng, r, gaps)
 
-	# 바깥문: 밖이 길이고 안이 바닥인 벽 칸 중에서 골라요.
+	# 방마다 가구를 벽에 붙여 놓아요.
+	# 큰 방부터 차례로 방 종류를 정해요. 화장실은 방이 셋 이상일 때 가장 작은 방이에요.
+	var kinds: Array = TYPES[type]["rooms"]
+	if k > 0:
+		kinds = TYPES[type].get("upper", kinds)
+	if flats:
+		# 아파트는 집마다 거실, 침실, (넓으면) 화장실이 차례로 있어요.
+		for room in rooms:
+			var small := mini(room.size.x, room.size.y) <= 2 and room.get_area() <= 6
+			_furnish(w, rng, r, room, "bath" if small else ("bedroom" if mini(room.size.x, room.size.y) <= 3 else ("studio" if rng.randf() < 0.75 else "oneroom")), gaps)
+		return
+	rooms.sort_custom(func(a: Rect2i, c: Rect2i) -> bool: return a.size.x * a.size.y > c.size.x * c.size.y)
+	var bath: bool = TYPES[type].get("bath", false) and rooms.size() >= 3
+	var plain := rooms.size() - (1 if bath else 0)   # 화장실을 뺀 방 수
+	for i in rooms.size():
+		var kind: String = kinds[i % kinds.size()]
+		if bath and i == rooms.size() - 1:
+			kind = "bath"
+		elif type == "house" and k == 0 and int(b["roof"]) == 1 and plain <= 2:
+			# 방이 적은 집: 거실 겸 부엌 하나에 침실 하나, 단칸방이면 침대까지 한 방에 둬요.
+			kind = "bedroom" if i == 1 else ("studio" if plain == 2 else "oneroom")
+		_furnish(w, rng, r, rooms[i], kind, gaps)
+
+
+## 바깥문: 밖이 길이고 안이 바닥인 벽 칸 중에서 골라요.
+static func _front_doors(w: Sector, rng: RandomNumberGenerator, r: Rect2i, gaps: Dictionary) -> void:
 	var spots: Array[Vector2i] = []
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
@@ -179,20 +272,53 @@ static func build(w: Sector, rng: RandomNumberGenerator, r: Rect2i, type: String
 		w.set_tile(c, "d" if rng.randf() < 0.6 else "o")
 		gaps[c] = true
 
-	# 방마다 가구를 벽에 붙여 놓아요.
-	# 큰 방부터 차례로 방 종류를 정해요. 화장실은 방이 셋 이상일 때 가장 작은 방이에요.
-	rooms.sort_custom(func(a: Rect2i, c: Rect2i) -> bool: return a.size.x * a.size.y > c.size.x * c.size.y)
-	var kinds: Array = TYPES[type]["rooms"]
-	var bath: bool = TYPES[type].get("bath", false) and rooms.size() >= 3
-	var plain := rooms.size() - (1 if bath else 0)   # 화장실을 뺀 방 수
-	for i in rooms.size():
-		var kind: String = kinds[i % kinds.size()]
-		if bath and i == rooms.size() - 1:
-			kind = "bath"
-		elif type == "house" and plain <= 2:
-			# 방이 적은 집: 거실 겸 부엌 하나에 침실 하나, 단칸방이면 침대까지 한 방에 둬요.
-			kind = "bedroom" if i == 1 else ("studio" if plain == 2 else "oneroom")
-		_furnish(w, rng, r, rooms[i], kind, gaps)
+
+## 아파트 한 층: 긴 쪽을 따라 폭 2칸짜리 복도가 나고, 복도를 따라 집들이 늘어서요.
+## (u, v)는 복도를 따라 잰 자리와 복도에서 멀어지는 쪽으로 잰 자리예요.
+static func _split_flats(w: Sector, rng: RandomNumberGenerator, room: Rect2i, rooms: Array[Rect2i], gaps: Dictionary) -> void:
+	var turn := room.size.y > room.size.x
+	var long := room.size.y if turn else room.size.x
+	var deep := room.size.x if turn else room.size.y
+	var at := func(u: int, v: int) -> Vector2i: return room.position + (Vector2i(v, u) if turn else Vector2i(u, v))
+	for u in long:
+		w.set_tile(at.call(u, 2), "w")
+	var homes := maxi(1, (long + 1) / 8)
+	var u0 := 0
+	for i in homes:
+		var u1 := (long + 1) * (i + 1) / homes - 1   # 이 집이 끝나는 줄 (여기에 옆집과의 벽)
+		if i < homes - 1:
+			for v in range(3, deep):
+				w.set_tile(at.call(u1, v), "w")
+		# 현관문
+		var door: Vector2i = at.call(u0 + rng.randi_range(1, 2), 2)
+		w.set_tile(door, "d" if rng.randf() < 0.7 else "o")
+		gaps[door] = true
+		# 거실과 침실 사이의 벽
+		var bed := 3 if u1 - u0 >= 8 else 2
+		var part := u1 - bed - 1
+		var hole := rng.randi_range(3, 4)
+		for v in range(3, deep):
+			w.set_tile(at.call(part, v), "f" if v == hole else "w")
+		gaps[at.call(part, hole)] = true
+		_flat_room(rooms, room, turn, u0, 3, part - u0, deep - 3)
+		if deep >= 11:
+			# 깊은 집은 침실 안쪽에 화장실이 있어요.
+			var gap := rng.randi_range(part + 1, u1 - 1)
+			for u in range(part + 1, u1):
+				w.set_tile(at.call(u, deep - 3), "f" if u == gap else "w")
+			gaps[at.call(gap, deep - 3)] = true
+			_flat_room(rooms, room, turn, part + 1, 3, bed, deep - 6)
+			_flat_room(rooms, room, turn, part + 1, deep - 2, bed, 2)
+		else:
+			_flat_room(rooms, room, turn, part + 1, 3, bed, deep - 3)
+		u0 = u1 + 1
+
+
+static func _flat_room(rooms: Array[Rect2i], room: Rect2i, turn: bool, u: int, v: int, du: int, dv: int) -> void:
+	if turn:
+		rooms.append(Rect2i(room.position + Vector2i(v, u), Vector2i(dv, du)))
+	else:
+		rooms.append(Rect2i(room.position + Vector2i(u, v), Vector2i(du, dv)))
 
 
 static func _split_rooms(w: Sector, rng: RandomNumberGenerator, r: Rect2i, rooms: Array[Rect2i], gaps: Dictionary, depth: int) -> void:
@@ -277,7 +403,7 @@ static func _furnish(w: Sector, rng: RandomNumberGenerator, building: Rect2i, ro
 ## 이 칸에 가구를 놓아요. 가구 때문에 못 가는 곳이 생기면 포기하고 false
 static func _place(w: Sector, rng: RandomNumberGenerator, building: Rect2i, c: Vector2i, id: String) -> bool:
 	w.set_tile(c, "u")
-	if not _all_reachable(w, building):
+	if not _still_joined(w, c) and not _all_reachable(w, building):
 		w.set_tile(c, "f")
 		return false
 	# 등을 댈 벽이 어느 쪽인지: 0 = 위(y-1), 1 = 오른쪽(x+1), 2 = 아래(y+1), 3 = 왼쪽(x-1)
@@ -294,6 +420,28 @@ static func _place(w: Sector, rng: RandomNumberGenerator, building: Rect2i, c: V
 		"searched": loot_kind == "",
 	}
 	return true
+
+
+## 이 칸을 막아도 바로 둘레 여덟 칸만으로 길이 이어지는지. 이어지면 건물 전체를 훑어볼 필요가 없어요.
+static func _still_joined(w: Sector, c: Vector2i) -> bool:
+	const RING: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
+	var free: Array[bool] = []
+	for d in RING:
+		free.append("fod".contains(w.tile_at(c + d)))
+	# 둘레를 한 바퀴 돌면서 끊긴 토막을 세요. 네 방향 칸이 든 토막이 하나면 돼요.
+	var start := free.find(false)
+	if start < 0:
+		return true
+	var parts := 0
+	var used := false
+	for i in range(1, 9):
+		var k := (start + i) % 8
+		if not free[k]:
+			used = false
+		elif k % 2 == 0 and not used:
+			used = true
+			parts += 1
+	return parts == 1
 
 
 ## 건물 안의 바닥과 문 칸이 전부 서로 이어져 있는지

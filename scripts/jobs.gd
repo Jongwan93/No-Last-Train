@@ -33,7 +33,7 @@ const LIST: Array[Dictionary] = [
 		"traits": ["big_pack", "long_runner"], "items": {}},
 	{"id": "athlete", "name": "육상 선수", "desc": "빠르고 지구력이 좋아요.",
 		"traits": ["fast_feet", "endurance"], "items": {}},
-	{"id": "gymnast", "name": "체조 선수", "desc": "벽과 지붕이 놀이터예요.",
+	{"id": "gymnast", "name": "체조 선수", "desc": "울타리도 옥상도 겁나지 않아요.",
 		"traits": ["limber", "strong_arms"], "items": {}, "fr_level": 2},
 	{"id": "burglar", "name": "빈집털이", "desc": "빠르고 조용하게 뒤져요.",
 		"traits": ["quick_hands", "soft_step"], "items": {}},

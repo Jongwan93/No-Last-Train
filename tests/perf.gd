@@ -1,7 +1,7 @@
 extends SceneTree
 ## 프레임 시간 재기 (창이 필요해요. 혼자 돌려야 정확해요. 저장을 안 건드리게 APPDATA를 임시 폴더로 바꿔서 돌리세요):
 ##   --path . -s res://tests/perf.gd
-## 달리기(1초에 900픽셀)와, 좀비 떼 75마리가 몰려올 때를 재요. 25초쯤 걸려요.
+## 달리기(1초에 900픽셀)와, 좀비 떼 75마리가 몰려올 때를 재요. 35초쯤 걸려요.
 var m: Node
 func _initialize() -> void: run()
 func run() -> void:
@@ -15,6 +15,9 @@ func run() -> void:
 	m.player.position = m.world.center_of(m.world.plan.places.find_key("chinatown") * 64 + Vector2i(24, 1))
 	await create_timer(1.5).timeout
 	await measure("차이나타운 달리기", 900.0, 6.0)
+	m.player.position = m.world.center_of(m.world.plan.places.find_key("complex") * 64 + Vector2i(50, 1))
+	await create_timer(1.5).timeout
+	await measure("아파트 단지 달리기", 900.0, 5.0)
 	m.player.position = home
 	await create_timer(1.5).timeout
 	for i in 3: m._spawn_raid(25, "")

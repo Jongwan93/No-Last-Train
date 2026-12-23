@@ -23,24 +23,36 @@ const LIST := {
 	"beach": {"name": "해변", "how": "layout", "zombies": 0.4},
 	"military": {"name": "군부대", "how": "layout", "zombies": 2.2},
 	"lodge": {"name": "산장", "how": "layout", "zombies": 0.1},
+	"complex": {"name": "아파트 단지", "how": "layout", "zombies": 1.5, "count": [0, 1, 3, 7], "on": [Region.RES]},
+	"flats": {"name": "아파트 거리", "how": "district", "zombies": 1.2, "count": [0, 2, 6, 16], "on": [Region.RES, Region.COM]},
 }
 
 const DISTRICTS := {
-	"chinatown": {"yard": 0.0, "park": 0.02, "empty": 0.03, "high": 0.08, "types": ["chinese", "chinese", "grocer", "shop", "karaoke", "bar"]},
-	"koreatown": {"yard": 0.0, "park": 0.02, "empty": 0.03, "high": 0.12, "types": ["bbq", "bbq", "grocer", "pcbang", "karaoke", "bar"]},
+	"chinatown": {"yard": 0.0, "park": 0.02, "empty": 0.03, "high": 0.08, "tall": [3, 5], "types": ["chinese", "chinese", "grocer", "shop", "karaoke", "bar"]},
+	"flats": {"yard": 0.03, "park": 0.1, "empty": 0.03, "high": 0.0, "tall": [4, 6], "whole": true, "types": ["apt_brick", "apt_brick", "apt_cement", "apt_cement", "shop"]},
+	"koreatown": {"yard": 0.0, "park": 0.02, "empty": 0.03, "high": 0.12, "tall": [4, 6], "types": ["bbq", "bbq", "grocer", "pcbang", "karaoke", "bar"]},
 }
 
 ## 구역 안 배치. 좌표는 구역 왼쪽 위에서 잰 칸이고, 도로(0~2)를 비워 4~61을 써요.
-##   ["ground", x, y, 폭, 높이, 바닥]     ["fence", x, y, 폭, 높이, [[틈 x, 틈 y], ...]]   ["b", x, y, 폭, 높이, 건물 종류, 층]
+##   ["ground", x, y, 폭, 높이, 바닥]     ["fence", x, y, 폭, 높이, [[틈 x, 틈 y], ...]]   ["b", x, y, 폭, 높이, 건물 종류, 층수 (0 = 종류에 맞게)]
 ##   ["solid", x, y, 폭, 높이, "#" 또는 "H"]   ["trees", x, y, 폭, 높이, 비율]   ["v", 탈것, x, y, 방향, 망가졌을 확률]
 const LAYOUTS := {
 	"school": [
 		["ground", 4, 4, 58, 58, "."],
 		["fence", 5, 5, 56, 56, [[30, 60], [31, 60], [32, 60], [33, 60], [30, 5], [31, 5], [32, 5]]],
-		["b", 8, 9, 21, 11, "school", 1], ["b", 34, 9, 21, 11, "school", 1], ["b", 8, 25, 15, 13, "gym", 1],
+		["b", 8, 9, 21, 11, "school", 0], ["b", 34, 9, 21, 11, "school", 0], ["b", 8, 25, 15, 13, "gym", 1],
 		["ground", 27, 25, 30, 30, ","], ["ground", 31, 29, 22, 22, ":"],
 		["trees", 8, 42, 14, 14, 0.12],
 		["v", "bicycle", 10, 22, 0.0, 0.0], ["v", "bicycle", 14, 22, 0.0, 0.0], ["v", "car", 30, 22, 0.0, 0.3],
+	],
+	"complex": [
+		["ground", 4, 4, 58, 58, "."],
+		["fence", 5, 5, 56, 56, [[49, 60], [50, 60], [51, 60], [49, 5], [50, 5], [51, 5], [5, 21], [5, 22], [5, 39], [5, 40]]],
+		["trees", 8, 19, 39, 2, 0.2], ["trees", 8, 37, 39, 2, 0.2], ["trees", 8, 55, 39, 3, 0.16],
+		["b", 7, 7, 41, 10, "apt_korea", 0], ["b", 7, 25, 41, 10, "apt_korea", 0], ["b", 7, 43, 41, 10, "apt_korea", 0],
+		["ground", 52, 9, 7, 8, ":"], ["trees", 52, 19, 7, 5, 0.15], ["b", 52, 27, 7, 7, "kiosk", 1],
+		["v", "car", 56, 39, 0.0, 0.3], ["v", "car", 56, 43, 0.0, 0.3], ["v", "car", 56, 47, 0.0, 0.3], ["v", "car", 56, 51, 0.0, 0.3],
+		["v", "bicycle", 50, 36, 0.0, 0.0], ["v", "motorcycle", 51, 24, 0.0, 0.3],
 	],
 	"park": [
 		["ground", 4, 4, 58, 58, ","], ["trees", 4, 4, 58, 58, 0.09],
@@ -52,7 +64,7 @@ const LAYOUTS := {
 	"airport": [
 		["ground", 4, 4, 58, 58, "."],
 		["b", 7, 7, 22, 12, "terminal", 1], ["b", 33, 7, 13, 12, "hangar", 1], ["b", 49, 7, 13, 12, "hangar", 1],
-		["b", 7, 22, 5, 5, "tower", 2], ["solid", 16, 23, 3, 3, "#"], ["solid", 21, 23, 3, 3, "#"],
+		["b", 7, 22, 5, 5, "tower", 5], ["solid", 16, 23, 3, 3, "#"], ["solid", 21, 23, 3, 3, "#"],
 		["v", "plane", 38, 25, 0.0, 0.3], ["v", "plane", 9, 50, 0.0, 0.0], ["v", "helicopter", 53, 30, 0.6, 0.2],
 		["v", "car", 26, 32, 0.0, 0.3], ["v", "car", 14, 32, 0.0, 0.3],
 	],
@@ -60,13 +72,13 @@ const LAYOUTS := {
 		["ground", 4, 4, 58, 58, "."],
 		["fence", 5, 5, 56, 56, [[30, 60], [31, 60], [32, 60], [33, 60], [60, 30], [60, 31], [60, 32]]],
 		["b", 8, 8, 22, 14, "factory", 1], ["b", 35, 8, 20, 13, "factory", 1],
-		["b", 8, 27, 14, 11, "warehouse", 1], ["b", 8, 43, 12, 9, "office", 1],
+		["b", 8, 27, 14, 11, "warehouse", 1], ["b", 8, 43, 12, 9, "office", 2],
 		["solid", 40, 27, 3, 3, "H"], ["solid", 46, 27, 4, 4, "#"], ["solid", 52, 27, 4, 4, "#"], ["solid", 46, 34, 4, 4, "#"], ["solid", 52, 34, 4, 4, "#"],
 		["v", "car", 28, 45, 1.57, 0.3], ["v", "car", 40, 45, 1.57, 0.3],
 	],
 	"logistics": [
 		["ground", 4, 4, 58, 58, "."],
-		["b", 7, 7, 22, 15, "depot", 1], ["b", 34, 7, 22, 15, "depot", 1], ["b", 44, 44, 13, 10, "office", 1],
+		["b", 7, 7, 22, 15, "depot", 1], ["b", 34, 7, 22, 15, "depot", 1], ["b", 44, 44, 13, 10, "office", 3],
 		["solid", 8, 28, 5, 2, "#"], ["solid", 15, 28, 5, 2, "#"], ["solid", 22, 28, 5, 2, "#"],
 		["solid", 8, 32, 5, 2, "#"], ["solid", 15, 32, 5, 2, "#"], ["solid", 22, 32, 5, 2, "#"],
 		["solid", 8, 40, 5, 2, "#"], ["solid", 15, 40, 5, 2, "#"], ["solid", 8, 44, 5, 2, "#"], ["solid", 15, 44, 5, 2, "#"],
@@ -77,7 +89,7 @@ const LAYOUTS := {
 		["fence", 5, 5, 56, 56, [[30, 60], [31, 60], [32, 60], [5, 30], [5, 31], [5, 32], [60, 30], [60, 31], [60, 32], [30, 5], [31, 5], [32, 5]]],
 		["solid", 7, 7, 2, 2, "H"], ["solid", 57, 7, 2, 2, "H"], ["solid", 7, 57, 2, 2, "H"], ["solid", 57, 57, 2, 2, "H"],
 		["b", 11, 9, 16, 9, "barracks", 1], ["b", 11, 21, 16, 9, "barracks", 1], ["b", 11, 35, 16, 9, "barracks", 1],
-		["b", 36, 9, 14, 10, "armory", 1], ["b", 36, 23, 15, 11, "office", 1], ["b", 11, 47, 14, 9, "garage", 1],
+		["b", 36, 9, 14, 10, "armory", 1], ["b", 36, 23, 15, 11, "office", 2], ["b", 11, 47, 14, 9, "garage", 1],
 		["v", "helicopter", 48, 48, 0.8, 0.15], ["v", "car", 34, 44, 1.57, 0.2], ["v", "car", 34, 50, 1.57, 0.2], ["v", "motorcycle", 30, 38, 0.0, 0.1],
 	],
 }
@@ -274,4 +286,4 @@ static func _beach(s: Sector, rng: RandomNumberGenerator) -> void:
 static func _lodge(s: Sector, rng: RandomNumberGenerator) -> void:
 	var r := Rect2i(s.ox + rng.randi_range(14, 38), s.oy + rng.randi_range(14, 38), 11, 9)
 	s.fill_rect(r.grow(2), ",")
-	Buildings.build(s, rng, r, "lodge", 1)
+	Buildings.build(s, rng, r, "lodge", 0)

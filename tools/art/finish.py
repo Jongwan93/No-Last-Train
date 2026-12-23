@@ -79,10 +79,10 @@ def lay_ground(name, tex, step=7.0):
 
 speck = rng.random((N, N))
 base = fbm(N, N, 90) * 0.55 + fbm(N, N, 20) * 0.25 + nd.gaussian_filter(speck, 0.8, mode="wrap") * 0.4
-ck = cracks(N, 4, 0.8, 130)
+ck = cracks(N, 3, 0.8, 80)
 asphalt = paint(base * 1.1 - 0.12, (62, 61, 60), (118, 115, 108))
-asphalt *= (1 - 0.5 * ck)[..., None]
-asphalt *= (1 - 0.35 * np.clip(fbm(N, N, 40) * 3.2 - 1.95, 0, 1))[..., None]
+asphalt *= (1 - 0.26 * ck)[..., None]
+asphalt *= (1 - 0.2 * np.clip(fbm(N, N, 40) * 3.2 - 1.95, 0, 1))[..., None]
 lay_ground("asphalt", asphalt)
 
 yy, xx = np.mgrid[0:N, 0:N]
@@ -156,9 +156,10 @@ def grime(h, w, seed):
     return (1 - streak) * (1 - low) * (1 - blot)
 
 
+# 벽은 층마다 따로: 이름 wall_재질_층_모양_쪽. 층 0 = 땅 층(72픽셀), 1 = 그 위층들(54픽셀). 색은 게임에서 곱해요
 W4 = 128
-for kind in ["siding", "plaster", "brick", "metal"]:
-    for hp in [72, 150]:
+for kind in ["siding", "plaster", "brick", "metal", "cement", "danji", "panel"]:
+    for up, hp in enumerate([72, 54]):
         H4 = hp * 4
         y, x = np.mgrid[0:H4, 0:W4]
         for var in range(4):
@@ -178,15 +179,33 @@ for kind in ["siding", "plaster", "brick", "metal"]:
                 r2 = y // 14
                 v = 0.58 + (np.random.default_rng(seed).random(9000)[r2 * 20 + (x + (r2 % 2) * 14) // 28] - 0.5) * 0.3 + (n1 - 0.5) * 0.1
                 v = np.where((y % 14 < 3) | ((x + (r2 % 2) * 14) % 28 < 3), 0.38, v)
-            else:
-                v = 0.6 + 0.16 * np.sin(x / 16 * 6.283) + (n1 - 0.5) * 0.12 - 0.3 * (y % 288 < 4)
+            elif kind == "metal":
+                v = 0.6 + 0.16 * np.sin(x / 16 * 6.283) + (n1 - 0.5) * 0.12
                 rust = np.clip(tnoise(H4, W4, 60, 9, seed + 5) * 3 - 1.9, 0, 1)
                 v = v * (1 - 0.45 * rust)
-            v = v * grime(H4, W4, seed + 9)
-            v = np.where(y < 14, v * 0.55, v)                      # 처마 그늘
-            v = np.where((y >= H4 - 12), v * 0.62, v)              # 바닥 닿는 곳
+            elif kind in ("cement", "danji"):
+                # 시멘트: 넓은 얼룩, 거푸집 자국, 때때로 금
+                v = 0.7 + (tnoise(H4, W4, 46, 30, seed) - 0.5) * 0.22 + (rng.random((H4, W4)) - 0.5) * 0.06
+                if kind == "cement":
+                    v -= 0.1 * ((x % 64 < 3) | (y % 96 < 3))
+                    v *= 1 - 0.5 * np.tile(cracks(W4, 2, 0.9, 60), (3, 1))[:H4]
+                else:
+                    v += 0.05
+            else:
+                v = 0.62 + (tnoise(H4, W4, 50, 50, seed) - 0.5) * 0.12 - 0.2 * (y % 108 < 4) - 0.14 * (x % 64 < 3)
+            if up:
+                streak = tnoise(1, W4, 1, 6, seed + 9) ** 2 * np.linspace(0.55, 0.1, H4)[:, None]
+                v = v * (1 - streak) * (1 - 0.2 * np.clip(tnoise(H4, W4, 40, 40, seed + 11) * 3 - 1.8, 0, 1))
+            else:
+                v = v * grime(H4, W4, seed + 9)
+                v = np.where((y >= H4 - 12), v * 0.62, v)              # 바닥 닿는 곳
+            if kind in ("cement", "danji", "brick") and up:
+                # 층과 층 사이의 턱
+                lip = 14 if kind != "danji" else 20
+                v = np.where(y >= H4 - lip, 0.8 + (n1 - 0.5) * 0.12, v)
+                v = np.where((y >= H4 - 4), v * 0.55, v)
             for right in [False, True]:
-                lay_face(f"wall_{kind}_{hp}_{var}_{'r' if right else 'l'}", rgba(paint(v, (12, 12, 16), (255, 251, 243))), right, 11)
+                lay_face(f"wall_{kind}_{up}_{var}_{'r' if right else 'l'}", rgba(paint(v, (12, 12, 16), (255, 251, 243))), right, 11)
 
 # 방 안쪽 벽: 바랜 벽지와 굽도리
 for var in range(4):
@@ -218,37 +237,118 @@ def finish_face(name, im, tint_noise=0.18, step=8.0):
 
 
 # 창문: 0 어두움, 1 불빛, 2 판자, 3 깨짐, 4 커튼
+GLASS = {0: (24, 29, 34), 1: (196, 142, 66), 2: (15, 14, 14), 3: (30, 37, 43), 4: (22, 25, 29)}
+
+
+def panes(d, box, st, bar, cols=2, rows=2, seed=0):
+    """유리창 하나: 비친 하늘, 커튼, 창살, 깨진 조각, 덧댄 판자. box는 4배 크기의 자리"""
+    x0, y0, x1, y1 = box
+    w, h = x1 - x0, y1 - y0
+    at = lambda u, v: (x0 + w * u, y0 + h * v)
+    d.rectangle(box, fill=GLASS[st])
+    if st in (0, 4):
+        d.polygon([at(0, .6), at(.78, 0), at(1, 0), at(1, .08), at(.1, .8), at(0, .8)], fill=(43, 52, 58))
+    if st == 4:
+        d.polygon([at(0, 0), at(.4, 0), at(.2, .5), at(.26, 1), at(0, 1)], fill=(92, 80, 66))
+        d.polygon([at(1, 0), at(.7, 0), at(.86, .5), at(.76, 1), at(1, 1)], fill=(80, 69, 58))
+        for u in (.09, .21, .8, .91):
+            d.line((*at(u, .02), *at(u - .03, .98)), fill=(62, 53, 45), width=2)
+    if st == 1:
+        d.rectangle((*at(0, .72), *at(1, 1)), fill=(150, 104, 48))
+    if st in (0, 1, 4):
+        for i in range(1, cols):
+            d.rectangle((at(i / cols, 0)[0] - 2, y0, at(i / cols, 0)[0] + 2, y1), fill=bar)
+        for i in range(1, rows):
+            d.rectangle((x0, at(0, i / rows)[1] - 2, x1, at(0, i / rows)[1] + 2), fill=bar)
+    d.rectangle((x0, y0, x1, y0 + 5), fill=tuple(int(c * 0.5) for c in GLASS[st]))
+    if st == 3:
+        # 들쭉날쭉한 구멍과 거기서 뻗은 금
+        r = np.random.default_rng(seed + 60)
+        cu, cv = 0.35 + 0.3 * r.random(), 0.4 + 0.25 * r.random()
+        hole = []
+        for i in range(11):
+            a = i / 11 * 6.283
+            far = (0.2 if i % 2 else 0.42) * (0.7 + 0.6 * r.random())
+            hole.append(at(np.clip(cu + np.cos(a) * far, 0, 1), np.clip(cv + np.sin(a) * far, 0.02, 1)))
+            if i % 2 == 0:
+                d.line((*hole[-1], *at(np.clip(cu + np.cos(a) * 0.8, 0, 1), np.clip(cv + np.sin(a) * 0.8, 0, 1))), fill=(78, 92, 98), width=2)
+        d.polygon(hole, fill=(6, 6, 8))
+        d.line((*hole, hole[0]), fill=(98, 113, 118), width=2)
+        for i in range(1, cols):
+            d.rectangle((at(i / cols, 0)[0] - 2, y0, at(i / cols, 0)[0] + 2, y1), fill=bar)
+    if st == 2:
+        r = np.random.default_rng(seed + 3)
+        n = max(3, round(h / 26))
+        for i in range(n):
+            c = [(104, 80, 54), (88, 67, 46), (112, 88, 62), (82, 62, 43)][i % 4]
+            yy0, dy = y0 + h * (i + 0.12) / n, float(r.normal(0, 5))
+            d.polygon([(x0 - 7, yy0), (x1 + 7, yy0 + dy), (x1 + 7, yy0 + dy + 17), (x0 - 7, yy0 + 17)], fill=c)
+            d.line((x0 - 7, yy0 + 17, x1 + 7, yy0 + dy + 17), fill=(34, 26, 19), width=4)
+            for nx, ny in ((x0 - 2, yy0 + 6), (x1 - 3, yy0 + dy + 6)):
+                d.ellipse((nx, ny, nx + 5, ny + 5), fill=(30, 28, 26))
+
+
 for st in range(5):
-    im, d = face_draw(18, 30)
+    im, d = face_draw(18, 30)                       # 집과 가게의 나무 창
     d.rectangle((0, 0, 71, 119), fill=(118, 108, 92))
     d.rectangle((0, 0, 71, 5), fill=(146, 135, 116))
     d.rectangle((-1, 110, 72, 119), fill=(150, 140, 122))
-    glass = {0: (24, 29, 34), 1: (196, 142, 66), 2: (15, 14, 14), 3: (8, 8, 10), 4: (22, 25, 29)}[st]
-    d.rectangle((7, 8, 64, 109), fill=glass)
-    if st in (0, 4):
-        d.polygon([(7, 70), (52, 8), (64, 8), (64, 16), (12, 90), (7, 90)], fill=(43, 52, 58))
-    if st == 4:
-        d.polygon([(7, 8), (30, 8), (18, 60), (22, 109), (7, 109)], fill=(92, 80, 66))
-        d.polygon([(64, 8), (46, 8), (56, 60), (50, 109), (64, 109)], fill=(80, 69, 58))
-        for sx in (12, 19, 53, 59):
-            d.line((sx, 10, sx - 2, 108), fill=(62, 53, 45), width=2)
-    if st in (0, 1, 4):
-        d.rectangle((33, 8, 38, 109), fill=(104, 95, 80))
-        d.rectangle((7, 54, 64, 59), fill=(104, 95, 80))
-    d.rectangle((7, 8, 64, 13), fill=tuple(int(c * 0.5) for c in glass))
-    if st == 3:
-        # 틀에 남은 날카로운 유리 조각
-        for tri in [[(7, 14), (7, 60), (17, 30)], [(7, 109), (30, 109), (13, 80)], [(64, 109), (64, 58), (55, 96), (44, 109)], [(64, 14), (44, 14), (60, 40)], [(24, 14), (34, 14), (28, 34)]]:
-            d.polygon(tri, fill=(86, 101, 106))
-            d.line((tri[0], tri[-1]), fill=(128, 144, 148), width=2)
-    if st == 2:
-        for i, (y0, dy) in enumerate([(14, 7), (40, -9), (64, 5), (88, -4)]):
-            c = [(104, 80, 54), (88, 67, 46), (112, 88, 62), (82, 62, 43)][i]
-            d.polygon([(-1, y0), (72, y0 + dy), (72, y0 + dy + 17), (-1, y0 + 17)], fill=c)
-            d.line((0, y0 + 17, 72, y0 + dy + 17), fill=(34, 26, 19), width=4)
-            for nx in (6, 64):
-                d.ellipse((nx, y0 + 6 + dy * nx / 72, nx + 5, y0 + 11 + dy * nx / 72), fill=(30, 28, 26))
+    panes(d, (7, 8, 64, 109), st, (104, 95, 80), seed=st)
     finish_face(f"window{st}", im)
+    im, d = face_draw(18, 34)                       # 벽돌 건물의 좁고 긴 창: 돌 창틀 위아래
+    d.rectangle((0, 0, 71, 15), fill=(132, 124, 110))
+    d.rectangle((0, 124, 71, 135), fill=(140, 131, 116))
+    d.rectangle((5, 16, 66, 124), fill=(58, 50, 44))
+    panes(d, (10, 18, 61, 122), st, (92, 86, 76), 1, 2, st + 10)
+    finish_face(f"brickwin{st}", im)
+    im, d = face_draw(24, 26)                       # 시멘트 건물의 알루미늄 창
+    d.rectangle((0, 0, 95, 103), fill=(96, 99, 99))
+    d.rectangle((0, 97, 95, 103), fill=(126, 126, 122))
+    panes(d, (6, 6, 89, 96), st, (104, 107, 107), 2, 1, st + 20)
+    finish_face(f"cementwin{st}", im)
+    im, d = face_draw(30, 44)                       # 아파트 단지의 베란다
+    d.rectangle((0, 0, 119, 175), fill=(88, 90, 88))
+    panes(d, (5, 5, 114, 108), st, (112, 114, 111), 4 if st % 2 else 2, 1, st + 30)
+    d.rectangle((0, 108, 119, 175), fill=(126, 122, 110))
+    for bx in range(6, 116, 10):
+        d.rectangle((bx, 118, bx + 5, 164), fill=(92, 89, 81))
+    d.rectangle((0, 106, 119, 114), fill=(150, 147, 135))
+    finish_face(f"danjiwin{st}", im, 0.24)
+    im, d = face_draw(32, 40)                       # 유리 건물의 이어진 창
+    d.rectangle((0, 0, 127, 159), fill=(52, 58, 63))
+    panes(d, (3, 6, 124, 152), st if st != 4 else 0, (62, 69, 74), 2, 1 if st == 4 else 2, st + 40)
+    finish_face(f"glasswin{st}", im, 0.24)
+    im, d = face_draw(30, 40)                       # 가게 앞의 큰 유리창
+    d.rectangle((0, 0, 119, 159), fill=(74, 66, 56))
+    d.rectangle((0, 134, 119, 159), fill=(92, 80, 66))
+    panes(d, (6, 6, 113, 132), st, (84, 75, 63), 2, 1, st + 50)
+    finish_face(f"shopwin{st}", im)
+
+# 가게의 차양 (줄무늬, 색은 게임에서 곱해요), 바깥 비상계단, 에어컨 실외기, 물받이
+im, d = face_draw(32, 13)
+for i in range(4):
+    d.rectangle((i * 32, 0, i * 32 + 31, 41 + (i % 2) * 4), fill=(236, 230, 220) if i % 2 else (150, 146, 140))
+d.rectangle((0, 0, 127, 5), fill=(120, 116, 110))
+finish_face("awning", im, 0.3)
+im, d = face_draw(32, 50)
+iron, lit = (44, 44, 46), (74, 74, 76)
+d.rectangle((0, 178, 127, 190), fill=iron)
+d.line((0, 178, 127, 178), fill=lit, width=3)
+d.line((0, 112, 127, 112), fill=lit, width=5)
+for bx in range(2, 128, 14):
+    d.line((bx, 112, bx, 178), fill=iron, width=4)
+for bx in (18, 38):
+    d.line((bx, 0, bx + 60, 178), fill=iron, width=5)
+for i in range(9):
+    d.line((20 + i * 7, i * 20, 42 + i * 7, i * 20), fill=lit, width=4)
+finish_face("escape", im, 0.3)
+im, d = face_draw(13, 11)
+d.rectangle((0, 0, 51, 38), fill=(128, 128, 122))
+d.ellipse((7, 5, 35, 33), fill=(58, 60, 60))
+d.ellipse((17, 15, 25, 23), fill=(104, 104, 100))
+d.rectangle((40, 6, 46, 32), fill=(92, 92, 88))
+d.rectangle((4, 38, 10, 43), fill=(50, 50, 50)); d.rectangle((40, 38, 46, 43), fill=(50, 50, 50))
+finish_face("aircon", im, 0.3)
 
 # 문
 for name in ["door", "door_open"]:
@@ -295,6 +395,18 @@ g = 0.8 + (tnoise(gh, gw, 1.6, 22, 1) - 0.5) * 0.24 + (tnoise(gh, gw, 12, 24, 2)
 sprites["grain"] = (rgba(steps(paint(g, (0, 0, 0), (255, 252, 246)), 12)).astype(np.uint8), 0, 0)
 g = 0.84 + (tnoise(gh, gw, 9, 14, 3) - 0.5) * 0.18 - np.clip(tnoise(gh, gw, 14, 9, 4) * 5 - 3.6, 0, 1) * 0.42 + (rng.random((gh, gw)) - 0.5) * 0.05
 sprites["rust"] = (rgba(steps(paint(g, (18, 8, 2), (255, 254, 250)), 12)).astype(np.uint8), 0, 0)
+
+
+# 뾰족지붕의 기와와 박공벽의 판자: 기울어진 면에 게임이 직접 펴서 입혀요
+y, x = np.mgrid[0:64 * 4, 0:64 * 4]
+r2 = y // 32
+v = 0.6 + np.random.default_rng(5).random(900)[(r2 * 9 + (x + (r2 % 2) * 20) // 40 % 7) % 900] * 0.24 + (fbm(N, N, 40) - 0.5) * 0.4
+v *= 1 - 0.45 * (y % 32 < 6) - 0.22 * ((x + (r2 % 2) * 20) % 40 < 4)
+c = paint(v, (24, 24, 26), (255, 248, 240)).reshape(64, 4, 64, 4, 3).mean((1, 3))
+sprites["shingle"] = (rgba(steps(c, 11)).astype(np.uint8), 0, 0)
+v = 0.72 + (tnoise(N, N, 6, 30, 8) - 0.5) * 0.18 - 0.34 * (y % 24 < 5)
+c = paint(v, (12, 12, 16), (255, 251, 243)).reshape(64, 4, 64, 4, 3).mean((1, 3))
+sprites["boards"] = (rgba(steps(c, 11)).astype(np.uint8), 0, 0)
 
 
 # ------------------------------------------------------------ 땅에 놓이는 것

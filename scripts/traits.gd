@@ -6,7 +6,7 @@ extends RefCounted
 
 const LIST := {
 	"sturdy": {"name": "강골", "desc": "최대 체력 +20", "perks": {"health_add": 20.0}},
-	"strong_arms": {"name": "팔 힘", "desc": "오를 때 드는 스태미나 -25%", "perks": {"climb_cost": 0.75}},
+	"strong_arms": {"name": "팔 힘", "desc": "들 수 있는 무게 +4kg", "perks": {"carry_add": 4.0}},
 	"marksman": {"name": "사격 훈련", "desc": "총 피해 +15%", "perks": {"gun_damage": 1.15}},
 	"quick_reload": {"name": "빠른 장전", "desc": "재장전 시간 -30%", "perks": {"reload_time": 0.7}},
 	"brawler": {"name": "근접전 훈련", "desc": "근접 피해 +15%", "perks": {"melee_damage": 1.15}},

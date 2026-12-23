@@ -91,4 +91,5 @@ static func read(main: Node) -> bool:
 		var z: Zombie = main.make_zombie_at(Vector2(spot[0], spot[1]), String(spot[2]) if spot.size() > 2 else "walker")
 		if spot.size() > 3:
 			z.runs = bool(spot[3])
+	main.player.settle()
 	return true

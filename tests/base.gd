@@ -192,7 +192,7 @@ func zip(m) -> void:
 		var f := zip_place(m, lv[0], lv[1])
 		if f.is_empty(): ok(false, "no place %s" % [lv]); continue
 		var c: Vector2i = f[0]; var to: Vector2i = f[2]["to"]
-		p.set_process(false); p.position = w.center_of(c); p.level = lv[0]; p.lift = w.lift_of(lv[0]); p.facing = f[1]
+		p.set_process(false); p.roof_index = 1; p.position = w.center_of(c); p.level = lv[0]; p.lift = w.lift_of(lv[0]); p.facing = f[1]
 		p.skills.erase("zipline"); p.parts = 3; p.scrap = 2; p.try_build(); ok(w.ziplines.is_empty(), "needs the skill")
 		p.skills["zipline"] = true; print(p._find_action())
 		p.try_build(); ok(w.ziplines.size() == 1 and p.parts == 0 and p.scrap == 0, "built and paid")
@@ -450,3 +450,151 @@ func sight(m) -> void:
 func down(key: int) -> InputEventKey:
 	var e := InputEventKey.new(); e.keycode = key; e.physical_keycode = key; e.pressed = true
 	return e
+
+## 계단이 있는 n층 이상 건물 하나 (가까운 것부터)
+func tower(m, n: int, type := "") -> int:
+	var best := -1; var bd := INF
+	for id in m.world.buildings:
+		var b = m.world.buildings[id]
+		var d: float = Vector2(b["x"] - m.world.start_cell.x, b["y"] - m.world.start_cell.y).length()
+		if b["st"] and b["roof"] >= n and Buildings.stair_up(b, b["roof"] - 1).x >= 0 and (type == "" or b["type"] == type) and d < bd: bd = d; best = id
+	return best
+func finish(p) -> void:
+	for i in 400: if p.is_busy(): p._advance_action(0.02)
+## 계단 옆에 서서 R을 눌러요
+func take(p, w, stair: Vector2i) -> bool:
+	p.position = w.center_of(w.floors.landing(stair, p.level)); p._look_around()
+	if p.near_stair != stair or not p.use_stairs(): return false
+	finish(p); return true
+func shape(w, b) -> String:
+	var out := ""
+	for y in range(b["y"], b["y"] + b["h"]): for x in range(b["x"], b["x"] + b["w"]): out += w.tile_at(Vector2i(x, y))
+	return out
+## 계단으로만 위층과 옥상에 가고, 층마다 하던 것이 그대로 남아요
+func stairs(m) -> void:
+	var p = m.player; var w = m.world; var fl = w.floors
+	for z in m.zombies.get_children(): z.queue_free()
+	p.set_process(false)
+	var id := tower(m, 3); var b = w.buildings[id]; var top: int = b["roof"]
+	print(b)
+	# 벽 앞에서 Space를 눌러도 못 올라가요
+	var climbed := 0; var tried := 0
+	for bb in w.buildings.values():
+		for x in range(bb["x"], bb["x"] + bb["w"]):
+			var c := Vector2i(x, bb["y"] - 1)
+			if not w.is_open(c): continue
+			p.position = w.center_of(c); p.level = 0; p.facing = Vector2i.DOWN; tried += 1
+			if p._find_action().has("kind"): climbed += 1
+	ok(tried > 50 and climbed == 0, "no climbing (%d tries)" % tried)
+	var ground := shape(w, b)
+	ok(take(p, w, Buildings.stair_up(b, 0)) and fl.now == 1 and p.level == 0 and p.can_stand_here(), "first floor up")
+	ok(shape(w, b) != ground and w.is_indoor(w.cell_of(p.position)), "different floor plan")
+	var got := Vector2i(-1, -1)
+	for c in w.furniture:
+		if fl.has(c) and not w.furniture[c]["searched"]: got = c; break
+	w.furniture[got]["searched"] = true; w.touch(got)
+	w.drop_loot(w.cell_of(p.position), 0, {"food": 3})
+	var first := shape(w, b); var at1: Vector2i = w.cell_of(p.position)
+	for k in range(1, top - 1): ok(take(p, w, Buildings.stair_up(b, k)) and fl.now == k + 1, "floor %d" % (k + 1))
+	ok(not w.has_loot(at1, 0), "pile stays on its own floor")
+	ok(take(p, w, Buildings.stair_up(b, top - 1)) and fl.now == 0 and p.level == top and absf(p.lift - w.lift_of(top)) < 0.01, "roof")
+	ok(shape(w, b) == ground, "ground floor back")
+	# 옥상 끝: 높으면 못 뛰어내려요
+	p.position = w.center_of(Vector2i(b["x"], b["y"] + 3)); p.facing = Vector2i.LEFT
+	var a: Dictionary = p._find_action()
+	ok(a.get("kind", "") in ["blocked", ""], "too high to jump: %s" % a)
+	ok(take(p, w, Buildings.stair_up(b, top - 1)) and fl.now == top - 1 and p.level == 0, "back inside from roof")
+	for k in range(top - 1, 1, -1): ok(take(p, w, Buildings.stair_down(b, k)) and fl.now == k - 1, "down to %d" % (k - 1))
+	ok(shape(w, b) == first and w.furniture[got]["searched"] and w.has_loot(at1, 0), "first floor as I left it")
+	# 위층에서 저장하고 불러오기
+	var spot: Vector2 = p.position
+	ok(SaveGame.write(m), "save upstairs"); ok(shape(w, b) == first and fl.now == 1, "still upstairs after saving")
+	fl.go(id, 0); ok(shape(w, b) == ground, "ground ok")
+	ok(SaveGame.read(m), "load"); fl = w.floors
+	id = w.building_at(w.cell_of(p.position)); b = w.buildings[id]
+	ok(fl.now == 1 and p.position.distance_to(spot) < 1.0 and shape(w, b) == first and w.furniture[got]["searched"] and w.has_loot(at1, 0), "loaded upstairs")
+	ok(take(p, w, Buildings.stair_down(b, 1)) and fl.now == 0 and shape(w, b) == ground, "ground after loading")
+	# 멀리 갔다 와도 위층이 남아 있어요
+	await leave(m); await back(m)
+	id = w.building_at(w.cell_of(p.position)); b = w.buildings[id]
+	ok(take(p, w, Buildings.stair_up(b, 0)) and shape(w, b) == first and w.furniture[got]["searched"], "upstairs kept while far")
+	# 위층에서 갑자기 옮겨지면 (다시 태어날 때) 땅 층으로 돌아와요
+	p.position = w.center_of(w.start_cell); fl.tick(0.1, p); ok(fl.now == 0 and shape(w, b) == ground, "teleport restores ground")
+## 좀비가 계단으로 쫓아오고, 계단 앞을 막으면 안전해요
+func stairchase(m) -> void:
+	var p = m.player; var w = m.world; var fl = w.floors
+	for z in m.zombies.get_children(): z.queue_free()
+	await process_frame
+	var id := tower(m, 3); var b = w.buildings[id]
+	p.position = w.center_of(fl.landing(Buildings.stair_up(b, 0), 0)); p._look_around()
+	var z = m.make_zombie_at(p.position + Vector2(40, 40)); 
+	z.state = Zombie.State.CHASE; z.target = p.position; p.health = 100.0
+	p.set_process(false); ok(p.use_stairs(), "go up"); finish(p)
+	for o in m.zombies.get_children(): if o != z: o.queue_free()
+	ok(fl.now == 1 and not z.visible and z.level < 0, "zombie left behind for now")
+	var t := 0.0
+	while not z.visible and t < 6.0: p.health = 100.0; await wait(0.1); t += 0.1
+	ok(z.visible and z.floor_at == 1 and fl.has(w.cell_of(z.position)) and t > 0.5, "followed up in %.1f s" % t)
+	# 바깥의 좀비가 소리를 듣고 문으로 들어와요
+	z.queue_free(); await process_frame
+	var out: Vector2i = fl._ways[0]
+	z = m.make_zombie_at(w.center_of(out)); z.alert(p.position); z.state = Zombie.State.CHASE; z.target = p.position
+	t = 0.0
+	while not fl.has(w.cell_of(z.position)) and t < 16.0: p.health = 100.0; z.alert(p.position); await wait(0.1); t += 0.1
+	ok(fl.has(w.cell_of(z.position)) and z.floor_at == 1, "came in from the street in %.1f s" % t)
+	# 옥상까지
+	p.health = 100.0; z.position = p.position + Vector2(30, 0) if w.can_stand(p.position + Vector2(30, 0), 10.0, 0) else z.position
+	z.state = Zombie.State.CHASE; z.target = p.position
+	var top: int = b["roof"]
+	for k in range(1, top): take(p, w, Buildings.stair_up(b, k))
+	for o in m.zombies.get_children(): if o != z: o.queue_free()
+	ok(p.level == top, "on roof")
+	t = 0.0
+	while z.level != top and t < 20.0: p.health = 100.0; await wait(0.1); t += 0.1
+	ok(z.level == top and w.can_stand(z.position, 10.0, top), "zombie reached the roof in %.1f s" % t)
+	z.queue_free(); await process_frame
+	# 계단 앞 막기
+	take(p, w, Buildings.stair_up(b, top - 1)); fl.go(id, 1); p.level = 0; p.lift = 0.0
+	for o in m.zombies.get_children(): o.queue_free()
+	var way: Vector2i = Buildings.stair_down(b, 1); var up: Vector2i = Buildings.stair_up(b, 1)
+	p.position = w.center_of(way + Vector2i(1, 1))
+	for s in [way, up]:
+		for d in WorldMap.DIRS: if w.walkable(s + d, 0): w.place_barricade(s + d)
+	ok(w.zone_of(w.cell_of(p.position)) >= 0 and w.is_base(w.cell_of(p.position)), "blocked stairs make a safe floor")
+	z = m.make_zombie_at(p.position); z.floor_at = 0; fl.climb(z, 0.1)
+	p.planks = 20; p.scrap = 9; p.facing = Vector2i.DOWN; p.build_index = 2; var had: int = w.facilities.size(); p.try_build(); ok(w.facilities.size() == had, "no workbench upstairs")
+	var wall: Array = w.zone_barricades(w.zone_of(w.cell_of(p.position)))
+	await wait(0.6); ok(not z.visible and wall.any(func(c): return w.tile_at(c) == "B" and w.barricade_hp[c] < 100.0), "zombie bangs on the barricade")
+	fl.go(id, 0); ok(w.zone_of(way) == -1, "ground is not that zone")
+## 옥상 사이 널빤지 다리
+func bridge(m) -> void:
+	var p = m.player; var w = m.world
+	for z in m.zombies.get_children(): z.queue_free()
+	p.set_process(false)
+	var c := Vector2i(-1, -1); var dir := Vector2i.ZERO; var gap: Array[Vector2i] = []
+	for id in w.buildings:
+		var b = w.buildings[id]
+		for y in range(b["y"], b["y"] + b["h"]): for x in range(b["x"], b["x"] + b["w"]): for d in WorldMap.DIRS:
+			if c.x >= 0: continue
+			var s: Array[Vector2i] = w.bridge_spot(Vector2i(x, y), d, b["roof"], 3)
+			if s.size() == 2 and b["roof"] >= 2: c = Vector2i(x, y); dir = d; gap = s
+	ok(c.x >= 0, "found a gap")
+	var lv: int = w.roof_of(c); var over: Vector2i = c + dir * 3
+	p.position = w.center_of(c); p.level = lv; p.lift = w.lift_of(lv); p.facing = dir; p.roof_index = 0
+	ok(p._find_action().get("kind", "") in ["", "blocked", "drop"], "no jump across")
+	p.planks = 3; p.try_build(); ok(w.bridges.is_empty() and p.planks == 3, "not enough planks")
+	p.planks = 5; p.try_build(); ok(w.bridges.size() == 2 and p.planks == 1, "built")
+	for i in 4: ok(w.can_stand(w.center_of(c + dir * i), 10.0, lv), "step %d" % i)
+	ok(not w.walkable(gap[0] + Vector2i(dir.y, dir.x), lv) or w.roof_of(gap[0] + Vector2i(dir.y, dir.x)) == lv, "no walking off the side")
+	ok(w.next_step(w.center_of(c), w.center_of(over), lv) == w.center_of(gap[0]), "zombies can cross")
+	p.position = w.center_of(gap[0]); ok(SaveGame.write(m), "save"); w.bridges.clear(); ok(SaveGame.read(m) and w.bridges.size() == 2 and p.level == lv and p.position == w.center_of(gap[0]), "bridge saved")
+	p.position = w.center_of(c); p.facing = dir
+	var z = m.make_zombie_at(w.center_of(gap[0])); z.level = lv; z.lift = p.lift
+	p.dismantle(); ok(w.bridges.is_empty() and p.planks == 5 and (z.health < 100.0 or z.is_queued_for_deletion()) and z.level == 0, "taken up, zombie falls")
+	# 낮은 옥상에서는 뛰어내릴 수 있지만 다쳐요
+	for id in w.buildings:
+		var b = w.buildings[id]
+		var e := Vector2i(b["x"], b["y"] + 2)
+		if b["roof"] == 1 and w.surface_of(e + Vector2i.LEFT) == 0:
+			p.position = w.center_of(e); p.level = 1; p.lift = 1.0; p.facing = Vector2i.LEFT; p.wounds = {}; p.health = 100.0; p.skills.clear()
+			p.try_action(); finish(p); ok(p.level == 0 and p.health < 100.0 and not p.wounds.is_empty(), "hurt by the fall"); break
