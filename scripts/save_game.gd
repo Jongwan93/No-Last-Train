@@ -7,7 +7,7 @@ extends RefCounted
 ## 각 부분(플레이어, 지도, 시간, 상인)이 자기 상태를 to_save()로 내놓고 from_save()로 되살려요.
 
 const PATH := "user://save.json"
-const VERSION := 5
+const VERSION := 6
 
 
 static func exists() -> bool:

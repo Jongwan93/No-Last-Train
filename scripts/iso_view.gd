@@ -266,6 +266,8 @@ var _within := false              # 지금 위층의 안쪽을 그리는 중인�
 var _cut := {}                    # 나를 가려서 낮게 잘라 그리는 높은 건물들 → 이번 프레임에 벌써 그렸는지
 var _ghosts := {}                 # 그렇게 잘라 그린 모양 (한 번 만들어 두고 써요)
 var _tall_list: Array[Array] = [] # 두 층 이상인 건물들: [번호, 자리, 층수, 화면에서 왼쪽, 오른쪽, 뒤, 앞]
+const CUT_SIDE := 330.0           # 나를 중심으로 이만큼의 가로 폭과
+const CUT_DOWN := 210.0           # 아래쪽 이만큼까지를 가리는 앞 건물은 낮게 잘라 보여요 (빽빽한 도심에서 길이 보이게)
 const NEAR_FLOORS := 2            # 이 층수까지는 보통 방법으로 그려요
 
 
@@ -419,6 +421,7 @@ func _draw_layer() -> void:
 	var elevated := player.lift > 0.3 or world.floors.now > 0
 	var body := _iso(player.position) - Vector2(0, 22)
 	var talls := _find_talls(body, elevated)
+	_refresh_neighbors()
 	var last := _d1
 	for t: Rect2i in talls:
 		last = maxi(last, t.end.x + t.end.y - 2)
@@ -435,11 +438,9 @@ func _draw_layer() -> void:
 		if d > _d1:
 			# 화면 아래에 서 있지만 위로 솟아서 보이는 높은 건물들만
 			for t: Rect2i in talls:
-				for x in range(maxi(xr.x, maxi(t.position.x, d - t.end.y + 1)), mini(xr.y, mini(t.end.x - 1, d - t.position.y)) + 1):
-					_draw_cell(Vector2i(x, d - x), body, player_drawn and not elevated)
+				_draw_row(d, maxi(xr.x, maxi(t.position.x, d - t.end.y + 1)), mini(xr.y, mini(t.end.x - 1, d - t.position.y)), body, player_drawn and not elevated)
 			continue
-		for x in range(xr.x, xr.y + 1):
-			_draw_cell(Vector2i(x, d - x), body, player_drawn and not elevated)
+		_draw_row(d, xr.x, xr.y, body, player_drawn and not elevated)
 	while next < actors.size():
 		_draw_actor(actors[next]["node"])
 		next += 1
@@ -476,17 +477,151 @@ func _find_talls(body: Vector2, elevated: bool) -> Array[Rect2i]:
 		var left: float = t[3] - _ox
 		var right: float = t[4] - _ox
 		if not elevated and (r.end.x > here.x and r.end.y > here.y) and not r.has_point(here) \
-				and body.x > left - 150.0 and body.x < right + 150.0 and _roofline(r, body.x) - high < body.y + 130.0:
+				and body.x > left - CUT_SIDE and body.x < right + CUT_SIDE and _roofline(r, clampf(body.x, left, right)) - high < body.y + CUT_DOWN:
 			_cut[id] = false
 		elif n > NEAR_FLOORS and r.end.x + r.end.y - 2 > _d1:
 			out.append(r)
 	return out
 
 
+const PITCHED: Array[String] = ["house", "lodge"]
+var _was_cut := {}                # 지난번에 잘라 그린 건물들
+var _was_open := [-1, -1]
+
+
+## 잘리거나 열린 건물이 바뀌었으면, 그 건물에 붙은 이웃 벽을 다시 만들어요 (가려져서 안 그린 층이 드러나니까).
+func _refresh_neighbors() -> void:
+	var changed: Array[int] = []
+	for id: int in _cut:
+		if not _was_cut.has(id):
+			changed.append(id)
+	for id: int in _was_cut:
+		if not _cut.has(id):
+			changed.append(id)
+	var now := [_open, world.floors.bid]
+	if now != _was_open:
+		for id: int in now + _was_open:
+			changed.append(id)
+		_was_open = now
+	if changed.is_empty():
+		return
+	_was_cut = _cut.duplicate()
+	for id in changed:
+		if not world.buildings.has(id):
+			continue
+		var r := Buildings.rect_of(world.buildings[id])
+		for x in range(r.position.x, r.end.x):
+			_stale(Vector2i(x, r.position.y - 1))
+		for y in range(r.position.y, r.end.y):
+			_stale(Vector2i(r.position.x - 1, y))
+
+
 ## 이 건물의 뒤쪽 지붕선이 화면의 가로 자리 sx에서 땅으로 치면 어느 높이인지
 func _roofline(r: Rect2i, sx: float) -> float:
 	var back := _iso_t(r.position.x, r.position.y)
 	return back.y + absf(sx - back.x) * WorldMap.ISO_H / WorldMap.ISO_W
+
+
+## 대각선 한 줄. 건물은 칸마다 따로 그리지 않고, 그 줄에 걸친 만큼을 한 번에 그려요 (도심에서 훨씬 빨라요).
+func _draw_row(d: int, x0: int, x1: int, body: Vector2, veil: bool) -> void:
+	var x := x0
+	while x <= x1:
+		var cell := Vector2i(x, d - x)
+		var sec := world._sector_at(cell)
+		if sec == null:
+			x += 1
+			continue
+		var i := (cell.y & 63) * 64 + (x & 63)
+		if sec.roof[i] > 0 and sec.bid[i] > 0:
+			var id := sec.bid_base + sec.bid[i] - 1
+			var b: Dictionary = world.buildings[id]
+			var last := mini(int(b["x"]) + int(b["w"]) - 1, d - int(b["y"]))
+			if _cut.has(id) and not (world.floors.now > 0 and id == world.floors.bid):
+				if not _cut[id]:
+					_cut[id] = true
+					_put_ghost(id)
+				x = last + 1
+				continue
+			if _whole(id, b, d, body, veil):
+				_put_slice(id, b, d, maxi(int(b["x"]), d - int(b["y"]) - int(b["h"]) + 1), last)
+				x = last + 1
+				continue
+		_draw_cell(cell, body, veil)
+		x += 1
+
+
+## 이 건물의 이 줄을 한 번에 그려도 되는지 (안을 보여 주거나 비쳐 보이게 하는 중이면 칸마다 그려요)
+func _whole(id: int, b: Dictionary, d: int, body: Vector2, veil: bool) -> bool:
+	if id == _open or (world.floors.now > 0 and id == world.floors.bid):
+		return false
+	if veil:
+		var y := (d + 1) * WorldMap.ISO_H * 0.5 - _oy
+		if body.y > y - WorldMap.height_of(b["roof"]) - 24.0 and body.y < y + 24.0:
+			return false
+	if _open >= 0:
+		var ob: Dictionary = world.buildings[_open]
+		if Rect2i(ob["x"], ob["y"], int(ob["w"]) + 5, int(ob["h"]) + 5).intersects(Buildings.rect_of(b)):
+			return false
+	return true
+
+
+## 건물 한 채에서 대각선 d에 걸친 칸들 (x0 ~ x1)의 모양을 한 덩어리로 만들어 두고 써요.
+func _put_slice(id: int, b: Dictionary, d: int, x0: int, x1: int) -> void:
+	var key := Vector2i(id, d)
+	var made: Mesh2 = _slices.get(key)
+	if made == null or (made.rev != _rev and _redo > 0):
+		if made == null:
+			_drop_oldest(_slices, 2500)
+		else:
+			_redo -= x1 - x0 + 3
+		made = Mesh2.new()
+		made.rev = _rev
+		made.base = Vector2(_ox, _oy)
+		var h := WorldMap.height_of(b["roof"])
+		var right := Mesh2.new()
+		var roof := Mesh2.new()
+		var one := Mesh2.new()
+		for x in range(x0, x1 + 1):
+			one.clear()
+			_m = one
+			_draw_block(Vector2i(x, d - x), b["roof"], h, 1.0)
+			one.pad()
+			made.take(one, 0, one.right_from)
+			right.take(one, one.right_from, one.roof_from)
+			roof.take(one, one.roof_from, one.pts.size())
+		made.right_from = made.pts.size()
+		made.take(right, 0, right.pts.size())
+		made.roof_from = made.pts.size()
+		made.take(roof, 0, roof.pts.size())
+		_m = _batch
+		_slices[key] = made
+	else:
+		made.rebase(Vector2(_ox, _oy))
+	_join(made)
+	var k := 1.0 - 0.7 * _dusk()
+	var bright := k >= 1.0 or _see_all()
+	if bright:
+		_batch.cols.append_array(made.cols)
+	else:
+		# 벽면마다 그 앞의 땅이 보이면 빛이 닿는 거예요. 벽은 줄의 양 끝 칸에만 있어요.
+		var dark := made.dimmed(k)
+		_batch.cols.append_array((made.cols if sight.cell_seen(Vector2i(x0, d - x0 + 1)) else dark).slice(0, made.right_from))
+		_batch.cols.append_array((made.cols if sight.cell_seen(Vector2i(x1 + 1, d - x1)) else dark).slice(made.right_from, made.roof_from))
+		_batch.cols.append_array(dark.slice(made.roof_from))
+	# 옥상에 놓인 상자
+	if made.crates_of != world.loot.size() or made.crates_rev != _rev:
+		made.crates_of = world.loot.size()
+		made.crates_rev = _rev
+		made.crates.clear()
+		for x in range(x0, x1 + 1):
+			if world.loot.has(Vector3i(x, d - x, b["roof"])):
+				made.crates.append(Vector2i(x, d - x))
+	for cell in made.crates:
+		if world.loot.has(Vector3i(cell.x, cell.y, b["roof"])):
+			var from := _m.cols.size()
+			_draw_crate(cell, b["roof"], 1.0)
+			if not bright:
+				_dim_from(from, k)
 
 
 func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
@@ -754,6 +889,16 @@ class Mesh2:
 	var dim := PackedColorArray() # 안 보일 때 쓰는 어두운 색 (건물과 물건 칸에서만 써요)
 	var rev := 0                  # 어느 때의 모습인지 (건물과 물건 칸에서만 써요)
 	var base := Vector2.ZERO      # 만들 때의 기준점 (건물과 물건 칸에서만 써요)
+	var crates: Array[Vector2i] = [] # 옥상 상자가 있는 칸들 (건물 줄에서만 써요)
+	var crates_of := -1
+	var crates_rev := -1
+
+	## 다른 모양의 일부를 뒤에 붙여요.
+	func take(m: Mesh2, from: int, to: int) -> void:
+		if to > from:
+			pts.append_array(m.pts.slice(from, to))
+			cols.append_array(m.cols.slice(from, to))
+			uvs.append_array(m.uvs.slice(from, to))
 
 	func poly(p: PackedVector2Array, col: Color) -> void:
 		if p.size() == 4:
@@ -929,11 +1074,12 @@ const WATER_EVERY := 0.25
 var _m: Mesh2                     # 지금 그려 넣는 곳
 var _batch := Mesh2.new()         # 이번 프레임에 모으는 중인 도형
 var _chunks := {}                 # 덩어리 좌표 → Chunk
-var _blocks := {}                 # 건물 칸 → 만들어 둔 모양
+var _blocks := {}                 # 건물 칸 → 만들어 둔 모양 (속이 찬 건물과, 비쳐 보이는 건물)
+var _slices := {}                 # (건물 번호, 대각선) → 그 줄의 모양
 var _seen_season := -1
 const BLOCK_BUDGET := 80          # 한 프레임에 다시 만드는 옛 건물 칸 수
 var _rev := 0                     # 지도의 모습이 바뀔 때마다 올라가요
-const PROPS := "tRwdouFB^v"       # 한 번 만들어 두고 쓰는 것들: 나무, 바위, 잘린 벽, 문, 가구, 울타리, 바리케이드, 계단
+const PROPS := "tRwdouFB^vklx"       # 한 번 만들어 두고 쓰는 것들: 나무, 바위, 잘린 벽, 문, 가구, 울타리, 바리케이드, 계단
 var _props := {}                  # 칸 → 만들어 둔 모양
 var _redo := 0                    # 이번 프레임에 더 다시 만들 수 있는 칸 수
 
@@ -950,6 +1096,7 @@ func _flush() -> void:
 func swap_art() -> void:
 	Art.on = not Art.on
 	_blocks.clear()
+	_slices.clear()
 	_props.clear()
 	for key: Vector2i in _chunks:
 		_chunks[key].queue_free()
@@ -975,9 +1122,17 @@ func _forget_near(key: Vector2i) -> void:
 	# 건물 칸의 벽은 옆 칸이 무엇인지에 따라 달라져요.
 	for i in range(-1, 65):
 		for c: Vector2i in [Vector2i(i, -1), Vector2i(i, 64), Vector2i(-1, i), Vector2i(64, i)]:
-			var made: Mesh2 = _blocks.get(key * 64 + c)
-			if made != null:
-				made.rev = -1
+			_stale(key * 64 + c)
+
+
+## 이 칸이 든 건물 모양을 다시 만들게 해요 (그때까지는 옛 모양을 보여 줘요).
+func _stale(cell: Vector2i) -> void:
+	var made: Mesh2 = _blocks.get(cell)
+	if made != null:
+		made.rev = -1
+	made = _slices.get(Vector2i(world.building_at(cell), cell.x + cell.y))
+	if made != null:
+		made.rev = -1
 
 
 func _put_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
@@ -1037,7 +1192,7 @@ func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 		return
 	var look := 0
 	match t:
-		"t", "R":
+		"t", "R", "k", "l", "x":
 			look = world.season
 		"w":
 			look = _open
@@ -1064,7 +1219,8 @@ func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 		made.base = Vector2(_ox, _oy)
 		_m = made
 		match t:
-			"t": _draw_tree(cell, 1.0)
+			"t", "k": _draw_tree(cell, 1.0)
+			"l", "x": _draw_street_thing(cell, t)
 			"R": _draw_rock(cell)
 			"w": _draw_wall_stub(cell)
 			"d", "o": _draw_door(cell, t == "d")
@@ -1270,8 +1426,9 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 			tint = Color(1.0, 0.86, 0.68)
 	elif tile == ":":
 		kind = "sand"
-	elif paved:
+	elif paved or tile in ["k", "l", "x"]:
 		kind = "walk"
+		paved = true
 	if not inside:
 		# 넓은 얼룩. 옆 칸과 부드럽게 이어져요.
 		tint = tint.darkened(0.03 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.015)
@@ -1287,11 +1444,15 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 	var from := Vector2(256 + ((x & 7) - (y & 7)) * 32, ((x & 7) + (y & 7)) * 16)
 	_m.tiled(Art.at(kind), pts, from, tint)
 	if world.season == 3:
-		_m.tiled(Art.at("slush" if tile == "." else "snow"), pts, from, Color.WHITE)
+		_m.tiled(Art.at("snow" if tile in [",", "t", "R", ":"] else "slush"), pts, from, Color.WHITE)
 	if tile == ".":
 		_draw_street(x, y, pts, paved, h)
-		if paved:
-			_draw_curb(x, y, pts)
+	if paved:
+		_draw_curb(x, y, pts)
+	if tile == "k":
+		# 가로수가 심긴 네모난 흙
+		_m.poly(PackedVector2Array([_iso_t(x + 0.18, y + 0.18), _iso_t(x + 0.82, y + 0.18), _iso_t(x + 0.82, y + 0.82), _iso_t(x + 0.18, y + 0.82)]), Color("8c8c88"))
+		_m.poly(PackedVector2Array([_iso_t(x + 0.23, y + 0.23), _iso_t(x + 0.77, y + 0.23), _iso_t(x + 0.77, y + 0.77), _iso_t(x + 0.23, y + 0.77)]), Color("5d4b39"))
 	elif tile == "," and h % 3 == 0 and world.season != 3:
 		_m.sprite(Art.at("weed%d" % (h % 5 % 3)), _iso_t(x + 0.2 + float(h % 7) * 0.1, y + 0.3 + float(h % 11) * 0.05).round(), Color.WHITE)
 	_draw_shadow(x, y, pts)
@@ -1316,7 +1477,7 @@ func _draw_shadow(x: int, y: int, pts: PackedVector2Array) -> void:
 	for far in range(1, 5):
 		var tall := world.roof_of(Vector2i(x - far, y))
 		if tall > 0:
-			if tall >= far:
+			if tall >= far and tall < 200:
 				_m.poly(pts, Color(0.02, 0.03, 0.07, 0.3))
 			return
 
@@ -1334,28 +1495,36 @@ func _draw_street(x: int, y: int, pts: PackedVector2Array, paved: bool, h: int) 
 			var c := pts[0].lerp(pts[1], 0.4)
 			_m.line(c, c + Vector2(-3, -6), Color("4d5a33"), 1.5)
 			_m.line(c, c + Vector2(2, -7), Color("44522d"), 1.5)
-	elif world.plan != null:
-		var lx := x & 63
-		var ly := y & 63
-		var paint := Color(0.93, 0.93, 0.9, 0.72 + float(h & 7) * 0.02)
-		var amber := Color(0.93, 0.72, 0.2, 0.7 + float(h & 7) * 0.02)
-		if lx < 3 or ly < 3:
-			var key := Vector2i(x >> 6, y >> 6)
-			var flags: int = world.plan.roads_at(key)
-			if lx == 1 and ly > 3 and flags & 1:
-				_m.line(_iso_t(x + 0.45, y), _iso_t(x + 0.45, y + 1), amber, 1.6)
-				_m.line(_iso_t(x + 0.58, y), _iso_t(x + 0.58, y + 1), amber, 1.6)
-			elif ly == 1 and lx > 3 and flags & 2:
-				_m.line(_iso_t(x, y + 0.45), _iso_t(x + 1, y + 0.45), amber, 1.6)
-				_m.line(_iso_t(x, y + 0.58), _iso_t(x + 1, y + 0.58), amber, 1.6)
-			elif flags == 3 and lx < 3 and ly == 3:
-				for k: float in [0.2, 0.7]:
-					_m.line(_iso_t(x + k, y + 0.1), _iso_t(x + k, y + 0.9), paint, 5.0)
-			elif flags == 3 and ly < 3 and lx == 3:
-				for k: float in [0.2, 0.7]:
-					_m.line(_iso_t(x + 0.1, y + k), _iso_t(x + 0.9, y + k), paint, 5.0)
-		elif ly == 50 and lx > 4 and lx < 61 and lx % 6 < 3 and world.plan.places.get(Vector2i(x >> 6, y >> 6), "") == "airport":
-			_m.line(_iso_t(x, y + 0.5), _iso_t(x + 1, y + 0.5), Color(0.85, 0.84, 0.78, 0.5), 6.0)   # 활주로
+	else:
+		var white := Color(0.95, 0.95, 0.93, 0.74 + float(h & 7) * 0.02)
+		var amber := Color(0.95, 0.74, 0.22, 0.76 + float(h & 7) * 0.02)
+		match world.paving_at(x, y):
+			Sector.YELLOW_Y, Sector.YELLOW_Y0:
+				var u := x + (0.5 if world.paving_at(x, y) == Sector.YELLOW_Y else 0.0)
+				for k: float in [-0.06, 0.06]:
+					_m.line(_iso_t(u + k, y), _iso_t(u + k, y + 1), amber, 1.6)
+			Sector.YELLOW_X, Sector.YELLOW_X0:
+				var v := y + (0.5 if world.paving_at(x, y) == Sector.YELLOW_X else 0.0)
+				for k: float in [-0.06, 0.06]:
+					_m.line(_iso_t(x, v + k), _iso_t(x + 1, v + k), amber, 1.6)
+			Sector.DASH_Y:
+				if y % 3 != 0:
+					_m.line(_iso_t(x + 0.5, y), _iso_t(x + 0.5, y + 1), white, 1.7)
+			Sector.DASH_X:
+				if x % 3 != 0:
+					_m.line(_iso_t(x, y + 0.5), _iso_t(x + 1, y + 0.5), white, 1.7)
+			Sector.ZEBRA_Y:
+				for k: float in [0.06, 0.56]:
+					_m.poly(PackedVector2Array([_iso_t(x + k, y + 0.06), _iso_t(x + k + 0.26, y + 0.06), _iso_t(x + k + 0.26, y + 0.94), _iso_t(x + k, y + 0.94)]), white)
+			Sector.ZEBRA_X:
+				for k: float in [0.06, 0.56]:
+					_m.poly(PackedVector2Array([_iso_t(x + 0.06, y + k), _iso_t(x + 0.94, y + k), _iso_t(x + 0.94, y + k + 0.26), _iso_t(x + 0.06, y + k + 0.26)]), white)
+			Sector.STALL:
+				_m.line(_iso_t(x, y), _iso_t(x, y + 1), white, 1.5)
+				if world.paving_at(x + 1, y) != Sector.STALL:
+					_m.line(_iso_t(x + 1, y), _iso_t(x + 1, y + 1), white, 1.5)
+		if y & 63 == 50 and (x & 63) > 4 and (x & 63) < 61 and x % 6 < 3 and world.plan != null and world.plan.places.get(Vector2i(x >> 6, y >> 6), "") == "airport":
+			_m.line(_iso_t(x, y + 0.5), _iso_t(x + 1, y + 0.5), white, 6.0)   # 활주로
 	if h % 131 == 0:
 		_blood(_iso_t(x + 0.5, y + 0.5), 8.0 + float(h % 9), h & 1023, 0.4)
 	elif h % 37 == 0:
@@ -1398,8 +1567,14 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 	for right: bool in [false, true]:
 		if right:
 			_m.right_from = _m.cols.size()
-		if world.block_key(cell + (Vector2i(1, 0) if right else Vector2i(0, 1))) == key:
+		var beside := cell + (Vector2i(1, 0) if right else Vector2i(0, 1))
+		if world.block_key(beside) == key:
 			continue
+		# 맞붙은 이웃 건물에 가려진 층은 그리지 않아요. 이웃이 낮게 잘려 있으면 다 그려요.
+		var near := world.building_at(beside)
+		var hidden := 0
+		if near >= 0 and near != _open and near != world.floors.bid and not _cut.has(near) and not world.buildings[near]["type"] in PITCHED:
+			hidden = world.roof_of(beside)
 		var slope := -0.5 if right else 0.5
 		var foot := south if right else west       # 이 면의 왼쪽 끝
 		var hash_c := Region._hash(y, x) if right else Region._hash(x, y)
@@ -1407,6 +1582,8 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 		var span: int = b.get("h" if right else "w", 9)
 		var at: int = (int(b.get("y", 0)) + span - 1 - y) if right else (x - int(b.get("x", 0)))     # 면의 왼쪽 끝에서 몇 번째 칸인지
 		for k in floors:
+			if k < hidden:
+				continue
 			var z := WorldMap.height_of(k)
 			if z + 30.0 > h:
 				break
@@ -1424,6 +1601,7 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 			_m.poly_c(PackedVector2Array([eave, eave + rise, eave + rise + Vector2(0, 7), eave + Vector2(0, 7)]),
 				PackedColorArray([Color(0, 0, 0, 0.26 * alpha), Color(0, 0, 0, 0.26 * alpha), Color(0, 0, 0, 0), Color(0, 0, 0, 0)]))
 	_m.roof_from = _m.cols.size()
+	var mix_c := Region._hash(x * 7, y * 11)
 	var up := Vector2(0, -h)
 	var pts := PackedVector2Array([_iso_t(x, y) + up, _iso_t(x + 1, y) + up, south + up, west + up])
 	if pitched:
@@ -1449,8 +1627,10 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 				_m.line(p.lerp(q, 0.25) + lift, p.lerp(q, 0.75) + lift, Color(Color("e0a63a"), alpha), 3.0)
 	if not b.is_empty() and floors == int(b["roof"]) and Buildings.stair_up(b, floors - 1) == cell:
 		_draw_hatch(cell, h, wall, alpha)
-	elif (x * 7 + y * 11) % 13 == 0 and h > 50.0 and not world.loot.has(Vector3i(x, y, floors)):
-		_prop_art("s_vent/0", _iso_t(x + 0.5, y + 0.5) + up, Color(1, 1, 1, alpha))
+		if floors >= 6 and mat != "danji" and mix % 3 != 0:
+			_prop_art("s_tank/0", _iso_t(x + 0.5, y + 0.5) + up - Vector2(0, 34), Color(1, 1, 1, alpha), Color.WHITE, 1.0, false)
+	elif h > 50.0 and mix_c % 19 == 0 and not world.loot.has(Vector3i(x, y, floors)):
+		_prop_art("s_%s/0" % ["vent", "hvac", "vent", "duct"][mix_c / 19 % 4], _iso_t(x + 0.5, y + 0.5) + up, Color(1, 1, 1, alpha))
 
 
 ## 바깥벽 한 층에 붙는 것: 문, 간판, 차양, 비상계단, 실외기
@@ -1838,6 +2018,20 @@ func _draw_stairs(cell: Vector2i, up: bool) -> void:
 	# 난간
 	_slab(x + 0.04, y + 0.04, x + 0.1, y + 0.96, 0.0, 20.0, Color("5a5f66"))
 	_slab(x + 0.04, y + 0.02, x + 0.96, y + 0.08, 0.0, 20.0, Color("5a5f66"))
+
+
+## 길가에 놓인 것: 가로등, 벤치, 소화전, 쓰레기통, 자판기... 무엇인지는 칸 좌표로 정해져요.
+const STREET_THINGS: Array[String] = ["bench", "bin", "hydrant", "bin", "bench", "vending", "mailbox", "planter", "meter", "planter", "busstop"]
+func _draw_street_thing(cell: Vector2i, t: String) -> void:
+	# 차도가 동서로 나 있으면 1, 남북이면 0
+	var turn := 0
+	for d in [Vector2i.UP, Vector2i.DOWN]:
+		if world.tile_at(cell + d) == "." and not world.is_sidewalk(cell.x, cell.y + d.y):
+			turn = 1
+	var id := "lamp"
+	if t == "x":
+		id = STREET_THINGS[Region._hash(cell.x * 5 + 1, cell.y * 3) % STREET_THINGS.size()]
+	_prop_art("s_%s%d/0" % [id, turn], _iso_t(cell.x + 0.5, cell.y + 0.5))
 
 
 ## 나무: 칸 좌표에 따라 크기와 색이 조금씩 달라요. 겨울에는 잎이 지고 눈이 얹혀요.

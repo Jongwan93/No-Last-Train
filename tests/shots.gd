@@ -278,3 +278,20 @@ func shot_stair(m) -> void:
 	var way := Vector2(s - at); p.position = m.world.center_of(s) - way * 24.0; p._on_stairs(p.position - way * 5.0, 0.01)
 	p.position += way * 22.0; p._on_stairs(p.position - way * 22.0, 1.0); p.look = Vector2(way.x - way.y, way.x + way.y); p.aiming = true
 	await create_timer(0.3).timeout; m.cam.reset_smoothing()
+## 그 등급 도시의 한가운데 (0 마을 ~ 3 대도시). 구역 안의 자리 at
+func core(m, grade: int, at := Vector2i(6, 30), off := Vector2i.ZERO) -> void:
+	for t in m.world.plan.towns:
+		if t["rank"] == grade:
+			var key := Vector2i(t["x"], t["y"]) + off
+			for i in 12:
+				if m.world.plan.is_wet(key): key.x += 1
+			m.player.position = m.world.center_of(key * 64 + at); m.player.level = 0; m.player.lift = 0.0
+			break
+	await create_timer(1.6).timeout
+	m.player.settle(); m.player.health = 100.0; m.cam.reset_smoothing()
+func shot_metro(m) -> void: await core(m, 3)
+func shot_metro2(m) -> void: await core(m, 3, Vector2i(34, 7), Vector2i(3, 2))
+func shot_metrores(m) -> void: await core(m, 3, Vector2i(3, 40), Vector2i(0, -18))
+func shot_big(m) -> void: await core(m, 2)
+func shot_mid(m) -> void: await core(m, 1, Vector2i(6, 30), Vector2i(1, 1))
+func shot_village(m) -> void: await core(m, 0)

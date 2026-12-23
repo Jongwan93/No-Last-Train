@@ -1,13 +1,13 @@
 class_name Region
 extends RefCounted
-## 지도 전체의 큰 그림. 좀보이드 지도와 비슷한 크기예요 (가로 20480칸 × 세로 16384칸).
+## 지도 전체의 큰 그림. 좀보이드 지도와 비슷한 크기예요 (가로세로 21504칸).
 ## 지도를 가로세로 64칸짜리 "구역"으로 나누고, 구역마다 무엇이 있는지만 미리 정해 둬요:
 ## 강과 바다, 숲과 바위산, 도시와 마을, 그 사이를 잇는 도로.
 ## 실제 칸(건물, 가구, 나무)은 플레이어가 가까이 갈 때 sector.gd가 그 구역만 만들어요.
 ## 같은 씨앗(seed)이면 언제나 같은 지도가 나와요.
 
-const SW := 320            # 가로 구역 수
-const SH := 256            # 세로 구역 수
+const SW := 336            # 가로 구역 수
+const SH := 336            # 세로 구역 수 (더 키우면 좌표가 100만 픽셀을 넘어서 움직임이 뭉개져요)
 const S := 64              # 구역 한 변의 칸 수
 const TW := SW * S         # 지도 가로 칸 수
 const TH := SH * S         # 지도 세로 칸 수
@@ -24,6 +24,10 @@ const TOWN_NAMES: Array[String] = [
 	"그레이하버", "애쉬포드", "밀브룩", "아이언턴", "파인릿지", "레드필드", "노스게이트", "스톤크릭",
 	"메이플턴", "샌디코브", "웨스트엔드", "레이크뷰", "올드밀", "브라이어", "콜드워터", "하츠빌",
 	"던모어", "엘름허스트", "폭스런", "글렌데일", "헤이즐턴", "킹스포드", "로즈힐", "윈터셋",
+	"오크헤이븐", "블랙우드", "페어뷰", "실버레이크", "이스트포트", "그린밸리", "하이랜드", "선셋베이",
+	"체스터필드", "버치우드", "마운트홀리", "리버사이드", "코퍼힐", "화이트록", "플레전트", "메도우브룩",
+	"이글네스트", "시더폴스", "윌로우크릭", "호손", "라임스톤", "베이커스필", "스프링데일", "노스필드",
+	"애플턴", "크레스트뷰", "서머셋", "월넛그로브", "다크할로우", "펜브룩", "헌팅턴", "올리브힐",
 ]
 
 var seed := 0
@@ -32,6 +36,8 @@ var roads := PackedByteArray()     # 1 = 구역 서쪽 변에 도로, 2 = 북쪽
 var wet := PackedByteArray()       # 1 = 강이나 바다가 걸칠 수 있는 구역 (칸마다 따져 봐야 해요)
 ## 도시와 마을. {"name", "x", "y"(중심 구역), "r"(반지름, 구역 수), "rank"(0 마을 ~ 3 대도시), "ind"(공단 방향)}
 var towns: Array[Dictionary] = []
+var rank := PackedByteArray()      # 구역이 속한 도시의 등급 + 1 (0 = 야외)
+var dense := PackedByteArray()     # 1 = 넓은 대로와 틈 없는 건물의 도심식 구역 (sector.gd의 _city), 숫자가 클수록 도시 한가운데 (1~255)
 var places := {}                   # 구역 → 특별한 장소 (places.gd)
 var river := PackedVector2Array()  # 강의 중심선 (칸 좌표)
 var start_key := Vector2i.ZERO     # 시작 구역
@@ -50,6 +56,8 @@ func _init(p_seed: int) -> void:
 	kind.resize(SW * SH)
 	roads.resize(SW * SH)
 	wet.resize(SW * SH)
+	rank.resize(SW * SH)
+	dense.resize(SW * SH)
 	_noise(_forest, 11, 1.0 / 1500.0, 3)
 	_noise(_hill, 23, 1.0 / 1500.0, 2)
 	_noise(_coast, 37, 1.0 / 2600.0, 2)
@@ -183,10 +191,10 @@ func _place_towns(rng: RandomNumberGenerator) -> void:
 	var names := TOWN_NAMES.duplicate()
 	_add_town(names.pop_front(), Vector2i(clampi(int(mouth.x / S), 28, SW - 28), clampi(int(mouth.y / S), 28, SH - 28)), 22, 3, rng)
 	# [반지름 최소, 최대, 등급, 개수]
-	for spec: Array in [[10, 12, 2, 3], [5, 7, 1, 7], [2, 3, 0, 12]]:
+	for spec: Array in [[10, 12, 2, 8], [7, 8, 1, 12], [2, 3, 0, 30]]:
 		var made := 0
 		var tries := 0
-		while made < spec[3] and tries < 600 and not names.is_empty():
+		while made < spec[3] and tries < 3000 and not names.is_empty():
 			tries += 1
 			var r := rng.randi_range(spec[0], spec[1])
 			var c := Vector2i(rng.randi_range(r + 4, SW - r - 5), rng.randi_range(r + 4, SH - r - 5))
@@ -197,7 +205,7 @@ func _place_towns(rng: RandomNumberGenerator) -> void:
 				continue
 			var ok := true
 			for t in towns:
-				if Vector2(c - Vector2i(t["x"], t["y"])).length() < r + int(t["r"]) + 8:
+				if Vector2(c - Vector2i(t["x"], t["y"])).length() < r + int(t["r"]) + 7:
 					ok = false
 			if ok:
 				_add_town(names.pop_front(), c, r, spec[2], rng)
@@ -223,7 +231,7 @@ func _add_town(name: String, c: Vector2i, r: int, rank: int, rng: RandomNumberGe
 func _mark_towns(rng: RandomNumberGenerator) -> void:
 	for t in towns:
 		var r: int = t["r"]
-		var rank: int = t["rank"]
+		var grade: int = t["rank"]
 		var c := Vector2i(t["x"], t["y"])
 		for sy in range(c.y - r - 1, c.y + r + 2):
 			for sx in range(c.x - r - 1, c.x + r + 2):
@@ -238,15 +246,20 @@ func _mark_towns(rng: RandomNumberGenerator) -> void:
 					continue
 				var ratio := d / r
 				var k := RES
-				if rank >= 2 and ratio < 0.3:
+				if grade > 0 and ratio < [0.0, 0.16, 0.38, 0.42][grade]:
 					k = DOWN
-				elif (rank >= 1 and ratio < 0.55) or (rank == 0 and off.length() < 0.9):
+				elif (grade >= 1 and ratio < [0.0, 0.5, 0.66, 0.68][grade]) or (grade == 0 and off.length() < 0.9):
 					k = COM
-				if rank >= 1 and ratio > 0.45 and absf(angle_difference(off.angle(), t["ind"])) < 0.55:
+				if grade >= 1 and ratio > 0.55 and absf(angle_difference(off.angle(), t["ind"])) < 0.55:
 					k = IND
-				kind[sy * SW + sx] = k
+				var i := sy * SW + sx
+				kind[i] = k
+				rank[i] = grade + 1
+				# 도심과 상가는 빽빽하게. 큰 도시는 주택가도 안쪽은 아파트가 늘어선 거리예요.
+				if (grade >= 1 and (k == DOWN or k == COM)) or (grade >= 2 and k == RES and _hash(sx * 3, sy * 5) % 100 < [0, 0, 35, 60][grade]):
+					dense[i] = clampi(int(255.0 * (1.0 - ratio)), 1, 255)
 		# 생존자 거점: 마을 바깥쪽 주택가 한 구역 (큰 도시일수록 여러 곳)
-		var want: int = [0, 1, 2, 3][rank]
+		var want: int = [0, 1, 2, 3][grade]
 		var tries := 0
 		while want > 0 and tries < 40:
 			tries += 1
@@ -254,9 +267,11 @@ func _mark_towns(rng: RandomNumberGenerator) -> void:
 			var p := c + Vector2i(Vector2.from_angle(a) * r * 0.7)
 			if p != c and kind[p.y * SW + p.x] == RES:
 				kind[p.y * SW + p.x] = SETTLE
+				dense[p.y * SW + p.x] = 0
 				want -= 1
 		if t["start"]:
 			kind[c.y * SW + c.x] = START
+			dense[c.y * SW + c.x] = 0
 
 
 func _make_roads(rng: RandomNumberGenerator) -> void:
@@ -331,6 +346,16 @@ func has(key: Vector2i) -> bool:
 
 func kind_at(key: Vector2i) -> int:
 	return kind[key.y * SW + key.x] if has(key) else WILD
+
+
+## 이 구역의 도심다움 (0 = 보통 동네, 1~255 = 빽빽한 구역. 클수록 한가운데)
+func dense_at(key: Vector2i) -> int:
+	return dense[key.y * SW + key.x] if has(key) else 0
+
+
+## 이 구역이 속한 도시의 등급 (-1 야외, 0 마을, 1 중소도시, 2 큰 도시, 3 가장 큰 도시)
+func rank_at(key: Vector2i) -> int:
+	return int(rank[key.y * SW + key.x]) - 1 if has(key) else -1
 
 
 ## 평소 좀비 밀도. 특별한 장소는 저마다 달라요.

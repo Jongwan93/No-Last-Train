@@ -516,7 +516,13 @@ func center_of(cell: Vector2i) -> Vector2:
 
 func is_sidewalk(x: int, y: int) -> bool:
 	var s := _sector_at(Vector2i(x, y))
-	return s != null and s.paving[(y & 63) * 64 + (x & 63)] == 1
+	return s != null and s.paving[(y & 63) * 64 + (x & 63)] == Sector.WALK
+
+
+## 바닥에 칠해진 것 (Sector.ASPHALT, WALK, YELLOW_Y...)
+func paving_at(x: int, y: int) -> int:
+	var s := _sector_at(Vector2i(x, y))
+	return s.paving[(y & 63) * 64 + (x & 63)] if s != null else 0
 
 
 # ---------------------------------------------------------------- 층과 건물
@@ -1496,7 +1502,7 @@ func _write_down(s: Sector) -> Dictionary:
 	for c: Vector2i in broken_doors:
 		if s.has(c):
 			broken.append([c.x, c.y])
-	return {"kind": s.kind, "tier": s.tier, "w": s.w, "h": s.h, "vehicles": s.vehicles.duplicate(true), "rows": rows, "buildings": s.buildings.duplicate(true), "furniture": furn,
+	return {"kind": s.kind, "tier": s.tier, "pave": Marshalls.raw_to_base64(s.paving.compress(FileAccess.COMPRESSION_DEFLATE)), "w": s.w, "h": s.h, "vehicles": s.vehicles.duplicate(true), "rows": rows, "buildings": s.buildings.duplicate(true), "furniture": furn,
 		"loot": crates, "facilities": fac, "traps": trap_list, "bhp": bhp, "under": under, "broken": broken,
 		"upper": Floors.pack(s.upper), "left": pending_left.get(s.key, now)}
 

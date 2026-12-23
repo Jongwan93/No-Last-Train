@@ -28,6 +28,7 @@ const LIST := {
 }
 
 const DISTRICTS := {
+	# 도심식 구역이면 sector.gd의 _city가 층수를 따로 정해요.
 	"chinatown": {"yard": 0.0, "park": 0.02, "empty": 0.03, "high": 0.08, "tall": [3, 5], "types": ["chinese", "chinese", "grocer", "shop", "karaoke", "bar"]},
 	"flats": {"yard": 0.03, "park": 0.1, "empty": 0.03, "high": 0.0, "tall": [4, 6], "whole": true, "types": ["apt_brick", "apt_brick", "apt_cement", "apt_cement", "shop"]},
 	"koreatown": {"yard": 0.0, "park": 0.02, "empty": 0.03, "high": 0.12, "tall": [4, 6], "types": ["bbq", "bbq", "grocer", "pcbang", "karaoke", "bar"]},
@@ -273,8 +274,8 @@ static func _beach(s: Sector, rng: RandomNumberGenerator) -> void:
 	for i in 4:
 		var x := s.ox + 6 + i * 14
 		var y := s.oy + 4
-		while y < s.oy + 62 and s.tile_at(Vector2i(x + 5, y)) != ":":
-			y += 1
+		while y < s.oy + 62 and _dry(s, Rect2i(x - 1, y, 13, 1)):
+			y += 1        # 비스듬한 해안에서도 모래에 걸리지 않게, 가게 폭 전체가 땅인 데까지만
 		var r := Rect2i(x, y - 10, 11, 8)
 		if r.position.y < s.oy + 5 or not _dry(s, r.grow(1)):
 			continue
