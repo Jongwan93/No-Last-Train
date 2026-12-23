@@ -334,7 +334,7 @@ func _process(delta: float) -> void:
 			hud.show_message("저장에 실패했어요", 3.0)
 	# 밤이 깊을수록 화면이 푸르게 어두워지고, 캐릭터 주변만 손전등처럼 밝아요.
 	# 계절마다 낮의 빛깔이 조금 달라요.
-	var day_light: Color = [Color(1.0, 1.0, 1.0), Color(1.05, 1.0, 0.92), Color(1.02, 0.93, 0.84), Color(0.93, 0.97, 1.06)][cycle.season()]
+	var day_light: Color = [Color(1.0, 1.0, 1.0), Color(1.04, 1.01, 0.96), Color(1.04, 0.99, 0.93), Color(0.96, 0.99, 1.05)][cycle.season()]
 	night_tint.color = day_light.lerp(Color(0.13, 0.155, 0.25), cycle.darkness)
 	lamp.energy = cycle.darkness * 0.55
 	lamp.texture_scale = 2.6 * player.perk_f("lamp", 1.0)

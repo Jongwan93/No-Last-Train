@@ -1,14 +1,15 @@
 class_name Art
 extends RefCounted
-## 도트 그림 한 장(assets/art/atlas.png)과 그 안의 자리표(atlas.json).
+## 그림 한 장(assets/art/atlas.png)과 그 안의 자리표(atlas.json).
 ## 그림은 tools/art의 도구로 만들어요. 그림이 없거나 on이 false면 iso_view.gd가 예전처럼 도형으로 그려요.
 
 static var on := true                 # F6으로 새 그림과 예전 그림을 바꿔 봐요
 static var tex: Texture2D
-static var _at := {}                  # 이름 → [무늬 자리(0~1), 무늬 크기(0~1), 크기(픽셀), 기준점(픽셀)]
+static var _at := {}                  # 이름 → [무늬 자리(0~1), 무늬 크기(0~1), 크기, 기준점, 게임의 1픽셀이 무늬 좌표로 얼마인지]
 static var _people := {}              # 누구 → 동작 → [방향 * 장수 + 장] → 겹칠 조각들
 static var _tried := false
-static var px := Vector2.ONE          # 픽셀 하나가 무늬 좌표로 얼마인지
+static var _px := Vector2.ONE         # 그림의 점 하나가 무늬 좌표로 얼마인지
+static var _signs := {}               # 가게 종류 → 간판이 몇 가지인지
 
 
 static func ready() -> bool:
@@ -16,13 +17,22 @@ static func ready() -> bool:
 		_tried = true
 		if ResourceLoader.exists("res://assets/art/atlas.png") and FileAccess.file_exists("res://assets/art/atlas.json"):
 			tex = load("res://assets/art/atlas.png")
-			px = Vector2.ONE / tex.get_size()
+			_px = Vector2.ONE / tex.get_size()
 			var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/atlas.json"))
 			for id: String in d:
-				var e: Array = d[id]
-				_at[id] = [Vector2(e[0], e[1]) * px, Vector2(e[2], e[3]) * px, Vector2(e[2], e[3]), Vector2(e[4], e[5])]
+				_at[id] = _entry(d[id], 0)
+				if id.begins_with("sign_"):
+					var kind := id.get_slice("_", 1)
+					_signs[kind] = _signs.get(kind, 0) + 1
 			_people = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/people.json"))
 	return on and tex != null
+
+
+## 자리표의 일곱 숫자(자리, 크기, 기준점, 배율)를 그리기 좋은 모양으로. from = 어디서부터인지
+static func _entry(e: Array, from: int) -> Array:
+	var k: float = e[from + 6]
+	return [Vector2(e[from], e[from + 1]) * _px, Vector2(e[from + 2], e[from + 3]) * _px,
+		Vector2(e[from + 2], e[from + 3]) / k, Vector2(e[from + 4], e[from + 5]) / k, _px * k]
 
 
 static func has(id: String) -> bool:
@@ -33,22 +43,36 @@ static func at(id: String) -> Array:
 	return _at[id]
 
 
-## 건물 종류마다 벽과 지붕, 바닥의 재질
-const WALLS := {
-	"house": "siding", "lodge": "siding", "beachshop": "siding", "kiosk": "siding",
-	"warehouse": "metal", "garage": "metal", "hangar": "metal", "depot": "metal", "factory": "brick", "gym": "metal",
-	"bar": "brick", "karaoke": "brick", "bbq": "brick", "chinese": "brick", "firehouse": "brick", "grocer": "brick", "pcbang": "brick",
+## 건물 종류마다 바깥벽의 모양 (tools/art/facades.py의 STYLES). 여러 개면 건물마다 하나를 골라요
+const FACADES := {
+	"house": ["siding"], "lodge": ["siding"], "beachshop": ["siding"], "kiosk": ["whitemodern"],
+	"shop": ["mixed", "brickwhite", "bricktan", "concrete", "whitemodern", "brickred", "mixed", "panel"],
+	"office": ["glassblue", "glassdark", "glassgreen", "panel", "officetel", "limestone", "glassblue", "whitemodern"],
+	"warehouse": ["metal"], "garage": ["metal"], "hangar": ["metal"], "depot": ["metal"], "gym": ["metal"], "factory": ["plant"],
+	"police": ["police"], "firehouse": ["fire"], "museum": ["culture"], "school": ["school"], "terminal": ["glassgreen"], "tower": ["glassdark"],
+	"barracks": ["military"], "armory": ["military"],
+	"apt_brick": ["brickred", "bricktan", "brickdark", "villa", "limestone"], "apt_cement": ["officetel", "concrete", "whitemodern", "villa"],
+	"apt_korea": ["danji"],
 }
-const WOOD_FLOORS: Array[String] = ["house", "lodge", "school", "gym", "museum", "bar", "bbq", "chinese", "beachshop"]
+const SHOPFRONTS: Array[String] = ["mixed", "brickwhite", "bricktan", "brickdark", "concrete", "whitemodern"]
+## 1층에 간판을 달 띠가 있는 모양들
+const BANDED: Array[String] = ["mixed", "panel", "concrete", "brickred", "bricktan", "brickdark", "brickwhite", "limestone", "whitemodern", "officetel"]
+const FLOORS := {
+	"house": "floor_wood", "lodge": "floor_wood", "museum": "floor_wood", "gym": "floor_wood", "bar": "floor_wood", "bbq": "floor_wood",
+	"chinese": "floor_wood", "beachshop": "floor_wood", "apt_brick": "floor_wood", "apt_cement": "floor_wood", "apt_korea": "floor_wood", "school": "floor_wood",
+	"warehouse": "floor_bare", "garage": "floor_bare", "hangar": "floor_bare", "depot": "floor_bare", "factory": "floor_bare", "firehouse": "floor_bare", "armory": "floor_bare",
+}
 
 
-static func wall_of(type: String, skin: String) -> String:
-	match skin:
-		"brick", "cement", "danji", "siding":
-			return skin
-		"glass":
-			return "panel"
-	return WALLS.get(type, "plaster")
+## 이 건물의 바깥벽 모양. salt = 건물마다 다른 수
+static func facade(type: String, salt: int) -> String:
+	var all: Array = FACADES.get(type, SHOPFRONTS)
+	return all[salt % all.size()]
+
+
+## 이 종류의 가게가 쓰는 간판이 몇 가지인지 (0 = 간판이 없어요)
+static func signs(kind: String) -> int:
+	return _signs.get(kind, 0)
 
 
 ## 재질마다 곱할 색을 한 줄로. 번호는 tools/art/bake_people.gd의 재질 번호와 같아요 (9 = 제 색 그대로인 피와 무기)
@@ -66,7 +90,7 @@ static func layers(who: String, anim: String, i: int) -> Array:
 		# 처음 쓰는 장은 여기서 그리기 좋은 모양으로 바꿔 둬요.
 		var made := []
 		for e: Array in f:
-			made.append([int(e[0]), [Vector2(e[1], e[2]) * px, Vector2(e[3], e[4]) * px, Vector2(e[3], e[4]), Vector2(e[5], e[6])]])
+			made.append([int(e[0]), _entry(e, 1)])
 		all[i] = made
 		f = made
 	return f

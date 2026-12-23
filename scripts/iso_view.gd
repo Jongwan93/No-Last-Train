@@ -92,7 +92,7 @@ const FURN_ART := {
 
 func _ready() -> void:
 	add_to_group("fx_view")
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world.changed.connect(_forget)
 	world.sector_loaded.connect(_forget_near)
 	world.changed.connect(sight.forget)
@@ -187,8 +187,8 @@ func _process(delta: float) -> void:
 
 # ---------------------------------------------------------------- 시야
 
-const DARK_FAR := Vector2(0.4, 0.68)     # 벽 너머의 땅을 어둡게 하는 정도 (낮, 밤)
-const DARK_BACK := Vector2(0.18, 0.45)   # 등 뒤의 땅
+const DARK_FAR := Vector2(0.26, 0.68)    # 벽 너머의 땅을 어둡게 하는 정도 (낮, 밤)
+const DARK_BACK := Vector2(0.09, 0.45)   # 등 뒤의 땅
 const RINGS := 5
 static var _shade_order := PackedInt32Array()
 
@@ -563,16 +563,31 @@ func _put_ghost(id: int) -> void:
 		made.rev = world.season
 		made.base = Vector2(_ox, _oy)
 		_m = made
-		var r := Buildings.rect_of(world.buildings[id])
-		for y in range(r.position.y, r.end.y):
-			for x in range(r.position.x, r.end.x):
-				_draw_block(Vector2i(x, y), 1, WorldMap.LOW_H * 0.55, 0.32)
+		_draw_plinth(Buildings.rect_of(world.buildings[id]))
 		_m = _batch
 		_ghosts[id] = made
 	else:
 		made.rebase(Vector2(_ox, _oy))
 	_join(made)
 	_batch.cols.append_array(made.cols)
+
+
+## 잘라 낸 건물의 단면: 낮은 덩어리에 밝은 테두리를 두르고, 문 자리는 노랗게 알려 줘요.
+func _draw_plinth(r: Rect2i) -> void:
+	var up := Vector2(0, -10.0)
+	var n := _iso_t(r.position.x, r.position.y)
+	var e := _iso_t(r.end.x, r.position.y)
+	var s := _iso_t(r.end.x, r.end.y)
+	var w := _iso_t(r.position.x, r.end.y)
+	_m.poly(PackedVector2Array([w + up, s + up, s, w]), Color("7d8388"))
+	_m.poly(PackedVector2Array([s + up, e + up, e, s]), Color("5b6167"))
+	_m.poly(PackedVector2Array([n + up, e + up, s + up, w + up]), Color("c3c7c9"))
+	var a := Rect2(r).grow(-0.22)
+	_m.poly(PackedVector2Array([_iso_t(a.position.x, a.position.y) + up, _iso_t(a.end.x, a.position.y) + up, _iso_t(a.end.x, a.end.y) + up, _iso_t(a.position.x, a.end.y) + up]), Color("3a3f45"))
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if world.tile_at(Vector2i(x, y)) in ["d", "o"]:
+				_m.poly(PackedVector2Array([_iso_t(x + 0.1, y + 0.1) + up, _iso_t(x + 0.9, y + 0.1) + up, _iso_t(x + 0.9, y + 0.9) + up, _iso_t(x + 0.1, y + 0.9) + up]), Color("d9a441"))
 
 
 ## 옥상 사이에 걸친 널빤지
@@ -657,7 +672,7 @@ func _draw_signs() -> void:
 	for id: int in world.buildings:
 		var b: Dictionary = world.buildings[id]
 		var look: Dictionary = Buildings.TYPES[b["type"]]
-		if not look.has("sign") or id == _open or _cut.has(id) or id == world.floors.bid:
+		if (b["type"] != "apt_korea" if Art.ready() else not look.has("sign")) or id == _open or _cut.has(id) or id == world.floors.bid:
 			continue
 		var h := WorldMap.height_of(b["roof"])
 		var at := _iso_t(b["x"] + b["w"], b["y"] + b["h"]) - Vector2(0, h + 6.0)
@@ -800,13 +815,28 @@ class Mesh2:
 	func strip(e: Array, at: Vector2, col: Color, k0: float, k1: float) -> void:
 		sprite([e[0] + Vector2(e[1].x * k0, 0), Vector2(e[1].x * (k1 - k0), e[1].y), Vector2(e[2].x * (k1 - k0), e[2].y), Vector2(0, e[3].y)], at + Vector2(e[2].x * k0, 0), col)
 
-	## 네모 하나에 무늬를 입혀요. from = p[0]이 놓일 그림 속 자리(픽셀). 화면의 1픽셀 = 그림의 1픽셀
+	## 벽면에 반듯한 그림을 기울여서 붙여요. foot = 벽면의 왼쪽 아래, slope = 오른쪽으로 갈 때 내려가는 기울기(왼쪽 면 0.5, 오른쪽 면 -0.5)
+	## x = 왼쪽 끝에서의 거리, z = 바닥에서의 높이, u0~u1 = 그림의 가로 일부, tall = 아래쪽에서 이만큼만 (0 = 전부)
+	func face(e: Array, foot: Vector2, slope: float, x: float, z: float, col: Color, u0 := 0.0, u1 := 1.0, tall := 0.0) -> void:
+		pad()
+		var wide: float = e[2].x * (u1 - u0)
+		var high: float = tall if tall > 0.0 else e[2].y
+		var a := foot + Vector2(x, x * slope - z)
+		var b := a + Vector2(wide, wide * slope)
+		var up := Vector2(0, high)
+		pts.append_array([a - up, b - up, b, a - up, b, a])
+		var lo: Vector2 = e[0] + Vector2(e[1].x * u0, e[1].y * (1.0 - high / e[2].y))
+		var hi: Vector2 = e[0] + Vector2(e[1].x * u1, e[1].y)
+		uvs.append_array([lo, Vector2(hi.x, lo.y), hi, lo, hi, Vector2(lo.x, hi.y)])
+		cols.append_array([col, col, col, col, col, col])
+
+	## 네모 하나에 무늬를 입혀요. from = p[0]이 놓일 그림 속 자리
 	func tiled(e: Array, p: PackedVector2Array, from: Vector2, col: Color) -> void:
 		pad()
-		var o: Vector2 = e[0] + from * Art.px
+		var o: Vector2 = e[0] + from * e[4]
 		var q := PackedVector2Array()
 		for v in p:
-			q.append(o + (v - p[0]) * Art.px)
+			q.append(o + (v - p[0]) * e[4])
 		pts.append_array([p[0], p[1], p[2], p[0], p[2], p[3]])
 		uvs.append_array([q[0], q[1], q[2], q[0], q[2], q[3]])
 		cols.append_array([col, col, col, col, col, col])
@@ -816,7 +846,7 @@ class Mesh2:
 		pad()
 		pts.append_array([p[0], p[1], p[2], p[0], p[2], p[3]])
 		for i: int in [0, 1, 2, 0, 2, 3]:
-			uvs.append(e[0] + q[i] * Art.px)
+			uvs.append(e[0] + q[i] * e[4])
 		cols.append_array([col, col, col, col, col, col])
 
 	## 비스듬한 면에 결을 입혀요. a-b가 가로, a-d가 세로. salt = 같은 무늬가 되풀이되지 않게
@@ -825,9 +855,9 @@ class Mesh2:
 		var size: Vector2 = e[2]
 		var w := minf(a.distance_to(b), size.x)
 		var h := minf(a.distance_to(d), size.y)
-		var o: Vector2 = e[0] + Vector2(floorf((size.x - w) * float(salt & 15) / 16.0), floorf((size.y - h) * float((salt >> 4) & 15) / 16.0)) * Art.px
-		var x := Vector2(w * Art.px.x, 0)
-		var y := Vector2(0, h * Art.px.y)
+		var o: Vector2 = e[0] + Vector2(floorf((size.x - w) * float(salt & 15) / 16.0), floorf((size.y - h) * float((salt >> 4) & 15) / 16.0)) * e[4]
+		var x := Vector2(w * e[4].x, 0)
+		var y := Vector2(0, h * e[4].y)
 		pts.append_array([a, b, c, a, c, d])
 		uvs.append_array([o, o + x, o + x + y, o, o + x + y, o + y])
 		cols.append_array([col, col, col, col, col, col])
@@ -1232,8 +1262,8 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 		return
 	if inside:
 		var type: String = world.buildings[_open]["type"]
-		kind = "floor_wood" if Art.WOOD_FLOORS.has(type) else "floor_tile"
-		tint = Buildings.TYPES[type]["floor"]
+		kind = Art.FLOORS.get(type, "floor_tile")
+		tint = Color(Buildings.TYPES[type]["floor"]).lerp(Color("d8d4cc"), 0.45)
 	elif tile == "," or tile == "t" or tile == "R":
 		kind = "grass"
 		if world.season == 2:
@@ -1244,28 +1274,57 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 		kind = "walk"
 	if not inside:
 		# 넓은 얼룩. 옆 칸과 부드럽게 이어져요.
-		tint = tint.darkened(0.06 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.035)
+		tint = tint.darkened(0.03 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.015)
 	if world.is_settlement(Vector2i(x, y)):
 		tint = tint.lerp(Color("9fc4e8"), 0.25)
 	elif world.is_my_zone(Vector2i(x, y)):
 		tint = tint.lerp(Color("ffdca8") if inside else Color("b8e0b0"), 0.2)
-	_m.tiled(Art.at(kind), pts, Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), tint)
 	if inside:
+		_m.tiled(Art.at(kind), pts, Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), tint)
 		if h % 29 == 0:
 			_m.sprite(Art.at("blood%d" % (h % 4)), _iso_t(x + 0.5, y + 0.5).round(), Color(1, 1, 1, 0.55))
 		return
+	var from := Vector2(256 + ((x & 7) - (y & 7)) * 32, ((x & 7) + (y & 7)) * 16)
+	_m.tiled(Art.at(kind), pts, from, tint)
 	if world.season == 3:
-		_m.tiled(Art.at("slush" if tile == "." else "snow"), pts, Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), Color.WHITE)
+		_m.tiled(Art.at("slush" if tile == "." else "snow"), pts, from, Color.WHITE)
 	if tile == ".":
 		_draw_street(x, y, pts, paved, h)
+		if paved:
+			_draw_curb(x, y, pts)
 	elif tile == "," and h % 3 == 0 and world.season != 3:
-		_m.sprite(Art.at("weed%d" % (h % 5 % 3)), _iso_t(x + 0.2 + float(h % 7) * 0.1, y + 0.3 + float(h % 11) * 0.05).round(), Color(0.85, 0.85, 0.85))
+		_m.sprite(Art.at("weed%d" % (h % 5 % 3)), _iso_t(x + 0.2 + float(h % 7) * 0.1, y + 0.3 + float(h % 11) * 0.05).round(), Color.WHITE)
+	_draw_shadow(x, y, pts)
+
+
+## 인도의 턱: 차도와 맞닿은 쪽에 밝은 경계석을 놓아요.
+func _draw_curb(x: int, y: int, pts: PackedVector2Array) -> void:
+	for i in 4:
+		var dir: Vector2i = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][i]
+		if world.is_sidewalk(x + dir.x, y + dir.y) or world.tile_at(Vector2i(x, y) + dir) != "." or world.roof_of(Vector2i(x, y) + dir) > 0:
+			continue
+		var p := pts[i]
+		var q := pts[(i + 1) % 4]
+		var into := (pts[(i + 3) % 4] - p) * 0.09
+		_m.poly(PackedVector2Array([p, q, q + into, p + into]), Color("d3d2cc"))
+		if i == 1 or i == 2:
+			_m.line(p, q, Color(0, 0, 0, 0.38), 2.0)      # 턱의 그늘
+
+
+## 건물 그림자. 해는 왼쪽 뒤에서 비쳐서, 건물의 오른쪽(+x) 땅에 그늘이 져요.
+func _draw_shadow(x: int, y: int, pts: PackedVector2Array) -> void:
+	for far in range(1, 5):
+		var tall := world.roof_of(Vector2i(x - far, y))
+		if tall > 0:
+			if tall >= far:
+				_m.poly(pts, Color(0.02, 0.03, 0.07, 0.3))
+			return
 
 
 ## 길바닥의 무늬: 인도 이음매, 중앙선, 횡단보도, 쓰레기, 오래된 핏자국 (칸 좌표로 정해져서 늘 같은 자리예요)
 func _draw_street(x: int, y: int, pts: PackedVector2Array, paved: bool, h: int) -> void:
 	if paved and Art.ready():
-		if h % 6 == 0:
+		if h % 41 == 0:
 			_m.sprite(Art.at("weed%d" % (h % 3)), pts[0].lerp(pts[1], 0.4).round(), Color(0.9, 0.9, 0.9))
 	elif paved:
 		_m.line(pts[0], pts[1], Color(0, 0, 0, 0.2), 1.0)
@@ -1278,14 +1337,17 @@ func _draw_street(x: int, y: int, pts: PackedVector2Array, paved: bool, h: int) 
 	elif world.plan != null:
 		var lx := x & 63
 		var ly := y & 63
-		var paint := Color(0.72, 0.69, 0.58, 0.16 + float(h & 7) * 0.02)
+		var paint := Color(0.93, 0.93, 0.9, 0.72 + float(h & 7) * 0.02)
+		var amber := Color(0.93, 0.72, 0.2, 0.7 + float(h & 7) * 0.02)
 		if lx < 3 or ly < 3:
 			var key := Vector2i(x >> 6, y >> 6)
 			var flags: int = world.plan.roads_at(key)
-			if lx == 1 and ly > 3 and flags & 1 and ly % 4 < 2:
-				_m.line(_iso_t(x + 0.5, y), _iso_t(x + 0.5, y + 1), paint, 3.0)
-			elif ly == 1 and lx > 3 and flags & 2 and lx % 4 < 2:
-				_m.line(_iso_t(x, y + 0.5), _iso_t(x + 1, y + 0.5), paint, 3.0)
+			if lx == 1 and ly > 3 and flags & 1:
+				_m.line(_iso_t(x + 0.45, y), _iso_t(x + 0.45, y + 1), amber, 1.6)
+				_m.line(_iso_t(x + 0.58, y), _iso_t(x + 0.58, y + 1), amber, 1.6)
+			elif ly == 1 and lx > 3 and flags & 2:
+				_m.line(_iso_t(x, y + 0.45), _iso_t(x + 1, y + 0.45), amber, 1.6)
+				_m.line(_iso_t(x, y + 0.58), _iso_t(x + 1, y + 0.58), amber, 1.6)
 			elif flags == 3 and lx < 3 and ly == 3:
 				for k: float in [0.2, 0.7]:
 					_m.line(_iso_t(x + k, y + 0.1), _iso_t(x + k, y + 0.9), paint, 5.0)
@@ -1316,13 +1378,20 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 	var y := cell.y
 	var key := world.block_key(cell)
 	var type: String = b.get("type", "")
-	var mat := Art.wall_of(type, skin)
+	var mix := Region._hash(int(b.get("x", x >> 2)), int(b.get("y", y >> 2)))
+	var mat := Art.facade(type, mix) if type != "" else "plant"
 	if b.is_empty():
 		wall = Color("8a919c")
 		top = Color("6d747f")
-	# 원래 색은 장난감처럼 또렷해서, 바랜 색으로 바꿔요.
-	wall = _faded(wall, 0.42, 0.95)
-	top = _faded(top, 0.4, 0.86)
+	# 벽 그림에 이미 색이 있어서, 비늘판과 철판만 건물 색을 곱하고 나머지는 밝기만 조금 달리해요.
+	if mat == "siding":
+		wall = _faded(wall, 0.1, 1.08)
+	elif mat == "metal":
+		wall = Color.WHITE.lerp(wall, 0.45)
+	else:
+		wall = Color(1.0, 0.99 - float(mix >> 3 & 3) * 0.01, 0.98 - float(mix >> 5 & 3) * 0.015).darkened(float(mix >> 7 & 3) * 0.03)
+	if not pitched:
+		top = _faded(top, 0.4, 1.0).lerp(Color("a9acae"), 0.55)
 	var is_door := t == "d" or t == "o"
 	var west := _iso_t(x, y + 1)
 	var south := _iso_t(x + 1, y + 1)
@@ -1331,35 +1400,29 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 			_m.right_from = _m.cols.size()
 		if world.block_key(cell + (Vector2i(1, 0) if right else Vector2i(0, 1))) == key:
 			continue
-		var side := "r" if right else "l"
+		var slope := -0.5 if right else 0.5
 		var foot := south if right else west       # 이 면의 왼쪽 끝
 		var hash_c := Region._hash(y, x) if right else Region._hash(x, y)
-		var tint := Color(wall.darkened(0.3) if right else wall.darkened(0.06), alpha)
+		var tint := Color(wall.darkened(0.32) if right else wall.darkened(0.03), alpha)
 		var span: int = b.get("h" if right else "w", 9)
-		var at: int = (y - int(b.get("y", 0))) if right else (x - int(b.get("x", 0)))
+		var at: int = (int(b.get("y", 0)) + span - 1 - y) if right else (x - int(b.get("x", 0)))     # 면의 왼쪽 끝에서 몇 번째 칸인지
 		for k in floors:
 			var z := WorldMap.height_of(k)
 			if z + 30.0 > h:
 				break
 			var hue := tint
-			if skin == "danji" and (at == 0 or at == span - 1):
-				var band := _faded(DANJI[(int(b["x"]) >> 6) % DANJI.size()], 0.35, 0.95)    # 옆면의 색 띠
-				hue = Color(band.darkened(0.3) if right else band.darkened(0.06), alpha)
-			var e := Art.at("wall_%s_%d_%d_%s" % [mat, mini(k, 1), (hash_c + k) & 3, side])
-			var lean := 16.0 if right else 0.0
+			var st := _glass(cell, x + (3 if right else 0) + k * 7, y + k * 5, k)
+			var e := Art.at("fac_%s_%s_%d_%d" % [mat, "g" if k == 0 else "u", st, (at + k if mat == "siding" else hash_c + k) & 1])
 			var tall := minf(WorldMap.height_of(k + 1), h) - z
-			if tall < e[2].y - 17.0:
-				# 낮게 잘라 그리는 건물: 벽의 아래쪽만
-				_m.poly(PackedVector2Array([foot - Vector2(0, tall), foot + Vector2(32, (-16.0 if right else 16.0) - tall), foot + Vector2(32, -16.0 if right else 16.0), foot]), hue.darkened(0.3))
-			else:
-				_m.sprite(e, foot - Vector2(0, z + lean), hue)
-			_storey_art(b, type, skin, mat, side, foot, z, k, at, span, hash_c, cell, is_door, t == "d", alpha)
-		# 처마 밑의 그늘
+			_m.face(e, foot, slope, 0.0, z, hue, 0.0, 1.0, minf(tall, e[2].y))
+			if tall >= e[2].y - 1.0:
+				_storey_art(b, type, mat, right, foot, slope, z, k, at, span, mix, is_door, t == "d", floors, hue)
+		# 처마 밑의 옅은 그늘
 		if h > 50.0:
-			var rise := Vector2(32, -16) if right else Vector2(32, 16)
+			var rise := Vector2(32, 32.0 * slope)
 			var eave := foot - Vector2(0, h)
-			_m.poly_c(PackedVector2Array([eave, eave + rise, eave + rise + Vector2(0, 9), eave + Vector2(0, 9)]),
-				PackedColorArray([Color(0, 0, 0, 0.5 * alpha), Color(0, 0, 0, 0.5 * alpha), Color(0, 0, 0, 0), Color(0, 0, 0, 0)]))
+			_m.poly_c(PackedVector2Array([eave, eave + rise, eave + rise + Vector2(0, 7), eave + Vector2(0, 7)]),
+				PackedColorArray([Color(0, 0, 0, 0.26 * alpha), Color(0, 0, 0, 0.26 * alpha), Color(0, 0, 0, 0), Color(0, 0, 0, 0)]))
 	_m.roof_from = _m.cols.size()
 	var up := Vector2(0, -h)
 	var pts := PackedVector2Array([_iso_t(x, y) + up, _iso_t(x + 1, y) + up, south + up, west + up])
@@ -1367,68 +1430,69 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 		_pitch_art(cell, b, h, top, wall)
 		return
 	_m.tiled(Art.at("roof"), pts, Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), Color(top, alpha))
-	# 지붕 가장자리: 앞쪽은 밝은 턱, 뒤쪽은 어두운 선
-	for i in 4:
+	# 지붕을 두른 낮은 담: 뒤쪽은 안쪽 면이 보이고, 앞쪽은 바깥 면과 밝은 윗면이 보여요.
+	var rim := 6.0 if h > 50.0 else 2.0
+	var cap := top.lightened(0.3)
+	for i: int in [0, 3, 1, 2]:
 		var dir: Vector2i = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][i]
 		if world.block_key(cell + dir) == key:
 			continue
 		var p := pts[i]
 		var q := pts[(i + 1) % 4]
-		if i == 1 or i == 2:
-			_m.poly(PackedVector2Array([p, q, q + Vector2(0, 4), p + Vector2(0, 4)]), Color(top.darkened(0.45), alpha))
-			_m.line(p, q, Color(top.lightened(0.12), alpha), 1.0)
-		else:
-			_m.line(p, q, Color(top.darkened(0.6), alpha), 2.0)
+		var lift := Vector2(0, -rim)
+		var shade: float = [0.12, 0.36, 0.08, 0.34][i]
+		_m.poly(PackedVector2Array([p + lift, q + lift, q, p]), Color(cap.darkened(shade), alpha))
+		_m.line(p + lift, q + lift, Color(cap, alpha), 2.0)
+		if i == 0 or i == 3:
 			if is_door and floors == 1:
 				# 뒤쪽 벽의 문은 안 보이니까 지붕 끝에 작은 차양으로 알려 줘요.
-				_m.line(p.lerp(q, 0.25), p.lerp(q, 0.75), Color(Color("a5803e"), alpha), 3.0)
+				_m.line(p.lerp(q, 0.25) + lift, p.lerp(q, 0.75) + lift, Color(Color("e0a63a"), alpha), 3.0)
 	if not b.is_empty() and floors == int(b["roof"]) and Buildings.stair_up(b, floors - 1) == cell:
 		_draw_hatch(cell, h, wall, alpha)
 	elif (x * 7 + y * 11) % 13 == 0 and h > 50.0 and not world.loot.has(Vector3i(x, y, floors)):
 		_prop_art("s_vent/0", _iso_t(x + 0.5, y + 0.5) + up, Color(1, 1, 1, alpha))
 
 
-## 바깥벽 한 층에 붙는 것: 창문, 문, 차양, 비상계단, 실외기
-func _storey_art(b: Dictionary, type: String, skin: String, mat: String, side: String, foot: Vector2, z: float, k: int,
-		at: int, span: int, hash_c: int, cell: Vector2i, is_door: bool, closed: bool, alpha: float) -> void:
-	var white := Color(1, 1, 1, alpha)
-	if k == 0 and (is_door or (b.is_empty() and side == "l" and (cell.x * 5 + cell.y * 3) % 6 == 0)):
-		_face_art("door" if closed or b.is_empty() else "door_open", side, foot, 0.0, white)
+## 바깥벽 한 층에 붙는 것: 문, 간판, 차양, 비상계단, 실외기
+func _storey_art(b: Dictionary, type: String, mat: String, right: bool, foot: Vector2, slope: float, z: float, k: int,
+		at: int, span: int, mix: int, is_door: bool, closed: bool, floors: int, tint: Color) -> void:
+	if b.is_empty():
 		return
-	var lit := _glass(cell, cell.x + (3 if side == "r" else 0) + k * 7, cell.y + k * 5, k)
-	var corner := at == 0 or at == span - 1
-	match skin:
-		"brick":
-			if corner:
-				return
-			_face_art("brickwin%d" % lit, side, foot, z + (20.0 if k == 0 else 12.0), white)
-			if at % 4 == 2 and k > 0:
-				_face_art("escape", side, foot, z, white)
-		"cement":
-			if corner:
-				return
-			_face_art("cementwin%d" % lit, side, foot, z + (24.0 if k == 0 else 16.0), white)
-			if (at * 3 + k * 5 + int(b["y"])) % 5 == 0:
-				_face_art("aircon", side, foot, z + 5.0, white)
-		"danji":
-			if not corner:
-				_face_art("danjiwin%d" % lit, side, foot, z + (14.0 if k == 0 else 6.0), white)
-		"glass":
-			_face_art("glasswin%d" % lit, side, foot, z + (14.0 if k == 0 else 7.0), white)
-		"siding":
-			if not corner and (at + k) % 2 == 1:
-				_face_art("window%d" % lit, side, foot, z + (22.0 if k == 0 else 13.0), white)
-		"shopfront":
-			if k > 0:
-				_face_art("window%d" % lit, side, foot, z + 12.0, white)
-				return
-			_face_art("shopwin%d" % lit, side, foot, 6.0, white)
-			var cloth := _faded(AWNING[(int(b["x"]) + int(b["y"])) % AWNING.size()], 0.25, 1.1)
-			_face_art("awning", side, foot, 45.0, Color(cloth, alpha))
-		_:
-			if mat == "metal" and hash_c % 3 != 0:
-				return      # 창고에는 창문이 드물어요
-			_face_art("window%d" % lit, side, foot, z + (22.0 if k == 0 else 12.0), white)
+	var lit := Color(1, 1, 1, tint.a).darkened(0.22 if right else 0.0)
+	if k > 0:
+		if mat.begins_with("brick") and type.begins_with("apt") and at % 5 == 2:
+			_m.face(Art.at("escape"), foot, slope, 0.0, z, lit)
+		elif (mat == "villa" or mat == "concrete" or mat == "mixed") and (at * 3 + k * 5 + mix) % 7 == 0:
+			_m.face(Art.at("aircon"), foot, slope, 18.0, z + 1.0, lit)
+	elif is_door:
+		var door := "home" if mat == "siding" else ("steel" if mat in ["metal", "plant", "military"] else "glass")
+		_m.face(Art.at("door_" + door + ("" if closed else "_open")), foot, slope, 6.0, 0.0, lit)
+	# 간판: 세 칸짜리라서 칸마다 3분의 1씩 그려요.
+	var kind := _sign_kind(type, mix, at / 4)
+	var many := Art.signs(kind)
+	if many == 0:
+		return
+	if k == 0:
+		var part := -1
+		if type == "shop":
+			if at / 4 * 4 + 3 <= span:
+				part = at % 4
+		else:
+			part = at - (span - 3) / 2
+		if part >= 0 and part < 3 and span >= 3:
+			var glow := Color(1, 1, 1, tint.a).darkened(0.12 if right else 0.0)
+			_m.face(Art.at("sign_%s_%d" % [kind, (mix + at / 4 + (1 if right else 0)) % many if type == "shop" else mix % many]), foot, slope, 0.0,
+				49.0 if Art.BANDED.has(mat) else 53.0, glow, part / 3.0, (part + 1) / 3.0)
+	elif k == 1 and not right and at == 0 and floors >= 3 and not type.begins_with("apt"):
+		# 벽에서 튀어나온 세로 간판
+		_m.face(Art.at("blade_%s_%d" % [kind, mix % many]), foot + Vector2(-11, 7.5), -0.5, 0.0, z + 8.0, Color(1, 1, 1, tint.a))
+
+
+## 이 자리에 다는 간판의 종류. 가게가 여럿인 건물은 자리마다 달라요.
+func _sign_kind(type: String, mix: int, slot: int) -> String:
+	if type != "shop":
+		return type
+	return ["shop", "cafe", "shop", "restaurant", "convenience", "academy", "bookstore"][(mix / 7 + slot * 3) % 7]
 
 
 ## 기와를 얹은 뾰족지붕과 그 옆의 세모난 벽
@@ -1474,17 +1538,8 @@ static func _faded(c: Color, k: float, bright: float) -> Color:
 	return Color(lerpf(c.r, g, k) * bright, lerpf(c.g, g, k) * bright, lerpf(c.b, g, k) * bright)
 
 
-## 벽면에 붙는 그림(창문, 문) 하나. foot = 면의 왼쪽 아래, z = 바닥에서의 높이
-func _face_art(id: String, side: String, foot: Vector2, z: float, col: Color) -> void:
-	var e := Art.at(id + "_" + side)
-	var in_x := floorf((32.0 - e[2].x) * 0.5)
-	var drop: float = in_x * 0.5 if side == "l" else -in_x * 0.5 - e[2].x * 0.5
-	_m.sprite(e, foot + Vector2(in_x, floorf(drop) - z), col)
-
-
 ## 가구나 시설 그림 하나 (그림자, 제 색, 칠한 곳 순서). at = 칸의 한가운데
 func _prop_art(id: String, at: Vector2, col := Color.WHITE, coat := Color.WHITE, k := 1.0, shadow := true) -> void:
-	at = at.round()
 	if shadow and Art.has(id + "s"):
 		_m.sprite(Art.at(id + "s"), at, Color(0, 0, 0, col.a), k)
 	if Art.has(id):
@@ -1493,12 +1548,18 @@ func _prop_art(id: String, at: Vector2, col := Color.WHITE, coat := Color.WHITE,
 		_m.sprite(Art.at(id + "p"), at, Color(coat, col.a), k)
 
 
-## 창문 모양: 0 어두움, 1 불빛, 2 판자, 3 깨짐, 4 커튼
+## 창문의 모습: 0 어두움, 1 블라인드, 2 커튼, 3 불빛, 4 깨짐, 5 판자로 막음
 func _glass(cell: Vector2i, x: int, y: int, row: int) -> int:
-	var lit := _lit(x, y, row)
-	if row == 0 and lit != 2 and (world.is_my_zone(cell) or world.is_my_zone(cell + Vector2i.LEFT) or world.is_my_zone(cell + Vector2i.UP)):
-		return 1      # 내 집 창문에는 불이 켜져 있어요
-	return 4 if lit == 0 and Region._hash(x + row * 7, y + 11) % 3 == 0 else lit
+	var h := Region._hash(x * 3 + row, y * 5 - row) % 100
+	if row == 0 and h > 3 and (world.is_my_zone(cell) or world.is_my_zone(cell + Vector2i.LEFT) or world.is_my_zone(cell + Vector2i.UP)):
+		return 3      # 내 집 창문에는 불이 켜져 있어요
+	if h < 3:
+		return 5
+	if h < 5:
+		return 4
+	if h < 7:
+		return 3
+	return 1 if h < 26 else (2 if h < 42 else 0)
 
 
 ## 건물 한 칸. floors = 그릴 층수, h = 그 높이. 뾰족지붕이면 그 위에 지붕이 얹혀요.
@@ -1789,9 +1850,8 @@ func _draw_tree(cell: Vector2i, alpha: float) -> void:
 		_m.sprite(Art.at("bare%d" % (h & 3)), foot.round(), Color(1, 1, 1, alpha), 1.0 if h % 3 else 1.25)
 		return
 	if Art.ready():
-		var tone := 0.72 + float((h >> 6) % 10) * 0.03
-		var leaf := Color(tone, tone, tone) if world.season != 2 else Color(tone * 1.35, tone * 0.85, tone * 0.6)
-		_m.sprite(Art.at("tree%d" % (h & 3)), foot.round(), Color(leaf, alpha), 1.0 if h % 3 else 1.25)
+		var tone := 0.86 + float((h >> 6) % 10) * 0.016
+		_m.sprite(Art.at(("fall%d" if world.season == 2 else "tree%d") % (h & 3)), foot, Color(tone, tone, tone, alpha), 1.05 + float((h >> 4) % 5) * 0.08)
 		return
 	var trunk := Color(Color("4a3724"), alpha)
 	_m.line(foot, foot + Vector2(0, -34.0 * k), trunk, 5.0)
@@ -1889,8 +1949,8 @@ func _draw_wall_stub(cell: Vector2i) -> void:
 ## 새 그림으로 안쪽 벽. 방 뒤쪽(북쪽과 서쪽 끝)의 벽은 높이 그대로 두고, 앞을 가리는 벽은 낮게 잘라요.
 func _wall_art(cell: Vector2i, col: Color) -> void:
 	var b: Dictionary = world.buildings[_open]
-	var paper := _faded(col, 0.3, 0.86)
-	var cap := paper.darkened(0.62)
+	var paper := _faded(col, 0.3, 1.0).lerp(Color("ece8e0"), 0.6)
+	var cap := paper.darkened(0.5)
 	var north: bool = cell.y == b["y"] and cell.x > b["x"]
 	var west: bool = cell.x == b["x"] and cell.y > b["y"]
 	var tall: bool = north or west or (cell.x == b["x"] and cell.y == b["y"])
@@ -1906,14 +1966,15 @@ func _wall_art(cell: Vector2i, col: Color) -> void:
 		var same_tall: bool = tall and other == "w" and (north and right or west and not right)
 		if same_tall or (other == "w" and not tall):
 			continue
-		var e := Art.at("inner_%d_%s" % [Region._hash(cell.x, cell.y) & 3, "r" if right else "l"])
+		var e := Art.at("inner_%d" % (Region._hash(cell.x, cell.y) & 3))
+		var slope := -0.5 if right else 0.5
 		var foot := q[2] if right else q[3]
 		var tint := paper.darkened(0.3) if right else paper
 		if tall:
-			_m.sprite(e, foot + Vector2(0, -16 if right else 0), tint)
+			_m.face(e, foot, slope, 0.0, 0.0, tint)
 			# 바깥에서 막힌 창문이 가끔 있어요.
 			if other == "f" and Region._hash(cell.x + 5, cell.y) % 3 == 0:
-				_face_art("window%d" % [0, 2, 4, 4][Region._hash(cell.x, cell.y + 9) & 3], "r" if right else "l", foot, 24.0, Color.WHITE)
+				_m.face(Art.at("inwin_%d" % [0, 1, 2, 5][Region._hash(cell.x, cell.y + 9) & 3]), foot, slope, 7.0, 24.0, Color.WHITE.darkened(0.2 if right else 0.0))
 		else:
 			var a := q[2] if right else q[3]
 			var c := q[1] if right else q[2]
@@ -2070,15 +2131,15 @@ func _draw_fence(cell: Vector2i, t: String) -> void:
 
 
 func _fence_art(cell: Vector2i, c: Vector2) -> void:
-	var var_id := Region._hash(cell.x, cell.y) % 3
+	var var_id := Region._hash(cell.x >> 4, cell.y >> 4) % 3      # 한 집의 담은 같은 모양이에요
 	# 그림은 한 칸 길이라서, 이어지는 쪽 절반씩만 그려요. [방향, 면, 그림의 앞쪽 절반인지]
 	for part: Array in [[Vector2i(0, -1), "r", false], [Vector2i(-1, 0), "l", true], [Vector2i(1, 0), "l", false], [Vector2i(0, 1), "r", true]]:
 		if not "FB".contains(world.tile_at(cell + part[0])):
 			continue
-		var e := Art.at("fence%d_%s" % [var_id, part[1]])
-		var foot := c + Vector2(-16, -8 if part[1] == "l" else -8)
-		_m.strip(e, foot, Color(0.86, 0.86, 0.86), 0.0 if part[2] else 0.5, 0.5 if part[2] else 1.0)
-	_m.grain(Art.at("grain"), c + Vector2(-2, -31), c + Vector2(2, -31), c + Vector2(2, 0), c + Vector2(-2, 0), Color("5e4a35"), var_id)
+		var slope := 0.5 if part[1] == "l" else -0.5
+		var from := 0.0 if part[2] else 0.5
+		_m.face(Art.at("fence%d" % var_id), c + Vector2(-16, -16.0 * slope), slope, from * 32.0, 0.0, Color.WHITE.darkened(0.25 if part[1] == "r" else 0.03), from, from + 0.5)
+	_m.grain(Art.at("grain"), c + Vector2(-2, -31), c + Vector2(2, -31), c + Vector2(2, 0), c + Vector2(-2, 0), [Color("8a6a48"), Color("e4e4de"), Color("66523f")][var_id], var_id)
 
 
 ## 칸 한가운데에 놓인 상자 모양 하나를 그려요. r = 반지름(칸 단위), h = 높이
@@ -2729,7 +2790,7 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 	if pose != "down" and pose != "sit":
 		var shrink := clampf(1.0 - maxf(0.0, height - surface) / 160.0, 0.5, 1.0) * (1.35 if who[0] == "brute" else 1.0)
 		_m.poly(_ellipse(ground - Vector2(-3, surface), 13.0 * shrink, 6.0 * shrink), Color(0, 0, 0, 0.38 * alpha))
-	var at := (ground - Vector2(0, height)).round()
+	var at := ground - Vector2(0, height)
 	var hurt := clampf(flash, 0.0, 1.0) * 0.6
 	var f := Art.frame(who[0], look, ph, moving, fast, pose, t, _time)
 	for one: String in who:

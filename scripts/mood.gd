@@ -1,6 +1,6 @@
 class_name Mood
 extends CanvasLayer
-## 화면 분위기: 색을 바래게 하고, 가장자리를 어둡게 하고, 안개와 거친 입자를 얹어요.
+## 화면 분위기: 색과 대비를 다듬고, 가장자리를 살짝 어둡게 하고, 안개를 얹어요.
 ## 게임 화면 위, HUD 아래에 깔려요. 수치를 바꾸려면 아래 셰이더의 기본값을 고치면 돼요.
 
 const CODE := "
@@ -10,9 +10,10 @@ uniform vec2 origin = vec2(0.0);      // 화면 왼쪽 위가 가리키는 월�
 uniform vec2 span = vec2(1280.0, 720.0);
 uniform float fog = 0.0;
 uniform float dark = 0.0;
-uniform float fade = 0.34;            // 색을 얼마나 뺄지
-uniform float vignette = 0.5;
-uniform float grain = 0.035;
+uniform float bright = 1.3;           // 한낮을 얼마나 환하게 할지
+uniform float fade = 0.06;            // 색을 얼마나 뺄지
+uniform float vignette = 0.26;
+uniform float grain = 0.01;
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float noise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -20,10 +21,11 @@ float noise(vec2 p) {
 }
 void fragment() {
 	vec3 c = texture(screen, SCREEN_UV).rgb;
+	c = 1.0 - pow(1.0 - min(c, 1.0), vec3(mix(bright, 1.0, dark)));   // 밝은 곳은 덜, 어두운 곳은 더 밝혀요
 	float g = dot(c, vec3(0.299, 0.587, 0.114));
 	c = mix(c, vec3(g), fade);
-	c = mix(c, c * c * (3.0 - 2.0 * c), 0.35);                 // 대비를 조금 올려요
-	c *= mix(vec3(0.98, 0.97, 0.90), vec3(0.88, 0.96, 1.08), dark);
+	c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);                 // 대비를 조금 올려요
+	c *= mix(vec3(1.02, 1.01, 0.98), vec3(0.88, 0.96, 1.08), dark);
 	if (fog > 0.01) {
 		vec2 w = (origin + UV * span) * vec2(1.0, 2.0);
 		float n = noise(w / 420.0 + vec2(TIME * 0.035, 0.0)) * 0.6 + noise(w / 150.0 - vec2(TIME * 0.05, TIME * 0.02)) * 0.4;
