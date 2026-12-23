@@ -1,0 +1,1082 @@
+extends Node2D
+## 게임 시작점. 월드, 플레이어, 카메라, HUD를 코드로 만들어 붙여요.
+
+var world: WorldMap
+var player: Player
+var hud: Hud
+var view: IsoView
+var cam: Camera2D
+var zombies: Node
+var cycle: DayCycle
+var night_tint: CanvasModulate
+var lamp: PointLight2D
+var trader: Trader                # 시작 지점에서 가장 가까운 거점의 상인
+var traders := {}                 # 상인이 있는 칸 → Trader
+var _cull := 0.0
+
+const PLACE_NAMES: Array[String] = ["광장 조합", "외곽 공방", "강변 마을", "북쪽 초소"]
+const PLACE_BIAS: Array[Dictionary] = [
+	{"food": 1.5, "bandage": 1.4},     # 먹을 것과 약이 모자란 곳
+	{"scrap": 1.3, "part": 1.25},      # 쇠붙이를 다루는 곳
+	{"plank": 1.6, "food": 1.2},
+	{"bandage": 1.5, "part": 1.2},
+]
+var trade_open := false
+var skills_open := false
+var skill_tab := 0                 # 기술 창에서 보고 있는 갈래
+var craft_open := false
+var gear_page := false             # 상인 창에서 장비 쪽을 보고 있는지
+var base: BaseSim
+var shop: ShopSim
+var customers: Node
+var shop_open := false
+var bed_open := false
+var diff_open := false
+var _was_safe := false
+var _since_save := 999.0
+var sfx: Sfx
+var _shake := 0.0
+var _last_money := 0
+var residents: Node
+var raiders: Node
+var _raid_time := 0.0              # 오늘 약탈단이 올 수도 있는 시각 (그날 아침부터의 초)
+var _raid_checked := false
+
+const RAID_MIN_WEALTH := 80        # 거점 재산이 이보다 적으면 약탈단이 안 와요
+var _want_save := false           # 저장 예약 (동작이 끝나면 저장해요)
+var _save_note := ""
+
+var vehicles: Node                # 탈것들 (지금 올라와 있는 구역의 것만)
+var _veh_used := {}               # 플레이어가 탄 적 있는 탈것의 번호 (원래 자리에 다시 생기지 않게)
+var _veh_records := {}            # 탄 적 있는 탈것 중 먼 곳에 세워 둔 것들. 번호 → 상태
+var _dev_count := 0
+var books_open := false
+var dev_open := false
+var _ztick := 0.0
+var _zactive := {}                # 좀비를 풀어 둔 구역들
+var _zpop := {}                   # 구역 → [남은 좀비 수, 그걸 센 날] (멀어져서 거둔 구역)
+
+var test_map := false             # 자동 시험에서만 true로 둬요
+var skip_intro := false           # 자동 시험에서 직업 고르기를 건너뛰어요
+var map_seed := 0                 # 0이 아니면 이 씨앗의 지도로 시작해요 (같은 숫자 = 같은 지도)
+
+
+func _ready() -> void:
+	RenderingServer.set_default_clear_color(Color("17181b"))
+
+	Difficulty.load_settings()
+	add_to_group("fx_shake")
+	sfx = Sfx.new()
+	add_child(sfx)
+	world = WorldMap.new()
+	world.test_map = test_map
+	world.seed = map_seed
+	add_child(world)
+	if not test_map:
+		world.zombie_target = Difficulty.zombie_count
+
+	player = Player.new()
+	player.world = world
+	player.position = world.center_of(world.start_cell)
+	player.char_name = world.random_name()
+	add_child(player)
+
+	vehicles = Node.new()
+	add_child(vehicles)
+	world.sector_loaded.connect(_spawn_vehicles)
+	world.sector_unloaded.connect(_unload_vehicles)
+	for key: Vector2i in world.loaded_keys():
+		_spawn_vehicles(key)
+
+	zombies = Node.new()
+	add_child(zombies)
+	if test_map:
+		_spawn_zombies()
+	else:
+		_stream_zombies()
+
+	cycle = DayCycle.new()
+	cycle.world = world
+	add_child(cycle)
+	cycle.night_started.connect(_on_night)
+	cycle.day_started.connect(_on_day)
+	cycle.raid_wave.connect(func(count: int) -> void: _spawn_raid(count, "좀비 무리가 또 몰려와요 (%d마리)"))
+	base = BaseSim.new()
+	base.world = world
+	base.player = player
+	base.cycle = cycle
+	add_child(base)
+	customers = Node.new()
+	add_child(customers)
+	residents = Node.new()
+	add_child(residents)
+	raiders = Node.new()
+	add_child(raiders)
+	_plan_raiders()
+	cycle.day_started.connect(func(_d: int) -> void: _plan_raiders())
+	world.residents_changed.connect(_sync_residents)
+	shop = ShopSim.new()
+	shop.world = world
+	shop.player = player
+	shop.cycle = cycle
+	shop.customers = customers
+	add_child(shop)
+	setup_traders()
+	world.sector_loaded.connect(func(_key: Vector2i) -> void:
+		for c: Vector2i in world.trader_cells:
+			_ensure_trader(c))
+	cycle.day_started.connect(func(_d: int) -> void:
+		for t: Trader in traders.values():
+			t.on_new_day())
+	cycle.day_started.connect(_on_season_check)
+	_setup_night_look()
+
+	view = IsoView.new()
+	view.world = world
+	view.player = player
+	view.zombies = zombies
+	view.customers = customers
+	view.residents = residents
+	view.raiders = raiders
+	view.vehicles = vehicles
+	add_child(view)
+
+	cam = Camera2D.new()
+	cam.zoom = Vector2(1.5, 1.5)   # 숫자를 키우면 더 가까이 보여요
+	cam.position_smoothing_enabled = true
+	cam.position_smoothing_speed = 8.0
+	# 카메라가 지도 밖을 너무 많이 비추지 않게 막아요.
+	cam.limit_left = int(-world.height * WorldMap.ISO_W * 0.5) - 80
+	cam.limit_right = int(world.width * WorldMap.ISO_W * 0.5) + 80
+	cam.limit_top = -int(WorldMap.HIGH_H) - 80
+	cam.limit_bottom = int((world.width + world.height) * WorldMap.ISO_H * 0.5) + 80
+	add_child(cam)
+	_follow()
+	cam.reset_smoothing()
+
+	hud = Hud.new()
+	add_child(hud)
+	hud.setup_minimap(world)
+	player.message.connect(hud.show_message)
+	player.died.connect(_on_player_died)
+	shop.notice.connect(func(text: String) -> void: hud.show_message(text, 3.0))
+
+	# 저장 파일이 있으면 이어서 시작하고, 없으면 새 게임이니 직업부터 골라요.
+	if SaveGame.exists() and SaveGame.read(self):
+		_follow()
+		cam.reset_smoothing()
+		hud.show_message("이어서 시작해요. %d일차" % cycle.day, 3.0)
+	elif not test_map and not skip_intro:
+		pick_job("직업을 고르세요")
+	_sync_residents()
+	world.zone_formed.connect(func() -> void: hud.show_message("안전 구역 완성! 이 안에서는 체력이 회복돼요", 2.5))
+	world.fence_broken.connect(func(c: Vector2i) -> void:
+		hud.show_message("덩치가 울타리를 부쉈어요!", 2.0)
+		Sfx.play("break", world.center_of(c))
+		shake(4.0))
+	world.barricade_broken.connect(func(c: Vector2i) -> void:
+		Sfx.play("break", world.center_of(c))
+		shake(4.0))
+	shop.notice.connect(func(text: String) -> void:
+		if text.contains("사 갔어요"):
+			Sfx.play("bell"))
+	_last_money = player.money
+	world.barricade_broken.connect(func(_c: Vector2i) -> void: hud.show_message("바리케이드가 부서졌어요!", 2.0))
+
+
+func _process(delta: float) -> void:
+	# 플레이어 주변의 지도를 준비하고, 가까운 구역에 좀비를 풀어요.
+	world.focus(player.position)
+	if player.vehicle != null:
+		_veh_used[player.vehicle.id] = true
+	# 탈것을 타면 멀리 보이게 화면을 조금 물리고, 카메라가 바짝 따라가게 해요.
+	var zoom := 1.5
+	if player.vehicle != null:
+		zoom = 1.0 if player.flying else 1.25
+	cam.zoom = cam.zoom.lerp(Vector2(zoom, zoom), minf(1.0, delta * 2.0))
+	cam.position_smoothing_speed = 8.0 if player.vehicle == null else 22.0
+	_ztick -= delta
+	if _ztick <= 0.0:
+		_ztick = 0.5
+		_stream_zombies()
+		# 지도에서 치워진 먼 곳에 남은 손님과 약탈자는 사라져요.
+		for group: Node in [customers, raiders]:
+			for n: Node2D in group.get_children():
+				if world.tile_at(world.cell_of(n.position)) == " ":
+					n.queue_free()
+	_follow()
+	_update_fx(delta)
+	# 안전 구역에 들어설 때마다 자동 저장해요 (1분에 한 번까지).
+	_since_save += delta
+	# 내 거점이나 생존자 거점에 들어설 때만 자동 저장해요 (문만 닫힌 빈집은 아니에요).
+	if player.in_safe_zone and not _was_safe and _since_save > 60.0 and not player.dead \
+			and world.is_base(world.cell_of(player.position)):
+		_want_save = true
+		_save_note = "안전 구역에 들어와서 자동 저장했어요"
+	_was_safe = player.in_safe_zone
+	hud.refresh(player, cycle)
+	_update_settlements(delta)
+	if not _raid_checked and not cycle.is_night and cycle.clock >= _raid_time:
+		_raid_checked = true
+		_maybe_raiders()
+	# 상인 옆을 벗어나거나 죽으면 거래 창이 닫혀요.
+	if trade_open and (not player.near_trader or player.dead):
+		trade_open = false
+	if craft_open and (player.near_kind != "W" or player.dead):
+		craft_open = false
+	if shop_open and (player.near_kind != "S" or player.dead):
+		shop_open = false
+	hud.shop_note = ("가게 평판 %d" % int(shop.reputation)) if shop.has_shop() else ""
+	if bed_open and (player.near_kind != "D" or player.dead):
+		bed_open = false
+	if (books_open or dev_open) and player.dead:
+		books_open = false
+		dev_open = false
+	player.menu_open = trade_open or craft_open or shop_open or bed_open or skills_open or diff_open or books_open or dev_open
+	if not trade_open:
+		gear_page = false
+	if diff_open:
+		hud.set_trade(Difficulty.menu_text())
+	elif trade_open and gear_page:
+		hud.set_trade(near_trader().gear_menu_text(player))
+	elif trade_open:
+		hud.set_trade(near_trader().menu_text(player))
+	elif bed_open:
+		hud.set_trade(_bed_menu_text(player.near_cell))
+	elif shop_open:
+		hud.set_trade(shop.menu_text(player.near_cell))
+	elif craft_open:
+		hud.set_trade(player.craft_menu_text())
+	elif skills_open:
+		hud.set_trade(player.skill_menu_text(skill_tab))
+	elif books_open:
+		hud.set_trade(player.book_menu_text())
+	elif dev_open:
+		hud.set_trade(_dev_menu_text())
+	else:
+		hud.set_trade("")
+
+	if _want_save and not player.dead and not player.is_busy():
+		_want_save = false
+		_since_save = 0.0
+		if SaveGame.write(self):
+			hud.show_message(_save_note, 3.0)
+		else:
+			hud.show_message("저장에 실패했어요", 3.0)
+	# 밤이 깊을수록 화면이 푸르게 어두워지고, 캐릭터 주변만 손전등처럼 밝아요.
+	# 계절마다 낮의 빛깔이 조금 달라요.
+	var day_light: Color = [Color(1.0, 1.0, 1.0), Color(1.05, 1.0, 0.92), Color(1.02, 0.93, 0.84), Color(0.93, 0.97, 1.06)][cycle.season()]
+	night_tint.color = day_light.lerp(Color(0.2, 0.24, 0.42), cycle.darkness)
+	lamp.energy = cycle.darkness * 0.9
+	lamp.texture_scale = 2.6 * player.perk_f("lamp", 1.0)
+	lamp.position = world.iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H + 20)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	var key: int = event.physical_keycode
+	if key == KEY_N and event.ctrl_pressed:
+		# 새 게임: 저장을 지우고 처음부터
+		SaveGame.delete()
+		get_tree().reload_current_scene()
+		return
+	if key == KEY_P and not player.dead:
+		if player.in_safe_zone:
+			_want_save = true
+			_save_note = "저장했어요"
+		else:
+			hud.show_message("안전 구역 안에서만 저장할 수 있어요")
+		return
+	if key == KEY_R:
+		if trade_open or craft_open or shop_open or bed_open:
+			trade_open = false
+			craft_open = false
+			shop_open = false
+			bed_open = false
+		elif not player.dead:
+			# 옆에 있는 것에 따라 R이 하는 일이 달라요.
+			match player.near_kind if player.vehicle == null else "":
+				"":
+					if not player.use_vehicle():
+						player.use_door()
+				"T":
+					trade_open = true
+					skills_open = false
+				"W":
+					craft_open = true
+					skills_open = false
+				"S":
+					shop_open = true
+					skills_open = false
+				"D":
+					bed_open = true
+					skills_open = false
+				"G":
+					hud.show_message(player.toggle_generator(), 2.5)
+				"P":
+					hud.show_message(player.harvest(), 2.5)
+		return
+	if key == KEY_E and trade_open:
+		gear_page = not gear_page
+		Sfx.play("ui")
+		return
+	if key == KEY_Y and trade_open:
+		hud.show_message(near_trader().hire(player, world), 3.0)
+		return
+	if key == KEY_F3:
+		Sfx.muted = not Sfx.muted
+		hud.show_message("소리 끔" if Sfx.muted else "소리 켬")
+		return
+	if key == KEY_F2:
+		diff_open = not diff_open
+		return
+	if key == KEY_K and not player.dead:
+		books_open = not books_open
+		dev_open = false
+		skills_open = false
+		return
+	if key == KEY_F4 and not test_map:
+		dev_open = not dev_open
+		books_open = false
+		return
+	if key == KEY_M:
+		hud.toggle_minimap()
+		return
+	if key == KEY_N and not event.ctrl_pressed:
+		hud.toggle_world_map()
+		return
+	if key == KEY_F1:
+		hud.toggle_help()
+		return
+	if key == KEY_TAB:
+		skills_open = not skills_open
+		if skills_open:
+			trade_open = false
+			craft_open = false
+			shop_open = false
+			bed_open = false
+		return
+	if skills_open and (key == KEY_A or key == KEY_LEFT or key == KEY_D or key == KEY_RIGHT):
+		var step := -1 if (key == KEY_A or key == KEY_LEFT) else 1
+		skill_tab = (skill_tab + step + Skills.ORDER.size() + 1) % (Skills.ORDER.size() + 1)
+		Sfx.play("ui")
+		return
+	var n := key - KEY_0
+	if n >= 0 and n <= 9 and (diff_open or skills_open or bed_open or shop_open or craft_open or trade_open or books_open or dev_open):
+		Sfx.play("ui")
+	if diff_open:
+		if Difficulty.handle_key(n):
+			_apply_difficulty()
+		return
+	if skills_open:
+		# 기술 창이 열려 있을 때의 숫자 키
+		if n >= 1 and n <= 9 and skill_tab < Skills.ORDER.size():
+			hud.show_message(player.learn_in(Skills.ORDER[skill_tab], n - 1), 2.5)
+		return
+	if books_open:
+		var ids := player.manual_ids()
+		if n >= 1 and n <= ids.size():
+			var note := player.start_reading(ids[n - 1])
+			hud.show_message(note, 3.5)
+			if player.reading == ids[n - 1]:
+				books_open = false
+		return
+	if dev_open:
+		hud.show_message(_dev_key(n), 3.0)
+		return
+	if bed_open:
+		hud.show_message(_bed_key(n, player.near_cell), 2.5)
+		return
+	if shop_open:
+		if n >= 0 and n <= 9:
+			hud.show_message(shop.handle_key(n, player.near_cell), 2.5)
+		return
+	if craft_open:
+		if n >= 1 and n <= Player.RECIPES.size():
+			hud.show_message(player.craft(n - 1), 2.5)
+		return
+	if not trade_open:
+		return
+	# 거래 창이 열려 있을 때의 숫자 키
+	if gear_page:
+		if n >= 0 and n <= 9:
+			hud.show_message(near_trader().buy_gear(player, (n + 9) % 10), 2.5)
+		return
+	if n == 0:
+		hud.show_message(near_trader().sell(player, "part"))
+	if n >= 1 and n <= 4:
+		hud.show_message(near_trader().sell(player, Trader.SELL_ORDER[n - 1]))
+	elif n >= 5 and n <= 7:
+		hud.show_message(near_trader().buy(player, Trader.BUY_ORDER[n - 5]))
+	elif n == 8:
+		hud.show_message(near_trader().deliver(player))
+	elif n == 9:
+		hud.show_message(near_trader().buy_bag(player))
+
+
+# ---------------------------------------------------------------- 탈것
+
+## 새로 올라온 구역의 탈것을 세워요: 원래 거기 있던 것(아직 안 탄 것)과, 내가 타다가 거기 세워 둔 것.
+func _spawn_vehicles(key: Vector2i) -> void:
+	for rec: Dictionary in world.sector_vehicles(key):
+		if not _veh_used.has(rec["id"]):
+			_make_vehicle(rec)
+	for id: String in _veh_records.keys():
+		var rec: Dictionary = _veh_records[id]
+		if world.sector_key(world.cell_of(Vector2(rec["x"], rec["y"]))) == key:
+			_make_vehicle(rec).used = true
+			_veh_records.erase(id)
+
+
+func _make_vehicle(rec: Dictionary) -> Vehicle:
+	var v := Vehicle.new()
+	v.world = world
+	v.from_record(rec)
+	vehicles.add_child(v)
+	return v
+
+
+## 구역이 치워질 때: 거기 있는 탈것을 거두고, 탄 적 있는 것은 상태를 적어 둬요.
+func _unload_vehicles(key: Vector2i) -> void:
+	for v: Vehicle in vehicles.get_children():
+		if v.rider != null or world.sector_key(world.cell_of(v.position)) != key:
+			continue
+		if v.used:
+			_veh_used[v.id] = true
+			_veh_records[v.id] = v.to_record()
+		vehicles.remove_child(v)
+		v.queue_free()
+
+
+func vehicles_to_save() -> Dictionary:
+	var recs: Array = _veh_records.values()
+	for v: Vehicle in vehicles.get_children():
+		if v.used:
+			recs.append(v.to_record())
+	return {"used": _veh_used.keys(), "records": recs}
+
+
+## 저장한 탈것 상태를 되살려요. 지도를 되살리기 전에 불러야 해요 (구역이 올라올 때 탈것이 세워지니까).
+func vehicles_from_save(d: Dictionary) -> void:
+	for v: Node in vehicles.get_children():
+		vehicles.remove_child(v)
+		v.queue_free()
+	_veh_used.clear()
+	_veh_records.clear()
+	for id: String in d.get("used", []):
+		_veh_used[id] = true
+	for rec: Dictionary in d.get("records", []):
+		_veh_records[String(rec["id"])] = rec
+
+
+## 저장할 때 타고 있던 탈것에 다시 태워요.
+func mount_saved(id: String) -> void:
+	if id == "":
+		return
+	for v: Vehicle in vehicles.get_children():
+		if v.id == id:
+			v.rider = player
+			v.used = true
+			player.vehicle = v
+			player.position = v.position
+			return
+
+
+# ---------------------------------------------------------------- 개발용 (F4)
+
+func _dev_menu_text() -> String:
+	return "\n".join([
+		"개발용 시험 메뉴   (게임을 만들면서 시험해 보는 용도예요. F4: 닫기)", "",
+		"  1   자전거 소환", "  2   오토바이 소환", "  3   자동차 소환",
+		"  4   보트 소환 (가까운 물 위에)", "  5   헬기 소환", "  6   경비행기 소환 (가까운 도로 위에)", "",
+		"  7   탈것 숙련도 전부 최고로", "  8   교본 전부 받기", "  9   연료통 5개 받기",
+	])
+
+
+func _dev_key(n: int) -> String:
+	var kinds: Array[String] = ["bicycle", "motorcycle", "car", "boat", "helicopter", "plane"]
+	if n >= 1 and n <= 6:
+		var kind := kinds[n - 1]
+		var probe := Vehicle.new()
+		probe.kind = kind
+		probe.world = world
+		var here := world.cell_of(player.position)
+		var spot := Vector2i(-1, -1)
+		var best := INF
+		for dy in range(-60, 61):
+			for dx in range(-60, 61):
+				var d := Vector2(dx, dy).length_squared()
+				if d >= best or d < 2.0:
+					continue
+				if probe.fits(world.center_of(here + Vector2i(dx, dy))):
+					best = d
+					spot = here + Vector2i(dx, dy)
+		probe.free()
+		if spot.x < 0:
+			return "가까이에 %s을(를) 놓을 자리가 없어요" % Vehicle.KINDS[kind]["name"]
+		_dev_count += 1
+		var id := "dev,%d,%d" % [Time.get_ticks_msec(), _dev_count]
+		var v := _make_vehicle({"id": id, "kind": kind, "x": world.center_of(spot).x, "y": world.center_of(spot).y,
+			"dir": 0.0, "fuel": Vehicle.KINDS[kind]["tank"], "hp": Vehicle.KINDS[kind]["hp"], "air": false, "tint": _dev_count % 6})
+		v.used = true
+		_veh_used[id] = true
+		return "%s을(를) %d칸 떨어진 곳에 놓았어요" % [v.label(), int(sqrt(best))]
+	if n == 7:
+		for skill: String in player.prof:
+			player.prof[skill] = Books.MAX_LEVEL
+		return "탈것 숙련도를 전부 최고로 올렸어요"
+	if n == 8:
+		for skill in Books.ORDER:
+			for lv in range(1, Books.MAX_LEVEL + 1):
+				player.add_item("book:%s%d" % [skill, lv], 1)
+		return "교본을 전부 받았어요 (K: 책)"
+	if n == 9:
+		player.add_item("fuel", 5)
+		return "연료통 5개를 받았어요"
+	return ""
+
+
+## 직업 고르는 화면을 띄워요. 고르면 그 직업의 능력과 시작 물건을 받아요.
+func pick_job(title: String) -> void:
+	var js := JobSelect.new()
+	js.hud = hud
+	js.title = title
+	js.chosen.connect(func(id: String) -> void:
+		player.apply_job(id, true)
+		shop.reputation = minf(100.0, shop.reputation + player.perk_f("rep_add", 0.0))
+		hud.show_message("%s %s. 살아남으세요" % [player.job_name(), player.char_name], 4.0))
+	add_child(js)
+
+
+## 화면 가운데에 알림을 띄워요. 주민, 약탈자처럼 HUD를 모르는 쪽에서 불러요.
+func notify(text: String) -> void:
+	hud.show_message(text, 3.5)
+
+
+# ---------------------------------------------------------------- 생존자 거점들
+
+## 지도에 있는 상인마다 Trader를 하나씩 만들어요. 지도를 불러온 뒤에도 다시 불러요.
+func setup_traders() -> void:
+	for t: Trader in traders.values():
+		t.queue_free()
+	traders.clear()
+	var cells: Array = world.trader_cells.keys()
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return Vector2(a - world.start_cell).length_squared() < Vector2(b - world.start_cell).length_squared())
+	for c: Vector2i in cells:
+		_ensure_trader(c)
+	trader = traders[cells[0]] if not cells.is_empty() else Trader.new()
+
+
+## 이 칸의 상인을 처음 봤으면 Trader를 만들어요. 지도가 넓어서, 가까이 간 거점부터 차례로 알게 돼요.
+func _ensure_trader(cell: Vector2i) -> void:
+	if traders.has(cell):
+		return
+	var i := traders.size()
+	var t := Trader.new()
+	t.cell = cell
+	t.place_name = PLACE_NAMES[i % PLACE_NAMES.size()]
+	if world.plan != null:
+		var town: Dictionary = world.plan.town_at(world.sector_key(cell))
+		if not town.is_empty():
+			t.place_name = "%s %s" % [town["name"], ["조합", "공방", "나루", "초소"][i % 4]]
+	t.bias = PLACE_BIAS[i % PLACE_BIAS.size()]
+	add_child(t)
+	traders[cell] = t
+
+
+## 지금 옆에 있는 상인
+func near_trader() -> Trader:
+	return traders.get(player.near_cell, trader)
+
+
+## 거점들이 주변에 미치는 영향: 방어가 높은 거점은 근처 좀비를 정리하고, 인구가 많으면 내 가게에 손님이 늘어요.
+func _update_settlements(delta: float) -> void:
+	var people := 0.0
+	for t: Trader in traders.values():
+		people += t.population
+	shop.population_bonus = people / maxf(1.0, traders.size()) / 100.0
+	_cull -= delta
+	if _cull > 0.0:
+		return
+	_cull = 6.0
+	for t: Trader in traders.values():
+		if randf() * 100.0 >= t.defense:
+			continue
+		var reach := 180.0 + t.defense * 4.0
+		var at := world.center_of(t.cell)
+		for z: Zombie in zombies.get_children():
+			if z.state != Zombie.State.CHASE and z.position.distance_to(at) < reach:
+				zombies.remove_child(z)
+				z.queue_free()
+				break
+
+
+## 계절이 바뀌는 날 아침에 알려줘요.
+func _on_season_check(day: int) -> void:
+	if (day - 1) % DayCycle.SEASON_DAYS == 0:
+		hud.show_message(cycle.season_note(), 5.0)
+
+
+# ---------------------------------------------------------------- 약탈단
+
+## 가게 금고와 창고에 쌓인 재산을 돈으로 친 값. 많을수록 약탈단이 탐내요.
+func base_wealth() -> int:
+	var total := player.stash_scrap * 8 + player.stash_parts * 20
+	for cell: Vector2i in world.facilities:
+		var f: Dictionary = world.facilities[cell]
+		if f["type"] == "S":
+			total += f["till"]
+	return total
+
+
+## 하루에 한 번, 낮의 어느 시각에 약탈단이 올지 말지를 정해요.
+func _plan_raiders() -> void:
+	_raid_checked = false
+	_raid_time = maxf(cycle.clock + 30.0, DayCycle.DAY_LEN * randf_range(0.2, 0.8))
+	if _raid_time >= DayCycle.DAY_LEN - 60.0:
+		_raid_checked = true
+
+
+## 재산이 많을수록, 가게가 원한을 살수록 올 확률이 높아요.
+func _maybe_raiders() -> void:
+	var wealth := base_wealth()
+	if wealth < RAID_MIN_WEALTH:
+		return
+	var chance := clampf(0.15 + wealth / 1000.0 + shop.grudge / 100.0, 0.0, 0.95)
+	if randf() < chance:
+		spawn_raiders(clampi(2 + wealth / 250 + int(shop.grudge / 40.0), 2, 6))
+
+
+func spawn_raiders(count: int) -> void:
+	# 돈이 가장 많이 든 가판대를 노리고, 가게가 없으면 작업대(창고)를 노려요.
+	var goal := Vector2i(-1, -1)
+	var best := -1
+	for cell: Vector2i in world.facilities:
+		var f: Dictionary = world.facilities[cell]
+		var value := -1
+		if f["type"] == "S":
+			value = 10 + f["till"]
+		elif f["type"] == "W":
+			value = 0
+		if value > best:
+			best = value
+			goal = cell
+	if goal.x < 0:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	# 거점에서 화면 밖만큼 떨어진 한 지점에 모여서 나타나요. 지도 밖이면 다른 방향을 골라요.
+	var from := Vector2.ZERO
+	var found := false
+	for i in 40:
+		from = world.center_of(goal) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(560.0, 800.0)
+		var c := world.cell_of(from)
+		if world.is_open(c) and world.zone_of(c) < 0 and world.passable_over(c):
+			found = true
+			break
+	if not found:
+		return
+	var placed := 0
+	for i in count * 30:
+		if placed >= count:
+			break
+		var cell := world.cell_of(from + Vector2(rng.randf_range(-90.0, 90.0), rng.randf_range(-90.0, 90.0)))
+		if not world.is_open(cell) or world.zone_of(cell) >= 0 or not world.passable_over(cell):
+			continue
+		var r := Raider.new()
+		r.world = world
+		r.player = player
+		r.goal_cell = goal
+		r.position = world.center_of(cell)
+		raiders.add_child(r)
+		placed += 1
+	if placed > 0:
+		hud.show_message("약탈단 %d명이 거점을 털러 오고 있어요!" % placed, 4.0)
+		Sfx.play("alert")
+
+
+## 화면 흔들림. 맞거나 때리거나 뭔가 부서질 때 불러요.
+func shake(amount: float) -> void:
+	_shake = maxf(_shake, amount)
+
+
+func _update_fx(delta: float) -> void:
+	sfx.listener = player.position
+	for t: Trader in traders.values():
+		t.haggle = player.perk_f("haggle", 0.0)
+	_shake = maxf(0.0, _shake - delta * 30.0)
+	cam.offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * _shake
+	# 돈이 들어오거나 나가면 동전 소리
+	if player.money != _last_money:
+		_last_money = player.money
+		Sfx.play("coin")
+	# 켜진 발전기가 가까이 있으면 웅웅 소리가 나요.
+	var nearest := INF
+	for cell: Vector2i in world.facilities:
+		var f: Dictionary = world.facilities[cell]
+		if f["type"] == "G" and f["on"]:
+			nearest = minf(nearest, world.center_of(cell).distance_to(player.position))
+	Sfx.hum(nearest)
+
+
+func _follow() -> void:
+	cam.position = world.iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H + 24)
+
+
+## 시작 지점에서 떨어진 거리 칸에 좀비를 흩어 놓아요. 멀수록 많아요.
+func _spawn_zombies() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var placed := 0
+	var tries := 0
+	while placed < world.zombie_target and tries < 20000:
+		tries += 1
+		var cell := Vector2i(rng.randi_range(0, world.width - 1), rng.randi_range(0, world.height - 1))
+		# 거리뿐 아니라 건물 안에도 숨어 있어요.
+		if not world.walkable(cell, 0) or (world.zone_of(cell) >= 0 and not world.is_indoor(cell)):
+			continue
+		if world.is_settlement(cell) or (world.is_indoor(cell) and rng.randf() < 0.5):
+			continue
+		if Vector2(cell - world.start_cell).length() < 10.0:
+			continue
+		if not world.test_map and rng.randf() > 0.3 + 0.7 * world.tier_of(cell):
+			continue
+		_make_zombie(cell, _day_kind(rng, cell))
+		placed += 1
+
+
+## 플레이어 주변의 고리 모양 범위에서 빈 거리 칸을 하나 골라요. 못 찾으면 (-1, -1).
+func _cell_around_player(rng: RandomNumberGenerator, near: float, far: float) -> Vector2i:
+	for i in 60:
+		var pos := player.position + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(near, far)
+		var cell := world.cell_of(pos)
+		if world.is_open(cell) and world.zone_of(cell) < 0:
+			return cell
+	return Vector2i(-1, -1)
+
+
+func _setup_night_look() -> void:
+	night_tint = CanvasModulate.new()
+	add_child(night_tint)
+
+	# 가운데가 밝고 가장자리로 갈수록 사라지는 둥근 빛
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1, 1, 1, 1))
+	grad.set_color(1, Color(1, 1, 1, 0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 256
+	tex.height = 256
+	lamp = PointLight2D.new()
+	lamp.texture = tex
+	lamp.texture_scale = 2.6
+	lamp.color = Color(1.0, 0.93, 0.78)
+	lamp.energy = 0.0
+	add_child(lamp)
+
+
+## 밤이 되면 화면 밖 멀리서 좀비가 나타나 플레이어가 있는 곳으로 몰려와요. 밤새 7분마다 또 와요.
+func _on_night(_day: int, raid: int) -> void:
+	_spawn_raid(raid, "밤이 됐어요. 소음을 듣고 좀비 %d마리가 몰려와요. 지붕도 안전하지 않아요")
+
+
+func _spawn_raid(base_count: int, note: String) -> void:
+	var count := base_count
+	if not world.test_map:
+		count = roundi(base_count * Difficulty.raid_pct / 100.0)
+	if count <= 0:
+		return
+	hud.show_message(note % count, 3.5)
+	Sfx.play("night")
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	# 습격에는 난이도 설정의 세 배 비율로 특수 좀비가 섞여요. 덩치는 둘째 밤부터 와요.
+	var special := 50.0 if world.test_map else minf(90.0, Difficulty.special_pct * 3.0)
+	for i in count:
+		var cell := _cell_around_player(rng, 620.0, 880.0)
+		if cell.x < 0:
+			continue
+		var kind := "walker"
+		if rng.randf() * 100.0 < special:
+			kind = "brute" if cycle.day >= 2 and rng.randf() < 0.33 else "climber"
+		_make_zombie(cell, kind).alert(player.position)
+
+
+## 아침이 되면 멀리 있는 좀비부터 흩어져서 평소 수로 돌아가고, 먼 곳의 빈 상자 일부가 다시 채워져요.
+func _on_day(day: int) -> void:
+	_want_save = true
+	_save_note = "%d일차 아침. 밤을 버텼어요 (자동 저장)" % day
+	world.resupply(player.position)
+	if not world.test_map:
+		_rebalance(false)
+		return
+	var list := zombies.get_children()
+	list.sort_custom(func(a: Node2D, b: Node2D) -> bool:
+		return a.position.distance_squared_to(player.position) > b.position.distance_squared_to(player.position))
+	var extra := list.size() - world.zombie_target
+	for z: Zombie in list:
+		if extra <= 0:
+			break
+		if z.state != Zombie.State.CHASE and z.position.distance_to(player.position) > 350.0:
+			zombies.remove_child(z)
+			z.queue_free()
+			extra -= 1
+	_refill_zombies()
+
+
+## 쓰러뜨려서 줄어든 좀비는 아침에 멀리서 다시 채워져요.
+func _refill_zombies() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var tries := 0
+	while zombies.get_child_count() < world.zombie_target and tries < 300:
+		tries += 1
+		var cell := _cell_around_player(rng, 700.0, 2600.0)
+		if cell.x >= 0:
+			_make_zombie(cell, _day_kind(rng, cell))
+
+
+# ---------------------------------------------------------------- 넓은 지도의 좀비
+# 지도 전체에 좀비를 깔아 둘 수는 없으니까, 플레이어 주변 구역에만 풀어 두고 멀어지면 거둬요.
+# 거둘 때 몇 마리 남았는지 적어 두니까, 싹 정리한 동네는 돌아와도 한동안 조용해요 (하루에 30%씩 다시 늘어요).
+
+## 이 구역에 평소 있는 좀비 수. 도심일수록, 시작 마을에서 멀수록 많아요.
+func _sector_target(key: Vector2i) -> int:
+	var kind: int = world.plan.kind_at(key)
+	var n := Difficulty.zombie_count / 5.0 * Region.DENSITY[kind]
+	if kind == Region.WILD and world.plan.roads_at(key) != 0:
+		n *= 2.0
+	return roundi(n * lerpf(0.7, 1.5, world.tier_of(key * Region.S + Vector2i(32, 32))))
+
+
+func _cheb(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+
+
+func _stream_zombies() -> void:
+	if world.test_map:
+		return
+	var pk := world.sector_key(world.cell_of(player.position))
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var key := pk + Vector2i(dx, dy)
+			# 높이 떠서 지나가는 동안에는 아래 동네에 좀비를 풀지 않아요 (내려앉으면 그때 풀어요).
+			if not _zactive.has(key) and world.is_loaded(key) and not (player.flying and player.vehicle != null and player.vehicle.speed > 400.0):
+				_activate(key)
+	var far := {}
+	for key: Vector2i in _zactive:
+		if _cheb(key, pk) >= 3:
+			far[key] = 0
+	if far.is_empty() and Engine.get_process_frames() % 8 != 0:
+		return
+	# 멀어진 구역의 좀비를 거두면서 수를 세요. 풀어 둔 구역 밖으로 흘러나간 놈도 치워요.
+	for z: Zombie in zombies.get_children():
+		var key := world.sector_key(world.cell_of(z.position))
+		if far.has(key):
+			far[key] += 1
+		elif _zactive.has(key) or _cheb(key, pk) < 3:
+			continue
+		zombies.remove_child(z)
+		z.queue_free()
+	var day: int = cycle.day if cycle != null else 1
+	for key: Vector2i in far:
+		_zpop[key] = [far[key], day]
+		_zactive.erase(key)
+
+
+func _activate(key: Vector2i) -> void:
+	_zactive[key] = true
+	var target := _sector_target(key)
+	var n := target
+	if _zpop.has(key):
+		var day: int = cycle.day if cycle != null else 1
+		n = mini(target, int(_zpop[key][0]) + ceili(target * 0.3 * maxi(0, day - int(_zpop[key][1]))))
+	_add_zombies(key, n)
+
+
+## 이 구역의 아무 곳에나 좀비 n마리를 놓아요. 플레이어 눈앞, 생존자 거점, 시작 광장은 피해요.
+func _add_zombies(key: Vector2i, n: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var tries := 0
+	while n > 0 and tries < 400:
+		tries += 1
+		var cell := world.random_open_in(key, rng, true)
+		if cell.x < 0 or world.is_settlement(cell):
+			continue
+		if Vector2(cell - world.start_cell).length() < 10.0:
+			continue
+		if world.center_of(cell).distance_to(player.position) < 800.0:
+			continue
+		_make_zombie(cell, _day_kind(rng, cell))
+		n -= 1
+
+
+## 풀어 둔 구역마다 좀비 수를 평소 수에 맞춰요. full이 아니면 모자란 만큼의 30%까지만 채워요 (아침마다).
+func _rebalance(full: bool) -> void:
+	var here := {}
+	for z: Zombie in zombies.get_children():
+		var key := world.sector_key(world.cell_of(z.position))
+		if not here.has(key):
+			here[key] = []
+		here[key].append(z)
+	for key: Vector2i in _zactive:
+		var target := _sector_target(key)
+		var list: Array = here.get(key, [])
+		if list.size() > target:
+			var extra := list.size() - target
+			for z: Zombie in list:
+				if extra <= 0:
+					break
+				if z.state != Zombie.State.CHASE and z.position.distance_to(player.position) > 500.0:
+					zombies.remove_child(z)
+					z.queue_free()
+					extra -= 1
+		elif list.size() < target:
+			var lack := target - list.size()
+			_add_zombies(key, lack if full else mini(lack, ceili(target * 0.3)))
+
+
+## 평소 돌아다니는 좀비의 종류. 시작 지점 근처에는 특수 좀비가 없고, 멀수록 난이도 설정의 비율에 가까워져요.
+func _day_kind(rng: RandomNumberGenerator, cell: Vector2i) -> String:
+	if world.test_map:
+		return "walker"
+	var far := clampf((world.tier_of(cell) - 0.2) / 0.5, 0.0, 1.5)
+	if rng.randf() * 100.0 >= Difficulty.special_pct * far:
+		return "walker"
+	return "climber" if rng.randf() < 0.67 else "brute"
+
+
+## 난이도 설정을 지금 도시에 바로 반영해요: 좀비 수를 맞추고, 뛰는 놈의 비율을 다시 나눠요.
+func _apply_difficulty() -> void:
+	if world.test_map:
+		world.zombie_target = Difficulty.zombie_count
+		_refill_zombies()
+	else:
+		_rebalance(true)
+	for z: Zombie in zombies.get_children():
+		z.runs = randf() * 100.0 < Difficulty.runner_pct
+
+
+func _make_zombie(cell: Vector2i, kind: String = "walker") -> Zombie:
+	return make_zombie_at(world.center_of(cell), kind)
+
+
+func make_zombie_at(pos: Vector2, kind: String = "walker") -> Zombie:
+	var z := Zombie.new()
+	z.kind = kind
+	z.runs = world.test_map or randf() * 100.0 < Difficulty.runner_pct
+	z.world = world
+	z.player = player
+	z.position = pos
+	zombies.add_child(z)
+	return z
+
+
+# ---------------------------------------------------------------- 주민
+
+const ROLE_NAMES: Array[String] = ["쉬기", "경비", "가게 보기"]
+
+
+## 주민이 사는 침상마다 화면에 걸어 다니는 주민이 하나씩 있게 맞춰요.
+func _sync_residents() -> void:
+	var have := {}
+	for r: Resident in residents.get_children():
+		have[r.bed] = true
+	for bed in world.occupied_beds():
+		if have.has(bed):
+			continue
+		var r := Resident.new()
+		r.world = world
+		r.bed = bed
+		residents.add_child(r)
+
+
+func _bed_menu_text(bed: Vector2i) -> String:
+	var f: Dictionary = world.facilities.get(bed, {})
+	if f.get("type", "") != "D":
+		return ""
+	var lines: Array[String] = ["침상", ""]
+	if f["resident"] == "":
+		lines.append("비어 있어요.")
+		lines.append("")
+		lines.append("내 가게의 평판이 %d 이상이면, 물건을 사 간 손님이" % int(ShopSim.RECRUIT_REP))
+		lines.append("가끔 거점에 눌러앉아 주민이 돼요. (지금 평판 %d)" % int(shop.reputation))
+	else:
+		lines.append("주민: %s      맡은 일: %s" % [f["resident"], ROLE_NAMES[f["role"]]])
+		if f["hungry"]:
+			lines.append("배고파서 오늘은 일을 안 해요. 텃밭이 주민 수만큼 필요해요")
+		lines.append("")
+		lines.append("  1   쉬기")
+		lines.append("  2   경비: 거점 근처의 좀비를 울타리 너머로 창으로 찔러요")
+		lines.append("  3   가게 보기: 창고의 부품을 진열대에 채워요")
+		lines.append("  9   내보내기")
+		lines.append("")
+		lines.append("주민은 아침마다 텃밭 열매를 하나씩 먹어요.")
+		lines.append("내가 죽으면 주민 한 명이 뒤를 이어요.")
+	lines.append("")
+	lines.append("R: 닫기")
+	return "\n".join(lines)
+
+
+func _bed_key(n: int, bed: Vector2i) -> String:
+	var f: Dictionary = world.facilities.get(bed, {})
+	if f.get("type", "") != "D" or f["resident"] == "":
+		return ""
+	if n >= 1 and n <= 3:
+		f["role"] = n - 1
+		return "%s에게 '%s'을(를) 맡겼어요" % [f["resident"], ROLE_NAMES[n - 1]]
+	if n == 9:
+		var who: String = f["resident"]
+		world.set_resident(bed, "")
+		return "%s을(를) 내보냈어요" % who
+	return ""
+
+
+## 죽으면 그 사람은 끝이에요. 지녔던 물건과 돈, 기술은 전부 사라져요.
+## 주민이 있으면 그중 한 명이 침상 옆에서 뒤를 잇고, 없으면 새 생존자가 도시 한가운데 광장으로 들어와요.
+## 어느 쪽이든 거점과 창고, 가게 금고, 지도는 그대로 남아요.
+func _on_player_died() -> void:
+	var beds := world.occupied_beds()
+	if beds.is_empty():
+		# 거점이 멀어서 지도에서 치워져 있어도, 거기 사는 주민이 뒤를 이어요.
+		beds = world.remote_beds()
+		if not beds.is_empty():
+			world.focus(world.center_of(beds[0]))
+	var heir := world.random_name()
+	var spot := world.center_of(world.start_cell)
+	if beds.is_empty():
+		hud.show_message("%s이(가) 쓰러졌어요. 새 생존자 %s이(가) 도시에 들어와요" % [player.char_name, heir], 3.5)
+	else:
+		var bed := beds[0]
+		heir = world.facilities[bed]["resident"]
+		spot = world.center_of(bed)
+		for dir: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP]:
+			if world.walkable(bed + dir, 0):
+				spot = world.center_of(bed + dir)
+				break
+		hud.show_message("%s이(가) 쓰러졌어요. 주민 %s이(가) 뒤를 이어요" % [player.char_name, heir], 3.5)
+	await get_tree().create_timer(2.5).timeout
+	if not beds.is_empty():
+		world.set_resident(beds[0], "")
+	player.become(heir, spot)
+	world.focus(player.position)
+	if beds.is_empty() and not test_map and not skip_intro:
+		# 새 생존자는 직업을 새로 골라요.
+		pick_job("새 생존자 %s의 직업을 고르세요" % heir)
+	else:
+		# 뒤를 이은 주민은 저마다 하던 일이 있어요. 물건은 없이 능력만 받아요.
+		player.apply_job(Jobs.random_id(), false)
+		var names: Array[String] = []
+		for id: String in player.traits:
+			names.append(Traits.LIST[id]["name"])
+		hud.show_message("%s은(는) %s 출신이에요 (%s)" % [heir, player.job_name(), ", ".join(names)], 5.0)
+	_follow()
+	cam.reset_smoothing()
+	_want_save = true
+	_save_note = "%s(으)로 이어서 해요. 지녔던 것은 전부 사라졌지만 거점은 남았어요" % heir

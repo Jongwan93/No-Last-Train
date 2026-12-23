@@ -1,0 +1,1769 @@
+class_name Player
+extends Node2D
+## 플레이어. 이동, 스태미나, 프리러닝 동작(넘기, 오르기, 내려가기, 도약)을 담당해요.
+## 여기서는 규칙만 계산하고, 화면에 그리는 건 iso_view.gd가 해요.
+## 숫자를 바꿔서 손맛을 조절하려면 아래 상수들을 고치면 돼요.
+
+signal message(text: String)
+signal died
+
+const RADIUS := 12.0
+const WALK_SPEED := 150.0
+const SPRINT_SPEED := 265.0
+const MAX_STAMINA := 100.0
+const MAX_HEALTH := 100.0
+const SPRINT_DRAIN := 22.0        # 달릴 때 초당 소모
+const REGEN_MOVING := 14.0        # 걸을 때 초당 회복
+const REGEN_IDLE := 26.0          # 서 있을 때 초당 회복
+const EXHAUST_RECOVER := 25.0     # 탈진 후 이만큼 차야 다시 달릴 수 있음
+
+# 소리가 퍼지는 거리. 좀비가 이 안에 있으면 소리를 듣고 와요.
+const NOISE_WALK := 55.0
+const NOISE_SPRINT := 230.0
+const NOISE_VAULT := 170.0
+const NOISE_CLIMB := 120.0
+const NOISE_JUMP := 200.0
+const NOISE_DROP := 240.0
+const NOISE_BUILD := 150.0
+
+const START_PLANKS := 4
+
+# 파밍과 짐
+const SEARCH_TIME := 1.3          # F를 누르고 있어야 하는 시간
+const NOISE_DOOR := 70.0
+const NOISE_SEARCH := 110.0
+const CARRY_CAP := 20.0           # 편하게 들 수 있는 무게(kg)
+const ITEM_WEIGHT := {"plank": 1.5, "food": 0.5, "bandage": 0.2, "scrap": 2.0, "part": 0.5, "trap": 1.0, "fuel": 4.0, "manual": 0.3}
+const ITEM_NAME := {"plank": "판자", "food": "음식", "bandage": "붕대", "scrap": "고철", "part": "부품", "trap": "덫", "fuel": "연료통"}
+const BANDAGE_HEAL := 35.0
+const FOOD_BOOST_TIME := 20.0     # 음식을 먹으면 이 시간 동안 스태미나가 2배로 회복돼요
+const FAR_JUMP_MAX_LOAD := 0.6    # 짐이 이 비율을 넘으면 2칸 도약을 못 해요
+const ZONE_REGEN := 3.0           # 안전 구역 안에서 초당 체력 회복
+
+# 전투. 왼쪽 클릭 = 몽둥이 휘두르기, 오른쪽 클릭 = 밀치기. 마우스 쪽을 향해요.
+const ATTACK_COST := 9.0
+const ATTACK_COOLDOWN := 0.45
+const ATTACK_RANGE := 46.0
+const ATTACK_DAMAGE := 34.0       # 몽둥이: 좀비 체력 100 → 세 번 맞히면 쓰러져요
+const PIPE_DAMAGE := 50.0         # 쇠파이프: 두 번
+const NOISE_ATTACK := 120.0
+const SHOVE_COST := 12.0
+const SHOVE_COOLDOWN := 0.6
+const SHOVE_RANGE := 44.0
+const SHOVE_PUSH := 52.0          # 밀려나는 거리
+const SHOVE_STUN := 1.0           # 밀린 좀비가 비틀거리는 시간
+const AIM_SPREAD := 0.3           # 겨눈 방향에서 이만큼 벗어난 좀비까지 맞아요 (값이 작을수록 넓음)
+
+# 프리러닝 기술. need = 필요한 프리러닝 레벨
+const SKILLS: Array[Dictionary] = [
+	{"id": "quick_vault", "name": "빠른 넘기", "need": 1, "desc": "울타리를 더 빨리, 더 조용히, 스태미나를 덜 쓰고 넘어요"},
+	{"id": "climber", "name": "벽 타기 숙련", "need": 1, "desc": "오르는 속도가 빨라지고 스태미나가 덜 들어요"},
+	{"id": "roll", "name": "구르기 착지", "need": 2, "desc": "내려올 때 소리가 훨씬 작아지고 빨리 일어나요"},
+	{"id": "pipe", "name": "배관 타기", "need": 3, "desc": "푸른 높은 건물에 올라갈 수 있어요. 옥상에 좋은 보급품이 있어요"},
+	{"id": "long_jump", "name": "장거리 도약", "need": 4, "desc": "지붕 사이 3칸 틈까지 뛰어넘어요"},
+]
+const XP_VAULT := 6.0
+const XP_CLIMB := 10.0
+const XP_CLIMB_HIGH := 20.0
+const XP_DROP := 4.0
+const XP_JUMP := 12.0             # 틈 한 칸당
+
+# E키로 지을 수 있는 것들. B키로 고르고, zone = 내 안전 구역 안에서만 지을 수 있음
+const BUILDABLES: Array[Dictionary] = [
+	{"id": "barricade", "name": "바리케이드", "cost": {"plank": 1}, "zone": false},
+	{"id": "trap", "name": "덫", "cost": {"trap": 1}, "zone": false},
+	{"id": "W", "name": "작업대", "cost": {"plank": 4, "scrap": 2}, "zone": true},
+	{"id": "G", "name": "발전기", "cost": {"part": 5, "plank": 2}, "zone": true},
+	{"id": "P", "name": "텃밭", "cost": {"plank": 3}, "zone": true},
+	{"id": "D", "name": "침상", "cost": {"plank": 3}, "zone": true},
+	{"id": "S", "name": "가판대", "cost": {"plank": 4, "part": 2}, "zone": false},
+]
+# 작업대에서 손으로 만드는 것들
+const RECIPES: Array[Dictionary] = [
+	{"id": "part", "name": "부품", "cost": {"scrap": 2}, "desc": "손으로 깎아 만들어요. 발전기를 켜면 고철 1개로 자동 가공돼요"},
+	{"id": "trap", "name": "덫", "cost": {"part": 1, "plank": 1}, "desc": "바닥에 깔면 밟은 좀비에게 큰 피해. 세 번 쓰면 부서져요"},
+	{"id": "w:pipe", "name": "쇠파이프", "cost": {"part": 3}, "desc": "튼튼한 근접 무기. 보통 좀비를 두 번에 쓰러뜨려요"},
+	{"id": "w:hatchet", "name": "손도끼", "cost": {"part": 2, "plank": 1}, "desc": "가장 센 근접 무기. 조금 느리고 스태미나가 더 들어요"},
+	{"id": "a:jacket", "name": "덧댄 재킷", "cost": {"part": 3}, "desc": "몸에 입는 방어구. 받는 피해가 20% 줄어요"},
+]
+
+const VAULT_COST := 10.0
+const CLIMB_COST := 25.0
+const JUMP_COST_NEAR := 12.0      # 1칸 틈
+const JUMP_COST_FAR := 20.0       # 2칸 틈
+const JUMP_COST_LONG := 28.0      # 3칸 틈 (장거리 도약 기술)
+const CLIMB_HIGH_COST := 40.0     # 높은 건물
+
+var world: WorldMap
+var level := 0                    # 0 = 지상, 1 = 지붕, 2 = 높은 건물 옥상
+var stamina := MAX_STAMINA
+var health := MAX_HEALTH
+var dead := false
+var planks := START_PLANKS        # 바리케이드 재료
+var food := 0
+var bandages := 0
+var scrap := 0                    # 무겁지만 값나가는 물건
+var parts := 0                    # 고철을 가공한 부품. 가볍고 비싸요
+var traps := 0
+var stash_parts := 0              # 작업대가 만들어 창고에 쌓아둔 부품
+# 무기와 방어구 (수치는 gear.gd)
+var weapons := {"club": 60}       # 가진 근접 무기와 총: 이름 → 남은 내구도 (총은 0)
+var equipped := "club"            # 지금 든 것. 아무것도 없으면 "fists"
+var mags := {}                    # 총 이름 → 탄창에 든 탄 수
+var ammo := {}                    # 탄약 이름 → 가진 수
+var armors := {}                  # 가진 방어구: 이름 → true
+var body_armor := ""              # 입은 몸 방어구
+var head_armor := ""              # 쓴 머리 방어구
+var reload_t := 0.0               # 재장전이 남은 시간
+var menu_open := false            # 창이 열려 있으면 키와 마우스 조작을 받지 않아요 (main.gd가 정해요)
+
+## 예전 코드와 저장 파일을 위한 이름: 쇠파이프를 가졌는지
+var has_pipe: bool:
+	get:
+		return weapons.has("pipe")
+	set(value):
+		if value:
+			give_weapon("pipe")
+		else:
+			weapons.erase("pipe")
+			if equipped == "pipe":
+				equipped = "fists"
+var char_name := ""               # 지금 조종하는 사람의 이름
+var job := "none"                 # 직업 (jobs.gd)
+var traits: Array = []            # 가진 특성 (traits.gd)
+var perks := {}                   # 특성들의 효과를 합친 것
+var build_index := 0              # BUILDABLES에서 지금 고른 것
+var near_kind := ""               # 바로 옆에 있는 것: "T" 상인, "W" 작업대, "G" 발전기, "P" 텃밭, "S" 가판대
+var near_cell := Vector2i.ZERO
+var near_door := Vector2i(-1, -1)        # 바로 옆의 문 칸 (없으면 -1)
+var near_vehicle: Vehicle = null         # 바로 옆의 탈것
+
+# 탈것과 숙련도 (books.gd, vehicle.gd)
+var vehicle: Vehicle = null       # 지금 타고 있는 탈것
+var flying := false               # 헬기나 비행기로 떠 있는지
+var fuel := 0                     # 들고 있는 연료통
+var manuals := {}                 # 들고 있는 교본. "drive1" → 권수
+var prof := {"drive": 0, "bike": 0, "sail": 0, "heli": 0, "plane": 0}   # 탈것 숙련도 (0 ~ 3)
+var reading := ""                 # 읽고 있는 교본
+var read_done := {}               # 교본 → 읽은 시간(초). 읽다 말아도 이어서 읽어요
+var near_furniture := Vector2i(-1, -1)   # 바로 옆의 가구 칸 (없으면 -1)
+var money := 0
+var carry_cap := CARRY_CAP         # 상인에게 배낭을 사면 늘어나요
+var near_trader := false          # 상인 가판대 바로 옆에 있는지
+var stash_scrap := 0              # 안전 구역 창고에 넣어둔 고철
+var food_boost := 0.0             # 음식 효과가 남은 시간
+var search_progress := 0.0        # 0~1, 상자를 뒤지는 진행도
+
+var fr_level := 0                 # 프리러닝 레벨
+var fr_xp := 0.0
+# 나머지 기술 갈래 (전투, 은신, 공학, 장사)의 레벨, 경험치, 남은 포인트
+var tree_level := {"combat": 0, "stealth": 0, "engineer": 0, "trade": 0}
+var tree_xp := {"combat": 0.0, "stealth": 0.0, "engineer": 0.0, "trade": 0.0}
+var tree_points := {"combat": 0, "stealth": 0, "engineer": 0, "trade": 0}
+var _sneak_t := 0.0
+var skill_points := 0
+var skills := {}                  # 배운 기술 id → true
+
+var swing_t := 0.0                # 휘두르거나 미는 동작이 남은 시간
+var swing_kind := ""              # "hit" 또는 "shove"
+var _act_cooldown := 0.0
+var in_safe_zone := false
+var hurt_flash := 0.0             # 맞았을 때 잠깐 붉어지는 시간
+var exhausted := false
+var sprinting := false
+var facing := Vector2i.DOWN
+var hint := ""
+
+var _busy := false
+var _t := 0.0
+var _dur := 0.0
+var _from := Vector2.ZERO
+var _to := Vector2.ZERO
+var _h_from := 0.0
+var _h_to := 0.0
+var _arc := 0.0
+var _end_level := 0
+var _end_noise := 0.0
+var _end_xp := 0.0
+var _step_noise := 0.0
+var _step_sound := 0.0
+var lift := 0.0                   # 화면에 보이는 높이 (0 = 지상, 1 = 지붕)
+
+# 그리기용 정보 (iso_view.gd가 읽어요)
+var look := Vector2(0, 1)         # 화면 기준으로 바라보는 방향
+var aiming := false               # 오른쪽 버튼으로 조준하는 중인지
+var aim_time := 0.0               # 조준한 지 얼마나 됐는지 (오래 겨눌수록 총이 정확해요)
+const AIM_WALK := 0.7             # 조준하면서 걸을 때의 속도 배율
+var moving := false
+var anim_phase := 0.0             # 걷기/달리기 동작의 진행도
+var pose := ""                    # "" = 평소, "climb" = 매달려 오르기, "air" = 공중
+
+
+func _process(delta: float) -> void:
+	hurt_flash = maxf(0.0, hurt_flash - delta)
+	food_boost = maxf(0.0, food_boost - delta)
+	swing_t = maxf(0.0, swing_t - delta)
+	_update_reload(delta)
+	_act_cooldown = maxf(0.0, _act_cooldown - delta)
+	if dead:
+		moving = false
+		hint = ""
+		return
+	if vehicle != null:
+		aiming = false
+		_drive(delta)
+		return
+	if _busy:
+		_advance_action(delta)
+		hint = ""
+	else:
+		_move(delta)
+		var zone_now := world.zone_of(world.cell_of(position)) if level == 0 else -1
+		in_safe_zone = zone_now >= 0
+		if zone_now != world.player_zone:
+			world.player_zone = zone_now
+			world.changed.emit()
+		if in_safe_zone:
+			health = minf(max_health(), health + ZONE_REGEN * perk_f("zone_regen", 1.0) * delta)
+		var a := _find_action()
+		hint = a.get("hint", "")
+		_search(delta)
+		_look_around()
+		if hint == "":
+			match near_kind:
+				"T": hint = "R: 거래하기"
+				"W": hint = "R: 작업대 쓰기   X: 철거"
+				"G": hint = "R: 발전기 켜기 / 끄기   X: 철거"
+				"P": hint = "R: 텃밭 수확   X: 철거"
+				"S": hint = "R: 가게 관리   X: 철거"
+				"D": hint = "R: 침상과 주민   X: 철거"
+				"":
+					if near_vehicle != null:
+						hint = _vehicle_hint(near_vehicle)
+					elif near_door.x >= 0 and not world.broken_doors.has(near_door):
+						hint = "R: 문 닫기" if world.tile_at(near_door) == "o" else "R: 문 열기"
+		_read(delta)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if menu_open:
+		return
+	if vehicle != null:
+		# 타고 있을 때는 Space(이륙과 착륙)와 C(연료 넣기)만 받아요. 내리기는 R이에요.
+		if event is InputEventKey and event.pressed and not event.echo and not dead:
+			if event.physical_keycode == KEY_SPACE:
+				var note := vehicle.toggle_flight()
+				if note != "":
+					message.emit(note)
+			elif event.physical_keycode == KEY_C:
+				refuel()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_C and not dead:
+		refuel()
+	# 좀보이드처럼: 오른쪽 버튼을 누르고 있으면 조준, 왼쪽 클릭으로 공격, 조준 중 Space로 밀치기
+	if event is InputEventMouseButton and event.pressed and not dead:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			attack(_aim_dir())
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_SPACE and not dead:
+			if aiming:
+				shove(_aim_dir())
+			else:
+				try_action()
+		elif event.physical_keycode == KEY_E and not dead:
+			try_build()
+		elif event.physical_keycode == KEY_H and not dead:
+			use_bandage()
+		elif event.physical_keycode == KEY_G and not dead:
+			eat_food()
+		elif event.physical_keycode == KEY_Q and not dead:
+			stash()
+		elif event.physical_keycode == KEY_B and not dead:
+			build_index = (build_index + 1) % BUILDABLES.size()
+		elif event.physical_keycode == KEY_X and not dead:
+			dismantle()
+		elif event.physical_keycode == KEY_Z and not dead:
+			cycle_weapon()
+		elif event.physical_keycode == KEY_V and not dead:
+			start_reload()
+
+
+# ---------------------------------------------------------------- 탈것
+
+func _input_dir() -> Vector2:
+	var inp := Vector2.ZERO
+	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+		inp.x -= 1.0
+	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+		inp.x += 1.0
+	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+		inp.y -= 1.0
+	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+		inp.y += 1.0
+	return inp
+
+
+## 타고 있는 동안: 방향키로 몰고, 내 위치는 탈것을 따라가요.
+func _drive(delta: float) -> void:
+	# 좀보이드처럼: W 앞으로, S 브레이크와 후진, A / D 핸들
+	var inp := _input_dir() if not menu_open else Vector2.ZERO
+	var v := vehicle
+	v.step(delta, -inp.y, inp.x)
+	if vehicle == null:
+		return   # 망가지거나 추락해서 내렸어요
+	position = v.position
+	flying = v.air or v.alt > 0.02
+	lift = v.alt * Vehicle.FLY_LIFT
+	moving = absf(v.speed) > 20.0
+	sprinting = false
+	look = Vector2(v.heading.x - v.heading.y, v.heading.x + v.heading.y)
+	anim_phase += absf(v.speed) * delta * 0.03
+	in_safe_zone = false
+	search_progress = 0.0
+	if v.kind != "bicycle" or inp == Vector2.ZERO:
+		stamina = minf(max_stamina(), stamina + REGEN_IDLE * 0.6 * delta)
+		if exhausted and stamina >= EXHAUST_RECOVER:
+			exhausted = false
+	var st: Dictionary = v.stats()
+	if st["medium"] == "air":
+		if v.air:
+			hint = "W, S: 속도   A, D: 방향   Space: 착륙 (%s)" % ("포장된 도로 위에서" if v.kind == "plane" else "빈 땅 위에서")
+		else:
+			hint = "Space: 이륙%s   R: 내리기   C: 연료 넣기" % ("  (도로를 따라 속도를 낸 뒤)" if v.kind == "plane" else "")
+	else:
+		hint = "W: 앞으로   S: 브레이크 / 후진   A, D: 핸들   R: 내리기" + ("   C: 연료 넣기" if st["tank"] > 0.0 else "")
+
+
+func _vehicle_hint(v: Vehicle) -> String:
+	if v.broken():
+		return "망가진 %s (탈 수 없어요)" % v.label()
+	var text := "R: %s 타기" % v.label()
+	if v.stats()["tank"] > 0.0:
+		text += " (연료 %d%%)" % v.fuel_pct()
+		if fuel > 0 and v.fuel_pct() < 99:
+			text += "   C: 연료 넣기"
+	return text
+
+
+## R키: 옆의 탈것에 타거나, 타고 있으면 내려요. 탈것과 상관없으면 false
+func use_vehicle() -> bool:
+	if vehicle != null:
+		dismount()
+		return true
+	if near_vehicle == null or level != 0 or _busy:
+		return false
+	if near_vehicle.broken():
+		message.emit("망가져서 탈 수 없어요")
+		return true
+	vehicle = near_vehicle
+	vehicle.rider = self
+	vehicle.used = true
+	position = vehicle.position
+	reading = ""
+	pose = ""
+	var st: Dictionary = vehicle.stats()
+	var skill: String = st["skill"]
+	var note := "%s에 탔어요. W 앞으로, S 브레이크와 후진, A / D 핸들" % vehicle.label()
+	if skill != "":
+		note += "  (%s 숙련도 %d)" % [Books.SKILLS[skill]["name"], prof[skill]]
+		if vehicle.kind == "boat" and prof[skill] < 1:
+			note = "보트에 탔어요. 항해를 안 배워서 노만 저을 수 있어요"
+	message.emit(note)
+	Sfx.play("door", position)
+	return true
+
+
+## 탈것에서 내려요. 떠 있을 때는 못 내리고, 보트는 뭍 가까이 대야 내릴 수 있어요.
+func dismount() -> bool:
+	if vehicle == null:
+		return false
+	if vehicle.air or vehicle.alt > 0.05:
+		message.emit("떠 있을 때는 내릴 수 없어요. Space로 먼저 착륙하세요")
+		return false
+	var here := world.cell_of(vehicle.position)
+	var spot := Vector2i(-1, -1)
+	var best := INF
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			var c := here + Vector2i(dx, dy)
+			var d := world.center_of(c).distance_squared_to(vehicle.position)
+			if world.walkable(c, 0) and d < best:
+				best = d
+				spot = c
+	if spot.x < 0:
+		message.emit("뭍 가까이 대야 내릴 수 있어요")
+		return false
+	vehicle.speed = 0.0
+	vehicle.rider = null
+	vehicle = null
+	flying = false
+	lift = 0.0
+	level = 0
+	moving = false
+	if spot != here or not can_stand_here():
+		position = world.center_of(spot)
+	return true
+
+
+func can_stand_here() -> bool:
+	return world.can_stand(position, RADIUS, 0)
+
+
+## C키: 타고 있거나 옆에 있는 탈것에 연료통 하나를 넣어요.
+func refuel() -> void:
+	var v := vehicle if vehicle != null else near_vehicle
+	if v == null or v.stats()["tank"] <= 0.0:
+		return
+	if fuel <= 0:
+		message.emit("연료통이 없어요 (창고 선반이나 상자 더미에서 찾을 수 있어요)")
+		return
+	if v.air:
+		message.emit("떠 있을 때는 넣을 수 없어요")
+		return
+	if not v.refuel():
+		message.emit("연료가 가득 찼어요")
+		return
+	fuel -= 1
+	message.emit("%s에 연료를 넣었어요 (연료 %d%%, 남은 연료통 %d)" % [v.label(), v.fuel_pct(), fuel])
+	Sfx.play("pickup")
+
+
+# ---------------------------------------------------------------- 교본 읽기
+
+## 이 교본을 지금 읽을 수 있는지. 못 읽으면 이유를 돌려줘요 (읽을 수 있으면 빈 글).
+func manual_block(id: String) -> String:
+	var p := Books.parse(id)
+	var have: int = prof[p[0]]
+	if have >= p[1]:
+		return "이미 아는 내용"
+	if have < p[1] - 1:
+		return "%d권을 먼저 읽어야 해요" % (have + 1)
+	return ""
+
+
+func start_reading(id: String) -> String:
+	if manuals.get(id, 0) <= 0:
+		return ""
+	var why := manual_block(id)
+	if why != "":
+		return "%s: %s" % [Books.title(id), why]
+	if vehicle != null:
+		return "탈것에서 내려서 읽어요"
+	reading = id
+	return "%s을(를) 읽기 시작해요. 가만히 서 있어야 해요 (움직이면 멈추고, 나중에 이어서 읽어요)" % Books.title(id)
+
+
+func read_pct(id: String) -> int:
+	var p := Books.parse(id)
+	return int(float(read_done.get(id, 0.0)) / Books.READ_TIME[p[1] - 1] * 100.0)
+
+
+func _read(delta: float) -> void:
+	if reading == "":
+		return
+	if moving or search_progress > 0.0:
+		if hint == "":
+			hint = "%s: 멈춰 서면 이어서 읽어요 (%d%%)" % [Books.title(reading), read_pct(reading)]
+		return
+	var p := Books.parse(reading)
+	read_done[reading] = float(read_done.get(reading, 0.0)) + delta
+	hint = "읽는 중: %s  %d%%   (움직이면 멈춰요)" % [Books.title(reading), read_pct(reading)]
+	if read_done[reading] < Books.READ_TIME[p[1] - 1]:
+		return
+	prof[p[0]] = p[1]
+	manuals[reading] -= 1
+	if manuals[reading] <= 0:
+		manuals.erase(reading)
+	read_done.erase(reading)
+	message.emit("%s을(를) 다 읽었어요. %s 숙련도 %d: %s" % [Books.title(reading), Books.SKILLS[p[0]]["name"], p[1], Books.SKILLS[p[0]]["levels"][p[1]]])
+	Sfx.play("pickup")
+	reading = ""
+
+
+## K키로 여는 책 목록
+func book_menu_text() -> String:
+	var lines: Array[String] = ["교본      (숫자 키로 읽기 시작, K: 닫기)", ""]
+	var ids: Array = manuals.keys()
+	ids.sort()
+	if ids.is_empty():
+		lines.append("  가진 교본이 없어요.")
+		lines.append("  책장을 뒤지면 가끔 나와요. 헬기와 비행기 교본은 귀해요.")
+	for i in ids.size():
+		var id: String = ids[i]
+		var state := manual_block(id)
+		if state == "":
+			state = "읽을 수 있음" if read_pct(id) == 0 else "읽다 만 책 (%d%%)" % read_pct(id)
+		if id == reading:
+			state = "읽는 중 (%d%%)" % read_pct(id)
+		lines.append("  %d   %s  ×%d   [%s]" % [i + 1, Books.title(id), manuals[id], state])
+	lines.append("")
+	lines.append("[ 탈것 숙련도 ]")
+	for skill in Books.ORDER:
+		lines.append("  %s %d / %d   %s" % [Books.SKILLS[skill]["name"], prof[skill], Books.MAX_LEVEL, Books.SKILLS[skill]["levels"][prof[skill]]])
+	return "\n".join(lines)
+
+
+func manual_ids() -> Array:
+	var ids: Array = manuals.keys()
+	ids.sort()
+	return ids
+
+
+## 기술 창의 "탈것" 갈래: 포인트로 배우는 게 아니라 교본을 읽어서 올려요.
+func vehicle_skill_text() -> String:
+	var lines: Array[String] = ["탈것 숙련도      기술 포인트가 아니라 교본을 읽어서 올려요 (K: 책)", ""]
+	for skill in Books.ORDER:
+		var info: Dictionary = Books.SKILLS[skill]
+		lines.append("%s      숙련도 %d / %d" % [info["name"], prof[skill], Books.MAX_LEVEL])
+		for lv in range(0, Books.MAX_LEVEL + 1):
+			lines.append("   %s %d: %s" % ["▶" if lv == prof[skill] else "  ", lv, info["levels"][lv]])
+	lines.append("")
+	lines.append("자전거는 누구나 탈 수 있어요.")
+	return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- 이동
+
+func _move(delta: float) -> void:
+	# 키 입력은 화면 기준이에요 (W = 화면 위쪽).
+	var inp := Vector2.ZERO
+	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+		inp.x -= 1.0
+	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+		inp.x += 1.0
+	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+		inp.y -= 1.0
+	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+		inp.y += 1.0
+
+	moving = inp != Vector2.ZERO
+	# 화면 방향을 지도 방향으로 바꿔요. 지도가 45도 돌아가 보이기 때문이에요.
+	var dir := Vector2(inp.x + inp.y, inp.y - inp.x)
+	# 오른쪽 버튼을 누르고 있으면 조준: 걷는 방향과 상관없이 마우스 쪽을 바라봐요.
+	aiming = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not menu_open and not dead
+	aim_time = aim_time + delta if aiming else 0.0
+	if aiming:
+		var aim := _aim_dir()
+		look = Vector2(aim.x - aim.y, aim.x + aim.y).normalized()
+		facing = Vector2i(signi(roundi(aim.x)), 0) if absf(aim.x) >= absf(aim.y) else Vector2i(0, signi(roundi(aim.y)))
+	elif moving:
+		look = inp
+
+	var load := load_ratio()
+	# 짐이 한계를 넘으면 달릴 수 없고, 절반을 넘으면 달리기가 느려져요. 조준 중에는 달릴 수 없어요.
+	sprinting = moving and not aiming and not exhausted and load <= 1.0 and Input.is_physical_key_pressed(KEY_SHIFT)
+	var sprint_speed := SPRINT_SPEED * perk_f("sprint_speed", 1.0) * lerpf(1.0, 0.75, clampf((load - 0.5) / 0.5, 0.0, 1.0))
+	var speed := sprint_speed if sprinting else WALK_SPEED
+	if aiming:
+		speed *= AIM_WALK
+	var step := dir.normalized() * speed * delta
+
+	# 가로와 세로를 따로 시도해서, 벽에 비스듬히 닿아도 미끄러지듯 움직여요.
+	var before := position
+	var blocked_x := false
+	var blocked_y := false
+	if step.x != 0.0:
+		if world.can_stand(position + Vector2(step.x, 0), RADIUS, level):
+			position.x += step.x
+		else:
+			blocked_x = true
+	if step.y != 0.0:
+		if world.can_stand(position + Vector2(0, step.y), RADIUS, level):
+			position.y += step.y
+		else:
+			blocked_y = true
+	# 닫힌 문으로 걸어 들어가면 문이 열려요.
+	if (blocked_x or blocked_y) and level == 0:
+		var here := world.cell_of(position)
+		var push := Vector2i(signi(int(signf(step.x))), 0) if blocked_x else Vector2i(0, signi(int(signf(step.y))))
+		if world.tile_at(here + push) == "d":
+			open_door(here + push)
+	var dist := position.distance_to(before)
+	var moved := dist > 0.0
+	anim_phase += dist * 0.045
+
+	# 발소리: 달리면 멀리까지 들리고, 걸으면 바로 옆에서만 들려요.
+	if moved:
+		_step_sound -= delta
+		if _step_sound <= 0.0:
+			_step_sound = 0.24 if sprinting else 0.36
+			Sfx.play("step", null, 0.0 if sprinting else -6.0)
+		_step_noise -= delta
+		if _step_noise <= 0.0:
+			_step_noise = 0.4
+			world.make_noise(position, (NOISE_SPRINT if sprinting else NOISE_WALK) * perk_f("step_noise", 1.0))
+
+	if moving and not aiming:
+		_update_facing(dir, blocked_x, blocked_y)
+	_sneak_xp(delta, moved)
+
+	if sprinting and moved:
+		stamina -= SPRINT_DRAIN * perk_f("sprint_drain", 1.0) * delta
+		if stamina <= 0.0:
+			stamina = 0.0
+			exhausted = true
+	else:
+		var regen := REGEN_MOVING if moving else REGEN_IDLE
+		if food_boost > 0.0:
+			regen *= 2.0
+		regen *= WorldMap.SEASON_REGEN[world.season]   # 겨울에는 쉽게 지쳐요
+		stamina = minf(max_stamina(), stamina + regen * delta)
+	if exhausted and stamina >= EXHAUST_RECOVER:
+		exhausted = false
+
+
+## 은신 경험치: 달리지 않고, 나를 쫓지 않는 좀비 가까이를 지나갈 때 쌓여요.
+func _sneak_xp(delta: float, moved: bool) -> void:
+	if not moved or sprinting:
+		return
+	_sneak_t += delta
+	if _sneak_t < 1.0:
+		return
+	_sneak_t = 0.0
+	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
+		var d := z.position.distance_to(position)
+		if d < 320.0:
+			if z.state == Zombie.State.CHASE:
+				return   # 들켰으면 은신이 아니에요
+			gain_tree_xp("stealth", 2.0)
+			return
+
+
+## 프리러닝 동작의 대상 방향을 정해요.
+## 벽이나 울타리, 지붕 끝에 막혔으면 그 막힌 쪽을 바라보는 걸로 쳐요.
+func _update_facing(dir: Vector2, blocked_x: bool, blocked_y: bool) -> void:
+	var dx := signi(roundi(dir.x))
+	var dy := signi(roundi(dir.y))
+	if blocked_x and not blocked_y:
+		facing = Vector2i(dx, 0)
+	elif blocked_y and not blocked_x:
+		facing = Vector2i(0, dy)
+	elif dx != 0 and dy != 0:
+		if facing.x == dx or facing.y == dy:
+			return
+		facing = Vector2i(dx, 0)
+	elif dx != 0:
+		facing = Vector2i(dx, 0)
+	elif dy != 0:
+		facing = Vector2i(0, dy)
+
+
+# ---------------------------------------------------------------- 프리러닝
+
+func try_action() -> void:
+	if _busy:
+		return
+	var a := _find_action()
+	if not a.has("kind"):
+		return
+	if a["kind"] == "blocked":
+		message.emit(a["msg"])
+		return
+	# 짐이 무거울수록 동작에 스태미나가 더 들어요.
+	var cost: float = a["cost"] * (1.0 + 0.6 * load_ratio())
+	if stamina < cost:
+		message.emit("스태미나가 부족해요")
+		return
+	stamina -= cost
+	if stamina <= 0.0:
+		exhausted = true
+	_busy = true
+	_t = 0.0
+	_dur = a["time"]
+	_from = position
+	_to = a["target"]
+	_h_from = lift
+	_end_level = a["end_level"]
+	_h_to = world.lift_of(_end_level)
+	_arc = a["arc"]
+	_end_noise = a["noise"]
+	_end_xp = a["xp"]
+	pose = "climb" if a["kind"] == "climb" or a["kind"] == "drop" else "air"
+	Sfx.play("climb" if a["kind"] == "climb" else "whoosh")
+	# 동작하는 동안은 대상 쪽을 바라봐요 (지도 방향 → 화면 방향).
+	look = Vector2(facing.x - facing.y, facing.x + facing.y)
+
+
+## 지금 바라보는 방향에서 할 수 있는 동작을 찾아요.
+## 할 게 없으면 빈 Dictionary, 안내만 있으면 "hint"만 들어 있어요.
+func _find_action() -> Dictionary:
+	var cell := world.cell_of(position)
+	var front := cell + facing
+	var t := world.tile_at(front)
+	var surf := world.surface_of(front)
+	var heavy := {"kind": "blocked", "msg": "짐이 너무 무거워서 못 올라가요", "hint": "짐이 너무 무거워요"}
+	var too_high := {"kind": "blocked", "msg": "너무 높아요. '배관 타기' 기술이 필요해요 (Tab)", "hint": "높은 건물 (배관 타기 기술 필요)"}
+
+	if level == 0:
+		# 건물 안에서는 벽을 탈 수 없어요. 문은 R로 열어요.
+		if t == "d":
+			return {"hint": "R: 문 열기"}
+		if world.is_indoor(cell) or t == "o":
+			return {}
+		if t == "F" or t == "B" or t == "S":
+			var beyond := front + facing
+			if world.walkable(beyond, 0):
+				var quick := has_skill("quick_vault")
+				return {
+					"kind": "vault", "target": world.center_of(beyond),
+					"cost": VAULT_COST * (0.6 if quick else 1.0), "time": 0.18 if quick else 0.28,
+					"end_level": 0, "arc": 0.6, "noise": 100.0 if quick else NOISE_VAULT, "xp": XP_VAULT,
+					"hint": "Space: 넘기",
+				}
+		elif surf == 1:
+			if load_ratio() > 1.0:
+				return heavy
+			var good := has_skill("climber")
+			return {
+				"kind": "climb", "target": world.center_of(front),
+				"cost": (16.0 if good else CLIMB_COST) * perk_f("climb_cost", 1.0), "time": 0.35 if good else 0.55,
+				"end_level": 1, "arc": 0.0, "noise": NOISE_CLIMB, "xp": XP_CLIMB,
+				"hint": "Space: 지붕으로 오르기",
+			}
+		elif surf == 2 and _inside_map(front):
+			if not has_skill("pipe"):
+				return too_high
+			if load_ratio() > 1.0:
+				return heavy
+			var good := has_skill("climber")
+			return {
+				"kind": "climb", "target": world.center_of(front),
+				"cost": (30.0 if good else CLIMB_HIGH_COST) * perk_f("climb_cost", 1.0), "time": 0.7 if good else 0.95,
+				"end_level": 2, "arc": 0.0, "noise": NOISE_CLIMB, "xp": XP_CLIMB_HIGH,
+				"hint": "Space: 배관을 타고 옥상으로 오르기",
+			}
+		return {}
+
+	# 지붕 위: 앞이 같은 높이면 그냥 걸으면 돼요.
+	if surf == level:
+		return {}
+	if surf > level:
+		# 낮은 지붕에서 바로 옆의 높은 건물로
+		if not has_skill("pipe"):
+			return too_high
+		return {
+			"kind": "climb", "target": world.center_of(front),
+			"cost": 28.0, "time": 0.6, "end_level": 2, "arc": 0.0,
+			"noise": NOISE_CLIMB, "xp": XP_CLIMB,
+			"hint": "Space: 옥상으로 오르기",
+		}
+
+	# 가장자리: 내려가거나, 건너편 같은 높이 지붕으로 도약해요.
+	var jump := _find_jump(cell)
+	var can_drop := surf >= 0
+	var shift := Input.is_physical_key_pressed(KEY_SHIFT)
+
+	if not jump.is_empty() and shift:
+		var gap: int = jump["gap"]
+		return {
+			"kind": "jump", "target": world.center_of(jump["cell"]),
+			"cost": [JUMP_COST_NEAR, JUMP_COST_FAR, JUMP_COST_LONG][gap - 1],
+			"time": 0.22 + 0.1 * gap, "end_level": level, "arc": 0.5 + 0.2 * gap,
+			"noise": NOISE_JUMP, "xp": XP_JUMP * gap,
+			"hint": "Space: 도약!",
+		}
+	if can_drop:
+		var h := "Space: 내려가기"
+		if not jump.is_empty():
+			h += "   /   Shift+Space: 건너편 지붕으로 도약"
+		var roll := has_skill("roll")
+		var fall := level - surf
+		return {
+			"kind": "drop", "target": world.center_of(front),
+			"cost": 0.0, "time": (0.25 if roll else 0.35) + 0.12 * (fall - 1),
+			"end_level": surf, "arc": 0.0,
+			"noise": (90.0 if roll else NOISE_DROP) + 60.0 * (fall - 1), "xp": XP_DROP,
+			"hint": h,
+		}
+	if not jump.is_empty():
+		return {"hint": "Shift+Space: 건너편 지붕으로 도약"}
+	return {}
+
+
+## 바라보는 방향으로 틈 너머에 같은 높이의 지붕이 있는지 찾아요.
+## 기본은 2칸 틈까지, 장거리 도약 기술이 있으면 3칸까지예요.
+func _find_jump(cell: Vector2i) -> Dictionary:
+	var max_gap := 3 if has_skill("long_jump") else 2
+	for gap in range(1, max_gap + 1):
+		if gap >= 2 and load_ratio() > FAR_JUMP_MAX_LOAD:
+			break   # 짐이 무거우면 멀리 못 뛰어요
+		# 틈 사이에 같은 높이 이상의 건물이 있으면 못 넘어요.
+		if world.surface_of(cell + facing * gap) >= level:
+			break
+		var landing: Vector2i = cell + facing * (gap + 1)
+		if world.surface_of(landing) == level:
+			return {"cell": landing, "gap": gap}
+	return {}
+
+
+func _inside_map(cell: Vector2i) -> bool:
+	return world.inside(cell)
+
+
+func _advance_action(delta: float) -> void:
+	_t += delta
+	var p := clampf(_t / _dur, 0.0, 1.0)
+	var e := smoothstep(0.0, 1.0, p)
+	position = _from.lerp(_to, e)
+	lift = lerpf(_h_from, _h_to, e) + _arc * sin(PI * p)
+	if p >= 1.0:
+		_busy = false
+		pose = ""
+		level = _end_level
+		lift = _h_to
+		world.set_view_level(level)
+		world.make_noise(position, _end_noise)
+		Sfx.play("land", null, -6.0 if _end_noise < 130.0 else 0.0)
+		gain_xp(_end_xp)
+
+
+# ---------------------------------------------------------------- 전투
+
+## 마우스가 가리키는 바닥 쪽 방향 (게임 좌표)
+func _aim_dir() -> Vector2:
+	var to := world.from_iso(get_global_mouse_position()) - position
+	if to.length() < 1.0:
+		return Vector2(facing)
+	return to.normalized()
+
+
+func _can_fight() -> bool:
+	return not _busy and _act_cooldown <= 0.0
+
+
+## 겨눈 방향 앞쪽, 닿는 거리 안에 있는 좀비들
+func _zombies_in_front(dir: Vector2, reach: float) -> Array:
+	var found: Array = []
+	for group in ["zombies", "raiders"]:
+		for z: Node2D in get_tree().get_nodes_in_group(group):
+			# 같은 높이에 있는 적만 닿아요.
+			if z.get("level") != level or z.get("climb_t") >= 0.0:
+				continue
+			var to := z.position - position
+			if to.length() <= reach and to.normalized().dot(dir) >= AIM_SPREAD \
+					and world.reach_clear(position, z.position, level):
+				found.append(z)
+	return found
+
+
+func _start_swing(kind: String, dir: Vector2, cooldown: float) -> void:
+	swing_kind = kind
+	swing_t = 0.22
+	_act_cooldown = cooldown
+	look = Vector2(dir.x - dir.y, dir.x + dir.y)
+
+
+## 왼쪽 클릭: 든 무기로 공격해요. 근접 무기는 휘두르고, 총은 쏴요.
+func attack(dir: Vector2) -> void:
+	if not _can_fight():
+		return
+	var w: Dictionary = Gear.WEAPONS[equipped]
+	if w["gun"]:
+		_shoot(dir, w)
+		return
+	if stamina < w["stamina"]:
+		message.emit("스태미나가 부족해요")
+		return
+	stamina -= w["stamina"]
+	_start_swing("hit", dir, w["cooldown"] * perk_f("melee_cooldown", 1.0))
+	Sfx.play("swing")
+	var hit := false
+	for z: Node2D in _zombies_in_front(dir, w["reach"]):
+		var dmg: float = w["damage"] * perk_f("melee_damage", 1.0)
+		# 뒤치기: 나를 쫓고 있지 않은 좀비에게는 훨씬 세게 들어가요.
+		if z is Zombie and z.state != Zombie.State.CHASE:
+			dmg *= perk_f("backstab", 1.0)
+		if randf() < perk_f("crit", 0.0):
+			dmg *= 2.0
+		z.call("hurt", dmg, position)
+		gain_tree_xp("combat", 4.0)
+		hit = true
+	if hit:
+		world.make_noise(position, w["noise"])
+		Sfx.play("hit")
+		get_tree().call_group("fx_shake", "shake", 2.5)
+		_wear_weapon()
+
+
+## 근접 무기는 맞힐 때마다 닳고, 다 닳으면 부서져요.
+func _wear_weapon() -> void:
+	if not weapons.has(equipped) or Gear.WEAPONS[equipped]["durability"] <= 0:
+		return
+	weapons[equipped] -= 1
+	if weapons[equipped] <= 0:
+		message.emit("%s이(가) 부서졌어요" % Gear.WEAPONS[equipped]["name"])
+		Sfx.play("break")
+		weapons.erase(equipped)
+		equipped = "fists"
+		cycle_weapon()
+
+
+## 총을 쏴요. 겨눈 방향으로 곧게 날아가 처음 맞는 적을 맞혀요. 소리가 아주 멀리 퍼져요.
+func _shoot(dir: Vector2, w: Dictionary) -> void:
+	if reload_t > 0.0:
+		return
+	if mags.get(equipped, 0) <= 0:
+		Sfx.play("empty")
+		start_reload()
+		return
+	mags[equipped] -= 1
+	_start_swing("shoot", dir, w["cooldown"])
+	Sfx.play("shotgun" if w["pellets"] > 1 else ("rifle" if equipped == "rifle" else "gunshot"))
+	world.make_noise(position, w["noise"])
+	get_tree().call_group("fx_shake", "shake", 3.0 if w["pellets"] == 1 else 5.0)
+	var pellets: int = w["pellets"]
+	for i in pellets:
+		# 조준하고 쏘면 정확하고(0.6초 겨누면 가장 정확), 조준 없이 쏘면 많이 퍼져요.
+		var steady := lerpf(1.0, 0.45, clampf(aim_time / 0.6, 0.0, 1.0)) if aiming else 1.8
+		var spread: float = w["spread"] * perk_f("gun_spread", 1.0) * steady
+		var d: Vector2 = dir.rotated(randf_range(-spread, spread))
+		var reach: float = w["range"]
+		var end: Vector2 = position + d * reach
+		# 이 탄이 지나는 길 위의 적을 가까운 순서로 찾아요.
+		var hits: Array = []
+		for group in ["zombies", "raiders"]:
+			for z: Node2D in get_tree().get_nodes_in_group(group):
+				var to := z.position - position
+				var along := to.dot(d)
+				if along <= 0.0 or along > reach or absf(to.cross(d)) > 15.0:
+					continue
+				# 둘 다 지상이면 건물이 가로막아요. 지붕 위에서는 내려다보고 쏠 수 있어요.
+				if level == 0 and z.get("level") == 0 and not world.sight_clear(position, z.position):
+					continue
+				hits.append({"node": z, "along": along})
+		hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["along"] < b["along"])
+		var pierce: int = w["pierce"]
+		for k in mini(hits.size(), pierce):
+			var z: Node2D = hits[k]["node"]
+			end = z.position
+			z.call("hurt", w["damage"] * perk_f("gun_damage", 1.0), position)
+			gain_tree_xp("combat", 3.0)
+		get_tree().call_group("fx_view", "tracer", position, end, lift)
+
+
+## V키: 재장전. 탄창이 비면 저절로 시작해요.
+func start_reload() -> void:
+	var w: Dictionary = Gear.WEAPONS[equipped]
+	if not w["gun"] or reload_t > 0.0:
+		return
+	if mags.get(equipped, 0) >= w["mag"]:
+		return
+	if ammo.get(w["ammo"], 0) <= 0:
+		message.emit("%s이(가) 없어요" % Gear.AMMO_NAMES[w["ammo"]])
+		return
+	reload_t = w["reload"] * perk_f("reload_time", 1.0)
+	Sfx.play("reload")
+
+
+func _update_reload(delta: float) -> void:
+	if reload_t <= 0.0:
+		return
+	reload_t -= delta
+	if reload_t > 0.0:
+		return
+	var w: Dictionary = Gear.WEAPONS[equipped]
+	if not w["gun"]:
+		return
+	var need: int = w["mag"] - mags.get(equipped, 0)
+	var take: int = mini(need, ammo.get(w["ammo"], 0))
+	ammo[w["ammo"]] = ammo.get(w["ammo"], 0) - take
+	mags[equipped] = mags.get(equipped, 0) + take
+	Sfx.play("reload")
+
+
+## Z키: 가진 무기를 차례로 바꿔 들어요.
+func cycle_weapon() -> void:
+	var order: Array = weapons.keys()
+	order.append("fists")
+	var i := order.find(equipped)
+	equipped = order[(i + 1) % order.size()]
+	reload_t = 0.0
+
+
+func give_weapon(id: String) -> void:
+	weapons[id] = roundi(Gear.WEAPONS[id]["durability"] * perk_f("durability", 1.0))
+	if Gear.WEAPONS[id]["gun"] and not mags.has(id):
+		mags[id] = 0
+	# 맨손이거나 더 센 근접 무기면 바로 들어요.
+	if equipped == "fists" or (not Gear.WEAPONS[id]["gun"] and not Gear.WEAPONS[equipped]["gun"] \
+			and Gear.WEAPONS[id]["damage"] > Gear.WEAPONS[equipped]["damage"]):
+		equipped = id
+
+
+## 방어구를 얻으면, 지금 입은 것보다 잘 막아줄 때 바로 갈아입어요.
+func give_armor(id: String) -> void:
+	armors[id] = true
+	var a: Dictionary = Gear.ARMORS[id]
+	if a["slot"] == "head":
+		if head_armor == "" or Gear.ARMORS[head_armor]["block"] < a["block"]:
+			head_armor = id
+	elif body_armor == "" or Gear.ARMORS[body_armor]["block"] < a["block"]:
+		body_armor = id
+
+
+## 입은 방어구가 막아주는 피해 비율 (0~1)
+func armor_block() -> float:
+	var total := 0.0
+	if body_armor != "":
+		total += Gear.ARMORS[body_armor]["block"]
+	if head_armor != "":
+		total += Gear.ARMORS[head_armor]["block"]
+	return minf(0.7, total)
+
+
+func weapon_text() -> String:
+	var w: Dictionary = Gear.WEAPONS[equipped]
+	var text: String = w["name"]
+	if w["gun"]:
+		text += " %d/%d (남은 탄 %d)" % [mags.get(equipped, 0), w["mag"], ammo.get(w["ammo"], 0)]
+		if reload_t > 0.0:
+			text += " 재장전 중"
+	elif w["durability"] > 0:
+		text += " (내구도 %d)" % weapons.get(equipped, 0)
+	return text
+
+
+func armor_text() -> String:
+	var names: Array[String] = []
+	if body_armor != "":
+		names.append(Gear.ARMORS[body_armor]["name"])
+	if head_armor != "":
+		names.append(Gear.ARMORS[head_armor]["name"])
+	if names.is_empty():
+		return "없음"
+	return "%s (피해 -%d%%)" % [", ".join(names), roundi(armor_block() * 100.0)]
+
+
+## 오른쪽 클릭: 밀쳐서 거리를 벌려요. 피해는 없지만 좀비가 잠깐 비틀거려요.
+func shove(dir: Vector2) -> void:
+	if not _can_fight():
+		return
+	var shove_cost: float = SHOVE_COST * perk_f("shove_cost", 1.0)
+	if stamina < shove_cost:
+		message.emit("스태미나가 부족해요")
+		return
+	stamina -= shove_cost
+	_start_swing("shove", dir, SHOVE_COOLDOWN)
+	Sfx.play("swing")
+	for z: Node2D in _zombies_in_front(dir, SHOVE_RANGE):
+		z.call("push", position, SHOVE_PUSH * perk_f("shove_push", 1.0), SHOVE_STUN)
+		gain_tree_xp("combat", 2.0)
+		Sfx.play("shove")
+
+
+# ---------------------------------------------------------------- 프리러닝 성장
+
+func has_skill(id: String) -> bool:
+	return skills.has(id)
+
+
+func xp_needed() -> float:
+	return 40.0 + 30.0 * fr_level
+
+
+## 넘고 오르고 뛸 때마다 경험치가 쌓이고, 레벨이 오르면 기술 포인트를 하나 받아요.
+func gain_xp(amount: float) -> void:
+	fr_xp += amount * perk_f("xp", 1.0)
+	while fr_xp >= xp_needed():
+		fr_xp -= xp_needed()
+		fr_level += 1
+		skill_points += 1
+		message.emit("프리러닝 레벨 %d! Tab을 눌러 기술을 배우세요" % fr_level)
+		Sfx.play("levelup")
+
+
+## 프리러닝 기술을 번호로 배워요 (예전 방식. learn_in("freerun", index)와 같아요).
+func learn(index: int) -> String:
+	return learn_in("freerun", index)
+
+
+func level_of(tree: String) -> int:
+	return fr_level if tree == "freerun" else int(tree_level[tree])
+
+
+func xp_of(tree: String) -> float:
+	return fr_xp if tree == "freerun" else float(tree_xp[tree])
+
+
+func points_of(tree: String) -> int:
+	return skill_points if tree == "freerun" else int(tree_points[tree])
+
+
+## 갈래별 경험치. 프리러닝 말고 전투, 은신, 공학, 장사에 써요.
+func gain_tree_xp(tree: String, amount: float) -> void:
+	if tree == "freerun":
+		gain_xp(amount)
+		return
+	tree_xp[tree] += amount
+	while tree_xp[tree] >= 40.0 + 30.0 * tree_level[tree]:
+		tree_xp[tree] -= 40.0 + 30.0 * tree_level[tree]
+		tree_level[tree] += 1
+		tree_points[tree] += 1
+		message.emit("%s 레벨 %d! Tab을 눌러 기술을 배우세요" % [Skills.TREES[tree]["name"], tree_level[tree]])
+		Sfx.play("levelup")
+
+
+## 기술 창에서 번호를 눌렀을 때. 결과 안내 문장을 돌려줘요.
+func learn_in(tree: String, index: int) -> String:
+	var list := Skills.list(tree)
+	if index < 0 or index >= list.size():
+		return ""
+	var s: Dictionary = list[index]
+	if has_skill(s["id"]):
+		return "이미 배운 기술이에요"
+	if level_of(tree) < s["need"]:
+		return "%s 레벨 %d가 필요해요" % [Skills.TREES[tree]["name"], s["need"]]
+	if points_of(tree) <= 0:
+		return "%s 기술 포인트가 없어요" % Skills.TREES[tree]["name"]
+	if tree == "freerun":
+		skill_points -= 1
+	else:
+		tree_points[tree] -= 1
+	skills[s["id"]] = true
+	refresh_perks()
+	return "'%s'을(를) 배웠어요" % s["name"]
+
+
+## 특성과 배운 기술의 효과를 다시 합쳐요. 기술을 배우거나 불러온 뒤에 불러요.
+func refresh_perks() -> void:
+	perks = Traits.merge(traits, Skills.perks_of(skills))
+	carry_cap = maxf(carry_cap, CARRY_CAP + perk_f("carry_add", 0.0))
+
+
+## 기술 창의 글. tab = 보고 있는 갈래 번호
+func skill_menu_text(tab: int = 0) -> String:
+	var tabs: Array[String] = []
+	for i in Skills.ORDER.size():
+		var id := Skills.ORDER[i]
+		var label := "%s %d" % [Skills.TREES[id]["name"], level_of(id)]
+		if points_of(id) > 0:
+			label += "(+%d)" % points_of(id)
+		tabs.append("[%s]" % label if i == tab else label)
+	tabs.append("[탈것]" if tab == Skills.ORDER.size() else "탈것")
+	if tab == Skills.ORDER.size():
+		return "  ".join(tabs) + "\n◀ A      D ▶  로 갈래 바꾸기\n\n" + vehicle_skill_text() + "\n\nTab: 닫기"
+	var tree: String = Skills.ORDER[tab % Skills.ORDER.size()]
+	var need := 40.0 + 30.0 * level_of(tree)
+	var lines: Array[String] = [
+		"  ".join(tabs), "◀ A      D ▶  로 갈래 바꾸기", "",
+		"%s      레벨 %d   (경험치 %d / %d)      포인트 %d" % [
+			Skills.TREES[tree]["name"], level_of(tree), int(xp_of(tree)), int(need), points_of(tree)],
+		Skills.TREES[tree]["how"], "",
+	]
+	var list := Skills.list(tree)
+	for i in list.size():
+		var s: Dictionary = list[i]
+		var state := "레벨 %d 필요" % s["need"]
+		if has_skill(s["id"]):
+			state = "배움"
+		elif level_of(tree) >= s["need"]:
+			state = "배울 수 있음"
+		lines.append("  %d   %s   [%s]" % [i + 1, s["name"], state])
+		lines.append("        %s" % s["desc"])
+	lines.append("")
+	lines.append("[ %s의 특성 ]  직업: %s" % [char_name, job_name()])
+	lines.append_array(Traits.describe(traits))
+	lines.append("")
+	lines.append("Tab: 닫기")
+	return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- 건설과 제작
+
+## E키가 작용하는 칸 (바라보는 방향의 바로 앞 칸)
+func build_cell() -> Vector2i:
+	return world.cell_of(position) + facing
+
+
+func _has_cost(cost: Dictionary) -> bool:
+	for item: String in cost:
+		if get_item(item) < cost[item]:
+			return false
+	return true
+
+
+func _pay(cost: Dictionary) -> void:
+	for item: String in cost:
+		add_item(item, -cost[item])
+
+
+func cost_text(cost: Dictionary) -> String:
+	var parts_list: Array[String] = []
+	for item: String in cost:
+		parts_list.append("%s %d" % [ITEM_NAME[item], cost[item]])
+	return ", ".join(parts_list)
+
+
+## E키: 고른 것을 앞 칸에 지어요. 앞 칸이 바리케이드면 해체해요.
+func try_build() -> void:
+	if _busy or level != 0:
+		return
+	var cell := build_cell()
+	var t := world.tile_at(cell)
+	if t == "B":
+		world.remove_barricade(cell)
+		planks += 1
+		world.make_noise(position, NOISE_BUILD)
+		return
+	if not world.is_open(cell) and t != "f":
+		return
+	var b := BUILDABLES[build_index]
+	if not _has_cost(b["cost"]):
+		message.emit("재료가 모자라요 (%s 필요)" % cost_text(b["cost"]))
+		return
+	if b["zone"]:
+		var zone := world.zone_of(world.cell_of(position))
+		if zone < 0 or world.is_settlement(world.cell_of(position)):
+			message.emit("%s은(는) 내 안전 구역 안에서만 지을 수 있어요" % b["name"])
+			return
+	for z: Node2D in get_tree().get_nodes_in_group("zombies"):
+		if world.cell_of(z.position) == cell:
+			message.emit("좀비가 있어서 지을 수 없어요")
+			return
+	var ok := false
+	match b["id"]:
+		"barricade":
+			ok = world.place_barricade(cell)
+			if ok:
+				world.barricade_hp[cell] *= perk_f("barricade_hp", 1.0)
+		"trap": ok = world.place_trap(cell)
+		_: ok = world.place_facility(cell, b["id"])
+	if not ok:
+		message.emit("여기에는 지을 수 없어요")
+		return
+	# 가판대는 안전 구역의 경계에 놓아야 해요. 아니면 도로 치워요.
+	if b["id"] == "S" and world.shop_spot(cell).x < 0:
+		world.remove_facility(cell)
+		message.emit("가판대는 내 안전 구역의 출입구 자리에 놓아야 해요 (안쪽은 나, 바깥쪽은 손님)")
+		return
+	_pay(b["cost"])
+	if b["id"] == "trap":
+		world.traps[cell] += int(perk_f("trap_uses", 0.0))
+	world.make_noise(position, NOISE_BUILD * perk_f("build_noise", 1.0))
+	Sfx.play("hammer")
+	gain_tree_xp("engineer", 6.0)
+
+
+## X키: 바로 옆 시설을 철거해요. 판자만 절반 돌려받아요.
+func dismantle() -> void:
+	if near_kind == "" or near_kind == "T":
+		return
+	var id := near_kind
+	# 가판대를 철거하면 진열한 물건과 금고의 돈을 돌려받아요.
+	var f: Dictionary = world.facilities.get(near_cell, {})
+	if id == "S":
+		for item: String in f["stock"]:
+			add_item(item, f["stock"][item])
+		money += f["till"]
+	world.remove_facility(near_cell)
+	for b in BUILDABLES:
+		if b["id"] == id:
+			# 재활용 달인은 판자를 전부 돌려받아요.
+			var back: int = int(b["cost"].get("plank", 0))
+			planks += back if perk_f("refund", 0.0) > 0.0 else back / 2
+	world.make_noise(position, NOISE_BUILD)
+	message.emit("철거했어요")
+
+
+func open_door(cell: Vector2i) -> void:
+	if world.toggle_door(cell):
+		Sfx.play("door", position)
+		world.make_noise(position, NOISE_DOOR * perk_f("step_noise", 1.0))
+
+
+## R키: 옆의 문을 열거나 닫아요. 문이 없으면 false
+func use_door() -> bool:
+	if near_door.x < 0 or level != 0:
+		return false
+	if world.broken_doors.has(near_door):
+		message.emit("문이 부서져서 닫을 수 없어요")
+		return true
+	# 문간에 누가 서 있으면 못 닫아요.
+	if world.tile_at(near_door) == "o":
+		if world.cell_of(position) == near_door:
+			return true
+		for group in ["zombies", "residents", "customers", "raiders"]:
+			for n: Node2D in get_tree().get_nodes_in_group(group):
+				if world.cell_of(n.position) == near_door:
+					message.emit("문간에 누가 있어서 닫을 수 없어요")
+					return true
+	open_door(near_door)
+	return true
+
+
+## 주변 네 칸에서 상인이나 시설을 찾아요. 바라보는 쪽이 먼저예요.
+func _look_around() -> void:
+	near_kind = ""
+	near_trader = false
+	near_door = Vector2i(-1, -1)
+	near_furniture = Vector2i(-1, -1)
+	near_vehicle = null
+	if level != 0:
+		return
+	var reach := 80.0
+	for v: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+		# 보트는 물 위에 떠 있어서 조금 멀어도 탈 수 있어요.
+		var d := v.position.distance_to(position) - (48.0 if v.kind == "boat" else 0.0)
+		if d < reach and v.rider == null:
+			reach = d
+			near_vehicle = v
+	var cell := world.cell_of(position)
+	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		var t := world.tile_at(cell + dir)
+		if near_door.x < 0 and (t == "d" or t == "o"):
+			near_door = cell + dir
+		if near_furniture.x < 0 and t == "u":
+			near_furniture = cell + dir
+	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		var t := world.tile_at(cell + dir)
+		if t == "T" or t == "W" or t == "G" or t == "P" or t == "S" or t == "D":
+			near_kind = t
+			near_cell = cell + dir
+			near_trader = t == "T"
+			return
+
+
+## 작업대 창에서 번호를 눌렀을 때
+func craft(index: int) -> String:
+	if index < 0 or index >= RECIPES.size():
+		return ""
+	var r := RECIPES[index]
+	var cost: Dictionary = r["cost"]
+	if r["id"] == "part":
+		cost = {"scrap": int(perk_f("part_cost", 2.0))}   # 정비공은 고철 하나로 만들어요
+	if not _has_cost(cost):
+		return "재료가 모자라요 (%s 필요)" % cost_text(cost)
+	_pay(cost)
+	match r["id"]:
+		"part": parts += 1
+		"trap": traps += 1
+		_: add_item(r["id"], 1)
+	gain_tree_xp("engineer", 6.0)
+	return "%s을(를) 만들었어요" % r["name"]
+
+
+func craft_menu_text() -> String:
+	var f: Dictionary = world.facilities.get(near_cell, {})
+	var lines: Array[String] = ["작업대", ""]
+	for i in RECIPES.size():
+		var r := RECIPES[i]
+		lines.append("  %d   %s   ← %s" % [i + 1, r["name"], cost_text(r["cost"])])
+		lines.append("        %s" % r["desc"])
+	lines.append("")
+	if f.get("powered", false):
+		lines.append("전기 들어옴: 창고 고철을 부품으로 자동 가공 중 (%d%%)" % int(f.get("progress", 0.0) * 100.0))
+	else:
+		lines.append("전기 없음: 근처(6칸)에 발전기를 켜면 자동으로 가공해요")
+	lines.append("창고: 고철 %d, 부품 %d   (Q로 고철을 넣고 부품을 꺼내요)" % [stash_scrap, stash_parts])
+	lines.append("")
+	lines.append("R: 닫기")
+	return "\n".join(lines)
+
+
+## R키로 발전기를 켜고 꺼요.
+func toggle_generator() -> String:
+	var f: Dictionary = world.facilities.get(near_cell, {})
+	if f.get("type", "") != "G":
+		return ""
+	f["on"] = not f["on"]
+	f["timer"] = 0.0
+	return "발전기를 켰어요. 시끄러워서 좀비가 몰려와요" if f["on"] else "발전기를 껐어요"
+
+
+func harvest() -> String:
+	var f: Dictionary = world.facilities.get(near_cell, {})
+	if f.get("type", "") != "P":
+		return ""
+	if f["ready"] <= 0:
+		return "아직 열린 게 없어요. 아침마다 하나씩 열려요"
+	var n: int = f["ready"] + int(perk_f("garden_bonus", 0.0))
+	f["ready"] = 0
+	food += n
+	return "음식 %d개를 수확했어요" % n
+
+
+# ---------------------------------------------------------------- 파밍과 짐
+
+func carried_weight() -> float:
+	return planks * ITEM_WEIGHT["plank"] + food * ITEM_WEIGHT["food"] \
+		+ bandages * ITEM_WEIGHT["bandage"] + scrap * ITEM_WEIGHT["scrap"] \
+		+ parts * ITEM_WEIGHT["part"] + traps * ITEM_WEIGHT["trap"] + _gear_weight() \
+		+ fuel * ITEM_WEIGHT["fuel"] + _manual_count() * ITEM_WEIGHT["manual"]
+
+
+func _manual_count() -> int:
+	var n := 0
+	for id: String in manuals:
+		n += manuals[id]
+	return n
+
+
+func get_item(item: String) -> int:
+	match item:
+		"plank": return planks
+		"food": return food
+		"bandage": return bandages
+		"scrap": return scrap
+		"part": return parts
+		"trap": return traps
+	return 0
+
+
+func add_item(item: String, n: int) -> void:
+	if item.begins_with("w:"):
+		give_weapon(item.substr(2))
+		return
+	if item.begins_with("a:"):
+		give_armor(item.substr(2))
+		return
+	if item.begins_with("ammo:"):
+		ammo[item.substr(5)] = ammo.get(item.substr(5), 0) + n
+		return
+	if item.begins_with("book:"):
+		manuals[item.substr(5)] = manuals.get(item.substr(5), 0) + n
+		return
+	match item:
+		"fuel": fuel += n
+		"money": money += n
+		"plank": planks += n
+		"food": food += n
+		"bandage": bandages += n
+		"scrap": scrap += n
+		"part": parts += n
+		"trap": traps += n
+
+
+func _gear_weight() -> float:
+	var total := 0.0
+	for id: String in weapons:
+		total += Gear.WEAPONS[id]["weight"]
+	for kind: String in ammo:
+		total += ammo[kind] * Gear.AMMO_WEIGHT
+	if body_armor != "":
+		total += Gear.ARMORS[body_armor]["weight"]
+	if head_armor != "":
+		total += Gear.ARMORS[head_armor]["weight"]
+	return total
+
+
+## 0 = 빈손, 1 = 한계 무게. 1을 넘을 수도 있어요.
+func load_ratio() -> float:
+	return carried_weight() / carry_cap
+
+
+## 상자가 있는 칸에 서서 F를 누르고 있으면 뒤져요. 움직이면 취소돼요.
+func _search(delta: float) -> void:
+	var cell := world.cell_of(position)
+	var crate := world.has_loot(cell, level)
+	# 상자가 없으면 바로 옆의 가구를 뒤져요.
+	var furn: Dictionary = {}
+	if not crate and level == 0 and near_furniture.x >= 0:
+		furn = world.furniture.get(near_furniture, {})
+		if furn.is_empty() or furn["searched"]:
+			furn = {}
+	if not crate and furn.is_empty():
+		search_progress = 0.0
+		return
+	if hint == "" or hint.begins_with("R: 문"):
+		if crate:
+			hint = "F: 상자 뒤지기 (누르고 있기)"
+		else:
+			hint = "F: %s 뒤지기 (누르고 있기)" % Buildings.FURNITURE[furn["type"]]["name"]
+	if moving or not Input.is_physical_key_pressed(KEY_F):
+		search_progress = 0.0
+		return
+	search_progress += delta / (SEARCH_TIME * perk_f("search_time", 1.0))
+	if search_progress < 1.0:
+		return
+	search_progress = 0.0
+	world.make_noise(position, NOISE_SEARCH * perk_f("search_noise", 1.0))
+	gain_tree_xp("stealth", 4.0)
+	var items: Dictionary
+	if crate:
+		items = world.take_loot(cell, level)
+	else:
+		items = furn["items"]
+		furn["items"] = {}
+		furn["searched"] = true
+		world.touch(near_furniture)
+		world.changed.emit()
+	var parts: Array[String] = []
+	for name: String in items:
+		var n: int = items[name]
+		if name == "book":
+			# 책을 읽으면 아무 기술 갈래나 경험치가 올라요.
+			var trees: Array = Skills.TREES.keys()
+			var tree: String = trees[randi() % trees.size()]
+			gain_tree_xp(tree, 40.0)
+			parts.append("책 (%s 경험치)" % Skills.TREES[tree]["name"])
+			continue
+		add_item(name, n)
+		parts.append("%s %d" % [Gear.label(name), n])
+	if parts.is_empty():
+		message.emit("비어 있어요")
+	else:
+		message.emit("찾았어요: " + ", ".join(parts))
+		Sfx.play("pickup")
+
+
+func use_bandage() -> void:
+	if bandages <= 0:
+		message.emit("붕대가 없어요")
+	elif health >= max_health():
+		message.emit("체력이 가득해요")
+	else:
+		bandages -= 1
+		health = minf(max_health(), health + BANDAGE_HEAL * perk_f("bandage", 1.0))
+
+
+func eat_food() -> void:
+	if food <= 0:
+		message.emit("음식이 없어요")
+		return
+	food -= 1
+	stamina = max_stamina()
+	exhausted = false
+	food_boost = FOOD_BOOST_TIME * perk_f("food_boost", 1.0)
+
+
+## 안전 구역 안에서 무거운 고철을 창고에 넣고, 작업대가 만들어 둔 부품을 꺼내요.
+func stash() -> void:
+	if not in_safe_zone:
+		message.emit("안전 구역 안에서만 창고를 쓸 수 있어요")
+		return
+	if scrap <= 0 and stash_parts <= 0:
+		message.emit("넣을 고철도, 꺼낼 부품도 없어요")
+		return
+	var notes: Array[String] = []
+	if scrap > 0:
+		notes.append("고철 %d개를 넣었어요" % scrap)
+		stash_scrap += scrap
+		scrap = 0
+	if stash_parts > 0:
+		notes.append("부품 %d개를 꺼냈어요" % stash_parts)
+		parts += stash_parts
+		stash_parts = 0
+	message.emit(". ".join(notes))
+
+
+# ---------------------------------------------------------------- 직업
+
+## 직업 효과 하나를 읽어요. 그 직업에 없는 효과면 기본값을 돌려줘요.
+func perk(key: String, default: Variant) -> Variant:
+	return perks.get(key, default)
+
+
+## 숫자로 된 효과를 읽을 때 써요.
+func perk_f(key: String, default: float) -> float:
+	return float(perks.get(key, default))
+
+
+func max_health() -> float:
+	return MAX_HEALTH + perk_f("health_add", 0.0)
+
+
+func max_stamina() -> float:
+	return MAX_STAMINA + perk_f("stamina_add", 0.0)
+
+
+func job_name() -> String:
+	return Jobs.find(job)["name"]
+
+
+## 직업을 정해요. with_items가 true면 그 직업의 시작 물건도 받아요.
+func apply_job(id: String, with_items: bool) -> void:
+	var j := Jobs.find(id)
+	job = j["id"]
+	traits = j["traits"].duplicate()
+	perks = Traits.merge(traits, Skills.perks_of(skills))
+	carry_cap = CARRY_CAP + perk_f("carry_add", 0.0)
+	health = max_health()
+	stamina = max_stamina()
+	if not with_items:
+		return
+	for item: String in j["items"]:
+		add_item(item, j["items"][item])
+	money += int(j.get("money", 0))
+	if j.has("fr_level"):
+		fr_level = j["fr_level"]
+		skill_points += j["fr_level"]
+	# 총을 들고 시작하면 탄창을 채워 둬요.
+	for id2: String in weapons:
+		if Gear.WEAPONS[id2]["gun"]:
+			var kind: String = Gear.WEAPONS[id2]["ammo"]
+			var take: int = mini(Gear.WEAPONS[id2]["mag"], ammo.get(kind, 0))
+			mags[id2] = take
+			ammo[kind] = ammo.get(kind, 0) - take
+
+
+# ---------------------------------------------------------------- 후계자
+
+## 죽으면 다른 사람이 뒤를 이어요. 새 사람이라 몸에 지녔던 물건과 돈, 익힌 기술은 전부 사라지고,
+## 거점과 창고, 가게 금고는 그대로 남아요.
+func become(new_name: String, pos: Vector2) -> void:
+	char_name = new_name
+	if vehicle != null:
+		vehicle.rider = null
+		vehicle.speed = 0.0
+		vehicle.air = false
+	vehicle = null
+	flying = false
+	fuel = 0
+	manuals = {}
+	reading = ""
+	read_done = {}
+	for skill: String in prof:
+		prof[skill] = 0
+	position = pos
+	level = 0
+	lift = 0.0
+	pose = ""
+	_busy = false
+	dead = false
+	job = "none"
+	traits = []
+	perks = {}
+	health = MAX_HEALTH
+	stamina = MAX_STAMINA
+	exhausted = false
+	food_boost = 0.0
+	hurt_flash = 0.0
+	planks = 0
+	food = 0
+	bandages = 0
+	scrap = 0
+	parts = 0
+	traps = 0
+	money = 0
+	weapons = {}
+	equipped = "fists"
+	mags = {}
+	ammo = {}
+	armors = {}
+	body_armor = ""
+	head_armor = ""
+	reload_t = 0.0
+	carry_cap = CARRY_CAP
+	fr_level = 0
+	fr_xp = 0.0
+	skill_points = 0
+	for tree: String in tree_level:
+		tree_level[tree] = 0
+		tree_xp[tree] = 0.0
+		tree_points[tree] = 0
+	skills.clear()
+	world.set_view_level(0)
+
+
+# ---------------------------------------------------------------- 피해
+
+func hurt(amount: float) -> void:
+	if dead:
+		return
+	if vehicle != null and vehicle.stats()["cover"] and not vehicle.broken() and amount < 50.0:
+		# 차 안에 있으면 좀비는 차체를 두드려요.
+		vehicle.damage(amount * 0.6)
+		hurt_flash = 0.12
+		Sfx.play("bash", position)
+		return
+	health = maxf(0.0, health - amount * (1.0 - armor_block()) * perk_f("damage_taken", 1.0))
+	hurt_flash = 0.3
+	Sfx.play("hurt")
+	get_tree().call_group("fx_shake", "shake", 7.0)
+	get_tree().call_group("fx_view", "burst", position, lift, Color("c0392b"), 5)
+	if health <= 0.0:
+		dead = true
+		if vehicle != null:
+			vehicle.rider = null
+			vehicle.speed = 0.0
+			vehicle.air = false
+			vehicle = null
+			flying = false
+			lift = 0.0
+		died.emit()
+
+
+# ---------------------------------------------------------------- 저장
+
+## 넘거나 오르는 동작 중인지 (이때는 저장을 미뤄요)
+func is_busy() -> bool:
+	return _busy
+
+
+func to_save() -> Dictionary:
+	return {
+		"x": position.x, "y": position.y, "level": level,
+		"health": health, "stamina": stamina, "food_boost": food_boost,
+		"planks": planks, "food": food, "bandages": bandages, "scrap": scrap,
+		"stash_scrap": stash_scrap, "money": money, "carry_cap": carry_cap,
+		"parts": parts, "traps": traps, "stash_parts": stash_parts, "has_pipe": has_pipe,
+		"char_name": char_name, "job": job, "traits": traits,
+		"weapons": weapons, "equipped": equipped, "mags": mags, "ammo": ammo,
+		"armors": armors.keys(), "body_armor": body_armor, "head_armor": head_armor,
+		"fr_level": fr_level, "fr_xp": fr_xp, "skill_points": skill_points, "skills": skills.keys(),
+		"tree_level": tree_level, "tree_xp": tree_xp, "tree_points": tree_points,
+		"fuel": fuel, "manuals": manuals, "prof": prof, "reading": reading, "read_done": read_done,
+		"riding": vehicle.id if vehicle != null else "",
+	}
+
+
+func from_save(d: Dictionary) -> void:
+	position = Vector2(d["x"], d["y"])
+	level = int(d["level"])
+	lift = world.lift_of(level)
+	world.set_view_level(level)
+	health = float(d["health"])
+	stamina = float(d["stamina"])
+	food_boost = float(d["food_boost"])
+	planks = int(d["planks"])
+	food = int(d["food"])
+	bandages = int(d["bandages"])
+	scrap = int(d["scrap"])
+	stash_scrap = int(d["stash_scrap"])
+	money = int(d["money"])
+	carry_cap = float(d["carry_cap"])
+	parts = int(d.get("parts", 0))
+	fuel = int(d.get("fuel", 0))
+	manuals = {}
+	for id: String in d.get("manuals", {}):
+		manuals[id] = int(d["manuals"][id])
+	for skill: String in prof:
+		prof[skill] = int(d.get("prof", {}).get(skill, 0))
+	reading = String(d.get("reading", ""))
+	read_done = {}
+	for id: String in d.get("read_done", {}):
+		read_done[id] = float(d["read_done"][id])
+	traps = int(d.get("traps", 0))
+	stash_parts = int(d.get("stash_parts", 0))
+	if d.has("weapons"):
+		weapons = {}
+		for id: String in d["weapons"]:
+			weapons[id] = int(d["weapons"][id])
+		equipped = String(d.get("equipped", "fists"))
+		mags = {}
+		for id: String in d.get("mags", {}):
+			mags[id] = int(d["mags"][id])
+		ammo = {}
+		for kind: String in d.get("ammo", {}):
+			ammo[kind] = int(d["ammo"][kind])
+		armors = {}
+		for id: String in d.get("armors", []):
+			armors[id] = true
+		body_armor = String(d.get("body_armor", ""))
+		head_armor = String(d.get("head_armor", ""))
+	elif bool(d.get("has_pipe", false)):
+		has_pipe = true   # 예전 저장
+	char_name = String(d.get("char_name", char_name))
+	job = String(d.get("job", "none"))
+	traits = d.get("traits", Jobs.find(job)["traits"]).duplicate()
+	fr_level = int(d.get("fr_level", 0))
+	fr_xp = float(d.get("fr_xp", 0.0))
+	skill_points = int(d.get("skill_points", 0))
+	skills.clear()
+	for id: String in d.get("skills", []):
+		skills[id] = true
+	for tree: String in tree_level:
+		tree_level[tree] = int(d.get("tree_level", {}).get(tree, 0))
+		tree_xp[tree] = float(d.get("tree_xp", {}).get(tree, 0.0))
+		tree_points[tree] = int(d.get("tree_points", {}).get(tree, 0))
+	perks = Traits.merge(traits, Skills.perks_of(skills))

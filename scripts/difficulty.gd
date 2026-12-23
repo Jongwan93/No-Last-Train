@@ -1,0 +1,70 @@
+class_name Difficulty
+extends RefCounted
+## 난이도 설정. 게임 안에서 F2로 열어 숫자를 바꿔요.
+## 저장 파일과 따로 user://settings.json에 적혀서, 새 게임을 시작해도 유지돼요.
+
+const PATH := "user://settings.json"
+
+static var zombie_count := 70     # 좀비 밀도. 도시 구역(64칸) 하나에 이 수의 5분의 1쯤이 있어요 (도심은 더 많고 야외는 거의 없어요)
+static var runner_pct := 40       # 보통 좀비 중 뛰는 놈의 비율(%). 나머지는 걷는 것보다 느리게 어슬렁거려요
+static var special_pct := 15      # 특수 좀비(기는 놈, 덩치)의 비율(%)
+static var raid_pct := 100        # 밤 습격 규모(%). 100이 기본
+
+
+static func load_settings() -> void:
+	var f := FileAccess.open(PATH, FileAccess.READ)
+	if f == null:
+		return
+	var d: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	zombie_count = clampi(int(d.get("zombie_count", zombie_count)), 10, 300)
+	runner_pct = clampi(int(d.get("runner_pct", runner_pct)), 0, 100)
+	special_pct = clampi(int(d.get("special_pct", special_pct)), 0, 60)
+	raid_pct = clampi(int(d.get("raid_pct", raid_pct)), 0, 400)
+
+
+static func save_settings() -> void:
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify({
+		"zombie_count": zombie_count, "runner_pct": runner_pct,
+		"special_pct": special_pct, "raid_pct": raid_pct,
+	}))
+	f.close()
+
+
+## 난이도 창에서 번호를 눌렀을 때. 홀수 번호는 줄이고 짝수 번호는 늘려요.
+static func handle_key(n: int) -> bool:
+	match n:
+		1: zombie_count = maxi(10, zombie_count - 10)
+		2: zombie_count = mini(300, zombie_count + 10)
+		3: runner_pct = maxi(0, runner_pct - 10)
+		4: runner_pct = mini(100, runner_pct + 10)
+		5: special_pct = maxi(0, special_pct - 5)
+		6: special_pct = mini(60, special_pct + 5)
+		7: raid_pct = maxi(0, raid_pct - 25)
+		8: raid_pct = mini(400, raid_pct + 25)
+		_: return false
+	save_settings()
+	return true
+
+
+static func menu_text() -> String:
+	return "\n".join([
+		"난이도      (바꾸면 바로 적용되고 저장돼요)", "",
+		"  1 ◀  좀비 수  %d마리  ▶ 2" % zombie_count,
+		"        좀비 밀도 (10 ~ 300). 도시 구역 하나에 이 수의 5분의 1쯤.",
+		"        도심은 더 많고, 숲과 들에는 거의 없어요", "",
+		"  3 ◀  뛰는 좀비  %d%%  ▶ 4" % runner_pct,
+		"        보통 좀비 중 달려오는 놈의 비율.",
+		"        나머지는 내가 걷는 것보다 느려요", "",
+		"  5 ◀  특수 좀비  %d%%  ▶ 6" % special_pct,
+		"        기는 놈과 덩치. 시작 지점에서 멀수록 많고,",
+		"        밤 습격에는 이 비율의 세 배가 섞여요", "",
+		"  7 ◀  밤 습격 규모  %d%%  ▶ 8" % raid_pct,
+		"        0%로 두면 밤에 습격이 없어요", "",
+		"F2: 닫기",
+	])

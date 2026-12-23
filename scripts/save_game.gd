@@ -1,0 +1,90 @@
+class_name SaveGame
+extends RefCounted
+## 저장과 불러오기. 게임 전체 상태를 파일 하나(JSON)에 적어요.
+## 파일 위치는 Godot의 사용자 폴더예요. 윈도우에서는
+## %APPDATA%\Godot\app_userdata\mygame\save.json 이에요.
+## 지도는 너무 커서, 뭔가 바뀐 구역만 구역마다 따로 world 폴더에 적어요 (world.gd의 flush).
+## 각 부분(플레이어, 지도, 시간, 상인)이 자기 상태를 to_save()로 내놓고 from_save()로 되살려요.
+
+const PATH := "user://save.json"
+const VERSION := 5
+
+
+static func exists() -> bool:
+	return FileAccess.file_exists(PATH)
+
+
+static func delete() -> void:
+	if exists():
+		DirAccess.remove_absolute(PATH)
+	WorldMap.wipe_files()
+
+
+static func write(main: Node) -> bool:
+	var spots: Array = []
+	for z: Zombie in main.zombies.get_children():
+		spots.append([z.position.x, z.position.y, z.kind, z.runs])
+	var data := {
+		"version": VERSION,
+		"player": main.player.to_save(),
+		"world": main.world.to_save(),
+		"cycle": main.cycle.to_save(),
+		"traders": _traders_to_save(main),
+		"shop": main.shop.to_save(),
+		"zombies": spots,
+		"vehicles": main.vehicles_to_save(),
+		"zactive": main._zactive.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
+		"zpop": main._zpop.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y, main._zpop[k][0], main._zpop[k][1]]),
+	}
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(data))
+	f.close()
+	return true
+
+
+static func _traders_to_save(main: Node) -> Dictionary:
+	var out := {}
+	for cell: Vector2i in main.traders:
+		out["%d,%d" % [cell.x, cell.y]] = main.traders[cell].to_save()
+	return out
+
+
+static func read(main: Node) -> bool:
+	var f := FileAccess.open(PATH, FileAccess.READ)
+	if f == null:
+		return false
+	var data: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	# 파일이 깨졌거나 예전 형식이면 무시하고 새 게임으로 시작해요.
+	if typeof(data) != TYPE_DICTIONARY or int(data.get("version", 0)) != VERSION:
+		return false
+	main.vehicles_from_save(data.get("vehicles", {}))
+	main.world.from_save(data["world"])
+	main.player.from_save(data["player"])
+	main.world.focus(main.player.position)   # 플레이어 주변의 지도를 올려요
+	main.mount_saved(String(data["player"].get("riding", "")))
+	main.cycle.from_save(data["cycle"])
+	# 지도가 바뀌었으니 상인들을 새 지도에 맞게 다시 세운 뒤 상태를 되살려요.
+	main.setup_traders()
+	var saved: Dictionary = data.get("traders", {})
+	for cell: Vector2i in main.traders:
+		var key := "%d,%d" % [cell.x, cell.y]
+		if saved.has(key):
+			main.traders[cell].from_save(saved[key])
+	main._zactive.clear()
+	for k: Array in data.get("zactive", []):
+		main._zactive[Vector2i(int(k[0]), int(k[1]))] = true
+	main._zpop.clear()
+	for k: Array in data.get("zpop", []):
+		main._zpop[Vector2i(int(k[0]), int(k[1]))] = [int(k[2]), int(k[3])]
+	main.shop.from_save(data.get("shop", {}))
+	for z: Node in main.zombies.get_children():
+		main.zombies.remove_child(z)
+		z.queue_free()
+	for spot: Array in data["zombies"]:
+		var z: Zombie = main.make_zombie_at(Vector2(spot[0], spot[1]), String(spot[2]) if spot.size() > 2 else "walker")
+		if spot.size() > 3:
+			z.runs = bool(spot[3])
+	return true

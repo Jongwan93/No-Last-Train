@@ -1,0 +1,1193 @@
+class_name WorldMap
+extends Node2D
+## 도시 지도. 타일 한 칸의 종류를 글자로 적어요.
+##   .  거리 (지상에서 걸을 수 있음)
+##   #  낮은 건물 (지상에서는 벽, 올라가면 지붕 길)
+##   H  높은 건물 (아직 못 올라감. 나중에 "배관 타기" 기술로 열림)
+##   F  울타리 (지상에서는 막힘, 넘을 수 있음)
+##   w  건물 벽,  f  건물 안 바닥,  d  닫힌 문,  o  열린 문,  u  가구 (건물 안은 buildings.gd가 만들어요)
+##   T  상인의 가판대 (생존자 거점. 울타리로 완전히 둘러싸여 있어서 넘어서 들어가요)
+##   W  작업대,  G  발전기,  P  텃밭 (플레이어가 자기 안전 구역 안에 짓는 시설)
+##   D  침상 (주민 한 명이 살 수 있어요)
+##   S  가판대 (내 가게. 안전 구역의 경계에 놓아서 안쪽은 내가, 바깥쪽은 손님이 써요)
+##   B  바리케이드 (플레이어가 설치. 울타리처럼 막고 넘을 수 있지만 좀비가 부술 수 있음)
+##   ,  풀밭,  :  모래,  ~  물,  t  나무,  R  바위
+## 지도는 좀보이드만큼 넓어요 (20480 × 16384칸). 한꺼번에 다 만들 수 없으니까,
+## 플레이어 주변의 "구역"(64칸짜리, sector.gd)만 만들어 두고 멀어지면 치워요.
+## 큰 그림(강, 바다, 도시, 도로)은 region.gd가 씨앗 숫자 하나로 정해요.
+## 아래 LAYOUT은 자동 시험에서만 쓰는 작은 손그림 지도예요.
+
+## 어딘가에서 소리가 났을 때 알려요. 좀비가 듣고, 화면에 파문이 그려져요.
+signal noise(pos: Vector2, radius: float)
+## 막힌 공간이 새로 생겨 안전 구역이 됐을 때
+signal zone_formed
+## 좀비가 바리케이드를 부쉈을 때
+signal barricade_broken(cell: Vector2i)
+## 덩치 좀비가 울타리를 부쉈을 때
+signal fence_broken(cell: Vector2i)
+## 좀비가 문을 부쉈을 때
+signal door_broken(cell: Vector2i)
+## 주민이 들어오거나 나갔을 때
+signal residents_changed
+
+const TILE := 48          # 게임 규칙에서 쓰는 한 칸 크기 (화면 크기와는 별개)
+
+# 화면에 그릴 때의 아이소메트릭(좀보이드식) 크기
+const ISO_W := 64.0       # 한 칸 마름모의 가로
+const ISO_H := 32.0       # 한 칸 마름모의 세로
+const LOW_H := 72.0       # 낮은 건물 높이
+const HIGH_H := 150.0     # 높은 건물 높이
+
+const BARRICADE_HP := 100.0
+const DOOR_HP := 60.0          # 문 내구도 (좀비가 두드려 부숴요)
+const GROUND := ".,:fo"         # 지상에서 걸을 수 있는 칸: 포장길, 풀밭, 모래, 건물 안 바닥, 열린 문
+const OPEN := ".,:"             # 그중 지붕 없는 맨땅 (짓거나 나타날 수 있는 곳)
+const FENCE_HP := 120.0        # 울타리 내구도 (덩치 좀비만 부술 수 있어요)
+const TRAP_USES := 3
+const NAMES: Array[String] = ["민준", "서연", "도윤", "하은", "지호", "수아", "태양", "유나", "건우", "지안", "현우", "소희", "준서", "나래", "성민", "보라"]
+const TRAP_DAMAGE := 60.0
+const ZONE_MAX_CELLS := 120   # 이보다 넓으면 안전 구역으로 안 쳐요
+const MAP_SIZE := 96          # (자동 시험용 지도에서만) 시작 지점에서 먼 정도를 재는 기준
+const RESUPPLY_CHANCE := 0.12     # 아침마다 멀리 있는 빈 상자가 다시 채워질 확률
+const RESUPPLY_MIN_DIST := 800.0  # 플레이어에게서 이만큼 떨어진 상자만 채워져요
+const DIRS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+const KEEP := 3               # 플레이어 구역에서 이만큼(구역 수)보다 멀어진 구역은 치워요
+
+const LAYOUT: Array[String] = [
+	"........................................",
+	"..####.###...###.....HHHH....####..###..",
+	"..####.###...###.....HHHH....####..###..",
+	"..####.......###.....HHHH....####.......",
+	"........................................",
+	"..###...FFFFF....###.........####..###..",
+	"..###...F...F....###..###..........###..",
+	"..###...F...F.........###...FFFFF..###..",
+	"........FF.FF....###..###...F...F.......",
+	"..#####..........###........F...F..HHH..",
+	"..#####..###..........##....FF.FF..HHH..",
+	"..#####..###...####...##...........HHH..",
+	"...............####..........####.......",
+	"..FFFFFF.......####...###....####..###..",
+	"..FT...F..............###....####..###..",
+	"..F....F...###..##....###...............",
+	"..FFFFFF...###..##.........###....####..",
+	"...........###.............###....####..",
+	"........................................",
+]
+
+var test_map := false         # true면 자동 시험용 손그림 지도를 써요
+var start_cell := Vector2i.ZERO   # 플레이어가 시작하는 칸
+var zombie_target := 12       # (자동 시험용 지도에서만) 평소 좀비 수
+## 지도가 바뀌었을 때 (바리케이드 설치/해체, 불러오기). 미니맵이 다시 그려져요.
+signal changed
+## 구역 하나가 새로 만들어져 지도에 올라왔을 때 / 멀어져서 치워지기 직전에
+signal sector_loaded(key: Vector2i)
+signal sector_unloaded(key: Vector2i)
+
+var seed := 0                 # 지도 씨앗. 같은 숫자면 같은 지도가 나와요 (0이면 새로 뽑아요)
+var plan: Region              # 지도 전체의 큰 그림 (자동 시험용 지도에서는 없어요)
+var width := 0
+var height := 0
+var darkness := 0.0           # 0 = 낮, 1 = 밤 (day_cycle.gd가 갱신해요)
+var season := 0               # 0 봄, 1 여름, 2 가을, 3 겨울 (day_cycle.gd가 갱신해요)
+
+# 계절별 효과 (봄, 여름, 가을, 겨울 순서)
+const SEASON_ZOMBIE_SPEED: Array[float] = [1.0, 1.12, 1.0, 0.88]
+const SEASON_GARDEN: Array[int] = [1, 2, 1, 0]
+const SEASON_REGEN: Array[float] = [1.0, 1.0, 1.0, 0.7]
+const SEASON_RESUPPLY: Array[float] = [1.0, 1.0, 2.0, 1.0]
+var view_level := 0  # 0 = 지상을 보는 중, 1 = 지붕을 보는 중
+
+# 아래 표들에는 지금 올라와 있는 구역의 것만 들어 있어요.
+var barricade_hp := {}        # 칸 → 남은 내구도
+var fence_hp := {}            # 맞은 적 있는 울타리 칸 → 남은 내구도
+## 뒤질 수 있는 상자. 열쇠는 Vector3i(x, y, 층), 값은 {"items": {이름: 개수}, "searched": bool}
+var loot := {}
+## 거점 시설. 칸 → {"type": "W"/"G"/"P", ...시설별 상태}
+var facilities := {}
+## 건물들. 건물 번호 → {"x", "y", "w", "h", "type", "roof"}
+var buildings := {}
+## 가구. 칸 → {"type", "rot", "items", "searched"}
+var furniture := {}
+var door_hp := {}             # 맞은 적 있는 문 칸 → 남은 내구도
+var broken_doors := {}        # 부서져서 못 닫는 문 칸
+## 바닥에 깔린 덫. 칸 → 남은 사용 횟수
+var traps := {}
+## 지금까지 본 상인의 칸들 (구역이 치워져도 남아요)
+var trader_cells := {}
+var player_zone := -1         # 플레이어가 지금 들어가 있는 안전 구역 번호
+
+var _sectors := {}            # 구역 좌표 → Sector (지금 올라와 있는 구역)
+var _snaps := {}              # 구역 좌표 → 기억해 둔 내용 (바뀐 채로 치워졌고 아직 파일에 안 적은 구역)
+var _on_disk := {}            # 파일로 저장돼 있는 구역들 (user://world/x_y.json)
+var _beds_far := {}           # 치워진 구역 → 거기 있는, 주민이 사는 침상 칸들
+const SAVE_DIR := "user://world"
+var _jobs := {}               # 구역 좌표 → 다른 스레드에서 만드는 중인 작업
+var _queue: Array[Vector2i] = []   # 기억해 둔 내용으로 되살릴 구역들 (한 프레임에 하나씩)
+var _want: Array[Vector2i] = []    # 다른 스레드에서 미리 만들 구역들 (차례를 기다리는 중)
+var _center := Vector2i(-9999, -9999)
+var _last_key := Vector2i(-9999, -9999)
+var _last: Sector = null
+var _next_bid := 0
+var _under := {}              # 바리케이드나 시설을 놓은 칸의 원래 바닥 글자
+var _zone_of := {}            # 칸 → 안전 구역 번호
+var _zones := {}              # 안전 구역 번호 → {"cells", "walls", "trader", "mine"}
+var _next_zone := 0
+var _settlements := {}        # 상인이 있는 안전 구역 번호들
+var _claimed := {}            # 내 바리케이드나 시설이 있는 안전 구역 번호들
+
+
+class GenBox:
+	var result: Sector
+
+
+func _ready() -> void:
+	if test_map:
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		var s := Sector.from_layout(LAYOUT, rng)
+		width = s.w
+		height = s.h
+		_install(s)
+	else:
+		new_world(seed if seed != 0 else (randi() % 2000000000) + 1)
+
+
+## 씨앗으로 새 지도를 시작해요. 시작 구역부터 만들어서 시작 칸을 알아내요.
+func new_world(p_seed: int) -> void:
+	_reset()
+	seed = p_seed
+	plan = Region.new(seed)
+	width = Region.TW
+	height = Region.TH
+	var s := _ensure(plan.start_key)
+	start_cell = s.start_cell if s.start_cell.x >= 0 else plan.start_cell
+	plan.start_cell = start_cell
+	focus(center_of(start_cell))
+
+
+func _reset() -> void:
+	_wait_jobs()
+	for d: Dictionary in [barricade_hp, fence_hp, loot, facilities, buildings, furniture, door_hp, broken_doors, traps,
+			trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed]:
+		d.clear()
+	_queue.clear()
+	_want.clear()
+	_center = Vector2i(-9999, -9999)
+	_last_key = Vector2i(-9999, -9999)
+	_last = null
+
+
+func _exit_tree() -> void:
+	_wait_jobs()
+
+
+func _wait_jobs() -> void:
+	for key: Vector2i in _jobs:
+		WorkerThreadPool.wait_for_task_completion(_jobs[key]["id"])
+	_jobs.clear()
+
+
+# ---------------------------------------------------------------- 구역 올리고 치우기
+
+func sector_key(cell: Vector2i) -> Vector2i:
+	return Vector2i(cell.x >> 6, cell.y >> 6)
+
+
+## 이 구역에 처음부터 서 있던 탈것들
+func sector_vehicles(key: Vector2i) -> Array:
+	return _sectors[key].vehicles if _sectors.has(key) else []
+
+
+func is_loaded(key: Vector2i) -> bool:
+	return _sectors.has(key)
+
+
+func loaded_keys() -> Array:
+	return _sectors.keys()
+
+
+## 플레이어가 있는 곳을 알려 주면, 그 주변 구역을 준비하고 먼 구역을 치워요. 매 프레임 불러도 돼요.
+## 바로 옆 구역(3×3)은 그 자리에서 만들고, 한 겹 더 바깥은 다른 스레드에서 미리 만들어 둬요.
+func focus(pos: Vector2) -> void:
+	if plan == null:
+		return
+	var k := sector_key(cell_of(pos))
+	if k == _center:
+		return
+	_center = k
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			_ensure(k + Vector2i(dx, dy))
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			_request(k + Vector2i(dx, dy))
+	for key: Vector2i in _sectors.keys():
+		if maxi(absi(key.x - k.x), absi(key.y - k.y)) > KEEP:
+			_evict(key)
+
+
+func _process(_delta: float) -> void:
+	# 미리 만들어 둔 구역은 한 프레임에 하나씩만 올려서 화면이 끊기지 않게 해요.
+	if not _queue.is_empty():
+		var key: Vector2i = _queue.pop_front()
+		if not _sectors.has(key) and _near(key):
+			_install(_restore(key))
+		return
+	for key: Vector2i in _jobs:
+		var job: Dictionary = _jobs[key]
+		if WorkerThreadPool.is_task_completed(job["id"]):
+			WorkerThreadPool.wait_for_task_completion(job["id"])
+			_jobs.erase(key)
+			if not _sectors.has(key) and _near(key):
+				_install(job["box"].result)
+			return
+	# 미리 만들 구역은 한 번에 하나씩만 만들어요 (여러 개를 한꺼번에 돌리면 게임이 버벅여요).
+	while _jobs.is_empty() and not _want.is_empty():
+		var key: Vector2i = _want.pop_front()
+		if _sectors.has(key) or not _near(key):
+			continue
+		var box := GenBox.new()
+		var p := plan
+		var id := WorkerThreadPool.add_task(func() -> void: box.result = Sector.generate(p, key))
+		_jobs[key] = {"id": id, "box": box}
+
+
+func _near(key: Vector2i) -> bool:
+	return maxi(absi(key.x - _center.x), absi(key.y - _center.y)) <= KEEP
+
+
+## 이 구역이 지금 꼭 필요해요: 없으면 그 자리에서 만들어 올려요.
+func _ensure(key: Vector2i) -> Sector:
+	if not plan.has(key):
+		return null
+	if _sectors.has(key):
+		return _sectors[key]
+	var s: Sector
+	if _jobs.has(key):
+		WorkerThreadPool.wait_for_task_completion(_jobs[key]["id"])
+		s = _jobs[key]["box"].result
+		_jobs.erase(key)
+	elif _has_snap(key):
+		s = _restore(key)
+	else:
+		s = Sector.generate(plan, key)
+	_install(s)
+	return s
+
+
+## 이 구역이 곧 필요할 거예요: 다른 스레드에서 만들기 시작해요.
+func _request(key: Vector2i) -> void:
+	if not plan.has(key) or _sectors.has(key) or _jobs.has(key):
+		return
+	if _has_snap(key):
+		if not _queue.has(key):
+			_queue.append(key)
+		return
+	if not _want.has(key):
+		_want.append(key)
+
+
+func _has_snap(key: Vector2i) -> bool:
+	return _snaps.has(key) or _on_disk.has(key)
+
+
+func _snap_path(key: Vector2i) -> String:
+	return "%s/%d_%d.json" % [SAVE_DIR, key.x, key.y]
+
+
+## 기억해 둔 구역을 되살려요: 메모리에 있으면 그것, 아니면 파일에서. 파일이 없거나 깨졌으면 새로 만들어요.
+func _restore(key: Vector2i) -> Sector:
+	if _snaps.has(key):
+		return Sector.from_snapshot(key, _snaps[key])
+	var f := FileAccess.open(_snap_path(key), FileAccess.READ)
+	if f != null:
+		var d: Variant = JSON.parse_string(f.get_as_text())
+		f.close()
+		if typeof(d) == TYPE_DICTIONARY and d.has("rows"):
+			return Sector.from_snapshot(key, d)
+	_on_disk.erase(key)
+	return Sector.generate(plan, key)
+
+
+## 바뀐 구역만 파일로 적어요. 저장할 때마다 부르는데, 지난번 저장 뒤로 바뀐 것만 쓰니까 금방 끝나요.
+func flush() -> int:
+	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+	var count := 0
+	for key: Vector2i in _sectors:
+		var s: Sector = _sectors[key]
+		if s.dirty and (s.stale or not _on_disk.has(key)):
+			_write_snap(key, _snapshot(s))
+			s.stale = false
+			count += 1
+	for key: Vector2i in _snaps:
+		_write_snap(key, _snaps[key])
+		count += 1
+	_snaps.clear()
+	return count
+
+
+func _write_snap(key: Vector2i, snap: Dictionary) -> void:
+	var f := FileAccess.open(_snap_path(key), FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(snap))
+		f.close()
+		_on_disk[key] = true
+
+
+## 저장해 둔 구역 파일을 전부 지워요 (새 게임을 시작할 때).
+static func wipe_files() -> void:
+	var dir := DirAccess.open(SAVE_DIR)
+	if dir == null:
+		return
+	for name in dir.get_files():
+		dir.remove(name)
+
+
+func _install(s: Sector) -> void:
+	_sectors[s.key] = s
+	_beds_far.erase(s.key)
+	_last_key = Vector2i(-9999, -9999)
+	s.bid_base = _next_bid
+	_next_bid += s.buildings.size()
+	for i in s.buildings.size():
+		buildings[s.bid_base + i] = s.buildings[i]
+	furniture.merge(s.furniture, true)
+	loot.merge(s.loot, true)
+	for c in s.traders:
+		trader_cells[c] = true
+	var beds := false
+	if not s.extra.is_empty():
+		facilities.merge(s.extra["facilities"], true)
+		traps.merge(s.extra["traps"], true)
+		barricade_hp.merge(s.extra["bhp"], true)
+		_under.merge(s.extra["under"], true)
+		broken_doors.merge(s.extra["broken"], true)
+		for f: Dictionary in s.extra["facilities"].values():
+			if f["type"] == "D":
+				beds = true
+		s.extra = {}
+	if s.built:
+		_zone_pass(s)   # 건물도 울타리도 없는 들판에는 안전 구역이 있을 수 없어요
+		_refresh_claims()
+	sector_loaded.emit(s.key)
+	if beds:
+		residents_changed.emit()
+
+
+func _evict(key: Vector2i) -> void:
+	sector_unloaded.emit(key)
+	var s: Sector = _sectors[key]
+	if s.dirty:
+		# 파일에 적어 둔 것과 달라졌을 때만 기억해 둬요. 같으면 나중에 파일에서 다시 읽으면 돼요.
+		if s.stale or not _on_disk.has(key):
+			_snaps[key] = _snapshot(s)
+		var far_beds: Array = []
+		for c: Vector2i in facilities:
+			if s.has(c) and facilities[c]["type"] == "D" and facilities[c]["resident"] != "":
+				far_beds.append(c)
+		if far_beds.is_empty():
+			_beds_far.erase(key)
+		else:
+			_beds_far[key] = far_beds
+	for c: Vector2i in s.furniture:
+		furniture.erase(c)
+	for k: Vector3i in s.loot:
+		loot.erase(k)
+	for i in s.buildings.size():
+		buildings.erase(s.bid_base + i)
+	var beds := false
+	for d: Dictionary in [facilities, traps, barricade_hp, fence_hp, door_hp, broken_doors, _under]:
+		for c: Vector2i in d.keys():
+			if s.has(c):
+				if is_same(d, facilities) and d[c]["type"] == "D":
+					beds = true
+				d.erase(c)
+	for id: int in _zones.keys():
+		if s.has(_zones[id]["cells"][0]):
+			_drop_zone(id)
+	_sectors.erase(key)
+	_last_key = Vector2i(-9999, -9999)
+	if beds:
+		residents_changed.emit()
+
+
+func _sector_at(cell: Vector2i) -> Sector:
+	var k := Vector2i(cell.x >> 6, cell.y >> 6)
+	if k != _last_key:
+		_last_key = k
+		_last = _sectors.get(k)
+	return _last
+
+
+## 이 칸이 있는 구역이 바뀌었다고 표시해요. 표시된 구역은 치워질 때 통째로 기억해요.
+func touch(cell: Vector2i) -> void:
+	var s := _sector_at(cell)
+	if s != null:
+		s.dirty = true
+		s.stale = true
+
+
+## 시작 지점에서 얼마나 멀고 위험한지. 0 = 시작 마을, 1 = 아주 먼 곳이나 큰 도시의 도심.
+## 높을수록 높은 건물과 좀비가 많고 보급품이 좋아요.
+func tier_of(cell: Vector2i) -> float:
+	if plan == null:
+		return clampf(Vector2(cell - start_cell).length() / (MAP_SIZE * 0.5), 0.0, 1.0)
+	return plan.tier_at(cell)
+
+
+## 지금 있는 곳의 이름 ("애쉬포드 · 주택가", "야외")
+func place_name(pos: Vector2) -> String:
+	if plan == null:
+		return ""
+	return plan.place_name(sector_key(cell_of(pos)))
+
+
+func tile_at(cell: Vector2i) -> String:
+	# 지도 밖은 넘을 수 없는 높은 벽으로 취급해요. 아직 안 만들어진 구역은 빈칸(" ")이에요.
+	if cell.x < 0 or cell.y < 0 or cell.x >= width or cell.y >= height:
+		return "H"
+	var s := _sector_at(cell)
+	if s == null:
+		return " "
+	return s.tiles[(cell.y & 63) * 64 + (cell.x & 63)]
+
+
+func set_tile(cell: Vector2i, t: String) -> void:
+	var s := _sector_at(cell)
+	if s != null:
+		s.tiles[(cell.y & 63) * 64 + (cell.x & 63)] = t
+		s.dirty = true
+		s.stale = true
+
+
+func cell_of(pos: Vector2) -> Vector2i:
+	return Vector2i(floori(pos.x / TILE), floori(pos.y / TILE))
+
+
+func center_of(cell: Vector2i) -> Vector2:
+	return (Vector2(cell) + Vector2(0.5, 0.5)) * TILE
+
+
+func is_sidewalk(x: int, y: int) -> bool:
+	var s := _sector_at(Vector2i(x, y))
+	return s != null and s.paving[(y & 63) * 64 + (x & 63)] == 1
+
+
+# ---------------------------------------------------------------- 층과 건물
+
+func inside(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.y >= 0 and cell.x < width and cell.y < height
+
+
+func _inside(cell: Vector2i) -> bool:
+	return inside(cell)
+
+
+## 지붕 없는 맨땅(포장길, 풀밭, 모래)인지
+func is_open(cell: Vector2i) -> bool:
+	return OPEN.contains(tile_at(cell)) and inside(cell)
+
+
+## 이 칸 위의 지붕 높이. 0 = 지붕 없음(바깥), 1 = 낮은 건물, 2 = 높은 건물
+func roof_of(cell: Vector2i) -> int:
+	if not inside(cell):
+		return 2   # 지도 밖은 넘을 수 없는 높은 벽
+	var s := _sector_at(cell)
+	if s == null:
+		return 0
+	return s.roof[(cell.y & 63) * 64 + (cell.x & 63)]
+
+
+## 이 칸이 속한 건물 번호. 건물이 아니면 -1
+func building_at(cell: Vector2i) -> int:
+	if not inside(cell):
+		return -1
+	var s := _sector_at(cell)
+	if s == null:
+		return -1
+	var b := s.bid[(cell.y & 63) * 64 + (cell.x & 63)]
+	return s.bid_base + b - 1 if b > 0 else -1
+
+
+## 건물 안(지붕 아래의 바닥이나 문)인지
+func is_indoor(cell: Vector2i) -> bool:
+	return roof_of(cell) > 0 and "fodu".contains(tile_at(cell)) and inside(cell)
+
+
+## 같은 덩어리로 그릴 칸끼리 같은 값이 나와요 (그리기용). 0 = 건물 아님
+func block_key(cell: Vector2i) -> int:
+	if not inside(cell):
+		return 0
+	var s := _sector_at(cell)
+	if s == null:
+		return 0
+	var i := (cell.y & 63) * 64 + (cell.x & 63)
+	if s.roof[i] == 0:
+		return 0
+	var b := s.bid[i]
+	return (s.bid_base + b if b > 0 else 0) * 4 + s.roof[i]
+
+
+## 밖이나 위에서 봤을 때 이 칸에 서면 몇 층인지.
+## 지붕이 있으면 그 지붕 높이(1, 2), 없으면 걸을 수 있는 땅은 0, 못 서는 곳은 -1
+func surface_of(cell: Vector2i) -> int:
+	var roof := roof_of(cell)
+	if roof > 0:
+		return roof
+	return 0 if GROUND.contains(tile_at(cell)) else -1
+
+
+## 층 번호 → 화면에서의 높이 (낮은 건물 높이를 1로 쳤을 때)
+func lift_of(level: int) -> float:
+	if level == 2:
+		return HIGH_H / LOW_H
+	return float(level)
+
+
+## 그 층에서 이 칸을 걸을 수 있는지. 0층은 맨땅과 건물 안 바닥, 1·2층은 그 높이의 지붕
+func walkable(cell: Vector2i, level: int) -> bool:
+	if level == 0:
+		return GROUND.contains(tile_at(cell)) and inside(cell)
+	return inside(cell) and roof_of(cell) == level
+
+
+func can_stand(pos: Vector2, radius: float, level: int) -> bool:
+	# 원의 네 귀퉁이가 전부 걸을 수 있는 칸 위에 있어야 해요.
+	for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		if not walkable(cell_of(pos + off * radius), level):
+			return false
+	return true
+
+
+func set_view_level(level: int) -> void:
+	view_level = level
+
+
+## 칸 단위 좌표를 화면 좌표로 바꿔요.
+func iso_t(tx: float, ty: float) -> Vector2:
+	return Vector2((tx - ty) * ISO_W * 0.5, (tx + ty) * ISO_H * 0.5)
+
+
+## 화면 좌표를 게임 좌표(픽셀)로 되돌려요. 마우스가 가리키는 바닥 위치를 알아낼 때 써요.
+func from_iso(screen: Vector2) -> Vector2:
+	var a := screen.x / (ISO_W * 0.5)
+	var b := screen.y / (ISO_H * 0.5)
+	return Vector2((a + b) * 0.5, (b - a) * 0.5) * TILE
+
+
+## 게임 좌표(픽셀)를 화면 좌표로 바꿔요.
+func iso(pos: Vector2) -> Vector2:
+	return iso_t(pos.x / TILE, pos.y / TILE)
+
+
+## 사람(약탈자)이 지나갈 수 있는 칸인지. 거리는 물론이고 울타리, 바리케이드, 가판대도 넘어서 지나가요.
+func passable_over(cell: Vector2i) -> bool:
+	return ".,:FBSfod".contains(tile_at(cell)) and inside(cell)
+
+
+func can_pass_over(pos: Vector2, radius: float) -> bool:
+	for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		if not passable_over(cell_of(pos + off * radius)):
+			return false
+	return true
+
+
+## next_step과 같지만 울타리를 넘어갈 수 있는 사람용이에요.
+func next_step_over(from_pos: Vector2, target_pos: Vector2) -> Vector2:
+	var start := cell_of(from_pos)
+	var goal := cell_of(target_pos)
+	if not passable_over(start) or start == goal:
+		return target_pos
+	var came := {start: start}
+	var queue: Array[Vector2i] = [start]
+	var best := start
+	var best_d := Vector2(start - goal).length_squared()
+	var head := 0
+	while head < queue.size() and head < 2500:
+		var c := queue[head]
+		head += 1
+		if c == goal:
+			best = c
+			break
+		var d := Vector2(c - goal).length_squared()
+		if d < best_d:
+			best_d = d
+			best = c
+		for dir in DIRS:
+			var nb := c + dir
+			if not came.has(nb) and passable_over(nb):
+				came[nb] = c
+				queue.append(nb)
+	if best == start:
+		return center_of(start)
+	var step := best
+	while came[step] != start:
+		step = came[step]
+	if step == goal:
+		return target_pos
+	return center_of(step)
+
+
+func make_noise(pos: Vector2, radius: float) -> void:
+	noise.emit(pos, radius)
+
+
+## 두 지점 사이에 건물이 시야를 가리는지 확인해요. 울타리는 시야를 안 가려요.
+func sight_clear(a: Vector2, b: Vector2) -> bool:
+	var steps := maxi(1, ceili(a.distance_to(b) / 12.0))
+	for i in range(1, steps):
+		var t := tile_at(cell_of(a.lerp(b, float(i) / steps)))
+		if "#Hwd".contains(t):
+			return false
+	return true
+
+
+## 두 지점 사이에 아무 장애물도 없는지 확인해요 (울타리 너머로는 못 때리게).
+func reach_clear(a: Vector2, b: Vector2, level: int = 0) -> bool:
+	var steps := maxi(1, ceili(a.distance_to(b) / 6.0))
+	for i in range(1, steps):
+		if not walkable(cell_of(a.lerp(b, float(i) / steps)), level):
+			return false
+	return true
+
+
+## from_pos에서 target_pos로 가려면 다음에 어디로 걸어야 하는지 알려줘요. level = 걷는 층 (0 거리, 1 낮은 지붕)
+## 목표에 갈 수 없으면(지붕 위, 막힌 울타리 안) 갈 수 있는 곳 중 가장 가까운 칸으로 안내해요.
+func next_step(from_pos: Vector2, target_pos: Vector2, level: int = 0) -> Vector2:
+	var start := cell_of(from_pos)
+	var goal := cell_of(target_pos)
+	if not walkable(start, level):
+		return target_pos
+	if start == goal:
+		return target_pos
+
+	var came := {start: start}
+	var queue: Array[Vector2i] = [start]
+	var best := start
+	var best_d := Vector2(start - goal).length_squared()
+	var head := 0
+	while head < queue.size() and head < 2000:
+		var c := queue[head]
+		head += 1
+		if c == goal:
+			best = c
+			break
+		var d := Vector2(c - goal).length_squared()
+		if d < best_d:
+			best_d = d
+			best = c
+		for dir in DIRS:
+			var nb := c + dir
+			if not came.has(nb) and walkable(nb, level):
+				came[nb] = c
+				queue.append(nb)
+
+	if best == start:
+		return center_of(start)
+	var step := best
+	while came[step] != start:
+		step = came[step]
+	if step == goal:
+		return target_pos
+	return center_of(step)
+
+
+# ---------------------------------------------------------------- 바리케이드와 시설
+
+func place_barricade(cell: Vector2i) -> bool:
+	var t := tile_at(cell)
+	if not GROUND.contains(t) or not inside(cell):
+		return false
+	_under[cell] = "f" if t == "o" else t
+	set_tile(cell, "B")
+	barricade_hp[cell] = BARRICADE_HP
+	var made := _rezone(cell)
+	changed.emit()
+	if made:
+		zone_formed.emit()
+	return true
+
+
+func remove_barricade(cell: Vector2i) -> bool:
+	if tile_at(cell) != "B":
+		return false
+	set_tile(cell, _under.get(cell, "."))
+	_under.erase(cell)
+	barricade_hp.erase(cell)
+	_rezone(cell)
+	changed.emit()
+	return true
+
+
+## 바리케이드에 피해를 줘요. 부서지면 true를 돌려줘요.
+func damage_barricade(cell: Vector2i, amount: float) -> bool:
+	if tile_at(cell) != "B":
+		return false
+	barricade_hp[cell] -= amount
+	touch(cell)
+	if barricade_hp[cell] > 0.0:
+		return false
+	remove_barricade(cell)
+	barricade_broken.emit(cell)
+	return true
+
+
+## 자기 안전 구역 안의 빈 칸에 시설을 지어요.
+func place_facility(cell: Vector2i, type: String) -> bool:
+	var t := tile_at(cell)
+	if not is_open(cell) and t != "f":
+		return false
+	_under[cell] = t
+	set_tile(cell, type)
+	match type:
+		"W": facilities[cell] = {"type": "W", "progress": 0.0, "powered": false}
+		"G": facilities[cell] = {"type": "G", "on": false, "timer": 0.0}
+		"P": facilities[cell] = {"type": "P", "ready": 0}
+		"S": facilities[cell] = {"type": "S", "stock": {}, "till": 0, "price": 1}
+		"D": facilities[cell] = {"type": "D", "resident": "", "role": 0, "hungry": false}
+	_rezone(cell)
+	changed.emit()
+	return true
+
+
+func remove_facility(cell: Vector2i) -> bool:
+	if not facilities.has(cell):
+		return false
+	var was_bed: bool = facilities[cell]["type"] == "D"
+	set_tile(cell, _under.get(cell, "."))
+	_under.erase(cell)
+	facilities.erase(cell)
+	_rezone(cell)
+	changed.emit()
+	if was_bed:
+		residents_changed.emit()
+	return true
+
+
+## 주민이 없는 침상 하나. 없으면 (-1, -1).
+func free_bed() -> Vector2i:
+	for cell: Vector2i in facilities:
+		var f: Dictionary = facilities[cell]
+		if f["type"] == "D" and f["resident"] == "":
+			return cell
+	return Vector2i(-1, -1)
+
+
+## 주민이 사는 침상들
+func occupied_beds() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for cell: Vector2i in facilities:
+		var f: Dictionary = facilities[cell]
+		if f["type"] == "D" and f["resident"] != "":
+			out.append(cell)
+	return out
+
+
+## 지도에서 치워진(먼) 구역에 있는, 주민이 사는 침상들
+func remote_beds() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for key: Vector2i in _beds_far:
+		for c: Vector2i in _beds_far[key]:
+			out.append(c)
+	return out
+
+
+## 내 거점이거나 생존자 거점인 안전 구역인지 (문만 닫힌 빈 건물은 아니에요)
+func is_base(cell: Vector2i) -> bool:
+	var z := zone_of(cell)
+	return z >= 0 and (_claimed.has(z) or _settlements.has(z))
+
+
+## 침상에 주민을 들이거나(name) 내보내요(빈 문자열).
+func set_resident(cell: Vector2i, name: String) -> void:
+	var f: Dictionary = facilities.get(cell, {})
+	if f.get("type", "") != "D":
+		return
+	touch(cell)
+	f["resident"] = name
+	f["role"] = 0
+	f["hungry"] = false
+	residents_changed.emit()
+
+
+func random_name() -> String:
+	return NAMES[randi() % NAMES.size()]
+
+
+## 가판대 바깥쪽에서 손님이 설 칸. 없으면 (-1, -1).
+## 가판대는 한쪽이 내 안전 구역, 다른 쪽이 바깥 거리여야 가게 노릇을 해요.
+func shop_spot(cell: Vector2i) -> Vector2i:
+	var inside := false
+	var outside := Vector2i(-1, -1)
+	for dir in DIRS:
+		var nb := cell + dir
+		if not walkable(nb, 0):
+			continue
+		if zone_of(nb) >= 0 and not is_settlement(nb):
+			inside = true
+		elif zone_of(nb) < 0:
+			outside = nb
+	return outside if inside else Vector2i(-1, -1)
+
+
+func place_trap(cell: Vector2i) -> bool:
+	if (not is_open(cell) and tile_at(cell) != "f") or traps.has(cell):
+		return false
+	traps[cell] = TRAP_USES
+	touch(cell)
+	return true
+
+
+## 좀비가 이 칸을 밟았을 때. 덫이 있으면 피해량을 돌려주고 사용 횟수를 하나 줄여요.
+func trigger_trap(cell: Vector2i) -> float:
+	if not traps.has(cell):
+		return 0.0
+	traps[cell] -= 1
+	if traps[cell] <= 0:
+		traps.erase(cell)
+	return TRAP_DAMAGE
+
+
+## 문을 열거나 닫아요. 부서진 문은 못 닫아요. 바뀌었으면 true
+func toggle_door(cell: Vector2i) -> bool:
+	var t := tile_at(cell)
+	if t == "d":
+		set_tile(cell, "o")
+	elif t == "o" and not broken_doors.has(cell):
+		set_tile(cell, "d")
+	else:
+		return false
+	var made := _rezone(cell)
+	changed.emit()
+	if made and tile_at(cell) == "d":
+		zone_formed.emit()
+	return true
+
+
+## from에서 걸어서 닿을 수 있는 닫힌 문 가운데 goal에 가장 가까운 것. 없으면 (-1, -1)
+## 좀비가 문 뒤의 소리나 사람을 쫓을 때 써요. 가까운 곳만 살펴요.
+func door_toward(from: Vector2, goal: Vector2) -> Vector2i:
+	var start := cell_of(from)
+	var best := Vector2i(-1, -1)
+	if not walkable(start, 0):
+		return best
+	var best_d := 300.0 * 300.0   # 문이 목표에서 이보다 멀면 상관없는 문이에요
+	var seen := {start: true}
+	var queue: Array[Vector2i] = [start]
+	var head := 0
+	while head < queue.size() and head < 500:
+		var c := queue[head]
+		head += 1
+		for dir in DIRS:
+			var nb := c + dir
+			if seen.has(nb):
+				continue
+			seen[nb] = true
+			if tile_at(nb) == "d":
+				var d := center_of(nb).distance_squared_to(goal)
+				if d < best_d:
+					best_d = d
+					best = nb
+			elif walkable(nb, 0):
+				queue.append(nb)
+	return best
+
+
+## 이 울타리를 덩치 좀비가 부술 수 있는지. 생존자 거점의 울타리는 못 부숴요.
+func can_break_fence(cell: Vector2i) -> bool:
+	if tile_at(cell) != "F":
+		return false
+	for dir in DIRS:
+		if is_settlement(cell + dir):
+			return false
+	return true
+
+
+## 바리케이드나 울타리에 피해를 줘요.
+func damage_barrier(cell: Vector2i, amount: float) -> void:
+	if tile_at(cell) == "B":
+		damage_barricade(cell, amount)
+	elif tile_at(cell) == "d":
+		door_hp[cell] = door_hp.get(cell, DOOR_HP) - amount
+		if door_hp[cell] <= 0.0:
+			# 부서진 문은 열린 채로 남고 다시 닫을 수 없어요.
+			door_hp.erase(cell)
+			broken_doors[cell] = true
+			set_tile(cell, "o")
+			_rezone(cell)
+			changed.emit()
+			door_broken.emit(cell)
+	elif can_break_fence(cell):
+		fence_hp[cell] = fence_hp.get(cell, FENCE_HP) - amount
+		if fence_hp[cell] <= 0.0:
+			fence_hp.erase(cell)
+			set_tile(cell, ".")
+			_rezone(cell)
+			changed.emit()
+			fence_broken.emit(cell)
+
+
+# ---------------------------------------------------------------- 안전 구역
+# 사방이 막힌 작은 땅(120칸 이하)이 안전 구역이에요: 울타리 친 마당, 문을 다 닫은 건물, 바리케이드로 막은 골목.
+# 지도가 넓어서 전체를 다시 훑을 수는 없으니까, 구역이 올라올 때 그 구역만 훑고,
+# 그 뒤로는 뭔가 바뀐 칸 주변만 다시 따져요.
+
+## 이 칸이 속한 안전 구역 번호. 안전 구역이 아니면 -1.
+func zone_of(cell: Vector2i) -> int:
+	return _zone_of.get(cell, -1)
+
+
+## 내 거점으로 표시할 안전 구역인지: 지금 내가 들어가 있거나, 내 바리케이드나 시설이 있는 곳.
+## (문이 다 닫힌 빈 건물도 안전 구역이지만, 그런 곳까지 초록으로 칠하지는 않아요.)
+func is_my_zone(cell: Vector2i) -> bool:
+	var z := zone_of(cell)
+	return z >= 0 and (z == player_zone or _claimed.has(z))
+
+
+## 이 칸이 상인이 있는 생존자 거점 안인지
+func is_settlement(cell: Vector2i) -> bool:
+	return _settlements.has(zone_of(cell))
+
+
+## 그 안전 구역을 막고 있는 바리케이드와 닫힌 문의 칸들
+func zone_barricades(zone: int) -> Array:
+	return _zones[zone]["walls"] if _zones.has(zone) else []
+
+
+func _on_border(cell: Vector2i) -> bool:
+	return cell.x <= 0 or cell.y <= 0 or cell.x >= width - 1 or cell.y >= height - 1
+
+
+## start에서 걸어서 닿는 땅을 훑어요. 사방이 막힌 작은 땅이면 안전 구역으로 등록하고 번호를 돌려줘요.
+## 아니면 -1을 돌려주고, 훑은 칸들을 open에 적어 둬서 같은 곳을 또 훑지 않게 해요.
+func _flood_zone(start: Vector2i, open: Dictionary) -> int:
+	var cells: Array[Vector2i] = [start]
+	var seen := {start: true}
+	var walls := {}
+	var trader := false
+	var mine := false
+	var is_open_land := _on_border(start)
+	var head := 0
+	while head < cells.size() and not is_open_land:
+		var c := cells[head]
+		head += 1
+		for dir in DIRS:
+			var nb := c + dir
+			if seen.has(nb):
+				continue
+			var t := tile_at(nb)
+			if GROUND.contains(t):
+				if open.has(nb) or cells.size() >= ZONE_MAX_CELLS or _on_border(nb):
+					is_open_land = true
+					break
+				seen[nb] = true
+				cells.append(nb)
+			elif t == " ":
+				is_open_land = true   # 아직 안 만들어진 구역으로 이어져요
+				break
+			elif t == "T":
+				trader = true
+			elif t == "B":
+				walls[nb] = true
+				mine = true
+			elif t == "d":
+				walls[nb] = true
+	if is_open_land:
+		for c in cells:
+			open[c] = true
+		return -1
+	var id := _next_zone
+	_next_zone += 1
+	_zones[id] = {"cells": cells, "walls": walls.keys(), "trader": trader, "mine": mine}
+	for c in cells:
+		_zone_of[c] = id
+	if trader:
+		_settlements[id] = true
+	return id
+
+
+func _drop_zone(id: int) -> void:
+	for c: Vector2i in _zones[id]["cells"]:
+		_zone_of.erase(c)
+	_zones.erase(id)
+	_settlements.erase(id)
+	_claimed.erase(id)
+
+
+## 새로 올라온 구역 안의 안전 구역을 전부 찾아요.
+func _zone_pass(s: Sector) -> void:
+	var open := {}
+	for ly in s.h:
+		for lx in s.w:
+			if GROUND.contains(s.tiles[ly * 64 + lx]):
+				var cell := Vector2i(s.ox + lx, s.oy + ly)
+				if not _zone_of.has(cell) and not open.has(cell):
+					_flood_zone(cell, open)
+
+
+## 이 칸이 바뀌었으니 그 주변의 안전 구역을 다시 따져요. 새 안전 구역이 생겼으면 true
+func _rezone(cell: Vector2i) -> bool:
+	var around: Array[Vector2i] = [cell]
+	for dir in DIRS:
+		around.append(cell + dir)
+	for c in around:
+		if _zone_of.has(c):
+			_drop_zone(_zone_of[c])
+	var open := {}
+	var made := false
+	for c in around:
+		if walkable(c, 0) and not _zone_of.has(c) and not open.has(c):
+			if _flood_zone(c, open) >= 0:
+				made = true
+	_refresh_claims()
+	return made
+
+
+func _refresh_claims() -> void:
+	_claimed.clear()
+	for id: int in _zones:
+		if _zones[id]["mine"]:
+			_claimed[id] = true
+	for cell: Vector2i in facilities:
+		for dir in DIRS:
+			if _zone_of.has(cell + dir):
+				_claimed[_zone_of[cell + dir]] = true
+
+
+# ---------------------------------------------------------------- 파밍
+
+## 이 칸, 이 층에 아직 안 뒤진 상자가 있는지
+func has_loot(cell: Vector2i, level: int) -> bool:
+	var key := Vector3i(cell.x, cell.y, level)
+	return loot.has(key) and not loot[key]["searched"]
+
+
+## 상자를 뒤져서 내용물을 가져가요.
+func take_loot(cell: Vector2i, level: int) -> Dictionary:
+	var key := Vector3i(cell.x, cell.y, level)
+	if not has_loot(cell, level):
+		return {}
+	loot[key]["searched"] = true
+	touch(cell)
+	return loot[key]["items"]
+
+
+## 아침마다 부르면, 플레이어에게서 먼 빈 상자 일부가 다시 채워져요.
+## 가까운 곳은 계속 고갈되니까 점점 멀리 나가야 해요.
+func resupply(player_pos: Vector2) -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var count := 0
+	for key: Vector3i in loot:
+		if not loot[key]["searched"]:
+			continue
+		var cell := Vector2i(key.x, key.y)
+		if center_of(cell).distance_to(player_pos) < RESUPPLY_MIN_DIST:
+			continue
+		if rng.randf() < RESUPPLY_CHANCE * SEASON_RESUPPLY[season]:
+			loot[key] = {"items": Sector.roll_items(rng, key.z, 0.0 if test_map else tier_of(cell)), "searched": false}
+			count += 1
+	return count
+
+
+## 이 구역 안에서 아무 맨땅 칸이나 하나 골라요 (좀비를 놓을 자리). 못 찾으면 (-1, -1)
+func random_open_in(key: Vector2i, rng: RandomNumberGenerator, indoor_too: bool) -> Vector2i:
+	var s: Sector = _sectors.get(key)
+	if s == null:
+		return Vector2i(-1, -1)
+	for i in 30:
+		var lx := rng.randi_range(0, s.w - 1)
+		var ly := rng.randi_range(0, s.h - 1)
+		var t := s.tiles[ly * 64 + lx]
+		if OPEN.contains(t) or (indoor_too and t == "f"):
+			return Vector2i(s.ox + lx, s.oy + ly)
+	return Vector2i(-1, -1)
+
+
+# ---------------------------------------------------------------- 저장
+
+## 구역 하나를 통째로 적어요 (바뀐 구역을 치우거나 저장할 때).
+func _snapshot(s: Sector) -> Dictionary:
+	var rows: Array = []
+	for y in 64:
+		rows.append("".join(s.tiles.slice(y * 64, y * 64 + 64)))
+	var furn: Array = []
+	for c: Vector2i in s.furniture:
+		var f: Dictionary = furniture[c]
+		furn.append([c.x, c.y, f["type"], f["rot"], f["searched"], f["items"]])
+	var crates: Array = []
+	for k: Vector3i in s.loot:
+		crates.append([k.x, k.y, k.z, loot[k]["searched"], loot[k]["items"]])
+	var fac: Array = []
+	for c: Vector2i in facilities:
+		if s.has(c):
+			var f: Dictionary = facilities[c].duplicate(true)
+			f["x"] = c.x
+			f["y"] = c.y
+			fac.append(f)
+	var trap_list: Array = []
+	for c: Vector2i in traps:
+		if s.has(c):
+			trap_list.append([c.x, c.y, traps[c]])
+	var bhp: Array = []
+	for c: Vector2i in barricade_hp:
+		if s.has(c):
+			bhp.append([c.x, c.y, barricade_hp[c]])
+	var under: Array = []
+	for c: Vector2i in _under:
+		if s.has(c):
+			under.append([c.x, c.y, _under[c]])
+	var broken: Array = []
+	for c: Vector2i in broken_doors:
+		if s.has(c):
+			broken.append([c.x, c.y])
+	return {"kind": s.kind, "tier": s.tier, "w": s.w, "h": s.h, "vehicles": s.vehicles.duplicate(true), "rows": rows, "buildings": s.buildings.duplicate(true), "furniture": furn,
+		"loot": crates, "facilities": fac, "traps": trap_list, "bhp": bhp, "under": under, "broken": broken}
+
+
+func to_save() -> Dictionary:
+	if test_map:
+		return {"seed": 0, "start": [0, 0], "snaps": {"0,0": _snapshot(_sectors[Vector2i.ZERO])}, "traders": []}
+	# 구역은 구역마다 따로 파일에 적고(바뀐 것만), 여기에는 목록만 남겨요.
+	flush()
+	var keys: Array = []
+	for key: Vector2i in _on_disk:
+		keys.append([key.x, key.y])
+	var beds: Array = []
+	for key: Vector2i in _beds_far:
+		for c: Vector2i in _beds_far[key]:
+			beds.append([key.x, key.y, c.x, c.y])
+	var known: Array = []
+	for c: Vector2i in trader_cells:
+		known.append([c.x, c.y])
+	return {"seed": seed, "start": [start_cell.x, start_cell.y], "sectors": keys, "beds": beds, "traders": known}
+
+
+## 저장한 지도를 되살려요. 이 뒤에 focus()를 불러야 플레이어 주변 구역이 올라와요.
+func from_save(data: Dictionary) -> void:
+	_reset()
+	if test_map:
+		_install(Sector.from_snapshot(Vector2i.ZERO, data["snaps"]["0,0"]))
+		changed.emit()
+		return
+	seed = int(data["seed"])
+	plan = Region.new(seed)
+	width = Region.TW
+	height = Region.TH
+	start_cell = Vector2i(int(data["start"][0]), int(data["start"][1]))
+	plan.start_cell = start_cell
+	for k: Array in data.get("sectors", []):
+		_on_disk[Vector2i(int(k[0]), int(k[1]))] = true
+	for b: Array in data.get("beds", []):
+		var key := Vector2i(int(b[0]), int(b[1]))
+		if not _beds_far.has(key):
+			_beds_far[key] = []
+		_beds_far[key].append(Vector2i(int(b[2]), int(b[3])))
+	# 예전 저장 파일은 구역이 한 파일 안에 다 들어 있었어요.
+	for name: String in data.get("snaps", {}):
+		var parts := name.split(",")
+		_snaps[Vector2i(int(parts[0]), int(parts[1]))] = data["snaps"][name]
+	for c: Array in data.get("traders", []):
+		trader_cells[Vector2i(int(c[0]), int(c[1]))] = true
+	changed.emit()

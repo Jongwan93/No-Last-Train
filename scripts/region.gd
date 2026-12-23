@@ -1,0 +1,397 @@
+class_name Region
+extends RefCounted
+## 지도 전체의 큰 그림. 좀보이드 지도와 비슷한 크기예요 (가로 20480칸 × 세로 16384칸).
+## 지도를 가로세로 64칸짜리 "구역"으로 나누고, 구역마다 무엇이 있는지만 미리 정해 둬요:
+## 강과 바다, 숲과 바위산, 도시와 마을, 그 사이를 잇는 도로.
+## 실제 칸(건물, 가구, 나무)은 플레이어가 가까이 갈 때 sector.gd가 그 구역만 만들어요.
+## 같은 씨앗(seed)이면 언제나 같은 지도가 나와요.
+
+const SW := 320            # 가로 구역 수
+const SH := 256            # 세로 구역 수
+const S := 64              # 구역 한 변의 칸 수
+const TW := SW * S         # 지도 가로 칸 수
+const TH := SH * S         # 지도 세로 칸 수
+const RIVER_HW := 64.0     # 강 폭의 절반 (칸)
+
+## 구역 종류
+enum { WILD, RES, COM, DOWN, IND, SETTLE, START }
+const KIND_NAMES: Array[String] = ["야외", "주택가", "상가", "도심", "공단", "주택가", "주택가"]
+## 구역 종류별 좀비 밀도 (도시 한 구역 기준량에 곱해요)
+const DENSITY: Array[float] = [0.06, 0.8, 1.0, 1.5, 0.8, 0.6, 0.45]
+const TIER_BONUS: Array[float] = [0.0, 0.0, 0.12, 0.3, 0.1, 0.0, 0.0]
+
+const TOWN_NAMES: Array[String] = [
+	"그레이하버", "애쉬포드", "밀브룩", "아이언턴", "파인릿지", "레드필드", "노스게이트", "스톤크릭",
+	"메이플턴", "샌디코브", "웨스트엔드", "레이크뷰", "올드밀", "브라이어", "콜드워터", "하츠빌",
+	"던모어", "엘름허스트", "폭스런", "글렌데일", "헤이즐턴", "킹스포드", "로즈힐", "윈터셋",
+]
+
+var seed := 0
+var kind := PackedByteArray()      # 구역 종류
+var roads := PackedByteArray()     # 1 = 구역 서쪽 변에 도로, 2 = 북쪽 변에 도로
+var wet := PackedByteArray()       # 1 = 강이나 바다가 걸칠 수 있는 구역 (칸마다 따져 봐야 해요)
+## 도시와 마을. {"name", "x", "y"(중심 구역), "r"(반지름, 구역 수), "rank"(0 마을 ~ 3 대도시), "ind"(공단 방향)}
+var towns: Array[Dictionary] = []
+var river := PackedVector2Array()  # 강의 중심선 (칸 좌표)
+var start_key := Vector2i.ZERO     # 시작 구역
+var start_cell := Vector2i.ZERO    # 시작 칸 (시작 구역을 만든 뒤 정확한 값으로 바뀌어요)
+
+var _forest := FastNoiseLite.new()
+var _hill := FastNoiseLite.new()
+var _coast := FastNoiseLite.new()
+var _lake := FastNoiseLite.new()
+
+
+func _init(p_seed: int) -> void:
+	seed = p_seed
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	kind.resize(SW * SH)
+	roads.resize(SW * SH)
+	wet.resize(SW * SH)
+	_noise(_forest, 11, 1.0 / 1500.0, 3)
+	_noise(_hill, 23, 1.0 / 1500.0, 2)
+	_noise(_coast, 37, 1.0 / 2600.0, 2)
+	_noise(_lake, 41, 1.0 / 1300.0, 1)
+	_make_river(rng)
+	_mark_wet()
+	_place_towns(rng)
+	_mark_towns(rng)
+	_make_roads(rng)
+
+
+func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.seed = seed + salt
+	n.frequency = freq
+	n.fractal_octaves = octaves
+
+
+# ---------------------------------------------------------------- 땅 모양
+
+## 남쪽 바다가 시작되는 y (칸). x에 따라 들쭉날쭉해요.
+func coast_y(x: float) -> float:
+	return TH - 1500.0 + _coast.get_noise_1d(x) * 450.0
+
+
+func _make_river(rng: RandomNumberGenerator) -> void:
+	var pts: Array[Vector2] = []
+	var x := rng.randf_range(0.35, 0.65) * TW
+	var y := -400.0
+	while y < TH + 400.0:
+		pts.append(Vector2(x, y))
+		y += 700.0
+		x = clampf(x + rng.randf_range(-560.0, 560.0), TW * 0.15, TW * 0.85)
+	for i in pts.size() - 1:
+		var p0 := pts[maxi(i - 1, 0)]
+		var p3 := pts[mini(i + 2, pts.size() - 1)]
+		for k in 5:
+			river.append(pts[i].cubic_interpolate(pts[i + 1], p0, p3, k / 5.0))
+	river.append(pts[pts.size() - 1])
+
+
+## 이 네모(칸 좌표) 가까이를 지나는 강 토막들의 번호
+func segments_near(rect: Rect2) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var grown := rect.grow(RIVER_HW + 8.0)
+	for i in river.size() - 1:
+		var a := river[i]
+		var b := river[i + 1]
+		if maxf(a.x, b.x) < grown.position.x or minf(a.x, b.x) > grown.end.x:
+			continue
+		if maxf(a.y, b.y) < grown.position.y or minf(a.y, b.y) > grown.end.y:
+			continue
+		out.append(i)
+	return out
+
+
+func _river_dist(p: Vector2, segs: PackedInt32Array) -> float:
+	var best := INF
+	for i in segs:
+		var a := river[i]
+		var ab := river[i + 1] - a
+		var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		best = minf(best, p.distance_squared_to(a + ab * t))
+	return sqrt(best)
+
+
+## 이 칸이 물인지. 0 = 땅, 1 = 모래(물가), 2 = 물. segs는 segments_near로 미리 구해 둔 강 토막이에요.
+func water_at(x: int, y: int, segs: PackedInt32Array) -> int:
+	var cy := coast_y(x)
+	if y > cy:
+		return 2
+	var lake := _lake.get_noise_2d(x, y)
+	if lake > 0.84:
+		return 2
+	var d := INF
+	if not segs.is_empty():
+		d = _river_dist(Vector2(x, y), segs)
+		if d < RIVER_HW:
+			return 2
+	if y > cy - 14.0 or lake > 0.81 or d < RIVER_HW + 3.0:
+		return 1
+	return 0
+
+
+## 이 구역에 물이 걸칠 수 있는지 (걸칠 수 있으면 칸마다 water_at으로 따져요)
+func is_wet(key: Vector2i) -> bool:
+	if wet[key.y * SW + key.x] == 1:
+		return true
+	# 호수는 드물어서, 구역 안 몇 군데만 찍어 봐요.
+	for j in 4:
+		for i in 4:
+			if _lake.get_noise_2d(key.x * S + i * 21, key.y * S + j * 21) > 0.74:
+				return true
+	return false
+
+
+func _mark_wet() -> void:
+	for sx in SW:
+		var top := INF
+		for k in 5:
+			top = minf(top, coast_y(sx * S + k * 16))
+		var from := clampi(floori((top - 16.0) / S), 0, SH)
+		for sy in range(from, SH):
+			wet[sy * SW + sx] = 1
+	for i in river.size() - 1:
+		var r := Rect2(river[i], Vector2.ZERO).expand(river[i + 1]).grow(RIVER_HW + 8.0)
+		for sy in range(maxi(0, floori(r.position.y / S)), mini(SH, floori(r.end.y / S) + 1)):
+			for sx in range(maxi(0, floori(r.position.x / S)), mini(SW, floori(r.end.x / S) + 1)):
+				wet[sy * SW + sx] = 1
+
+
+## 나무가 얼마나 빽빽한지 (256칸 중 몇 칸이 나무인지)
+func tree_density(x: int, y: int) -> int:
+	return clampi(int((_forest.get_noise_2d(x, y) + 0.12) * 70.0), 0, 36)
+
+
+## 바위가 얼마나 많은지 (256칸 중 몇 칸이 바위인지). 산에서만 0보다 커요.
+func rockiness(x: int, y: int) -> int:
+	return clampi(int((_hill.get_noise_2d(x, y) - 0.38) * 160.0), 0, 42)
+
+
+# ---------------------------------------------------------------- 도시와 마을
+
+func _place_towns(rng: RandomNumberGenerator) -> void:
+	# 대도시는 강이 바다와 만나는 곳 가까이에 있어요 (항구와 해변이 여기에 생겨요).
+	var mouth := river[0]
+	for p in river:
+		if absf(p.y - (coast_y(p.x) - 1500.0)) < absf(mouth.y - (coast_y(mouth.x) - 1500.0)):
+			mouth = p
+	var names := TOWN_NAMES.duplicate()
+	_add_town(names.pop_front(), Vector2i(clampi(int(mouth.x / S), 28, SW - 28), clampi(int(mouth.y / S), 28, SH - 28)), 22, 3, rng)
+	# [반지름 최소, 최대, 등급, 개수]
+	for spec: Array in [[10, 12, 2, 3], [5, 7, 1, 7], [2, 3, 0, 12]]:
+		var made := 0
+		var tries := 0
+		while made < spec[3] and tries < 600 and not names.is_empty():
+			tries += 1
+			var r := rng.randi_range(spec[0], spec[1])
+			var c := Vector2i(rng.randi_range(r + 4, SW - r - 5), rng.randi_range(r + 4, SH - r - 5))
+			var mid := c * S + Vector2i(32, 32)
+			if mid.y + r * S + 400 > coast_y(mid.x):
+				continue
+			if water_at(mid.x, mid.y, segments_near(Rect2(mid, Vector2.ONE))) != 0:
+				continue
+			var ok := true
+			for t in towns:
+				if Vector2(c - Vector2i(t["x"], t["y"])).length() < r + int(t["r"]) + 8:
+					ok = false
+			if ok:
+				_add_town(names.pop_front(), c, r, spec[2], rng)
+				made += 1
+	# 시작 마을: 대도시에서 가장 먼 중간 크기 마을. 멀리 갈수록 위험해져요.
+	var metro := Vector2i(towns[0]["x"], towns[0]["y"])
+	var best := -1.0
+	var start: Dictionary = towns[towns.size() - 1]
+	for t in towns:
+		var d := Vector2(Vector2i(t["x"], t["y"]) - metro).length()
+		if int(t["rank"]) == 1 and d > best:
+			best = d
+			start = t
+	start["start"] = true
+	start_key = Vector2i(start["x"], start["y"])
+	start_cell = start_key * S + Vector2i(32, 32)
+
+
+func _add_town(name: String, c: Vector2i, r: int, rank: int, rng: RandomNumberGenerator) -> void:
+	towns.append({"name": name, "x": c.x, "y": c.y, "r": r, "rank": rank, "ind": rng.randf() * TAU, "start": false})
+
+
+func _mark_towns(rng: RandomNumberGenerator) -> void:
+	for t in towns:
+		var r: int = t["r"]
+		var rank: int = t["rank"]
+		var c := Vector2i(t["x"], t["y"])
+		for sy in range(c.y - r - 1, c.y + r + 2):
+			for sx in range(c.x - r - 1, c.x + r + 2):
+				if sx < 1 or sy < 1 or sx >= SW - 1 or sy >= SH - 1:
+					continue
+				var off := Vector2(sx - c.x, sy - c.y)
+				var d := off.length() + (float(_hash(sx, sy) & 255) / 255.0 - 0.5) * 1.2
+				if d >= r and off != Vector2.ZERO:
+					continue
+				var mid := Vector2i(sx, sy) * S + Vector2i(32, 32)
+				if water_at(mid.x, mid.y, segments_near(Rect2(mid, Vector2.ONE))) == 2:
+					continue
+				var ratio := d / r
+				var k := RES
+				if rank >= 2 and ratio < 0.3:
+					k = DOWN
+				elif (rank >= 1 and ratio < 0.55) or (rank == 0 and off.length() < 0.9):
+					k = COM
+				if rank >= 1 and ratio > 0.45 and absf(angle_difference(off.angle(), t["ind"])) < 0.55:
+					k = IND
+				kind[sy * SW + sx] = k
+		# 생존자 거점: 마을 바깥쪽 주택가 한 구역 (큰 도시일수록 여러 곳)
+		var want: int = [0, 1, 2, 3][rank]
+		var tries := 0
+		while want > 0 and tries < 40:
+			tries += 1
+			var a := rng.randf() * TAU
+			var p := c + Vector2i(Vector2.from_angle(a) * r * 0.7)
+			if p != c and kind[p.y * SW + p.x] == RES:
+				kind[p.y * SW + p.x] = SETTLE
+				want -= 1
+		if t["start"]:
+			kind[c.y * SW + c.x] = START
+
+
+func _make_roads(rng: RandomNumberGenerator) -> void:
+	# 도시 구역은 사방이 도로예요. 동쪽과 남쪽 도로는 옆 구역의 서쪽, 북쪽 변이에요.
+	for sy in SH - 1:
+		for sx in SW - 1:
+			if kind[sy * SW + sx] != WILD:
+				roads[sy * SW + sx] |= 3
+				roads[sy * SW + sx + 1] |= 1
+				roads[(sy + 1) * SW + sx] |= 2
+	# 마을들을 가장 짧게 잇는 길(최소 신장 트리)에, 가까운 이웃끼리 몇 개를 더 이어요.
+	var linked := {0: true}
+	var edges := {}
+	while linked.size() < towns.size():
+		var best := INF
+		var pick := Vector2i.ZERO
+		for a: int in linked:
+			for b in towns.size():
+				if linked.has(b):
+					continue
+				var d := _town_dist(a, b)
+				if d < best:
+					best = d
+					pick = Vector2i(a, b)
+		linked[pick.y] = true
+		edges[pick] = true
+	for a in towns.size():
+		var near := -1
+		for b in towns.size():
+			if a != b and not edges.has(Vector2i(a, b)) and not edges.has(Vector2i(b, a)) \
+					and (near < 0 or _town_dist(a, b) < _town_dist(a, near)):
+				near = b
+		if near >= 0 and rng.randf() < 0.4:
+			edges[Vector2i(a, near)] = true
+	for e: Vector2i in edges:
+		_lay(Vector2i(towns[e.x]["x"], towns[e.x]["y"]), Vector2i(towns[e.y]["x"], towns[e.y]["y"]), rng)
+
+
+func _town_dist(a: int, b: int) -> float:
+	return Vector2(towns[a]["x"] - towns[b]["x"], towns[a]["y"] - towns[b]["y"]).length()
+
+
+## 두 구역 모서리를 잇는 도로: 가로 - 세로 - 가로 (또는 세로 - 가로 - 세로)로 두 번 꺾여요.
+func _lay(a: Vector2i, b: Vector2i, rng: RandomNumberGenerator) -> void:
+	if rng.randf() < 0.5:
+		var mid := a.x + roundi((b.x - a.x) * rng.randf_range(0.3, 0.7))
+		_lay_x(a.x, mid, a.y)
+		_lay_y(a.y, b.y, mid)
+		_lay_x(mid, b.x, b.y)
+	else:
+		var mid := a.y + roundi((b.y - a.y) * rng.randf_range(0.3, 0.7))
+		_lay_y(a.y, mid, a.x)
+		_lay_x(a.x, b.x, mid)
+		_lay_y(mid, b.y, b.x)
+
+
+func _lay_x(x0: int, x1: int, y: int) -> void:
+	for sx in range(mini(x0, x1), maxi(x0, x1)):
+		roads[y * SW + sx] |= 2
+
+
+func _lay_y(y0: int, y1: int, x: int) -> void:
+	for sy in range(mini(y0, y1), maxi(y0, y1)):
+		roads[sy * SW + x] |= 1
+
+
+# ---------------------------------------------------------------- 물어보기
+
+func has(key: Vector2i) -> bool:
+	return key.x >= 0 and key.y >= 0 and key.x < SW and key.y < SH
+
+
+func kind_at(key: Vector2i) -> int:
+	return kind[key.y * SW + key.x] if has(key) else WILD
+
+
+func roads_at(key: Vector2i) -> int:
+	return roads[key.y * SW + key.x] if has(key) else 0
+
+
+## 얼마나 위험하고 보급품이 좋은 곳인지 (0 ~ 1). 시작 마을에서 멀수록, 도심일수록 높아요.
+func tier_at(cell: Vector2i) -> float:
+	var key := Vector2i(cell.x >> 6, cell.y >> 6)
+	var d := Vector2(cell - start_cell).length() / (S * 45.0)
+	return clampf(d * 0.75 + TIER_BONUS[kind_at(key)], 0.0, 1.0)
+
+
+## 이 구역이 속한 마을. 없으면 빈 Dictionary
+func town_at(key: Vector2i) -> Dictionary:
+	for t in towns:
+		if Vector2(key.x - int(t["x"]), key.y - int(t["y"])).length() <= int(t["r"]) + 0.6:
+			return t
+	return {}
+
+
+## 화면에 보여 줄 지금 위치 이름: "애쉬포드 · 주택가", 마을 밖이면 "야외"
+func place_name(key: Vector2i) -> String:
+	var k := kind_at(key)
+	if k == WILD:
+		return "도로" if roads_at(key) != 0 else "야외"
+	var t := town_at(key)
+	return "%s · %s" % [t.get("name", "?"), KIND_NAMES[k]]
+
+
+static func _hash(x: int, y: int) -> int:
+	var h := (x * 73856093) ^ (y * 19349663)
+	h = (h ^ (h >> 13)) * 1274126177
+	return (h ^ (h >> 16)) & 0x7fffffff
+
+
+## 전체 지도 그림 (구역 하나가 한 점). N키로 보는 지도에 써요.
+func map_image() -> Image:
+	var img := Image.create(SW, SH, false, Image.FORMAT_RGB8)
+	var urban: Array[Color] = [Color.BLACK, Color("8c8676"), Color("a39a82"), Color("c9c2b0"), Color("7f7468"), Color("d9b44a"), Color("d9b44a")]
+	for sy in SH:
+		for sx in SW:
+			var x := sx * S + 32
+			var y := sy * S + 32
+			var col := Color("5f7a4a")
+			var segs := PackedInt32Array()
+			if wet[sy * SW + sx] == 1:
+				segs = segments_near(Rect2(x, y, 1, 1))
+			var w := water_at(x, y, segs)
+			if w == 2:
+				col = Color("2f5f73")
+			elif w == 1:
+				col = Color("c8b98a")
+			else:
+				var k := kind[sy * SW + sx]
+				if k != WILD:
+					col = urban[k]
+				else:
+					col = Color("7d8f5a").lerp(Color("3f5a37"), tree_density(x, y) / 36.0)
+					var rock := rockiness(x, y)
+					if rock > 0:
+						col = col.lerp(Color("8a8378"), minf(1.0, rock / 30.0))
+					if roads[sy * SW + sx] != 0:
+						col = col.lerp(Color("d8d2c0"), 0.55)
+			img.set_pixel(sx, sy, col)
+	return img

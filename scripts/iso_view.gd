@@ -1,0 +1,1253 @@
+class_name IsoView
+extends Node2D
+## 화면 그리기 담당. 지도와 플레이어를 좀보이드식 아이소메트릭 시점으로 그려요.
+## 뒤에 있는 것부터 앞에 있는 것 순서로 그려서 건물이 사람을 가리게 해요.
+## 지금은 전부 코드로 그린 도형이고, 나중에 그림 에셋으로 바꿀 자리예요.
+
+const PACK := Color("5b6b3a")
+
+var world: WorldMap
+var player: Player
+var zombies: Node
+var customers: Node
+var residents: Node
+var raiders: Node
+var vehicles: Node
+
+var _rings: Array[Dictionary] = []   # 소리 파문
+var _bits: Array[Dictionary] = []    # 튀는 피와 파편
+var _corpses: Array[Dictionary] = [] # 쓰러진 좀비 (잠시 뒤 사라져요)
+var _tracers: Array[Dictionary] = [] # 총알이 지나간 자국
+
+const CORPSE_TIME := 25.0
+
+var _time := 0.0
+var _ox := 0.0     # 그리기 기준점 (화면 좌표)
+var _oy := 0.0
+var _open := -1   # 지금 플레이어가 들어가 있는 건물 번호 (지붕을 걷어내고 안을 보여줘요)
+
+const WALL_STUB := 16.0   # 안을 들여다볼 때 남기는 벽 높이
+
+## 가구 그림. 조각 하나 = [u0, v0, u1, v1, z0, z1, 색]
+## u = 벽을 따라 가로(0~1), v = 벽에서 방 안쪽으로(0~1), z = 높이(픽셀)
+const FURN_ART := {
+	"bed": [[0.06, 0.0, 0.94, 0.08, 0, 24, "6b4a2e"], [0.06, 0.08, 0.94, 0.96, 0, 9, "6b4a2e"],
+		[0.1, 0.08, 0.9, 0.93, 9, 14, "e8e4da"], [0.25, 0.1, 0.75, 0.3, 14, 18, "ffffff"], [0.1, 0.42, 0.9, 0.93, 14, 16, "4a6fa5"]],
+	"wardrobe": [[0.08, 0.0, 0.92, 0.45, 0, 50, "7a5230"], [0.06, 0.0, 0.94, 0.47, 50, 53, "5e3d22"],
+		[0.47, 0.45, 0.53, 0.47, 6, 46, "3d2816"]],
+	"fridge": [[0.2, 0.0, 0.8, 0.5, 0, 46, "dfe5ea"], [0.2, 0.5, 0.8, 0.52, 28, 30, "8d979f"], [0.68, 0.5, 0.72, 0.53, 32, 42, "59636b"],
+		[0.68, 0.5, 0.72, 0.53, 10, 24, "59636b"]],
+	"counter": [[0.03, 0.0, 0.97, 0.5, 0, 21, "8a6a45"], [0.0, 0.0, 1.0, 0.54, 21, 24, "d9d2c4"],
+		[0.3, 0.5, 0.36, 0.52, 9, 13, "4a3824"], [0.64, 0.5, 0.7, 0.52, 9, 13, "4a3824"]],
+	"stove": [[0.12, 0.0, 0.88, 0.5, 0, 21, "9aa0a6"], [0.12, 0.0, 0.88, 0.5, 21, 23, "2b2d30"], [0.12, 0.0, 0.88, 0.07, 23, 32, "7d848a"],
+		[0.2, 0.5, 0.8, 0.52, 5, 15, "2b2d30"]],
+	"table": [[0.14, 0.2, 0.2, 0.26, 0, 17, "5e4426"], [0.8, 0.2, 0.86, 0.26, 0, 17, "5e4426"], [0.14, 0.76, 0.2, 0.82, 0, 17, "5e4426"],
+		[0.8, 0.76, 0.86, 0.82, 0, 17, "5e4426"], [0.1, 0.16, 0.9, 0.86, 17, 20, "9a7446"], [0.4, 0.4, 0.6, 0.6, 20, 22, "e6e0d0"]],
+	"sofa": [[0.05, 0.0, 0.95, 0.2, 0, 26, "5b7a5e"], [0.05, 0.2, 0.95, 0.7, 0, 11, "6f946f"], [0.05, 0.2, 0.18, 0.7, 11, 18, "5b7a5e"],
+		[0.82, 0.2, 0.95, 0.7, 11, 18, "5b7a5e"]],
+	"tv": [[0.15, 0.04, 0.85, 0.4, 0, 14, "6b4a2e"], [0.42, 0.16, 0.58, 0.24, 14, 17, "25272a"], [0.18, 0.18, 0.82, 0.22, 17, 40, "17181a"],
+		[0.21, 0.22, 0.79, 0.23, 19, 38, "3d5a80"]],
+	"bookshelf": [[0.05, 0.0, 0.95, 0.34, 0, 52, "6b4a2e"], [0.1, 0.34, 0.9, 0.36, 5, 15, "a23b3b"], [0.1, 0.34, 0.9, 0.36, 21, 31, "3b6ea2"],
+		[0.1, 0.34, 0.9, 0.36, 37, 47, "c9a23b"]],
+	"desk": [[0.05, 0.05, 0.14, 0.6, 0, 18, "7a5a36"], [0.86, 0.05, 0.95, 0.6, 0, 18, "7a5a36"], [0.03, 0.03, 0.97, 0.63, 18, 21, "a07c4c"],
+		[0.44, 0.14, 0.56, 0.2, 21, 24, "25272a"], [0.3, 0.14, 0.7, 0.18, 24, 38, "1c1d20"], [0.33, 0.18, 0.67, 0.19, 26, 36, "6fa3c9"]],
+	"toilet": [[0.3, 0.0, 0.7, 0.2, 0, 24, "f1f3f4"], [0.32, 0.2, 0.68, 0.6, 0, 11, "f1f3f4"], [0.36, 0.24, 0.64, 0.56, 11, 12, "c5ccd1"]],
+	"sink": [[0.3, 0.0, 0.7, 0.3, 0, 16, "c5ccd1"], [0.2, 0.0, 0.8, 0.42, 16, 21, "f1f3f4"], [0.3, 0.08, 0.7, 0.34, 21, 22, "9fb8c9"],
+		[0.28, 0.0, 0.72, 0.03, 30, 48, "a9d3e6"]],
+	"shelf": [[0.05, 0.05, 0.95, 0.5, 0, 4, "8d979f"], [0.05, 0.05, 0.95, 0.5, 18, 20, "8d979f"], [0.05, 0.05, 0.95, 0.5, 36, 38, "8d979f"],
+		[0.05, 0.05, 0.1, 0.5, 4, 36, "6c757c"], [0.9, 0.05, 0.95, 0.5, 4, 36, "6c757c"],
+		[0.14, 0.12, 0.42, 0.44, 4, 13, "c94f4f"], [0.5, 0.12, 0.86, 0.44, 4, 11, "e0b84c"],
+		[0.14, 0.12, 0.6, 0.44, 20, 29, "4f8fc9"], [0.66, 0.12, 0.86, 0.44, 20, 31, "6fbf73"]],
+	"register": [[0.02, 0.08, 0.98, 0.56, 0, 21, "7a5a36"], [0.0, 0.06, 1.0, 0.6, 21, 24, "c9b28a"], [0.36, 0.18, 0.66, 0.44, 24, 32, "33363a"],
+		[0.4, 0.18, 0.62, 0.24, 32, 38, "4b5056"]],
+	"rack": [[0.05, 0.05, 0.11, 0.5, 0, 46, "6c757c"], [0.89, 0.05, 0.95, 0.5, 0, 46, "6c757c"], [0.05, 0.05, 0.95, 0.5, 5, 7, "8d979f"],
+		[0.05, 0.05, 0.95, 0.5, 24, 26, "8d979f"], [0.05, 0.05, 0.95, 0.5, 44, 46, "8d979f"],
+		[0.16, 0.1, 0.46, 0.45, 7, 19, "b08a56"], [0.54, 0.1, 0.84, 0.45, 26, 37, "b08a56"], [0.2, 0.12, 0.4, 0.42, 26, 33, "59636b"]],
+	"crates": [[0.08, 0.08, 0.58, 0.58, 0, 20, "b08a56"], [0.46, 0.44, 0.92, 0.9, 0, 16, "a07c4c"], [0.14, 0.14, 0.5, 0.5, 20, 35, "c29a62"]],
+	"cabinet": [[0.2, 0.0, 0.8, 0.42, 0, 40, "8d979f"], [0.24, 0.42, 0.76, 0.44, 4, 14, "6c757c"], [0.24, 0.42, 0.76, 0.44, 16, 26, "6c757c"],
+		[0.24, 0.42, 0.76, 0.44, 28, 38, "6c757c"]],
+}
+
+
+func _ready() -> void:
+	add_to_group("fx_view")
+	world.noise.connect(_on_noise)
+
+
+## 피나 파편이 튀어요. pos = 게임 좌표, lift = 높이
+func burst(pos: Vector2, lift: float, color: Color, count: int) -> void:
+	var at := _iso(pos) - Vector2(0, lift * WorldMap.LOW_H + 26.0)
+	for i in count:
+		_bits.append({
+			"pos": at, "vel": Vector2(randf_range(-70.0, 70.0), randf_range(-150.0, -40.0)),
+			"age": 0.0, "color": color, "floor": at.y + 26.0,
+		})
+
+
+## 총알이 지나간 길을 잠깐 번쩍이는 선으로 보여줘요.
+func tracer(from: Vector2, to: Vector2, lift: float) -> void:
+	var up := Vector2(0, lift * WorldMap.LOW_H + 30.0)
+	_tracers.append({"a": _iso(from) - up, "b": _iso(to) - Vector2(0, 26.0), "age": 0.0})
+
+
+## 쓰러진 좀비를 그 자리에 남겨요.
+func corpse(pos: Vector2, look: Vector2, kind: String) -> void:
+	_corpses.append({"pos": pos, "look": look, "kind": kind, "age": 0.0})
+	if _corpses.size() > 40:
+		_corpses.pop_front()
+
+
+func _on_noise(pos: Vector2, radius: float) -> void:
+	if radius >= 100.0:
+		_rings.append({"pos": pos, "radius": radius, "age": 0.0})
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	for r in _rings:
+		r["age"] += delta
+	_rings = _rings.filter(func(r: Dictionary) -> bool: return r["age"] < 0.5)
+	for b in _bits:
+		b["age"] += delta
+		b["vel"] += Vector2(0, 520.0) * delta
+		b["pos"] += b["vel"] * delta
+		# 바닥에 닿으면 멈춰요.
+		if b["pos"].y > b["floor"]:
+			b["pos"].y = b["floor"]
+			b["vel"] = Vector2.ZERO
+	_bits = _bits.filter(func(b: Dictionary) -> bool: return b["age"] < 1.2)
+	for t in _tracers:
+		t["age"] += delta
+	_tracers = _tracers.filter(func(t: Dictionary) -> bool: return t["age"] < 0.09)
+	for c in _corpses:
+		c["age"] += delta
+	_corpses = _corpses.filter(func(c: Dictionary) -> bool: return c["age"] < CORPSE_TIME)
+	queue_redraw()
+
+
+# 화면에 보이는 범위 (대각선 번호와 좌우 번호). 큰 지도에서 보이는 칸만 그리려고 매 프레임 계산해요.
+var _d0 := 0
+var _d1 := 0
+var _e0 := 0
+var _e1 := 0
+var _view := Rect2()
+
+
+## 화면 좌표를 그리기 기준점에서 잰 값으로 돌려줘요.
+## 지도가 아주 넓어서 좌표가 수십만까지 커지는데, 그대로 그리면 숫자가 뭉개져서 도형이 깨져요.
+## 그래서 플레이어 근처를 기준점(_origin)으로 잡고, 거기서부터의 거리로 그려요.
+func _iso_t(tx: float, ty: float) -> Vector2:
+	return Vector2((tx - ty) * WorldMap.ISO_W * 0.5 - _ox, (tx + ty) * WorldMap.ISO_H * 0.5 - _oy)
+
+
+func _iso(pos: Vector2) -> Vector2:
+	return _iso_t(pos.x / WorldMap.TILE, pos.y / WorldMap.TILE)
+
+
+func _update_view_range() -> void:
+	var half := Vector2(640, 360)
+	var center := world.iso(player.position)
+	# 기준점에서 너무 멀어지면 기준점을 옮겨요.
+	if absf(center.x - _ox) > 4000.0 or absf(center.y - _oy) > 4000.0:
+		_ox = roundf(center.x / 64.0) * 64.0
+		_oy = roundf(center.y / 64.0) * 64.0
+		position = Vector2(_ox, _oy)
+	var cam := get_viewport().get_camera_2d()
+	if cam != null:
+		center = cam.get_screen_center_position()
+		half = get_viewport_rect().size / cam.zoom * 0.5
+	_view = Rect2(center - half, half * 2.0).grow(80.0)
+	var hw := WorldMap.ISO_W * 0.5
+	var hh := WorldMap.ISO_H * 0.5
+	# 높은 건물은 화면 아래쪽 칸에서도 위로 솟아 보이니까 아래로 더 넉넉히 잡아요.
+	_d0 = maxi(0, floori(_view.position.y / hh) - 1)
+	_d1 = mini(world.width + world.height - 2, ceili((_view.end.y + WorldMap.HIGH_H) / hh) + 1)
+	_e0 = floori(_view.position.x / hw) - 1
+	_e1 = ceili(_view.end.x / hw) + 1
+	_view.position -= Vector2(_ox, _oy)   # 이 뒤로는 기준점에서 잰 값으로 써요
+
+
+## 대각선 d에서 화면에 보이는 x 범위 (처음, 끝)
+func _x_range(d: int) -> Vector2i:
+	var xa := maxi(maxi(0, d - (world.height - 1)), ceili((d + _e0) / 2.0))
+	var xb := mini(mini(world.width - 1, d), floori((d + _e1) / 2.0))
+	return Vector2i(xa, xb)
+
+
+## 지붕에 가려서 안 보이는 곳에 있는지 (내가 들어가 있지 않은 건물 안)
+func _hidden(pos: Vector2, lift: float) -> bool:
+	var cell := world.cell_of(pos)
+	return lift < 0.3 and world.roof_of(cell) > 0 and world.walkable(cell, 0) and world.building_at(cell) != _open
+
+
+func _draw() -> void:
+	_update_view_range()
+	_open = -1
+	var pcell := world.cell_of(player.position)
+	if player.level == 0 and not player.flying and world.is_indoor(pcell):
+		_open = world.building_at(pcell)
+	_draw_ground()
+	_draw_traps()
+	_draw_corpses()
+	_draw_build_cursor()
+	_draw_rings()
+
+	# 사람과 좀비를 깊이(뒤 → 앞) 순서로 줄 세워요. 화면 밖 좀비는 건너뛰어요.
+	var actors: Array[Dictionary] = [{"depth": _depth(player.position, player.lift), "node": player}]
+	for z: Zombie in zombies.get_children():
+		if _view.has_point(_iso(z.position)) and not _hidden(z.position, z.lift):
+			actors.append({"depth": _depth(z.position, z.lift), "node": z})
+	for r: Resident in residents.get_children():
+		if _view.has_point(_iso(r.position)) and not _hidden(r.position, 0.0):
+			actors.append({"depth": _depth(r.position, 0.0), "node": r})
+	for r: Raider in raiders.get_children():
+		if _view.has_point(_iso(r.position)) and not _hidden(r.position, 0.0):
+			actors.append({"depth": _depth(r.position, 0.0), "node": r})
+	for c: Customer in customers.get_children():
+		if _view.has_point(_iso(c.position)) and not _hidden(c.position, 0.0):
+			actors.append({"depth": _depth(c.position, 0.0), "node": c})
+	if vehicles != null:
+		for car: Vehicle in vehicles.get_children():
+			if _view.grow(140.0).has_point(_iso(car.position)):
+				# 떠 있는 것은 건물에 가려지지 않게 맨 나중에 그려요.
+				actors.append({"depth": 1e12 if car.alt > 0.3 else _depth(car.position, 0.0) + 0.01, "node": car})
+	actors.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["depth"] < b["depth"])
+
+	var elevated := player.lift > 0.3
+	var body := _iso(player.position) - Vector2(0, 22)
+	var player_drawn := false
+	var next := 0
+	for d in range(_d0, _d1 + 1):
+		while next < actors.size() and actors[next]["depth"] <= d + 1:
+			var node: Node2D = actors[next]["node"]
+			if node == player:
+				player_drawn = true
+			_draw_actor(node)
+			next += 1
+		var xr := _x_range(d)
+		for x in range(xr.x, xr.y + 1):
+			var cell := Vector2i(x, d - x)
+			var t := world.tile_at(cell)
+			var top := world.roof_of(cell)
+			if top > 0 and (_open < 0 or world.building_at(cell) != _open):
+				var h := WorldMap.LOW_H if top == 1 else WorldMap.HIGH_H
+				# 사람을 가리는 건물은 반투명하게 해서 안 보이는 일이 없게 해요.
+				var alpha := 1.0
+				if player_drawn and not elevated and _covers(cell, h, body):
+					alpha = 0.3
+				# 들어가 있는 건물의 앞쪽을 가리는 이웃 건물도 비쳐 보이게 해요.
+				if _open >= 0:
+					var ob: Dictionary = world.buildings[_open]
+					if x >= ob["x"] and cell.y >= ob["y"] and x < ob["x"] + ob["w"] + 5 and cell.y < ob["y"] + ob["h"] + 5:
+						alpha = 0.25
+				_draw_block(cell, top, h, alpha)
+				if world.loot.has(Vector3i(x, cell.y, top)):
+					_draw_crate(cell, top, alpha)
+			elif t == "t":
+				_draw_tree(cell, 0.35 if player_drawn and not elevated and _covers(cell, 60.0, body) else 1.0)
+			elif t == "R":
+				_draw_rock(cell)
+			elif t == "w":
+				_draw_wall_stub(cell)
+			elif t == "d" or t == "o":
+				_draw_door(cell, t == "d")
+			elif t == "u":
+				_draw_furniture(cell)
+			elif t == "F" or t == "B":
+				_draw_fence(cell, t)
+			elif t == "T":
+				_draw_trader(cell)
+			elif t == "W" or t == "G" or t == "P" or t == "S" or t == "D":
+				_draw_facility(cell, t)
+			elif world.loot.has(Vector3i(x, cell.y, 0)):
+				_draw_crate(cell, 0, 1.0)
+	while next < actors.size():
+		_draw_actor(actors[next]["node"])
+		next += 1
+	_draw_bits()
+
+
+func _draw_bits() -> void:
+	for t in _tracers:
+		var k: float = 1.0 - t["age"] / 0.09
+		draw_line(t["a"], t["b"], Color(1.0, 0.92, 0.6, 0.8 * k), 2.0)
+		draw_circle(t["a"], 7.0 * k, Color(1.0, 0.85, 0.4, 0.9 * k))
+	for b in _bits:
+		var c: Color = b["color"]
+		c.a = clampf(1.0 - b["age"] / 1.2, 0.0, 1.0)
+		draw_circle(b["pos"], 2.2, c)
+
+
+func _draw_corpses() -> void:
+	for c in _corpses:
+		if not _view.has_point(_iso(c["pos"])):
+			continue
+		var pal: Dictionary = ZOMBIE_LOOK
+		if c["kind"] == "person":
+			pal = TRADER_LOOK
+		elif c["kind"] == "raider":
+			pal = RAIDER_DOWN
+		elif c["kind"] == "climber":
+			pal = CLIMBER_LOOK
+		elif c["kind"] == "brute":
+			pal = BRUTE_LOOK
+		# 마지막 5초 동안 서서히 사라져요.
+		var fade := clampf((CORPSE_TIME - c["age"]) / 5.0, 0.0, 1.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		modulate_corpse = fade
+		draw_colored_polygon(_ellipse(_iso(c["pos"]), 17.0, 8.0), Color(0.35, 0.05, 0.05, 0.45 * fade))
+		_draw_person(c["pos"], 0.0, c["look"], 0.0, false, false, "down", pal, 0.0, 1.35 if c["kind"] == "brute" else 1.0)
+		modulate_corpse = 1.0
+
+
+var modulate_corpse := 1.0
+
+
+func _depth(pos: Vector2, lift: float) -> float:
+	var u := pos / WorldMap.TILE
+	# 지붕 위에 있을 때는 밟고 있는 건물보다 나중에 그려야 해요.
+	return u.x + u.y + (1.5 if lift > 0.3 else 0.0)
+
+
+func _draw_rings() -> void:
+	for r in _rings:
+		var k: float = r["age"] / 0.5
+		var tiles: float = r["radius"] / WorldMap.TILE * lerpf(0.3, 1.0, k)
+		var pts := _ellipse(_iso(r["pos"]), tiles * WorldMap.ISO_W * 0.707, tiles * WorldMap.ISO_H * 0.707)
+		pts.append(pts[0])
+		draw_polyline(pts, Color(1, 1, 1, 0.22 * (1.0 - k)), 2.0)
+
+
+# ---------------------------------------------------------------- 지도
+
+func _draw_ground() -> void:
+	var a := Color("34363b")          # 차도
+	var b := Color("303237")
+	var walk_a := Color("4a4d54")     # 건물 옆 인도
+	var walk_b := Color("464950")
+	var crack := Color(0, 0, 0, 0.22)
+	for d in range(_d0, _d1 + 1):
+		var xr := _x_range(d)
+		for x in range(xr.x, xr.y + 1):
+			var y := d - x
+			var tile := world.tile_at(Vector2i(x, y))
+			if tile == " ":
+				continue   # 아직 안 만들어진 먼 구역
+			var paved := world.is_sidewalk(x, y)
+			var pts := PackedVector2Array([
+				_iso_t(x, y), _iso_t(x + 1, y),
+				_iso_t(x + 1, y + 1), _iso_t(x, y + 1),
+			])
+			var col := a if (x + y) % 2 == 0 else b
+			if paved:
+				col = walk_a if (x + y) % 2 == 0 else walk_b
+			var inside := _open >= 0 and world.building_at(Vector2i(x, y)) == _open
+			var natural := true
+			if tile == "," or tile == "t" or tile == "R":
+				col = Color("3c4a2c") if (x + y) % 2 == 0 else Color("394729")
+				if tile == "R":
+					col = col.lerp(Color("5a5750"), 0.5)
+			elif tile == ":":
+				col = Color("9c8d62") if (x + y) % 2 == 0 else Color("978859")
+			elif tile == "~":
+				col = Color("1d3b47").lerp(Color("24485a"), 0.5 + 0.5 * sin(_time * 0.8 + x * 0.7 + y * 0.45))
+			else:
+				natural = false
+			if inside:
+				# 들어가 있는 건물의 바닥
+				col = Buildings.TYPES[world.buildings[_open]["type"]]["floor"]
+				if (x + y) % 2 == 0:
+					col = col.lightened(0.06)
+			elif world.season == 3:
+				col = col.lerp(Color("e8eef5"), 0.45)   # 겨울에는 눈이 쌓여요
+			if world.is_settlement(Vector2i(x, y)):
+				col = col.lerp(Color("4a7fb5"), 0.42)   # 생존자 거점은 파란빛
+			elif world.is_my_zone(Vector2i(x, y)):
+				col = col.lerp(Color("4fae6a"), 0.16 if inside else 0.38)   # 내 안전 구역은 초록빛
+			draw_colored_polygon(pts, col)
+			# 군데군데 갈라진 틈과 얼룩 (칸 좌표로 정해져서 늘 같은 자리에 있어요)
+			var h := (x * 73856093) ^ (y * 19349663)
+			if tile == "~":
+				# 잔물결
+				if h % 5 == 0:
+					var c := _iso_t(x + 0.5, y + 0.5) + Vector2(sin(_time * 0.6 + x) * 4.0, 0)
+					draw_line(c + Vector2(-9, 0), c + Vector2(9, 0), Color(1, 1, 1, 0.07), 1.5)
+			elif natural:
+				# 풀포기와 조약돌
+				if h % 7 == 0 and tile != ":":
+					var c := _iso_t(x + 0.3 + float(h % 5) * 0.1, y + 0.5)
+					draw_line(c, c + Vector2(-2, -6), Color("56683a"), 1.5)
+					draw_line(c, c + Vector2(3, -5), Color("4d5e34"), 1.5)
+				elif h % 11 == 0:
+					draw_colored_polygon(_ellipse(_iso_t(x + 0.5, y + 0.6), 5.0, 2.5), Color(0, 0, 0, 0.14))
+			elif inside:
+				# 바닥 널 이음매
+				draw_line(pts[0], pts[1], Color(0, 0, 0, 0.12), 1.0)
+				draw_line(pts[0], pts[3], Color(0, 0, 0, 0.12), 1.0)
+			elif h % 17 == 0:
+				var c := _iso_t(x + 0.5, y + 0.5)
+				var k := float(h % 5) - 2.0
+				draw_line(c + Vector2(-12, k), c + Vector2(-2, k + 3.0), crack, 1.5)
+				draw_line(c + Vector2(-2, k + 3.0), c + Vector2(9, k - 1.0), crack, 1.5)
+			elif h % 23 == 0:
+				draw_colored_polygon(_ellipse(_iso_t(x + 0.5, y + 0.5), 9.0, 4.0), Color(0, 0, 0, 0.12))
+
+
+func _covers(cell: Vector2i, h: float, point: Vector2) -> bool:
+	var c := _iso_t(cell.x + 0.5, cell.y + 0.5)
+	if absf(point.x - c.x) > WorldMap.ISO_W * 0.5 + 12.0:
+		return false
+	return point.y > c.y - h - 24.0 and point.y < c.y + 24.0
+
+
+func _draw_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
+	var x := cell.x
+	var y := cell.y
+	var n := _iso_t(x, y)
+	var e := _iso_t(x + 1, y)
+	var s := _iso_t(x + 1, y + 1)
+	var w := _iso_t(x, y + 1)
+	var up := Vector2(0, -h)
+	var key := world.block_key(cell)
+
+	var top := Color("8a919c") if roof == 1 else Color("5d6388")
+	var wall := top
+	var bid := world.building_at(cell)
+	if bid >= 0:
+		# 들어갈 수 있는 건물은 종류마다 색이 달라요.
+		var look: Dictionary = Buildings.TYPES[world.buildings[bid]["type"]]
+		top = look["roof"]
+		wall = look["wall"]
+		if roof == 2:
+			top = top.darkened(0.15)
+			wall = wall.darkened(0.12)
+	if world.season == 3:
+		top = top.lerp(Color("eef3f8"), 0.55)   # 겨울 지붕의 눈
+	var left := wall.darkened(0.28)
+	var right := wall.darkened(0.45)
+	var edge := Color(top.darkened(0.65), alpha)
+	var rows := [[0.3, 0.68]] if roof == 1 else [[0.12, 0.36], [0.5, 0.74]]
+	var t := world.tile_at(cell)
+	var is_door := t == "d" or t == "o"
+
+	# 왼쪽 아래를 향한 벽
+	if world.block_key(cell + Vector2i(0, 1)) != key:
+		draw_colored_polygon(PackedVector2Array([w + up, s + up, s, w]), Color(left, alpha))
+		if is_door:
+			_draw_face_door(w, s, t == "d", alpha)
+		else:
+			for r in rows.size():
+				_draw_window(w, s, h, rows[r][0], rows[r][1], _lit(x, y, r), alpha)
+			# 속이 찬 건물은 몇 칸에 하나씩 문 그림만 있어요.
+			if bid < 0 and (x * 5 + y * 3) % 6 == 0:
+				var d0 := w.lerp(s, 0.36)
+				var d1 := w.lerp(s, 0.64)
+				draw_colored_polygon(PackedVector2Array([d0 - Vector2(0, 30), d1 - Vector2(0, 30), d1, d0]), Color(Color("3a2c20"), alpha))
+		draw_line(w, s, Color(0, 0, 0, 0.35 * alpha), 3.0)
+	# 오른쪽 아래를 향한 벽
+	if world.block_key(cell + Vector2i(1, 0)) != key:
+		draw_colored_polygon(PackedVector2Array([s + up, e + up, e, s]), Color(right, alpha))
+		if is_door:
+			_draw_face_door(s, e, t == "d", alpha)
+		else:
+			for r in rows.size():
+				_draw_window(s, e, h, rows[r][0], rows[r][1], _lit(x + 3, y, r), alpha)
+		draw_line(s, e, Color(0, 0, 0, 0.35 * alpha), 3.0)
+	# 지붕
+	draw_colored_polygon(PackedVector2Array([n + up, e + up, s + up, w + up]), Color(top, alpha))
+	if world.block_key(cell + Vector2i(0, -1)) != key:
+		draw_line(n + up, e + up, edge, 2.0)
+	if world.block_key(cell + Vector2i(1, 0)) != key:
+		draw_line(e + up, s + up, edge, 2.0)
+	if world.block_key(cell + Vector2i(0, 1)) != key:
+		draw_line(s + up, w + up, edge, 2.0)
+	if world.block_key(cell + Vector2i(-1, 0)) != key:
+		draw_line(w + up, n + up, edge, 2.0)
+	# 뒤쪽 벽에 난 문은 안 보이니까, 지붕 가장자리에 차양을 달아 표시해요.
+	if is_door:
+		for dir: Vector2i in [Vector2i(0, -1), Vector2i(-1, 0)]:
+			if world.block_key(cell + dir) != key:
+				var p0 := n + up
+				var p1 := (e if dir.y < 0 else w) + up
+				draw_line(p0.lerp(p1, 0.2), p0.lerp(p1, 0.8), Color(Color("d9a441"), alpha), 4.0)
+	# 지붕 위 환풍기 (상자가 없는 칸에 가끔)
+	if (x * 7 + y * 11) % 13 == 0 and not world.loot.has(Vector3i(x, y, roof)):
+		var c := _iso_t(x + 0.5, y + 0.5) + up
+		var vent := Color(top.darkened(0.3), alpha)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-9, -6), c + Vector2(0, -10), c + Vector2(9, -6), c + Vector2(0, -2)]), Color(top.lightened(0.12), alpha))
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-9, -6), c + Vector2(0, -2), c + Vector2(0, 5), c + Vector2(-9, 1)]), vent)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -2), c + Vector2(9, -6), c + Vector2(9, 1), c + Vector2(0, 5)]), Color(top.darkened(0.45), alpha))
+
+
+## 나무: 칸 좌표에 따라 크기와 색이 조금씩 달라요. 겨울에는 잎이 지고 눈이 얹혀요.
+func _draw_tree(cell: Vector2i, alpha: float) -> void:
+	var h := Region._hash(cell.x, cell.y)
+	var k := 0.85 + float(h % 40) / 100.0
+	var foot := _iso_t(cell.x + 0.5, cell.y + 0.5)
+	draw_colored_polygon(_ellipse(foot + Vector2(4, 2), 20.0 * k, 9.0 * k), Color(0, 0, 0, 0.28 * alpha))
+	var trunk := Color(Color("4a3724"), alpha)
+	draw_line(foot, foot + Vector2(0, -34.0 * k), trunk, 5.0)
+	var leaf := Color("2f4a2a").lerp(Color("3d5a2f"), float((h >> 6) % 10) / 10.0)
+	if world.season == 2:
+		leaf = leaf.lerp(Color("8a5a2a"), 0.55)   # 가을 단풍
+	if world.season == 3:
+		# 겨울: 앙상한 가지
+		draw_line(foot + Vector2(0, -26.0 * k), foot + Vector2(-13, -46) * k, trunk, 2.5)
+		draw_line(foot + Vector2(0, -30.0 * k), foot + Vector2(12, -50) * k, trunk, 2.5)
+		draw_line(foot + Vector2(0, -34.0 * k), foot + Vector2(-2, -58) * k, trunk, 2.5)
+		draw_colored_polygon(_ellipse(foot + Vector2(0, -52) * k, 12.0 * k, 4.0 * k), Color(0.92, 0.95, 0.98, 0.8 * alpha))
+		return
+	draw_colored_polygon(_ellipse(foot + Vector2(-7, -36) * k, 15.0 * k, 12.0 * k), Color(leaf.darkened(0.25), alpha))
+	draw_colored_polygon(_ellipse(foot + Vector2(8, -40) * k, 15.0 * k, 13.0 * k), Color(leaf.darkened(0.12), alpha))
+	draw_colored_polygon(_ellipse(foot + Vector2(0, -52) * k, 16.0 * k, 14.0 * k), Color(leaf, alpha))
+	draw_colored_polygon(_ellipse(foot + Vector2(-4, -57) * k, 8.0 * k, 6.0 * k), Color(leaf.lightened(0.12), alpha))
+
+
+func _draw_rock(cell: Vector2i) -> void:
+	var h := Region._hash(cell.x, cell.y)
+	var k := 0.8 + float(h % 50) / 100.0
+	var c := _iso_t(cell.x + 0.5, cell.y + 0.5)
+	var base := Color("6d6a62").lerp(Color("57554f"), float((h >> 5) % 10) / 10.0)
+	if world.season == 3:
+		base = base.lerp(Color("e8eef5"), 0.35)
+	draw_colored_polygon(_ellipse(c + Vector2(3, 3), 22.0 * k, 9.0 * k), Color(0, 0, 0, 0.25))
+	var top := PackedVector2Array([c + Vector2(-20, -4) * k, c + Vector2(-10, -24) * k, c + Vector2(6, -30) * k, c + Vector2(20, -12) * k, c + Vector2(22, 2) * k, c + Vector2(0, 10) * k])
+	draw_colored_polygon(top, base)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-20, -4) * k, c + Vector2(-10, -24) * k, c + Vector2(-2, -6) * k, c + Vector2(0, 10) * k]), base.darkened(0.25))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-10, -24) * k, c + Vector2(6, -30) * k, c + Vector2(4, -12) * k, c + Vector2(-2, -6) * k]), base.lightened(0.1))
+
+
+## 건물 바깥벽에 보이는 문. 닫힌 문은 나무색, 열린 문은 어두운 구멍이에요.
+func _draw_face_door(a: Vector2, b: Vector2, closed: bool, alpha: float) -> void:
+	var d0 := a.lerp(b, 0.22)
+	var d1 := a.lerp(b, 0.78)
+	var up := Vector2(0, -40)
+	draw_colored_polygon(PackedVector2Array([d0 + up, d1 + up, d1, d0]), Color(Color("3a2c20"), alpha))
+	var i0 := a.lerp(b, 0.27)
+	var i1 := a.lerp(b, 0.73)
+	var col := Color("9a6a3a") if closed else Color("0e0f12")
+	draw_colored_polygon(PackedVector2Array([i0 + Vector2(0, -36), i1 + Vector2(0, -36), i1, i0]), Color(col, alpha))
+	if closed:
+		draw_circle(a.lerp(b, 0.66) + Vector2(0, -17), 2.0, Color(Color("e8d08a"), alpha))
+	# 문 위의 노란 차양: 멀리서도 문이 어디인지 알 수 있어요.
+	draw_line(d0 + up, d1 + up, Color(Color("d9a441"), alpha), 4.0)
+
+
+## 칸 안의 상자 모양 하나. (x0, y0)~(x1, y1)은 지도 칸 단위, z0~z1은 높이(픽셀)
+func _slab(x0: float, y0: float, x1: float, y1: float, z0: float, z1: float, base: Color) -> void:
+	var n := _iso_t(x0, y0)
+	var e := _iso_t(x1, y0)
+	var s := _iso_t(x1, y1)
+	var w := _iso_t(x0, y1)
+	var lo := Vector2(0, -z0)
+	var up := Vector2(0, -z1)
+	draw_colored_polygon(PackedVector2Array([w + up, s + up, s + lo, w + lo]), base.darkened(0.22))
+	draw_colored_polygon(PackedVector2Array([s + up, e + up, e + lo, s + lo]), base.darkened(0.4))
+	draw_colored_polygon(PackedVector2Array([n + up, e + up, s + up, w + up]), base)
+
+
+## 들어가 있는 건물의 벽: 안이 보이게 낮게 잘라서 그려요.
+func _draw_wall_stub(cell: Vector2i) -> void:
+	var col: Color = Buildings.TYPES[world.buildings[_open]["type"]]["wall"]
+	_slab(cell.x, cell.y, cell.x + 1.0, cell.y + 1.0, 0.0, WALL_STUB, col)
+	var c := _iso_t(cell.x + 0.5, cell.y + 0.5) - Vector2(0, WALL_STUB)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-20, 0), c + Vector2(0, -10), c + Vector2(20, 0), c + Vector2(0, 10)]), col.darkened(0.55))
+
+
+## 들어가 있는 건물의 문. 닫힌 문은 문짝이 서 있고, 열린 문은 문틀만 있어요.
+func _draw_door(cell: Vector2i, closed: bool) -> void:
+	var x := float(cell.x)
+	var y := float(cell.y)
+	# 양옆이 벽이면 문이 가로(x)로 놓인 거예요.
+	var along_x := not world.walkable(cell + Vector2i.LEFT, 0) and not world.walkable(cell + Vector2i.RIGHT, 0)
+	var frame := Color("4a3824")
+	var leaf := Color("9a6a3a") if not world.broken_doors.has(cell) else Color("5a4630")
+	if along_x:
+		_slab(x, y + 0.3, x + 0.12, y + 0.7, 0.0, 40.0, frame)
+		if closed:
+			_slab(x + 0.12, y + 0.42, x + 0.88, y + 0.58, 0.0, 36.0, leaf)
+		elif not world.broken_doors.has(cell):
+			_slab(x + 0.12, y + 0.58, x + 0.24, y + 1.0, 0.0, 36.0, leaf)
+		_slab(x + 0.88, y + 0.3, x + 1.0, y + 0.7, 0.0, 40.0, frame)
+	else:
+		_slab(x + 0.3, y, x + 0.7, y + 0.12, 0.0, 40.0, frame)
+		if closed:
+			_slab(x + 0.42, y + 0.12, x + 0.58, y + 0.88, 0.0, 36.0, leaf)
+		elif not world.broken_doors.has(cell):
+			_slab(x + 0.58, y + 0.12, x + 1.0, y + 0.24, 0.0, 36.0, leaf)
+		_slab(x + 0.3, y + 0.88, x + 0.7, y + 1.0, 0.0, 40.0, frame)
+
+
+func _draw_furniture(cell: Vector2i) -> void:
+	var f: Dictionary = world.furniture.get(cell, {})
+	if f.is_empty():
+		return
+	var rot: int = f["rot"]
+	# 조각마다 칸 안의 자리를 구한 다음, 뒤에 있는 것부터 그려요.
+	var parts: Array[Array] = []
+	for p: Array in FURN_ART[f["type"]]:
+		var u0: float = p[0]
+		var v0: float = p[1]
+		var u1: float = p[2]
+		var v1: float = p[3]
+		var r: Array
+		match rot:
+			0: r = [u0, v0, u1, v1]
+			2: r = [u0, 1.0 - v1, u1, 1.0 - v0]
+			3: r = [v0, u0, v1, u1]
+			_: r = [1.0 - v1, u0, 1.0 - v0, u1]
+		parts.append([r[0], r[1], r[2], r[3], p[4], p[5], p[6]])
+	parts.sort_custom(func(a: Array, b: Array) -> bool:
+		var ka: float = a[0] + a[1] + a[2] + a[3] + float(a[4]) * 0.02
+		var kb: float = b[0] + b[1] + b[2] + b[3] + float(b[4]) * 0.02
+		return ka < kb)
+	var shade := 1.0 if not f["searched"] or Buildings.FURNITURE[f["type"]]["loot"] == "" else 0.88
+	for p in parts:
+		var col := Color(String(p[6]))
+		_slab(cell.x + p[0], cell.y + p[1], cell.x + p[2], cell.y + p[3], p[4], p[5], Color(col.r * shade, col.g * shade, col.b * shade))
+
+
+func _lit(x: int, y: int, row: int) -> bool:
+	return (x * 7 + y * 13 + row * 5) % 6 == 0
+
+
+func _draw_window(a: Vector2, b: Vector2, h: float, k0: float, k1: float, lit: bool, alpha: float) -> void:
+	var col := Color("e6c86a") if lit else Color("23262e")
+	var p0 := a.lerp(b, 0.26)
+	var p1 := a.lerp(b, 0.74)
+	draw_colored_polygon(PackedVector2Array([
+		p0 - Vector2(0, h * k1), p1 - Vector2(0, h * k1),
+		p1 - Vector2(0, h * k0), p0 - Vector2(0, h * k0),
+	]), Color(col, alpha))
+
+
+## 울타리(F)와 바리케이드(B)를 그려요. 옆 칸의 벽 쪽으로 판자가 이어져요.
+func _draw_fence(cell: Vector2i, t: String) -> void:
+	var barricade := t == "B"
+	var fh := 26.0 if barricade else 22.0
+	var wood := Color("d8b47c") if barricade else Color("b5814a")
+	var joins := "FB#H" if barricade else "FB"
+	if barricade:
+		# 부서질수록 어두워져요.
+		var hp: float = minf(1.0, world.barricade_hp.get(cell, WorldMap.BARRICADE_HP) / WorldMap.BARRICADE_HP)
+		wood = wood.darkened(0.45 * (1.0 - hp))
+	var c := _iso_t(cell.x + 0.5, cell.y + 0.5)
+	var any := false
+	# 뒤쪽 조각부터 그려요.
+	for dir: Vector2i in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+		if not joins.contains(world.tile_at(cell + dir)):
+			continue
+		any = true
+		var end := _iso_t(cell.x + 0.5 + dir.x * 0.5, cell.y + 0.5 + dir.y * 0.5)
+		var shade := wood.darkened(0.25) if dir.x != 0 else wood
+		draw_colored_polygon(PackedVector2Array([
+			c - Vector2(0, fh), end - Vector2(0, fh), end, c,
+		]), shade)
+		draw_line(c - Vector2(0, fh), end - Vector2(0, fh), wood.lightened(0.25), 2.0)
+		draw_line(c - Vector2(0, fh * 0.45), end - Vector2(0, fh * 0.45), wood.darkened(0.45), 1.5)
+		if barricade:
+			# 엇갈려 덧댄 판자
+			draw_line(c - Vector2(0, fh * 0.9), end - Vector2(0, fh * 0.1), wood.darkened(0.5), 2.5)
+	if barricade and not any:
+		# 이어질 벽이 없으면 양쪽으로 짧게 세워요.
+		for dir: Vector2 in [Vector2(-0.35, 0), Vector2(0.35, 0), Vector2(0, -0.35), Vector2(0, 0.35)]:
+			var end := _iso_t(cell.x + 0.5 + dir.x, cell.y + 0.5 + dir.y)
+			draw_colored_polygon(PackedVector2Array([
+				c - Vector2(0, fh), end - Vector2(0, fh), end, c,
+			]), wood.darkened(0.15))
+	draw_line(c, c - Vector2(0, fh + 5), wood.darkened(0.5), 4.0)
+
+
+## 칸 한가운데에 놓인 상자 모양 하나를 그려요. r = 반지름(칸 단위), h = 높이
+func _draw_box(cx: float, cy: float, r: float, h: float, base: Color) -> void:
+	var n := _iso_t(cx - r, cy - r)
+	var e := _iso_t(cx + r, cy - r)
+	var s := _iso_t(cx + r, cy + r)
+	var w := _iso_t(cx - r, cy + r)
+	var up := Vector2(0, -h)
+	draw_colored_polygon(PackedVector2Array([w + up, s + up, s, w]), base.darkened(0.25))
+	draw_colored_polygon(PackedVector2Array([s + up, e + up, e, s]), base.darkened(0.45))
+	draw_colored_polygon(PackedVector2Array([n + up, e + up, s + up, w + up]), base)
+
+
+## 거점 시설: 작업대, 발전기, 텃밭
+func _draw_facility(cell: Vector2i, t: String) -> void:
+	var cx := cell.x + 0.5
+	var cy := cell.y + 0.5
+	var f: Dictionary = world.facilities.get(cell, {})
+	var top := _iso_t(cx, cy)
+	match t:
+		"W":
+			_draw_box(cx, cy, 0.38, 18.0, Color("a57c4e"))
+			# 작업대 위의 연장. 전기가 들어오면 파랗게 빛나요.
+			var tool_col := Color("6fc3ff") if f.get("powered", false) else Color("c9ccd1")
+			draw_line(top + Vector2(-8, -20), top + Vector2(6, -17), tool_col, 3.0)
+			draw_circle(top + Vector2(8, -21), 3.0, tool_col)
+			if f.get("powered", false):
+				var at := top + Vector2(-16, -34)
+				draw_rect(Rect2(at, Vector2(32, 5)), Color(0, 0, 0, 0.6))
+				draw_rect(Rect2(at + Vector2(1, 1), Vector2(30.0 * f.get("progress", 0.0), 3)), Color("6fc3ff"))
+		"G":
+			var on: bool = f.get("on", false)
+			# 켜져 있으면 덜덜 떨려요.
+			var shake := sin(_time * 40.0) * 0.012 if on else 0.0
+			_draw_box(cx + shake, cy, 0.34, 24.0, Color("5a5f66"))
+			draw_line(top + Vector2(-12, -14), top + Vector2(4, -6), Color("f2c94c"), 3.0)
+			draw_circle(top + Vector2(0, -30), 4.0, Color("6fdc6f") if on else Color("70757c"))
+			if on:
+				# 연기
+				for i in 3:
+					var k := fmod(_time * 0.8 + i * 0.33, 1.0)
+					draw_circle(top + Vector2(10 + sin(k * 6.0) * 3.0, -28 - k * 26.0), 3.0 + k * 3.0, Color(0.8, 0.8, 0.8, 0.35 * (1.0 - k)))
+		"S":
+			_draw_box(cx, cy, 0.46, 20.0, Color("b48a58"))
+			# 줄무늬 천막
+			for i in 4:
+				var a := top + Vector2(-26 + i * 13, -44 + absf(i - 1.5) * 2.0)
+				draw_colored_polygon(PackedVector2Array([a, a + Vector2(13, 0), a + Vector2(13, 9), a + Vector2(0, 9)]),
+					Color("d9534f") if i % 2 == 0 else Color("f1ede4"))
+			draw_line(top + Vector2(-26, -22), top + Vector2(-26, -42), Color("5a4630"), 2.0)
+			draw_line(top + Vector2(26, -22), top + Vector2(26, -42), Color("5a4630"), 2.0)
+			# 진열한 물건이 있으면 판 위에 작은 상자들이 보여요.
+			var shown := 0
+			for item: String in f.get("stock", {}):
+				shown += f["stock"][item]
+			for i in mini(shown, 4):
+				draw_rect(Rect2(top + Vector2(-16 + i * 9, -27), Vector2(6, 6)), Color("f2c94c"))
+		"D":
+			_draw_box(cx, cy, 0.4, 8.0, Color("7d5a3a"))
+			# 이불과 베개. 주민이 살면 이불이 초록색이에요.
+			var blanket := Color("5fae6a") if f.get("resident", "") != "" else Color("8a8f98")
+			draw_colored_polygon(PackedVector2Array([
+				_iso_t(cx - 0.3, cy - 0.1) - Vector2(0, 10), _iso_t(cx + 0.3, cy - 0.1) - Vector2(0, 10),
+				_iso_t(cx + 0.3, cy + 0.32) - Vector2(0, 10), _iso_t(cx - 0.3, cy + 0.32) - Vector2(0, 10),
+			]), blanket)
+			draw_circle(_iso_t(cx, cy - 0.24) - Vector2(0, 11), 5.0, Color("f1ede4"))
+		"P":
+			_draw_box(cx, cy, 0.42, 6.0, Color("6b4a2b"))
+			var ready: int = f.get("ready", 0)
+			# 새싹은 늘 있고, 수확할 게 있으면 붉은 열매가 달려요.
+			for i in 4:
+				var p := _iso_t(cx - 0.2 + 0.4 * (i % 2), cy - 0.2 + 0.4 * (i / 2)) - Vector2(0, 8)
+				draw_line(p, p - Vector2(0, 7), Color("4fae4a"), 2.0)
+				draw_circle(p - Vector2(0, 8), 2.5, Color("6fcf5a"))
+				if i < ready * 2:
+					draw_circle(p - Vector2(2, 5), 2.5, Color("e2513c"))
+
+
+## 바닥에 깔린 덫
+func _draw_traps() -> void:
+	for cell: Vector2i in world.traps:
+		var c := _iso_t(cell.x + 0.5, cell.y + 0.5)
+		if not _view.has_point(c):
+			continue
+		draw_colored_polygon(_ellipse(c, 16.0, 8.0), Color(0.1, 0.1, 0.1, 0.55))
+		var uses: int = world.traps[cell]
+		for i in 6:
+			var ang := TAU * i / 6.0
+			var p := c + Vector2(cos(ang) * 10.0, sin(ang) * 5.0)
+			var col := Color("c9ccd1") if i < uses * 2 else Color("5a5f66")
+			draw_colored_polygon(PackedVector2Array([p + Vector2(-2, 0), p + Vector2(2, 0), p + Vector2(0, -8)]), col)
+
+
+## 상인과 가판대
+func _draw_trader(cell: Vector2i) -> void:
+	var cx := cell.x + 0.5
+	var cy := cell.y + 0.5
+	# 상인이 가판대 뒤에 서 있어요.
+	_draw_person(Vector2(cx - 0.18, cy - 0.18) * WorldMap.TILE, 0.0, Vector2(0, 1), 0.0, false, false,
+		"", TRADER_LOOK, 0.0)
+	var r := 0.4
+	var h := 17.0
+	var base := Color("7a5636")
+	var n := _iso_t(cx - r + 0.2, cy - r + 0.2)
+	var e := _iso_t(cx + r, cy - r + 0.2)
+	var s := _iso_t(cx + r, cy + r)
+	var w := _iso_t(cx - r + 0.2, cy + r)
+	var up := Vector2(0, -h)
+	draw_colored_polygon(PackedVector2Array([w + up, s + up, s, w]), base.darkened(0.2))
+	draw_colored_polygon(PackedVector2Array([s + up, e + up, e, s]), base.darkened(0.4))
+	draw_colored_polygon(PackedVector2Array([n + up, e + up, s + up, w + up]), base.lightened(0.1))
+	# 머리 위 노란 표시: 거래할 수 있는 사람
+	var mark := _iso_t(cx - 0.18, cy - 0.18) - Vector2(0, 60.0 + sin(_time * 3.0) * 2.0)
+	draw_circle(mark, 5.0, Color("f2c94c"))
+	draw_circle(mark, 2.2, Color("8a6a1e"))
+
+
+## 뒤질 수 있는 상자. 지상은 나무 상자, 지붕은 파란 보급 상자예요.
+func _draw_crate(cell: Vector2i, level: int, alpha: float) -> void:
+	var searched: bool = world.loot[Vector3i(cell.x, cell.y, level)]["searched"]
+	var base: Color = [Color("9a7445"), Color("4d86a0"), Color("c9a227")][level]
+	if searched:
+		base = base.darkened(0.5)
+	var lift := Vector2(0, -world.lift_of(level) * WorldMap.LOW_H)
+	var h := 6.0 if searched else 15.0
+	var r := 0.22
+	var cx := cell.x + 0.5
+	var cy := cell.y + 0.5
+	var n := _iso_t(cx - r, cy - r) + lift
+	var e := _iso_t(cx + r, cy - r) + lift
+	var s := _iso_t(cx + r, cy + r) + lift
+	var w := _iso_t(cx - r, cy + r) + lift
+	var up := Vector2(0, -h)
+	draw_colored_polygon(PackedVector2Array([w + up, s + up, s, w]), Color(base.darkened(0.25), alpha))
+	draw_colored_polygon(PackedVector2Array([s + up, e + up, e, s]), Color(base.darkened(0.45), alpha))
+	draw_colored_polygon(PackedVector2Array([n + up, e + up, s + up, w + up]), Color(base, alpha))
+	if not searched:
+		draw_line(n.lerp(s, 0.5) + up + Vector2(-7, 0), n.lerp(s, 0.5) + up + Vector2(7, 0), Color(base.darkened(0.5), alpha), 1.5)
+		# 안 뒤진 상자는 위에서 작은 빛이 깜빡여요.
+		var glow := 0.55 + 0.45 * sin(_time * 4.0 + cell.x)
+		draw_circle(n.lerp(s, 0.5) + up - Vector2(0, 12), 2.2, Color(1.0, 0.95, 0.6, glow * alpha))
+
+
+## E키가 작용할 칸을 바닥에 표시해요.
+func _draw_build_cursor() -> void:
+	if player.level != 0 or player.dead or player.lift > 0.1:
+		return
+	var cell := player.build_cell()
+	var t := world.tile_at(cell)
+	if not world.is_open(cell) and t != "f" and t != "B":
+		return
+	var col := Color(1, 1, 1, 0.35)
+	if t == "B":
+		col = Color(1.0, 0.75, 0.3, 0.6)
+	elif player.planks <= 0:
+		col = Color(1.0, 0.3, 0.3, 0.4)
+	var pts := PackedVector2Array([
+		_iso_t(cell.x, cell.y), _iso_t(cell.x + 1, cell.y),
+		_iso_t(cell.x + 1, cell.y + 1), _iso_t(cell.x, cell.y + 1),
+		_iso_t(cell.x, cell.y),
+	])
+	draw_polyline(pts, col, 2.0)
+
+
+# ---------------------------------------------------------------- 사람
+
+func _ellipse(center: Vector2, rx: float, ry: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 16:
+		var ang := TAU * i / 16.0
+		pts.append(center + Vector2(cos(ang) * rx, sin(ang) * ry))
+	return pts
+
+
+func _limb(a: Vector2, b: Vector2, col: Color, width: float) -> void:
+	draw_line(a, b, col, width)
+	draw_circle(a, width * 0.5, col)
+	draw_circle(b, width * 0.5, col)
+
+
+const PLAYER_LOOK := {
+	"skin": Color("e8b896"), "shirt": Color("c94f3d"), "pants": Color("2f3b52"),
+	"shoes": Color("1b1b1f"), "hair": Color("2a1d14"), "pack": true,
+}
+const TRADER_LOOK := {
+	"skin": Color("d9a47c"), "shirt": Color("3f78b5"), "pants": Color("4a4036"),
+	"shoes": Color("1b1b1f"), "hair": Color("6b6b6b"), "pack": false,
+}
+const RAIDER_DOWN := {
+	"skin": Color("c99b78"), "shirt": Color("26262b"), "pants": Color("1c1c20"),
+	"shoes": Color("0f0f12"), "hair": Color("a3261f"), "pack": false,
+}
+const CLIMBER_LOOK := {
+	"skin": Color("9a86b8"), "shirt": Color("4b3f66"), "pants": Color("2c2838"),
+	"shoes": Color("1e1b26"), "hair": Color("241d33"), "pack": false,
+}
+const BRUTE_LOOK := {
+	"skin": Color("a08a72"), "shirt": Color("7a2f2a"), "pants": Color("3a2a26"),
+	"shoes": Color("1f1715"), "hair": Color("2b1d18"), "pack": false,
+}
+const ZOMBIE_LOOK := {
+	"skin": Color("8fa67a"), "shirt": Color("5c6156"), "pants": Color("3b3a33"),
+	"shoes": Color("26251f"), "hair": Color("30301f"), "pack": false,
+}
+
+
+func _draw_actor(node: Node2D) -> void:
+	if node == player:
+		_draw_player()
+	elif node is Vehicle:
+		_draw_vehicle(node)
+	elif node is Customer:
+		_draw_customer(node)
+	elif node is Resident:
+		_draw_resident(node)
+	elif node is Raider:
+		_draw_raider(node)
+	else:
+		_draw_zombie(node)
+
+
+# ---------------------------------------------------------------- 탈것
+
+const CAR_COLORS: Array[Color] = [Color("8a3b34"), Color("3d5a80"), Color("c9c2b0"), Color("4a5d43"), Color("2b2d33"), Color("b08a3c")]
+
+## 탈것의 한 부분인 상자. c = 탈것 중심(칸 좌표), f = 향한 방향, f0~f1 = 앞뒤, s0~s1 = 좌우 (칸 단위), z0~z1 = 높이(픽셀)
+func _obox(c: Vector2, f: Vector2, f0: float, f1: float, s0: float, s1: float, z0: float, z1: float, col: Color) -> void:
+	var r := Vector2(-f.y, f.x)
+	var p: Array[Vector2] = [c + f * f0 + r * s0, c + f * f1 + r * s0, c + f * f1 + r * s1, c + f * f0 + r * s1]
+	var q: Array[Vector2] = []
+	for t in p:
+		q.append(_iso_t(t.x, t.y))
+	# 옆면 네 개 중 화면 앞쪽을 향한 것만 그려요 (바깥 방향이 화면 아래쪽인 면).
+	var mid := (q[0] + q[2]) * 0.5
+	for i in 4:
+		var a := q[i]
+		var b := q[(i + 1) % 4]
+		var out := (a + b) * 0.5 - mid
+		if out.y <= 0.0:
+			continue
+		var shade := 0.22 if out.x < 0.0 else 0.4
+		_quad(a - Vector2(0, z1), b - Vector2(0, z1), b - Vector2(0, z0), a - Vector2(0, z0), col.darkened(shade))
+	var lift := Vector2(0, z1)
+	_quad(q[0] - lift, q[1] - lift, q[2] - lift, q[3] - lift, col)
+
+
+## 사각형 하나. 너무 가늘어서 면으로 못 그리는 것은 선으로 그려요.
+func _quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color) -> void:
+	var area := absf((c - a).cross(d - b)) * 0.5
+	if area < 6.0:
+		draw_line((a + d) * 0.5, (b + c) * 0.5, col, maxf(1.5, a.distance_to(d)))
+	else:
+		draw_colored_polygon(PackedVector2Array([a, b, c, d]), col)
+
+
+func _draw_vehicle(car: Vehicle) -> void:
+	var c := car.position / WorldMap.TILE
+	var f := car.heading
+	var up := car.alt * Vehicle.FLY_LIFT * WorldMap.LOW_H
+	var col: Color = CAR_COLORS[car.tint % CAR_COLORS.size()]
+	if car.broken():
+		col = col.lerp(Color("3a3632"), 0.7)
+	var ground := _iso(car.position)
+	var dark := Color("1c1d20")
+	# 그림자: 떠 있으면 작고 옅어져요.
+	var sh := 1.0 - car.alt * 0.45
+	var big := 1.0 if car.kind in ["car", "boat"] else (1.5 if car.kind in ["helicopter", "plane"] else 0.6)
+	if car.kind != "boat":
+		draw_colored_polygon(_ellipse(ground + Vector2(3, 3), 34.0 * big * sh, 15.0 * big * sh), Color(0, 0, 0, 0.3 * sh))
+	match car.kind:
+		"car":
+			for side: float in [-0.42, 0.34]:
+				_obox(c, f, -0.62, -0.38, side, side + 0.08, 0.0, 8.0, dark)
+				_obox(c, f, 0.38, 0.62, side, side + 0.08, 0.0, 8.0, dark)
+			_obox(c, f, -0.88, 0.88, -0.4, 0.4, 5.0, 17.0, col)
+			_obox(c, f, -0.55, 0.3, -0.35, 0.35, 17.0, 27.0, Color("2f3f4c") if not car.broken() else Color("24262a"))
+			_obox(c, f, -0.5, 0.25, -0.35, 0.35, 27.0, 29.0, col.lightened(0.08))
+			if not car.broken():
+				_obox(c, f, 0.84, 0.89, -0.36, -0.2, 9.0, 13.0, Color("f2e6b0"))
+				_obox(c, f, 0.84, 0.89, 0.2, 0.36, 9.0, 13.0, Color("f2e6b0"))
+		"motorcycle", "bicycle":
+			var thin := 0.035 if car.kind == "bicycle" else 0.07
+			var body_h := 12.0 if car.kind == "bicycle" else 15.0
+			_obox(c, f, -0.48, -0.2, -thin, thin, 0.0, 11.0, dark)
+			_obox(c, f, 0.2, 0.48, -thin, thin, 0.0, 11.0, dark)
+			_obox(c, f, -0.3, 0.3, -thin, thin, 7.0, body_h, col if car.kind == "motorcycle" else Color("7d8a94"))
+			_obox(c, f, 0.22, 0.3, -0.16, 0.16, body_h + 3.0, body_h + 5.0, dark)
+			if car.rider != null:
+				_draw_person(car.position, 0.2, player.look, 0.0, false, false, "", PLAYER_LOOK, player.hurt_flash / 0.3)
+		"boat":
+			_obox(c, f, -0.9, 0.75, -0.36, 0.36, 0.0, 8.0, Color("d8d4c8") if not car.broken() else Color("6a665e"))
+			_obox(c, f, 0.75, 1.05, -0.2, 0.2, 0.0, 8.0, Color("d8d4c8") if not car.broken() else Color("6a665e"))
+			_obox(c, f, -0.75, 0.7, -0.27, 0.27, 8.0, 9.0, col.darkened(0.2))
+			_obox(c, f, -1.0, -0.88, -0.1, 0.1, 2.0, 15.0, dark)
+			if car.rider != null:
+				_draw_person(car.position, 0.12, player.look, 0.0, false, false, "", PLAYER_LOOK, player.hurt_flash / 0.3)
+		"helicopter":
+			_obox(c, f, -0.5, 0.6, -0.45, -0.38, up, up + 3.0, dark)
+			_obox(c, f, -0.5, 0.6, 0.38, 0.45, up, up + 3.0, dark)
+			_obox(c, f, -1.75, -0.55, -0.07, 0.07, up + 15.0, up + 21.0, col.darkened(0.1))
+			_obox(c, f, -1.85, -1.65, -0.03, 0.03, up + 15.0, up + 36.0, col)
+			_obox(c, f, -0.6, 0.65, -0.38, 0.38, up + 4.0, up + 27.0, col)
+			_obox(c, f, 0.65, 0.95, -0.3, 0.3, up + 6.0, up + 21.0, Color("2f3f4c"))
+			_obox(c, f, -0.1, 0.1, -0.1, 0.1, up + 27.0, up + 33.0, dark)
+			var hub := _iso_t(c.x, c.y) - Vector2(0, up + 34.0)
+			for k in 2:
+				var blade := Vector2.from_angle(car.spin + k * PI * 0.5) * 1.7
+				var a := _iso_t(c.x + blade.x, c.y + blade.y) - Vector2(0, up + 34.0)
+				draw_line(hub * 2.0 - a, a, Color(0.1, 0.1, 0.12, 0.85 if car.rider == null else 0.5), 4.0)
+		"plane":
+			_obox(c, f, 0.1, 0.3, -0.5, -0.42, up, up + 7.0, dark)
+			_obox(c, f, 0.1, 0.3, 0.42, 0.5, up, up + 7.0, dark)
+			_obox(c, f, -1.35, -1.05, -0.55, 0.55, up + 13.0, up + 15.0, col.darkened(0.1))
+			_obox(c, f, -1.35, -1.1, -0.03, 0.03, up + 15.0, up + 33.0, col)
+			_obox(c, f, -1.3, 1.0, -0.2, 0.2, up + 6.0, up + 19.0, Color("d8d4c8"))
+			_obox(c, f, -0.15, 0.4, -1.6, 1.6, up + 19.0, up + 21.0, col)
+			_obox(c, f, 0.2, 0.6, -0.17, 0.17, up + 19.0, up + 24.0, Color("2f3f4c"))
+			var nose := c + f * 1.05
+			var tip := _iso_t(nose.x, nose.y) - Vector2(0, up + 12.0)
+			var sweep := Vector2(cos(car.spin * 2.0) * 3.0, sin(car.spin * 2.0) * 13.0)
+			draw_line(tip - sweep, tip + sweep, Color(0.1, 0.1, 0.12, 0.8), 3.0)
+
+
+func _draw_player() -> void:
+	if player.vehicle != null and not player.dead:
+		return   # 타고 있을 때는 탈것과 함께 그려요
+	var pose := player.pose
+	if player.dead:
+		pose = "down"
+	elif pose == "" and player.swing_t > 0.0:
+		pose = "swing" if player.swing_kind == "hit" else ("aim" if player.swing_kind == "shoot" else "lunge")
+	elif pose == "" and Gear.WEAPONS[player.equipped]["gun"] and player.aiming:
+		pose = "aim"
+	if player.aiming and not player.dead:
+		# 조준선: 근접 무기는 닿는 거리까지, 총은 조금 더 멀리 보여 줘요.
+		var gear: Dictionary = Gear.WEAPONS[player.equipped]
+		var reach: float = minf(gear["range"], 380.0) if gear["gun"] else gear["reach"]
+		var from := _iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H + 26)
+		var to := _iso(player.position + player._aim_dir() * reach) - Vector2(0, player.lift * WorldMap.LOW_H + 26)
+		draw_line(from.lerp(to, 0.25), to, Color(1, 1, 1, 0.22), 2.0)
+		draw_circle(to, 4.0, Color(1, 0.9, 0.6, 0.55))
+	_draw_person(player.position, player.lift, player.look, player.anim_phase,
+		player.moving, player.sprinting, pose, PLAYER_LOOK, player.hurt_flash / 0.3)
+	# 상자를 뒤지는 동안 머리 위에 진행 막대가 차올라요.
+	if player.search_progress > 0.0:
+		var at := _iso(player.position) - Vector2(18, player.lift * WorldMap.LOW_H + 62)
+		draw_rect(Rect2(at, Vector2(36, 6)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(at + Vector2(1, 1), Vector2(34 * player.search_progress, 4)), Color("f2c94c"))
+
+
+func _draw_zombie(z: Zombie) -> void:
+	var pose := "shamble"
+	if z.climb_t >= 0.0:
+		pose = "climb"
+	elif z.attack_t >= 0.0 or z.bashing:
+		pose = "lunge"
+	elif z.state == Zombie.State.CHASE:
+		pose = "reach"
+	var pal: Dictionary = ZOMBIE_LOOK
+	if z.kind == "climber":
+		pal = CLIMBER_LOOK
+	elif z.kind == "brute":
+		pal = BRUTE_LOOK
+	_draw_person(z.position, z.lift, z.look, z.anim_phase, z.moving,
+		z.state == Zombie.State.CHASE and (z.runs or z.kind != "walker"),
+		pose, pal, z.hurt_flash / 0.2, z.size())
+	var head := _iso(z.position) - Vector2(0, z.lift * WorldMap.LOW_H + 50.0 * z.size())
+	# 체력이 깎인 좀비는 머리 위에 체력 막대가 보여요.
+	if z.health < z.max_health:
+		var bar := head - Vector2(13, 2)
+		draw_rect(Rect2(bar, Vector2(26, 4)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(bar + Vector2(1, 1), Vector2(24.0 * z.health / z.max_health, 2)), Color("d9534f"))
+	if z.stun > 0.0:
+		return
+	# 머리 위 표시: 빨강 = 쫓는 중, 노랑 = 소리를 듣고 확인하러 가는 중
+	var mark := head - Vector2(0, 8)
+	if z.state == Zombie.State.CHASE:
+		draw_colored_polygon(PackedVector2Array([
+			mark + Vector2(0, -5), mark + Vector2(4, 0), mark + Vector2(0, 5), mark + Vector2(-4, 0),
+		]), Color("ff4d3d"))
+	elif z.state == Zombie.State.INVESTIGATE:
+		draw_circle(mark, 3.0, Color("f2c94c"))
+
+
+## 약탈자. 검은 옷에 붉은 두건. 훔친 것을 들고 있으면 머리 위에 동전이 보여요.
+func _draw_raider(r: Raider) -> void:
+	var pal := {
+		"skin": Color("c99b78"), "shirt": Color("26262b"), "pants": Color("1c1c20"),
+		"shoes": Color("0f0f12"), "hair": Color("a3261f"), "pack": true,
+	}
+	var pose := "swing" if r.swing_t > 0.0 else ("air" if r.lift > 0.2 else "")
+	_draw_person(r.position, r.lift, r.look, r.anim_phase, r.moving, r.state == Raider.State.FLEE,
+		pose, pal, r.hurt_flash / 0.2)
+	var head := _iso(r.position) - Vector2(0, r.lift * WorldMap.LOW_H + 52.0)
+	if r.health < r.max_health:
+		var bar := head - Vector2(13, 2)
+		draw_rect(Rect2(bar, Vector2(26, 4)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(bar + Vector2(1, 1), Vector2(24.0 * r.health / r.max_health, 2)), Color("d9534f"))
+	var mark := head - Vector2(0, 9)
+	if r.carrying_money > 0 or r.carrying_parts > 0 or r.carrying_scrap > 0:
+		draw_circle(mark, 4.5, Color("f2c94c"))
+	else:
+		draw_colored_polygon(PackedVector2Array([mark + Vector2(-5, -4), mark + Vector2(5, -4), mark + Vector2(0, 5)]), Color("ff4d3d"))
+
+
+## 거점 주민. 초록 옷을 입고, 경비는 창을 들어요.
+func _draw_resident(r: Resident) -> void:
+	var pal := {
+		"skin": Color("dcaa84"), "shirt": Color("3f9a5a"), "pants": Color("3d4a3a"),
+		"shoes": Color("1b1b1f"), "hair": Color("2e2218"), "pack": false,
+	}
+	var pose := "swing" if r.stab_t > 0.0 else ""
+	_draw_person(r.position, 0.0, r.look, r.anim_phase, r.moving, false, pose, pal, r.hurt_flash / 0.2)
+	var head := _iso(r.position) - Vector2(0, 58)
+	if r.health < Resident.MAX_HEALTH - 1.0:
+		var bar := head + Vector2(-13, 7)
+		draw_rect(Rect2(bar, Vector2(26, 4)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(bar + Vector2(1, 1), Vector2(24.0 * r.health / Resident.MAX_HEALTH, 2)), Color("6fcf6f"))
+	# 머리 위 표시: 파랑 = 경비, 노랑 = 가게 보기, 회색 = 배고픔
+	if r.hungry():
+		draw_circle(head, 3.5, Color("8a8f98"))
+	elif r.role() == 1:
+		draw_rect(Rect2(head - Vector2(3.5, 3.5), Vector2(7, 7)), Color("6fc3ff"))
+	elif r.role() == 2:
+		draw_rect(Rect2(head - Vector2(3.5, 3.5), Vector2(7, 7)), Color("f2c94c"))
+
+
+## 내 가게에 오는 손님. 옷 색이 저마다 달라요.
+func _draw_customer(c: Customer) -> void:
+	var pal := {
+		"skin": Color("dcaa84"), "shirt": c.shirt, "pants": Color("3d3d45"),
+		"shoes": Color("1b1b1f"), "hair": Color("3a2a1c"), "pack": true,
+	}
+	_draw_person(c.position, 0.0, c.look, c.anim_phase, c.moving, c.scared, "", pal, c.hurt_flash / 0.2)
+	var mark := _iso(c.position) - Vector2(0, 58)
+	if c.scared:
+		draw_circle(mark, 3.5, Color("ff4d3d"))
+	elif c.state != Customer.State.LEAVING:
+		# 사러 오는 중: 초록 동전
+		draw_circle(mark, 4.5, Color("6fdc6f"))
+		draw_circle(mark, 2.0, Color("2f7a2f"))
+
+
+## 사람 모양 하나를 그려요. 플레이어와 좀비, 손님이 같이 써요.
+func _draw_person(pos: Vector2, lift: float, look: Vector2, ph: float, moving: bool, fast: bool,
+		pose: String, pal: Dictionary, flash: float, scale_k: float = 1.0) -> void:
+	var red := Color("ff3b30")
+	var skin: Color = pal["skin"].lerp(red, flash * 0.7)
+	var shirt: Color = pal["shirt"].lerp(red, flash * 0.7)
+	var pants: Color = pal["pants"].lerp(red, flash * 0.5)
+	var shoes: Color = pal["shoes"]
+	var hair: Color = pal["hair"]
+	var has_pack: bool = pal["pack"]
+	var ground := _iso(pos)
+	_draw_person_at(ground, pos, lift, look, ph, moving, fast, pose, skin, shirt, pants, shoes, hair, has_pack, scale_k)
+
+
+func _draw_person_at(ground: Vector2, pos: Vector2, lift: float, look: Vector2, ph: float, moving: bool, fast: bool,
+		pose: String, skin: Color, shirt: Color, pants: Color, shoes: Color, hair: Color, has_pack: bool, scale_k: float) -> void:
+	# 그림자: 발밑 바닥(거리 또는 지붕)에 떨어져요.
+	var surface := 0.0
+	var under := world.roof_of(world.cell_of(pos))
+	if lift > 1.5 and under == 2:
+		surface = WorldMap.HIGH_H
+	elif lift > 0.5 and under == 1:
+		surface = WorldMap.LOW_H
+	var height := lift * WorldMap.LOW_H
+	var gap := maxf(0.0, height - surface)
+	var shrink := clampf(1.0 - gap / 160.0, 0.5, 1.0)
+	draw_colored_polygon(
+		_ellipse(ground - Vector2(0, surface), 11.0 * shrink, 5.5 * shrink), Color(0, 0, 0, 0.35))
+
+	var feet := ground - Vector2(0, height)
+	# 덩치는 크게, 기는 놈은 작게: 발을 기준으로 전체를 늘이거나 줄여요.
+	if scale_k != 1.0:
+		draw_set_transform(feet * (1.0 - scale_k), 0.0, Vector2(scale_k, scale_k))
+	_draw_body(feet, look, ph, moving, fast, pose, skin, shirt, pants, shoes, hair, has_pack)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_body(feet: Vector2, look: Vector2, ph: float, moving: bool, fast: bool,
+		pose: String, skin: Color, shirt: Color, pants: Color, shoes: Color, hair: Color, has_pack: bool) -> void:
+	var l := look.normalized()
+	var along := Vector2(l.x, l.y * 0.5)      # 바라보는 방향 (바닥에 눕힌 모양)
+	var side := Vector2(-l.y, l.x * 0.5)      # 몸의 좌우 방향
+
+	if pose == "down":
+		# 쓰러진 모습
+		pants.a = modulate_corpse
+		shirt.a = modulate_corpse
+		hair.a = modulate_corpse
+		var a := feet - along * 12.0
+		var b := feet + along * 10.0
+		_limb(a, feet, pants, 6.0)
+		_limb(feet - Vector2(0, 3), b - Vector2(0, 3), shirt, 10.0)
+		draw_circle(b + along * 7.0 - Vector2(0, 4), 6.0, hair)
+		return
+
+	var swing := 0.0
+	var step_up := 0.0
+	var bob := sin(_time * 2.2) * 0.6
+	var lean := Vector2.ZERO
+	if moving and (pose == "" or pose == "shamble" or pose == "reach"):
+		swing = 10.0 if fast else 6.5
+		step_up = 6.0 if fast else 3.5
+		bob = absf(sin(ph)) * (2.5 if fast else 1.5)
+		lean = along * (5.0 if fast else 2.0)
+	if pose == "shamble" or pose == "reach" or pose == "lunge":
+		lean += along * 4.0               # 좀비는 늘 앞으로 구부정해요
+		step_up *= 0.5
+
+	var foot_l := feet + side * 3.0 + along * swing * sin(ph) - Vector2(0, maxf(0.0, cos(ph)) * step_up)
+	var foot_r := feet - side * 3.0 - along * swing * sin(ph) - Vector2(0, maxf(0.0, -cos(ph)) * step_up)
+	var hip := feet - Vector2(0, 17.0 + bob)
+	var shoulder := hip - Vector2(0, 15.0) + lean
+	var head := shoulder - Vector2(0, 8.0) + lean * 0.3
+	var arm_drop := 8.0 if fast else 12.0
+	var hand_l := shoulder + side * 6.0 + Vector2(0, arm_drop) - along * swing * 0.9 * sin(ph)
+	var hand_r := shoulder - side * 6.0 + Vector2(0, arm_drop) + along * swing * 0.9 * sin(ph)
+
+	if pose == "climb":
+		# 벽에 매달려 팔을 위로 뻗고 다리를 번갈아 차요.
+		var kick := sin(_time * 16.0) * 2.5
+		foot_l = feet + side * 3.0 + Vector2(0, kick)
+		foot_r = feet - side * 3.0 - Vector2(0, kick)
+		hand_l = shoulder + side * 5.0 + along * 4.0 - Vector2(0, 13.0 + kick)
+		hand_r = shoulder - side * 5.0 + along * 4.0 - Vector2(0, 13.0 - kick)
+	elif pose == "air":
+		# 공중에서는 무릎을 당기고 팔을 앞으로 뻗어요.
+		foot_l = feet + side * 3.0 + along * 5.0 - Vector2(0, 8.0)
+		foot_r = feet - side * 3.0 - along * 4.0 - Vector2(0, 5.0)
+		hand_l = shoulder + side * 6.0 + along * 7.0 + Vector2(0, 1.0)
+		hand_r = shoulder - side * 6.0 + along * 7.0 + Vector2(0, 3.0)
+		shoulder += along * 3.0
+		head += along * 3.0
+	elif pose == "aim":
+		# 총을 앞으로 겨눠요.
+		hand_r = shoulder - side * 3.0 + along * 11.0 + Vector2(0, 3.0)
+		hand_l = shoulder + side * 3.0 + along * 9.0 + Vector2(0, 4.0)
+	elif pose == "swing":
+		# 한 팔을 앞으로 뻗어 몽둥이를 휘둘러요.
+		hand_r = shoulder - side * 4.0 + along * 13.0 + Vector2(0, 2.0)
+		hand_l = shoulder + side * 6.0 + Vector2(0, 10.0)
+		shoulder += along * 2.0
+		head += along * 2.0
+	elif pose == "reach" or pose == "lunge":
+		# 두 팔을 앞으로 뻗어요. 공격할 때는 더 멀리 뻗어요.
+		var reach := 16.0 if pose == "lunge" else 11.0
+		var sway := sin(_time * 9.0) * 1.5
+		hand_l = shoulder + side * 5.0 + along * reach + Vector2(0, 1.0 + sway)
+		hand_r = shoulder - side * 5.0 + along * reach + Vector2(0, 1.0 - sway)
+
+	var away := l.y < -0.1                    # 카메라를 등지고 있는지
+	var l_is_back := side.y < 0.0             # 왼팔이 화면 뒤쪽인지
+	var sl := shoulder + side * 5.0
+	var sr := shoulder - side * 5.0
+
+	# 뒤쪽 팔 → 다리 → (가방) → 몸통 → (가방) → 앞쪽 팔 → 머리
+	if l_is_back:
+		_limb(sl, hand_l, shirt.darkened(0.25), 4.0)
+		draw_circle(hand_l, 2.2, skin.darkened(0.15))
+	else:
+		_limb(sr, hand_r, shirt.darkened(0.25), 4.0)
+		draw_circle(hand_r, 2.2, skin.darkened(0.15))
+	_limb(hip + side * 2.5, foot_l, pants, 5.0)
+	_limb(hip - side * 2.5, foot_r, pants, 5.0)
+	draw_circle(foot_l, 3.0, shoes)
+	draw_circle(foot_r, 3.0, shoes)
+
+	var pack_pos := hip.lerp(shoulder, 0.6) - along * 5.0
+	if has_pack and not away:
+		draw_circle(pack_pos, 6.0, PACK)
+	_limb(hip, shoulder, shirt, 10.0)
+	if has_pack and away:
+		draw_circle(pack_pos, 6.5, PACK)
+		draw_circle(pack_pos - Vector2(0, 1), 3.0, PACK.darkened(0.3))
+
+	if l_is_back:
+		_limb(sr, hand_r, shirt.lightened(0.05), 4.0)
+		draw_circle(hand_r, 2.2, skin)
+	else:
+		_limb(sl, hand_l, shirt.lightened(0.05), 4.0)
+		draw_circle(hand_l, 2.2, skin)
+
+	if pose == "aim":
+		draw_line(hand_r, hand_r + along * 13.0, Color("2b2b30"), 4.0)
+	if pose == "swing":
+		var tip := hand_r + along * 20.0 - Vector2(0, 4.0)
+		draw_line(hand_r, tip, Color("6b4a2b"), 4.0)
+		draw_circle(tip, 2.5, Color("8a6238"))
+
+	draw_circle(head, 6.3, hair)
+	if not away:
+		draw_circle(head + along * 2.4 + Vector2(0, 1.6), 4.6, skin)

@@ -1,0 +1,504 @@
+class_name Zombie
+extends Node2D
+## 좀비. 평소엔 어슬렁거리다가, 소리를 들으면 확인하러 가고, 사람을 보면 쫓아와요.
+## 종류가 셋이에요 (kind):
+##   walker  보통 좀비. 지상만 걸어요. 울타리를 못 넘고 지붕에 못 올라와요.
+##   climber 기는 놈. 빠르고 약해요. 낮은 건물 지붕으로 기어올라 쫓아와요. 지붕 사이 틈은 못 뛰어넘고, 높은 옥상에는 못 올라와요.
+##   brute   덩치. 느리고 튼튼해요. 울타리와 바리케이드를 부수고 들어와요.
+
+enum State { WANDER, INVESTIGATE, CHASE }
+
+# 종류별 수치
+const KINDS := {
+	"walker": {"speed": 168.0, "health": 100.0, "damage": 12.0, "bash": 14.0, "size": 1.0, "push": 1.0},
+	"climber": {"speed": 196.0, "health": 60.0, "damage": 9.0, "bash": 8.0, "size": 0.9, "push": 1.2},
+	"brute": {"speed": 100.0, "health": 260.0, "damage": 25.0, "bash": 40.0, "size": 1.35, "push": 0.3},
+}
+
+const RADIUS := 10.0
+const SPEED_WANDER := 38.0
+const SPEED_SHAMBLE := 105.0        # 안 뛰는 보통 좀비가 쫓아올 때 (플레이어 걷기 150보다 느려요)
+const SPEED_INVESTIGATE := 80.0
+const SIGHT_RANGE := 270.0          # 지상에 있는 사람을 보는 거리
+const SIGHT_RANGE_ROOF := 150.0     # 보통 좀비는 지붕 위 사람을 가까이 있을 때만 알아봐요
+const DOOR_PATIENCE := 20.0          # 문을 이만큼 두드리다 안 부서지면 포기해요
+const LOSE_TIME := 3.5              # 이만큼 못 보면 추격을 포기해요
+const ATTACK_RANGE := 24.0
+const ATTACK_WINDUP := 0.35         # 팔을 뻗고 나서 실제로 때리기까지
+const ATTACK_COOLDOWN := 1.1
+const BASH_INTERVAL := 0.9          # 바리케이드를 치는 간격
+const BASH_NOISE := 170.0           # 치는 소리가 다른 좀비를 불러요
+const CLIMB_TIME := 0.9             # 기는 놈이 지붕으로 올라오는 시간
+const DROP_TIME := 0.4
+const NO_CELL := Vector2i(-1, -1)
+const ACTIVE_RANGE := 1100.0        # 플레이어에게서 이보다 멀면 가만히 있어요 (큰 지도에서 계산을 아끼려고)
+const NIGHT_SIGHT := 0.7            # 밤에는 어두워서 덜 멀리 봐요
+const NIGHT_HEARING := 1.3          # 대신 밤에는 소리에 더 예민해요
+const PEOPLE_SIGHT := 190.0         # 주민이나 손님을 알아보는 거리
+
+var world: WorldMap
+var player: Player
+var kind := "walker"
+var runs := true                    # 보통 좀비가 뛰는 놈인지 (난이도의 '뛰는 좀비' 비율로 정해져요)
+
+var state := State.WANDER
+var target := Vector2.ZERO          # 지금 향하는 곳
+var level := 0                      # 0 = 지상, 1 = 낮은 지붕 (기는 놈만)
+var lift := 0.0                     # 화면에 보이는 높이
+var attack_t := -1.0                # 0 이상이면 공격 동작 중
+var climb_t := -1.0                 # 0 이상이면 오르거나 내려가는 중
+var bashing := false                # 바리케이드나 울타리를 치는 중
+var max_health := 100.0
+var health := 100.0
+var stun := 0.0                     # 맞거나 밀려서 비틀거리는 남은 시간
+var hurt_flash := 0.0
+
+# 그리기용 정보
+var look := Vector2(0, 1)
+var moving := false
+var anim_phase := 0.0
+
+var _stats: Dictionary = KINDS["walker"]
+var _rng := RandomNumberGenerator.new()
+var _cooldown := 0.0
+var _lost := 0.0
+var _repath := 0.0
+var _waypoint := Vector2.ZERO
+var _wait := 0.0
+var _give_up := 0.0
+var _door_tried := false
+var _siege := NO_CELL               # 부수려는 바리케이드 칸
+var _bash := 0.0
+var _trap_cd := 0.0
+var _blocked := false               # 더 가까이 갈 길이 없음
+var _climb_dur := 0.0
+var _climb_from := Vector2.ZERO
+var _climb_to := Vector2.ZERO
+var _climb_level := 0
+var _groan := 5.0
+var _people_check := 0.0
+var _people_cool := 0.0
+var _prey: Node2D = null
+
+
+func _ready() -> void:
+	_rng.randomize()
+	_stats = KINDS[kind]
+	max_health = _stats["health"]
+	health = max_health
+	add_to_group("zombies")
+	world.noise.connect(_on_noise)
+	target = position
+	_waypoint = position
+	_wait = _rng.randf_range(0.0, 2.0)
+
+
+func size() -> float:
+	return _stats["size"]
+
+
+## 사람을 쫓을 때의 속도
+func chase_speed() -> float:
+	# 계절에 따라 빨라지거나 굼떠져요.
+	var k: float = WorldMap.SEASON_ZOMBIE_SPEED[world.season]
+	if kind == "walker" and not runs:
+		return SPEED_SHAMBLE * k
+	return _stats["speed"] * k
+
+
+func _on_noise(pos: Vector2, radius: float) -> void:
+	if state == State.CHASE:
+		return
+	if position.distance_to(pos) <= radius * lerpf(1.0, NIGHT_HEARING, world.darkness):
+		alert(pos)
+
+
+## 이 지점을 확인하러 가게 해요 (소리를 들었을 때, 밤 습격으로 몰려올 때).
+func alert(pos: Vector2) -> void:
+	if state == State.CHASE:
+		return
+	state = State.INVESTIGATE
+	target = pos
+	_repath = 0.0
+	_wait = 0.0
+	_blocked = false
+
+
+func _process(delta: float) -> void:
+	moving = false
+	bashing = false
+	hurt_flash = maxf(0.0, hurt_flash - delta)
+	if player.dead:
+		return
+	if position.distance_squared_to(player.position) > ACTIVE_RANGE * ACTIVE_RANGE:
+		return
+	if climb_t >= 0.0:
+		_advance_climb(delta)
+		return
+	if stun > 0.0:
+		stun -= delta
+		return
+
+	var dist := position.distance_to(player.position)
+	# 가까이 있는 좀비는 가끔 신음해요.
+	_groan -= delta
+	if _groan <= 0.0:
+		_groan = _rng.randf_range(4.0, 11.0)
+		Sfx.play("groan", position, -4.0)
+	# 같은 높이에 있어야 때릴 수 있어요.
+	var same_level := player.level == level and absf(player.lift - lift) < 0.3
+	var sees := _can_see(dist)
+	if sees:
+		if state != State.CHASE:
+			Sfx.play("alert", position)
+		state = State.CHASE
+		target = player.position
+		_lost = 0.0
+	elif state == State.CHASE:
+		_lost += delta
+		if _lost > LOSE_TIME:
+			state = State.INVESTIGATE   # 마지막으로 본 곳까지 가 봐요
+			_wait = 0.0
+
+	# 공격: 팔을 뻗은 뒤, 그때도 닿는 거리에 있으면 피해를 줘요.
+	if attack_t >= 0.0:
+		attack_t += delta
+		if attack_t >= ATTACK_WINDUP:
+			if dist < ATTACK_RANGE + 10.0 and same_level and world.reach_clear(position, player.position, level):
+				player.hurt(_stats["damage"])
+			attack_t = -1.0
+			_cooldown = ATTACK_COOLDOWN
+		return
+	_cooldown -= delta
+	if state == State.CHASE and sees and same_level and dist < ATTACK_RANGE and _cooldown <= 0.0 \
+			and world.reach_clear(position, player.position, level):
+		attack_t = 0.0
+		_face(player.position - position)
+		return
+
+	if level == 1:
+		_on_roof(delta, dist, same_level)
+	else:
+		_on_ground(delta, dist, same_level)
+	_separate()
+
+
+func _on_ground(delta: float, dist: float, same_level: bool) -> void:
+	var speed := chase_speed()
+	# 플레이어를 쫓는 중이 아니거나, 쫓는데 닿을 길이 없으면 가까운 주민이나 손님을 노려요.
+	if (state != State.CHASE or _blocked) and _hunt_people(delta):
+		return
+	match state:
+		State.CHASE:
+			# 기는 놈: 지붕 위 사람 아래까지 와서 막히면 벽을 타고 올라가요.
+			if kind == "climber" and player.level == 1:
+				_walk(delta, speed, target, true)
+				if _blocked:
+					var roof := _adjacent_with(func(c: Vector2i) -> bool: return world.roof_of(c) == 1)
+					if roof != NO_CELL and not world.is_indoor(world.cell_of(position)):
+						_start_climb(roof, 1, CLIMB_TIME)
+				return
+			# 길이 막혔는데 바로 옆이 닫힌 문이면 문을 두드려 부숴요.
+			if _blocked and player.level == 0:
+				var door := _adjacent_with(func(c: Vector2i) -> bool: return world.tile_at(c) == "d")
+				if door != NO_CELL:
+					_bash_at(delta, door)
+					_repath = 0.0
+					_blocked = world.tile_at(door) == "d"
+					return
+			# 덩치: 길이 막히면 옆의 울타리나 바리케이드를 부숴요.
+			if kind == "brute" and _blocked and player.level == 0:
+				var wall := _adjacent_with(func(c: Vector2i) -> bool:
+					return world.tile_at(c) == "B" or world.can_break_fence(c))
+				if wall != NO_CELL:
+					_bash_at(delta, wall)
+					# 부서져서 길이 났는지 다시 확인해요.
+					_repath = 0.0
+					_blocked = not world.walkable(wall, 0)
+					return
+			_update_siege()
+			if _siege != NO_CELL:
+				_do_siege(delta)
+			# 같은 높이의 사람에게는 팔 닿는 거리까지만 다가가요.
+			elif not same_level or dist > ATTACK_RANGE - 5.0:
+				_walk(delta, speed, target, true)
+			else:
+				_face(player.position - position)
+		State.INVESTIGATE:
+			# 소리나 사람이 사라진 곳이 닫힌 문 뒤면, 한동안 그 문을 두드려요.
+			if _siege != NO_CELL:
+				_give_up -= delta
+				if world.tile_at(_siege) != "d" or _give_up <= 0.0:
+					_siege = NO_CELL
+					_blocked = false
+					_repath = 0.0
+				else:
+					_do_siege(delta)
+					return
+			elif _blocked and not _door_tried:
+				_door_tried = true
+				_siege = world.door_toward(position, target)
+				_give_up = DOOR_PATIENCE
+				if _siege != NO_CELL:
+					return
+			if position.distance_to(target) < 28.0 or _blocked:
+				_wait += delta
+				if _wait > 1.8:
+					_start_wander()
+			if position.distance_to(target) >= 28.0:
+				_walk(delta, SPEED_INVESTIGATE, target, true)
+		State.WANDER:
+			if _wait > 0.0:
+				_wait -= delta
+			elif position.distance_to(target) < 20.0 or _blocked:
+				_start_wander()
+			else:
+				_walk(delta, SPEED_WANDER, target, true)
+
+
+## 플레이어를 쫓는 중이 아닐 때, 가까이 보이는 사람(주민, 손님, 약탈자)에게 다가가서 때려요.
+## 때리는 중이면 true를 돌려줘요.
+func _hunt_people(delta: float) -> bool:
+	_people_cool -= delta
+	_people_check -= delta
+	if _people_check <= 0.0:
+		_people_check = 0.4
+		_prey = null
+		var best := PEOPLE_SIGHT
+		for group in ["customers", "residents", "raiders"]:
+			for p: Node2D in get_tree().get_nodes_in_group(group):
+				var d := p.position.distance_to(position)
+				if d < best and world.sight_clear(position, p.position):
+					best = d
+					_prey = p
+	if _prey == null or not is_instance_valid(_prey) or _prey.is_queued_for_deletion():
+		_prey = null
+		return false
+	var dist := _prey.position.distance_to(position)
+	if dist < ATTACK_RANGE + 4.0 and world.reach_clear(position, _prey.position):
+		_face(_prey.position - position)
+		bashing = true
+		if _people_cool <= 0.0:
+			_people_cool = ATTACK_COOLDOWN
+			_prey.call("hurt", _stats["damage"])
+		return true
+	if state == State.CHASE:
+		# 플레이어에게 못 가니 대신 이쪽으로 가요.
+		_walk(delta, chase_speed(), _prey.position, false)
+		return true
+	# 그쪽으로 확인하러 가요.
+	alert(_prey.position)
+	return false
+
+
+## 지붕 위에 올라온 기는 놈. 사람이 같은 지붕에 있으면 쫓고, 아니면 가장자리로 가서 내려가요.
+func _on_roof(delta: float, dist: float, same_level: bool) -> void:
+	var speed := chase_speed()
+	if state == State.CHASE and player.level == 1:
+		if not same_level or dist > ATTACK_RANGE - 5.0:
+			_walk(delta, speed, target, true)
+		else:
+			_face(player.position - position)
+		# 사람이 틈 건너 다른 지붕에 있으면 못 건너가요. 그 자리에서 서성여요.
+		return
+	_walk(delta, speed if state == State.CHASE else SPEED_INVESTIGATE, target, true)
+	if _blocked or position.distance_to(target) < 20.0:
+		var ground := _adjacent_with(func(c: Vector2i) -> bool: return world.surface_of(c) == 0)
+		if ground != NO_CELL:
+			_start_climb(ground, 0, DROP_TIME)
+		elif state != State.CHASE:
+			# 지붕 한가운데면 아무 가장자리로나 가 봐요.
+			target = position + Vector2.from_angle(_rng.randf() * TAU) * 200.0
+			_repath = 0.0
+
+
+## 주변 네 칸 중 조건에 맞고 플레이어에게 가장 가까운 칸
+func _adjacent_with(test: Callable) -> Vector2i:
+	var here := world.cell_of(position)
+	var best := NO_CELL
+	var best_d := INF
+	for dir: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		var c := here + dir
+		if not test.call(c):
+			continue
+		var d := world.center_of(c).distance_squared_to(player.position)
+		if d < best_d:
+			best_d = d
+			best = c
+	return best
+
+
+func _start_climb(cell: Vector2i, to_level: int, seconds: float) -> void:
+	climb_t = 0.0
+	_climb_dur = seconds
+	_climb_from = position
+	_climb_to = world.center_of(cell)
+	_climb_level = to_level
+	_face(_climb_to - position)
+
+
+func _advance_climb(delta: float) -> void:
+	climb_t += delta
+	var p := clampf(climb_t / _climb_dur, 0.0, 1.0)
+	position = _climb_from.lerp(_climb_to, smoothstep(0.0, 1.0, p))
+	lift = lerpf(world.lift_of(level), world.lift_of(_climb_level), p)
+	if p >= 1.0:
+		climb_t = -1.0
+		level = _climb_level
+		lift = world.lift_of(level)
+		_blocked = false
+		_repath = 0.0
+
+
+## 몽둥이에 맞았을 때. 잠깐 비틀거리고 살짝 밀려나요. 체력이 다하면 쓰러져요.
+func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> void:
+	health -= amount
+	hurt_flash = 0.2
+	get_tree().call_group("fx_view", "burst", position, lift, Color("7a1f1f"), 7)
+	if health <= 0.0:
+		Sfx.play("zdie", position)
+		get_tree().call_group("fx_view", "corpse", position, look, kind)
+		queue_free()
+		return
+	push(from_pos, 14.0, 0.35)
+	if not alert_to_player:
+		return
+	# 맞으면 누가 때렸는지 알아채요.
+	state = State.CHASE
+	target = player.position
+	_lost = 0.0
+
+
+## from_pos 반대쪽으로 밀려나고 seconds 동안 비틀거려요. 덩치는 거의 안 밀려요.
+func push(from_pos: Vector2, distance: float, seconds: float) -> void:
+	var resist: float = _stats["push"]
+	stun = maxf(stun, seconds * minf(1.0, resist))
+	attack_t = -1.0
+	var away := (position - from_pos).normalized()
+	# 벽에 막히면 갈 수 있는 데까지만 밀려요.
+	var steps := 6
+	for i in steps:
+		var next := position + away * distance * resist / steps
+		if not world.can_stand(next, RADIUS, level):
+			break
+		position = next
+
+
+func _can_see(dist: float) -> bool:
+	var player_up := player.level >= 1 or player.lift > 0.3
+	if level == 1:
+		# 지붕 위에서는 탁 트여서 잘 보여요.
+		return dist < SIGHT_RANGE
+	if player_up:
+		# 기는 놈은 낮은 지붕 위 사람도 멀리서 알아봐요.
+		if kind == "climber" and player.level == 1:
+			return dist < SIGHT_RANGE
+		return dist < SIGHT_RANGE_ROOF
+	var sight := SIGHT_RANGE * lerpf(1.0, NIGHT_SIGHT, world.darkness) * player.perk_f("seen_range", 1.0)
+	return dist < sight and world.sight_clear(position, player.position)
+
+
+func _start_wander() -> void:
+	state = State.WANDER
+	_blocked = false
+	_siege = NO_CELL
+	_door_tried = false
+	_repath = 0.0
+	_wait = _rng.randf_range(1.0, 3.5)
+	var cell := world.cell_of(position)
+	for i in 12:
+		var c := cell + Vector2i(_rng.randi_range(-5, 5), _rng.randi_range(-5, 5))
+		if world.walkable(c, 0):
+			target = world.center_of(c)
+			return
+	target = position
+
+
+func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void:
+	_repath -= delta
+	if _repath <= 0.0:
+		_waypoint = world.next_step(position, goal, level)
+		_repath = _rng.randf_range(0.2, 0.35)
+		if track_block:
+			_blocked = _waypoint.distance_to(position) < 3.0
+	var to := _waypoint - position
+	if to.length() < 2.0:
+		_repath = 0.0   # 중간 지점에 도착했으니 바로 다음 길을 찾아요
+		return
+	var step := to.normalized() * minf(speed * delta, to.length())
+	var before := position
+	if world.can_stand(position + Vector2(step.x, 0), RADIUS, level):
+		position.x += step.x
+	if world.can_stand(position + Vector2(0, step.y), RADIUS, level):
+		position.y += step.y
+	# 덫을 밟으면 크게 다쳐요.
+	_trap_cd -= delta
+	if level == 0 and _trap_cd <= 0.0 and world.traps.has(world.cell_of(position)):
+		_trap_cd = 1.0
+		Sfx.play("trap", position)
+		hurt(world.trigger_trap(world.cell_of(position)), position, false)
+		stun = 0.6
+	var d := position.distance_to(before)
+	if d > 0.0:
+		moving = true
+		anim_phase += d * 0.06
+		_face(to)
+
+
+## 쫓는 사람이 안전 구역 안에 있어서 닿을 수 없으면, 그 구역의 바리케이드를 노려요.
+func _update_siege() -> void:
+	var zone := world.zone_of(world.cell_of(player.position))
+	if _siege != NO_CELL:
+		if not "Bd".contains(world.tile_at(_siege)) or zone < 0:
+			_siege = NO_CELL
+			_blocked = false
+			_repath = 0.0
+		return
+	if not _blocked or zone < 0:
+		return
+	var best_d := INF
+	for cell: Vector2i in world.zone_barricades(zone):
+		var d := position.distance_squared_to(world.center_of(cell))
+		if d < best_d:
+			best_d = d
+			_siege = cell
+	_repath = 0.0
+
+
+func _do_siege(delta: float) -> void:
+	var here := world.cell_of(position)
+	var gap := (here - _siege).abs()
+	if gap.x + gap.y != 1:
+		_walk(delta, chase_speed(), world.center_of(_siege), false)
+		return
+	_bash_at(delta, _siege)
+
+
+## 바로 옆 칸의 바리케이드나 울타리를 쳐요.
+func _bash_at(delta: float, cell: Vector2i) -> void:
+	bashing = true
+	_face(world.center_of(cell) - position)
+	_bash -= delta
+	if _bash <= 0.0:
+		_bash = BASH_INTERVAL
+		world.make_noise(position, BASH_NOISE)
+		Sfx.play("bash", position)
+		world.damage_barrier(cell, _stats["bash"])
+
+
+func _face(world_dir: Vector2) -> void:
+	# 지도 방향 → 화면 방향
+	look = Vector2(world_dir.x - world_dir.y, world_dir.x + world_dir.y)
+
+
+## 같은 높이의 좀비끼리 겹치지 않게 살짝 밀어내요.
+func _separate() -> void:
+	for other: Zombie in get_tree().get_nodes_in_group("zombies"):
+		if other == self or other.level != level:
+			continue
+		var off := position - other.position
+		var d := off.length()
+		if d > 0.01 and d < 18.0:
+			var push_by := off / d * (18.0 - d) * 0.5
+			if world.can_stand(position + push_by, RADIUS, level):
+				position += push_by
