@@ -311,7 +311,7 @@ func _draw() -> void:
 				_draw_fence(cell, t)
 			elif t == "T":
 				_draw_trader(cell)
-			elif t == "W" or t == "G" or t == "P" or t == "S" or t == "D":
+			elif t == "W" or t == "G" or t == "P" or t == "S" or t == "D" or t == "A" or t == "L":
 				_draw_facility(cell, t)
 			elif world.loot.has(Vector3i(x, cell.y, 0)):
 				_flush()
@@ -1057,6 +1057,26 @@ func _draw_facility(cell: Vector2i, t: String) -> void:
 				for i in 3:
 					var k := fmod(_time * 0.8 + i * 0.33, 1.0)
 					draw_circle(top + Vector2(10 + sin(k * 6.0) * 3.0, -28 - k * 26.0), 3.0 + k * 3.0, Color(0.8, 0.8, 0.8, 0.35 * (1.0 - k)))
+		"L":
+			_draw_box(cx, cy, 0.08, 16.0, Color("6c757c"))
+			# 남쪽으로 기울어진 검푸른 판
+			var a := _iso_t(cx - 0.45, cy - 0.35) - Vector2(0, 30)
+			var b := _iso_t(cx + 0.45, cy - 0.35) - Vector2(0, 30)
+			var c := _iso_t(cx + 0.45, cy + 0.35) - Vector2(0, 14)
+			var d := _iso_t(cx - 0.45, cy + 0.35) - Vector2(0, 14)
+			draw_colored_polygon(PackedVector2Array([a, b, c, d]), Color("24406b"))
+			for k: float in [0.33, 0.66]:
+				draw_line(a.lerp(b, k), d.lerp(c, k), Color("8fb0d8"), 1.0)
+			draw_line(a.lerp(d, 0.5), b.lerp(c, 0.5), Color("8fb0d8"), 1.0)
+			draw_polyline(PackedVector2Array([a, b, c, d, a]), Color("c5ccd1"), 1.5)
+		"A":
+			_draw_box(cx, cy, 0.3, 14.0, Color("5a5f66"))
+			var on: bool = f.get("powered", false)
+			var way := Vector2.from_angle(f.get("aim", 0.8))
+			_obox(Vector2(cx, cy), way, -0.16, 0.16, -0.14, 0.14, 14.0, 27.0, Color("4a5236"))
+			var muzzle := _iso_t(cx + way.x * 0.5, cy + way.y * 0.5) - Vector2(0, 21)
+			draw_line(top - Vector2(0, 21) + (muzzle - top + Vector2(0, 21)) * 0.3, muzzle, Color("1c1d20"), 4.0)
+			draw_circle(top - Vector2(0, 30), 2.5, Color("70757c") if not on else (Color("6fdc6f") if player.stash_ammo > 0 else Color("ff6b5e")))
 		"S":
 			_draw_box(cx, cy, 0.46, 20.0, Color("b48a58"))
 			# 줄무늬 천막

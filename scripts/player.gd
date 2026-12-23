@@ -80,6 +80,8 @@ const BUILDABLES: Array[Dictionary] = [
 	{"id": "trap", "name": "덫", "cost": {"trap": 1}, "zone": false},
 	{"id": "W", "name": "작업대", "cost": {"plank": 4, "scrap": 2}, "zone": true},
 	{"id": "G", "name": "발전기", "cost": {"part": 5, "plank": 2}, "zone": true},
+	{"id": "L", "name": "태양광판", "cost": {"part": 10, "plank": 2}, "zone": true},
+	{"id": "A", "name": "자동 포탑", "cost": {"part": 8, "scrap": 4}, "zone": true},
 	{"id": "P", "name": "텃밭", "cost": {"plank": 3}, "zone": true},
 	{"id": "D", "name": "침상", "cost": {"plank": 3}, "zone": true},
 	{"id": "S", "name": "가판대", "cost": {"plank": 4, "part": 2}, "zone": false},
@@ -111,6 +113,8 @@ var bandages := 0
 var scrap := 0                    # 무겁지만 값나가는 물건
 var parts := 0                    # 고철을 가공한 부품. 가볍고 비싸요
 var traps := 0
+var stash_ammo := 0               # 창고의 9mm 탄. 자동 포탑이 써요
+var stash_traps := 0              # 작업대가 만들어 창고에 쌓아둔 덫
 var stash_parts := 0              # 작업대가 만들어 창고에 쌓아둔 부품
 # 무기와 방어구 (수치는 gear.gd)
 var weapons := {"club": 60}       # 가진 근접 무기와 총: 이름 → 남은 내구도 (총은 0)
@@ -253,6 +257,8 @@ func _process(delta: float) -> void:
 				"W": hint = "R: 작업대 쓰기   X: 철거"
 				"G": hint = "R: 발전기 켜기 / 끄기   X: 철거"
 				"P": hint = "R: 텃밭 수확   X: 철거"
+				"L": hint = "태양광판 (낮에만 전기를 만들어요)   X: 철거"
+				"A": hint = _turret_hint()
 				"S": hint = "R: 가게 관리   X: 철거"
 				"D": hint = "R: 침상과 주민   X: 철거"
 				"":
@@ -1564,7 +1570,7 @@ func _look_around() -> void:
 			near_furniture = cell + dir
 	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 		var t := world.tile_at(cell + dir)
-		if t == "T" or t == "W" or t == "G" or t == "P" or t == "S" or t == "D":
+		if t == "T" or t == "W" or t == "G" or t == "P" or t == "S" or t == "D" or t == "A" or t == "L":
 			near_kind = t
 			near_cell = cell + dir
 			near_trader = t == "T"
@@ -1599,13 +1605,51 @@ func craft_menu_text() -> String:
 		lines.append("        %s" % r["desc"])
 	lines.append("")
 	if f.get("powered", false):
-		lines.append("전기 들어옴: 창고 고철을 부품으로 자동 가공 중 (%d%%)" % int(f.get("progress", 0.0) * 100.0))
+		lines.append("전기 들어옴: 창고 재료로 자동 가공해요 (%d%%)" % int(f.get("progress", 0.0) * 100.0))
 	else:
-		lines.append("전기 없음: 근처(6칸)에 발전기를 켜면 자동으로 가공해요")
-	lines.append("창고: 고철 %d, 부품 %d   (Q로 고철을 넣고 부품을 꺼내요)" % [stash_scrap, stash_parts])
+		lines.append("전기 없음: 6칸 안에 켜진 발전기나 낮의 태양광판이 있어야 해요")
+	lines.append("  9   자동 가공: %s" % BaseSim.make_text(f.get("make", "part")))
+	lines.append("창고: 고철 %d, 부품 %d, 덫 %d, 9mm 탄 %d" % [stash_scrap, stash_parts, stash_traps, stash_ammo])
+	lines.append("  8   창고의 9mm 탄 꺼내기      (Q: 고철 넣고 부품과 덫 꺼내기)")
 	lines.append("")
 	lines.append("R: 닫기")
 	return "\n".join(lines)
+
+
+## 작업대가 자동으로 만들 것을 차례로 바꿔요.
+func next_make() -> String:
+	var f: Dictionary = world.facilities.get(near_cell, {})
+	if f.get("type", "") != "W":
+		return ""
+	var ids: Array = BaseSim.MAKES.keys()
+	f["make"] = ids[(ids.find(f.get("make", "part")) + 1) % ids.size()]
+	f["progress"] = 0.0
+	return "자동 가공: " + BaseSim.make_text(f["make"])
+
+
+func take_stash_ammo() -> String:
+	if stash_ammo <= 0:
+		return "창고에 9mm 탄이 없어요"
+	var n := stash_ammo
+	add_item("ammo:9mm", n)
+	stash_ammo = 0
+	return "9mm 탄 %d발을 꺼냈어요" % n
+
+
+## 포탑 옆에서 R: 가진 9mm 탄을 창고에 넣어요. 모든 포탑이 창고의 탄을 같이 써요.
+func load_turret() -> String:
+	var n: int = ammo.get("9mm", 0)
+	if n <= 0:
+		return "넣을 9mm 탄이 없어요 (창고에 %d발)" % stash_ammo
+	ammo["9mm"] = 0
+	stash_ammo += n
+	return "9mm 탄 %d발을 넣었어요 (창고에 %d발)" % [n, stash_ammo]
+
+
+func _turret_hint() -> String:
+	var f: Dictionary = world.facilities.get(near_cell, {})
+	var state := "전기 없음" if not f.get("powered", false) else ("탄 없음" if stash_ammo <= 0 else "지키는 중")
+	return "포탑: %s, 탄 %d발   R: 9mm 탄 넣기   X: 철거" % [state, stash_ammo]
 
 
 ## R키로 발전기를 켜고 꺼요.
@@ -1794,8 +1838,8 @@ func stash() -> void:
 	if not in_safe_zone:
 		message.emit("안전 구역 안에서만 창고를 쓸 수 있어요")
 		return
-	if scrap <= 0 and stash_parts <= 0:
-		message.emit("넣을 고철도, 꺼낼 부품도 없어요")
+	if scrap <= 0 and stash_parts <= 0 and stash_traps <= 0:
+		message.emit("넣을 고철도, 꺼낼 부품이나 덫도 없어요")
 		return
 	var notes: Array[String] = []
 	if scrap > 0:
@@ -1806,6 +1850,10 @@ func stash() -> void:
 		notes.append("부품 %d개를 꺼냈어요" % stash_parts)
 		parts += stash_parts
 		stash_parts = 0
+	if stash_traps > 0:
+		notes.append("덫 %d개를 꺼냈어요" % stash_traps)
+		traps += stash_traps
+		stash_traps = 0
 	message.emit(". ".join(notes))
 
 
@@ -1959,7 +2007,7 @@ func to_save() -> Dictionary:
 		"health": health, "stamina": stamina, "food_boost": food_boost,
 		"planks": planks, "food": food, "bandages": bandages, "scrap": scrap,
 		"stash_scrap": stash_scrap, "money": money, "carry_cap": carry_cap,
-		"parts": parts, "traps": traps, "stash_parts": stash_parts, "has_pipe": has_pipe,
+		"parts": parts, "traps": traps, "stash_parts": stash_parts, "stash_ammo": stash_ammo, "stash_traps": stash_traps, "has_pipe": has_pipe,
 		"char_name": char_name, "job": job, "traits": traits,
 		"weapons": weapons, "equipped": equipped, "mags": mags, "ammo": ammo,
 		"armors": armors.keys(), "body_armor": body_armor, "head_armor": head_armor,
@@ -1999,6 +2047,8 @@ func from_save(d: Dictionary) -> void:
 		read_done[id] = float(d["read_done"][id])
 	traps = int(d.get("traps", 0))
 	stash_parts = int(d.get("stash_parts", 0))
+	stash_ammo = int(d.get("stash_ammo", 0))
+	stash_traps = int(d.get("stash_traps", 0))
 	if d.has("weapons"):
 		weapons = {}
 		for id: String in d["weapons"]:

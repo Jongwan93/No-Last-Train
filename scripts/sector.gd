@@ -552,7 +552,9 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 	for f: Dictionary in d["facilities"]:
 		var cell := Vector2i(int(f["x"]), int(f["y"]))
 		match String(f["type"]):
-			"W": fac[cell] = {"type": "W", "progress": float(f["progress"]), "powered": false}
+			"W": fac[cell] = {"type": "W", "progress": float(f["progress"]), "powered": false, "make": String(f.get("make", "part"))}
+			"L": fac[cell] = {"type": "L"}
+			"A": fac[cell] = {"type": "A", "powered": false, "cool": 0.0, "aim": float(f.get("aim", 0.8))}
 			"G": fac[cell] = {"type": "G", "on": bool(f["on"]), "timer": 0.0}
 			"P": fac[cell] = {"type": "P", "ready": int(f["ready"])}
 			"S": fac[cell] = {"type": "S", "stock": _items(f["stock"]), "wear": _items(f.get("wear", {})), "till": int(f["till"]), "price": int(f["price"])}

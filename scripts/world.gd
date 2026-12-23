@@ -847,8 +847,10 @@ func place_facility(cell: Vector2i, type: String) -> bool:
 	_under[cell] = t
 	set_tile(cell, type)
 	match type:
-		"W": facilities[cell] = {"type": "W", "progress": 0.0, "powered": false}
+		"W": facilities[cell] = {"type": "W", "progress": 0.0, "powered": false, "make": "part"}
 		"G": facilities[cell] = {"type": "G", "on": false, "timer": 0.0}
+		"L": facilities[cell] = {"type": "L"}
+		"A": facilities[cell] = {"type": "A", "powered": false, "cool": 0.0, "aim": 0.8}
 		"P": facilities[cell] = {"type": "P", "ready": 0}
 		"S": facilities[cell] = {"type": "S", "stock": {}, "wear": {}, "till": 0, "price": 1}
 		"D": facilities[cell] = {"type": "D", "resident": "", "role": 0, "hungry": false}

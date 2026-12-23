@@ -78,7 +78,7 @@ func _ready() -> void:
 	var help := _make_label(Vector2(20, 182), Vector2(700, 520), 14)
 	help.modulate = Color(1, 1, 1, 0.7)
 	_help = help
-	help.text = "WASD / 방향키: 이동 (화면 방향 기준)\n오른쪽 버튼 누르고 있기: 조준 (걷는 방향과 상관없이 마우스 쪽을 봐요)   왼쪽 클릭: 공격   조준 중 Space: 밀치기\nZ: 무기 바꾸기   V: 재장전   (총소리는 아주 멀리 퍼져요)\nTab: 기술 (프리러닝·전투·은신·공학·장사, A D로 갈래 바꾸기)\nShift: 달리기 (소리가 멀리 퍼져요)\nSpace: 넘기 · 오르기 · 내려가기\nShift+Space: 지붕 사이 도약\nE: 표시된 칸에 짓기 (B로 종류 고르기)   X: 옆 시설 철거\n출입구를 다 막으면 안전 구역. 작업대·발전기·텃밭은 그 안에만 지어요\nF: 상자와 가구 뒤지기 (누르고 있기)   H: 붕대   G: 음식\n건물: 노란 차양이 문이에요. R로 문을 열고 닫아요 (걸어가서 밀어도 열려요). 문을 다 닫으면 임시 거점\nQ: 안전 구역 창고 (고철 넣기, 부품 꺼내기)\nR: 상인과 거래 / 작업대 / 발전기 켜고 끄기 / 텃밭 수확 / 내 가게 관리 / 침상과 주민\nP: 안전 구역에서 저장 (안전 구역에 들어갈 때와 아침에 자동 저장)   Ctrl+N: 새 게임\nM: 미니맵 숨기기 / 보이기 (노랑 = 생존자 거점, 초록 = 내 안전 구역, 빨간 점 = 나)   N: 전체 지도\n좀비: 회색 = 보통, 보라 = 지붕에 기어오름, 큰 붉은 놈 = 울타리를 부숨\n탈것: 옆에서 R로 타고 내려요. W 앞으로, S 브레이크와 후진, A / D 핸들. C로 연료통을 넣어요. 부품이 있으면 옆에서 T를 눌러 고쳐요. L로 짐칸을 열어요. 세워 둔 차는 길을 막아서 출입구를 막는 데 써요 (Space로 넘기). 헬기와 비행기는 Space로 뜨고 내려요\nK: 교본 읽기 (탈것 숙련도는 책장에서 찾은 교본을 읽어서 올려요)\nU: 손전등 켜기 / 끄기 (밤에 켜면 앞이 보이지만 좀비 눈에도 잘 띄어요. 안개가 끼면 서로 잘 안 보여요)\nF2: 난이도 조절 (좀비 수, 뛰는 좀비, 특수 좀비, 밤 습격)\nF3: 소리 켜기 / 끄기\nF1: 이 도움말 숨기기 / 보이기"
+	help.text = "WASD / 방향키: 이동 (화면 방향 기준)\n오른쪽 버튼 누르고 있기: 조준 (걷는 방향과 상관없이 마우스 쪽을 봐요)   왼쪽 클릭: 공격   조준 중 Space: 밀치기\nZ: 무기 바꾸기   V: 재장전   (총소리는 아주 멀리 퍼져요)\nTab: 기술 (프리러닝·전투·은신·공학·장사, A D로 갈래 바꾸기)\nShift: 달리기 (소리가 멀리 퍼져요)\nSpace: 넘기 · 오르기 · 내려가기\nShift+Space: 지붕 사이 도약\nE: 표시된 칸에 짓기 (B로 종류 고르기)   X: 옆 시설 철거\n출입구를 다 막으면 안전 구역. 작업대·발전기·태양광판·포탑·텃밭은 그 안에만 지어요\nF: 상자와 가구 뒤지기 (누르고 있기)   H: 붕대   G: 음식\n건물: 노란 차양이 문이에요. R로 문을 열고 닫아요 (걸어가서 밀어도 열려요). 문을 다 닫으면 임시 거점\nQ: 안전 구역 창고 (고철 넣기, 부품 꺼내기)\nR: 상인과 거래 / 작업대 / 발전기 켜고 끄기 / 텃밭 수확 / 내 가게 관리 / 침상과 주민\nP: 안전 구역에서 저장 (안전 구역에 들어갈 때와 아침에 자동 저장)   Ctrl+N: 새 게임\nM: 미니맵 숨기기 / 보이기 (노랑 = 생존자 거점, 초록 = 내 안전 구역, 빨간 점 = 나)   N: 전체 지도\n좀비: 회색 = 보통, 보라 = 지붕에 기어오름, 큰 붉은 놈 = 울타리를 부숨\n탈것: 옆에서 R로 타고 내려요. W 앞으로, S 브레이크와 후진, A / D 핸들. C로 연료통을 넣어요. 부품이 있으면 옆에서 T를 눌러 고쳐요. L로 짐칸을 열어요. 세워 둔 차는 길을 막아서 출입구를 막는 데 써요 (Space로 넘기). 헬기와 비행기는 Space로 뜨고 내려요\nK: 교본 읽기 (탈것 숙련도는 책장에서 찾은 교본을 읽어서 올려요)\nU: 손전등 켜기 / 끄기 (밤에 켜면 앞이 보이지만 좀비 눈에도 잘 띄어요. 안개가 끼면 서로 잘 안 보여요)\nF2: 난이도 조절 (좀비 수, 뛰는 좀비, 특수 좀비, 밤 습격)\nF3: 소리 켜기 / 끄기\nEsc: 열린 창 닫기 / 잠깐 멈추기 (소리 크기, 전체 화면, 끝내기)\nF1: 이 도움말 숨기기 / 보이기"
 
 	# 오른쪽 위: 날짜와 시각, 소음 수치
 	_clock = _make_label(Vector2(880, 16), Vector2(380, 30), 20)
@@ -192,9 +192,9 @@ func refresh(player: Player, cycle: DayCycle) -> void:
 	if points > 0:
 		_status.text += "   기술 포인트 %d (Tab)" % points
 	var load := player.load_ratio()
-	_bag.text = "돈 %d원   |   판자 %d   음식 %d   붕대 %d   고철 %d   부품 %d   덫 %d   연료통 %d   |   짐 %.1f / %d kg   |   창고: 고철 %d, 부품 %d" % [
+	_bag.text = "돈 %d원   |   판자 %d   음식 %d   붕대 %d   고철 %d   부품 %d   덫 %d   연료통 %d   |   짐 %.1f / %d kg   |   창고: 고철 %d, 부품 %d, 탄 %d" % [
 		player.money, player.planks, player.food, player.bandages, player.scrap, player.parts, player.traps, player.fuel,
-		player.carried_weight(), int(player.carry_cap), player.stash_scrap, player.stash_parts]
+		player.carried_weight(), int(player.carry_cap), player.stash_scrap, player.stash_parts, player.stash_ammo]
 	var b: Dictionary = Player.BUILDABLES[player.build_index]
 	_build.text = "건설(E): %s  ← %s     B: 다른 것 고르기" % [b["name"], player.cost_text(b["cost"])]
 	if player.level > 0:
@@ -290,7 +290,7 @@ func _minimap_step() -> void:
 					"F": col = Color("a0703c")
 					"B": col = Color("e8c88a")
 					"T": col = Color("f2c94c")
-					"W", "G", "P", "S", "D": col = Color("ffffff")
+					"W", "G", "P", "S", "D", "A", "L": col = Color("ffffff")
 			if w.zone_of(cell) >= 0:
 				if w.is_settlement(cell):
 					col = Color("f2c94c")
@@ -310,6 +310,14 @@ func _minimap_step() -> void:
 func _wm_point(s: Vector2) -> Vector2:
 	var d := s - Vector2(Region.SW, Region.SH) * 0.5
 	return Vector2(640.0 + (d.x - d.y) * WM_SCALE * 0.7071, 376.0 + (d.x + d.y) * WM_SCALE * 0.7071 * 0.5)
+
+
+## 전체 지도가 열려 있으면 닫고 true
+func close_world_map() -> bool:
+	if _wm_root == null or not _wm_root.visible:
+		return false
+	_wm_root.visible = false
+	return true
 
 
 func toggle_world_map() -> void:

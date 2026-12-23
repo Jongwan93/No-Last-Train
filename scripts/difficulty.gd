@@ -10,6 +10,9 @@ static var runner_pct := 40       # 보통 좀비 중 뛰는 놈의 비율(%). �
 static var special_pct := 15      # 특수 좀비(기는 놈, 덩치)의 비율(%)
 static var raid_pct := 100        # 밤 습격 규모(%). 100이 기본
 
+static var volume := 80           # 소리 크기(%). Esc 창에서 바꿔요
+static var fullscreen := false
+
 
 static func load_settings() -> void:
 	var f := FileAccess.open(PATH, FileAccess.READ)
@@ -23,6 +26,8 @@ static func load_settings() -> void:
 	runner_pct = clampi(int(d.get("runner_pct", runner_pct)), 0, 100)
 	special_pct = clampi(int(d.get("special_pct", special_pct)), 0, 60)
 	raid_pct = clampi(int(d.get("raid_pct", raid_pct)), 0, 400)
+	volume = clampi(int(d.get("volume", volume)), 0, 100)
+	fullscreen = bool(d.get("fullscreen", fullscreen))
 
 
 static func save_settings() -> void:
@@ -32,6 +37,7 @@ static func save_settings() -> void:
 	f.store_string(JSON.stringify({
 		"zombie_count": zombie_count, "runner_pct": runner_pct,
 		"special_pct": special_pct, "raid_pct": raid_pct,
+		"volume": volume, "fullscreen": fullscreen,
 	}))
 	f.close()
 

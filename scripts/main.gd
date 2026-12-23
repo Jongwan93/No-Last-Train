@@ -31,6 +31,7 @@ var gear_page := false             # 상인 창에서 장비 쪽을 보고 있�
 var base: BaseSim
 var shop: ShopSim
 var bounty: Bounty
+var pause: PauseMenu
 var customers: Node
 var shop_open := false
 var bed_open := false
@@ -177,6 +178,10 @@ func _ready() -> void:
 	hud.layer = 2
 	add_child(hud)
 	hud.setup_minimap(world)
+	pause = PauseMenu.new()
+	pause.main = self
+	pause.hud = hud
+	add_child(pause)
 	player.message.connect(hud.show_message)
 	player.died.connect(_on_player_died)
 	shop.notice.connect(func(text: String) -> void: hud.show_message(text, 3.0))
@@ -324,6 +329,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		SaveGame.delete()
 		get_tree().reload_current_scene()
 		return
+	if key == KEY_ESCAPE:
+		# 열린 창이 있으면 그것부터 닫고, 없으면 멈춰요.
+		if not close_menus():
+			pause.open()
+		return
 	if key == KEY_P and not player.dead:
 		if player.in_safe_zone:
 			_want_save = true
@@ -385,6 +395,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					hud.show_message(player.toggle_generator(), 2.5)
 				"P":
 					hud.show_message(player.harvest(), 2.5)
+				"A":
+					hud.show_message(player.load_turret(), 2.5)
 		return
 	if key == KEY_E and trade_open:
 		gear_page = not gear_page
@@ -490,6 +502,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if craft_open:
 		if n >= 1 and n <= Player.RECIPES.size():
 			hud.show_message(player.craft(n - 1), 2.5)
+		elif n == 8:
+			hud.show_message(player.take_stash_ammo(), 2.5)
+		elif n == 9:
+			hud.show_message(player.next_make(), 2.5)
 		return
 	if not trade_open:
 		return
@@ -511,6 +527,25 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 # ---------------------------------------------------------------- 탈것
+
+## 열린 창을 모두 닫아요. 닫은 게 있으면 true
+func close_menus() -> bool:
+	var any := trade_open or craft_open or shop_open or bed_open or skills_open or books_open or dev_open or diff_open or trunk_open
+	trade_open = false
+	craft_open = false
+	shop_open = false
+	bed_open = false
+	skills_open = false
+	books_open = false
+	dev_open = false
+	diff_open = false
+	_close_trunk()
+	return hud.close_world_map() or any
+
+
+func can_save() -> bool:
+	return player.in_safe_zone and not player.dead and not player.is_busy()
+
 
 func _close_trunk() -> void:
 	trunk_open = false

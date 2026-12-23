@@ -89,3 +89,9 @@ func shot_shop(m) -> void:
 	var p = m.player; p.position = m.world.center_of(c + Vector2i(0, 1)); p.set_process(false); m.world.place_facility(c, "S")
 	p.weapons["pistol"] = 0; p.weapons["knife"] = 50; p.ammo["9mm"] = 20; m.bounty.talk(m.trader)
 	m.shop.handle_key(7, c); m.shop.handle_key(8, c); p.near_kind = "S"; p.near_cell = c; m.shop_open = true
+func shot_factory(m) -> void:
+	var t = load("res://tests/base.gd").new(); var c: Vector2i = t.yard(m, 7, 6); t.free()
+	var p = m.player; p.position = m.world.center_of(c + Vector2i(4, 4)); p.stash_ammo = 50; p.stash_scrap = 9
+	m.world.place_facility(c + Vector2i(2, 2), "W"); m.world.place_facility(c + Vector2i(4, 2), "L"); m.world.place_facility(c + Vector2i(2, 4), "A"); m.world.place_facility(c + Vector2i(5, 2), "G")
+func shot_pause(m) -> void:
+	m.pause.open()

@@ -1,0 +1,105 @@
+class_name PauseMenu
+extends Node
+## Esc로 여는 일시정지 창. 열려 있는 동안 게임은 멈춰 있어요.
+## 소리 크기와 전체 화면은 난이도와 같은 user://settings.json에 적혀요.
+
+var main: Node
+var hud: Hud
+var _sure := ""                   # 한 번 더 눌러야 하는 것 ("quit" 끝내기, "new" 새 게임)
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	apply()
+
+
+## 저장된 소리 크기와 화면 설정을 적용해요.
+static func apply() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, Difficulty.volume / 100.0)))
+	AudioServer.set_bus_mute(0, Difficulty.volume <= 0)
+	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	if full != Difficulty.fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if Difficulty.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+var is_open := false
+
+
+func open() -> void:
+	# 직업을 고르는 중처럼 이미 멈춰 있으면 열지 않아요.
+	if is_open or get_tree().paused:
+		return
+	is_open = true
+	_sure = ""
+	get_tree().paused = true
+	Sfx.play("ui")
+	hud.set_trade(text())
+
+
+func close() -> void:
+	is_open = false
+	get_tree().paused = false
+	hud.set_trade("")
+
+
+func text() -> String:
+	var lines: Array[String] = [
+		"잠깐 멈춤", "",
+		"  Esc   이어서 하기", "",
+		"  1 ◀  소리 크기  %d%%  ▶ 2" % Difficulty.volume,
+		"  3   전체 화면: %s" % ("켬" if Difficulty.fullscreen else "끔"), "",
+		"  8   새 게임 (저장된 것이 모두 지워져요)",
+		"  0   %s" % ("저장하고 끝내기" if main.can_save() else "끝내기"),
+	]
+	if not main.can_save():
+		lines.append("        안전 구역 밖이라 지금은 저장할 수 없어요")
+	if _sure != "":
+		lines.append("")
+		lines.append("한 번 더 누르면 %s" % ("저장을 지우고 새로 시작해요" if _sure == "new" else "끝내요. 마지막 저장 뒤에 한 일은 사라져요"))
+	lines.append("")
+	lines.append("조작 안내는 F1, 난이도는 F2 (이 창을 닫고 누르세요)")
+	return "\n".join(lines)
+
+
+func _input(event: InputEvent) -> void:
+	if not is_open or not event is InputEventKey:
+		return
+	get_viewport().set_input_as_handled()
+	if event.pressed and not event.echo:
+		press(event.physical_keycode)
+
+
+func press(key: int) -> void:
+	var asked := _sure
+	_sure = ""
+	match key:
+		KEY_ESCAPE:
+			close()
+			return
+		KEY_1, KEY_2:
+			Difficulty.volume = clampi(Difficulty.volume + (-10 if key == KEY_1 else 10), 0, 100)
+			Difficulty.save_settings()
+			apply()
+			Sfx.play("ui")
+		KEY_3:
+			Difficulty.fullscreen = not Difficulty.fullscreen
+			Difficulty.save_settings()
+			apply()
+		KEY_8:
+			if asked == "new":
+				close()
+				SaveGame.delete()
+				get_tree().reload_current_scene()
+				return
+			_sure = "new"
+		KEY_0:
+			if main.can_save():
+				if SaveGame.write(main):
+					get_tree().quit()
+					return
+				hud.show_message("저장에 실패했어요", 3.0)
+			if asked == "quit":
+				get_tree().quit()
+				return
+			_sure = "quit"
+	hud.set_trade(text())

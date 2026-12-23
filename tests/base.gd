@@ -279,3 +279,47 @@ func arms(m) -> void:
 		await wait(0.1)
 	ok(p.health < 100.0 and r.position.distance_to(p.position) > 100.0, "shoots from afar: hp %s" % p.health)
 	p.weapons.erase("pistol"); p.ammo = {}; r.hurt(999.0); ok(p.weapons.has("pistol") and p.ammo["9mm"] >= 3, "drops the gun")
+## 태양광판, 작업대 생산품, 포탑
+func factory(m) -> void:
+	var w = m.world; var p = m.player; var b = m.base
+	for z in m.zombies.get_children(): z.queue_free()
+	p.set_process(false); m.cycle.set_process(false)
+	var c := yard(m, 9, 9); var bench := c + Vector2i(2, 2); var sun := c + Vector2i(4, 2); var gun := c + Vector2i(3, 4)
+	for e in [[bench, "W"], [sun, "L"], [gun, "A"]]: ok(w.place_facility(e[0], e[1]), "placed " + e[1])
+	p.position = w.center_of(bench + Vector2i(0, -1)); p.near_cell = bench; p.near_kind = "W"
+	p.stash_scrap = 3; p.stash_parts = 0; b._process(21.0)
+	ok(p.stash_parts == 1 and p.stash_scrap == 2, "sun powers the bench")
+	print(p.next_make()); b._process(31.0); ok(p.stash_parts == 1 and p.stash_traps == 0, "one part is not enough for a trap")
+	print(p.next_make()); b._process(26.0); ok(p.stash_parts == 0 and p.stash_ammo == 4, "ammo made")
+	print(p.craft_menu_text())
+	m.cycle.is_night = true; p.stash_parts = 5; b._process(26.0); ok(p.stash_ammo == 4 and not w.facilities[gun]["powered"], "no sun at night")
+	m.cycle.is_night = false; p.stash_parts = 0
+	var z = m.make_zombie_at(w.center_of(gun + Vector2i(0, 3))); z.set_process(false); z.health = 100.0
+	b._process(1.0); ok(z.health == 60.0 and p.stash_ammo == 3, "turret fires")
+	b._process(0.1); ok(z.health == 60.0, "waits between shots")
+	b._process(1.0); b._process(1.0); await process_frame; ok(not is_instance_valid(z) and p.stash_ammo == 1, "kill")
+	b._process(1.0); ok(p.stash_ammo == 1, "no target, no waste")
+	p.ammo = {"9mm": 9}; print(p.load_turret()); ok(p.stash_ammo == 10 and p.ammo["9mm"] == 0, "loaded")
+	ok(SaveGame.write(m), "save"); p.stash_ammo = 0; ok(SaveGame.read(m), "load"); await wait(0.3)
+	ok(p.stash_ammo == 10 and w.facilities[bench]["make"] == "ammo" and w.facilities[gun]["type"] == "A" and w.facilities[sun]["type"] == "L", "all saved")
+	var keys: Array[Vector2i] = [w.sector_key(bench)]
+	p.stash_parts = 400; w.facilities[bench]["progress"] = 0.0; w.barricade_hp.clear()
+	var len: float = DayCycle.DAY_LEN + DayCycle.NIGHT_LEN
+	print(b.settle(keys, 0.0, len)); ok(p.stash_ammo == 10 + 4 * int(DayCycle.DAY_LEN / 25.0), "away: works by day only: %d" % p.stash_ammo)
+	p.near_cell = bench; print(p.take_stash_ammo()); ok(p.stash_ammo == 0 and p.ammo["9mm"] > 100, "ammo out")
+## Esc 창
+func pausemenu(m) -> void:
+	var q = m.pause; m.skills_open = true
+	ok(m.close_menus() and not m.skills_open, "esc closes menus first"); ok(not m.close_menus(), "nothing left")
+	var e := InputEventKey.new(); e.physical_keycode = KEY_ESCAPE; e.keycode = KEY_ESCAPE; e.pressed = true
+	Input.parse_input_event(e); await process_frame; await process_frame
+	ok(q.is_open and paused, "esc pauses"); print(q.text())
+	var clock: float = m.cycle.clock; await wait(0.3); ok(m.cycle.clock == clock, "time stands still")
+	var v := Difficulty.volume; q.press(KEY_1); ok(Difficulty.volume == v - 10, "volume")
+	Difficulty.volume = 0; Difficulty.load_settings(); ok(Difficulty.volume == v - 10, "volume saved"); q.press(KEY_2)
+	m.player.in_safe_zone = false
+	q.press(KEY_0); ok(q.text().contains("한 번 더"), "asks before quitting unsaved")
+	q.press(KEY_3); ok(not q.text().contains("한 번 더"), "another key cancels"); q.press(KEY_3)
+	q.press(KEY_8); ok(q.text().contains("한 번 더") and q.is_open, "asks before new game")
+	e = e.duplicate(); Input.parse_input_event(e); await process_frame; await process_frame
+	ok(not q.is_open and not paused, "esc resumes")

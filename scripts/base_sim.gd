@@ -5,12 +5,23 @@ extends Node
 signal settled(text: String)
 ## 거점 시설이 시간에 따라 하는 일.
 ##   발전기(G): 켜 두면 주변 작업대를 돌리지만, 계속 시끄러워서 좀비를 부르고 소음 수치를 올려요.
-##   작업대(W): 켜진 발전기 근처에 있으면 창고의 고철을 부품으로 자동 가공해요.
+##   태양광판(L): 조용하지만 낮에만 전기를 만들어요.
+##   작업대(W): 전기가 들어오면 창고의 재료로 부품, 덫, 탄약 중 고른 것을 자동으로 만들어요 (MAKES).
+##   포탑(A):   전기와 창고의 9mm 탄으로 다가오는 좀비와 약탈자를 쏴요. 총소리가 또 좀비를 불러요.
 ##   텃밭(P):   아침마다 음식이 하나씩 열려요.
 ## 조용히 살면 안전하지만 가난하고, 공장을 돌리면 벌이가 좋지만 밤이 힘들어져요.
 
 const POWER_RANGE := 6.0          # 발전기가 작업대에 전기를 보내는 거리(칸)
-const AUTO_CRAFT_TIME := 20.0     # 작업대 하나가 부품 하나를 만드는 시간(초)
+## 작업대가 자동으로 만드는 것: time 한 번에 걸리는 시간(초), use 드는 재료, take 재료 수, out 나오는 수
+const MAKES := {
+	"part": {"name": "부품", "time": 20.0, "use": "scrap", "take": 1, "out": 1},
+	"trap": {"name": "덫", "time": 30.0, "use": "part", "take": 2, "out": 1},
+	"ammo": {"name": "9mm 탄", "time": 25.0, "use": "part", "take": 1, "out": 4},
+}
+const TURRET_RANGE := 300.0
+const TURRET_EVERY := 0.7
+const TURRET_DAMAGE := 40.0
+const TURRET_NOISE := 240.0
 const GEN_HEAT := 0.02            # 발전기 하나가 초당 올리는 소음 수치 (소리 자체로도 따로 쌓여요. 40분쯤 돌리면 가득 차요)
 const GEN_NOISE := 260.0          # 발전기 소리가 퍼지는 거리
 const GEN_NOISE_EVERY := 2.5
@@ -58,23 +69,78 @@ func _process(delta: float) -> void:
 			if f["timer"] <= 0.0:
 				f["timer"] = GEN_NOISE_EVERY
 				world.make_noise(world.center_of(cell), GEN_NOISE * quiet)
+		elif f["type"] == "L" and not cycle.is_night:
+			generators.append(cell)
 	for cell: Vector2i in world.facilities:
 		var f: Dictionary = world.facilities[cell]
-		if f["type"] != "W":
+		if f["type"] != "W" and f["type"] != "A":
 			continue
 		f["powered"] = false
 		for g in generators:
 			if Vector2(g - cell).length() <= POWER_RANGE + player.perk_f("power_range", 0.0):
 				f["powered"] = true
-		# 전기가 있고 창고에 고철이 있을 때만 돌아가요.
-		if not f["powered"] or player.stash_scrap <= 0:
+		if not f["powered"]:
 			continue
-		f["progress"] += delta / (AUTO_CRAFT_TIME * player.perk_f("auto_craft", 1.0))
+		if f["type"] == "A":
+			_turret(cell, f, delta)
+			continue
+		# 창고에 재료가 있을 때만 돌아가요.
+		var m: Dictionary = MAKES[f["make"]]
+		if _batches(m) <= 0:
+			continue
+		f["progress"] += delta / (m["time"] * player.perk_f("auto_craft", 1.0))
 		if f["progress"] >= 1.0:
 			f["progress"] = 0.0
-			player.stash_scrap -= 1
-			player.stash_parts += 1
+			_produce(f["make"], 1)
 			player.gain_tree_xp("engineer", 2.0)
+
+
+static func make_text(id: String) -> String:
+	var m: Dictionary = MAKES[id]
+	return "%s %d개  ← %s %d개, %d초" % [m["name"], m["out"], Player.ITEM_NAME[m["use"]], m["take"], int(m["time"])]
+
+
+## 창고의 재료로 몇 번이나 만들 수 있는지
+func _batches(m: Dictionary) -> int:
+	return (player.stash_scrap if m["use"] == "scrap" else player.stash_parts) / int(m["take"])
+
+
+func _produce(id: String, times: int) -> void:
+	var m: Dictionary = MAKES[id]
+	if m["use"] == "scrap":
+		player.stash_scrap -= m["take"] * times
+	else:
+		player.stash_parts -= m["take"] * times
+	match id:
+		"part": player.stash_parts += m["out"] * times
+		"trap": player.stash_traps += m["out"] * times
+		"ammo": player.stash_ammo += m["out"] * times
+
+
+## 포탑: 보이는 적 가운데 가장 가까운 것을 쏴요. 창고의 9mm 탄을 한 발씩 써요.
+func _turret(cell: Vector2i, f: Dictionary, delta: float) -> void:
+	f["cool"] -= delta
+	if f["cool"] > 0.0 or player.stash_ammo <= 0:
+		return
+	f["cool"] = 0.3
+	var at := world.center_of(cell)
+	var foe: Node2D = null
+	var best := TURRET_RANGE
+	for group in ["zombies", "raiders"]:
+		for z: Node2D in get_tree().get_nodes_in_group(group):
+			var d := z.position.distance_to(at)
+			if d < best and z.get("level") == 0 and not z.is_queued_for_deletion() and world.sight_clear(at, z.position):
+				best = d
+				foe = z
+	if foe == null:
+		return
+	f["cool"] = TURRET_EVERY
+	f["aim"] = (foe.position - at).angle()
+	player.stash_ammo -= 1
+	Sfx.play("gunshot", at, -9.0)
+	world.make_noise(at, TURRET_NOISE)
+	get_tree().call_group("fx_view", "tracer", at, foe.position, 0.0)
+	foe.call("hurt", TURRET_DAMAGE, at, false)
 
 
 ## 가게 보는 주민이 있으면 창고의 부품을 진열대로 옮겨요.
@@ -151,14 +217,14 @@ func settle(keys: Array[Vector2i], left: float, until: float) -> String:
 		var dusk := index * cycle_len + DayCycle.DAY_LEN
 		if t < dusk:
 			var end := minf(until, dusk)
-			_away_craft(cells, end - t, r)
+			_away_craft(cells, end - t, r, true)
 			_away_shop(cells, end - t, r)
 			_away_robbers(cells, (end - t) / DayCycle.DAY_LEN, r)
 			t = end
 		else:
 			var dawn := (index + 1) * cycle_len
 			var end := minf(until, dawn)
-			_away_craft(cells, end - t, r)
+			_away_craft(cells, end - t, r, false)
 			_away_night(keys, cells, (end - t) / DayCycle.NIGHT_LEN, r)
 			t = end
 			if end == dawn:
@@ -166,6 +232,10 @@ func settle(keys: Array[Vector2i], left: float, until: float) -> String:
 	var notes: Array[String] = []
 	if r["parts"] > 0:
 		notes.append("부품 %d개 가공" % r["parts"])
+	if r.get("trap", 0) > 0:
+		notes.append("덫 %d개 제작" % r["trap"])
+	if r.get("ammo", 0) > 0:
+		notes.append("9mm 탄 %d발 제작" % r["ammo"])
 	if r["money"] > 0:
 		notes.append("가게 수입 %d원" % r["money"])
 	if r["food"] > 0:
@@ -188,25 +258,28 @@ func _workers(cells: Array[Vector2i], role: int) -> int:
 	return n
 
 
-func _has_power(cell: Vector2i) -> bool:
+func _has_power(cell: Vector2i, day: bool) -> bool:
 	for g: Vector2i in world.facilities:
 		var f: Dictionary = world.facilities[g]
-		if f["type"] == "G" and f["on"] and Vector2(g - cell).length() <= POWER_RANGE + player.perk_f("power_range", 0.0):
+		if ((f["type"] == "G" and f["on"]) or (f["type"] == "L" and day)) and Vector2(g - cell).length() <= POWER_RANGE + player.perk_f("power_range", 0.0):
 			return true
 	return false
 
 
-func _away_craft(cells: Array[Vector2i], seconds: float, r: Dictionary) -> void:
-	for c in cells:
-		var f: Dictionary = world.facilities[c]
-		if f["type"] != "W" or player.stash_scrap <= 0 or not _has_power(c):
-			continue
-		f["progress"] += seconds / (AUTO_CRAFT_TIME * player.perk_f("auto_craft", 1.0))
-		var made := mini(floori(f["progress"]), player.stash_scrap)
-		f["progress"] = fmod(f["progress"], 1.0)
-		player.stash_scrap -= made
-		player.stash_parts += made
-		r["parts"] += made
+func _away_craft(cells: Array[Vector2i], seconds: float, r: Dictionary, day: bool) -> void:
+	# 부품부터 만들어야 그 부품으로 덫과 탄을 만들 수 있어요.
+	for id: String in MAKES:
+		var m: Dictionary = MAKES[id]
+		for c in cells:
+			var f: Dictionary = world.facilities[c]
+			if f["type"] != "W" or f["make"] != id or _batches(m) <= 0 or not _has_power(c, day):
+				continue
+			f["progress"] += seconds / (m["time"] * player.perk_f("auto_craft", 1.0))
+			var made := mini(floori(f["progress"]), _batches(m))
+			f["progress"] = fmod(f["progress"], 1.0)
+			_produce(id, made)
+			var key: String = "parts" if id == "part" else id
+			r[key] = r.get(key, 0) + made * int(m["out"])
 
 
 func _away_shop(cells: Array[Vector2i], seconds: float, r: Dictionary) -> void:
@@ -275,6 +348,11 @@ func _away_night(keys: Array[Vector2i], cells: Array[Vector2i], share: float, r:
 			walls.append(c)
 	if walls.is_empty():
 		return
+	# 전기가 들어오는 포탑과 탄이 있으면 탄을 쓰고 막아내요.
+	for c in cells:
+		if world.facilities[c]["type"] == "A" and player.stash_ammo >= 10 and _has_power(c, false):
+			player.stash_ammo -= 10
+			return
 	if world.damage_barricade(walls[rng.randi_range(0, walls.size() - 1)], rng.randf_range(40.0, 120.0)):
 		r["broken"] += 1
 
