@@ -8,7 +8,7 @@ extends RefCounted
 const ORDER: Array[String] = ["freerun", "combat", "stealth", "engineer", "trade"]
 
 const TREES := {
-	"freerun": {"name": "프리러닝", "how": "넘기, 오르기, 도약, 내려가기를 할수록 올라요"},
+	"freerun": {"name": "프리러닝", "how": "울타리 넘기, 계단 뛰기, 옥상 사이 건너기를 할수록 올라요"},
 	"combat": {"name": "전투", "how": "때리고, 밀치고, 쏴서 맞힐수록 올라요", "skills": [
 		{"id": "heavy_blow", "name": "강타", "need": 1, "desc": "근접 피해 +20%", "perks": {"melee_damage": 1.2}},
 		{"id": "tough", "name": "버티기", "need": 1, "desc": "받는 피해 -10%", "perks": {"damage_taken": 0.9}},

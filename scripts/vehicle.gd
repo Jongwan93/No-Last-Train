@@ -42,7 +42,8 @@ var fuel := 0.0
 var hp := 100.0
 var air := false                 # 떠 있는지
 var alt := 0.0                   # 화면에 보이는 높이 (0 = 내려앉음, 1 = 다 떴음)
-var level := 0                   # 내려앉은 층 (0 = 땅, 1·2 = 지붕. 헬기만)
+var level := 0                   # 내려앉은 옥상의 층수 (0 = 땅. 헬기만)
+var _clear := 0.0                 # 아래 건물에 닿지 않게 더 떠오른 높이
 var used := false                # 플레이어가 타거나 연료를 넣거나 고치거나 짐을 실은 적이 있는지 (그런 것만 저장해요)
 var wear := {}                   # 짐칸에 실은 무기의 남은 내구도: "w:이름" → 내구도
 var cargo := {}                  # 짐칸에 실은 물건: 이름 → 개수
@@ -86,7 +87,15 @@ func update_parking() -> bool:
 
 ## 화면에 보이는 높이 (낮은 건물 높이를 1로 쳤을 때)
 func height() -> float:
-	return lerpf(world.lift_of(level), FLY_LIFT, alt)
+	return lerpf(world.lift_of(level), FLY_LIFT + _clear, alt)
+
+
+## 높은 건물 위를 지날 때는 부딪히지 않게 더 높이 떠요.
+func _rise_over(delta: float) -> void:
+	var need := 0.0
+	for k: float in [0.0, 90.0, 190.0]:
+		need = maxf(need, world.lift_of(world.roof_of(world.cell_of(position + heading * k * signf(speed + 0.01)))) + 0.7 - FLY_LIFT)
+	_clear = lerpf(_clear, need, minf(1.0, delta * (4.0 if need > _clear else 1.2)))
 
 
 ## 여기 내려앉으면 몇 층인지. 못 내리면 -1. 헬기는 평평한 지붕에도 내려요.
@@ -140,6 +149,8 @@ func _process(delta: float) -> void:
 	update_parking()
 	var up := air
 	alt = move_toward(alt, 1.0 if up else 0.0, delta * 0.8)
+	if alt > 0.0:
+		_rise_over(delta)
 	if rider != null and (air or absf(speed) > 10.0):
 		spin += delta * (26.0 if air else 10.0)
 

@@ -2,10 +2,11 @@ class_name WorldMap
 extends Node2D
 ## 도시 지도. 타일 한 칸의 종류를 글자로 적어요.
 ##   .  거리 (지상에서 걸을 수 있음)
-##   #  낮은 건물 (지상에서는 벽, 올라가면 지붕 길)
-##   H  높은 건물 (아직 못 올라감. 나중에 "배관 타기" 기술로 열림)
+##   #  속이 찬 낮은 것 (컨테이너, 작은 창고)
+##   H  속이 찬 높은 것 (굴뚝, 탱크)
 ##   F  울타리 (지상에서는 막힘, 넘을 수 있음)
 ##   w  건물 벽,  f  건물 안 바닥,  d  닫힌 문,  o  열린 문,  u  가구 (건물 안은 buildings.gd가 만들어요)
+##   ^  올라가는 계단,  v  내려가는 계단 (floors.gd)
 ##   T  상인의 가판대 (생존자 거점. 울타리로 완전히 둘러싸여 있어서 넘어서 들어가요)
 ##   W  작업대,  G  발전기,  P  텃밭 (플레이어가 자기 안전 구역 안에 짓는 시설)
 ##   D  침상 (주민 한 명이 살 수 있어요)
@@ -37,8 +38,8 @@ const TILE := 48          # 게임 규칙에서 쓰는 한 칸 크기 (화면 �
 # 화면에 그릴 때의 아이소메트릭(좀보이드식) 크기
 const ISO_W := 64.0       # 한 칸 마름모의 가로
 const ISO_H := 32.0       # 한 칸 마름모의 세로
-const LOW_H := 72.0       # 낮은 건물 높이
-const HIGH_H := 150.0     # 높은 건물 높이
+const LOW_H := 72.0       # 1층짜리 건물의 높이
+const FLOOR_H := 54.0     # 2층부터 한 층마다 더해지는 높이
 
 const BARRICADE_HP := 100.0
 const DOOR_HP := 60.0          # 문 내구도 (좀비가 두드려 부숴요)
@@ -121,6 +122,9 @@ var traps := {}
 var trader_cells := {}
 ## 세워 둔 큰 탈것이 차지한 칸 → Vehicle. 지상에서 길을 막아요 (vehicle.gd의 update_parking이 관리해요)
 var parked := {}
+## 옥상 사이에 걸친 널빤지 다리. Vector3i(x, y, 층) → 방향 (Vector2i). 짚라인처럼 구역과 따로 저장해요
+var bridges := {}
+var floors := Floors.new(self)   # 건물의 위층과 계단
 var ziplines: Array[Dictionary] = []   # 걸어 둔 짚라인: {"a", "la", "b", "lb"} = 양 끝 칸과 층 (개수가 적어서 구역과 따로 저장해요)
 var player_zone := -1         # 플레이어가 지금 들어가 있는 안전 구역 번호
 
@@ -184,6 +188,8 @@ func _reset() -> void:
 			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed]:
 		d.clear()
 	ziplines.clear()
+	bridges.clear()
+	floors.reset()
 	_forget_paths()
 	_want.clear()
 	_far.clear()
@@ -528,10 +534,10 @@ func is_open(cell: Vector2i) -> bool:
 	return OPEN.contains(tile_at(cell)) and inside(cell) and not parked.has(cell)
 
 
-## 이 칸 위의 지붕 높이. 0 = 지붕 없음(바깥), 1 = 낮은 건물, 2 = 높은 건물
+## 이 칸에 선 건물의 층수. 0 = 건물 없음(바깥)
 func roof_of(cell: Vector2i) -> int:
 	if not inside(cell):
-		return 2   # 지도 밖은 넘을 수 없는 높은 벽
+		return 3   # 지도 밖은 넘을 수 없는 높은 벽
 	var s := _sector_at(cell)
 	if s == null:
 		return 0
@@ -565,11 +571,11 @@ func block_key(cell: Vector2i) -> int:
 	if s.roof[i] == 0:
 		return 0
 	var b := s.bid[i]
-	return (s.bid_base + b if b > 0 else 0) * 4 + s.roof[i]
+	return (s.bid_base + b if b > 0 else 0) * 64 + s.roof[i]
 
 
 ## 밖이나 위에서 봤을 때 이 칸에 서면 몇 층인지.
-## 지붕이 있으면 그 지붕 높이(1, 2), 없으면 걸을 수 있는 땅은 0, 못 서는 곳은 -1
+## 건물이 있으면 그 층수(= 옥상 번호), 없으면 걸을 수 있는 땅은 0, 못 서는 곳은 -1
 func surface_of(cell: Vector2i) -> int:
 	var roof := roof_of(cell)
 	if roof > 0:
@@ -606,16 +612,54 @@ func zipline_spot(cell: Vector2i, dir: Vector2i, level: int) -> Dictionary:
 
 ## 층 번호 → 화면에서의 높이 (낮은 건물 높이를 1로 쳤을 때)
 func lift_of(level: int) -> float:
-	if level == 2:
-		return HIGH_H / LOW_H
-	return float(level)
+	return height_of(level) / LOW_H
 
 
-## 그 층에서 이 칸을 걸을 수 있는지. 0층은 맨땅과 건물 안 바닥, 1·2층은 그 높이의 지붕
+## n층짜리 건물의 높이 (화면 픽셀). 옥상과 위층 바닥의 높이이기도 해요.
+static func height_of(n: int) -> float:
+	return 0.0 if n <= 0 else LOW_H + (n - 1) * FLOOR_H
+
+
+## 그 층에서 이 칸을 걸을 수 있는지. 0 = 맨땅과 건물 안 바닥, 1부터 = 그 층수짜리 건물의 옥상과 거기 걸친 다리
 func walkable(cell: Vector2i, level: int) -> bool:
 	if level == 0:
 		return GROUND.contains(tile_at(cell)) and inside(cell) and not parked.has(cell)
-	return inside(cell) and roof_of(cell) == level
+	return inside(cell) and (roof_of(cell) == level or bridges.has(Vector3i(cell.x, cell.y, level)))
+
+
+## 옥상 끝에서 그 방향으로 널빤지를 걸칠 칸들. 건너편에 같은 높이의 옥상이 없거나 너무 멀면 빈 목록
+func bridge_spot(cell: Vector2i, dir: Vector2i, level: int, reach: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if level <= 0 or not walkable(cell, level) or walkable(cell + dir, level):
+		return out
+	for i in range(1, reach + 2):
+		var at := cell + dir * i
+		if walkable(at, level):
+			return out
+		if roof_of(at) > level or not inside(at):
+			break
+		out.append(at)
+	out.clear()
+	return out
+
+
+func place_bridge(cells: Array[Vector2i], dir: Vector2i, level: int) -> void:
+	for c in cells:
+		bridges[Vector3i(c.x, c.y, level)] = dir
+	_forget_paths()
+
+
+## 앞에 놓인 다리 하나를 통째로 걷어요. 걷은 칸 수를 돌려줘요.
+func remove_bridge(cell: Vector2i, dir: Vector2i, level: int) -> int:
+	var n := 0
+	var at := Vector3i(cell.x + dir.x, cell.y + dir.y, level)
+	while bridges.has(at) and absi(bridges[at].x) == absi(dir.x):
+		bridges.erase(at)
+		at += Vector3i(dir.x, dir.y, 0)
+		n += 1
+	if n > 0:
+		_forget_paths()
+	return n
 
 
 func can_stand(pos: Vector2, radius: float, level: int) -> bool:
@@ -1186,6 +1230,8 @@ func damage_barrier(cell: Vector2i, amount: float) -> void:
 
 ## 이 칸이 속한 안전 구역 번호. 안전 구역이 아니면 -1.
 func zone_of(cell: Vector2i) -> int:
+	if floors.now > 0 and floors.rect.has_point(cell):
+		return floors.zone_of(cell)
 	return _zone_of.get(cell, -1)
 
 
@@ -1304,6 +1350,8 @@ func _zone_pass(s: Sector) -> void:
 
 ## 이 칸이 바뀌었으니 그 주변의 안전 구역을 다시 따져요. 새 안전 구역이 생겼으면 true
 func _rezone(cell: Vector2i) -> bool:
+	if floors.has(cell):
+		return floors.rezone()
 	var around: Array[Vector2i] = [cell]
 	for dir in DIRS:
 		around.append(cell + dir)
@@ -1348,6 +1396,8 @@ func take_loot(cell: Vector2i, level: int) -> Dictionary:
 	var items: Dictionary = loot[key]["items"]
 	if items.has("drop"):
 		loot.erase(key)      # 바닥에 내려놓은 것은 주우면 없어져요
+		if _sector_at(cell) != null:
+			_sector_at(cell).loot.erase(key)
 	else:
 		loot[key]["searched"] = true
 	return items
@@ -1362,6 +1412,9 @@ func drop_loot(cell: Vector2i, level: int, items: Dictionary) -> void:
 	for name: String in items:
 		pile[name] = items[name] if name.begins_with("wear:") else int(pile.get(name, 0)) + int(items[name])
 	loot[key] = {"items": pile, "searched": false}
+	var s := _sector_at(cell)
+	if s != null:
+		s.loot[key] = loot[key]   # 구역과 함께 기억해요
 	touch(cell)
 
 
@@ -1378,7 +1431,7 @@ func resupply(player_pos: Vector2) -> int:
 		if center_of(cell).distance_to(player_pos) < RESUPPLY_MIN_DIST:
 			continue
 		if rng.randf() < RESUPPLY_CHANCE * SEASON_RESUPPLY[season]:
-			loot[key] = {"items": Sector.roll_items(rng, key.z, 0.0 if test_map else tier_of(cell)), "searched": false}
+			loot[key] = {"items": Sector.roll_items(rng, Sector.grade(key.z), 0.0 if test_map else tier_of(cell)), "searched": false}
 			count += 1
 	return count
 
@@ -1392,7 +1445,8 @@ func random_open_in(key: Vector2i, rng: RandomNumberGenerator, indoor_too: bool)
 		var lx := rng.randi_range(0, s.w - 1)
 		var ly := rng.randi_range(0, s.h - 1)
 		var t := s.tiles[ly * 64 + lx]
-		if (OPEN.contains(t) or (indoor_too and t == "f")) and not parked.has(Vector2i(s.ox + lx, s.oy + ly)):
+		if (OPEN.contains(t) or (indoor_too and t == "f")) and not parked.has(Vector2i(s.ox + lx, s.oy + ly)) \
+				and not floors.has(Vector2i(s.ox + lx, s.oy + ly)):
 			return Vector2i(s.ox + lx, s.oy + ly)
 	return Vector2i(-1, -1)
 
@@ -1401,6 +1455,10 @@ func random_open_in(key: Vector2i, rng: RandomNumberGenerator, indoor_too: bool)
 
 ## 구역 하나를 통째로 적어요 (바뀐 구역을 치우거나 저장할 때).
 func _snapshot(s: Sector) -> Dictionary:
+	return floors.on_ground(s, _write_down.bind(s))
+
+
+func _write_down(s: Sector) -> Dictionary:
 	var rows: Array = []
 	for y in 64:
 		rows.append("".join(s.tiles.slice(y * 64, y * 64 + 64)))
@@ -1436,7 +1494,7 @@ func _snapshot(s: Sector) -> Dictionary:
 			broken.append([c.x, c.y])
 	return {"kind": s.kind, "tier": s.tier, "w": s.w, "h": s.h, "vehicles": s.vehicles.duplicate(true), "rows": rows, "buildings": s.buildings.duplicate(true), "furniture": furn,
 		"loot": crates, "facilities": fac, "traps": trap_list, "bhp": bhp, "under": under, "broken": broken,
-		"left": pending_left.get(s.key, now)}
+		"upper": Floors.pack(s.upper), "left": pending_left.get(s.key, now)}
 
 
 func to_save() -> Dictionary:
@@ -1455,6 +1513,7 @@ func to_save() -> Dictionary:
 	for c: Vector2i in trader_cells:
 		known.append([c.x, c.y])
 	return {"seed": seed, "start": [start_cell.x, start_cell.y], "sectors": keys, "beds": beds, "traders": known,
+		"bridges": bridges.keys().map(func(k: Vector3i) -> Array: return [k.x, k.y, k.z, bridges[k].x, bridges[k].y]),
 		"zips": ziplines.map(func(z: Dictionary) -> Array: return [z["a"].x, z["a"].y, z["la"], z["b"].x, z["b"].y, z["lb"]])}
 
 
@@ -1484,6 +1543,8 @@ func from_save(data: Dictionary) -> void:
 		_snaps[Vector2i(int(parts[0]), int(parts[1]))] = data["snaps"][name]
 	for z: Array in data.get("zips", []):
 		ziplines.append({"a": Vector2i(int(z[0]), int(z[1])), "la": int(z[2]), "b": Vector2i(int(z[3]), int(z[4])), "lb": int(z[5])})
+	for b: Array in data.get("bridges", []):
+		bridges[Vector3i(int(b[0]), int(b[1]), int(b[2]))] = Vector2i(int(b[3]), int(b[4]))
 	for c: Array in data.get("traders", []):
 		trader_cells[Vector2i(int(c[0]), int(c[1]))] = true
 	changed.emit()

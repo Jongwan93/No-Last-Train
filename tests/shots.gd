@@ -33,6 +33,34 @@ func inside(m, id: String, type: String) -> void:
 						return
 func shot_start(m) -> void:
 	m.player.position = m.world.center_of(m.world.start_cell); m.cam.reset_smoothing()
+func shot_complex(m) -> void: await go(m, "complex", Vector2i(50, 22))
+func shot_complex_low(m) -> void: await go(m, "complex", Vector2i(30, 59))
+func shot_flats(m) -> void: await go(m, "flats", Vector2i(32, 1))
+func shot_homes(m) -> void:
+	m.player.position = m.world.center_of(m.world.start_cell + Vector2i(-14, 24)); m.player.settle(); await create_timer(1.0).timeout; m.cam.reset_smoothing()
+func shot_down(m) -> void:
+	var pl = m.world.plan; var k: int = -1
+	for i in range(pl.kind.size()): if pl.kind[i] == Region.DOWN and not pl.is_wet(Vector2i(i % Region.SW, i / Region.SW)): k = i; break
+	m.player.position = m.world.center_of(Vector2i(k % Region.SW, k / Region.SW) * 64 + Vector2i(1, 30)); await create_timer(1.0).timeout; m.player.health = 100.0; m.cam.reset_smoothing()
+## 아파트 k층의 복도
+func upstairs(m, id: String, type: String, k: int) -> void:
+	await inside(m, id, type)
+	var b: int = m.world.building_at(m.world.cell_of(m.player.position))
+	m.player._stair = Buildings.stair_down(m.world.buildings[b], k)
+	m.world.floors.go(b, k); m.player.position = m.world.center_of(m.world.floors.landing(m.player._stair, 0)); m.player._stair = Vector2i(-1, -1)
+	m.player.floor_changed.emit(); m.player.health = 100.0
+func shot_up(m) -> void: await upstairs(m, "complex", "apt_korea", 4)
+func shot_up1(m) -> void: await upstairs(m, "school", "school", 1)
+func shot_bridge(m) -> void:
+	await go(m, "chinatown", Vector2i(20, 30))
+	for y in range(m.player.position.y / 48 - 40, m.player.position.y / 48 + 40):
+		for x in range(m.player.position.x / 48 - 40, m.player.position.x / 48 + 40):
+			var c := Vector2i(x, y); var lv: int = m.world.roof_of(c)
+			for d in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var s: Array[Vector2i] = m.world.bridge_spot(c, d, lv, 3)
+				if lv > 1 and not s.is_empty():
+					m.world.place_bridge(s, d, lv); m.player.level = lv; m.player.lift = m.world.lift_of(lv); m.player.position = m.world.center_of(s[0]); m.cam.reset_smoothing()
+					return
 func shot_military(m) -> void: await go(m, "military", Vector2i(32, 24))
 func shot_airport(m) -> void: await go(m, "airport", Vector2i(32, 30))
 func shot_chinatown(m) -> void: await go(m, "chinatown", Vector2i(32, 1))

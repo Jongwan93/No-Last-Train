@@ -2,9 +2,10 @@ class_name Zombie
 extends Node2D
 ## 좀비. 평소엔 어슬렁거리다가, 소리를 들으면 확인하러 가고, 사람을 보면 쫓아와요.
 ## 종류가 셋이에요 (kind):
-##   walker  보통 좀비. 지상만 걸어요. 울타리를 못 넘고 지붕에 못 올라와요.
-##   climber 기는 놈. 빠르고 약해요. 낮은 건물 지붕으로 기어올라 쫓아와요. 지붕 사이 틈은 못 뛰어넘고, 높은 옥상에는 못 올라와요.
+##   walker  보통 좀비. 울타리를 못 넘어요.
+##   climber 기는 놈. 빠르고 약해요. 계단을 훨씬 빨리 오르고, 위층과 옥상의 사람도 멀리서 알아봐요.
 ##   brute   덩치. 느리고 튼튼해요. 울타리와 바리케이드를 부수고 들어와요.
+## 위층이나 옥상에 있는 사람은 계단으로 쫓아와요 (floors.gd).
 
 enum State { WANDER, INVESTIGATE, CHASE }
 
@@ -28,8 +29,6 @@ const ATTACK_WINDUP := 0.35         # 팔을 뻗고 나서 실제로 때리기�
 const ATTACK_COOLDOWN := 1.1
 const BASH_INTERVAL := 0.9          # 바리케이드를 치는 간격
 const BASH_NOISE := 170.0           # 치는 소리가 다른 좀비를 불러요
-const CLIMB_TIME := 0.9             # 기는 놈이 지붕으로 올라오는 시간
-const DROP_TIME := 0.4
 const NO_CELL := Vector2i(-1, -1)
 const ACTIVE_RANGE := 1700.0        # 플레이어에게서 이보다 멀면 가만히 있어요 (큰 지도에서 계산을 아끼려고)
 const NIGHT_SIGHT := 0.7            # 밤에는 어두워서 덜 멀리 봐요
@@ -45,10 +44,10 @@ var runs := true                    # 보통 좀비가 뛰는 놈인지 (난이�
 
 var state := State.WANDER
 var target := Vector2.ZERO          # 지금 향하는 곳
-var level := 0                      # 0 = 지상, 1 = 낮은 지붕 (기는 놈만)
+var level := 0                      # 0 = 땅이나 지금 보는 층, 1부터 = 옥상, -1 = 안 보이는 다른 층
+var floor_at := 0                   # 건물의 몇 층에 있는지 (floors.gd가 정해요)
 var lift := 0.0                     # 화면에 보이는 높이
 var attack_t := -1.0                # 0 이상이면 공격 동작 중
-var climb_t := -1.0                 # 0 이상이면 오르거나 내려가는 중
 var bashing := false                # 바리케이드나 울타리를 치는 중
 var max_health := 100.0
 var health := 100.0
@@ -137,9 +136,6 @@ func _process(delta: float) -> void:
 		return
 	if position.distance_squared_to(player.position) > ACTIVE_RANGE * ACTIVE_RANGE:
 		return
-	if climb_t >= 0.0:
-		_advance_climb(delta)
-		return
 	if stun > 0.0:
 		stun -= delta
 		return
@@ -181,11 +177,35 @@ func _process(delta: float) -> void:
 		_face(player.position - position)
 		return
 
-	if level == 1:
-		_on_roof(delta, dist, same_level)
-	else:
-		_on_ground(delta, dist, same_level)
+	if not _to_stairs(delta):
+		if level > 0:
+			_on_roof(delta, dist, same_level)
+		else:
+			_on_ground(delta, dist, same_level)
 	_separate()
+
+
+## 사람이 다른 층에 있으면 계단(이나 그 건물의 문)으로 가요. 그러는 중이면 true
+func _to_stairs(delta: float) -> bool:
+	if state == State.WANDER or (state == State.INVESTIGATE and level == 0 and target.distance_to(player.position) > 260.0):
+		return false
+	var stair := world.floors.way_to(self, player)
+	if not stair.is_finite():
+		return false
+	if position.distance_to(stair) < 30.0:
+		world.floors.climb(self, world.floors.climb_time(self, player))
+		return true
+	if _siege != NO_CELL and world.tile_at(_siege) == "d":
+		_do_siege(delta)
+		return true
+	_siege = NO_CELL
+	_walk(delta, chase_speed(), stair, true)
+	if _blocked:
+		_blocked = false
+		_siege = world.door_toward(position, stair)
+		if _siege == NO_CELL:
+			return false   # 갈 길이 없어요
+	return true
 
 
 func _on_ground(delta: float, dist: float, same_level: bool) -> void:
@@ -195,14 +215,6 @@ func _on_ground(delta: float, dist: float, same_level: bool) -> void:
 		return
 	match state:
 		State.CHASE:
-			# 기는 놈: 지붕 위 사람 아래까지 와서 막히면 벽을 타고 올라가요.
-			if kind == "climber" and player.level == 1:
-				_walk(delta, speed, target, true)
-				if _blocked:
-					var roof := _adjacent_with(func(c: Vector2i) -> bool: return world.roof_of(c) == 1)
-					if roof != NO_CELL and not world.is_indoor(world.cell_of(position)):
-						_start_climb(roof, 1, CLIMB_TIME)
-				return
 			# 길이 막혔는데 바로 옆이 닫힌 문이면 문을 두드려 부숴요.
 			if _blocked and player.level == 0:
 				var door := _adjacent_with(func(c: Vector2i) -> bool: return world.tile_at(c) == "d")
@@ -296,25 +308,20 @@ func _hunt_people(delta: float) -> bool:
 	return false
 
 
-## 지붕 위에 올라온 기는 놈. 사람이 같은 지붕에 있으면 쫓고, 아니면 가장자리로 가서 내려가요.
+## 옥상에 올라온 좀비. 사람이 같은 높이에 있으면 쫓아요 (널빤지 다리도 건너요). 내려간 사람은 _to_stairs가 쫓아요.
 func _on_roof(delta: float, dist: float, same_level: bool) -> void:
-	var speed := chase_speed()
-	if state == State.CHASE and player.level == 1:
+	if state == State.CHASE and player.level == level:
 		if not same_level or dist > ATTACK_RANGE - 5.0:
-			_walk(delta, speed, target, true)
+			_walk(delta, chase_speed(), target, true)
 		else:
 			_face(player.position - position)
-		# 사람이 틈 건너 다른 지붕에 있으면 못 건너가요. 그 자리에서 서성여요.
 		return
-	_walk(delta, speed if state == State.CHASE else SPEED_INVESTIGATE, target, true)
-	if _blocked or position.distance_to(target) < 20.0:
-		var ground := _adjacent_with(func(c: Vector2i) -> bool: return world.surface_of(c) == 0)
-		if ground != NO_CELL:
-			_start_climb(ground, 0, DROP_TIME)
-		elif state != State.CHASE:
-			# 지붕 한가운데면 아무 가장자리로나 가 봐요.
-			target = position + Vector2.from_angle(_rng.randf() * TAU) * 200.0
-			_repath = 0.0
+	if _wait > 0.0:
+		_wait -= delta
+	elif _blocked or position.distance_to(target) < 20.0:
+		_start_wander()
+	else:
+		_walk(delta, SPEED_WANDER if state == State.WANDER else SPEED_INVESTIGATE, target, true)
 
 
 ## 주변 네 칸 중 조건에 맞고 플레이어에게 가장 가까운 칸
@@ -331,28 +338,6 @@ func _adjacent_with(test: Callable) -> Vector2i:
 			best_d = d
 			best = c
 	return best
-
-
-func _start_climb(cell: Vector2i, to_level: int, seconds: float) -> void:
-	climb_t = 0.0
-	_climb_dur = seconds
-	_climb_from = position
-	_climb_to = world.center_of(cell)
-	_climb_level = to_level
-	_face(_climb_to - position)
-
-
-func _advance_climb(delta: float) -> void:
-	climb_t += delta
-	var p := clampf(climb_t / _climb_dur, 0.0, 1.0)
-	position = _climb_from.lerp(_climb_to, smoothstep(0.0, 1.0, p))
-	lift = lerpf(world.lift_of(level), world.lift_of(_climb_level), p)
-	if p >= 1.0:
-		climb_t = -1.0
-		level = _climb_level
-		lift = world.lift_of(level)
-		_blocked = false
-		_repath = 0.0
 
 
 ## 몽둥이에 맞았을 때. 잠깐 비틀거리고 살짝 밀려나요. 체력이 다하면 쓰러져요.
@@ -392,12 +377,12 @@ func push(from_pos: Vector2, distance: float, seconds: float) -> void:
 
 func _can_see(dist: float) -> bool:
 	var player_up := player.level >= 1 or player.lift > 0.3
-	if level == 1:
+	if level > 0:
 		# 지붕 위에서는 탁 트여서 잘 보여요.
 		return dist < SIGHT_RANGE
 	if player_up:
 		# 기는 놈은 낮은 지붕 위 사람도 멀리서 알아봐요.
-		if kind == "climber" and player.level == 1:
+		if kind == "climber":
 			return dist < SIGHT_RANGE
 		return dist < SIGHT_RANGE_ROOF
 	var sight := SIGHT_RANGE * lerpf(1.0, LIGHT_SIGHT if player.has_light() else NIGHT_SIGHT, world.darkness) * lerpf(1.0, FOG_SIGHT, world.fog) * player.perk_f("seen_range", 1.0)
@@ -414,7 +399,7 @@ func _start_wander() -> void:
 	var cell := world.cell_of(position)
 	for i in 12:
 		var c := cell + Vector2i(_rng.randi_range(-5, 5), _rng.randi_range(-5, 5))
-		if world.walkable(c, 0):
+		if world.walkable(c, level):
 			target = world.center_of(c)
 			return
 	target = position
