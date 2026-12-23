@@ -20,6 +20,9 @@ const GUN_RANGE := 260.0
 const GUN_AGGRO := 300.0
 const GUN_EVERY := 1.6
 const GUN_NOISE := 520.0
+const CAMP_ROAM := 130.0            # 야영지에서 서성이는 거리
+const ANGRY_TIME := 10.0            # 맞으면 이동안 멀리까지 쫓아와요
+const ANGRY_RANGE := 620.0
 const LOOT_TIME := 4.0              # 금고를 터는 데 걸리는 시간
 const FLEE_HEALTH := 40.0
 const STEAL_STASH := 3              # 창고에서 한 명이 들고 가는 고철·부품 수
@@ -29,6 +32,8 @@ var player: Player
 var goal_cell := Vector2i(-1, -1)   # 털러 가는 시설 칸
 
 var weapon := ""                    # "" 몽둥이, "blade" 칼, "gun" 권총 (내 가게가 무기를 많이 팔수록 흔해요)
+var camp := Vector2.INF             # 야영지 (용병 의뢰로 나온 약탈자만. 털러 가지 않고 여기 머물러요)
+var _angry := 0.0
 var state := State.APPROACH
 var health := MAX_HEALTH
 var max_health := MAX_HEALTH
@@ -67,13 +72,17 @@ func _process(delta: float) -> void:
 	hurt_flash = maxf(0.0, hurt_flash - delta)
 	swing_t = maxf(0.0, swing_t - delta)
 	_age += delta
+	_angry = maxf(0.0, _angry - delta)
 	# 울타리나 바리케이드 위를 지날 때는 넘는 동작으로 떠올라요.
 	var on_wall := "FBS".contains(world.tile_at(world.cell_of(position)))
 	lift = move_toward(lift, 0.45 if on_wall else 0.0, delta * 3.0)
-	if player.dead:
+	if player.dead and not camp.is_finite():
 		state = State.FLEE
 	if stun > 0.0:
 		stun -= delta
+		return
+	if camp.is_finite():
+		_stay(delta)
 		return
 	if _age > 600.0:
 		queue_free()
@@ -115,9 +124,27 @@ func _process(delta: float) -> void:
 				_walk(delta, FLEE_SPEED, _home)
 
 
+## 야영지에 머물기: 가까이 온 적과 싸우고, 없으면 모닥불 둘레를 서성여요.
+func _stay(delta: float) -> void:
+	var foe := _nearest_foe()
+	if foe != null:
+		_fight(delta, foe)
+		return
+	_timer -= delta
+	if _timer <= 0.0:
+		_timer = randf_range(2.0, 6.0)
+		_home = camp + Vector2.from_angle(randf() * TAU) * randf_range(45.0, CAMP_ROAM)
+		if not world.can_stand(_home, RADIUS, 0):
+			_home = position
+	if position.distance_to(_home) > 12.0:
+		_walk(delta, SPEED * (0.4 if position.distance_to(camp) < CAMP_ROAM * 1.5 else 0.8), _home)
+
+
 ## 덤빌 상대: 가까운 순서로 플레이어, 좀비, 주민. 없으면 null
 func _nearest_foe() -> Node2D:
 	var best := GUN_AGGRO if weapon == "gun" else AGGRO_RANGE
+	if camp.is_finite():
+		best = ANGRY_RANGE if _angry > 0.0 else 260.0
 	var foe: Node2D = null
 	if player.level == 0 and not player.dead and position.distance_to(player.position) < best:
 		best = position.distance_to(player.position)
@@ -212,13 +239,20 @@ func hurt(amount: float, from_pos: Vector2 = Vector2.INF, _alert: bool = true) -
 				player.add_item("w:pistol", 1)
 				found = "권총과 " + found
 			get_tree().call_group("fx_shake", "notify", "약탈자가 떨어뜨린 %s을 주웠어요" % found)
+		if camp.is_finite():
+			get_tree().call_group("bounty", "on_camp_kill")
 		Sfx.play("hurt", position)
 		get_tree().call_group("fx_view", "corpse", position, look, "raider")
 		queue_free()
 		return
 	if from_pos.is_finite():
 		push(from_pos, 12.0, 0.3)
-	if health < FLEE_HEALTH:
+	if camp.is_finite():
+		# 한 명을 건드리면 곁에 있던 놈들도 같이 덤벼요.
+		for r: Raider in get_tree().get_nodes_in_group("raiders"):
+			if r.camp == camp and r.position.distance_to(position) < 400.0:
+				r._angry = ANGRY_TIME
+	elif health < FLEE_HEALTH:
 		state = State.FLEE
 
 

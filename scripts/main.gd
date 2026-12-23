@@ -134,6 +134,7 @@ func _ready() -> void:
 	bounty.world = world
 	bounty.player = player
 	bounty.cycle = cycle
+	bounty.raiders = raiders
 	add_child(bounty)
 	cycle.day_started.connect(func(_d: int) -> void:
 		bounty.on_new_day(traders)
@@ -247,6 +248,7 @@ func _process(delta: float) -> void:
 		_save_note = "안전 구역에 들어와서 자동 저장했어요"
 	_was_safe = player.in_safe_zone
 	hud.job_note = bounty.note()
+	view.fire_at = bounty.fire_at()
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
 	hud.refresh(player, cycle)
 	_update_settlements(delta)

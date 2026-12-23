@@ -222,7 +222,7 @@ func bounty(m) -> void:
 		if d < 3.0 or d > 14.0 or o["reward"] <= 0: ok(false, "bad offer %s" % o)
 		if not kinds.has(o["kind"]): print(o)
 		kinds[o["kind"]] = o
-	ok(kinds.size() == 2, "both kinds offered")
+	ok(kinds.size() == 3, "all kinds offered")
 	b.offers[t.cell] = kinds["clear"].duplicate(); print(b.menu_lines(t)); print(b.talk(t))
 	ok(b.active["due"] == m.cycle.day + 3 and b.talk(t).contains("아직"), "taken")
 	ok(b.menu_lines(t).contains("포기"), "menu shows it"); print(b.note())
@@ -323,3 +323,23 @@ func pausemenu(m) -> void:
 	q.press(KEY_8); ok(q.text().contains("한 번 더") and q.is_open, "asks before new game")
 	e = e.duplicate(); Input.parse_input_event(e); await process_frame; await process_frame
 	ok(not q.is_open and not paused, "esc resumes")
+## 약탈자 야영지 의뢰
+func camp(m) -> void:
+	var b = m.bounty; var w = m.world; var p = m.player; var t = m.trader
+	p.set_process(false); m._raid_checked = true
+	b.offers.clear(); var o: Dictionary = b.offer_of(t)
+	while o["kind"] != "camp": b.offers.clear(); o = b.offer_of(t)
+	print(b.menu_lines(t)); b.talk(t); print(b.note())
+	ok(m.raiders.get_child_count() == 0 and not b.fire_at().is_finite(), "nobody until I come close")
+	p.position = w.center_of(b.target() * 64 + Vector2i(32, 32)); await wait(1.5)
+	ok(b.active["cx"] >= 0, "camp picked"); p.position = b.fire_at() + Vector2(700, 0); await wait(0.8)
+	for z in m.zombies.get_children(): z.queue_free()
+	var gang: Array = m.raiders.get_children(); var need: int = b.active["need"]
+	ok(gang.size() == need, "%d raiders at the camp" % gang.size())
+	await wait(3.0); ok(gang.all(func(r): return r.position.distance_to(r.camp) < 260.0), "they stay by the fire")
+	gang[0].hurt(9999.0, p.position); await wait(0.1); ok(b.active["have"] == 1, "kill counts")
+	gang[1].hurt(5.0, p.position); ok(gang[1]._angry > 0.0, "hit one, wake them")
+	ok(SaveGame.write(m), "save"); ok(SaveGame.read(m), "load"); await wait(0.9)
+	ok(m.raiders.get_child_count() == need - 1 and b.active["have"] == 1, "the rest come back: %d" % m.raiders.get_child_count())
+	for r in m.raiders.get_children(): r.hurt(9999.0, p.position)
+	await wait(0.7); ok(b.done() and m.raiders.get_child_count() == 0, "cleared, nobody respawns"); print(b.note())

@@ -2,6 +2,7 @@ class_name Bounty
 extends Node
 ## 용병 의뢰. 생존자 거점마다 하루에 하나씩 나오고, 한 번에 하나만 맡을 수 있어요.
 ##   clear  어떤 곳에 가서 좀비를 정해진 수만큼 쓰러뜨리기 (덫이나 차로 잡아도 쳐줘요)
+##   camp   약탈자들이 머무는 야영지를 찾아가 모두 쓰러뜨리기
 ##   fetch  어떤 건물을 뒤져서 부탁받은 물건을 찾아 오기
 ## 끝내면 맡긴 상인에게 돌아가서 보상을 받아요. 기한을 넘기면 그 거점의 평판이 떨어져요.
 
@@ -13,6 +14,7 @@ const FAR := 14                   # 이만큼까지
 const FAIL_REP := 6.0
 const FIND_CHANCE := 0.3          # 뒤질 때마다 물건이 나올 확률
 const FIND_SURE := 6              # 이만큼 뒤지면 반드시 나와요
+const CAMP_SEEN := 1300.0         # 야영지에 이만큼 가까워지면 약탈자들이 나타나요
 const FETCH_PLACES := ["school", "police", "fire", "museum", "chinatown", "koreatown", "airport", "factory", "logistics", "port", "military"]
 const THINGS: Array[String] = ["약 상자", "무전기 부품", "가족사진", "정수 필터", "지도 묶음", "씨앗 봉투", "공구 가방"]
 const ARROWS := "→↘↓↙←↖↑↗"
@@ -22,6 +24,10 @@ var player: Player
 var cycle: DayCycle
 var offers := {}                  # 상인 칸 → 오늘 나온 의뢰
 var active := {}                  # 맡은 의뢰 (없으면 빈 Dictionary)
+
+var raiders: Node                 # 약탈자 노드들이 들어가는 곳 (main.gd가 정해요)
+var _camp: Array = []             # 지금 나와 있는 야영지 약탈자들
+var _tick := 0.0
 
 var _rng := RandomNumberGenerator.new()
 
@@ -53,16 +59,24 @@ func _make(t: Trader) -> Dictionary:
 				special.append(key)
 			elif world.plan.density_at(key) >= 0.6 and not world.plan.is_wet(key) and not world.plan.kind_at(key) in [Region.SETTLE, Region.START]:
 				spots.append(key)
-	var fetch := not special.is_empty() and (_rng.randf() < 0.5 or spots.is_empty())
-	var from_list := special if fetch else spots + special
+	var kind: String = ["clear", "camp", "fetch"][_rng.randi_range(0, 2)]
+	if kind == "fetch" and special.is_empty():
+		kind = "clear"
+	var from_list := special if kind == "fetch" else spots + special
 	if from_list.is_empty():
 		return {}
 	var key: Vector2i = from_list[_rng.randi_range(0, from_list.size() - 1)]
 	var tier := world.tier_of(key * Region.S + Vector2i(32, 32))
 	var way := Vector2(key - from).length()
-	var need := 1 if fetch else _rng.randi_range(5, 8) + roundi(tier * 6.0)
-	var reward := 50.0 + way * 6.0 + tier * 90.0 if fetch else need * (8.0 + tier * 10.0) + way * 4.0
-	return {"kind": "fetch" if fetch else "clear", "x": key.x, "y": key.y, "place": world.plan.place_name(key),
+	var need := 1
+	var reward := 50.0 + way * 6.0 + tier * 90.0
+	if kind == "clear":
+		need = _rng.randi_range(5, 8) + roundi(tier * 6.0)
+		reward = need * (8.0 + tier * 10.0) + way * 4.0
+	elif kind == "camp":
+		need = _rng.randi_range(3, 4) + roundi(tier * 3.0)
+		reward = need * (25.0 + tier * 25.0) + way * 4.0
+	return {"kind": kind, "cx": -1, "cy": -1, "x": key.x, "y": key.y, "place": world.plan.place_name(key),
 		"thing": THINGS[_rng.randi_range(0, THINGS.size() - 1)], "need": need, "have": 0, "tries": 0,
 		"reward": roundi(reward / 5.0) * 5, "tx": t.cell.x, "ty": t.cell.y, "from": t.place_name, "due": 0}
 
@@ -118,6 +132,81 @@ func on_kill(pos: Vector2) -> void:
 		notice.emit("부탁받은 만큼 정리했어요. %s에 돌아가서 보고하세요" % active["from"])
 
 
+## 야영지 약탈자가 쓰러질 때마다 불려요 (raider.gd).
+func on_camp_kill() -> void:
+	if active.is_empty() or active["kind"] != "camp" or done():
+		return
+	active["have"] += 1
+	if done():
+		notice.emit("야영지를 소탕했어요. %s에 돌아가서 보고하세요" % active["from"])
+
+
+func _process(delta: float) -> void:
+	_tick -= delta
+	if _tick > 0.0:
+		return
+	_tick = 0.5
+	_camp = _camp.filter(func(r: Variant) -> bool: return is_instance_valid(r) and not r.is_queued_for_deletion())
+	if active.is_empty() or active["kind"] != "camp":
+		# 의뢰를 포기했거나 기한이 지났으면 멀리 있을 때 떠나요.
+		for r: Raider in _camp:
+			if r.position.distance_to(player.position) > 900.0:
+				r.queue_free()
+		return
+	if done() or not _camp.is_empty() or player.dead or not world.is_loaded(target()):
+		return
+	if not _pick_camp() or player.position.distance_to(world.center_of(camp_cell())) > CAMP_SEEN:
+		return
+	# 멀어졌다 돌아오거나 이어서 시작하면, 남은 수만큼만 다시 나타나요.
+	var tier := world.tier_of(camp_cell())
+	for i in active["need"] - active["have"]:
+		var r := Raider.new()
+		r.world = world
+		r.player = player
+		r.camp = world.center_of(camp_cell())
+		r.position = r.camp
+		for t in 30:
+			var at := r.camp + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(50.0, 120.0)
+			if world.can_stand(at, Raider.RADIUS, 0) and world.reach_clear(r.camp, at):
+				r.position = at
+				break
+		var roll := _rng.randf()
+		r.weapon = "gun" if roll < 0.15 + tier * 0.35 else ("blade" if roll < 0.6 else "")
+		raiders.add_child(r)
+		_camp.append(r)
+
+
+## 야영지를 차릴 빈터를 골라요 (구역이 올라와야 알 수 있어서, 처음 가까이 갔을 때). 없으면 false
+func _pick_camp() -> bool:
+	if active["cx"] >= 0:
+		return true
+	for i in 60:
+		var c := world.random_open_in(target(), _rng, false)
+		if c.x < 0 or world.zone_of(c) >= 0:
+			continue
+		var clear := true
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				if not world.is_open(c + Vector2i(dx, dy)):
+					clear = false
+		if clear or i > 40:
+			active["cx"] = c.x
+			active["cy"] = c.y
+			return true
+	return false
+
+
+func camp_cell() -> Vector2i:
+	return Vector2i(active["cx"], active["cy"])
+
+
+## 화면에 모닥불을 그릴 자리. 야영지 의뢰 중이 아니면 INF
+func fire_at() -> Vector2:
+	if active.is_empty() or active["kind"] != "camp" or active["cx"] < 0:
+		return Vector2.INF
+	return world.center_of(camp_cell())
+
+
 ## 상자나 가구를 뒤질 때마다 불려요 (player.gd).
 func on_search(pos: Vector2) -> void:
 	if active.is_empty() or active["kind"] != "fetch" or done() or world.sector_key(world.cell_of(pos)) != target():
@@ -147,10 +236,14 @@ func target() -> Vector2i:
 
 ## 지금 가야 할 칸: 일할 곳, 끝냈으면 맡긴 상인
 func goal_cell() -> Vector2i:
+	if not done() and active["kind"] == "camp" and active["cx"] >= 0:
+		return camp_cell()
 	return Vector2i(active["tx"], active["ty"]) if done() else target() * Region.S + Vector2i(32, 32)
 
 
 func _what(b: Dictionary) -> String:
+	if b["kind"] == "camp":
+		return "%s의 약탈자 %d명 소탕" % [b["place"], b["need"]]
 	return "%s에서 %s 찾아 오기" % [b["place"], b["thing"]] if b["kind"] == "fetch" else "%s의 좀비 %d마리 정리" % [b["place"], b["need"]]
 
 
@@ -160,7 +253,7 @@ func note() -> String:
 		return ""
 	var to := Vector2(goal_cell() - world.cell_of(player.position))
 	var way := ""
-	if not done() and world.sector_key(world.cell_of(player.position)) == target():
+	if not done() and active["kind"] != "camp" and world.sector_key(world.cell_of(player.position)) == target():
 		way = "여기예요"
 	else:
 		# 화면은 45도 돌아가 있어서, 화면에서 보이는 방향으로 바꿔서 알려줘요.
@@ -192,6 +285,13 @@ func to_save() -> Dictionary:
 
 func from_save(d: Dictionary) -> void:
 	active = _fix(d.get("active", {}))
+	if not active.is_empty() and not active.has("cx"):
+		active["cx"] = -1   # 야영지가 생기기 전의 저장
+		active["cy"] = -1
+	for r: Variant in _camp:
+		if is_instance_valid(r):
+			r.queue_free()
+	_camp.clear()
 	offers.clear()
 	for o: Array in d.get("offers", []):
 		offers[Vector2i(int(o[0]), int(o[1]))] = _fix(o[2])

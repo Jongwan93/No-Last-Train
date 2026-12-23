@@ -95,3 +95,9 @@ func shot_factory(m) -> void:
 	m.world.place_facility(c + Vector2i(2, 2), "W"); m.world.place_facility(c + Vector2i(4, 2), "L"); m.world.place_facility(c + Vector2i(2, 4), "A"); m.world.place_facility(c + Vector2i(5, 2), "G")
 func shot_pause(m) -> void:
 	m.pause.open()
+func shot_camp(m) -> void:
+	var b = m.bounty; var o: Dictionary = b.offer_of(m.trader)
+	while o["kind"] != "camp": b.offers.clear(); o = b.offer_of(m.trader)
+	b.talk(m.trader); m.player.set_process(false); m.player.health = 9999.0
+	m.player.position = m.world.center_of(b.target() * 64 + Vector2i(32, 32)); await create_timer(1.2).timeout
+	m.player.position = b.fire_at() + Vector2(150, 60); await create_timer(0.8).timeout

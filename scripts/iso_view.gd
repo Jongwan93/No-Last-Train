@@ -17,6 +17,7 @@ var vehicles: Node
 var _rings: Array[Dictionary] = []   # 소리 파문
 var _bits: Array[Dictionary] = []    # 튀는 피와 파편
 var _stains: Array[Dictionary] = []  # 싸움이 남긴 핏자국 (오래된 것부터 지워져요)
+var fire_at := Vector2.INF           # 약탈자 야영지의 모닥불 (main.gd가 정해요)
 const STAINS_MAX := 160
 var _corpses: Array[Dictionary] = [] # 쓰러진 좀비 (잠시 뒤 사라져요)
 var _tracers: Array[Dictionary] = [] # 총알이 지나간 자국
@@ -238,6 +239,7 @@ func _draw() -> void:
 	_draw_traps()
 	_draw_stains()
 	_draw_corpses()
+	_draw_camp()
 	_draw_build_cursor()
 	_draw_rings()
 
@@ -323,6 +325,28 @@ func _draw() -> void:
 	_draw_ziplines()
 	_draw_signs()
 	_draw_bits()
+
+
+## 약탈자 야영지: 모닥불과 둘레의 침낭
+func _draw_camp() -> void:
+	if not fire_at.is_finite() or not _view.has_point(_iso(fire_at)):
+		return
+	var c := _iso(fire_at)
+	for i in 3:
+		# 침낭
+		var way := Vector2.from_angle(i * 2.1 + 0.6)
+		var at := c + Vector2(way.x * 62.0, way.y * 31.0)
+		draw_line(at, at + Vector2(way.x * 24.0, way.y * 12.0), Color([Color("5a4a34"), Color("3f4d3a"), Color("55383a")][i]), 11.0)
+		draw_circle(at + Vector2(way.x * 28.0, way.y * 14.0), 5.0, Color("8a8676"))
+	draw_colored_polygon(_ellipse(c, 60.0, 30.0), Color(1.0, 0.55, 0.2, 0.10 + 0.02 * sin(_time * 9.0)))
+	draw_colored_polygon(_ellipse(c, 15.0, 7.5), Color("1c1a18"))
+	draw_line(c + Vector2(-10, 3), c + Vector2(9, -4), Color("4a3724"), 5.0)
+	draw_line(c + Vector2(-9, -4), c + Vector2(10, 3), Color("5a4630"), 5.0)
+	for i in 3:
+		var tall := (20.0 - i * 5.0) * (0.85 + 0.15 * sin(_time * (11.0 + i * 3.0) + i))
+		var wide := 8.0 - i * 2.2
+		var lean := sin(_time * 7.0 + i) * 2.0
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-wide, 0), c + Vector2(lean, -tall), c + Vector2(wide, 0), c + Vector2(0, 4)]), [Color("e0642a"), Color("f2a03c"), Color("ffe08a")][i])
 
 
 ## 지붕 사이에 걸린 짚라인. 양 끝의 기둥과 살짝 처진 줄
