@@ -73,7 +73,7 @@ func _process(delta: float) -> void:
 	if _timer > 0.0:
 		return
 	# 평판이 높을수록 자주 와요.
-	_timer = BASE_INTERVAL / (0.5 + reputation / 50.0) / (1.0 + population_bonus) * player.perk_f("customer_rate", 1.0) * _rng.randf_range(0.7, 1.3)
+	_timer = interval() * _rng.randf_range(0.7, 1.3)
 	var shop := shops[_rng.randi_range(0, shops.size() - 1)]
 	var spot := world.shop_spot(shop)
 	for i in 40:
@@ -104,6 +104,24 @@ func purchase(shop: Vector2i) -> void:
 		reputation = maxf(0.0, reputation - 1.0)
 		notice.emit("손님이 비싸다며 그냥 갔어요 (평판 -1)")
 		return
+	var sale := _sell(f)
+	var bought: Dictionary = sale["items"]
+	player.gain_tree_xp("trade", 5.0)
+	var parts: Array[String] = []
+	for item: String in bought:
+		parts.append("%s %d" % [Player.ITEM_NAME[item], bought[item]])
+	notice.emit("손님이 %s개를 사 갔어요 (+%d원, 금고에 보관)" % [", ".join(parts), sale["total"]])
+	# 평판이 좋고 빈 침상이 있으면, 물건을 사 간 손님이 가끔 눌러앉아요.
+	var bed := world.free_bed()
+	if bed.x >= 0 and reputation >= RECRUIT_REP and _rng.randf() < RECRUIT_CHANCE:
+		var who := world.random_name()
+		world.set_resident(bed, who)
+		notice.emit("손님 %s이(가) 거점에 살기로 했어요. 침상에서 일을 맡기세요" % who)
+
+
+## 손님 한 명 몫을 팔아요: 진열대에서 빼고, 금고에 돈을 넣고, 평판과 원한을 바꿔요.
+func _sell(f: Dictionary) -> Dictionary:
+	var tier: int = f["price"]
 	var bought := {}
 	var total := 0
 	for i in _rng.randi_range(1, BUY_MAX[tier] + int(player.perk_f("buy_max", 0.0))):
@@ -119,22 +137,29 @@ func purchase(shop: Vector2i) -> void:
 		total += price_of(f, item)
 	f["till"] += total
 	reputation = minf(100.0, reputation + REP_GAIN[tier] + player.perk_f("rep_gain", 0.0))
-	player.gain_tree_xp("trade", 5.0)
 	# 비싸게 팔면 원한이 쌓이고, 싸게 팔면 풀려요.
 	var anger: float = [-2.0, 0.0, 4.0][tier]
 	if anger > 0.0:
 		anger *= player.perk_f("grudge", 1.0)
 	grudge = clampf(grudge + anger, 0.0, 100.0)
-	var parts: Array[String] = []
-	for item: String in bought:
-		parts.append("%s %d" % [Player.ITEM_NAME[item], bought[item]])
-	notice.emit("손님이 %s개를 사 갔어요 (+%d원, 금고에 보관)" % [", ".join(parts), total])
-	# 평판이 좋고 빈 침상이 있으면, 물건을 사 간 손님이 가끔 눌러앉아요.
-	var bed := world.free_bed()
-	if bed.x >= 0 and reputation >= RECRUIT_REP and _rng.randf() < RECRUIT_CHANCE:
-		var who := world.random_name()
-		world.set_resident(bed, who)
-		notice.emit("손님 %s이(가) 거점에 살기로 했어요. 침상에서 일을 맡기세요" % who)
+	return {"items": bought, "total": total}
+
+
+## 손님이 오는 평균 간격(초)
+func interval() -> float:
+	return BASE_INTERVAL / (0.5 + reputation / 50.0) / (1.0 + population_bonus) * player.perk_f("customer_rate", 1.0)
+
+
+## 내가 멀리 있는 동안 가게 보는 주민이 혼자 판 것. 번 돈을 돌려줘요.
+func sell_away(f: Dictionary, visits: int) -> int:
+	var total := 0
+	for i in visits:
+		if stock_count(f) <= 0:
+			break
+		if f["price"] == 2 and _rng.randf() > EXPENSIVE_BUY_CHANCE:
+			continue
+		total += _sell(f)["total"]
+	return total
 
 
 func customer_killed() -> void:

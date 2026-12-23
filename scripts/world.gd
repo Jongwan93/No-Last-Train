@@ -122,6 +122,9 @@ var parked := {}
 var player_zone := -1         # 플레이어가 지금 들어가 있는 안전 구역 번호
 
 var _sectors := {}            # 구역 좌표 → Sector (지금 올라와 있는 구역)
+## 다녀온 사이에 시간이 흐른, 아직 정산 안 한 구역 → 떠난 시각 (base_sim.gd가 정산하고 지워요)
+var pending_left := {}
+var now := 0.0                # 게임이 시작된 뒤 흐른 시간(초). day_cycle.gd가 갱신해요
 var _snaps := {}              # 구역 좌표 → 기억해 둔 내용 (바뀐 채로 치워졌고 아직 파일에 안 적은 구역)
 var _on_disk := {}            # 파일로 저장돼 있는 구역들 (user://world/x_y.json)
 var _beds_far := {}           # 치워진 구역 → 거기 있는, 주민이 사는 침상 칸들
@@ -173,7 +176,7 @@ func new_world(p_seed: int) -> void:
 func _reset() -> void:
 	_wait_jobs()
 	for d: Dictionary in [barricade_hp, fence_hp, loot, facilities, buildings, furniture, door_hp, broken_doors, traps,
-			parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed]:
+			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed]:
 		d.clear()
 	_queue.clear()
 	_want.clear()
@@ -303,7 +306,11 @@ func _snap_path(key: Vector2i) -> String:
 ## 기억해 둔 구역을 되살려요: 메모리에 있으면 그것, 아니면 파일에서. 파일이 없거나 깨졌으면 새로 만들어요.
 func _restore(key: Vector2i) -> Sector:
 	if _snaps.has(key):
-		return Sector.from_snapshot(key, _snaps[key])
+		# 다시 올라온 구역의 옛 기록은 지워요. 남겨 두면 저장할 때 새 기록을 덮어써요.
+		var s := Sector.from_snapshot(key, _snaps[key])
+		s.stale = true   # 파일에는 아직 안 적힌 내용이에요
+		_snaps.erase(key)
+		return s
 	var f := FileAccess.open(_snap_path(key), FileAccess.READ)
 	if f != null:
 		var d: Variant = JSON.parse_string(f.get_as_text())
@@ -314,13 +321,22 @@ func _restore(key: Vector2i) -> Sector:
 	return Sector.generate(plan, key)
 
 
+## 내가 지은 것이 있는 구역인지. 시설과 덫, 바리케이드는 수시로 바뀌니까 늘 새로 적어야 해요.
+func _has_builds(s: Sector) -> bool:
+	for d: Dictionary in [facilities, barricade_hp, traps]:
+		for c: Vector2i in d:
+			if s.has(c):
+				return true
+	return false
+
+
 ## 바뀐 구역만 파일로 적어요. 저장할 때마다 부르는데, 지난번 저장 뒤로 바뀐 것만 쓰니까 금방 끝나요.
 func flush() -> int:
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
 	var count := 0
 	for key: Vector2i in _sectors:
 		var s: Sector = _sectors[key]
-		if s.dirty and (s.stale or not _on_disk.has(key)):
+		if s.dirty and (s.stale or not _on_disk.has(key) or _has_builds(s)):
 			_write_snap(key, _snapshot(s))
 			s.stale = false
 			count += 1
@@ -367,6 +383,8 @@ func _install(s: Sector) -> void:
 		barricade_hp.merge(s.extra["bhp"], true)
 		_under.merge(s.extra["under"], true)
 		broken_doors.merge(s.extra["broken"], true)
+		if s.extra["left"] >= 0.0 and not (s.extra["facilities"].is_empty() and s.extra["bhp"].is_empty()):
+			pending_left[s.key] = s.extra["left"]
 		for f: Dictionary in s.extra["facilities"].values():
 			if f["type"] == "D":
 				beds = true
@@ -384,7 +402,7 @@ func _evict(key: Vector2i) -> void:
 	var s: Sector = _sectors[key]
 	if s.dirty:
 		# 파일에 적어 둔 것과 달라졌을 때만 기억해 둬요. 같으면 나중에 파일에서 다시 읽으면 돼요.
-		if s.stale or not _on_disk.has(key):
+		if s.stale or not _on_disk.has(key) or _has_builds(s):
 			_snaps[key] = _snapshot(s)
 		var far_beds: Array = []
 		for c: Vector2i in facilities:
@@ -411,6 +429,7 @@ func _evict(key: Vector2i) -> void:
 		if s.has(_zones[id]["cells"][0]):
 			_drop_zone(id)
 	_sectors.erase(key)
+	pending_left.erase(key)
 	_last_key = Vector2i(-9999, -9999)
 	if beds:
 		residents_changed.emit()
@@ -1210,7 +1229,8 @@ func _snapshot(s: Sector) -> Dictionary:
 		if s.has(c):
 			broken.append([c.x, c.y])
 	return {"kind": s.kind, "tier": s.tier, "w": s.w, "h": s.h, "vehicles": s.vehicles.duplicate(true), "rows": rows, "buildings": s.buildings.duplicate(true), "furniture": furn,
-		"loot": crates, "facilities": fac, "traps": trap_list, "bhp": bhp, "under": under, "broken": broken}
+		"loot": crates, "facilities": fac, "traps": trap_list, "bhp": bhp, "under": under, "broken": broken,
+		"left": pending_left.get(s.key, now)}
 
 
 func to_save() -> Dictionary:

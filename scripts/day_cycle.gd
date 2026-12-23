@@ -81,11 +81,16 @@ func _process(delta: float) -> void:
 		darkness = (total - clock) / FADE
 	world.darkness = darkness
 	world.season = season()
+	world.now = (day - 1) * (DAY_LEN + NIGHT_LEN) + clock
 
 
 ## 0 = 봄, 1 = 여름, 2 = 가을, 3 = 겨울
 func season() -> int:
-	return ((day - 1) / SEASON_DAYS) % 4
+	return season_of(day)
+
+
+static func season_of(which_day: int) -> int:
+	return ((which_day - 1) / SEASON_DAYS) % 4
 
 
 func season_name() -> String:

@@ -4,7 +4,7 @@
 #   tests/run.sh vehicles:block ...   고른 것만 (파일:부분)
 G="${GODOT:-$HOME/Desktop/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win64_console.exe}"
 cd "$(dirname "$0")/.." || exit 1
-ALL="vehicles:repair vehicles:repaircap vehicles:trade vehicles:save vehicles:trunk vehicles:trunksave vehicles:block vehicles:siege vehicles:roof"
+ALL="base:stale base:resave base:away base:awayshop vehicles:repair vehicles:repaircap vehicles:trade vehicles:save vehicles:trunk vehicles:trunksave vehicles:block vehicles:siege vehicles:roof"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 for t in ${@:-$ALL}; do

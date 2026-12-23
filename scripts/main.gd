@@ -124,6 +124,8 @@ func _ready() -> void:
 	shop.cycle = cycle
 	shop.customers = customers
 	add_child(shop)
+	base.shop = shop
+	base.settled.connect(func(text: String) -> void: hud.show_message(text, 7.0))
 	setup_traders()
 	world.sector_loaded.connect(func(_key: Vector2i) -> void:
 		for c: Vector2i in world.trader_cells:

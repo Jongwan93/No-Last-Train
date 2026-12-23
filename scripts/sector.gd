@@ -544,7 +544,7 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 	var broken := {}
 	for t: Array in d["broken"]:
 		broken[Vector2i(int(t[0]), int(t[1]))] = true
-	s.extra = {"facilities": fac, "traps": traps, "bhp": bhp, "under": under, "broken": broken}
+	s.extra = {"facilities": fac, "traps": traps, "bhp": bhp, "under": under, "broken": broken, "left": float(d.get("left", -1.0))}
 	s._pave()
 	return s
 
