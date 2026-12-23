@@ -172,3 +172,40 @@ func mood(m) -> void:
 	w.fog = 0.0; w.darkness = 1.0; p.light_on = true; ok(z._can_see(240.0), "torch gives me away")
 	p.light_on = false; ok(not z._can_see(240.0), "dark without torch")
 	var d: Dictionary = p.to_save(); p.light_on = true; p.from_save(d); ok(not p.light_on, "torch saved")
+## 지붕 끝 칸과 방향: 걸 수 있는 자리 하나
+func zip_place(m, lv: int, to: int) -> Array:
+	var w = m.world
+	for id in w.buildings:
+		var b = w.buildings[id]
+		for y in range(b["y"], b["y"] + b["h"]):
+			for x in range(b["x"], b["x"] + b["w"]):
+				var c := Vector2i(x, y)
+				if w.roof_of(c) != lv: continue
+				for d in WorldMap.DIRS:
+					var s: Dictionary = w.zipline_spot(c, d, lv)
+					if not s.is_empty() and s["level"] == to and absi(s["to"].x - x) + absi(s["to"].y - y) > 3: return [c, d, s]
+	return []
+func zip(m) -> void:
+	var p = m.player; var w = m.world
+	for z in m.zombies.get_children(): z.queue_free()
+	for lv in [[1, 1], [2, 1]]:
+		var f := zip_place(m, lv[0], lv[1])
+		if f.is_empty(): ok(false, "no place %s" % [lv]); continue
+		var c: Vector2i = f[0]; var to: Vector2i = f[2]["to"]
+		p.set_process(false); p.position = w.center_of(c); p.level = lv[0]; p.lift = w.lift_of(lv[0]); p.facing = f[1]
+		p.skills.erase("zipline"); p.parts = 3; p.scrap = 2; p.try_build(); ok(w.ziplines.is_empty(), "needs the skill")
+		p.skills["zipline"] = true; print(p._find_action())
+		p.try_build(); ok(w.ziplines.size() == 1 and p.parts == 0 and p.scrap == 0, "built and paid")
+		p.parts = 3; p.scrap = 2; p.try_build(); ok(w.ziplines.size() == 1 and p.parts == 3, "not twice")
+		p.stamina = 100.0; print(p._find_action()["hint"]); p.try_action(); ok(p.is_busy(), "riding")
+		for i in 300: if p.is_busy(): p._advance_action(0.02)
+		ok(w.cell_of(p.position) == to and p.level == lv[1] and absf(p.lift - w.lift_of(lv[1])) < 0.01, "arrived")
+		p.facing = -f[1]; p.stamina = 100.0; print(p._find_action()["hint"]); p.try_action()
+		for i in 300: if p.is_busy(): p._advance_action(0.02)
+		ok(w.cell_of(p.position) == c and p.level == lv[0], "rode back")
+		if lv[0] == 2:
+			ok(SaveGame.write(m), "save"); w.ziplines.clear(); ok(SaveGame.read(m), "load")
+			ok(w.ziplines.size() == 1 and w.ziplines[0]["a"] == c and w.ziplines[0]["b"] == to, "zipline saved")
+			p.facing = f[1]
+		else: p.facing = f[1]
+		p.parts = 0; p.dismantle(); ok(w.ziplines.is_empty() and p.parts == 3, "taken down")

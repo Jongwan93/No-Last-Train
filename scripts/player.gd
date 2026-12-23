@@ -63,7 +63,11 @@ const SKILLS: Array[Dictionary] = [
 	{"id": "roll", "name": "구르기 착지", "need": 2, "desc": "내려올 때 소리가 훨씬 작아지고 빨리 일어나요"},
 	{"id": "pipe", "name": "배관 타기", "need": 3, "desc": "푸른 높은 건물에 올라갈 수 있어요. 옥상에 좋은 보급품이 있어요"},
 	{"id": "long_jump", "name": "장거리 도약", "need": 4, "desc": "지붕 사이 3칸 틈까지 뛰어넘어요"},
+	{"id": "zipline", "name": "짚라인 설치", "need": 5, "desc": "지붕에서 E: 바라보는 쪽 지붕까지 줄을 걸어요. 한 번 걸면 계속 남아요"},
 ]
+const ZIP_COST := {"part": 3, "scrap": 2}
+const NOISE_ZIP := 90.0
+const XP_ZIP := 8.0
 const XP_VAULT := 6.0
 const XP_CLIMB := 10.0
 const XP_CLIMB_HIGH := 20.0
@@ -787,7 +791,7 @@ func try_action() -> void:
 	_arc = a["arc"]
 	_end_noise = a["noise"]
 	_end_xp = a["xp"]
-	pose = "climb" if a["kind"] == "climb" or a["kind"] == "drop" else "air"
+	pose = "climb" if a["kind"] in ["climb", "drop", "zip"] else "air"
 	Sfx.play("climb" if a["kind"] == "climb" else "whoosh")
 	# 동작하는 동안은 대상 쪽을 바라봐요 (지도 방향 → 화면 방향).
 	look = Vector2(facing.x - facing.y, facing.x + facing.y)
@@ -848,7 +852,20 @@ func _find_action() -> Dictionary:
 			}
 		return {}
 
-	# 지붕 위: 앞이 같은 높이면 그냥 걸으면 돼요.
+	# 지붕 위: 걸어 둔 짚라인이 있으면 그것부터 타요.
+	var zip := world.zipline_from(cell, facing)
+	if not zip.is_empty() and world.walkable(zip["to"], zip["level"]):
+		if load_ratio() > 1.0:
+			return heavy
+		var far: int = zip["len"]
+		var up: bool = zip["level"] > level   # 낮은 쪽에서는 줄에 매달려 손으로 올라가요
+		return {
+			"kind": "zip", "target": world.center_of(zip["to"]),
+			"cost": 10.0 + 3.0 * far if up else 6.0, "time": 0.3 + (0.22 if up else 0.09) * far,
+			"end_level": zip["level"], "arc": 0.0, "noise": NOISE_ZIP, "xp": XP_ZIP,
+			"hint": "Space: 줄을 잡고 올라가기   /   X: 짚라인 걷기" if up else "Space: 짚라인 타기   /   X: 짚라인 걷기",
+		}
+	# 앞이 같은 높이면 그냥 걸으면 돼요.
 	if surf == level:
 		return {}
 	if surf > level:
@@ -876,6 +893,7 @@ func _find_action() -> Dictionary:
 			"noise": NOISE_JUMP, "xp": XP_JUMP * gap,
 			"hint": "Space: 도약!",
 		}
+	var rope := "   /   E: 짚라인 걸기 (%s)" % cost_text(ZIP_COST) if has_skill("zipline") and not world.zipline_spot(cell, facing, level).is_empty() else ""
 	if can_drop:
 		var h := "Space: 내려가기"
 		if not jump.is_empty():
@@ -887,10 +905,12 @@ func _find_action() -> Dictionary:
 			"cost": 0.0, "time": (0.25 if roll else 0.35) + 0.12 * (fall - 1),
 			"end_level": surf, "arc": 0.0,
 			"noise": (90.0 if roll else NOISE_DROP) + 60.0 * (fall - 1), "xp": XP_DROP,
-			"hint": h,
+			"hint": h + rope,
 		}
 	if not jump.is_empty():
-		return {"hint": "Shift+Space: 건너편 지붕으로 도약"}
+		return {"hint": "Shift+Space: 건너편 지붕으로 도약" + rope}
+	if rope != "":
+		return {"hint": rope.substr(7)}
 	return {}
 
 
@@ -1310,7 +1330,10 @@ func cost_text(cost: Dictionary) -> String:
 
 ## E키: 고른 것을 앞 칸에 지어요. 앞 칸이 바리케이드면 해체해요.
 func try_build() -> void:
-	if _busy or level != 0:
+	if _busy:
+		return
+	if level > 0:
+		_build_zipline()
 		return
 	var cell := build_cell()
 	var t := world.tile_at(cell)
@@ -1358,8 +1381,39 @@ func try_build() -> void:
 	gain_tree_xp("engineer", 6.0)
 
 
+## 지붕에서 E키: 바라보는 쪽 지붕까지 짚라인을 걸어요.
+func _build_zipline() -> void:
+	if not has_skill("zipline"):
+		return
+	var cell := world.cell_of(position)
+	if not world.zipline_from(cell, facing).is_empty():
+		message.emit("여기에는 이미 짚라인이 있어요")
+		return
+	var spot := world.zipline_spot(cell, facing, level)
+	if spot.is_empty():
+		message.emit("줄을 걸 지붕이 안 보여요 (지붕 끝에서, %d칸 안의 같은 높이나 낮은 지붕)" % WorldMap.ZIP_MAX)
+		return
+	if not _has_cost(ZIP_COST):
+		message.emit("재료가 모자라요 (%s 필요)" % cost_text(ZIP_COST))
+		return
+	_pay(ZIP_COST)
+	world.ziplines.append({"a": cell, "la": level, "b": spot["to"], "lb": spot["level"]})
+	world.make_noise(position, NOISE_BUILD * perk_f("build_noise", 1.0))
+	Sfx.play("hammer")
+	gain_xp(XP_ZIP)
+	message.emit("짚라인을 걸었어요. 양쪽에서 탈 수 있어요")
+
+
 ## X키: 바로 옆 시설을 철거해요. 판자만 절반 돌려받아요.
 func dismantle() -> void:
+	if level > 0 and not _busy and vehicle == null:
+		var zip := world.zipline_from(world.cell_of(position), facing)
+		if not zip.is_empty():
+			world.ziplines.erase(zip["line"])
+			for item: String in ZIP_COST:
+				add_item(item, ZIP_COST[item])
+			message.emit("짚라인을 걷었어요")
+		return
 	if near_kind == "" or near_kind == "T":
 		return
 	var id := near_kind

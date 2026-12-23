@@ -309,8 +309,28 @@ func _draw() -> void:
 	while next < actors.size():
 		_draw_actor(actors[next]["node"])
 		next += 1
+	_draw_ziplines()
 	_draw_signs()
 	_draw_bits()
+
+
+## 지붕 사이에 걸린 짚라인. 양 끝의 기둥과 살짝 처진 줄
+func _draw_ziplines() -> void:
+	for z in world.ziplines:
+		var a := _iso(world.center_of(z["a"])) - Vector2(0, world.lift_of(z["la"]) * WorldMap.LOW_H)
+		var b := _iso(world.center_of(z["b"])) - Vector2(0, world.lift_of(z["lb"]) * WorldMap.LOW_H)
+		if not _view.grow(80.0).intersects(Rect2(a, Vector2.ZERO).expand(b)):
+			continue
+		var top := Vector2(0, -52)
+		for foot: Vector2 in [a, b]:
+			draw_line(foot, foot + top, Color("4a4038"), 4.0)
+			draw_circle(foot + top, 3.0, Color("9aa0a6"))
+		var pts := PackedVector2Array()
+		for i in 13:
+			var k := i / 12.0
+			pts.append((a + top).lerp(b + top, k) + Vector2(0, 7.0 * sin(PI * k)))
+		draw_polyline(pts, Color(0, 0, 0, 0.35), 3.5)
+		draw_polyline(pts, Color("b9b4a6"), 1.6)
 
 
 ## 경찰서, 노래방 같은 건물의 간판. 건물 앞쪽 모서리 지붕에 걸려 있어요.

@@ -53,6 +53,7 @@ const MAP_SIZE := 96          # (자동 시험용 지도에서만) 시작 지점
 const RESUPPLY_CHANCE := 0.12     # 아침마다 멀리 있는 빈 상자가 다시 채워질 확률
 const RESUPPLY_MIN_DIST := 800.0  # 플레이어에게서 이만큼 떨어진 상자만 채워져요
 const DIRS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+const ZIP_MAX := 10           # 짚라인이 닿는 거리 (칸)
 const KEEP := 3               # 플레이어 구역에서 이만큼(구역 수)보다 멀어진 구역은 치워요
 
 const LAYOUT: Array[String] = [
@@ -120,6 +121,7 @@ var traps := {}
 var trader_cells := {}
 ## 세워 둔 큰 탈것이 차지한 칸 → Vehicle. 지상에서 길을 막아요 (vehicle.gd의 update_parking이 관리해요)
 var parked := {}
+var ziplines: Array[Dictionary] = []   # 걸어 둔 짚라인: {"a", "la", "b", "lb"} = 양 끝 칸과 층 (개수가 적어서 구역과 따로 저장해요)
 var player_zone := -1         # 플레이어가 지금 들어가 있는 안전 구역 번호
 
 var _sectors := {}            # 구역 좌표 → Sector (지금 올라와 있는 구역)
@@ -179,6 +181,7 @@ func _reset() -> void:
 	for d: Dictionary in [barricade_hp, fence_hp, loot, facilities, buildings, furniture, door_hp, broken_doors, traps,
 			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed]:
 		d.clear()
+	ziplines.clear()
 	_queue.clear()
 	_want.clear()
 	_center = Vector2i(-9999, -9999)
@@ -560,6 +563,33 @@ func surface_of(cell: Vector2i) -> int:
 	if roof > 0:
 		return roof
 	return 0 if GROUND.contains(tile_at(cell)) and not parked.has(cell) else -1
+
+
+## 이 칸에서 그 방향으로 뻗은 짚라인. {"to", "level", "len", "line"} 또는 빈 Dictionary
+func zipline_from(cell: Vector2i, dir: Vector2i) -> Dictionary:
+	for z in ziplines:
+		for end: Array in [["a", "b", "lb"], ["b", "a", "la"]]:
+			var gap: Vector2i = z[end[1]] - z[end[0]]
+			if z[end[0]] == cell and gap.sign() == dir:
+				return {"to": z[end[1]], "level": z[end[2]], "len": absi(gap.x) + absi(gap.y), "line": z}
+	return {}
+
+
+## 지붕 끝에서 그 방향으로 짚라인을 걸 수 있는 자리. 같은 높이의 지붕이 먼저고, 없으면 가장 가까운 낮은 지붕이에요.
+func zipline_spot(cell: Vector2i, dir: Vector2i, level: int) -> Dictionary:
+	if surface_of(cell) != level or surface_of(cell + dir) == level:
+		return {}
+	var low := {}
+	for i in range(1, ZIP_MAX + 1):
+		var at := cell + dir * i
+		var s := surface_of(at)
+		if s > level or not inside(at):
+			break   # 더 높은 건물이 막고 있어요
+		if s == level:
+			return {"to": at, "level": level}
+		if s > 0 and i > 1 and low.is_empty():
+			low = {"to": at, "level": s}
+	return low
 
 
 ## 층 번호 → 화면에서의 높이 (낮은 건물 높이를 1로 쳤을 때)
@@ -1249,7 +1279,8 @@ func to_save() -> Dictionary:
 	var known: Array = []
 	for c: Vector2i in trader_cells:
 		known.append([c.x, c.y])
-	return {"seed": seed, "start": [start_cell.x, start_cell.y], "sectors": keys, "beds": beds, "traders": known}
+	return {"seed": seed, "start": [start_cell.x, start_cell.y], "sectors": keys, "beds": beds, "traders": known,
+		"zips": ziplines.map(func(z: Dictionary) -> Array: return [z["a"].x, z["a"].y, z["la"], z["b"].x, z["b"].y, z["lb"]])}
 
 
 ## 저장한 지도를 되살려요. 이 뒤에 focus()를 불러야 플레이어 주변 구역이 올라와요.
@@ -1276,6 +1307,8 @@ func from_save(data: Dictionary) -> void:
 	for name: String in data.get("snaps", {}):
 		var parts := name.split(",")
 		_snaps[Vector2i(int(parts[0]), int(parts[1]))] = data["snaps"][name]
+	for z: Array in data.get("zips", []):
+		ziplines.append({"a": Vector2i(int(z[0]), int(z[1])), "la": int(z[2]), "b": Vector2i(int(z[3]), int(z[4])), "lb": int(z[5])})
 	for c: Array in data.get("traders", []):
 		trader_cells[Vector2i(int(c[0]), int(c[1]))] = true
 	changed.emit()

@@ -185,6 +185,8 @@ func refresh(player: Player, cycle: DayCycle) -> void:
 		player.carried_weight(), int(player.carry_cap), player.stash_scrap, player.stash_parts]
 	var b: Dictionary = Player.BUILDABLES[player.build_index]
 	_build.text = "건설(E): %s  ← %s     B: 다른 것 고르기" % [b["name"], player.cost_text(b["cost"])]
+	if player.level > 0:
+		_build.text = "지붕에서는 짚라인만 걸 수 있어요 (E)  ← %s" % player.cost_text(Player.ZIP_COST) if player.has_skill("zipline") else ""
 	_gear.text = "무기: %s     방어구: %s     Z: 무기 바꾸기   V: 재장전" % [player.weapon_text(), player.armor_text()]
 	if player.vehicle != null:
 		var car := player.vehicle

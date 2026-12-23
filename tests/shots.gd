@@ -68,3 +68,12 @@ func shot_drive(m) -> void:
 	var v = m._make_vehicle({"id": "d", "kind": "car", "x": m.player.position.x, "y": m.player.position.y, "dir": PI / 2, "fuel": 200.0, "hp": 250.0})
 	await create_timer(0.1).timeout
 	m.player.near_vehicle = v; m.player.use_vehicle()
+func shot_zip(m) -> void:
+	await go(m, "chinatown", Vector2i(20, 30))
+	var t = load("res://tests/base.gd").new()
+	var f: Array = t.zip_place(m, 2, 1)
+	if f.is_empty(): f = t.zip_place(m, 1, 1)
+	t.free()
+	var p = m.player; var w = m.world
+	p.level = w.roof_of(f[0]); p.lift = w.lift_of(p.level); p.position = w.center_of(f[0]); p.facing = f[1]; p.skills["zipline"] = true; p.parts = 9; p.scrap = 9
+	p.try_build(); await create_timer(0.1).timeout; p.try_action(); await create_timer(0.35).timeout; p.set_process(false)
