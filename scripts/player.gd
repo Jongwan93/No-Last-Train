@@ -202,6 +202,10 @@ var anim_phase := 0.0             # 걷기/달리기 동작의 진행도
 var pose := ""                    # "" = 평소, "climb" = 매달려 오르기, "air" = 공중
 
 
+func _ready() -> void:
+	add_to_group("player")
+
+
 func _process(delta: float) -> void:
 	hurt_flash = maxf(0.0, hurt_flash - delta)
 	food_boost = maxf(0.0, food_boost - delta)
@@ -318,7 +322,11 @@ func _drive(delta: float) -> void:
 		return   # 망가지거나 추락해서 내렸어요
 	position = v.position
 	flying = v.air or v.alt > 0.02
-	lift = v.alt * Vehicle.FLY_LIFT
+	lift = v.height()
+	var floor_now := 0 if flying else v.level
+	if floor_now != level:
+		level = floor_now
+		world.set_view_level(level)
 	moving = absf(v.speed) > 20.0
 	sprinting = false
 	look = Vector2(v.heading.x - v.heading.y, v.heading.x + v.heading.y)
@@ -333,7 +341,7 @@ func _drive(delta: float) -> void:
 	var st: Dictionary = v.stats()
 	if st["medium"] == "air":
 		if v.air:
-			hint = "W, S: 속도   A, D: 방향   Space: 착륙 (%s)" % ("포장된 도로 위에서" if v.kind == "plane" else "빈 땅 위에서")
+			hint = "W, S: 속도   A, D: 방향   Space: 착륙 (%s)" % ("포장된 도로 위에서" if v.kind == "plane" else "빈 땅이나 지붕 위에서")
 		else:
 			hint = "Space: 이륙%s   R: 내리기   C: 연료 넣기" % ("  (도로를 따라 속도를 낸 뒤)" if v.kind == "plane" else "") + "   L: 짐칸"
 	else:
@@ -366,7 +374,7 @@ func use_vehicle() -> bool:
 	if vehicle != null:
 		dismount()
 		return true
-	if near_vehicle == null or level != 0 or _busy:
+	if near_vehicle == null or _busy:
 		return false
 	if near_vehicle.broken():
 		message.emit("망가져서 탈 수 없어요. 부품이 있으면 T로 고쳐요")
@@ -374,6 +382,7 @@ func use_vehicle() -> bool:
 	vehicle = near_vehicle
 	vehicle.rider = self
 	vehicle.used = true
+	vehicle.update_parking()
 	position = vehicle.position
 	reading = ""
 	pose = ""
@@ -396,33 +405,40 @@ func dismount() -> bool:
 	if vehicle.air or vehicle.alt > 0.05:
 		message.emit("떠 있을 때는 내릴 수 없어요. Space로 먼저 착륙하세요")
 		return false
-	var here := world.cell_of(vehicle.position)
+	var v := vehicle
+	v.speed = 0.0
+	v.rider = null
+	var sealed := v.update_parking()   # 차가 막은 칸은 빼고 내릴 자리를 찾아요
+	var here := world.cell_of(v.position)
 	var spot := Vector2i(-1, -1)
 	var best := INF
 	for dy in range(-2, 3):
 		for dx in range(-2, 3):
 			var c := here + Vector2i(dx, dy)
-			var d := world.center_of(c).distance_squared_to(vehicle.position)
-			if world.walkable(c, 0) and d < best:
+			var d := world.center_of(c).distance_squared_to(v.position)
+			if world.walkable(c, v.level) and d < best:
 				best = d
 				spot = c
 	if spot.x < 0:
-		message.emit("뭍 가까이 대야 내릴 수 있어요")
+		v.rider = self
+		v.update_parking()
+		message.emit("뭍 가까이 대야 내릴 수 있어요" if v.kind == "boat" else "내릴 자리가 없어요")
 		return false
-	vehicle.speed = 0.0
-	vehicle.rider = null
 	vehicle = null
 	flying = false
-	lift = 0.0
-	level = 0
+	level = v.level
+	lift = world.lift_of(level)
+	world.set_view_level(level)
 	moving = false
+	if sealed and v.used:
+		message.emit("차로 길을 막아서 안전 구역이 됐어요. 좀비가 두드리면 차가 상해요")
 	if spot != here or not can_stand_here():
 		position = world.center_of(spot)
 	return true
 
 
 func can_stand_here() -> bool:
-	return world.can_stand(position, RADIUS, 0)
+	return world.can_stand(position, RADIUS, level)
 
 
 ## C키: 타고 있거나 옆에 있는 탈것에 연료통 하나를 넣어요.
@@ -787,15 +803,20 @@ func _find_action() -> Dictionary:
 			return {"hint": "R: 문 열기"}
 		if world.is_indoor(cell) or t == "o":
 			return {}
-		if t == "F" or t == "B" or t == "S":
+		if t == "F" or t == "B" or t == "S" or world.parked.has(front):
 			var beyond := front + facing
+			# 세워 둔 차는 길이만큼 (두세 칸) 넘어가요.
+			var extra := 0
+			while world.parked.has(beyond) and extra < 3:
+				beyond += facing
+				extra += 1
 			if world.walkable(beyond, 0):
 				var quick := has_skill("quick_vault")
 				return {
 					"kind": "vault", "target": world.center_of(beyond),
-					"cost": VAULT_COST * (0.6 if quick else 1.0), "time": 0.18 if quick else 0.28,
+					"cost": VAULT_COST * (0.6 if quick else 1.0), "time": (0.18 if quick else 0.28) + 0.12 * extra,
 					"end_level": 0, "arc": 0.6, "noise": 100.0 if quick else NOISE_VAULT, "xp": XP_VAULT,
-					"hint": "Space: 넘기",
+					"hint": "Space: 차 넘기" if world.parked.has(front) else "Space: 넘기",
 				}
 		elif surf == 1:
 			if load_ratio() > 1.0:
@@ -1385,15 +1406,15 @@ func _look_around() -> void:
 	near_door = Vector2i(-1, -1)
 	near_furniture = Vector2i(-1, -1)
 	near_vehicle = null
-	if level != 0:
-		return
 	var reach := 80.0
 	for v: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		# 보트는 물 위에 떠 있어서 조금 멀어도 탈 수 있어요.
 		var d := v.position.distance_to(position) - (48.0 if v.kind == "boat" else 0.0)
-		if d < reach and v.rider == null:
+		if d < reach and v.rider == null and v.level == level:
 			reach = d
 			near_vehicle = v
+	if level != 0:
+		return
 	var cell := world.cell_of(position)
 	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 		var t := world.tile_at(cell + dir)

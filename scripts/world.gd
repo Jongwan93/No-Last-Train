@@ -27,6 +27,8 @@ signal barricade_broken(cell: Vector2i)
 signal fence_broken(cell: Vector2i)
 ## 좀비가 문을 부쉈을 때
 signal door_broken(cell: Vector2i)
+## 좀비가 길을 막고 세워 둔 차를 망가뜨렸을 때
+signal car_broken(cell: Vector2i)
 ## 주민이 들어오거나 나갔을 때
 signal residents_changed
 
@@ -115,6 +117,8 @@ var broken_doors := {}        # 부서져서 못 닫는 문 칸
 var traps := {}
 ## 지금까지 본 상인의 칸들 (구역이 치워져도 남아요)
 var trader_cells := {}
+## 세워 둔 큰 탈것이 차지한 칸 → Vehicle. 지상에서 길을 막아요 (vehicle.gd의 update_parking이 관리해요)
+var parked := {}
 var player_zone := -1         # 플레이어가 지금 들어가 있는 안전 구역 번호
 
 var _sectors := {}            # 구역 좌표 → Sector (지금 올라와 있는 구역)
@@ -169,7 +173,7 @@ func new_world(p_seed: int) -> void:
 func _reset() -> void:
 	_wait_jobs()
 	for d: Dictionary in [barricade_hp, fence_hp, loot, facilities, buildings, furniture, door_hp, broken_doors, traps,
-			trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed]:
+			parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed]:
 		d.clear()
 	_queue.clear()
 	_want.clear()
@@ -486,7 +490,7 @@ func _inside(cell: Vector2i) -> bool:
 
 ## 지붕 없는 맨땅(포장길, 풀밭, 모래)인지
 func is_open(cell: Vector2i) -> bool:
-	return OPEN.contains(tile_at(cell)) and inside(cell)
+	return OPEN.contains(tile_at(cell)) and inside(cell) and not parked.has(cell)
 
 
 ## 이 칸 위의 지붕 높이. 0 = 지붕 없음(바깥), 1 = 낮은 건물, 2 = 높은 건물
@@ -535,7 +539,7 @@ func surface_of(cell: Vector2i) -> int:
 	var roof := roof_of(cell)
 	if roof > 0:
 		return roof
-	return 0 if GROUND.contains(tile_at(cell)) else -1
+	return 0 if GROUND.contains(tile_at(cell)) and not parked.has(cell) else -1
 
 
 ## 층 번호 → 화면에서의 높이 (낮은 건물 높이를 1로 쳤을 때)
@@ -548,7 +552,7 @@ func lift_of(level: int) -> float:
 ## 그 층에서 이 칸을 걸을 수 있는지. 0층은 맨땅과 건물 안 바닥, 1·2층은 그 높이의 지붕
 func walkable(cell: Vector2i, level: int) -> bool:
 	if level == 0:
-		return GROUND.contains(tile_at(cell)) and inside(cell)
+		return GROUND.contains(tile_at(cell)) and inside(cell) and not parked.has(cell)
 	return inside(cell) and roof_of(cell) == level
 
 
@@ -697,7 +701,7 @@ func next_step(from_pos: Vector2, target_pos: Vector2, level: int = 0) -> Vector
 
 func place_barricade(cell: Vector2i) -> bool:
 	var t := tile_at(cell)
-	if not GROUND.contains(t) or not inside(cell):
+	if not walkable(cell, 0):
 		return false
 	_under[cell] = "f" if t == "o" else t
 	set_tile(cell, "B")
@@ -707,6 +711,58 @@ func place_barricade(cell: Vector2i) -> bool:
 	if made:
 		zone_formed.emit()
 	return true
+
+
+## 큰 탈것이 이 칸들에 세워졌어요. 새 안전 구역이 생겼으면 true
+func park(v: Vehicle, cells: Array[Vector2i]) -> bool:
+	for c in cells:
+		parked[c] = v
+	var made := false
+	for c in cells:
+		made = _rezone(c) or made
+	# 그 자리에 서 있던 사람과 좀비는 끼지 않게 옆으로 비켜나요.
+	for group in ["player", "zombies", "residents", "customers"]:
+		for n: Node2D in get_tree().get_nodes_in_group(group):
+			if (n is Player and (n.vehicle != null or n.is_busy())) or ((n is Player or n is Zombie) and n.level != 0):
+				continue
+			for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+				if parked.get(cell_of(n.position + off * 12.0)) == v:
+					n.position = _free_spot(n.position)
+					break
+	changed.emit()
+	return made
+
+
+## 탈것이 떠났거나 망가져서 더는 막지 않아요.
+func unpark(v: Vehicle, cells: Array[Vector2i]) -> void:
+	var gone: Array[Vector2i] = []
+	for c in cells:
+		if parked.get(c) == v:
+			parked.erase(c)
+			gone.append(c)
+	for c in gone:
+		_rezone(c)
+	changed.emit()
+
+
+## 가장 가까운, 지상에서 설 수 있는 칸의 가운데
+func _free_spot(pos: Vector2) -> Vector2:
+	var here := cell_of(pos)
+	var best := pos
+	var best_d := INF
+	for dy in range(-3, 4):
+		for dx in range(-3, 4):
+			var c := here + Vector2i(dx, dy)
+			var d := center_of(c).distance_squared_to(pos)
+			if d < best_d and walkable(c, 0):
+				best_d = d
+				best = center_of(c)
+	return best
+
+
+## 좀비가 두드려 뚫을 수 있는 칸인지: 바리케이드, 닫힌 문, 길을 막은 차
+func can_bash(cell: Vector2i) -> bool:
+	return "Bd".contains(tile_at(cell)) or parked.has(cell)
 
 
 func remove_barricade(cell: Vector2i) -> bool:
@@ -736,7 +792,7 @@ func damage_barricade(cell: Vector2i, amount: float) -> bool:
 ## 자기 안전 구역 안의 빈 칸에 시설을 지어요.
 func place_facility(cell: Vector2i, type: String) -> bool:
 	var t := tile_at(cell)
-	if not is_open(cell) and t != "f":
+	if not walkable(cell, 0) or t == "o":
 		return false
 	_under[cell] = t
 	set_tile(cell, type)
@@ -906,7 +962,14 @@ func can_break_fence(cell: Vector2i) -> bool:
 
 ## 바리케이드나 울타리에 피해를 줘요.
 func damage_barrier(cell: Vector2i, amount: float) -> void:
-	if tile_at(cell) == "B":
+	if parked.has(cell):
+		var v: Vehicle = parked[cell]
+		v.used = true
+		v.damage(amount * 0.5)
+		if v.broken():
+			v.update_parking()
+			car_broken.emit(cell)
+	elif tile_at(cell) == "B":
 		damage_barricade(cell, amount)
 	elif tile_at(cell) == "d":
 		door_hp[cell] = door_hp.get(cell, DOOR_HP) - amount
@@ -977,7 +1040,11 @@ func _flood_zone(start: Vector2i, open: Dictionary) -> int:
 			if seen.has(nb):
 				continue
 			var t := tile_at(nb)
-			if GROUND.contains(t):
+			if parked.has(nb):
+				walls[nb] = true
+				if parked[nb].used:
+					mine = true   # 내가 쓰는 차로 막았으면 내 거점이에요
+			elif GROUND.contains(t):
 				if open.has(nb) or cells.size() >= ZONE_MAX_CELLS or _on_border(nb):
 					is_open_land = true
 					break
@@ -1022,7 +1089,7 @@ func _zone_pass(s: Sector) -> void:
 		for lx in s.w:
 			if GROUND.contains(s.tiles[ly * 64 + lx]):
 				var cell := Vector2i(s.ox + lx, s.oy + ly)
-				if not _zone_of.has(cell) and not open.has(cell):
+				if not _zone_of.has(cell) and not open.has(cell) and not parked.has(cell):
 					_flood_zone(cell, open)
 
 
@@ -1100,7 +1167,7 @@ func random_open_in(key: Vector2i, rng: RandomNumberGenerator, indoor_too: bool)
 		var lx := rng.randi_range(0, s.w - 1)
 		var ly := rng.randi_range(0, s.h - 1)
 		var t := s.tiles[ly * 64 + lx]
-		if OPEN.contains(t) or (indoor_too and t == "f"):
+		if (OPEN.contains(t) or (indoor_too and t == "f")) and not parked.has(Vector2i(s.ox + lx, s.oy + ly)):
 			return Vector2i(s.ox + lx, s.oy + ly)
 	return Vector2i(-1, -1)
 

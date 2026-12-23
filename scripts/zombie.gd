@@ -209,7 +209,7 @@ func _on_ground(delta: float, dist: float, same_level: bool) -> void:
 			# 덩치: 길이 막히면 옆의 울타리나 바리케이드를 부숴요.
 			if kind == "brute" and _blocked and player.level == 0:
 				var wall := _adjacent_with(func(c: Vector2i) -> bool:
-					return world.tile_at(c) == "B" or world.can_break_fence(c))
+					return world.tile_at(c) == "B" or world.parked.has(c) or world.can_break_fence(c))
 				if wall != NO_CELL:
 					_bash_at(delta, wall)
 					# 부서져서 길이 났는지 다시 확인해요.
@@ -449,7 +449,7 @@ func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void
 func _update_siege() -> void:
 	var zone := world.zone_of(world.cell_of(player.position))
 	if _siege != NO_CELL:
-		if not "Bd".contains(world.tile_at(_siege)) or zone < 0:
+		if not world.can_bash(_siege) or zone < 0:
 			_siege = NO_CELL
 			_blocked = false
 			_repath = 0.0

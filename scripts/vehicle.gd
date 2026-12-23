@@ -25,6 +25,8 @@ const KINDS := {
 }
 const REPAIR_HP := 40.0          # 수리 한 번에 돌아오는 내구도
 const WRECK_PARTS := 3           # 완전히 망가진 것을 되살리는 첫 수리에 드는 부품 (그 뒤로는 1개씩)
+## 세워 두면 길을 막는 큰 탈것: 가운데에서 앞뒤로 차지하는 길이. 망가진 것은 밟고 넘어 다닐 수 있어요
+const BLOCK_LEN := {"car": 28.0, "helicopter": 36.0, "plane": 48.0}
 const FUEL_PER_CAN := 150.0      # 연료통 하나로 채워지는 양 (달릴 수 있는 초)
 const FLY_LIFT := 2.9            # 떠 있을 때의 높이 (낮은 건물 높이를 1로 쳤을 때). 높은 건물보다 높아요
 const RADIUS := 15.0
@@ -39,7 +41,8 @@ var speed := 0.0
 var fuel := 0.0
 var hp := 100.0
 var air := false                 # 떠 있는지
-var alt := 0.0                   # 화면에 보이는 높이 (0 = 땅, 1 = 다 떴음)
+var alt := 0.0                   # 화면에 보이는 높이 (0 = 내려앉음, 1 = 다 떴음)
+var level := 0                   # 내려앉은 층 (0 = 땅, 1·2 = 지붕. 헬기만)
 var used := false                # 플레이어가 타거나 연료를 넣거나 고치거나 짐을 실은 적이 있는지 (그런 것만 저장해요)
 var cargo := {}                  # 짐칸에 실은 물건: 이름 → 개수
 var rider: Player = null
@@ -49,10 +52,58 @@ var tint := 0                    # 색 (그리기용)
 var _noise_t := 0.0
 var _sound_t := 0.0
 var _dry_told := false
+var _parked: Array[Vector2i] = []   # 지금 막고 있는 칸들
 
 
 func _ready() -> void:
 	add_to_group("vehicles")
+	update_parking()
+
+
+func _exit_tree() -> void:
+	if not _parked.is_empty() and is_instance_valid(world) and world.is_inside_tree():
+		world.unpark(self, _parked)
+	_parked = []
+
+
+## 세워 두면 길을 막고, 타거나 망가지면 풀어요. 바뀐 게 없으면 아무 일도 안 해요. 새 안전 구역이 생겼으면 true
+func update_parking() -> bool:
+	var cells: Array[Vector2i] = []
+	if rider == null and not air and level == 0 and not broken() and BLOCK_LEN.has(kind):
+		var reach: float = BLOCK_LEN[kind]
+		for k: float in [0.0, -0.5, 0.5, -1.0, 1.0]:
+			var c := world.cell_of(position + heading * reach * k)
+			if not cells.has(c) and WorldMap.GROUND.contains(world.tile_at(c)):
+				cells.append(c)
+	if cells == _parked:
+		return false
+	if not _parked.is_empty():
+		world.unpark(self, _parked)
+	_parked = cells
+	return world.park(self, cells) if not cells.is_empty() else false
+
+
+## 화면에 보이는 높이 (낮은 건물 높이를 1로 쳤을 때)
+func height() -> float:
+	return lerpf(world.lift_of(level), FLY_LIFT, alt)
+
+
+## 여기 내려앉으면 몇 층인지. 못 내리면 -1. 헬기는 평평한 지붕에도 내려요.
+func landing_level(pos: Vector2) -> int:
+	var was := air
+	air = false
+	var ok := fits(pos)
+	air = was
+	if ok:
+		return 0
+	if kind != "helicopter":
+		return -1
+	var roof := world.roof_of(world.cell_of(pos))
+	for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var c := world.cell_of(pos + off * RADIUS)
+		if roof <= 0 or not world.walkable(c, roof):
+			return -1
+	return roof
 
 
 func stats() -> Dictionary:
@@ -85,6 +136,7 @@ func rowing() -> bool:
 
 
 func _process(delta: float) -> void:
+	update_parking()
 	var up := air
 	alt = move_toward(alt, 1.0 if up else 0.0, delta * 0.8)
 	if rider != null and (air or absf(speed) > 10.0):
@@ -95,6 +147,8 @@ func _process(delta: float) -> void:
 func fits(pos: Vector2) -> bool:
 	if air:
 		return world.inside(world.cell_of(pos))
+	if _hits_parked(pos):
+		return false
 	for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		var t := world.tile_at(world.cell_of(pos + off * RADIUS))
 		match kind:
@@ -108,6 +162,23 @@ func fits(pos: Vector2) -> bool:
 				if not WorldMap.OPEN.contains(t):
 					return false
 	return true
+
+
+## 다른 세워 둔 탈것과 겹치는지. 이미 겹쳐 있던 칸은 빠져나올 수 있게 봐줘요.
+func _hits_parked(pos: Vector2) -> bool:
+	if kind == "boat":
+		return false
+	for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var c := world.cell_of(pos + off * RADIUS)
+		if not world.parked.has(c) or world.parked[c] == self:
+			continue
+		var already := false
+		for off2: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			if world.cell_of(position + off2 * RADIUS) == c:
+				already = true
+		if not already:
+			return true
+	return false
 
 
 ## 한 프레임 움직여요. 좀보이드처럼 몰아요:
@@ -271,20 +342,23 @@ func toggle_flight() -> String:
 			return "속도가 모자라요. 곧게 뻗은 도로를 따라 더 달린 뒤에 Space를 누르세요"
 		air = true
 		return "이륙!"
-	# 내리기: 헬기는 빈 땅이면 어디든, 비행기는 도로 위에만 내려요.
+	# 내리기: 헬기는 빈 땅이나 평평한 지붕, 비행기는 도로 위에만 내려요.
+	var floor_at := landing_level(position)
+	if floor_at < 0:
+		return "여기에는 내릴 수 없어요 (%s)" % ("포장된 도로 위에서만 내려요" if kind == "plane" else "빈 땅이나 평평한 지붕 위에서 내려요")
 	air = false
-	if not fits(position):
-		air = true
-		return "여기에는 내릴 수 없어요 (%s)" % ("포장된 도로 위에서만 내려요" if kind == "plane" else "빈 땅 위에서 내려요")
+	level = floor_at
 	if kind == "helicopter":
 		speed = 0.0
-	return "착륙했어요"
+	return "지붕에 내려앉았어요" if level > 0 else "착륙했어요"
 
 
 ## 떠 있다가 연료가 떨어졌을 때: 아래가 내릴 수 있는 곳이면 거칠게 내려앉고, 아니면 추락해요.
 func _fall() -> void:
+	var floor_at := landing_level(position)
 	air = false
-	if fits(position):
+	level = maxi(0, floor_at)
+	if floor_at >= 0:
 		speed *= 0.5
 		hp = maxf(1.0, hp - 40.0)
 		rider.message.emit("연료가 떨어져서 거칠게 내려앉았어요")
@@ -370,7 +444,7 @@ func add_cargo(item: String, n: int) -> void:
 
 func to_record() -> Dictionary:
 	return {"id": id, "kind": kind, "x": position.x, "y": position.y, "dir": heading.angle(),
-		"fuel": fuel, "hp": hp, "air": air, "tint": tint, "cargo": cargo.duplicate()}
+		"fuel": fuel, "hp": hp, "air": air, "tint": tint, "cargo": cargo.duplicate(), "level": level}
 
 
 func from_record(d: Dictionary) -> void:
@@ -383,6 +457,7 @@ func from_record(d: Dictionary) -> void:
 	air = bool(d.get("air", false))
 	alt = 1.0 if air else 0.0
 	tint = int(d.get("tint", 0))
+	level = int(d.get("level", 0))
 	cargo = {}
 	for item: String in d.get("cargo", {}):
 		cargo[item] = int(d["cargo"][item])

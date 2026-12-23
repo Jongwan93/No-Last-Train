@@ -210,7 +210,7 @@ func _draw() -> void:
 		for car: Vehicle in vehicles.get_children():
 			if _view.grow(140.0).has_point(_iso(car.position)):
 				# 떠 있는 것은 건물에 가려지지 않게 맨 나중에 그려요.
-				actors.append({"depth": 1e12 if car.alt > 0.3 else _depth(car.position, 0.0) + 0.01, "node": car})
+				actors.append({"depth": 1e12 if car.alt > 0.3 else _depth(car.position, 0.0) + (2.5 if car.level > 0 else 0.01), "node": car})
 	actors.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["depth"] < b["depth"])
 
 	var elevated := player.lift > 0.3
@@ -915,11 +915,11 @@ func _quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color) -> void:
 func _draw_vehicle(car: Vehicle) -> void:
 	var c := car.position / WorldMap.TILE
 	var f := car.heading
-	var up := car.alt * Vehicle.FLY_LIFT * WorldMap.LOW_H
+	var up := car.height() * WorldMap.LOW_H
 	var col: Color = CAR_COLORS[car.tint % CAR_COLORS.size()]
 	if car.broken():
 		col = col.lerp(Color("3a3632"), 0.7)
-	var ground := _iso(car.position)
+	var ground := _iso(car.position) - Vector2(0, 0.0 if car.air else world.lift_of(car.level) * WorldMap.LOW_H)
 	var dark := Color("1c1d20")
 	# 그림자: 떠 있으면 작고 옅어져요.
 	var sh := 1.0 - car.alt * 0.45

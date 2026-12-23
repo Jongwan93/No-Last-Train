@@ -177,6 +177,10 @@ func _ready() -> void:
 		hud.show_message("덩치가 울타리를 부쉈어요!", 2.0)
 		Sfx.play("break", world.center_of(c))
 		shake(4.0))
+	world.car_broken.connect(func(c: Vector2i) -> void:
+		hud.show_message("길을 막아 둔 차가 망가졌어요!", 2.5)
+		Sfx.play("break", world.center_of(c))
+		shake(4.0))
 	world.barricade_broken.connect(func(c: Vector2i) -> void:
 		Sfx.play("break", world.center_of(c))
 		shake(4.0))
@@ -529,6 +533,7 @@ func mount_saved(id: String) -> void:
 		if v.id == id:
 			v.rider = player
 			v.used = true
+			v.update_parking()
 			player.vehicle = v
 			player.position = v.position
 			return
