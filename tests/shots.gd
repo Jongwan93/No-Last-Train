@@ -117,3 +117,68 @@ func shot_watch(m) -> void:
 func shot_help(m) -> void: m.hud.toggle_help()
 func shot_build(m) -> void: m.build_open = true
 func shot_note(m) -> void: m.note_open = true
+## 시야: 골목에서 벽 너머와 등 뒤가 어두워지는지. 둘레에 좀비를 빙 둘러 세워요
+func shot_sight(m) -> void:
+	await go(m, "koreatown", Vector2i(32, 1))
+	m.cycle.is_night = false; m.cycle.clock = 600.0
+	_ring(m)
+func shot_sight_night(m) -> void:
+	await shot_sight(m)
+	m.cycle.clock = DayCycle.DAY_LEN + 600.0; m.cycle.is_night = true; m.cycle._next_wave = 1e9
+	await create_timer(0.4).timeout
+func shot_sight_in(m) -> void:
+	await inside(m, "school", "school")
+	m.cycle.is_night = false; m.cycle.clock = 600.0
+	_ring(m)
+func _ring(m) -> void:
+	m.player.set_process(false)
+	for z in m.zombies.get_children(): z.queue_free()
+	for i in 12:
+		var at: Vector2 = m.player.position + Vector2.from_angle(TAU * i / 12.0) * (170.0 + (i % 3) * 90.0)
+		if m.world.walkable(m.world.cell_of(at), 0):
+			var z = m.make_zombie_at(at); z.set_process(false); z.look = Vector2(1, 1)
+## 새 그림 견본: 주택가의 집과 골목. old_로 시작하면 예전 그림으로 찍어요
+func _house(m) -> Dictionary:
+	m.cycle.is_night = false; m.cycle.clock = 900.0
+	# 앞마당이 트여 있고 가까이에 울타리와 나무가 있는 집
+	var best := {}; var best_n := -1.0
+	for b in m.world.buildings.values():
+		if b["type"] != "house" or b["roof"] != 1 or b["w"] < 6: continue
+		var n := 0.0
+		for y in range(b["y"] + b["h"], b["y"] + b["h"] + 9):
+			for x in range(b["x"] - 4, b["x"] + b["w"] + 8):
+				var t: String = m.world.tile_at(Vector2i(x, y))
+				if m.world.roof_of(Vector2i(x, y)) > 0: n -= 3.0
+				elif t in "Ft": n += 4.0
+				elif t == ",": n += 0.5
+		if best.is_empty() or n > best_n: best = b; best_n = n
+	return best
+func _stage(m, at: Vector2i, look: Vector2) -> void:
+	m.player.position = m.world.center_of(at); m.player.look = look
+	m.player.set_process(false)
+	for z in m.zombies.get_children(): z.queue_free()
+	await create_timer(0.8).timeout
+	m.cam.reset_smoothing()
+func shot_art_street(m) -> void:
+	await create_timer(0.6).timeout
+	var b := _house(m)
+	await _stage(m, Vector2i(b["x"] + b["w"] / 2, b["y"] + b["h"] + 1), Vector2(1, 0.4))
+	m._wheel = 1.6; m.cam.zoom = Vector2.ONE * 1.6
+	for d in [Vector2(150, 60), Vector2(210, -10), Vector2(260, 110), Vector2(90, 190)]:
+		var z = m.make_zombie_at(m.player.position + d); z.set_process(false); z.look = Vector2(-1, 0.2); z.moving = true; z.anim_phase = d.x; z.state = Zombie.State.CHASE if d.y > 50 else Zombie.State.WANDER
+func shot_art_in(m) -> void:
+	await create_timer(0.6).timeout
+	var b := _house(m)
+	for y in range(b["y"] + 2, b["y"] + b["h"]):
+		for x in range(b["x"] + 2, b["x"] + b["w"]):
+			if m.world.tile_at(Vector2i(x, y)) == "f": await _stage(m, Vector2i(x, y), Vector2(0.3, 1)); return
+func shot_art_night(m) -> void:
+	await shot_art_street(m)
+	m.cycle.clock = DayCycle.DAY_LEN + 600.0; m.cycle.is_night = true; m.cycle._next_wave = 1e9
+	await create_timer(0.4).timeout
+func shot_old_street(m) -> void: m.view.swap_art(); await shot_art_street(m)
+func shot_old_in(m) -> void: m.view.swap_art(); await shot_art_in(m)
+func shot_old_night(m) -> void: m.view.swap_art(); await shot_art_night(m)
+## 안쪽을 가까이서
+func shot_art_room(m) -> void: await shot_art_in(m); m._wheel = 1.6; m.cam.zoom = Vector2.ONE * 1.6
+func shot_old_room(m) -> void: m.view.swap_art(); await shot_art_room(m)

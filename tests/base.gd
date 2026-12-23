@@ -421,6 +421,32 @@ func bag(m) -> void:
 	for i in 4000: for k in ["clothes", "desk", "locker", "guns", "arms", "fire", "tools"]: for it in Buildings.roll(rng, k, 0.5): seen[it] = seen.get(it, 0) + 1
 	for id in Gear.ARMORS: if not seen.has("a:" + id) and not id in ["ironpads", "ironshin"]: ok(false, "never found: " + id)
 	ok(seen.has("a:watch"), "watches: %d" % seen["a:watch"])
+## 시야: 앞은 보이고, 등 뒤와 벽 너머는 안 보이고, 바로 옆은 느껴져요. 보이지 않게 된 좀비는 서서히 사라져요
+func sight(m) -> void:
+	var c: Vector2i = yard(m, 9, 9) + Vector2i(4, 4); var w = m.world; var s := Sight.new(); s.on = true
+	var at: Vector2 = w.center_of(c); var t := 48.0
+	s.update(w, at, Vector2(1, 0), 0)
+	ok(s.sees(at + Vector2(4 * t, 0)), "앞쪽 네 칸은 보임")
+	ok(not s.sees(at - Vector2(4 * t, 0)), "등 뒤 네 칸은 안 보임")
+	ok(s.sees(at - Vector2(1.5 * t, 0)), "바로 뒤는 느껴짐")
+	ok(s.sees(at - Vector2(4 * t, 0), true), "우리 편은 등 뒤에 있어도 보임")
+	w.set_tile(c + Vector2i(2, 0), "d"); s.forget(); s.update(w, at, Vector2(1, 0), 0)
+	ok(not s.sees(at + Vector2(4 * t, 0)), "닫힌 문 너머는 안 보임")
+	ok(s.cell_seen(c + Vector2i(2, 0)) and not s.cell_seen(c + Vector2i(4, 0)), "문은 보이고 그 뒤 칸은 안 보임")
+	w.set_tile(c + Vector2i(2, 0), "o"); s.forget(); s.update(w, at, Vector2(1, 0), 0)
+	ok(s.sees(at + Vector2(4 * t, 0)), "문을 열면 보임")
+	s.update(w, at, Vector2.ZERO, 0)
+	ok(s.sees(at - Vector2(4 * t, 0)), "탈것 안에서는 뒤도 보임")
+	w.set_tile(c + Vector2i(2, 0), ".")
+	for z in m.zombies.get_children(): z.queue_free()
+	var p = m.player; p.position = at; p.set_process(false); p.look = Vector2(1, 1)
+	var z = m.make_zombie_at(at + Vector2(3.5 * t, 0)); z.set_process(false)
+	await wait(0.6); ok(z.get_meta("seen") == 1.0, "앞의 좀비는 화면에 보임")
+	p.look = Vector2(-1, -1)
+	await wait(0.6); ok(z.get_meta("seen") == 0.0, "돌아서면 화면에서 사라짐")
+	ok(Art.ready(), "새 그림이 불러와짐")
+	m.view.swap_art(); await wait(0.2); ok(not Art.ready(), "예전 그림으로 바뀜")
+	m.view.swap_art(); await wait(0.2); ok(Art.ready(), "다시 새 그림")
 func down(key: int) -> InputEventKey:
 	var e := InputEventKey.new(); e.keycode = key; e.physical_keycode = key; e.pressed = true
 	return e

@@ -22,6 +22,8 @@ var _corpses: Array[Dictionary] = [] # 쓰러진 좀비 (잠시 뒤 사라져요
 var _tracers: Array[Dictionary] = [] # 총알이 지나간 자국
 
 const CORPSE_TIME := 25.0
+var sight := Sight.new()             # 지금 보이는 곳 (벽 너머와 등 뒤는 안 보여요)
+var _shade := 0.0                    # 안 보이는 곳을 어둡게 하는 정도 (켜고 끌 때 서서히)
 
 var _time := 0.0
 var _ox := 0.0     # 그리기 기준점 (화면 좌표)
@@ -89,8 +91,11 @@ const FURN_ART := {
 
 func _ready() -> void:
 	add_to_group("fx_view")
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	world.changed.connect(_forget)
 	world.sector_loaded.connect(_forget_near)
+	world.changed.connect(sight.forget)
+	world.sector_loaded.connect(func(_key: Vector2i) -> void: sight.forget())
 
 
 ## 피나 파편이 튀어요. pos = 게임 좌표, lift = 높이
@@ -136,6 +141,9 @@ func _draw_stains() -> void:
 
 ## 핏자국 하나: 큰 웅덩이와 주변에 튄 방울
 func _blood(at: Vector2, size: float, salt: int, alpha: float) -> void:
+	if Art.ready():
+		_m.sprite(Art.at("blood%d" % (salt & 3)), at.round(), Color(1, 1, 1, alpha * 1.4), maxf(0.4, size / 13.0))
+		return
 	var col := Color(0.24, 0.03, 0.03, alpha)
 	_m.poly(_ellipse(at, size, size * 0.45), col)
 	for i in 4:
@@ -163,7 +171,74 @@ func _process(delta: float) -> void:
 	_corpses = _corpses.filter(func(c: Dictionary) -> bool: return c["age"] < CORPSE_TIME)
 	_update_view_range()
 	_update_ground()
+	_update_sight(delta)
 	queue_redraw()
+
+
+# ---------------------------------------------------------------- 시야
+
+const DARK_FAR := Vector2(0.5, 0.68)     # 벽 너머의 땅을 어둡게 하는 정도 (낮, 밤)
+const DARK_BACK := Vector2(0.26, 0.45)   # 등 뒤의 땅
+const RINGS := 5
+static var _shade_order := PackedInt32Array()
+
+
+func _update_sight(delta: float) -> void:
+	sight.on = not player.dead and not player.flying
+	_shade = move_toward(_shade, 1.0 if sight.on else 0.0, delta * 3.0)
+	# 탈것 안에서는 거울이 있으니까 뒤도 보여요. look은 화면 기준이라 게임 좌표로 바꿔요.
+	var l := player.look
+	var facing := Vector2(l.x + l.y, l.y - l.x) if player.vehicle == null else Vector2.ZERO
+	sight.update(world, player.position, facing, player.level)
+	for group: Node in [zombies, raiders, customers, residents]:
+		for n: Node2D in group.get_children():
+			var lift: float = n.get("lift") if "lift" in n else 0.0
+			# 지붕 위로 올라온 놈은 하늘을 등지고 있어서 잘 보여요.
+			var seen := lift > 0.3 or sight.sees(n.position, group == residents)
+			var was: float = n.get_meta("seen", 1.0 if seen else 0.0)
+			n.set_meta("seen", move_toward(was, 1.0 if seen else 0.0, delta * (7.0 if seen else 4.0)))
+
+
+## 안 보이는 땅을 어둡게 덮어요. 나를 중심으로 방향마다 [가까이, 등 뒤, 벽 앞, 벽 너머, 화면 끝]을 이은 부채꼴이에요.
+func _draw_shade() -> void:
+	if _shade <= 0.0:
+		return
+	var n := Sight.RAYS
+	if _shade_order.is_empty():
+		for i in n:
+			for k in RINGS - 1:
+				var a := i * RINGS + k
+				var b := ((i + 1) % n) * RINGS + k
+				_shade_order.append_array([a, b, b + 1, a, b + 1, a + 1])
+	var far := lerpf(DARK_FAR.x, DARK_FAR.y, world.darkness) * _shade
+	var rear := lerpf(DARK_BACK.x, DARK_BACK.y, world.darkness) * _shade
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	pts.resize(n * RINGS)
+	cols.resize(n * RINGS)
+	var c := _iso_t(sight.eye.x, sight.eye.y)
+	var ax := Vector2(WorldMap.ISO_W, WorldMap.ISO_H) * 0.5
+	for i in n:
+		var d := Sight._dirs[i]
+		var step := Vector2((d.x - d.y) * ax.x, (d.x + d.y) * ax.y)
+		var h := sight.reach[i]
+		var open := h >= Sight.RANGE
+		var b := sight.back[i] * rear
+		var r1 := minf(h, 1.6)
+		var r2 := minf(h, 4.2)
+		var j := i * RINGS
+		pts[j] = c + step * r1
+		pts[j + 1] = c + step * r2
+		pts[j + 2] = c + step * h
+		pts[j + 3] = c + step * (h + 0.22)
+		pts[j + 4] = c + step * 60.0
+		var e := b if open else far
+		cols[j] = Color(0.01, 0.015, 0.03, 0.0)
+		cols[j + 1] = Color(0.01, 0.015, 0.03, b * (r2 - r1) / 2.6)
+		cols[j + 2] = Color(0.01, 0.015, 0.03, b if h > 4.2 else b * (r2 - r1) / 2.6)
+		cols[j + 3] = Color(0.01, 0.015, 0.03, e)
+		cols[j + 4] = Color(0.01, 0.015, 0.03, e)
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _shade_order, pts, cols)
 
 
 # 화면에 보이는 범위 (대각선 번호와 좌우 번호). 큰 지도에서 보이는 칸만 그리려고 매 프레임 계산해요.
@@ -232,6 +307,7 @@ func _draw() -> void:
 	_draw_stains()
 	_draw_corpses()
 	_flush()
+	_draw_shade()
 	_draw_camp()
 	_draw_build_cursor()
 	_flush()
@@ -239,16 +315,16 @@ func _draw() -> void:
 	# 사람과 좀비를 깊이(뒤 → 앞) 순서로 줄 세워요. 화면 밖 좀비는 건너뛰어요.
 	var actors: Array[Dictionary] = [{"depth": _depth(player.position, player.lift), "node": player}]
 	for z: Zombie in zombies.get_children():
-		if _view.has_point(_iso(z.position)) and not _hidden(z.position, z.lift):
+		if _view.has_point(_iso(z.position)) and not _hidden(z.position, z.lift) and z.get_meta("seen", 1.0) > 0.02:
 			actors.append({"depth": _depth(z.position, z.lift), "node": z})
 	for r: Resident in residents.get_children():
-		if _view.has_point(_iso(r.position)) and not _hidden(r.position, 0.0):
+		if _view.has_point(_iso(r.position)) and not _hidden(r.position, 0.0) and r.get_meta("seen", 1.0) > 0.02:
 			actors.append({"depth": _depth(r.position, 0.0), "node": r})
 	for r: Raider in raiders.get_children():
-		if _view.has_point(_iso(r.position)) and not _hidden(r.position, 0.0):
+		if _view.has_point(_iso(r.position)) and not _hidden(r.position, 0.0) and r.get_meta("seen", 1.0) > 0.02:
 			actors.append({"depth": _depth(r.position, 0.0), "node": r})
 	for c: Customer in customers.get_children():
-		if _view.has_point(_iso(c.position)) and not _hidden(c.position, 0.0):
+		if _view.has_point(_iso(c.position)) and not _hidden(c.position, 0.0) and c.get_meta("seen", 1.0) > 0.02:
 			actors.append({"depth": _depth(c.position, 0.0), "node": c})
 	if vehicles != null:
 		for car: Vehicle in vehicles.get_children():
@@ -286,7 +362,10 @@ func _draw() -> void:
 						alpha = 0.25
 				_put_block(cell, top, h, alpha)
 				if world.loot.has(Vector3i(x, cell.y, top)):
+					var from := _m.cols.size()
 					_draw_crate(cell, top, alpha)
+					if player.level == 0:
+						_dim_from(from, 1.0 - 0.7 * _dusk())
 				continue
 			if PROPS.contains(t):
 				_put_prop(cell, t, 0.35 if t == "t" and player_drawn and not elevated and _covers(cell, 60.0, body) else 1.0)
@@ -296,7 +375,10 @@ func _draw() -> void:
 			elif t == "W" or t == "G" or t == "P" or t == "S" or t == "D" or t == "A" or t == "L":
 				_draw_facility(cell, t)
 			elif world.loot.has(Vector3i(x, cell.y, 0)):
+				var from := _m.cols.size()
 				_draw_crate(cell, 0, 1.0)
+				if not sight.cell_seen(cell):
+					_dim_from(from, 0.5 - 0.3 * _dusk())
 	while next < actors.size():
 		_draw_actor(actors[next]["node"])
 		next += 1
@@ -393,6 +475,11 @@ func _draw_corpses() -> void:
 		# 마지막 5초 동안 서서히 사라져요.
 		var fade := clampf((CORPSE_TIME - c["age"]) / 5.0, 0.0, 1.0)
 		modulate_corpse = fade
+		if Art.ready() and c["kind"] in ["walker", "climber", "brute"]:
+			_person_art("walker%d" % (int(absf(c["pos"].x + c["pos"].y)) % 3), c["pos"], 0.0, c["look"], 0.0, false, false, "down", 0.0, 0.0,
+				1.35 if c["kind"] == "brute" else 1.0, Color(KIND_TINT.get(c["kind"], Color.WHITE), fade))
+			modulate_corpse = 1.0
+			continue
 		_m.poly(_ellipse(_iso(c["pos"]), 17.0, 8.0), Color(0.35, 0.05, 0.05, 0.45 * fade))
 		_draw_person(c["pos"], 0.0, c["look"], 0.0, false, false, "down", pal, 0.0, 1.35 if c["kind"] == "brute" else 1.0)
 		modulate_corpse = 1.0
@@ -416,6 +503,11 @@ func _depth(pos: Vector2, lift: float) -> float:
 class Mesh2:
 	var pts := PackedVector2Array()
 	var cols := PackedColorArray()
+	var uvs := PackedVector2Array()   # 무늬 자리. 짧으면 나머지는 (0, 0) = 무늬 없는 흰 점
+	var right_from := 0          # 여기부터는 오른쪽 벽면, roof_from부터는 지붕 (건물 칸에서만 써요)
+	var roof_from := 0
+	var dim_k := -1.0            # dim을 만든 밝기
+	var dim := PackedColorArray() # 안 보일 때 쓰는 어두운 색 (건물과 물건 칸에서만 써요)
 	var rev := 0                  # 어느 때의 모습인지 (건물과 물건 칸에서만 써요)
 	var base := Vector2.ZERO      # 만들 때의 기준점 (건물과 물건 칸에서만 써요)
 
@@ -454,6 +546,55 @@ class Mesh2:
 		c.fill(col)
 		cols.append_array(c)
 
+	## 무늬가 없는 도형을 그린 만큼 무늬 자리를 채워요.
+	func pad() -> void:
+		var gap := pts.size() - uvs.size()
+		if gap <= 0:
+			return
+		if _zeros.size() < gap:
+			_zeros.resize(gap * 2)
+			_zeros.fill(Vector2.ZERO)
+		uvs.append_array(_zeros.slice(0, gap))
+
+	## 그림 한 장. e = Art.at(...), at = 기준점이 놓일 자리
+	func sprite(e: Array, at: Vector2, col: Color, k := 1.0) -> void:
+		pad()
+		var a: Vector2 = at - e[3] * k
+		var b: Vector2 = a + e[2] * k
+		var u: Vector2 = e[0]
+		var v: Vector2 = u + e[1]
+		pts.append_array([a, Vector2(b.x, a.y), b, a, b, Vector2(a.x, b.y)])
+		uvs.append_array([u, Vector2(v.x, u.y), v, u, v, Vector2(u.x, v.y)])
+		cols.append_array([col, col, col, col, col, col])
+
+	## 그림의 가로 일부만 (울타리 반 칸처럼). k0~k1 = 0~1
+	func strip(e: Array, at: Vector2, col: Color, k0: float, k1: float) -> void:
+		sprite([e[0] + Vector2(e[1].x * k0, 0), Vector2(e[1].x * (k1 - k0), e[1].y), Vector2(e[2].x * (k1 - k0), e[2].y), Vector2(0, e[3].y)], at + Vector2(e[2].x * k0, 0), col)
+
+	## 네모 하나에 무늬를 입혀요. from = p[0]이 놓일 그림 속 자리(픽셀). 화면의 1픽셀 = 그림의 1픽셀
+	func tiled(e: Array, p: PackedVector2Array, from: Vector2, col: Color) -> void:
+		pad()
+		var o: Vector2 = e[0] + from * Art.px
+		var q := PackedVector2Array()
+		for v in p:
+			q.append(o + (v - p[0]) * Art.px)
+		pts.append_array([p[0], p[1], p[2], p[0], p[2], p[3]])
+		uvs.append_array([q[0], q[1], q[2], q[0], q[2], q[3]])
+		cols.append_array([col, col, col, col, col, col])
+
+	## 비스듬한 면에 결을 입혀요. a-b가 가로, a-d가 세로. salt = 같은 무늬가 되풀이되지 않게
+	func grain(e: Array, a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color, salt: int) -> void:
+		pad()
+		var size: Vector2 = e[2]
+		var w := minf(a.distance_to(b), size.x)
+		var h := minf(a.distance_to(d), size.y)
+		var o: Vector2 = e[0] + Vector2(floorf((size.x - w) * float(salt & 15) / 16.0), floorf((size.y - h) * float((salt >> 4) & 15) / 16.0)) * Art.px
+		var x := Vector2(w * Art.px.x, 0)
+		var y := Vector2(0, h * Art.px.y)
+		pts.append_array([a, b, c, a, c, d])
+		uvs.append_array([o, o + x, o + x + y, o, o + x + y, o + y])
+		cols.append_array([col, col, col, col, col, col])
+
 	func rect(r: Rect2, col: Color) -> void:
 		var a := r.position
 		var b := r.end
@@ -468,6 +609,7 @@ class Mesh2:
 	func clear() -> void:
 		pts.clear()
 		cols.clear()
+		uvs.clear()
 
 	## 기준점이 옮겨졌으면 모양은 그대로 두고 자리만 옮겨요.
 	func rebase(to: Vector2) -> void:
@@ -475,15 +617,30 @@ class Mesh2:
 			pts = Transform2D(0.0, base - to) * pts
 			base = to
 
+	## k배로 어둡게 한 색. 한 번 만들면 기억해 둬요.
+	func dimmed(k: float) -> PackedColorArray:
+		if dim_k != k or dim.size() != cols.size():
+			dim_k = k
+			dim = cols.duplicate()
+			for i in dim.size():
+				var c := dim[i]
+				dim[i] = Color(c.r * k, c.g * k, c.b * k, c.a)
+		return dim
+
 	func draw_on(item: RID) -> void:
 		if pts.is_empty():
 			return
 		var n := pts.size()
 		while _order.size() < n:
 			_order.append(_order.size())
-		RenderingServer.canvas_item_add_triangle_array(item, _order.slice(0, n), pts, cols)
+		if Art.ready():
+			pad()
+			RenderingServer.canvas_item_add_triangle_array(item, _order.slice(0, n), pts, cols, uvs, PackedInt32Array(), PackedFloat32Array(), Art.tex.get_rid())
+		else:
+			RenderingServer.canvas_item_add_triangle_array(item, _order.slice(0, n), pts, cols)
 
 	static var _order := PackedInt32Array()
+	static var _zeros := PackedVector2Array()
 	static var _round := PackedVector2Array()
 
 
@@ -520,6 +677,16 @@ func _flush() -> void:
 		return
 	_batch.draw_on(get_canvas_item())
 	_batch.clear()
+
+
+## 새 그림과 예전 그림을 바꿔요 (비교해 보는 용도. F6)
+func swap_art() -> void:
+	Art.on = not Art.on
+	_blocks.clear()
+	_props.clear()
+	for key: Vector2i in _chunks:
+		_chunks[key].queue_free()
+	_chunks.clear()
 
 
 ## 지도가 바뀌었으니 만들어 둔 모양을 다시 만들어요.
@@ -565,8 +732,26 @@ func _put_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
 		_blocks[cell] = made
 	else:
 		made.rebase(Vector2(_ox, _oy))
+	_join(made)
+	# 밤에는 지붕과, 내 쪽을 향하지 않은 벽에 손전등 빛이 안 닿아요.
+	var k := 1.0 - 0.7 * _dusk()
+	if k >= 1.0 or player.level > 0 or player.flying:
+		_batch.cols.append_array(made.cols)
+	else:
+		# 벽면마다 그 앞의 땅이 보이면 빛이 닿는 거예요.
+		var dark := made.dimmed(k)
+		_batch.cols.append_array((made.cols if sight.cell_seen(cell + Vector2i.DOWN) else dark).slice(0, made.right_from))
+		_batch.cols.append_array((made.cols if sight.cell_seen(cell + Vector2i.RIGHT) else dark).slice(made.right_from, made.roof_from))
+		_batch.cols.append_array(dark.slice(made.roof_from))
+
+
+## 만들어 둔 모양의 점과 무늬 자리를 이어 붙여요 (색은 부르는 쪽에서).
+func _join(made: Mesh2) -> void:
+	if not made.uvs.is_empty():
+		_batch.pad()
+		made.pad()
+		_batch.uvs.append_array(made.uvs)
 	_batch.pts.append_array(made.pts)
-	_batch.cols.append_array(made.cols)
 
 
 ## 너무 많이 쌓였으면 가장 오래된 것 하나를 버려요 (한꺼번에 비우면 보이는 것까지 다시 만드느라 끊겨요).
@@ -620,8 +805,13 @@ func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 		_props[cell] = made
 	else:
 		made.rebase(Vector2(_ox, _oy))
-	_batch.pts.append_array(made.pts)
-	_batch.cols.append_array(made.cols)
+	_join(made)
+	_batch.cols.append_array(made.cols if player.level > 0 or sight.cell_seen(cell) else made.dimmed(0.5 - 0.3 * _dusk()))
+
+
+## 어두운 정도를 네 단계로 나눠요 (조금 어두워질 때마다 색을 다시 만들지 않게).
+func _dusk() -> float:
+	return roundf(world.darkness * 4.0) / 4.0
 
 
 ## 화면에 보이는 땅 덩어리를 준비해요. 처음 보이는 것은 바로, 바뀐 것과 화면 밖의 것은 조금씩 만들어요.
@@ -756,6 +946,9 @@ func _ground_cell(x: int, y: int) -> bool:
 	if tile != "~" and not inside:
 		# 칸마다 조금씩 다른 얼룩덜룩함. 옆 칸과 부드럽게 이어지게 넓은 무늬도 섞어요.
 		col = col.darkened(float(h & 15) * 0.005 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.03 + 0.06)
+	if Art.ready():
+		_ground_art(x, y, pts, tile, paved, inside, h)
+		return true
 	_m.poly(pts, col)
 	# 군데군데 갈라진 틈과 얼룩 (칸 좌표로 정해져서 늘 같은 자리에 있어요)
 	if not natural and not inside and tile == ".":
@@ -787,9 +980,54 @@ func _ground_cell(x: int, y: int) -> bool:
 	return true
 
 
+## 새 그림으로 땅 한 칸
+func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: bool, inside: bool, h: int) -> void:
+	var tint := Color.WHITE
+	var kind := "asphalt"
+	if tile == "~":
+		_m.poly(pts, Color("16303b").lerp(Color("1d3d4b"), 0.5 + 0.5 * sin(_time * 0.8 + x * 0.7 + y * 0.45)))
+		if h % 5 == 0:
+			var c := _iso_t(x + 0.5, y + 0.5) + Vector2(sin(_time * 0.6 + x) * 4.0, 0)
+			_m.line(c + Vector2(-9, 0), c + Vector2(9, 0), Color(1, 1, 1, 0.07), 1.0)
+		return
+	if inside:
+		var type: String = world.buildings[_open]["type"]
+		kind = "floor_wood" if Art.WOOD_FLOORS.has(type) else "floor_tile"
+		tint = Buildings.TYPES[type]["floor"]
+	elif tile == "," or tile == "t" or tile == "R":
+		kind = "grass"
+		if world.season == 2:
+			tint = Color(1.0, 0.86, 0.68)
+	elif tile == ":":
+		kind = "sand"
+	elif paved:
+		kind = "walk"
+	if not inside:
+		# 넓은 얼룩. 옆 칸과 부드럽게 이어져요.
+		tint = tint.darkened(0.06 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.035)
+	if world.is_settlement(Vector2i(x, y)):
+		tint = tint.lerp(Color("9fc4e8"), 0.25)
+	elif world.is_my_zone(Vector2i(x, y)):
+		tint = tint.lerp(Color("ffdca8") if inside else Color("b8e0b0"), 0.2)
+	_m.tiled(Art.at(kind), pts, Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), tint)
+	if inside:
+		if h % 29 == 0:
+			_m.sprite(Art.at("blood%d" % (h % 4)), _iso_t(x + 0.5, y + 0.5).round(), Color(1, 1, 1, 0.55))
+		return
+	if world.season == 3:
+		_m.poly(pts, Color(0.88, 0.92, 0.97, 0.42 + 0.02 * float(h & 7)))   # 눈
+	if tile == ".":
+		_draw_street(x, y, pts, paved, h)
+	elif tile == "," and h % 3 == 0 and world.season != 3:
+		_m.sprite(Art.at("weed%d" % (h % 5 % 3)), _iso_t(x + 0.2 + float(h % 7) * 0.1, y + 0.3 + float(h % 11) * 0.05).round(), Color(0.85, 0.85, 0.85))
+
+
 ## 길바닥의 무늬: 인도 이음매, 중앙선, 횡단보도, 쓰레기, 오래된 핏자국 (칸 좌표로 정해져서 늘 같은 자리예요)
 func _draw_street(x: int, y: int, pts: PackedVector2Array, paved: bool, h: int) -> void:
-	if paved:
+	if paved and Art.ready():
+		if h % 6 == 0:
+			_m.sprite(Art.at("weed%d" % (h % 3)), pts[0].lerp(pts[1], 0.4).round(), Color(0.9, 0.9, 0.9))
+	elif paved:
 		_m.line(pts[0], pts[1], Color(0, 0, 0, 0.2), 1.0)
 		_m.line(pts[0], pts[3], Color(0, 0, 0, 0.2), 1.0)
 		if h % 6 == 0:
@@ -832,7 +1070,101 @@ func _covers(cell: Vector2i, h: float, point: Vector2) -> bool:
 	return point.y > c.y - h - 24.0 and point.y < c.y + 24.0
 
 
+## 새 그림으로 건물 한 칸: 벽 무늬는 무채색이라 건물 색을 곱해요.
+func _block_art(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
+	var x := cell.x
+	var y := cell.y
+	var key := world.block_key(cell)
+	var bid := world.building_at(cell)
+	var type: String = world.buildings[bid]["type"] if bid >= 0 else "office"
+	var look: Dictionary = Buildings.TYPES[type]
+	var wall: Color = look["wall"] if bid >= 0 else Color("8a919c")
+	var top: Color = look["roof"] if bid >= 0 else Color("6d747f")
+	var mat := Art.wall_of(type)
+	# 원래 색은 장난감처럼 또렷해서, 바랜 색으로 바꿔요.
+	wall = _faded(wall, 0.45, 0.94)
+	top = _faded(top, 0.4, 0.86)
+	if roof == 2:
+		wall = wall.darkened(0.1)
+	var t := world.tile_at(cell)
+	var is_door := t == "d" or t == "o"
+	var rows := [22.0] if roof == 1 else [18.0, 78.0]
+	var west := _iso_t(x, y + 1)
+	var south := _iso_t(x + 1, y + 1)
+	for right: bool in [false, true]:
+		if right:
+			_m.right_from = _m.cols.size()
+		if world.block_key(cell + (Vector2i(1, 0) if right else Vector2i(0, 1))) == key:
+			continue
+		var side := "r" if right else "l"
+		var foot := south if right else west       # 이 면의 왼쪽 끝
+		var hash_c := Region._hash(y, x) if right else Region._hash(x, y)
+		var e := Art.at("wall_%s_%d_%d_%s" % [mat, int(h), hash_c & 3, side])
+		_m.sprite(e, foot + Vector2(0, -16 if right else 0), Color(wall.darkened(0.3) if right else wall.darkened(0.06), alpha))
+		if is_door:
+			_face_art("door" if t == "d" else "door_open", side, foot, 0.0, alpha)
+			if roof == 2:
+				_face_art("window%d" % _pane(x + int(right) * 3, y, 1), side, foot, rows[1], alpha)
+		elif bid < 0 and not right and (x * 5 + y * 3) % 6 == 0:
+			_face_art("door", side, foot, 0.0, alpha)
+		else:
+			for i in rows.size():
+				if mat == "metal" and hash_c % 3 != 0:
+					continue      # 창고에는 창문이 드물어요
+				_face_art("window%d" % _pane(x + int(right) * 3, y, i), side, foot, rows[i], alpha)
+	_m.roof_from = _m.cols.size()
+	var up := Vector2(0, -h)
+	var pts := PackedVector2Array([_iso_t(x, y) + up, _iso_t(x + 1, y) + up, south + up, west + up])
+	_m.tiled(Art.at("roof_shingle" if mat == "siding" else "roof"), pts, Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), Color(top, alpha))
+	if world.season == 3:
+		_m.poly(pts, Color(0.9, 0.94, 0.98, 0.55 * alpha))
+	# 지붕 가장자리: 앞쪽은 밝은 턱, 뒤쪽은 어두운 선
+	for i in 4:
+		var dir: Vector2i = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][i]
+		if world.block_key(cell + dir) == key:
+			continue
+		var a := pts[i]
+		var b := pts[(i + 1) % 4]
+		if i == 1 or i == 2:
+			_m.poly(PackedVector2Array([a, b, b + Vector2(0, 4), a + Vector2(0, 4)]), Color(top.darkened(0.45), alpha))
+			_m.line(a, b, Color(top.lightened(0.12), alpha), 1.0)
+		else:
+			_m.line(a, b, Color(top.darkened(0.6), alpha), 2.0)
+			if is_door:
+				# 뒤쪽 벽의 문은 안 보이니까 지붕 끝에 작은 차양으로 알려 줘요.
+				_m.line(a.lerp(b, 0.25), a.lerp(b, 0.75), Color(Color("a5803e"), alpha), 3.0)
+	if (x * 7 + y * 11) % 13 == 0 and not world.loot.has(Vector3i(x, y, roof)):
+		var c := _iso_t(x + 0.5, y + 0.5) + up
+		var g := Art.at("rust")
+		_m.poly(_ellipse(c + Vector2(6, 2), 13.0, 6.0), Color(0, 0, 0, 0.25 * alpha))
+		_m.grain(g, c + Vector2(-9, -8), c + Vector2(0, -4), c + Vector2(0, 5), c + Vector2(-9, 1), Color(Color("5f6263"), alpha), x)
+		_m.grain(g, c + Vector2(0, -4), c + Vector2(9, -8), c + Vector2(9, 1), c + Vector2(0, 5), Color(Color("424548"), alpha), y)
+		_m.grain(g, c + Vector2(-9, -8), c + Vector2(0, -12), c + Vector2(9, -8), c + Vector2(0, -4), Color(Color("767876"), alpha), x + y)
+
+
+static func _faded(c: Color, k: float, bright: float) -> Color:
+	var g := c.get_luminance()
+	return Color(lerpf(c.r, g, k) * bright, lerpf(c.g, g, k) * bright, lerpf(c.b, g, k) * bright)
+
+
+## 벽면에 붙는 그림(창문, 문) 하나. foot = 면의 왼쪽 아래, z = 바닥에서의 높이
+func _face_art(id: String, side: String, foot: Vector2, z: float, alpha: float) -> void:
+	var e := Art.at(id + "_" + side)
+	var in_x := floorf((32.0 - e[2].x) * 0.5)
+	var drop: float = in_x * 0.5 if side == "l" else -in_x * 0.5 - e[2].x * 0.5
+	_m.sprite(e, foot + Vector2(in_x, floorf(drop) - z), Color(1, 1, 1, alpha))
+
+
+## 창문 모양: 0 어두움, 1 불빛, 2 판자, 3 깨짐, 4 커튼
+func _pane(x: int, y: int, row: int) -> int:
+	var lit := _lit(x, y, row)
+	return 4 if lit == 0 and Region._hash(x + row * 7, y + 11) % 3 == 0 else lit
+
+
 func _draw_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
+	if Art.ready():
+		_block_art(cell, roof, h, alpha)
+		return
 	var x := cell.x
 	var y := cell.y
 	var n := _iso_t(x, y)
@@ -876,6 +1208,7 @@ func _draw_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
 				var d1 := w.lerp(s, 0.64)
 				_m.poly(PackedVector2Array([d0 - Vector2(0, 30), d1 - Vector2(0, 30), d1, d0]), Color(Color("3a2c20"), alpha))
 		_m.line(w, s, Color(0, 0, 0, 0.35 * alpha), 3.0)
+	_m.right_from = _m.cols.size()
 	# 오른쪽 아래를 향한 벽
 	if world.block_key(cell + Vector2i(1, 0)) != key:
 		_draw_wall(s, e, h, right, alpha, Region._hash(y, x))
@@ -885,6 +1218,7 @@ func _draw_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
 			for r in rows.size():
 				_draw_window(s, e, h, rows[r][0], rows[r][1], _lit(x + 3, y, r), alpha)
 		_m.line(s, e, Color(0, 0, 0, 0.35 * alpha), 3.0)
+	_m.roof_from = _m.cols.size()
 	# 지붕
 	top = top.darkened(0.1 + float(Region._hash(x, y) & 15) * 0.006)
 	_m.poly(PackedVector2Array([n + up, e + up, s + up, w + up]), Color(top, alpha))
@@ -918,6 +1252,11 @@ func _draw_tree(cell: Vector2i, alpha: float) -> void:
 	var k := 0.85 + float(h % 40) / 100.0
 	var foot := _iso_t(cell.x + 0.5, cell.y + 0.5)
 	_m.poly(_ellipse(foot + Vector2(4, 2), 20.0 * k, 9.0 * k), Color(0, 0, 0, 0.28 * alpha))
+	if Art.ready() and world.season != 3:
+		var tone := 0.72 + float((h >> 6) % 10) * 0.03
+		var leaf := Color(tone, tone, tone) if world.season != 2 else Color(tone * 1.35, tone * 0.85, tone * 0.6)
+		_m.sprite(Art.at("tree%d" % (h & 3)), foot.round(), Color(leaf, alpha), 1.0 if h % 3 else 1.25)
+		return
 	var trunk := Color(Color("4a3724"), alpha)
 	_m.line(foot, foot + Vector2(0, -34.0 * k), trunk, 5.0)
 	var leaf := Color("2f4a2a").lerp(Color("3d5a2f"), float((h >> 6) % 10) / 10.0)
@@ -974,17 +1313,76 @@ func _slab(x0: float, y0: float, x1: float, y1: float, z0: float, z1: float, bas
 	var w := _iso_t(x0, y1)
 	var lo := Vector2(0, -z0)
 	var up := Vector2(0, -z1)
+	if Art.ready():
+		_box_art([n, e, s, w], lo, up, base, int(x0 * 37.0) + int(y0 * 91.0) + int(z0))
+		return
 	_m.poly(PackedVector2Array([w + up, s + up, s + lo, w + lo]), base.darkened(0.22))
 	_m.poly(PackedVector2Array([s + up, e + up, e + lo, s + lo]), base.darkened(0.4))
 	_m.poly(PackedVector2Array([n + up, e + up, s + up, w + up]), base)
 
 
+## 상자 모양에 나뭇결이나 녹슨 쇠 무늬를 입혀요. q = 바닥 네 모서리 [북, 동, 남, 서]
+func _box_art(q: Array[Vector2], lo: Vector2, up: Vector2, base: Color, salt: int) -> void:
+	var g := Art.at("grain" if base.r > base.b * 1.2 and base.r < 0.86 else "rust")
+	var c := _faded(base, 0.3, 0.92)
+	if lo.y - up.y > 1.0:
+		_m.grain(g, q[3] + up, q[2] + up, q[2] + lo, q[3] + lo, c.darkened(0.26), salt)
+		_m.grain(g, q[2] + up, q[1] + up, q[1] + lo, q[2] + lo, c.darkened(0.5), salt * 3)
+	_m.grain(g, q[0] + up, q[1] + up, q[2] + up, q[3] + up, c, salt * 7)
+	if q[2].x - q[3].x > 7.0:
+		# 앞 모서리에 닳은 빛
+		_m.line(q[3] + up, q[2] + up, Color(c.lightened(0.22), 0.8), 1.0)
+		_m.line(q[2] + up, q[1] + up, Color(c.lightened(0.1), 0.7), 1.0)
+
+
 ## 들어가 있는 건물의 벽: 안이 보이게 낮게 잘라서 그려요.
 func _draw_wall_stub(cell: Vector2i) -> void:
 	var col: Color = Buildings.TYPES[world.buildings[_open]["type"]]["wall"]
+	if Art.ready():
+		_wall_art(cell, col)
+		return
 	_slab(cell.x, cell.y, cell.x + 1.0, cell.y + 1.0, 0.0, WALL_STUB, col)
 	var c := _iso_t(cell.x + 0.5, cell.y + 0.5) - Vector2(0, WALL_STUB)
 	_m.poly(PackedVector2Array([c + Vector2(-20, 0), c + Vector2(0, -10), c + Vector2(20, 0), c + Vector2(0, 10)]), col.darkened(0.55))
+
+
+## 새 그림으로 안쪽 벽. 방 뒤쪽(북쪽과 서쪽 끝)의 벽은 높이 그대로 두고, 앞을 가리는 벽은 낮게 잘라요.
+func _wall_art(cell: Vector2i, col: Color) -> void:
+	var b: Dictionary = world.buildings[_open]
+	var paper := _faded(col, 0.3, 0.86)
+	var cap := paper.darkened(0.62)
+	var north: bool = cell.y == b["y"] and cell.x > b["x"]
+	var west: bool = cell.x == b["x"] and cell.y > b["y"]
+	var tall: bool = north or west or (cell.x == b["x"] and cell.y == b["y"])
+	# 앞을 가리는 남쪽과 동쪽 끝의 모서리 칸은 낮게
+	if cell.x == b["x"] + b["w"] - 1 and cell.y > b["y"] or cell.y == b["y"] + b["h"] - 1 and cell.x > b["x"]:
+		tall = false
+	var h := WorldMap.LOW_H if tall else WALL_STUB
+	var up := Vector2(0, -h)
+	var q: Array[Vector2] = [_iso_t(cell.x, cell.y), _iso_t(cell.x + 1, cell.y), _iso_t(cell.x + 1, cell.y + 1), _iso_t(cell.x, cell.y + 1)]
+	for right: bool in [false, true]:
+		var beside := cell + (Vector2i(1, 0) if right else Vector2i(0, 1))
+		var other := world.tile_at(beside)
+		var same_tall: bool = tall and other == "w" and (north and right or west and not right)
+		if same_tall or (other == "w" and not tall):
+			continue
+		var e := Art.at("inner_%d_%s" % [Region._hash(cell.x, cell.y) & 3, "r" if right else "l"])
+		var foot := q[2] if right else q[3]
+		var tint := paper.darkened(0.3) if right else paper
+		if tall:
+			_m.sprite(e, foot + Vector2(0, -16 if right else 0), tint)
+			# 바깥에서 막힌 창문이 가끔 있어요.
+			if other == "f" and Region._hash(cell.x + 5, cell.y) % 3 == 0:
+				_face_art("window%d" % [0, 2, 4, 4][Region._hash(cell.x, cell.y + 9) & 3], "r" if right else "l", foot, 24.0, 1.0)
+		else:
+			var a := q[2] if right else q[3]
+			var c := q[1] if right else q[2]
+			_m.grain(Art.at("rust"), a + up, c + up, c, a, tint.darkened(0.12), cell.x * 5 + cell.y)
+	_m.poly(PackedVector2Array([q[0] + up, q[1] + up, q[2] + up, q[3] + up]), cap)
+	for i in 4:
+		var dir: Vector2i = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][i]
+		if world.tile_at(cell + dir) != "w":
+			_m.line(q[i] + up, q[(i + 1) % 4] + up, paper.darkened(0.15), 2.0)
 
 
 ## 들어가 있는 건물의 문. 닫힌 문은 문짝이 서 있고, 열린 문은 문틀만 있어요.
@@ -1098,6 +1496,9 @@ func _draw_fence(cell: Vector2i, t: String) -> void:
 		wood = wood.darkened(0.45 * (1.0 - hp))
 	var c := _iso_t(cell.x + 0.5, cell.y + 0.5)
 	var any := false
+	if Art.ready() and not barricade:
+		_fence_art(cell, c)
+		return
 	# 뒤쪽 조각부터 그려요.
 	for dir: Vector2i in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
 		if not joins.contains(world.tile_at(cell + dir)):
@@ -1123,6 +1524,18 @@ func _draw_fence(cell: Vector2i, t: String) -> void:
 	_m.line(c, c - Vector2(0, fh + 5), wood.darkened(0.5), 4.0)
 
 
+func _fence_art(cell: Vector2i, c: Vector2) -> void:
+	var var_id := Region._hash(cell.x, cell.y) % 3
+	# 그림은 한 칸 길이라서, 이어지는 쪽 절반씩만 그려요. [방향, 면, 그림의 앞쪽 절반인지]
+	for part: Array in [[Vector2i(0, -1), "r", false], [Vector2i(-1, 0), "l", true], [Vector2i(1, 0), "l", false], [Vector2i(0, 1), "r", true]]:
+		if not "FB".contains(world.tile_at(cell + part[0])):
+			continue
+		var e := Art.at("fence%d_%s" % [var_id, part[1]])
+		var foot := c + Vector2(-16, -8 if part[1] == "l" else -8)
+		_m.strip(e, foot, Color(0.86, 0.86, 0.86), 0.0 if part[2] else 0.5, 0.5 if part[2] else 1.0)
+	_m.grain(Art.at("grain"), c + Vector2(-2, -31), c + Vector2(2, -31), c + Vector2(2, 0), c + Vector2(-2, 0), Color("5e4a35"), var_id)
+
+
 ## 칸 한가운데에 놓인 상자 모양 하나를 그려요. r = 반지름(칸 단위), h = 높이
 func _draw_box(cx: float, cy: float, r: float, h: float, base: Color) -> void:
 	var n := _iso_t(cx - r, cy - r)
@@ -1130,6 +1543,9 @@ func _draw_box(cx: float, cy: float, r: float, h: float, base: Color) -> void:
 	var s := _iso_t(cx + r, cy + r)
 	var w := _iso_t(cx - r, cy + r)
 	var up := Vector2(0, -h)
+	if Art.ready():
+		_box_art([n, e, s, w], Vector2.ZERO, up, base, int(cx * 13.0 + cy * 29.0))
+		return
 	_m.poly(PackedVector2Array([w + up, s + up, s, w]), base.darkened(0.25))
 	_m.poly(PackedVector2Array([s + up, e + up, e, s]), base.darkened(0.45))
 	_m.poly(PackedVector2Array([n + up, e + up, s + up, w + up]), base)
@@ -1284,9 +1700,12 @@ func _draw_crate(cell: Vector2i, level: int, alpha: float) -> void:
 	var s := _iso_t(cx + r, cy + r) + lift
 	var w := _iso_t(cx - r, cy + r) + lift
 	var up := Vector2(0, -h)
-	_m.poly(PackedVector2Array([w + up, s + up, s, w]), Color(base.darkened(0.25), alpha))
-	_m.poly(PackedVector2Array([s + up, e + up, e, s]), Color(base.darkened(0.45), alpha))
-	_m.poly(PackedVector2Array([n + up, e + up, s + up, w + up]), Color(base, alpha))
+	if Art.ready() and alpha >= 1.0:
+		_box_art([n, e, s, w], Vector2.ZERO, up, base, cell.x * 3 + cell.y)
+	else:
+		_m.poly(PackedVector2Array([w + up, s + up, s, w]), Color(base.darkened(0.25), alpha))
+		_m.poly(PackedVector2Array([s + up, e + up, e, s]), Color(base.darkened(0.45), alpha))
+		_m.poly(PackedVector2Array([n + up, e + up, s + up, w + up]), Color(base, alpha))
 	if not searched:
 		_m.line(n.lerp(s, 0.5) + up + Vector2(-7, 0), n.lerp(s, 0.5) + up + Vector2(7, 0), Color(base.darkened(0.5), alpha), 1.5)
 		# 안 뒤진 상자는 위에서 작은 빛이 깜빡여요.
@@ -1357,7 +1776,28 @@ const ZOMBIE_LOOK := {
 }
 
 
+## from번째부터 지금까지 그린 것을 k배로 어둡게 해요.
+func _dim_from(from: int, k: float) -> void:
+	if k >= 1.0:
+		return
+	for i in range(from, _m.cols.size()):
+		var c := _m.cols[i]
+		_m.cols[i] = Color(c.r * k, c.g * k, c.b * k, c.a)
+
+
 func _draw_actor(node: Node2D) -> void:
+	var from := _m.cols.size()
+	_draw_actor_full(node)
+	if node is Vehicle and node.rider == null and not sight.sees(node.position, true):
+		_dim_from(from, 0.5 - 0.3 * _dusk())
+	# 시야에서 벗어나는 중이면 서서히 사라져요.
+	var k: float = node.get_meta("seen", 1.0)
+	if k < 1.0:
+		for i in range(from, _m.cols.size()):
+			_m.cols[i].a *= k
+
+
+func _draw_actor_full(node: Node2D) -> void:
 	if node == player:
 		_draw_player()
 	elif node is Vehicle:
@@ -1402,6 +1842,8 @@ func _quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color) -> void:
 	var area := absf((c - a).cross(d - b)) * 0.5
 	if area < 6.0:
 		_m.line((a + d) * 0.5, (b + c) * 0.5, col, maxf(1.5, a.distance_to(d)))
+	elif Art.ready():
+		_m.grain(Art.at("rust"), a, b, c, d, _faded(col, 0.35, 0.9), int(area))
 	else:
 		_m.poly(PackedVector2Array([a, b, c, d]), col)
 
@@ -1492,8 +1934,13 @@ func _draw_player() -> void:
 		var to := _iso(player.position + player._aim_dir() * reach) - Vector2(0, player.lift * WorldMap.LOW_H + 26)
 		_m.line(from.lerp(to, 0.25), to, Color(1, 1, 1, 0.22), 2.0)
 		_m.circle(to, 4.0, Color(1, 0.9, 0.6, 0.55))
-	_draw_person(player.position, player.lift, player.look, player.anim_phase,
-		player.moving, player.sprinting, pose, _player_look(), player.hurt_flash / 0.3)
+	if Art.ready():
+		var melee: bool = player.equipped != "fists" and not Gear.WEAPONS[player.equipped]["gun"]
+		_person_art("player" if player.worn.has("back") else "player_light", player.position, player.lift, player.look, player.anim_phase,
+			player.moving, player.sprinting, "bat" if pose == "" and melee else pose, 1.0 - player.swing_t / 0.22, player.hurt_flash / 0.3)
+	else:
+		_draw_person(player.position, player.lift, player.look, player.anim_phase,
+			player.moving, player.sprinting, pose, _player_look(), player.hurt_flash / 0.3)
 	# 바로 옆에 아직 안 뒤진 가구가 있으면 작은 빛으로만 알려 줘요.
 	if player.near_furniture.x >= 0 and player.level == 0:
 		var f: Dictionary = world.furniture.get(player.near_furniture, {})
@@ -1518,6 +1965,8 @@ func _player_look() -> Dictionary:
 	return pal
 
 
+const KIND_TINT := {"climber": Color(0.8, 0.7, 0.95), "brute": Color(0.95, 0.75, 0.7)}
+
 func _draw_zombie(z: Zombie) -> void:
 	var pose := "shamble"
 	if z.climb_t >= 0.0:
@@ -1531,6 +1980,10 @@ func _draw_zombie(z: Zombie) -> void:
 		pal = CLIMBER_LOOK
 	elif z.kind == "brute":
 		pal = BRUTE_LOOK
+	if Art.ready():
+		var t := clampf(z.attack_t / Zombie.ATTACK_WINDUP, 0.0, 1.0) if z.attack_t >= 0.0 else fposmod(_time * 1.6, 1.0)
+		_person_art("walker%d" % (z.get_instance_id() / 64 % 3), z.position, z.lift, z.look, z.anim_phase, z.moving, true, pose, t, z.hurt_flash / 0.2, z.size(), KIND_TINT.get(z.kind, Color.WHITE))
+		return
 	_draw_person(z.position, z.lift, z.look, z.anim_phase, z.moving,
 		z.state == Zombie.State.CHASE and (z.runs or z.kind != "walker"),
 		pose, pal, z.hurt_flash / 0.2, z.size())
@@ -1564,6 +2017,19 @@ func _draw_customer(c: Customer) -> void:
 		"shoes": Color("1b1b1f"), "hair": Color("3a2a1c"), "pack": true,
 	}
 	_draw_person(c.position, 0.0, c.look, c.anim_phase, c.moving, c.scared, "", pal, c.hurt_flash / 0.2)
+
+
+## 새 그림으로 사람 하나. who = 그림 이름, t = 한 번 하고 끝나는 동작이 지난 정도 (0~1)
+func _person_art(who: String, pos: Vector2, lift: float, look: Vector2, ph: float, moving: bool, fast: bool,
+		pose: String, t: float, flash: float, scale_k := 1.0, tint := Color.WHITE) -> void:
+	var ground := _iso(pos)
+	var surface := world.lift_of(world.roof_of(world.cell_of(pos))) * WorldMap.LOW_H if lift > 0.5 else 0.0
+	var height := lift * WorldMap.LOW_H
+	if pose != "down":
+		var shrink := clampf(1.0 - maxf(0.0, height - surface) / 160.0, 0.5, 1.0) * scale_k
+		_m.poly(_ellipse(ground - Vector2(-3, surface), 13.0 * shrink, 6.0 * shrink), Color(0, 0, 0, 0.38 * tint.a))
+	var e := Art.frame(who, look, ph, moving, fast, pose, t, _time)
+	_m.sprite(e, (ground - Vector2(0, height)).round(), tint.lerp(Color(1.0, 0.3, 0.25, tint.a), clampf(flash, 0.0, 1.0) * 0.6), scale_k)
 
 
 ## 사람 모양 하나를 그려요. 플레이어와 좀비, 손님이 같이 써요.
