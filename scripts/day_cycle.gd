@@ -81,12 +81,27 @@ func _process(delta: float) -> void:
 		darkness = (total - clock) / FADE
 	world.darkness = darkness
 	world.season = season()
+	world.fog = fog()
 	world.now = (day - 1) * (DAY_LEN + NIGHT_LEN) + clock
 
 
 ## 0 = 봄, 1 = 여름, 2 = 가을, 3 = 겨울
 func season() -> int:
 	return season_of(day)
+
+
+## 안개 (0 = 맑음, 1 = 자욱함). 날마다 정도가 다르고, 새벽에 가장 짙다가 낮에 걷히고 밤에 다시 껴요.
+## 날짜로 정해지니까 저장할 필요가 없어요.
+func fog() -> float:
+	return fog_of(day) * maxf(maxf(0.2, 1.0 - clock / 1200.0), darkness * 0.6)
+
+
+static func fog_of(which_day: int) -> float:
+	if which_day <= 1:
+		return 0.25
+	var h := Region._hash(which_day * 31, 977) % 100
+	var often := 50 if season_of(which_day) == 2 else 30   # 가을에는 안개가 잦아요
+	return 0.6 + h * 0.4 / often if h < often else 0.15
 
 
 static func season_of(which_day: int) -> int:

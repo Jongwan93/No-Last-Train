@@ -10,6 +10,8 @@ var zombies: Node
 var cycle: DayCycle
 var night_tint: CanvasModulate
 var lamp: PointLight2D
+var torch: PointLight2D           # 손전등과 전조등
+var mood: Mood
 var trader: Trader                # 시작 지점에서 가장 가까운 거점의 상인
 var traders := {}                 # 상인이 있는 칸 → Trader
 var _cull := 0.0
@@ -159,7 +161,10 @@ func _ready() -> void:
 	_follow()
 	cam.reset_smoothing()
 
+	mood = Mood.new()
+	add_child(mood)
 	hud = Hud.new()
+	hud.layer = 2
 	add_child(hud)
 	hud.setup_minimap(world)
 	player.message.connect(hud.show_message)
@@ -280,10 +285,19 @@ func _process(delta: float) -> void:
 	# 밤이 깊을수록 화면이 푸르게 어두워지고, 캐릭터 주변만 손전등처럼 밝아요.
 	# 계절마다 낮의 빛깔이 조금 달라요.
 	var day_light: Color = [Color(1.0, 1.0, 1.0), Color(1.05, 1.0, 0.92), Color(1.02, 0.93, 0.84), Color(0.93, 0.97, 1.06)][cycle.season()]
-	night_tint.color = day_light.lerp(Color(0.2, 0.24, 0.42), cycle.darkness)
-	lamp.energy = cycle.darkness * 0.9
+	night_tint.color = day_light.lerp(Color(0.1, 0.12, 0.21), cycle.darkness)
+	lamp.energy = cycle.darkness * 0.55
 	lamp.texture_scale = 2.6 * player.perk_f("lamp", 1.0)
 	lamp.position = world.iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H + 20)
+	# 손전등은 바라보는 쪽을 비춰요. 탈것의 전조등은 더 멀리 가요.
+	var beam := Vector2(player.look.x, player.look.y * 0.5)
+	var driving := player.vehicle != null and player.vehicle.kind != "bicycle"
+	torch.energy = cycle.darkness * (1.5 if driving else 1.25) if player.has_light() else 0.0
+	torch.texture_scale = (7.0 if driving else 5.0) * player.perk_f("lamp", 1.0)
+	torch.position = lamp.position
+	if beam != Vector2.ZERO:
+		torch.rotation = lerp_angle(torch.rotation, beam.angle(), minf(1.0, delta * 14.0))
+	mood.refresh(cam, world.fog, cycle.darkness)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -366,6 +380,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if key == KEY_Y and trade_open:
 		hud.show_message(near_trader().hire(player, world), 3.0)
+		return
+	if key == KEY_U and not player.dead:
+		player.light_on = not player.light_on
+		Sfx.play("ui")
+		hud.show_message("손전등 켬" if player.light_on else "손전등 끔 (좀비 눈에 덜 띄어요)")
 		return
 	if key == KEY_F3:
 		Sfx.muted = not Sfx.muted
@@ -840,6 +859,11 @@ func _setup_night_look() -> void:
 	lamp.color = Color(1.0, 0.93, 0.78)
 	lamp.energy = 0.0
 	add_child(lamp)
+	torch = PointLight2D.new()
+	torch.texture = Mood.cone_texture()
+	torch.color = Color(1.0, 0.95, 0.82)
+	torch.energy = 0.0
+	add_child(torch)
 
 
 ## 밤이 되면 화면 밖 멀리서 좀비가 나타나 플레이어가 있는 곳으로 몰려와요. 밤새 7분마다 또 와요.

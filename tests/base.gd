@@ -153,3 +153,22 @@ func awayshop(m) -> void:
 	w.facilities[s]["stock"]["food"] = 4; w.facilities[s]["till"] = 0
 	b.settle(keys, day + 1.0, day + 3000.0)
 	ok(m.shop.stock_count(w.facilities[s]) == 4, "closed at night")
+## 안개와 손전등
+func mood(m) -> void:
+	var heavy := 0
+	for d in range(1, 101):
+		var f := DayCycle.fog_of(d)
+		if f < 0.0 or f > 1.0: ok(false, "fog range")
+		if f > 0.5: heavy += 1
+		if f != DayCycle.fog_of(d): ok(false, "fog changes")
+	ok(heavy > 15 and heavy < 60, "foggy days %d / 100" % heavy)
+	var p = m.player; var w = m.world
+	for z in m.zombies.get_children(): z.queue_free()
+	p.set_process(false); m.cycle.set_process(false)
+	var c := yard(m, 8, 1); p.position = w.center_of(c)
+	var z = m.make_zombie_at(w.center_of(c + Vector2i(5, 0))); z.set_process(false)   # 240 떨어진 곳
+	w.darkness = 0.0; w.fog = 0.0; ok(z._can_see(240.0), "clear day: seen")
+	w.fog = 1.0; ok(not z._can_see(240.0), "fog hides me")
+	w.fog = 0.0; w.darkness = 1.0; p.light_on = true; ok(z._can_see(240.0), "torch gives me away")
+	p.light_on = false; ok(not z._can_see(240.0), "dark without torch")
+	var d: Dictionary = p.to_save(); p.light_on = true; p.from_save(d); ok(not p.light_on, "torch saved")

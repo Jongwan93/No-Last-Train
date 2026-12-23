@@ -91,6 +91,7 @@ var plan: Region              # 지도 전체의 큰 그림 (자동 시험용 �
 var width := 0
 var height := 0
 var darkness := 0.0           # 0 = 낮, 1 = 밤 (day_cycle.gd가 갱신해요)
+var fog := 0.0                # 0 = 맑음, 1 = 자욱함 (day_cycle.gd가 갱신해요)
 var season := 0               # 0 봄, 1 여름, 2 가을, 3 겨울 (day_cycle.gd가 갱신해요)
 
 # 계절별 효과 (봄, 여름, 가을, 겨울 순서)

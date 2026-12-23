@@ -54,3 +54,17 @@ func shot_roof(m) -> void:
 	var h = m._make_vehicle({"id": "h", "kind": "helicopter", "x": m.world.center_of(c).x, "y": m.world.center_of(c).y, "dir": 0.4, "fuel": 200.0, "hp": 250.0, "level": 1})
 	m.player.level = 1; m.player.lift = 1.0; m.world.set_view_level(1)
 	m.player.position = h.position + Vector2(100, 40); m.cam.reset_smoothing()
+func shot_fog(m) -> void:
+	await go(m, "school", Vector2i(24, 1))
+	m.cycle.is_night = false; m.cycle.clock = 0.0
+	for d in range(2, 60):
+		if DayCycle.fog_of(d) > 0.85: m.cycle.day = d; break
+func shot_road(m) -> void:
+	await go(m, "police", Vector2i(3, 5))
+	for i in 5: m.view.corpse(m.player.position + Vector2(-90 + i * 45, 60 + (i % 2) * 40), Vector2(1, i - 2), "walker")
+func shot_drive(m) -> void:
+	await go(m, "police", Vector2i(1, 24))
+	m.cycle.clock = DayCycle.DAY_LEN + 600.0; m.cycle.is_night = true; m.cycle._next_wave = 1e9
+	var v = m._make_vehicle({"id": "d", "kind": "car", "x": m.player.position.x, "y": m.player.position.y, "dir": PI / 2, "fuel": 200.0, "hp": 250.0})
+	await create_timer(0.1).timeout
+	m.player.near_vehicle = v; m.player.use_vehicle()

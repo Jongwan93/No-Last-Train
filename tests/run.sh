@@ -4,7 +4,7 @@
 #   tests/run.sh vehicles:block ...   고른 것만 (파일:부분)
 G="${GODOT:-$HOME/Desktop/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win64_console.exe}"
 cd "$(dirname "$0")/.." || exit 1
-ALL="places:plan places:build0 places:build1 places:build2 places:game base:stale base:resave base:away base:awayshop vehicles:repair vehicles:repaircap vehicles:trade vehicles:save vehicles:trunk vehicles:trunksave vehicles:block vehicles:siege vehicles:roof"
+ALL="base:mood places:plan places:build0 places:build1 places:build2 places:game base:stale base:resave base:away base:awayshop vehicles:repair vehicles:repaircap vehicles:trade vehicles:save vehicles:trunk vehicles:trunksave vehicles:block vehicles:siege vehicles:roof"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 # 새로 생긴 class_name 파일이 있으면 먼저 등록해요.
@@ -13,9 +13,11 @@ for c in $(grep -ho "^class_name [A-Za-z]*" scripts/*.gd | cut -d" " -f2); do
     APPDATA="$(cygpath -w "$TMP_DIR")" timeout 60 "$G" --headless --path . --import > /dev/null 2>&1; break
   fi
 done
+JOBS=$(( $(nproc) * 3 / 4 )); [ "$JOBS" -lt 2 ] && JOBS=2   # 컴퓨터가 버벅이지 않게
 for t in ${@:-$ALL}; do
+  while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n; done
   d="$TMP_DIR/${t/:/_}"; mkdir -p "$d"
-  ( APPDATA="$(cygpath -w "$d")" timeout 50 "$G" --headless --path . -s "res://tests/${t%%:*}.gd" -- "${t#*:}" > "$d/log" 2>&1; echo "exit $?" >> "$d/log" ) &
+  ( t0=$(date +%s); APPDATA="$(cygpath -w "$d")" timeout 50 "$G" --headless --path . -s "res://tests/${t%%:*}.gd" -- "${t#*:}" > "$d/log" 2>&1; echo "exit $? ($(( $(date +%s) - t0 ))s)" >> "$d/log" ) &
 done; wait
 bad=0
 for t in ${@:-$ALL}; do

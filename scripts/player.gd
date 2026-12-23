@@ -197,9 +197,15 @@ var look := Vector2(0, 1)         # 화면 기준으로 바라보는 방향
 var aiming := false               # 오른쪽 버튼으로 조준하는 중인지
 var aim_time := 0.0               # 조준한 지 얼마나 됐는지 (오래 겨눌수록 총이 정확해요)
 const AIM_WALK := 0.7             # 조준하면서 걸을 때의 속도 배율
+var light_on := true              # 손전등 (U키). 밤에 앞을 비추지만 좀비 눈에도 잘 띄어요
 var moving := false
 var anim_phase := 0.0             # 걷기/달리기 동작의 진행도
 var pose := ""                    # "" = 평소, "climb" = 매달려 오르기, "air" = 공중
+
+
+## 지금 불빛을 내고 있는지: 손전등을 켰거나, 시동 걸린 탈것의 전조등
+func has_light() -> bool:
+	return light_on and not dead
 
 
 func _ready() -> void:
@@ -1811,7 +1817,7 @@ func to_save() -> Dictionary:
 		"armors": armors.keys(), "body_armor": body_armor, "head_armor": head_armor,
 		"fr_level": fr_level, "fr_xp": fr_xp, "skill_points": skill_points, "skills": skills.keys(),
 		"tree_level": tree_level, "tree_xp": tree_xp, "tree_points": tree_points,
-		"fuel": fuel, "manuals": manuals, "prof": prof, "reading": reading, "read_done": read_done,
+		"light_on": light_on, "fuel": fuel, "manuals": manuals, "prof": prof, "reading": reading, "read_done": read_done,
 		"riding": vehicle.id if vehicle != null else "",
 	}
 
@@ -1833,6 +1839,7 @@ func from_save(d: Dictionary) -> void:
 	carry_cap = float(d["carry_cap"])
 	parts = int(d.get("parts", 0))
 	fuel = int(d.get("fuel", 0))
+	light_on = bool(d.get("light_on", true))
 	manuals = {}
 	for id: String in d.get("manuals", {}):
 		manuals[id] = int(d["manuals"][id])
