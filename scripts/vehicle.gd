@@ -44,6 +44,7 @@ var air := false                 # 떠 있는지
 var alt := 0.0                   # 화면에 보이는 높이 (0 = 내려앉음, 1 = 다 떴음)
 var level := 0                   # 내려앉은 층 (0 = 땅, 1·2 = 지붕. 헬기만)
 var used := false                # 플레이어가 타거나 연료를 넣거나 고치거나 짐을 실은 적이 있는지 (그런 것만 저장해요)
+var wear := {}                   # 짐칸에 실은 무기의 남은 내구도: "w:이름" → 내구도
 var cargo := {}                  # 짐칸에 실은 물건: 이름 → 개수
 var rider: Player = null
 var spin := 0.0                  # 프로펠러 회전 (그리기용)
@@ -425,13 +426,15 @@ func trunk_cap() -> float:
 func cargo_weight() -> float:
 	var total := 0.0
 	for item: String in cargo:
-		total += cargo[item] * Player.ITEM_WEIGHT[item]
+		total += cargo[item] * Gear.weight_of(item)
 	return total
 
 
 ## 이 물건이 몇 개까지 더 들어가는지
 func room_for(item: String) -> int:
-	return maxi(0, floori((trunk_cap() - cargo_weight()) / Player.ITEM_WEIGHT[item] + 0.001))
+	if Gear.is_single(item) and cargo.has(item):
+		return 0
+	return maxi(0, floori((trunk_cap() - cargo_weight()) / Gear.weight_of(item) + 0.001))
 
 
 ## 짐칸의 물건 수를 n만큼 바꿔요 (빼려면 음수).
@@ -439,12 +442,13 @@ func add_cargo(item: String, n: int) -> void:
 	cargo[item] = int(cargo.get(item, 0)) + n
 	if cargo[item] <= 0:
 		cargo.erase(item)
+		wear.erase(item)
 	used = true
 
 
 func to_record() -> Dictionary:
 	return {"id": id, "kind": kind, "x": position.x, "y": position.y, "dir": heading.angle(),
-		"fuel": fuel, "hp": hp, "air": air, "tint": tint, "cargo": cargo.duplicate(), "level": level}
+		"fuel": fuel, "hp": hp, "air": air, "tint": tint, "cargo": cargo.duplicate(), "wear": wear.duplicate(), "level": level}
 
 
 func from_record(d: Dictionary) -> void:
@@ -461,3 +465,6 @@ func from_record(d: Dictionary) -> void:
 	cargo = {}
 	for item: String in d.get("cargo", {}):
 		cargo[item] = int(d["cargo"][item])
+	wear = {}
+	for item: String in d.get("wear", {}):
+		wear[item] = int(d["wear"][item])

@@ -56,6 +56,7 @@ var books_open := false
 var dev_open := false
 var trunk_open := false
 var trunk_taking := false          # 짐칸 창에서 꺼내는 중인지 (아니면 싣는 중)
+var trunk_page := 0
 var trunk_of: Vehicle = null       # 짐칸을 열어 둔 탈것
 var _ztick := 0.0
 var _zactive := {}                # 좀비를 풀어 둔 구역들
@@ -259,7 +260,7 @@ func _process(delta: float) -> void:
 	elif trade_open:
 		hud.set_trade(near_trader().menu_text(player))
 	elif trunk_open:
-		hud.set_trade(player.trunk_menu_text(trunk_of, trunk_taking))
+		hud.set_trade(player.trunk_menu_text(trunk_of, trunk_taking, trunk_page))
 	elif bed_open:
 		hud.set_trade(_bed_menu_text(player.near_cell))
 	elif shop_open:
@@ -330,6 +331,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			diff_open = false
 			trunk_open = true
 			trunk_taking = false
+			trunk_page = 0
 			trunk_of = player.trunk_vehicle()
 		elif player.vehicle != null:
 			hud.show_message("멈춰 서야 짐칸을 열 수 있어요")
@@ -423,6 +425,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			shop_open = false
 			bed_open = false
 		return
+	if trunk_open and (key == KEY_A or key == KEY_LEFT or key == KEY_D or key == KEY_RIGHT):
+		trunk_page = posmod(trunk_page + (-1 if key == KEY_A or key == KEY_LEFT else 1), player.trunk_pages(trunk_of).size())
+		Sfx.play("ui")
+		return
 	if skills_open and (key == KEY_A or key == KEY_LEFT or key == KEY_D or key == KEY_RIGHT):
 		var step := -1 if (key == KEY_A or key == KEY_LEFT) else 1
 		skill_tab = (skill_tab + step + Skills.ORDER.size() + 1) % (Skills.ORDER.size() + 1)
@@ -453,7 +459,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if trunk_open:
 		if n >= 0 and n <= 9 and trunk_of == player.trunk_vehicle():
-			hud.show_message(player.trunk_key(trunk_of, n, trunk_taking, event.shift_pressed), 2.5)
+			hud.show_message(player.trunk_key(trunk_of, n, trunk_taking, event.shift_pressed, trunk_page), 2.5)
+			trunk_page = mini(trunk_page, player.trunk_pages(trunk_of).size() - 1)
 		return
 	if bed_open:
 		hud.show_message(_bed_key(n, player.near_cell), 2.5)

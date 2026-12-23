@@ -41,6 +41,7 @@ func run() -> void:
 	elif part == "siege": await siege(m, p, car)
 	elif part == "roof": await roof(m, p, car)
 	elif part == "trunksave": await trunksave(m, p, car)
+	elif part == "trunkgear": await trunkgear(m, p, car)
 	else: await save(m, p, car)
 	print("DONE ", part, " FAILS ", fails)
 	quit(fails)
@@ -256,3 +257,25 @@ func roof(m, p, car) -> void:
 		h.fuel = 0.0; p.health = 100.0; await wait(1.5)
 		ok(not h.air and h.level == lv and not p.dead, "dry tank settles on roof")
 		p.dismount(); h.queue_free(); await process_frame
+## 짐칸에 장비와 교본 싣기
+func trunkgear(m, p, car) -> void:
+	clear(p)
+	p.weapons = {"club": 41, "pistol": 0}; p.equipped = "club"; p.mags = {"pistol": 7}; p.ammo = {"9mm": 5}
+	p.armors = {}; p.body_armor = ""; p.head_armor = ""; p.manuals = {}
+	p.give_armor("jacket"); p.give_armor("vest"); p.add_item("book:drive1", 2); p.reading = "drive1"
+	var pages: Array = p.trunk_pages(car); print(pages[1])
+	ok(pages[1] == ["w:club", "w:pistol", "a:jacket", "a:vest", "ammo:9mm", "book:drive1"], "gear page")
+	await tap(KEY_L); await tap(KEY_D); ok(m.trunk_page == 1, "D turns page")
+	await tap(KEY_2); ok(not p.weapons.has("pistol") and p.ammo["9mm"] == 12 and car.cargo.get("w:pistol") == 1, "pistol unloaded and stored")
+	await tap(KEY_1); ok(p.equipped == "fists" and car.wear.get("w:club") == 41, "club stored with wear")
+	print(p.trunk_menu_text(car, false, 1))
+	await tap(KEY_4); ok(p.body_armor == "jacket" and not p.armors.has("vest"), "falls back to jacket")
+	await tap(KEY_0); ok(p.body_armor == "jacket" and p.ammo.get("9mm", 0) == 0 and p.manuals.is_empty() and p.reading == "", "all but worn")
+	ok(absf(car.cargo_weight() - (1.0 + 1.2 + 4.0 + 0.24 + 0.6)) < 0.001, "weight %s" % car.cargo_weight())
+	var v := Vehicle.new(); v.from_record(JSON.parse_string(JSON.stringify(car.to_record())))
+	ok(v.cargo == car.cargo and v.wear == car.wear, "record keeps gear"); v.free()
+	p.give_weapon("club"); await tap(KEY_E)
+	print(p.trunk_key(car, 1, true, false, 1)); ok(car.cargo.has("w:club") and p.weapons["club"] == 60, "no second club")
+	p.weapons.erase("club"); p.equipped = "fists"
+	await tap(KEY_0); ok(car.cargo.is_empty() and car.wear.is_empty(), "all out: %s" % car.cargo)
+	ok(p.weapons == {"club": 41, "pistol": 0} and p.ammo["9mm"] == 12 and p.body_armor == "vest" and p.manuals == {"drive1": 2}, "all back %s %s" % [p.weapons, p.manuals])

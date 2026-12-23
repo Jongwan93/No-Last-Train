@@ -48,6 +48,24 @@ static func is_gear(item: String) -> bool:
 	return item.begins_with("w:") or item.begins_with("a:") or item.begins_with("ammo:")
 
 
+## 한 종류를 하나씩만 가질 수 있는 물건인지 (무기와 방어구)
+static func is_single(item: String) -> bool:
+	return item.begins_with("w:") or item.begins_with("a:")
+
+
+## 물건 하나의 무게 (kg)
+static func weight_of(item: String) -> float:
+	if item.begins_with("w:"):
+		return WEAPONS[item.substr(2)]["weight"]
+	if item.begins_with("a:"):
+		return ARMORS[item.substr(2)]["weight"]
+	if item.begins_with("ammo:"):
+		return AMMO_WEIGHT
+	if item.begins_with("book:"):
+		return Player.ITEM_WEIGHT["manual"]
+	return Player.ITEM_WEIGHT[item]
+
+
 ## 화면에 보여줄 이름
 static func label(item: String) -> String:
 	if item.begins_with("w:"):

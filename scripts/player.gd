@@ -501,24 +501,94 @@ func trunk_vehicle() -> Vehicle:
 	return near_vehicle
 
 
-## 짐칸 창에서 번호를 눌렀을 때. taking = 꺼내는 중인지, all = 그 물건을 전부 옮길지. 0번은 모든 물건.
-func trunk_key(v: Vehicle, n: int, taking: bool, all: bool) -> String:
-	if n > TRUNK_ITEMS.size():
+## 짐칸 창의 쪽들. 첫 쪽은 재료, 그다음은 나나 짐칸이 가진 장비와 교본 (한 쪽에 아홉 개씩)
+func trunk_pages(v: Vehicle) -> Array:
+	var gear: Array = []
+	for id: String in Gear.WEAPONS:
+		gear.append("w:" + id)
+	for id: String in Gear.ARMORS:
+		gear.append("a:" + id)
+	for id: String in Gear.AMMO_NAMES:
+		gear.append("ammo:" + id)
+	var books := {}
+	for id: String in manuals:
+		books["book:" + id] = true
+	for item: String in v.cargo:
+		if item.begins_with("book:"):
+			books[item] = true
+	var ids := books.keys()
+	ids.sort()
+	gear.append_array(ids)
+	gear = gear.filter(func(item: String) -> bool: return get_item(item) > 0 or v.cargo.has(item))
+	var pages: Array = [TRUNK_ITEMS]
+	for i in range(0, maxi(1, gear.size()), 9):
+		pages.append(gear.slice(i, i + 9))
+	return pages
+
+
+## 무기와 방어구를 짐칸으로 옮기거나 꺼내요. 무기의 내구도는 그대로 남고, 총에 든 탄은 빼서 내가 가져요.
+func _move_single(v: Vehicle, item: String, taking: bool) -> void:
+	var id := item.substr(2)
+	if taking:
+		var left: int = v.wear.get(item, 0)
+		v.add_cargo(item, -1)
+		add_item(item, 1)
+		if item.begins_with("w:"):
+			weapons[id] = left
+		return
+	v.add_cargo(item, 1)
+	if item.begins_with("w:"):
+		v.wear[item] = weapons[id]
+		if mags.get(id, 0) > 0:
+			var kind: String = Gear.WEAPONS[id]["ammo"]
+			ammo[kind] = ammo.get(kind, 0) + mags[id]
+		mags.erase(id)
+		weapons.erase(id)
+		if equipped == id:
+			equipped = "fists"
+			reload_t = 0.0
+		return
+	armors.erase(id)
+	if body_armor == id:
+		body_armor = ""
+	if head_armor == id:
+		head_armor = ""
+	for other: String in armors:
+		give_armor(other)   # 남은 것 중 가장 좋은 것으로 갈아입어요
+
+
+## 짐칸 창에서 번호를 눌렀을 때. taking = 꺼내는 중인지, all = 그 물건을 전부 옮길지. 0번은 그 쪽의 모든 물건.
+## 전부 실을 때 손에 든 무기와 입은 방어구는 남겨요.
+func trunk_key(v: Vehicle, n: int, taking: bool, all: bool, page: int = 0) -> String:
+	var pages := trunk_pages(v)
+	var items: Array = pages[clampi(page, 0, pages.size() - 1)]
+	if n > items.size():
 		return ""
-	var picked: Array = TRUNK_ITEMS if n == 0 else [TRUNK_ITEMS[n - 1]]
+	var picked: Array = items if n == 0 else [items[n - 1]]
 	var moved: Array[String] = []
 	var full := false
 	for item: String in picked:
+		if n == 0 and not taking and item in ["w:" + equipped, "a:" + body_armor, "a:" + head_armor]:
+			continue
 		var have: int = v.cargo.get(item, 0) if taking else get_item(item)
+		if n > 0 and have > 0 and Gear.is_single(item):
+			if taking and get_item(item) > 0:
+				return "%s: 이미 갖고 있어요" % Gear.label(item)
+			if not taking and v.cargo.has(item):
+				return "%s: 짐칸에 이미 있어요" % Gear.label(item)
 		var count := have if all or n == 0 else mini(1, have)
 		if not taking and count > v.room_for(item):
 			count = v.room_for(item)
 			full = true
-		if count <= 0:
+		if count <= 0 or (taking and Gear.is_single(item) and get_item(item) > 0):
+			continue
+		if Gear.is_single(item):
+			_move_single(v, item, taking)
+			moved.append(Gear.label(item))
 			continue
 		v.add_cargo(item, -count if taking else count)
 		add_item(item, count if taking else -count)
-		moved.append("%s %d" % [ITEM_NAME[item], count])
+		moved.append("%s %d" % [Gear.label(item), count])
 	if moved.is_empty():
 		if full:
 			return "짐칸에 자리가 없어요"
@@ -526,14 +596,25 @@ func trunk_key(v: Vehicle, n: int, taking: bool, all: bool) -> String:
 	return "%s: %s%s" % ["꺼냈어요" if taking else "실었어요", ", ".join(moved), "   (짐칸이 꽉 차서 나머지는 못 실었어요)" if full else ""]
 
 
-func trunk_menu_text(v: Vehicle, taking: bool) -> String:
+func trunk_menu_text(v: Vehicle, taking: bool, page: int = 0) -> String:
+	var pages := trunk_pages(v)
+	page = clampi(page, 0, pages.size() - 1)
+	var items: Array = pages[page]
 	var lines: Array[String] = [
 		"%s 짐칸   %.1f / %d kg      내 짐   %.1f / %d kg" % [v.label(), v.cargo_weight(), int(v.trunk_cap()), carried_weight(), int(carry_cap)],
+		"◀ A      D ▶      %s   (%d / %d쪽)" % ["재료" if page == 0 else "장비와 교본", page + 1, pages.size()],
 		"", "[ 꺼내기 ]" if taking else "[ 싣기 ]",
 	]
-	for i in TRUNK_ITEMS.size():
-		var item := TRUNK_ITEMS[i]
-		lines.append("  %d   %s   (하나 %.1f kg)      짐칸 %d   |   가진 것 %d" % [i + 1, ITEM_NAME[item], ITEM_WEIGHT[item], v.cargo.get(item, 0), get_item(item)])
+	for i in items.size():
+		var item: String = items[i]
+		var note := ""
+		if item == "w:" + equipped:
+			note = "   (들고 있음)"
+		elif item == "a:" + body_armor or item == "a:" + head_armor:
+			note = "   (입고 있음)"
+		lines.append("  %d   %s   (하나 %s kg)      짐칸 %d   |   가진 것 %d%s" % [i + 1, Gear.label(item), String.num(Gear.weight_of(item), 2), v.cargo.get(item, 0), get_item(item), note])
+	if items.is_empty():
+		lines.append("  장비나 교본이 없어요")
 	lines.append("  0   전부 %s" % ("꺼내기" if taking else "싣기"))
 	lines.append("")
 	lines.append("숫자: 하나씩      Shift+숫자: 그 물건 전부")
@@ -1575,6 +1656,14 @@ func get_item(item: String) -> int:
 		"part": return parts
 		"trap": return traps
 		"fuel": return fuel
+	if item.begins_with("w:"):
+		return 1 if weapons.has(item.substr(2)) else 0
+	if item.begins_with("a:"):
+		return 1 if armors.has(item.substr(2)) else 0
+	if item.begins_with("ammo:"):
+		return ammo.get(item.substr(5), 0)
+	if item.begins_with("book:"):
+		return manuals.get(item.substr(5), 0)
 	return 0
 
 
@@ -1589,7 +1678,12 @@ func add_item(item: String, n: int) -> void:
 		ammo[item.substr(5)] = ammo.get(item.substr(5), 0) + n
 		return
 	if item.begins_with("book:"):
-		manuals[item.substr(5)] = manuals.get(item.substr(5), 0) + n
+		var id := item.substr(5)
+		manuals[id] = manuals.get(id, 0) + n
+		if manuals[id] <= 0:
+			manuals.erase(id)
+			if reading == id:
+				reading = ""
 		return
 	match item:
 		"fuel": fuel += n
