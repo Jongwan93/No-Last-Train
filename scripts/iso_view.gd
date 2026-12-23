@@ -2316,7 +2316,7 @@ func _draw_crate(cell: Vector2i, level: int, alpha: float) -> void:
 		_m.circle(n.lerp(s, 0.5) + up - Vector2(0, 12), 2.2, Color(1.0, 0.95, 0.6, glow * alpha))
 
 
-## E키가 작용할 칸을 바닥에 표시해요.
+## 지을 칸을 바닥에 표시해요.
 func _draw_build_cursor() -> void:
 	if not player.building or player.dead or player.is_busy() or (world.floors.now > 0) != _within:
 		return

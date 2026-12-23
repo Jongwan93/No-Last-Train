@@ -461,11 +461,62 @@ func tower(m, n: int, type := "") -> int:
 	return best
 func finish(p) -> void:
 	for i in 400: if p.is_busy(): p._advance_action(0.02)
-## 계단 옆에 서서 R을 눌러요
+## 계단 옆에 서서 계단으로 걸어 들어가고, 다음 층에서 걸어 나와요
 func take(p, w, stair: Vector2i) -> bool:
-	p.position = w.center_of(w.floors.landing(stair, p.level)); p._look_around()
-	if p.near_stair != stair or not p.use_stairs(): return false
-	finish(p); return true
+	var at: Vector2i = w.floors.landing(stair, p.level)
+	if at.x < 0 or not p.is_stair(stair): return false
+	p.position = w.center_of(at); p._on_stairs(p.position, 1.0)
+	var way: Vector2 = Vector2(stair - at)
+	for i in 40:
+		var was: Vector2 = p.position
+		if not p._can_step(was + way * 3.0): return false
+		p.position += way * 3.0; p._on_stairs(was, 0.02)
+		if p._stair_done: break
+	if not p._stair_done: return false
+	var mid: Vector2 = p.position; p.position = w.center_of(w.floors.landing(stair, p.level)); p._on_stairs(mid, 1.0)
+	return true
+func hold(k: int, on: bool) -> void:
+	var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = on; Input.parse_input_event(e)
+## 지도에서 그 방향으로 가려면 누를 키
+func keys_to(d: Vector2i) -> Array: return {Vector2i.DOWN: [KEY_A, KEY_S], Vector2i.UP: [KEY_D, KEY_W], Vector2i.RIGHT: [KEY_D, KEY_S], Vector2i.LEFT: [KEY_A, KEY_W]}[d]
+## 진짜 키로 계단을 걸어 오르고, 중간에 물러서고, 옥상 끝에서 떨어져요
+func walkup(m) -> void:
+	var p = m.player; var w = m.world; var fl = w.floors
+	var id := tower(m, 2); var b = w.buildings[id]; var stair := Buildings.stair_up(b, 0); var at: Vector2i = fl.landing(stair, 0)
+	p.position = w.center_of(at); p.level = 0; await wait(0.3)
+	for z in m.zombies.get_children(): z.queue_free()
+	var aim := InputEventMouseButton.new(); aim.button_index = MOUSE_BUTTON_RIGHT; aim.pressed = true; Input.parse_input_event(aim)
+	for k in keys_to(stair - at): hold(k, true)
+	var t := 0.0; var most := 0.0; var aimed := true
+	while fl.now == 0 and t < 4.0: await process_frame; t += 1.0 / 60.0; most = maxf(most, p.lift); aimed = aimed and (p.aiming or t < 0.1)
+	ok(fl.now == 1 and most > 0.2 and aimed and not p.is_busy(), "walked up while aiming, rose %.2f" % most)
+	await wait(0.6); ok(fl.now == 1 and absf(p.lift) < 0.01, "stays up while the keys are held")
+	for k in keys_to(stair - at): hold(k, false)
+	aim = aim.duplicate(); aim.pressed = false; Input.parse_input_event(aim); await wait(0.1)
+	# 내려가다가 돌아서기
+	var land: Vector2i = fl.landing(stair, 0); p.position = w.center_of(land); await wait(0.2)
+	for k in keys_to(stair - land): hold(k, true)
+	t = 0.0
+	while p.lift > -0.1 and t < 3.0: await process_frame; t += 1.0 / 60.0
+	for k in keys_to(stair - land): hold(k, false)
+	ok(fl.now == 1 and p.lift <= -0.1, "halfway down")
+	for k in keys_to(land - stair): hold(k, true)
+	await wait(0.9)
+	for k in keys_to(land - stair): hold(k, false)
+	await wait(0.4); ok(fl.now == 1 and absf(p.lift) < 0.01 and not p.is_stair(w.cell_of(p.position)), "turned back")
+	# 옥상 끝에서 걸어 나가면 떨어져요. 막지 않아요.
+	fl.go(id, 0)
+	for n in [1, 2, 5]:
+		for bb in w.buildings.values():
+			var e := Vector2i(bb["x"], bb["y"] + 2)
+			if (bb["roof"] == n or n == 5 and bb["roof"] >= 4) and w.surface_of(e + Vector2i.LEFT) == 0 and w.surface_of(e + Vector2i(-2, 0)) == 0:
+				p.position = w.center_of(e); p.level = bb["roof"]; p.lift = w.lift_of(p.level); p.wounds = {}; p.health = 100.0; p.skills.clear(); p.worn.erase("feet")
+				for k in keys_to(Vector2i.LEFT): hold(k, true)
+				t = 0.0
+				while (p.level > 0 or p.is_busy()) and t < 4.0: await process_frame; t += 1.0 / 60.0
+				for k in keys_to(Vector2i.LEFT): hold(k, false)
+				print(n, " storeys: health ", p.health, " wounds ", p.wounds.keys())
+				ok(p.level == 0 and (p.dead if n == 5 else p.health < [0, 95, 70][n] and not p.dead), "fell %d" % n); await wait(0.1); break
 func shape(w, b) -> String:
 	var out := ""
 	for y in range(b["y"], b["y"] + b["h"]): for x in range(b["x"], b["x"] + b["w"]): out += w.tile_at(Vector2i(x, y))
@@ -499,10 +550,9 @@ func stairs(m) -> void:
 	ok(not w.has_loot(at1, 0), "pile stays on its own floor")
 	ok(take(p, w, Buildings.stair_up(b, top - 1)) and fl.now == 0 and p.level == top and absf(p.lift - w.lift_of(top)) < 0.01, "roof")
 	ok(shape(w, b) == ground, "ground floor back")
-	# 옥상 끝: 높으면 못 뛰어내려요
+	# 옥상 끝에서도 막지 않아요
 	p.position = w.center_of(Vector2i(b["x"], b["y"] + 3)); p.facing = Vector2i.LEFT
-	var a: Dictionary = p._find_action()
-	ok(a.get("kind", "") in ["blocked", ""], "too high to jump: %s" % a)
+	ok(p._find_action().is_empty() and p._can_step(p.position + Vector2(-40, 0)), "nothing stops you at the edge")
 	ok(take(p, w, Buildings.stair_up(b, top - 1)) and fl.now == top - 1 and p.level == 0, "back inside from roof")
 	for k in range(top - 1, 1, -1): ok(take(p, w, Buildings.stair_down(b, k)) and fl.now == k - 1, "down to %d" % (k - 1))
 	ok(shape(w, b) == first and w.furniture[got]["searched"] and w.has_loot(at1, 0), "first floor as I left it")
@@ -526,10 +576,10 @@ func stairchase(m) -> void:
 	for z in m.zombies.get_children(): z.queue_free()
 	await process_frame
 	var id := tower(m, 3); var b = w.buildings[id]
-	p.position = w.center_of(fl.landing(Buildings.stair_up(b, 0), 0)); p._look_around()
+	p.position = w.center_of(fl.landing(Buildings.stair_up(b, 0), 0))
 	var z = m.make_zombie_at(p.position + Vector2(40, 40)); 
 	z.state = Zombie.State.CHASE; z.target = p.position; p.health = 100.0
-	p.set_process(false); ok(p.use_stairs(), "go up"); finish(p)
+	p.set_process(false); ok(take(p, w, Buildings.stair_up(b, 0)), "go up")
 	for o in m.zombies.get_children(): if o != z: o.queue_free()
 	ok(fl.now == 1 and not z.visible and z.level < 0, "zombie left behind for now")
 	var t := 0.0
@@ -581,20 +631,20 @@ func bridge(m) -> void:
 	ok(c.x >= 0, "found a gap")
 	var lv: int = w.roof_of(c); var over: Vector2i = c + dir * 3
 	p.position = w.center_of(c); p.level = lv; p.lift = w.lift_of(lv); p.facing = dir; p.roof_index = 0
-	ok(p._find_action().get("kind", "") in ["", "blocked", "drop"], "no jump across")
+	ok(p._find_action().get("kind", "") == "", "no jump across")
 	p.planks = 3; p.try_build(); ok(w.bridges.is_empty() and p.planks == 3, "not enough planks")
 	p.planks = 5; p.try_build(); ok(w.bridges.size() == 2 and p.planks == 1, "built")
 	for i in 4: ok(w.can_stand(w.center_of(c + dir * i), 10.0, lv), "step %d" % i)
-	ok(not w.walkable(gap[0] + Vector2i(dir.y, dir.x), lv) or w.roof_of(gap[0] + Vector2i(dir.y, dir.x)) == lv, "no walking off the side")
+	ok(not w.walkable(gap[0] + Vector2i(dir.y, dir.x), lv) or w.roof_of(gap[0] + Vector2i(dir.y, dir.x)) == lv, "nothing beside the bridge")
 	ok(w.next_step(w.center_of(c), w.center_of(over), lv) == w.center_of(gap[0]), "zombies can cross")
 	p.position = w.center_of(gap[0]); ok(SaveGame.write(m), "save"); w.bridges.clear(); ok(SaveGame.read(m) and w.bridges.size() == 2 and p.level == lv and p.position == w.center_of(gap[0]), "bridge saved")
 	p.position = w.center_of(c); p.facing = dir
 	var z = m.make_zombie_at(w.center_of(gap[0])); z.level = lv; z.lift = p.lift
 	p.dismantle(); ok(w.bridges.is_empty() and p.planks == 5 and (z.health < 100.0 or z.is_queued_for_deletion()) and z.level == 0, "taken up, zombie falls")
-	# 낮은 옥상에서는 뛰어내릴 수 있지만 다쳐요
+	# 배관을 탈 줄 알면 낮은 옥상 끝에서 Space로 다치지 않고 내려와요
 	for id in w.buildings:
 		var b = w.buildings[id]
 		var e := Vector2i(b["x"], b["y"] + 2)
 		if b["roof"] == 1 and w.surface_of(e + Vector2i.LEFT) == 0:
-			p.position = w.center_of(e); p.level = 1; p.lift = 1.0; p.facing = Vector2i.LEFT; p.wounds = {}; p.health = 100.0; p.skills.clear()
-			p.try_action(); finish(p); ok(p.level == 0 and p.health < 100.0 and not p.wounds.is_empty(), "hurt by the fall"); break
+			p.position = w.center_of(e); p.level = 1; p.lift = 1.0; p.facing = Vector2i.LEFT; p.wounds = {}; p.health = 100.0; p.skills = {"pipe": true}
+			p.try_action(); finish(p); ok(p.level == 0 and p.health == 100.0, "down the pipe"); break

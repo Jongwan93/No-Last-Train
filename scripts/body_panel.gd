@@ -1,25 +1,28 @@
 class_name BodyPanel
 extends UiPanel
-## 신체 상태 창 (H). 부위마다 다친 정도를 색으로 보여 주고, 누르면 붕대를 감아요.
-## 정확한 수치는 안 보여 줘요. 몸으로 느끼는 만큼만 말로 알려 줘요.
+## 신체 상태 창 (H). 부위마다 색과 %로 보여 주고, 누르면 붕대를 감아요.
+## 초록 = 멀쩡함, 노랑 = 긁히거나 멍듦, 빨강 = 찢어지거나 깊이 다침. 심할수록 색이 짙고 %가 낮아요.
 
 ## 부위 그림: [가운데 x, 가운데 y, 너비, 높이] (몸 그림 안의 자리)
 const SHAPE := {
-	"head": [110, 48, 44, 50], "neck": [110, 80, 20, 14], "chest": [110, 118, 74, 58], "belly": [110, 172, 64, 48],
-	"l_arm": [56, 140, 24, 92], "r_arm": [164, 140, 24, 92], "l_hand": [52, 202, 24, 28], "r_hand": [168, 202, 24, 28],
-	"l_thigh": [92, 238, 30, 80], "r_thigh": [128, 238, 30, 80], "l_shin": [92, 318, 25, 74], "r_shin": [128, 318, 25, 74],
-	"l_foot": [88, 368, 34, 20], "r_foot": [132, 368, 34, 20],
+	"head": [124, 34, 52, 58], "neck": [124, 74, 34, 18], "chest": [124, 118, 88, 66], "belly": [124, 178, 76, 50],
+	"l_arm": [56, 140, 34, 104], "r_arm": [192, 140, 34, 104], "l_hand": [50, 212, 36, 34], "r_hand": [198, 212, 36, 34],
+	"l_thigh": [102, 252, 38, 92], "r_thigh": [146, 252, 38, 92], "l_shin": [102, 342, 34, 82], "r_shin": [146, 342, 34, 82],
+	"l_foot": [94, 398, 48, 24], "r_foot": [154, 398, 48, 24],
 }
 const FIG := Vector2(24, 56)      # 몸 그림의 왼쪽 위
-const LIST := Vector2(270, 96)    # 글이 시작하는 자리
+const GREEN := Color("3f8f4a")
+const YELLOW := Color("d9b52e")
+const RED := Color("c22a22")
+const LIST := Vector2(300, 96)    # 글이 시작하는 자리
 const ROW := 38.0
 
 var _over := ""
 
 
 func _ready() -> void:
-	size = Vector2(620, 480)
-	position = Vector2(330, 110)
+	size = Vector2(650, 520)
+	position = Vector2(315, 90)
 	visible = false
 
 
@@ -61,6 +64,26 @@ func _gui_input(event: InputEvent) -> void:
 				player.use_bandage(id)
 
 
+## 그 부위의 색
+static func part_color(w: Dictionary) -> Color:
+	if w.is_empty():
+		return GREEN
+	var k := clampf(w["sev"] / 60.0, 0.0, 1.0)
+	return YELLOW.darkened(0.25 * k) if w["kind"] in ["scratch", "bruise"] else RED.lightened(0.12).lerp(RED.darkened(0.25), k)
+
+
+## 그 부위가 얼마나 성한지 (0~100)
+static func part_pct(w: Dictionary) -> int:
+	return 100 if w.is_empty() else clampi(100 - ceili(w["sev"]), 0, 99)
+
+
+func _percent(r: Rect2, w: Dictionary) -> void:
+	var s := "%d%%" % part_pct(w)
+	var at := Vector2(r.position.x - 10.0, r.get_center().y + (5.0 if w.is_empty() or not w["band"] else 20.0))
+	draw_string_outline(font(), at, s, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 20.0, 12, 4, Color(0, 0, 0, 0.75))
+	text(at, s, 12, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 20.0)
+
+
 func _condition() -> String:
 	var k := player.health / player.max_health()
 	if k > 0.92:
@@ -85,11 +108,8 @@ func _draw() -> void:
 	text(Vector2(24, 36), "몸 상태", 20)
 	for id: String in SHAPE:
 		var r := _rect(id)
-		var col := Color("6d7480")
 		var w: Dictionary = player.wounds.get(id, {})
-		if not w.is_empty():
-			var k := clampf(w["sev"] / 45.0, 0.25, 1.0)
-			col = Color("a8863f").lerp(Color("b3261e"), k) if w["kind"] != "bruise" else Color("5f5a86")
+		var col := part_color(w)
 		if id == _over:
 			col = col.lightened(0.18)
 		box(r, col, int(minf(r.size.x, r.size.y) * 0.45))
@@ -100,7 +120,8 @@ func _draw() -> void:
 			draw_line(mid + Vector2(-r.size.x * 0.5, 1), mid + Vector2(r.size.x * 0.5, 1), Color("b9b09a"), 1.0)
 		elif not w.is_empty() and w["bleed"] > 0.0:
 			var drop := r.get_center() + Vector2(0, r.size.y * 0.2 + fmod(Time.get_ticks_msec() * 0.012, 14.0))
-			draw_circle(drop, 3.0, Color("6a0f0c"))
+			draw_circle(drop, 3.0, Color("5a0806"))
+		_percent(r, w)
 	text(LIST, _condition(), 18)
 	text(LIST + Vector2(0, 28), _feelings(), 14, DIM, HORIZONTAL_ALIGNMENT_LEFT, 326.0)
 	draw_line(LIST + Vector2(0, 50), LIST + Vector2(326, 50), LINE, 1.0)
@@ -112,7 +133,7 @@ func _draw() -> void:
 		var w: Dictionary = player.wounds[id]
 		var r := Rect2(LIST + Vector2(0, 74 + i * ROW), Vector2(326, ROW - 4))
 		box(r, Color(1, 1, 1, 0.09 if id == _over else 0.04), 6)
-		text(r.position + Vector2(10, 23), Body.PARTS[id]["name"], 15, Color("e8b89a"))
+		text(r.position + Vector2(10, 23), Body.PARTS[id]["name"], 15, part_color(w).lightened(0.25))
 		text(r.position + Vector2(118, 23), Body.describe(w), 14, INK if w["bleed"] > 0.0 else DIM)
 	var foot := "다친 곳을 누르면 붕대를 감아요" if player.bandages > 0 else "붕대가 없어요"
 	text(Vector2(24, size.y - 18), "%s      가진 붕대 %d" % [foot, player.bandages], 13, DIM)

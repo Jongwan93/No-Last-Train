@@ -62,7 +62,7 @@ const TWO_HANDED: Array[String] = ["shotgun", "rifle"]
 const AMMO_NAMES := {"9mm": "9mm 탄", "shell": "산탄", "rifle": "소총탄"}
 const AMMO_WEIGHT := 0.02
 
-## 상인이 파는 장비. rep = 그 거점에서 필요한 평판. 상인 창에서 E로 열고 번호로 사요 (열 번째는 0번).
+## 상인이 파는 장비. rep = 그 거점에서 필요한 평판. 상인 창에서 Q로 열고 번호로 사요 (열 번째는 0번).
 const CATALOG: Array[Dictionary] = [
 	{"item": "w:knife", "count": 1, "price": 40, "rep": 0},
 	{"item": "a:jacket", "count": 1, "price": 90, "rep": 0},

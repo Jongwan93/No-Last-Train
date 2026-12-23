@@ -170,7 +170,7 @@ func gear_menu_text(p: Player) -> String:
 	lines.append("지금 든 것: %s" % p.weapon_text())
 	lines.append("방어구: %s" % p.armor_text())
 	lines.append("")
-	lines.append("E: 물건 사고팔기로 돌아가기      R: 닫기")
+	lines.append("Q: 물건 사고팔기로 돌아가기      E: 닫기")
 	return "\n".join(lines)
 
 
@@ -227,7 +227,7 @@ func menu_text(p: Player, bounty: String = "") -> String:
 	lines.append("  Y   주민 소개받기   -%d원   (평판 %d부터, 빈 침상 필요)" % [HIRE_PRICE, int(HIRE_REP)])
 	lines.append("부품을 팔면 방어가 올라 이 근처 좀비가 줄고,")
 	lines.append("음식·붕대를 팔면 인구가 늘어 내 가게에 손님이 늘어요.")
-	lines.append("E: 무기·방어구·탄약 보기      R: 닫기")
+	lines.append("Q: 무기·방어구·탄약 보기      E: 닫기")
 	return "\n".join(lines)
 
 

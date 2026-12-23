@@ -308,7 +308,7 @@ func menu_text(shop: Vector2i) -> String:
 		lines.append("영업 중: 낮 동안 손님이 걸어와서 사 가요")
 	lines.append("손님은 좀비가 가까이 있으면 도망가요")
 	lines.append("")
-	lines.append("R: 닫기")
+	lines.append("E: 닫기")
 	return "\n".join(lines)
 
 

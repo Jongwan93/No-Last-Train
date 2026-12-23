@@ -22,13 +22,16 @@ var _job_left: Label
 var _job_right: Label
 var _hurt: ColorRect                # 맞았을 때와 체력이 낮을 때 화면이 붉어져요
 
-# 미니맵: 화면과 같은 방향이 되도록 45도 돌려서 보여줘요.
-const MAP_PX := 2.0               # 지도 한 칸을 미니맵에서 몇 픽셀로 그릴지
+# 미니맵: 네모난 창 안에, 화면과 같은 방향이 되도록 지도를 45도 돌려서 보여 줘요. 가운데가 나예요.
+const MAP_BOX := 200.0            # 창의 크기 (픽셀)
+const MAP_ZOOM := Vector2(2.0, 5.0)   # 지도 한 칸이 몇 픽셀인지: 가장 멀리, 가장 가까이
+var _map_px := 2.6                # 미니맵 위에서 휠을 돌리면 바뀌어요
+var _map_spin: Control
 var _map_world: WorldMap
 var _map_root: Control
 var _map_tex: TextureRect
-var _map_dot: ColorRect
-const MINI := 64                  # 미니맵에 보이는 범위 (가로세로 칸 수)
+var _map_dot: Polygon2D
+const MINI := 160                 # 미리 그려 두는 범위 (가로세로 칸 수). 가장 멀리 볼 때 모서리까지 차는 크기
 const WM_SCALE := 2.6             # 전체 지도에서 구역 하나의 크기 (픽셀)
 var _map_size := Vector2i(MINI, MINI)
 var _map_origin := Vector2i.ZERO  # 미니맵 왼쪽 위 칸
@@ -62,7 +65,7 @@ func _ready() -> void:
 	for part: Control in [moodles, dash, watch]:
 		add_child(part)
 
-	# 거래 창 (상인 옆에서 R)
+	# 거래 창 (상인 옆에서 E)
 	_trade_bg = ColorRect.new()
 	_trade_bg.color = Color(0.06, 0.07, 0.09, 0.9)
 	_trade_bg.position = Vector2(700, 112)
@@ -105,20 +108,21 @@ func setup(player: Player, cycle: DayCycle) -> void:
 const HELP := """조작 안내                                                                                             F1: 닫기
 
 [ 움직이기 ]
-W A S D  걷기        Shift  달리기        Space  울타리나 세워 둔 차 넘기        마우스 휠  멀리 보기 / 가까이 보기
+W A S D  걷기        Shift  달리기        Space  울타리나 세워 둔 차 넘기
+계단은 걸어서 오르내려요. 옥상 끝에는 난간이 없으니 발밑을 조심하세요.
 [ 싸우기 ]
-오른쪽 버튼 누르고 있기  조준        왼쪽 클릭  공격        조준 중 Space  밀치기        Z  무기 바꾸기        V  재장전
+오른쪽 버튼 누르고 있기  조준        왼쪽 클릭  공격        조준 중 Space  밀치기        Z  무기 바꾸기        R  재장전
 [ 살피기 ]
-F 누르고 있기  상자, 가구, 바닥의 짐 뒤지기        R  문, 계단, 탈것, 상인, 작업대처럼 옆에 있는 것 쓰기
+F 누르고 있기  상자, 가구, 바닥의 짐 뒤지기        E  문, 탈것, 상인, 작업대처럼 옆에 있는 것 쓰기
 H  몸 상태 (다친 곳에 붕대 감기)        I  소지품과 입은 것        G  음식 먹기        K  교본 읽기        U  손전등
-Tab  기술        J  수첩 (할 일과 의뢰)        M  주변 지도        N  전체 지도
+Tab  기술        J  수첩 (할 일과 의뢰)        M  주변 지도 (위에서 휠로 가까이, 멀리)        N  전체 지도
 [ 짓기 ]
-B  무엇을 지을지 고르기        E  바라보는 칸에 짓기, 바리케이드 걷기        X  옆 시설 철거, 짓기 그만두기
+B  무엇을 지을지 고르기        왼쪽 클릭, E  바라보는 칸에 짓기        E  바리케이드 걷기        X  옆 시설 철거, 짓기 그만두기
 Q  안전 구역의 창고에 고철 넣고 만든 물건 꺼내기
 옥상에서 B를 누르면 건너편 옥상까지 널빤지 다리를 놓을 수 있어요. 옥상에는 건물 안 계단으로만 올라가요.
 출입구를 모두 막은 곳은 안전 구역이 돼요. 작업대나 텃밭은 그 안에만 지을 수 있어요.
 [ 탈것 ]
-R  타고 내리기        W  앞으로        S  브레이크와 후진        A D  핸들        C  연료 넣기        L  짐칸
+E  타고 내리기        W  앞으로        S  브레이크와 후진        A D  핸들        C  연료 넣기        L  짐칸
 T 누르고 있기  옆에서 수리 (부품)        Space  헬기와 비행기 뜨고 내리기 (비행기는 도로에서 속도를 낸 뒤)
 [ 그 밖에 ]
 P  안전 구역에서 저장 (안전 구역에 들어갈 때와 아침에는 저절로 저장돼요)        Ctrl+N  새 게임
@@ -158,7 +162,9 @@ func refresh(player: Player) -> void:
 			_map_dirty = true
 		if _map_root.visible:
 			_minimap_step()
-		_map_dot.position = (player.position / WorldMap.TILE - Vector2(_map_origin)) * MAP_PX - Vector2(3, 3)
+		_map_spin.scale = Vector2.ONE * _map_px
+		_map_tex.position = Vector2(_map_origin) - player.position / WorldMap.TILE
+		_map_dot.rotation = player.look.angle()
 	if _wm_root != null and _wm_root.visible:
 		var here := _wm_point(player.position / WorldMap.TILE / Region.S)
 		_wm_me.position = here - Vector2(5, 5)
@@ -172,27 +178,54 @@ func setup_minimap(world: WorldMap) -> void:
 	_map_world = world
 	_map_size = Vector2i(mini(MINI, world.width), mini(MINI, world.height))
 	_map_root = Control.new()
-	_map_root.size = Vector2(_map_size) * MAP_PX
-	_map_root.pivot_offset = _map_root.size * 0.5
-	_map_root.rotation = PI / 4.0
-	# 돌리면 대각선 길이만큼 넓어지니까, 그 마름모가 화면 오른쪽 아래에 딱 붙게 놓아요.
-	var diag := maxf(_map_root.size.x, _map_root.size.y) * 1.42
-	_map_root.position = Vector2(1272.0, 712.0) - Vector2(diag, diag) * 0.5 - _map_root.size * 0.5
-	_map_root.modulate = Color(1, 1, 1, 0.85)
+	_map_root.size = Vector2.ONE * MAP_BOX
+	_map_root.position = Vector2(1268.0, 708.0) - _map_root.size
+	_map_root.clip_contents = true
+	_map_root.gui_input.connect(_minimap_wheel)
 	add_child(_map_root)
+	var back := ColorRect.new()
+	back.color = Color(0.03, 0.035, 0.04, 0.92)
+	back.size = _map_root.size
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_root.add_child(back)
+	_map_spin = Control.new()
+	_map_spin.position = _map_root.size * 0.5
+	_map_spin.rotation = PI / 4.0
+	_map_spin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_root.add_child(_map_spin)
 	_map_tex = TextureRect.new()
-	_map_tex.size = _map_root.size
+	_map_tex.size = Vector2(_map_size)
 	_map_tex.stretch_mode = TextureRect.STRETCH_SCALE
 	_map_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_map_root.add_child(_map_tex)
-	_map_dot = ColorRect.new()
+	_map_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_tex.modulate = Color(1, 1, 1, 0.9)
+	_map_spin.add_child(_map_tex)
+	# 나: 바라보는 쪽을 가리키는 세모
+	_map_dot = Polygon2D.new()
+	_map_dot.polygon = PackedVector2Array([Vector2(7, 0), Vector2(-5, 5), Vector2(-2, 0), Vector2(-5, -5)])
 	_map_dot.color = Color("ff4d3d")
-	_map_dot.size = Vector2(6, 6)
+	_map_dot.position = _map_root.size * 0.5
 	_map_root.add_child(_map_dot)
+	var frame := ReferenceRect.new()
+	frame.size = _map_root.size
+	frame.border_color = Color(0.9, 0.88, 0.82, 0.35)
+	frame.border_width = 2.0
+	frame.editor_only = false
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_root.add_child(frame)
 	world.changed.connect(_redraw_minimap)
 	_map_root.visible = false        # 평소에는 안 보여요 (M으로 펼쳐요)
 	_map_dirty = true
 	_minimap_step()
+
+
+## 미니맵 위에서 휠을 돌리면 가까이, 멀리 보여요.
+func _minimap_wheel(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_map_px = minf(_map_px * 1.15, MAP_ZOOM.y)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_map_px = maxf(_map_px / 1.15, MAP_ZOOM.x)
 
 
 ## 미니맵을 다시 그려야 한다고 표시만 해요. 실제로는 여러 프레임에 나눠서 그려요 (한 번에 그리면 화면이 끊겨요).

@@ -49,11 +49,7 @@ var raiders: Node
 var _raid_time := 0.0              # 오늘 약탈단이 올 수도 있는 시각 (그날 아침부터의 초)
 var _raid_checked := false
 
-const ZOOM_FOOT := 0.9            # 보통 보이는 크기 (숫자를 키우면 더 가까이 보여요)
-const ZOOM_RIDE := 0.8
-const ZOOM_FLY := 0.7
-const ZOOM_LIMITS := Vector2(0.65, 1.6)   # 마우스 휠로 바꿀 수 있는 범위
-var _wheel := 1.0                 # 마우스 휠로 정한 배율
+const ZOOM := 0.7                 # 보이는 크기. 늘 똑같고 바꿀 수 없어요 (숫자를 키우면 더 가까이 보여요)
 var bag_open := false
 var body_open := false
 var build_open := false
@@ -179,7 +175,7 @@ func _ready() -> void:
 	add_child(view)
 
 	cam = Camera2D.new()
-	cam.zoom = Vector2.ONE * ZOOM_FOOT
+	cam.zoom = Vector2.ONE * ZOOM
 	cam.position_smoothing_enabled = true
 	cam.position_smoothing_speed = 8.0
 	# 카메라가 지도 밖을 너무 많이 비추지 않게 막아요.
@@ -243,12 +239,7 @@ func _process(delta: float) -> void:
 	world.focus(player.position)
 	if player.vehicle != null:
 		_veh_used[player.vehicle.id] = true
-	# 탈것을 타면 멀리 보이게 화면을 조금 물리고, 카메라가 바짝 따라가게 해요.
-	var zoom := ZOOM_FOOT
-	if player.vehicle != null:
-		zoom = ZOOM_FLY if player.flying else ZOOM_RIDE
-	zoom = clampf(zoom * _wheel, ZOOM_LIMITS.x, ZOOM_LIMITS.y)
-	cam.zoom = cam.zoom.lerp(Vector2(zoom, zoom), minf(1.0, delta * 4.0))
+	# 탈것을 타면 카메라가 바짝 따라가요.
 	cam.position_smoothing_speed = 8.0 if player.vehicle == null else 22.0
 	_ztick -= delta
 	if _ztick <= 0.0:
@@ -391,11 +382,6 @@ func _update_home_lamps() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_wheel = minf(_wheel * 1.08, ZOOM_LIMITS.y / ZOOM_FOOT)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_wheel = maxf(_wheel / 1.08, ZOOM_LIMITS.x / ZOOM_FOOT)
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var key: int = event.physical_keycode
@@ -447,24 +433,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif player.vehicle != null:
 			hud.show_message("멈춰 서야 짐칸을 열 수 있어요")
 		return
-	if key == KEY_R and trunk_open:
+	if key == KEY_E and trunk_open:
 		_close_trunk()
 		return
-	if key == KEY_E and trunk_open:
+	if key == KEY_Q and trunk_open:
 		trunk_taking = not trunk_taking
 		Sfx.play("ui")
 		return
-	if key == KEY_R:
+	if key == KEY_E:
 		if trade_open or craft_open or shop_open or bed_open:
 			trade_open = false
 			craft_open = false
 			shop_open = false
 			bed_open = false
 		elif not player.dead:
-			# 옆에 있는 것에 따라 R이 하는 일이 달라요.
+			# 옆에 있는 것에 따라 E가 하는 일이 달라요. 지을 자리를 보는 중이면 그 자리에 지어요.
+			if player.vehicle == null and (player.building or player.facing_barricade()):
+				player.try_build()
+				return
 			match player.near_kind if player.vehicle == null else "":
 				"":
-					if not player.use_vehicle() and not player.use_stairs():
+					if not player.use_vehicle():
 						player.use_door()
 				"T":
 					trade_open = true
@@ -485,7 +474,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				"A":
 					hud.show_message(player.load_turret(), 2.5)
 		return
-	if key == KEY_E and trade_open:
+	if key == KEY_Q and trade_open:
 		gear_page = not gear_page
 		Sfx.play("ui")
 		return
@@ -1327,7 +1316,7 @@ func _bed_menu_text(bed: Vector2i) -> String:
 		lines.append("주민은 아침마다 텃밭 열매를 하나씩 먹어요.")
 		lines.append("내가 죽으면 주민 한 명이 뒤를 이어요.")
 	lines.append("")
-	lines.append("R: 닫기")
+	lines.append("E: 닫기")
 	return "\n".join(lines)
 
 

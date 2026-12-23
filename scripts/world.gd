@@ -557,7 +557,7 @@ func building_at(cell: Vector2i) -> int:
 
 ## 건물 안(지붕 아래의 바닥이나 문)인지
 func is_indoor(cell: Vector2i) -> bool:
-	return roof_of(cell) > 0 and "fodu".contains(tile_at(cell)) and inside(cell)
+	return roof_of(cell) > 0 and "fodu^v".contains(tile_at(cell)) and inside(cell)
 
 
 ## 같은 덩어리로 그릴 칸끼리 같은 값이 나와요 (그리기용). 0 = 건물 아님
@@ -756,8 +756,12 @@ func sight_clear(a: Vector2, b: Vector2) -> bool:
 ## 두 지점 사이에 아무 장애물도 없는지 확인해요 (울타리 너머로는 못 때리게).
 func reach_clear(a: Vector2, b: Vector2, level: int = 0) -> bool:
 	var steps := maxi(1, ceili(a.distance_to(b) / 6.0))
+	var from := cell_of(a)
+	var to := cell_of(b)
 	for i in range(1, steps):
-		if not walkable(cell_of(a.lerp(b, float(i) / steps)), level):
+		var c := cell_of(a.lerp(b, float(i) / steps))
+		# 서 있는 칸은 계단이라도 트여 있어요.
+		if c != from and c != to and not walkable(c, level):
 			return false
 	return true
 
