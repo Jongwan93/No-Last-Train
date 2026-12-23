@@ -343,3 +343,20 @@ func camp(m) -> void:
 	ok(m.raiders.get_child_count() == need - 1 and b.active["have"] == 1, "the rest come back: %d" % m.raiders.get_child_count())
 	for r in m.raiders.get_children(): r.hurt(9999.0, p.position)
 	await wait(0.7); ok(b.done() and m.raiders.get_child_count() == 0, "cleared, nobody respawns"); print(b.note())
+## 첫 목표
+func goals(m) -> void:
+	var g = m.goals; var w = m.world; var p = m.player
+	p.set_process(false); m.cycle.set_process(false)
+	ok(g.current()["id"] == "search" and g.note().contains("뒤지기"), "starts with searching")
+	var z = m.make_zombie_at(p.position + Vector2(900, 0)); z.hurt(9999.0, p.position); ok(g.done.has("kill") and g.current()["id"] == "search", "early ones count, order kept")
+	g.on_search(p.position); ok(g.current()["id"] == "zone", "next")
+	var c := yard(m, 4, 4); w.place_facility(c, "W"); w.place_facility(c + Vector2i(1, 0), "L"); await wait(1.2)
+	ok(g.done.has("bench") and g.done.has("power"), "bench and power")
+	p.in_safe_zone = true; m.cycle.day = 2; m.bounty.finished = 1; await wait(0.7)
+	ok(g.done.has("zone") and g.done.has("night") and g.done.has("job"), "zone, night, job")
+	ok(SaveGame.write(m), "save"); var n: int = g.done.size(); g.done = {}; ok(SaveGame.read(m), "load"); ok(g.done.size() >= n, "saved")
+	p.position = w.center_of(m.trader.cell + Vector2i(0, 1)); p.level = 0
+	for d in WorldMap.DIRS: if w.is_settlement(m.trader.cell + d): p.position = w.center_of(m.trader.cell + d)
+	await wait(0.7); ok(g.done.has("trader"), "trader found")
+	g.finish("shop"); ok(g.current().is_empty() and g.note() == "", "all done, line gone")
+	g.done = {}; Difficulty.show_goals = false; ok(g.note() == "", "can be hidden"); Difficulty.show_goals = true

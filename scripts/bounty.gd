@@ -22,6 +22,7 @@ const ARROWS := "→↘↓↙←↖↑↗"
 var world: WorldMap
 var player: Player
 var cycle: DayCycle
+var finished := 0                 # 지금까지 끝낸 의뢰 수
 var offers := {}                  # 상인 칸 → 오늘 나온 의뢰
 var active := {}                  # 맡은 의뢰 (없으면 빈 Dictionary)
 
@@ -102,6 +103,7 @@ func talk(t: Trader) -> String:
 		player.gain_tree_xp("trade", 20.0)
 		player.gain_tree_xp("combat", 20.0)
 		active = {}
+		finished += 1
 		return "의뢰 완료! %d원을 받았어요 (평판 +12)" % pay
 	var o := offer_of(t)
 	if o.is_empty() or o.get("taken", false):
@@ -280,7 +282,7 @@ func menu_lines(t: Trader) -> String:
 
 
 func to_save() -> Dictionary:
-	return {"active": active, "offers": offers.keys().map(func(c: Vector2i) -> Array: return [c.x, c.y, offers[c]])}
+	return {"finished": finished, "active": active, "offers": offers.keys().map(func(c: Vector2i) -> Array: return [c.x, c.y, offers[c]])}
 
 
 func from_save(d: Dictionary) -> void:
@@ -292,6 +294,7 @@ func from_save(d: Dictionary) -> void:
 		if is_instance_valid(r):
 			r.queue_free()
 	_camp.clear()
+	finished = int(d.get("finished", 0))
 	offers.clear()
 	for o: Array in d.get("offers", []):
 		offers[Vector2i(int(o[0]), int(o[1]))] = _fix(o[2])

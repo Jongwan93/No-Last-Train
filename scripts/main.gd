@@ -32,6 +32,8 @@ var base: BaseSim
 var shop: ShopSim
 var bounty: Bounty
 var pause: PauseMenu
+var goals: Goals
+var fire_lamp: PointLight2D       # 야영지 모닥불 빛
 var customers: Node
 var shop_open := false
 var bed_open := false
@@ -136,6 +138,12 @@ func _ready() -> void:
 	bounty.cycle = cycle
 	bounty.raiders = raiders
 	add_child(bounty)
+	goals = Goals.new()
+	goals.world = world
+	goals.player = player
+	goals.cycle = cycle
+	goals.bounty = bounty
+	add_child(goals)
 	cycle.day_started.connect(func(_d: int) -> void:
 		bounty.on_new_day(traders)
 		shop.arms = maxf(0.0, shop.arms - ShopSim.ARMS_FADE))
@@ -186,6 +194,9 @@ func _ready() -> void:
 	player.message.connect(hud.show_message)
 	player.died.connect(_on_player_died)
 	shop.notice.connect(func(text: String) -> void: hud.show_message(text, 3.0))
+	goals.notice.connect(func(text: String) -> void:
+		hud.show_message(text, 5.0)
+		Sfx.play("levelup"))
 	bounty.notice.connect(func(text: String) -> void:
 		hud.show_message(text, 5.0)
 		Sfx.play("levelup"))
@@ -248,7 +259,12 @@ func _process(delta: float) -> void:
 		_save_note = "안전 구역에 들어와서 자동 저장했어요"
 	_was_safe = player.in_safe_zone
 	hud.job_note = bounty.note()
+	hud.goal_note = goals.note()
 	view.fire_at = bounty.fire_at()
+	fire_lamp.enabled = view.fire_at.is_finite() and cycle.darkness > 0.05
+	if fire_lamp.enabled:
+		fire_lamp.position = world.iso(view.fire_at) - Vector2(0, 12)
+		fire_lamp.energy = cycle.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
 	hud.refresh(player, cycle)
 	_update_settlements(delta)
@@ -930,6 +946,12 @@ func _setup_night_look() -> void:
 	lamp.color = Color(1.0, 0.93, 0.78)
 	lamp.energy = 0.0
 	add_child(lamp)
+	fire_lamp = PointLight2D.new()
+	fire_lamp.texture = tex
+	fire_lamp.texture_scale = 2.2
+	fire_lamp.color = Color(1.0, 0.6, 0.3)
+	fire_lamp.enabled = false
+	add_child(fire_lamp)
 	torch = PointLight2D.new()
 	torch.texture = Mood.cone_texture()
 	torch.color = Color(1.0, 0.95, 0.82)

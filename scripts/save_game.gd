@@ -32,6 +32,7 @@ static func write(main: Node) -> bool:
 		"traders": _traders_to_save(main),
 		"shop": main.shop.to_save(),
 		"bounty": main.bounty.to_save(),
+		"goals": main.goals.to_save(),
 		"zombies": spots,
 		"vehicles": main.vehicles_to_save(),
 		"zactive": main._zactive.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
@@ -82,6 +83,7 @@ static func read(main: Node) -> bool:
 		main._zpop[Vector2i(int(k[0]), int(k[1]))] = [int(k[2]), int(k[3])]
 	main.shop.from_save(data.get("shop", {}))
 	main.bounty.from_save(data.get("bounty", {}))
+	main.goals.from_save(data.get("goals", []))
 	for z: Node in main.zombies.get_children():
 		main.zombies.remove_child(z)
 		z.queue_free()
