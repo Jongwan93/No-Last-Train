@@ -30,6 +30,7 @@ const START_PLANKS := 4
 
 # 파밍과 짐
 const SEARCH_TIME := 1.3          # F를 누르고 있어야 하는 시간
+const TRUNK_ITEMS: Array[String] = ["plank", "food", "bandage", "scrap", "part", "trap", "fuel"]   # 짐칸 창의 1~7번 키
 const REPAIR_TIME := 2.0          # T를 누르고 있어야 하는 시간 (탈것 수리 한 번)
 const NOISE_DOOR := 70.0
 const NOISE_SEARCH := 110.0
@@ -334,19 +335,20 @@ func _drive(delta: float) -> void:
 		if v.air:
 			hint = "W, S: 속도   A, D: 방향   Space: 착륙 (%s)" % ("포장된 도로 위에서" if v.kind == "plane" else "빈 땅 위에서")
 		else:
-			hint = "Space: 이륙%s   R: 내리기   C: 연료 넣기" % ("  (도로를 따라 속도를 낸 뒤)" if v.kind == "plane" else "")
+			hint = "Space: 이륙%s   R: 내리기   C: 연료 넣기" % ("  (도로를 따라 속도를 낸 뒤)" if v.kind == "plane" else "") + "   L: 짐칸"
 	else:
-		hint = "W: 앞으로   S: 브레이크 / 후진   A, D: 핸들   R: 내리기" + ("   C: 연료 넣기" if st["tank"] > 0.0 else "")
+		hint = "W: 앞으로   S: 브레이크 / 후진   A, D: 핸들   R: 내리기" + ("   C: 연료 넣기" if st["tank"] > 0.0 else "") + "   L: 짐칸"
 
 
 func _vehicle_hint(v: Vehicle) -> String:
 	if v.broken():
-		return "망가진 %s   %s" % [v.label(), _repair_hint(v)]
+		return "망가진 %s   L: 짐칸   %s" % [v.label(), _repair_hint(v)]
 	var text := "R: %s 타기" % v.label()
 	if v.stats()["tank"] > 0.0:
 		text += " (연료 %d%%)" % v.fuel_pct()
 		if fuel > 0 and v.fuel_pct() < 99:
 			text += "   C: 연료 넣기"
+	text += "   L: 짐칸"
 	if v.can_repair():
 		text += "   내구도 %d%%   %s" % [v.hp_pct(), _repair_hint(v)]
 	return text
@@ -460,6 +462,57 @@ func _repair(delta: float) -> void:
 	Sfx.play("hammer")
 	gain_tree_xp("engineer", 4.0)
 	message.emit("%s을(를) 고쳤어요 (내구도 %d%%, 남은 부품 %d)" % [v.label(), v.hp_pct(), parts])
+
+
+# ---------------------------------------------------------------- 짐칸 (L키)
+
+## 지금 짐칸을 열 수 있는 탈것: 타고 있는 것이나 옆에 있는 것. 떠 있거나 달리는 중에는 못 열어요.
+func trunk_vehicle() -> Vehicle:
+	if dead or _busy:
+		return null
+	if vehicle != null:
+		return null if vehicle.air or vehicle.alt > 0.05 or absf(vehicle.speed) > 20.0 else vehicle
+	return near_vehicle
+
+
+## 짐칸 창에서 번호를 눌렀을 때. taking = 꺼내는 중인지, all = 그 물건을 전부 옮길지. 0번은 모든 물건.
+func trunk_key(v: Vehicle, n: int, taking: bool, all: bool) -> String:
+	if n > TRUNK_ITEMS.size():
+		return ""
+	var picked: Array = TRUNK_ITEMS if n == 0 else [TRUNK_ITEMS[n - 1]]
+	var moved: Array[String] = []
+	var full := false
+	for item: String in picked:
+		var have: int = v.cargo.get(item, 0) if taking else get_item(item)
+		var count := have if all or n == 0 else mini(1, have)
+		if not taking and count > v.room_for(item):
+			count = v.room_for(item)
+			full = true
+		if count <= 0:
+			continue
+		v.add_cargo(item, -count if taking else count)
+		add_item(item, count if taking else -count)
+		moved.append("%s %d" % [ITEM_NAME[item], count])
+	if moved.is_empty():
+		if full:
+			return "짐칸에 자리가 없어요"
+		return "꺼낼 것이 없어요" if taking else "실을 것이 없어요"
+	return "%s: %s%s" % ["꺼냈어요" if taking else "실었어요", ", ".join(moved), "   (짐칸이 꽉 차서 나머지는 못 실었어요)" if full else ""]
+
+
+func trunk_menu_text(v: Vehicle, taking: bool) -> String:
+	var lines: Array[String] = [
+		"%s 짐칸   %.1f / %d kg      내 짐   %.1f / %d kg" % [v.label(), v.cargo_weight(), int(v.trunk_cap()), carried_weight(), int(carry_cap)],
+		"", "[ 꺼내기 ]" if taking else "[ 싣기 ]",
+	]
+	for i in TRUNK_ITEMS.size():
+		var item := TRUNK_ITEMS[i]
+		lines.append("  %d   %s   (하나 %.1f kg)      짐칸 %d   |   가진 것 %d" % [i + 1, ITEM_NAME[item], ITEM_WEIGHT[item], v.cargo.get(item, 0), get_item(item)])
+	lines.append("  0   전부 %s" % ("꺼내기" if taking else "싣기"))
+	lines.append("")
+	lines.append("숫자: 하나씩      Shift+숫자: 그 물건 전부")
+	lines.append("E: %s로 바꾸기      L: 닫기" % ("싣기" if taking else "꺼내기"))
+	return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- 교본 읽기

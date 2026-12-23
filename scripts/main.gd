@@ -52,6 +52,9 @@ var _veh_records := {}            # 탄 적 있는 탈것 중 먼 곳에 세워 
 var _dev_count := 0
 var books_open := false
 var dev_open := false
+var trunk_open := false
+var trunk_taking := false          # 짐칸 창에서 꺼내는 중인지 (아니면 싣는 중)
+var trunk_of: Vehicle = null       # 짐칸을 열어 둔 탈것
 var _ztick := 0.0
 var _zactive := {}                # 좀비를 풀어 둔 구역들
 var _zpop := {}                   # 구역 → [남은 좀비 수, 그걸 센 날] (멀어져서 거둔 구역)
@@ -232,7 +235,10 @@ func _process(delta: float) -> void:
 	if (books_open or dev_open) and player.dead:
 		books_open = false
 		dev_open = false
-	player.menu_open = trade_open or craft_open or shop_open or bed_open or skills_open or diff_open or books_open or dev_open
+	# 탈것에서 멀어지거나 차가 움직이면 짐칸 창이 닫혀요.
+	if trunk_open and player.trunk_vehicle() != trunk_of:
+		_close_trunk()
+	player.menu_open = trunk_open or trade_open or craft_open or shop_open or bed_open or skills_open or diff_open or books_open or dev_open
 	if not trade_open:
 		gear_page = false
 	if diff_open:
@@ -241,6 +247,8 @@ func _process(delta: float) -> void:
 		hud.set_trade(near_trader().gear_menu_text(player))
 	elif trade_open:
 		hud.set_trade(near_trader().menu_text(player))
+	elif trunk_open:
+		hud.set_trade(player.trunk_menu_text(trunk_of, trunk_taking))
 	elif bed_open:
 		hud.set_trade(_bed_menu_text(player.near_cell))
 	elif shop_open:
@@ -288,6 +296,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			hud.show_message("안전 구역 안에서만 저장할 수 있어요")
 		return
+	if key == KEY_L and not player.dead:
+		if trunk_open:
+			_close_trunk()
+		elif player.trunk_vehicle() != null:
+			trade_open = false
+			craft_open = false
+			shop_open = false
+			bed_open = false
+			skills_open = false
+			books_open = false
+			dev_open = false
+			diff_open = false
+			trunk_open = true
+			trunk_taking = false
+			trunk_of = player.trunk_vehicle()
+		elif player.vehicle != null:
+			hud.show_message("멈춰 서야 짐칸을 열 수 있어요")
+		return
+	if key == KEY_R and trunk_open:
+		_close_trunk()
+		return
+	if key == KEY_E and trunk_open:
+		trunk_taking = not trunk_taking
+		Sfx.play("ui")
+		return
 	if key == KEY_R:
 		if trade_open or craft_open or shop_open or bed_open:
 			trade_open = false
@@ -333,14 +366,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.show_message("소리 끔" if Sfx.muted else "소리 켬")
 		return
 	if key == KEY_F2:
+		_close_trunk()
 		diff_open = not diff_open
 		return
 	if key == KEY_K and not player.dead:
+		_close_trunk()
 		books_open = not books_open
 		dev_open = false
 		skills_open = false
 		return
 	if key == KEY_F4 and not test_map:
+		_close_trunk()
 		dev_open = not dev_open
 		books_open = false
 		return
@@ -354,6 +390,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.toggle_help()
 		return
 	if key == KEY_TAB:
+		_close_trunk()
 		skills_open = not skills_open
 		if skills_open:
 			trade_open = false
@@ -367,7 +404,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		Sfx.play("ui")
 		return
 	var n := key - KEY_0
-	if n >= 0 and n <= 9 and (diff_open or skills_open or bed_open or shop_open or craft_open or trade_open or books_open or dev_open):
+	if n >= 0 and n <= 9 and (diff_open or skills_open or bed_open or shop_open or craft_open or trade_open or books_open or dev_open or trunk_open):
 		Sfx.play("ui")
 	if diff_open:
 		if Difficulty.handle_key(n):
@@ -388,6 +425,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if dev_open:
 		hud.show_message(_dev_key(n), 3.0)
+		return
+	if trunk_open:
+		if n >= 0 and n <= 9 and trunk_of == player.trunk_vehicle():
+			hud.show_message(player.trunk_key(trunk_of, n, trunk_taking, event.shift_pressed), 2.5)
 		return
 	if bed_open:
 		hud.show_message(_bed_key(n, player.near_cell), 2.5)
@@ -420,6 +461,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 # ---------------------------------------------------------------- 탈것
+
+func _close_trunk() -> void:
+	trunk_open = false
+	trunk_of = null
+
 
 ## 새로 올라온 구역의 탈것을 세워요: 원래 거기 있던 것(아직 안 탄 것)과, 내가 타다가 거기 세워 둔 것.
 func _spawn_vehicles(key: Vector2i) -> void:

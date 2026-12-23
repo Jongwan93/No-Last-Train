@@ -8,20 +8,20 @@ extends Node2D
 ##  - 숙련도(books.gd)가 낮으면 느리고 연료를 많이 써요. 헬기와 비행기는 교본을 읽어야 뜰 수 있어요.
 
 ## tank = 연료통 크기(가득 채우면 달릴 수 있는 초), noise = 소리가 퍼지는 거리, ram = 좀비를 칠 때의 위력,
-## cover = 타고 있으면 좀비가 사람 대신 차체를 때림
+## cover = 타고 있으면 좀비가 사람 대신 차체를 때림, trunk = 짐칸에 실을 수 있는 무게(kg)
 const KINDS := {
 	"bicycle": {"name": "자전거", "speed": 430.0, "accel": 520.0, "turn": 6.0, "noise": 70.0, "tank": 0.0, "hp": 60.0,
-		"skill": "", "medium": "ground", "cover": false, "ram": 0.0, "rough": 0.7},
+		"trunk": 5.0, "skill": "", "medium": "ground", "cover": false, "ram": 0.0, "rough": 0.7},
 	"motorcycle": {"name": "오토바이", "speed": 900.0, "accel": 640.0, "turn": 4.2, "noise": 520.0, "tank": 480.0, "hp": 120.0,
-		"skill": "bike", "medium": "ground", "cover": false, "ram": 0.35, "rough": 0.7},
+		"trunk": 10.0, "skill": "bike", "medium": "ground", "cover": false, "ram": 0.35, "rough": 0.7},
 	"car": {"name": "자동차", "speed": 820.0, "accel": 420.0, "turn": 2.8, "noise": 460.0, "tank": 600.0, "hp": 320.0,
-		"skill": "drive", "medium": "ground", "cover": true, "ram": 1.0, "rough": 0.55},
+		"trunk": 80.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.0, "rough": 0.55},
 	"boat": {"name": "보트", "speed": 560.0, "accel": 260.0, "turn": 2.0, "noise": 380.0, "tank": 500.0, "hp": 200.0,
-		"skill": "sail", "medium": "water", "cover": false, "ram": 0.0, "rough": 1.0},
+		"trunk": 60.0, "skill": "sail", "medium": "water", "cover": false, "ram": 0.0, "rough": 1.0},
 	"helicopter": {"name": "헬기", "speed": 1300.0, "accel": 520.0, "turn": 2.4, "noise": 1100.0, "tank": 300.0, "hp": 250.0,
-		"skill": "heli", "medium": "air", "cover": true, "ram": 0.0, "rough": 1.0},
+		"trunk": 60.0, "skill": "heli", "medium": "air", "cover": true, "ram": 0.0, "rough": 1.0},
 	"plane": {"name": "경비행기", "speed": 2100.0, "accel": 480.0, "turn": 1.3, "noise": 900.0, "tank": 360.0, "hp": 180.0,
-		"skill": "plane", "medium": "air", "cover": true, "ram": 0.0, "rough": 1.0},
+		"trunk": 40.0, "skill": "plane", "medium": "air", "cover": true, "ram": 0.0, "rough": 1.0},
 }
 const REPAIR_HP := 40.0          # 수리 한 번에 돌아오는 내구도
 const WRECK_PARTS := 3           # 완전히 망가진 것을 되살리는 첫 수리에 드는 부품 (그 뒤로는 1개씩)
@@ -40,7 +40,8 @@ var fuel := 0.0
 var hp := 100.0
 var air := false                 # 떠 있는지
 var alt := 0.0                   # 화면에 보이는 높이 (0 = 땅, 1 = 다 떴음)
-var used := false                # 플레이어가 타거나 연료를 넣거나 고친 적이 있는지 (그런 것만 저장해요)
+var used := false                # 플레이어가 타거나 연료를 넣거나 고치거나 짐을 실은 적이 있는지 (그런 것만 저장해요)
+var cargo := {}                  # 짐칸에 실은 물건: 이름 → 개수
 var rider: Player = null
 var spin := 0.0                  # 프로펠러 회전 (그리기용)
 var tint := 0                    # 색 (그리기용)
@@ -341,9 +342,35 @@ func repair() -> void:
 	used = true
 
 
+# ---------------------------------------------------------------- 짐칸
+
+func trunk_cap() -> float:
+	return KINDS[kind]["trunk"]
+
+
+func cargo_weight() -> float:
+	var total := 0.0
+	for item: String in cargo:
+		total += cargo[item] * Player.ITEM_WEIGHT[item]
+	return total
+
+
+## 이 물건이 몇 개까지 더 들어가는지
+func room_for(item: String) -> int:
+	return maxi(0, floori((trunk_cap() - cargo_weight()) / Player.ITEM_WEIGHT[item] + 0.001))
+
+
+## 짐칸의 물건 수를 n만큼 바꿔요 (빼려면 음수).
+func add_cargo(item: String, n: int) -> void:
+	cargo[item] = int(cargo.get(item, 0)) + n
+	if cargo[item] <= 0:
+		cargo.erase(item)
+	used = true
+
+
 func to_record() -> Dictionary:
 	return {"id": id, "kind": kind, "x": position.x, "y": position.y, "dir": heading.angle(),
-		"fuel": fuel, "hp": hp, "air": air, "tint": tint}
+		"fuel": fuel, "hp": hp, "air": air, "tint": tint, "cargo": cargo.duplicate()}
 
 
 func from_record(d: Dictionary) -> void:
@@ -356,3 +383,6 @@ func from_record(d: Dictionary) -> void:
 	air = bool(d.get("air", false))
 	alt = 1.0 if air else 0.0
 	tint = int(d.get("tint", 0))
+	cargo = {}
+	for item: String in d.get("cargo", {}):
+		cargo[item] = int(d["cargo"][item])
