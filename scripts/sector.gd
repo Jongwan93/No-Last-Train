@@ -14,9 +14,9 @@ const ALLEY := 2             # 구획 사이 길의 폭
 ## 구역 종류별 건물 구성. yard = 울타리 마당, park = 공원, empty = 빈터, high = 높은 건물 비율
 const DISTRICTS := {
 	Region.RES: {"yard": 0.16, "park": 0.08, "empty": 0.05, "high": 0.02, "types": ["house", "house", "house", "house", "shop"]},
-	Region.COM: {"yard": 0.05, "park": 0.05, "empty": 0.04, "high": 0.14, "types": ["shop", "shop", "shop", "office", "house"]},
+	Region.COM: {"yard": 0.05, "park": 0.05, "empty": 0.04, "high": 0.14, "types": ["shop", "shop", "shop", "shop", "office", "office", "house", "garage", "pcbang", "karaoke", "bar"]},
 	Region.DOWN: {"yard": 0.0, "park": 0.06, "empty": 0.02, "high": 0.55, "types": ["office", "office", "office", "shop"]},
-	Region.IND: {"yard": 0.2, "park": 0.0, "empty": 0.1, "high": 0.05, "types": ["warehouse", "warehouse", "warehouse", "office"]},
+	Region.IND: {"yard": 0.2, "park": 0.0, "empty": 0.1, "high": 0.05, "types": ["warehouse", "warehouse", "warehouse", "warehouse", "office", "garage"]},
 }
 
 var key := Vector2i.ZERO
@@ -39,6 +39,7 @@ var vehicles: Array[Dictionary] = []   # 처음부터 여기 서 있는 탈것�
 var start_cell := Vector2i(-1, -1)
 var dirty := false                # 만들어진 뒤로 뭔가 바뀌었는지
 var stale := false                # 마지막으로 파일에 적은 뒤로 또 바뀌었는지
+var place := ""                   # 특별한 장소 (places.gd). 없으면 빈 글자
 var built := false                # 건물이나 울타리가 있는지 (없으면 안전 구역을 찾아볼 필요가 없어요)
 var extra := {}                   # 기억해 둔 구역을 되살릴 때만: 시설, 덫, 바리케이드 같은 것들
 
@@ -118,8 +119,14 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	s.kind = plan.kind_at(p_key)
 	s.tier = plan.tier_at(Vector2i(s.ox + 32, s.oy + 32))
 	s._terrain(plan)
+	s.place = plan.places.get(p_key, "")
+	var whole: bool = s.place != "" and Places.LIST[s.place]["how"] == "layout"
 	var flags := plan.roads_at(p_key)
-	if s.kind == Region.WILD:
+	if whole:
+		s._roads(flags if s.kind == Region.WILD else flags | 3)
+		Places.lay(s, rng, s.place)
+		s.built = true
+	elif s.kind == Region.WILD:
 		s._roads(flags)
 		if flags != 0 and rng.randf() < 0.28:
 			s._roadside(rng, flags)
@@ -128,9 +135,13 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		s._town(rng)
 		s.built = true
 	s.stamp_solid()
-	s._crates(rng, 11 if s.kind != Region.WILD else 2, 12 if s.kind != Region.WILD else 1, 4)
+	var busy := s.kind != Region.WILD or s.place == "military"
+	s._crates(rng, 11 if busy else 2, 12 if busy else 1, 4)
 	s._pave()
-	s._park(rng, flags)
+	if whole:
+		s._shore_boat(rng)   # 세워 둘 차는 배치에 이미 들어 있어요
+	else:
+		s._park(rng, flags)
 	return s
 
 
@@ -188,6 +199,10 @@ func _park(rng: RandomNumberGenerator, flags: int) -> void:
 			_add_vehicle(rng, "plane", road_cell, along, 0.0)   # 도로를 활주로로 쓰는 간이 비행장
 		elif r < 0.13 and tile_at(road_cell) == ".":
 			_add_vehicle(rng, "car" if rng.randf() < 0.75 else "motorcycle", road_cell, along, 0.4)
+	_shore_boat(rng)
+
+
+func _shore_boat(rng: RandomNumberGenerator) -> void:
 	# 물가의 보트: 모래와 맞닿은 물 위에 떠 있어요.
 	var shore: Array[Vector2i] = []
 	for ly in range(2, S - 2, 3):
@@ -270,11 +285,21 @@ func _town(rng: RandomNumberGenerator) -> void:
 		blocks.sort_custom(func(a: Rect2i, b: Rect2i) -> bool:
 			return Vector2(a.get_center()).distance_squared_to(mid) < Vector2(b.get_center()).distance_squared_to(mid))
 	var d: Dictionary = DISTRICTS[Region.RES if special else kind]
+	if Places.DISTRICTS.has(place):
+		d = Places.DISTRICTS[place]
+	# 경찰서 같은 건물은 가장 넓은 구획에 서요.
+	var main_block := -1
+	if place != "" and Places.LIST[place]["how"] == "feature":
+		for i in blocks.size():
+			if main_block < 0 or blocks[i].get_area() > blocks[main_block].get_area():
+				main_block = i
 	for i in blocks.size():
 		if kind == Region.START and i == 0:
 			start_cell = blocks[i].get_center()   # 빈 광장: 여기서 시작해요
 		elif special and i == (1 if kind == Region.START else 0):
 			_make_settlement(blocks[i])
+		elif i == main_block:
+			Buildings.build(self, rng, blocks[i], Places.LIST[place]["type"], 1)
 		else:
 			_fill_block(rng, blocks[i], d)
 

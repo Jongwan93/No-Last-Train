@@ -1,0 +1,56 @@
+extends SceneTree
+## 화면 확인용: 여러 장소로 가서 화면을 찍어요 (창이 필요해서 --headless 없이 돌려요)
+##   godot --path . -s res://tests/shots.gd -- 저장할폴더 장면...
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	await process_frame
+	var m: Node = load("res://scripts/main.gd").new()
+	m.skip_intro = true; m.map_seed = 777; root.add_child(m)
+	await create_timer(0.5).timeout
+	m.hud.toggle_help()
+	for i in range(1, args.size()):
+		await call("shot_" + args[i], m)
+		await create_timer(0.7).timeout
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(args[0] + "/" + args[i] + ".png")
+	quit()
+func go(m, id: String, at: Vector2i) -> void:
+	var key: Vector2i = m.world.plan.places.find_key(id)
+	m.player.position = m.world.center_of(key * 64 + at)
+	m.player.level = 0; m.player.lift = 0.0
+	await create_timer(1.0).timeout
+	for z in m.zombies.get_children():
+		if z.position.distance_to(m.player.position) < 700.0 and z.get_index() % 3 != 0: z.queue_free()
+	m.player.health = 100.0; m.cam.reset_smoothing()
+## 그 종류의 건물 안, 가장 가까운 바닥
+func inside(m, id: String, type: String) -> void:
+	await go(m, id, Vector2i(30, 24))
+	for b in m.world.buildings.values():
+		if b["type"] == type:
+			for y in range(b["y"] + b["h"] / 2, b["y"] + b["h"]):
+				for x in range(b["x"] + b["w"] / 2, b["x"] + b["w"]):
+					if m.world.tile_at(Vector2i(x, y)) == "f":
+						m.player.position = m.world.center_of(Vector2i(x, y)); m.cam.reset_smoothing()
+						return
+func shot_start(m) -> void:
+	m.player.position = m.world.center_of(m.world.start_cell); m.cam.reset_smoothing()
+func shot_military(m) -> void: await go(m, "military", Vector2i(32, 24))
+func shot_airport(m) -> void: await go(m, "airport", Vector2i(32, 30))
+func shot_chinatown(m) -> void: await go(m, "chinatown", Vector2i(32, 1))
+func shot_port(m) -> void: await go(m, "port", Vector2i(18, 18))
+func shot_beach(m) -> void: await go(m, "beach", Vector2i(32, 36))
+func shot_school_in(m) -> void: await inside(m, "school", "school")
+func shot_police_in(m) -> void: await inside(m, "police", "police")
+func shot_factory_in(m) -> void: await inside(m, "factory", "factory")
+func shot_night(m) -> void:
+	await go(m, "koreatown", Vector2i(32, 1))
+	m.cycle.clock = DayCycle.DAY_LEN + 600.0; m.cycle.is_night = true; m.cycle._next_wave = 1e9
+	await create_timer(0.5).timeout
+func shot_map(m) -> void: m.hud.toggle_world_map()
+func shot_roof(m) -> void:
+	await go(m, "school", Vector2i(30, 24))
+	var b = m.world.buildings.values().filter(func(x): return x["type"] == "gym")[0]
+	var c := Vector2i(b["x"] + b["w"] / 2, b["y"] + b["h"] / 2)
+	var h = m._make_vehicle({"id": "h", "kind": "helicopter", "x": m.world.center_of(c).x, "y": m.world.center_of(c).y, "dir": 0.4, "fuel": 200.0, "hp": 250.0, "level": 1})
+	m.player.level = 1; m.player.lift = 1.0; m.world.set_view_level(1)
+	m.player.position = h.position + Vector2(100, 40); m.cam.reset_smoothing()

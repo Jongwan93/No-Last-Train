@@ -333,6 +333,16 @@ func toggle_world_map() -> void:
 		l.modulate = Color("ffd9a0") if t["start"] else Color(1, 1, 1, 0.92)
 		remove_child(l)
 		_wm_root.add_child(l)
+	# 큰 장소는 점으로 표시해요.
+	for key: Vector2i in plan.places:
+		var mark: Variant = {"military": Color("d8523f"), "airport": Color("6fd0f0"), "port": Color("4a78e0"), "beach": Color("f0a04a")}.get(plan.places[key])
+		if mark == null:
+			continue
+		var dot := ColorRect.new()
+		dot.color = mark
+		dot.size = Vector2(6, 6)
+		dot.position = _wm_point(Vector2(key) + Vector2(0.5, 0.5)) - Vector2(3, 3)
+		_wm_root.add_child(dot)
 	_wm_me = ColorRect.new()
 	_wm_me.color = Color("ff4d3d")
 	_wm_me.size = Vector2(10, 10)
@@ -342,8 +352,8 @@ func toggle_world_map() -> void:
 	_wm_me_label.modulate = Color("ff8a7a")
 	remove_child(_wm_me_label)
 	_wm_root.add_child(_wm_me_label)
-	var title := _make_label(Vector2(24, 16), Vector2(1200, 60), 16)
-	title.text = "전체 지도   가로 %d칸 × 세로 %d칸   ·   N: 닫기\n파랑 = 강과 바다,  짙은 초록 = 숲,  회색 = 바위산,  밝은 회색 = 도시,  흰 선 = 도로,  노랑 = 생존자 거점" % [Region.TW, Region.TH]
+	var title := _make_label(Vector2(24, 16), Vector2(1200, 84), 16)
+	title.text = "전체 지도   가로 %d칸 × 세로 %d칸   ·   N: 닫기\n파랑 = 강과 바다,  짙은 초록 = 숲,  회색 = 바위산,  밝은 회색 = 도시,  흰 선 = 도로,  노랑 = 생존자 거점\n점: 빨강 = 군부대,  하늘 = 공항,  파랑 = 항구,  주황 = 해변 가게" % [Region.TW, Region.TH]
 	remove_child(title)
 	_wm_root.add_child(title)
 

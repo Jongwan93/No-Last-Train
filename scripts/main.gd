@@ -910,8 +910,8 @@ func _refill_zombies() -> void:
 ## 이 구역에 평소 있는 좀비 수. 도심일수록, 시작 마을에서 멀수록 많아요.
 func _sector_target(key: Vector2i) -> int:
 	var kind: int = world.plan.kind_at(key)
-	var n := Difficulty.zombie_count / 5.0 * Region.DENSITY[kind]
-	if kind == Region.WILD and world.plan.roads_at(key) != 0:
+	var n := Difficulty.zombie_count / 5.0 * world.plan.density_at(key)
+	if kind == Region.WILD and not world.plan.places.has(key) and world.plan.roads_at(key) != 0:
 		n *= 2.0
 	return roundi(n * lerpf(0.7, 1.5, world.tier_of(key * Region.S + Vector2i(32, 32))))
 

@@ -32,6 +32,7 @@ var roads := PackedByteArray()     # 1 = 구역 서쪽 변에 도로, 2 = 북쪽
 var wet := PackedByteArray()       # 1 = 강이나 바다가 걸칠 수 있는 구역 (칸마다 따져 봐야 해요)
 ## 도시와 마을. {"name", "x", "y"(중심 구역), "r"(반지름, 구역 수), "rank"(0 마을 ~ 3 대도시), "ind"(공단 방향)}
 var towns: Array[Dictionary] = []
+var places := {}                   # 구역 → 특별한 장소 (places.gd)
 var river := PackedVector2Array()  # 강의 중심선 (칸 좌표)
 var start_key := Vector2i.ZERO     # 시작 구역
 var start_cell := Vector2i.ZERO    # 시작 칸 (시작 구역을 만든 뒤 정확한 값으로 바뀌어요)
@@ -58,6 +59,7 @@ func _init(p_seed: int) -> void:
 	_place_towns(rng)
 	_mark_towns(rng)
 	_make_roads(rng)
+	places = Places.scatter(self)
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:
@@ -331,6 +333,13 @@ func kind_at(key: Vector2i) -> int:
 	return kind[key.y * SW + key.x] if has(key) else WILD
 
 
+## 평소 좀비 밀도. 특별한 장소는 저마다 달라요.
+func density_at(key: Vector2i) -> float:
+	if places.has(key):
+		return Places.LIST[places[key]]["zombies"]
+	return DENSITY[kind_at(key)]
+
+
 func roads_at(key: Vector2i) -> int:
 	return roads[key.y * SW + key.x] if has(key) else 0
 
@@ -353,10 +362,13 @@ func town_at(key: Vector2i) -> Dictionary:
 ## 화면에 보여 줄 지금 위치 이름: "애쉬포드 · 주택가", 마을 밖이면 "야외"
 func place_name(key: Vector2i) -> String:
 	var k := kind_at(key)
+	var spot := Places.name_of(places.get(key, ""))
 	if k == WILD:
+		if spot != "":
+			return spot
 		return "도로" if roads_at(key) != 0 else "야외"
 	var t := town_at(key)
-	return "%s · %s" % [t.get("name", "?"), KIND_NAMES[k]]
+	return "%s · %s" % [t.get("name", "?"), spot if spot != "" else KIND_NAMES[k]]
 
 
 static func _hash(x: int, y: int) -> int:

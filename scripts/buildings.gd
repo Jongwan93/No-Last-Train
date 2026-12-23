@@ -24,6 +24,22 @@ const FURNITURE := {
 	"rack": {"name": "창고 선반", "loot": "parts"},
 	"crates": {"name": "상자 더미", "loot": "planks"},
 	"cabinet": {"name": "서류함", "loot": "desk"},
+	"locker": {"name": "사물함", "loot": "locker"},
+	"gunrack": {"name": "총기함", "loot": "guns"},
+	"armyrack": {"name": "무기고 선반", "loot": "arms"},
+	"firerack": {"name": "소방 장비대", "loot": "fire"},
+	"toolbench": {"name": "공구대", "loot": "tools"},
+	"machine": {"name": "기계", "loot": "parts"},
+	"pallet": {"name": "화물 더미", "loot": "cargo"},
+	"pc": {"name": "컴퓨터 자리", "loot": "seat"},
+	"karaoke": {"name": "노래방 기계", "loot": ""},
+	"bar": {"name": "술 진열장", "loot": "drinks"},
+	"display": {"name": "전시장", "loot": "museum"},
+	"schooldesk": {"name": "책걸상", "loot": "seat"},
+	"blackboard": {"name": "칠판", "loot": ""},
+	"grill": {"name": "불판 식탁", "loot": "kitchen"},
+	"bench": {"name": "긴 의자", "loot": ""},
+	"firstaid": {"name": "약장", "loot": "firstaid"},
 }
 
 ## 방 종류 → 그 방에 놓는 가구 (앞에서부터 차례로, 자리가 되는 만큼)
@@ -37,6 +53,33 @@ const ROOMS := {
 	"shop": ["register", "shelf", "shelf", "fridge", "shelf", "shelf", "shelf"],
 	"office": ["desk", "cabinet", "desk", "bookshelf", "desk", "cabinet"],
 	"storage": ["rack", "crates", "rack", "crates", "rack", "rack"],
+	"cells": ["bed", "toilet", "bed"],
+	"armsroom": ["gunrack", "locker", "gunrack", "locker"],
+	"armydepot": ["armyrack", "armyrack", "crates", "locker", "armyrack"],
+	"dorm": ["bed", "locker", "bed", "locker", "bed", "locker"],
+	"fireroom": ["firerack", "locker", "firerack", "toolbench"],
+	"infirmary": ["firstaid", "bed", "sink", "bed"],
+	"classroom": ["blackboard", "schooldesk", "schooldesk", "schooldesk", "schooldesk", "schooldesk", "bookshelf"],
+	"gymhall": ["bench", "locker", "bench", "crates", "bench"],
+	"gallery": ["display", "display", "display", "bench"],
+	"workshop": ["toolbench", "rack", "toolbench", "machine", "rack"],
+	"assembly": ["machine", "machine", "toolbench", "machine", "pallet"],
+	"loading": ["pallet", "pallet", "rack", "pallet"],
+	"pcroom": ["register", "pc", "pc", "pc", "pc", "fridge", "pc", "pc"],
+	"singing": ["karaoke", "sofa", "table", "sofa"],
+	"barroom": ["bar", "table", "sofa", "bar", "table"],
+	"diner": ["register", "table", "table", "table", "fridge", "table"],
+	"grillroom": ["register", "grill", "grill", "grill", "fridge", "grill"],
+	"cookroom": ["stove", "counter", "fridge", "counter", "stove", "sink"],
+	"market": ["register", "shelf", "fridge", "shelf", "shelf", "crates", "shelf"],
+	"lounge": ["bench", "bench", "register", "shelf", "bench", "tv"],
+	"hangarhall": ["toolbench", "rack", "pallet", "toolbench"],
+}
+
+## 넓은 방의 가운데에 한 칸씩 띄워 줄 맞춰 놓는 가구
+const ISLANDS := {
+	"classroom": "schooldesk", "pcroom": "pc", "gallery": "display", "loading": "pallet", "assembly": "machine",
+	"grillroom": "grill", "diner": "table", "armydepot": "crates", "lounge": "bench", "market": "shelf",
 }
 
 ## 건물 종류. rooms = 방을 나눈 순서대로 붙는 방 종류. roof/wall/floor = 색
@@ -49,6 +92,51 @@ const TYPES := {
 		"roof": Color("7d848f"), "wall": Color("aab0b8"), "floor": Color("70757e")},
 	"warehouse": {"name": "창고", "rooms": ["storage", "storage", "office"],
 		"roof": Color("6f7a6a"), "wall": Color("9aa392"), "floor": Color("6a6a64")},
+	# 여기부터는 places.gd의 장소들과 상가에 섞이는 가게. sign = 간판을 달아요. split = 방을 덜 나눠요 (클수록 넓은 방)
+	"garage": {"name": "정비소", "sign": true, "split": 2, "rooms": ["workshop", "office"],
+		"roof": Color("6b6f78"), "wall": Color("b08a4a"), "floor": Color("5c5c5a")},
+	"pcbang": {"name": "피씨방", "sign": true, "split": 2, "rooms": ["pcroom", "storage"],
+		"roof": Color("3f4a66"), "wall": Color("5d6f9a"), "floor": Color("3c3f4a")},
+	"karaoke": {"name": "노래방", "sign": true, "rooms": ["singing", "singing", "singing", "barroom"],
+		"roof": Color("5a3f66"), "wall": Color("8a5f9a"), "floor": Color("4a3a4f")},
+	"bar": {"name": "단란주점", "sign": true, "split": 1, "rooms": ["barroom", "singing", "storage"],
+		"roof": Color("4a3038"), "wall": Color("7f4a55"), "floor": Color("4f3a34")},
+	"chinese": {"name": "중국집", "sign": true, "split": 2, "rooms": ["diner", "cookroom"],
+		"roof": Color("8a2f2a"), "wall": Color("c9a24a"), "floor": Color("7a4a3a")},
+	"bbq": {"name": "고깃집", "sign": true, "split": 2, "rooms": ["grillroom", "cookroom"],
+		"roof": Color("5f4436"), "wall": Color("b57a4a"), "floor": Color("6a5444")},
+	"grocer": {"name": "식료품점", "sign": true, "split": 1, "rooms": ["market", "storage"],
+		"roof": Color("4f7a55"), "wall": Color("a9b89a"), "floor": Color("8f8f84")},
+	"kiosk": {"name": "매점", "sign": true, "split": 2, "rooms": ["market", "storage"],
+		"roof": Color("7a8f5a"), "wall": Color("c2c2a0"), "floor": Color("8f8f84")},
+	"beachshop": {"name": "해변 가게", "sign": true, "split": 2, "rooms": ["market", "diner"],
+		"roof": Color("4a8a94"), "wall": Color("e0d4b0"), "floor": Color("a8956c")},
+	"lodge": {"name": "산장", "sign": true, "split": 1, "rooms": ["studio", "bedroom", "workshop"],
+		"roof": Color("5a4030"), "wall": Color("8a6a48"), "floor": Color("6f5238")},
+	"police": {"name": "경찰서", "sign": true, "bath": true, "rooms": ["office", "armsroom", "cells", "office", "armsroom"],
+		"roof": Color("3a4f78"), "wall": Color("aab4c4"), "floor": Color("6a707c")},
+	"firehouse": {"name": "소방서", "sign": true, "split": 1, "rooms": ["fireroom", "dorm", "infirmary"],
+		"roof": Color("8f3a30"), "wall": Color("c4a89a"), "floor": Color("6e6a66")},
+	"museum": {"name": "박물관", "sign": true, "split": 1, "rooms": ["gallery", "gallery", "office", "gallery"],
+		"roof": Color("8a8064"), "wall": Color("d4c9a8"), "floor": Color("8c7a62")},
+	"school": {"name": "학교", "sign": true, "bath": true, "rooms": ["classroom", "classroom", "classroom", "infirmary", "office", "classroom"],
+		"roof": Color("8f7a5a"), "wall": Color("d0b890"), "floor": Color("9a8260")},
+	"gym": {"name": "체육관", "sign": true, "split": 3, "rooms": ["gymhall"],
+		"roof": Color("5a7a8a"), "wall": Color("b0b8b8"), "floor": Color("a8804c")},
+	"terminal": {"name": "공항 터미널", "sign": true, "split": 1, "rooms": ["lounge", "diner", "office", "lounge"],
+		"roof": Color("8a949c"), "wall": Color("c4ccd0"), "floor": Color("8a8e90")},
+	"hangar": {"name": "격납고", "sign": true, "split": 3, "rooms": ["hangarhall"],
+		"roof": Color("6a7278"), "wall": Color("949ca0"), "floor": Color("66686a")},
+	"tower": {"name": "관제탑", "sign": true, "split": 3, "rooms": ["office"],
+		"roof": Color("7a8490"), "wall": Color("b8c0c4"), "floor": Color("70757e")},
+	"factory": {"name": "공장", "sign": true, "split": 1, "rooms": ["assembly", "assembly", "loading", "office"],
+		"roof": Color("6a5a50"), "wall": Color("8f8278"), "floor": Color("5e5c58")},
+	"depot": {"name": "물류창고", "sign": true, "split": 2, "rooms": ["loading", "loading"],
+		"roof": Color("4f6a80"), "wall": Color("9aa8b0"), "floor": Color("66686a")},
+	"barracks": {"name": "막사", "sign": true, "split": 1, "rooms": ["dorm", "dorm", "infirmary", "dorm"],
+		"roof": Color("4f5a3c"), "wall": Color("7a8262"), "floor": Color("62604e")},
+	"armory": {"name": "무기고", "sign": true, "split": 1, "rooms": ["armydepot", "armydepot", "office"],
+		"roof": Color("40482f"), "wall": Color("6a7050"), "floor": Color("54534a")},
 }
 
 
@@ -64,7 +152,7 @@ static func build(w: Sector, rng: RandomNumberGenerator, r: Rect2i, type: String
 	# 안쪽을 방으로 나눠요.
 	var rooms: Array[Rect2i] = []
 	var gaps := {}   # 방과 방 사이의 문 자리
-	_split_rooms(w, rng, r.grow(-1), rooms, gaps, 0)
+	_split_rooms(w, rng, r.grow(-1), rooms, gaps, TYPES[type].get("split", 0))
 
 	# 바깥문: 밖이 길이고 안이 바닥인 벽 칸 중에서 골라요.
 	var spots: Array[Vector2i] = []
@@ -168,31 +256,44 @@ static func _furnish(w: Sector, rng: RandomNumberGenerator, building: Rect2i, ro
 		spots[i] = spots[j]
 		spots[j] = tmp
 	var list: Array = ROOMS[kind]
-	var limit := mini(list.size(), ceili(room.size.x * room.size.y * 0.4))
+	# 넓은 방은 목록을 되풀이해서 채워요 (교실의 책걸상, 물류창고의 화물).
+	var area := room.size.x * room.size.y
+	var limit := mini(maxi(list.size(), ceili(area * 0.2)), ceili(area * 0.4))
 	var placed := 0
 	for c in spots:
 		if placed >= limit:
 			break
-		w.set_tile(c, "u")
-		# 가구 때문에 못 가는 곳이 생기면 그 자리는 포기해요.
-		if not _all_reachable(w, building):
-			w.set_tile(c, "f")
-			continue
-		var id: String = list[placed]
-		# 등을 댈 벽이 어느 쪽인지: 0 = 위(y-1), 1 = 오른쪽(x+1), 2 = 아래(y+1), 3 = 왼쪽(x-1)
-		var rot := 0
-		var sides: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
-		for k in 4:
-			if w.tile_at(c + sides[k]) == "w":
-				rot = k
-				break
-		var loot_kind: String = FURNITURE[id]["loot"]
-		w.furniture[c] = {
-			"type": id, "rot": rot,
-			"items": roll(rng, loot_kind, w.tier),
-			"searched": loot_kind == "",
-		}
-		placed += 1
+		if _place(w, rng, building, c, list[placed % list.size()]):
+			placed += 1
+	if not ISLANDS.has(kind):
+		return
+	for y in range(room.position.y + 2, room.end.y - 2, 2):
+		for x in range(room.position.x + 2, room.end.x - 2, 2):
+			var c := Vector2i(x, y)
+			if w.tile_at(c) == "f" and not gaps.has(c) and rng.randf() < 0.8:
+				_place(w, rng, building, c, ISLANDS[kind])
+
+
+## 이 칸에 가구를 놓아요. 가구 때문에 못 가는 곳이 생기면 포기하고 false
+static func _place(w: Sector, rng: RandomNumberGenerator, building: Rect2i, c: Vector2i, id: String) -> bool:
+	w.set_tile(c, "u")
+	if not _all_reachable(w, building):
+		w.set_tile(c, "f")
+		return false
+	# 등을 댈 벽이 어느 쪽인지: 0 = 위(y-1), 1 = 오른쪽(x+1), 2 = 아래(y+1), 3 = 왼쪽(x-1)
+	var rot := 0
+	var sides: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+	for k in 4:
+		if w.tile_at(c + sides[k]) == "w":
+			rot = k
+			break
+	var loot_kind: String = FURNITURE[id]["loot"]
+	w.furniture[c] = {
+		"type": id, "rot": rot,
+		"items": roll(rng, loot_kind, w.tier),
+		"searched": loot_kind == "",
+	}
+	return true
 
 
 ## 건물 안의 바닥과 문 칸이 전부 서로 이어져 있는지
@@ -281,4 +382,78 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 				items["scrap"] = 1
 			if rng.randf() < 0.12:
 				items["fuel"] = 1
+		"locker":
+			if rng.randf() < 0.3:
+				items["bandage"] = 1
+			if rng.randf() < 0.25:
+				items["food"] = 1
+			if rng.randf() < 0.12:
+				items["a:jacket"] = 1
+			if rng.randf() < 0.2:
+				items["money"] = rng.randi_range(3, 20)
+		"guns":
+			# 경찰서 총기함: 탄약은 흔하고 총은 가끔
+			if rng.randf() < 0.7:
+				items["ammo:9mm"] = rng.randi_range(4, 10)
+			if rng.randf() < 0.3:
+				items["ammo:shell"] = rng.randi_range(2, 5)
+			var r := rng.randf()
+			if r < 0.2:
+				items["w:pistol"] = 1
+			elif r < 0.28:
+				items["w:shotgun"] = 1
+			elif r < 0.42:
+				items["a:vest"] = 1
+		"arms":
+			if rng.randf() < 0.6:
+				items["ammo:rifle"] = rng.randi_range(4, 10)
+			if rng.randf() < 0.4:
+				items["ammo:9mm"] = rng.randi_range(6, 14)
+			var r := rng.randf()
+			if r < 0.15:
+				items["w:rifle"] = 1
+			elif r < 0.25:
+				items["a:riot"] = 1
+			elif r < 0.38:
+				items["a:vest"] = 1
+		"fire":
+			if rng.randf() < 0.3:
+				items["w:hatchet"] = 1
+			if rng.randf() < 0.25:
+				items["a:helmet"] = 1
+			if rng.randf() < 0.5:
+				items["bandage"] = rng.randi_range(1, 2)
+		"tools":
+			if rng.randf() < 0.6:
+				items["part"] = rng.randi_range(1, 3)
+			if rng.randf() < 0.5:
+				items["scrap"] = rng.randi_range(1, 2) + bonus
+			if rng.randf() < 0.35:
+				items["fuel"] = 1
+			if rng.randf() < 0.08:
+				items["w:pipe"] = 1
+		"cargo":
+			var pick: String = ["food", "plank", "scrap", "bandage", "fuel"][rng.randi_range(0, 4)]
+			items[pick] = 1 if pick == "fuel" else rng.randi_range(2, 4) + bonus
+		"seat":
+			if rng.randf() < 0.2:
+				items["money"] = rng.randi_range(1, 8)
+			if rng.randf() < 0.15:
+				items["food"] = 1
+			if rng.randf() < 0.06:
+				items["book"] = 1
+		"drinks":
+			if rng.randf() < 0.6:
+				items["food"] = 1
+			if rng.randf() < 0.4:
+				items["money"] = rng.randi_range(5, 25)
+		"museum":
+			if rng.randf() < 0.35:
+				items["money"] = rng.randi_range(20, 60)
+			if rng.randf() < 0.3:
+				items["book:" + Books.roll(rng)] = 1
+			if rng.randf() < 0.08:
+				items["w:hatchet"] = 1
+		"firstaid":
+			items["bandage"] = rng.randi_range(2, 4)
 	return items
