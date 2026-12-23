@@ -7,7 +7,6 @@ func _initialize() -> void:
 	var m: Node = load("res://scripts/main.gd").new()
 	m.skip_intro = true; m.map_seed = 777; root.add_child(m)
 	await create_timer(0.5).timeout
-	m.hud.toggle_help()
 	for i in range(1, args.size()):
 		await call("shot_" + args[i], m)
 		await create_timer(0.7).timeout
@@ -102,3 +101,19 @@ func shot_camp(m) -> void:
 	m.player.position = m.world.center_of(b.target() * 64 + Vector2i(32, 32)); await create_timer(1.2).timeout
 	m.player.position = b.fire_at() + Vector2(330, -120); m.player.light_on = false
 	m.cycle.is_night = true; m.cycle.clock = DayCycle.DAY_LEN + 600.0; m.cycle._next_wave = 1e9; await create_timer(0.8).timeout
+## 소지품 창과 몸 상태 창, 시계
+func dress(m) -> void:
+	var p = m.player
+	for id in ["watch", "hikebag", "vest", "ironpads", "scarf", "gloves", "shinguard", "glasses", "jacket"]: p.give_armor(id)
+	p.give_weapon("hatchet"); p.give_weapon("knife"); p.give_weapon("pistol"); p.hold("knife", true)
+	p.ammo["9mm"] = 14; p.food = 3; p.bandages = 2; p.scrap = 2; p.money = 45; p.add_item("book:drive1", 1)
+	p.hurt(9.0, "l_arm"); p.hurt(26.0, "r_thigh"); p.hurt(14.0, "head"); p.use_bandage("r_thigh"); p.hunger = 74.0
+func shot_bag(m) -> void:
+	dress(m); m.bag_open = true
+func shot_body(m) -> void:
+	dress(m); m.body_open = true
+func shot_watch(m) -> void:
+	dress(m); m.player.stamina = 5.0; m.player.set_process(false)
+func shot_help(m) -> void: m.hud.toggle_help()
+func shot_build(m) -> void: m.build_open = true
+func shot_note(m) -> void: m.note_open = true

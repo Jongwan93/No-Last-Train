@@ -1,29 +1,26 @@
 class_name Hud
 extends CanvasLayer
-## 화면 위 정보: 스태미나 바, 현재 위치(지상/지붕), 조작 안내, 동작 힌트.
+## 화면 위 정보. 평소에는 거의 아무것도 안 보여요: 수치와 조작법은 띄우지 않고, 몸과 물건으로 알게 해요.
+##  - 시계를 찾아서 차면 오른쪽 위에 시계 (watch_face.gd)
+##  - 숨이 차거나 피가 나면 오른쪽에 작은 그림 (moodles.gd)
+##  - 탈것에 타면 아래 가운데에 계기판 (dashboard.gd)
+##  - H: 몸 상태 (body_panel.gd), I: 소지품 (bag_panel.gd), J: 수첩, F1: 조작 안내
 
-const BAR_W := 260.0
-const BAR_H := 16.0
-
-var _font := SystemFont.new()
-var _bar_fill: ColorRect
-var _hp_fill: ColorRect
-var _status: Label
+var _font := UiPanel.font()
+var watch: WatchFace
+var moodles: Moodles
+var dash: Dashboard
+var body: BodyPanel
+var bag: BagPanel
 var _hint: Label
 var _msg: Label
 var _msg_time := 0.0
-var _clock: Label
-var _heat_fill: ColorRect
-var _heat_label: Label
-var _bag: Label
+var _help_bg: ColorRect
 var _help: Label
-var _build: Label
-var _gear: Label
 var _job_bg: ColorRect
 var _job_left: Label
 var _job_right: Label
 var _hurt: ColorRect                # 맞았을 때와 체력이 낮을 때 화면이 붉어져요
-var shop_note := ""                # 가게가 있으면 평판을 여기에 적어요 (main.gd가 채움)
 
 # 미니맵: 화면과 같은 방향이 되도록 45도 돌려서 보여줘요.
 const MAP_PX := 2.0               # 지도 한 칸을 미니맵에서 몇 픽셀로 그릴지
@@ -42,11 +39,7 @@ var _map_dirty := false
 var _map_row := -1                # 그리는 중인 줄 (-1 = 안 그리는 중)
 var _map_next := Vector2i.ZERO    # 그리는 중인 그림의 왼쪽 위 칸
 var _map_img: Image
-var job_note := ""                # 맡은 용병 의뢰 한 줄 (main.gd가 정해요)
 var job_at := Vector2(-1, -1)     # 그 의뢰로 가야 할 칸
-var goal_note := ""               # 첫 목표 한 줄
-var _goal: Label
-var _job: Label
 var _wm_job: Label
 var _trade_was := ""
 var _wm_root: Control
@@ -57,46 +50,17 @@ var _trade: Label
 
 
 func _ready() -> void:
-	# 한글이 깨지지 않도록 시스템의 한글 글꼴을 써요.
-	_font.font_names = PackedStringArray([
-		"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "sans-serif",
-	])
-
 	_hurt = ColorRect.new()
 	_hurt.color = Color(0.7, 0.05, 0.05, 0.0)
 	_hurt.size = Vector2(1280, 720)
 	_hurt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hurt)
 
-	_hp_fill = _make_bar(20.0, Color("d9534f"))
-	_bar_fill = _make_bar(44.0, Color("6fcf6f"))
-
-	_status = _make_label(Vector2(20, 70), Vector2(1100, 28), 18)
-	_bag = _make_label(Vector2(20, 98), Vector2(1100, 26), 16)
-	_build = _make_label(Vector2(20, 124), Vector2(900, 26), 16)
-	_build.modulate = Color("9fd0ff")
-	_gear = _make_label(Vector2(20, 150), Vector2(1100, 26), 16)
-	_gear.modulate = Color("ffd9a0")
-	var help := _make_label(Vector2(20, 182), Vector2(700, 520), 14)
-	help.modulate = Color(1, 1, 1, 0.7)
-	_help = help
-	help.text = "WASD / 방향키: 이동 (화면 방향 기준)\n오른쪽 버튼 누르고 있기: 조준 (걷는 방향과 상관없이 마우스 쪽을 봐요)   왼쪽 클릭: 공격   조준 중 Space: 밀치기\nZ: 무기 바꾸기   V: 재장전   (총소리는 아주 멀리 퍼져요)\nTab: 기술 (프리러닝·전투·은신·공학·장사, A D로 갈래 바꾸기)\nShift: 달리기 (소리가 멀리 퍼져요)\nSpace: 넘기 · 오르기 · 내려가기\nShift+Space: 지붕 사이 도약\nE: 표시된 칸에 짓기 (B로 종류 고르기)   X: 옆 시설 철거\n출입구를 다 막으면 안전 구역. 작업대·발전기·태양광판·포탑·텃밭은 그 안에만 지어요\nF: 상자와 가구 뒤지기 (누르고 있기)   H: 붕대   G: 음식\n건물: 노란 차양이 문이에요. R로 문을 열고 닫아요 (걸어가서 밀어도 열려요). 문을 다 닫으면 임시 거점\nQ: 안전 구역 창고 (고철 넣기, 부품 꺼내기)\nR: 상인과 거래 / 작업대 / 발전기 켜고 끄기 / 텃밭 수확 / 내 가게 관리 / 침상과 주민\nP: 안전 구역에서 저장 (안전 구역에 들어갈 때와 아침에 자동 저장)   Ctrl+N: 새 게임\nM: 미니맵 숨기기 / 보이기 (노랑 = 생존자 거점, 초록 = 내 안전 구역, 빨간 점 = 나)   N: 전체 지도\n좀비: 회색 = 보통, 보라 = 지붕에 기어오름, 큰 붉은 놈 = 울타리를 부숨\n탈것: 옆에서 R로 타고 내려요. W 앞으로, S 브레이크와 후진, A / D 핸들. C로 연료통을 넣어요. 부품이 있으면 옆에서 T를 눌러 고쳐요. L로 짐칸을 열어요. 세워 둔 차는 길을 막아서 출입구를 막는 데 써요 (Space로 넘기). 헬기와 비행기는 Space로 뜨고 내려요\nK: 교본 읽기 (탈것 숙련도는 책장에서 찾은 교본을 읽어서 올려요)\nU: 손전등 켜기 / 끄기 (밤에 켜면 앞이 보이지만 좀비 눈에도 잘 띄어요. 안개가 끼면 서로 잘 안 보여요)\nF2: 난이도 조절 (좀비 수, 뛰는 좀비, 특수 좀비, 밤 습격)\nF3: 소리 켜기 / 끄기\nEsc: 열린 창 닫기 / 잠깐 멈추기 (소리 크기, 전체 화면, 첫 목표 안내, 끝내기)\nF1: 이 도움말 숨기기 / 보이기"
-
-	# 오른쪽 위: 날짜와 시각, 소음 수치
-	_clock = _make_label(Vector2(880, 16), Vector2(380, 30), 20)
-	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_heat_fill = _make_bar(52.0, Color("e0a030"))
-	_heat_fill.position.x = 1260.0 - BAR_W - 2.0
-	_heat_fill.get_parent().get_child(_heat_fill.get_index() - 1).position.x = 1260.0 - BAR_W - 4.0
-	_heat_label = _make_label(Vector2(780, 76), Vector2(480, 26), 15)
-	_heat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-
-	_job = _make_label(Vector2(560, 124), Vector2(700, 26), 15)
-	_job.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_job.modulate = Color("ffd36e")
-	_goal = _make_label(Vector2(560, 150), Vector2(700, 26), 15)
-	_goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_goal.modulate = Color("b8e6a0")
+	watch = WatchFace.new()
+	moodles = Moodles.new()
+	dash = Dashboard.new()
+	for part: Control in [moodles, dash, watch]:
+		add_child(part)
 
 	# 거래 창 (상인 옆에서 R)
 	_trade_bg = ColorRect.new()
@@ -108,26 +72,56 @@ func _ready() -> void:
 	_trade = _make_label(Vector2(724, 128), Vector2(520, 560), 17)
 	_trade.visible = false
 
-	_hint = _make_label(Vector2(0, 610), Vector2(1280, 36), 22)
+	_hint = _make_label(Vector2(0, 660), Vector2(1280, 30), 17)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.modulate = Color(1, 1, 1, 0.75)
 
-	_msg = _make_label(Vector2(0, 560), Vector2(1280, 36), 20)
+	_msg = _make_label(Vector2(0, 536), Vector2(1280, 30), 18)
 	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_msg.modulate = Color("ff8a7a")
+	_msg.modulate = Color("f0d9b8")
+
+	body = BodyPanel.new()
+	bag = BagPanel.new()
+	add_child(body)
+	add_child(bag)
+
+	_help_bg = ColorRect.new()
+	_help_bg.color = Color(0.05, 0.055, 0.065, 0.95)
+	_help_bg.size = Vector2(1280, 720)
+	_help_bg.visible = false
+	add_child(_help_bg)
+	_help = _make_label(Vector2(90, 40), Vector2(1100, 640), 16)
+	_help.visible = false
+	_help.text = HELP
 
 
-func _make_bar(y: float, color: Color) -> ColorRect:
-	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, 0.55)
-	bg.position = Vector2(20, y)
-	bg.size = Vector2(BAR_W + 4, BAR_H + 4)
-	add_child(bg)
-	var fill := ColorRect.new()
-	fill.color = color
-	fill.position = Vector2(22, y + 2)
-	fill.size = Vector2(BAR_W, BAR_H)
-	add_child(fill)
-	return fill
+## 화면 조각들에 플레이어와 시계를 이어 줘요.
+func setup(player: Player, cycle: DayCycle) -> void:
+	for part: UiPanel in [watch, moodles, dash, body, bag]:
+		part.player = player
+	watch.cycle = cycle
+
+
+const HELP := """조작 안내                                                                                             F1: 닫기
+
+[ 움직이기 ]
+W A S D  걷기        Shift  달리기        Space  울타리나 세워 둔 차 넘기        마우스 휠  멀리 보기 / 가까이 보기
+[ 싸우기 ]
+오른쪽 버튼 누르고 있기  조준        왼쪽 클릭  공격        조준 중 Space  밀치기        Z  무기 바꾸기        V  재장전
+[ 살피기 ]
+F 누르고 있기  상자, 가구, 바닥의 짐 뒤지기        R  문, 탈것, 상인, 작업대처럼 옆에 있는 것 쓰기
+H  몸 상태 (다친 곳에 붕대 감기)        I  소지품과 입은 것        G  음식 먹기        K  교본 읽기        U  손전등
+Tab  기술        J  수첩 (할 일과 의뢰)        M  주변 지도        N  전체 지도
+[ 짓기 ]
+B  무엇을 지을지 고르기        E  바라보는 칸에 짓기, 바리케이드 걷기        X  옆 시설 철거, 짓기 그만두기
+Q  안전 구역의 창고에 고철 넣고 만든 물건 꺼내기
+출입구를 모두 막은 곳은 안전 구역이 돼요. 작업대나 텃밭은 그 안에만 지을 수 있어요.
+[ 탈것 ]
+R  타고 내리기        W  앞으로        S  브레이크와 후진        A D  핸들        C  연료 넣기        L  짐칸
+T 누르고 있기  옆에서 수리 (부품)        Space  헬기와 비행기 뜨고 내리기 (비행기는 도로에서 속도를 낸 뒤)
+[ 그 밖에 ]
+P  안전 구역에서 저장 (안전 구역에 들어갈 때와 아침에는 저절로 저장돼요)        Ctrl+N  새 게임
+F2  난이도        F3  소리 켜고 끄기        Esc  창 닫기, 잠깐 멈춤"""
 
 
 func _make_label(pos: Vector2, size: Vector2, font_size: int) -> Label:
@@ -149,16 +143,7 @@ func _process(delta: float) -> void:
 			_msg.text = ""
 
 
-func refresh(player: Player, cycle: DayCycle) -> void:
-	_job.text = "" if _trade_bg.visible else job_note
-	_goal.text = "" if _trade_bg.visible else goal_note
-	_clock.text = "%s · %d일차  %s  %s" % [cycle.season_name(), cycle.day, "밤" if cycle.is_night else "낮", cycle.clock_text()]
-	_heat_fill.size.x = BAR_W * cycle.heat / 100.0
-	if cycle.is_night:
-		_heat_label.text = "소음 %d%%  ·  아침까지 버티세요" % int(cycle.heat)
-	else:
-		_heat_label.text = "소음 %d%%  ·  밤 첫 습격 예상 %d마리" % [int(cycle.heat), cycle.raid_size()]
-	_hp_fill.size.x = BAR_W * minf(1.0, player.health / player.max_health())
+func refresh(player: Player) -> void:
 	var red := player.hurt_flash / 0.3 * 0.3
 	if player.health < 35.0 and not player.dead:
 		# 체력이 낮으면 심장 뛰듯 붉게 깜빡여요.
@@ -170,7 +155,8 @@ func refresh(player: Player, cycle: DayCycle) -> void:
 		_map_player = pc
 		if maxi(absi(pc.x - _map_drawn.x), absi(pc.y - _map_drawn.y)) >= 8:
 			_map_dirty = true
-		_minimap_step()
+		if _map_root.visible:
+			_minimap_step()
 		_map_dot.position = (player.position / WorldMap.TILE - Vector2(_map_origin)) * MAP_PX - Vector2(3, 3)
 	if _wm_root != null and _wm_root.visible:
 		var here := _wm_point(player.position / WorldMap.TILE / Region.S)
@@ -178,55 +164,7 @@ func refresh(player: Player, cycle: DayCycle) -> void:
 		_wm_me_label.position = here + Vector2(8, -10)
 		_wm_job.visible = job_at.x >= 0.0
 		_wm_job.position = _wm_point(job_at / Region.S) - Vector2(8, 13)
-	var ratio := minf(1.0, player.stamina / player.max_stamina())
-	_bar_fill.size.x = BAR_W * ratio
-	_bar_fill.color = Color("c0504a") if player.exhausted else Color("6fcf6f")
-	var where: String = ["지상", "지붕", "높은 옥상"][player.level]
-	if player.vehicle != null:
-		var car := player.vehicle
-		where = "%s %s" % [car.label(), "비행 중" if car.air else "탑승"]
-	if player.in_safe_zone:
-		where += " · 안전 구역"
-	var place := _map_world.place_name(player.position) if _map_world != null else ""
-	if place != "":
-		where = place + " · " + where
-	_status.text = "%s (%s)   |   체력 %d   |   스태미나 %d   |   위치: %s   |   프리러닝 Lv %d (%d/%d)" % [
-		player.char_name, player.job_name(), int(player.health), int(player.stamina), where, player.fr_level, int(player.fr_xp), int(player.xp_needed())]
-	var points := player.skill_points
-	for tree: String in player.tree_points:
-		points += player.tree_points[tree]
-	if points > 0:
-		_status.text += "   기술 포인트 %d (Tab)" % points
-	var load := player.load_ratio()
-	_bag.text = "돈 %d원   |   판자 %d   음식 %d   붕대 %d   고철 %d   부품 %d   덫 %d   연료통 %d   |   짐 %.1f / %d kg   |   창고: 고철 %d, 부품 %d, 탄 %d" % [
-		player.money, player.planks, player.food, player.bandages, player.scrap, player.parts, player.traps, player.fuel,
-		player.carried_weight(), int(player.carry_cap), player.stash_scrap, player.stash_parts, player.stash_ammo]
-	var b: Dictionary = Player.BUILDABLES[player.build_index]
-	_build.text = "건설(E): %s  ← %s     B: 다른 것 고르기" % [b["name"], player.cost_text(b["cost"])]
-	if player.level > 0:
-		_build.text = "지붕에서는 짚라인만 걸 수 있어요 (E)  ← %s" % player.cost_text(Player.ZIP_COST) if player.has_skill("zipline") else ""
-	_gear.text = "무기: %s     방어구: %s     Z: 무기 바꾸기   V: 재장전" % [player.weapon_text(), player.armor_text()]
-	if player.vehicle != null:
-		var car := player.vehicle
-		_gear.text = "%s     속도 %d km/h     %s     내구도 %d / %d" % [
-			car.label(), int(car.speed * 0.075),
-			("연료 %d%%" % car.fuel_pct()) if car.stats()["tank"] > 0.0 else "연료 필요 없음",
-			int(car.hp), int(car.stats()["hp"])]
-		if car.rowing():
-			_gear.text += "     (노 젓는 중)"
-	if shop_note != "":
-		_build.text += "     " + shop_note
-	if player.food_boost > 0.0:
-		_bag.text += "   |   든든함 %d초" % int(player.food_boost)
-	# 짐이 무거워질수록 노랑 → 빨강
-	_bag.modulate = Color.WHITE
-	if load > 1.0:
-		_bag.modulate = Color("ff6b5e")
-	elif load > Player.FAR_JUMP_MAX_LOAD:
-		_bag.modulate = Color("f2c94c")
-	if player.exhausted:
-		_status.text += "   |   탈진!"
-	_hint.text = player.hint
+	_hint.text = player.hint if Difficulty.show_hints and not player.dead else ""
 
 
 func setup_minimap(world: WorldMap) -> void:
@@ -251,6 +189,7 @@ func setup_minimap(world: WorldMap) -> void:
 	_map_dot.size = Vector2(6, 6)
 	_map_root.add_child(_map_dot)
 	world.changed.connect(_redraw_minimap)
+	_map_root.visible = false        # 평소에는 안 보여요 (M으로 펼쳐요)
 	_map_dirty = true
 	_minimap_step()
 
@@ -415,6 +354,15 @@ func show_jobs(left: String, right: String) -> void:
 
 func toggle_help() -> void:
 	_help.visible = not _help.visible
+	_help_bg.visible = _help.visible
+
+
+## 조작 안내가 열려 있으면 닫고 true
+func close_help() -> bool:
+	if not _help.visible:
+		return false
+	toggle_help()
+	return true
 
 
 func set_trade(text: String) -> void:

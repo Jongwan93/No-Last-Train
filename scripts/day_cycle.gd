@@ -2,6 +2,7 @@ class_name DayCycle
 extends Node
 ## 낮과 밤, 그리고 소음 누적.
 ## 낮 동안 낸 큰 소리가 "소음" 수치로 쌓이고, 밤이 되면 그 수치만큼 좀비가 몰려와요.
+## 이 수치는 화면에 안 보여 줘요. 얼마나 시끄러우면 몰려오는지는 겪으면서 알게 돼요.
 ## (팩토리오의 오염도 같은 역할이에요. 시끄럽게 살수록 밤이 힘들어져요.)
 
 signal night_started(day: int, raid: int)
@@ -14,15 +15,7 @@ const NIGHT_LEN := 3600.0         # 밤 길이(초) = 1시간
 const FADE := 90.0                # 어두워지고 밝아지는 데 걸리는 시간
 const WAVE_EVERY := 420.0         # 밤에는 7분마다 좀비 무리가 또 와요
 
-const SEASON_DAYS := 3            # 한 계절의 길이(일)
-const SEASON_NAMES: Array[String] = ["봄", "여름", "가을", "겨울"]
-const SEASON_NOTES: Array[String] = [
-	"봄이 왔어요. 평온한 계절이에요",
-	"여름이 왔어요. 좀비가 빨라지고 텃밭이 두 배로 열려요",
-	"가을이 왔어요. 멀리 있는 빈 상자가 두 배로 잘 채워져요",
-	"겨울이 왔어요. 텃밭이 자라지 않고 쉽게 지쳐요. 대신 좀비가 굼떠요",
-]
-
+const START_DATE := "2027-10-25"  # 첫날의 날짜. 계절은 실제 달력을 따라요 (보름쯤 버티면 겨울이 와요)
 const HEAT_MIN_RADIUS := 100.0    # 이보다 작은 소리(걷는 소리)는 소음으로 안 쌓여요
 const HEAT_PER_RADIUS := 0.0004   # 소리 크기 → 소음 수치 (계속 달리면 7분쯤에 가득 차요)
 const HEAT_DECAY := 0.02          # 조용히 있으면 초당 이만큼 줄어요 (가득 찬 게 다 빠지는 데 80분쯤)
@@ -105,15 +98,26 @@ static func fog_of(which_day: int) -> float:
 
 
 static func season_of(which_day: int) -> int:
-	return ((which_day - 1) / SEASON_DAYS) % 4
+	var d := date_of(which_day)
+	var md: int = d["month"] * 100 + d["day"]
+	if md >= 1110 or md < 310:
+		return 3
+	return 0 if md < 520 else (1 if md < 915 else 2)
 
 
-func season_name() -> String:
-	return SEASON_NAMES[season()]
+static func date_of(which_day: int) -> Dictionary:
+	return Time.get_datetime_dict_from_unix_time(Time.get_unix_time_from_datetime_string(START_DATE) + (which_day - 1) * 86400)
 
 
-func season_note() -> String:
-	return SEASON_NOTES[season()]
+## 시계에 나오는 날짜. 자정이 지나면 다음 날이에요.
+func date_text() -> String:
+	var d := date_of(day + (1 if _hours() >= 24.0 else 0))
+	return "%d월 %d일 (%s)" % [d["month"], d["day"], ["일", "월", "화", "수", "목", "금", "토"][d["weekday"]]]
+
+
+static func short_date(which_day: int) -> String:
+	var d := date_of(which_day)
+	return "%d월 %d일" % [d["month"], d["day"]]
 
 
 ## 지금 소음 수치로 밤이 되면 몰려올 좀비 수
@@ -123,11 +127,14 @@ func raid_size() -> int:
 
 ## 화면에 보여줄 시각. 낮은 06시~20시, 밤은 20시~06시로 쳐요.
 func clock_text() -> String:
-	var hours := 6.0 + clock / DAY_LEN * 14.0
+	var hours := fmod(_hours(), 24.0)
+	return "%02d:%02d" % [int(hours), int(fmod(hours, 1.0) * 60.0)]
+
+
+func _hours() -> float:
 	if clock >= DAY_LEN:
-		hours = 20.0 + (clock - DAY_LEN) / NIGHT_LEN * 10.0
-	hours = fmod(hours, 24.0)
-	return "%02d:%02d" % [int(hours), int(fmod(hours, 1.0) * 60.0) / 10 * 10]
+		return 20.0 + (clock - DAY_LEN) / NIGHT_LEN * 10.0
+	return 6.0 + clock / DAY_LEN * 14.0
 
 
 func to_save() -> Dictionary:

@@ -48,7 +48,8 @@ func text() -> String:
 		"  Esc   이어서 하기", "",
 		"  1 ◀  소리 크기  %d%%  ▶ 2" % Difficulty.volume,
 		"  3   전체 화면: %s" % ("켬" if Difficulty.fullscreen else "끔"),
-		"  4   첫 목표 안내: %s" % ("켬" if Difficulty.show_goals else "끔"), "",
+		"  4   수첩에 첫 목표 적기: %s" % ("켬" if Difficulty.show_goals else "끔"),
+		"  5   화면 아래 조작 힌트: %s" % ("켬" if Difficulty.show_hints else "끔"), "",
 		"  8   새 게임 (저장된 것이 모두 지워져요)",
 		"  0   %s" % ("저장하고 끝내기" if main.can_save() else "끝내기"),
 	]
@@ -88,6 +89,9 @@ func press(key: int) -> void:
 			apply()
 		KEY_4:
 			Difficulty.show_goals = not Difficulty.show_goals
+			Difficulty.save_settings()
+		KEY_5:
+			Difficulty.show_hints = not Difficulty.show_hints
 			Difficulty.save_settings()
 		KEY_8:
 			if asked == "new":

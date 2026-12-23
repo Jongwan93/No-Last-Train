@@ -48,6 +48,16 @@ var raiders: Node
 var _raid_time := 0.0              # 오늘 약탈단이 올 수도 있는 시각 (그날 아침부터의 초)
 var _raid_checked := false
 
+const ZOOM_FOOT := 0.9            # 보통 보이는 크기 (숫자를 키우면 더 가까이 보여요)
+const ZOOM_RIDE := 0.8
+const ZOOM_FLY := 0.7
+const ZOOM_LIMITS := Vector2(0.65, 1.6)   # 마우스 휠로 바꿀 수 있는 범위
+var _wheel := 1.0                 # 마우스 휠로 정한 배율
+var bag_open := false
+var body_open := false
+var build_open := false
+var note_open := false
+
 const RAID_MIN_WEALTH := 80        # 거점 재산이 이보다 적으면 약탈단이 안 와요
 var _want_save := false           # 저장 예약 (동작이 끝나면 저장해요)
 var _save_note := ""
@@ -110,7 +120,7 @@ func _ready() -> void:
 	add_child(cycle)
 	cycle.night_started.connect(_on_night)
 	cycle.day_started.connect(_on_day)
-	cycle.raid_wave.connect(func(count: int) -> void: _spawn_raid(count, "좀비 무리가 또 몰려와요 (%d마리)"))
+	cycle.raid_wave.connect(func(count: int) -> void: _spawn_raid(count, "또 신음 소리가 가까워져요"))
 	base = BaseSim.new()
 	base.world = world
 	base.player = player
@@ -155,7 +165,6 @@ func _ready() -> void:
 	cycle.day_started.connect(func(_d: int) -> void:
 		for t: Trader in traders.values():
 			t.on_new_day())
-	cycle.day_started.connect(_on_season_check)
 	_setup_night_look()
 
 	view = IsoView.new()
@@ -169,7 +178,7 @@ func _ready() -> void:
 	add_child(view)
 
 	cam = Camera2D.new()
-	cam.zoom = Vector2(1.5, 1.5)   # 숫자를 키우면 더 가까이 보여요
+	cam.zoom = Vector2.ONE * ZOOM_FOOT
 	cam.position_smoothing_enabled = true
 	cam.position_smoothing_speed = 8.0
 	# 카메라가 지도 밖을 너무 많이 비추지 않게 막아요.
@@ -187,6 +196,7 @@ func _ready() -> void:
 	hud.layer = 2
 	add_child(hud)
 	hud.setup_minimap(world)
+	hud.setup(player, cycle)
 	pause = PauseMenu.new()
 	pause.main = self
 	pause.hud = hud
@@ -194,9 +204,7 @@ func _ready() -> void:
 	player.message.connect(hud.show_message)
 	player.died.connect(_on_player_died)
 	shop.notice.connect(func(text: String) -> void: hud.show_message(text, 3.0))
-	goals.notice.connect(func(text: String) -> void:
-		hud.show_message(text, 5.0)
-		Sfx.play("levelup"))
+	goals.notice.connect(func() -> void: Sfx.play("ui"))
 	bounty.notice.connect(func(text: String) -> void:
 		hud.show_message(text, 5.0)
 		Sfx.play("levelup"))
@@ -205,11 +213,11 @@ func _ready() -> void:
 	if SaveGame.exists() and SaveGame.read(self):
 		_follow()
 		cam.reset_smoothing()
-		hud.show_message("이어서 시작해요. %d일차" % cycle.day, 3.0)
+		hud.show_message("이어서 시작해요", 3.0)
 	elif not test_map and not skip_intro:
 		pick_job("직업을 고르세요")
 	_sync_residents()
-	world.zone_formed.connect(func() -> void: hud.show_message("안전 구역 완성! 이 안에서는 체력이 회복돼요", 2.5))
+	world.zone_formed.connect(func() -> void: hud.show_message("출입구를 다 막았어요. 여기서는 마음 놓고 쉴 수 있어요", 2.5))
 	world.fence_broken.connect(func(c: Vector2i) -> void:
 		hud.show_message("덩치가 울타리를 부쉈어요!", 2.0)
 		Sfx.play("break", world.center_of(c))
@@ -234,10 +242,11 @@ func _process(delta: float) -> void:
 	if player.vehicle != null:
 		_veh_used[player.vehicle.id] = true
 	# 탈것을 타면 멀리 보이게 화면을 조금 물리고, 카메라가 바짝 따라가게 해요.
-	var zoom := 1.5
+	var zoom := ZOOM_FOOT
 	if player.vehicle != null:
-		zoom = 1.0 if player.flying else 1.25
-	cam.zoom = cam.zoom.lerp(Vector2(zoom, zoom), minf(1.0, delta * 2.0))
+		zoom = ZOOM_FLY if player.flying else ZOOM_RIDE
+	zoom = clampf(zoom * _wheel, ZOOM_LIMITS.x, ZOOM_LIMITS.y)
+	cam.zoom = cam.zoom.lerp(Vector2(zoom, zoom), minf(1.0, delta * 4.0))
 	cam.position_smoothing_speed = 8.0 if player.vehicle == null else 22.0
 	_ztick -= delta
 	if _ztick <= 0.0:
@@ -258,15 +267,13 @@ func _process(delta: float) -> void:
 		_want_save = true
 		_save_note = "안전 구역에 들어와서 자동 저장했어요"
 	_was_safe = player.in_safe_zone
-	hud.job_note = bounty.note()
-	hud.goal_note = goals.note()
 	view.fire_at = bounty.fire_at()
 	fire_lamp.enabled = view.fire_at.is_finite() and cycle.darkness > 0.05
 	if fire_lamp.enabled:
 		fire_lamp.position = world.iso(view.fire_at) - Vector2(0, 12)
 		fire_lamp.energy = cycle.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
-	hud.refresh(player, cycle)
+	hud.refresh(player)
 	_update_settlements(delta)
 	if not _raid_checked and not cycle.is_night and cycle.clock >= _raid_time:
 		_raid_checked = true
@@ -278,16 +285,23 @@ func _process(delta: float) -> void:
 		craft_open = false
 	if shop_open and (player.near_kind != "S" or player.dead):
 		shop_open = false
-	hud.shop_note = ("가게 평판 %d" % int(shop.reputation)) if shop.has_shop() else ""
 	if bed_open and (player.near_kind != "D" or player.dead):
 		bed_open = false
-	if (books_open or dev_open) and player.dead:
+	if player.dead:
 		books_open = false
 		dev_open = false
+		bag_open = false
+		body_open = false
+		build_open = false
+		note_open = false
+	if build_open and (player.vehicle != null or player.level > 0):
+		build_open = false
+	hud.bag.visible = bag_open
+	hud.body.visible = body_open
 	# 탈것에서 멀어지거나 차가 움직이면 짐칸 창이 닫혀요.
 	if trunk_open and player.trunk_vehicle() != trunk_of:
 		_close_trunk()
-	player.menu_open = trunk_open or trade_open or craft_open or shop_open or bed_open or skills_open or diff_open or books_open or dev_open
+	player.menu_open = bag_open or body_open or build_open or trunk_open or trade_open or craft_open or shop_open or bed_open or skills_open or diff_open or books_open or dev_open
 	if not trade_open:
 		gear_page = false
 	if diff_open:
@@ -308,6 +322,10 @@ func _process(delta: float) -> void:
 		hud.set_trade(player.skill_menu_text(skill_tab))
 	elif books_open:
 		hud.set_trade(player.book_menu_text())
+	elif build_open:
+		hud.set_trade(player.build_menu_text())
+	elif note_open:
+		hud.set_trade(_notebook_text())
 	elif dev_open:
 		hud.set_trade(_dev_menu_text())
 	else:
@@ -339,6 +357,11 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_wheel = minf(_wheel * 1.08, ZOOM_LIMITS.y / ZOOM_FOOT)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_wheel = maxf(_wheel / 1.08, ZOOM_LIMITS.x / ZOOM_FOOT)
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var key: int = event.physical_keycode
@@ -352,12 +375,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not close_menus():
 			pause.open()
 		return
+	if key in [KEY_I, KEY_H, KEY_B, KEY_J] and not player.dead and not trade_open:
+		var was: bool = {KEY_I: bag_open, KEY_H: body_open, KEY_B: build_open, KEY_J: note_open}[key]
+		if key == KEY_B and (player.vehicle != null or player.level > 0):
+			return
+		close_menus()
+		Sfx.play("ui")
+		match key:
+			KEY_I: bag_open = not was
+			KEY_H: body_open = not was
+			KEY_B: build_open = not was
+			KEY_J: note_open = not was
+		return
 	if key == KEY_P and not player.dead:
 		if player.in_safe_zone:
 			_want_save = true
 			_save_note = "저장했어요"
 		else:
-			hud.show_message("안전 구역 안에서만 저장할 수 있어요")
+			hud.show_message("막힌 곳 안에서 숨을 돌려야 저장할 수 있어요")
 		return
 	if key == KEY_L and not player.dead:
 		if trunk_open:
@@ -434,7 +469,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == KEY_U and not player.dead:
 		player.light_on = not player.light_on
 		Sfx.play("ui")
-		hud.show_message("손전등 켬" if player.light_on else "손전등 끔 (좀비 눈에 덜 띄어요)")
+		hud.show_message("손전등 켬" if player.light_on else "손전등 끔")
 		return
 	if key == KEY_F3:
 		Sfx.muted = not Sfx.muted
@@ -483,6 +518,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		Sfx.play("ui")
 		return
 	var n := key - KEY_0
+	if build_open:
+		if n >= 0 and n <= 9 and (n + 9) % 10 < Player.BUILDABLES.size():
+			Sfx.play("ui")
+			player.pick_build((n + 9) % 10)
+			build_open = false
+		return
 	if n >= 0 and n <= 9 and (diff_open or skills_open or bed_open or shop_open or craft_open or trade_open or books_open or dev_open or trunk_open):
 		Sfx.play("ui")
 	if diff_open:
@@ -548,7 +589,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## 열린 창을 모두 닫아요. 닫은 게 있으면 true
 func close_menus() -> bool:
-	var any := trade_open or craft_open or shop_open or bed_open or skills_open or books_open or dev_open or diff_open or trunk_open
+	var any := hud.close_help() or bag_open or body_open or build_open or note_open or trade_open or craft_open or shop_open or bed_open or skills_open or books_open or dev_open or diff_open or trunk_open
+	bag_open = false
+	body_open = false
+	build_open = false
+	note_open = false
 	trade_open = false
 	craft_open = false
 	shop_open = false
@@ -704,8 +749,22 @@ func pick_job(title: String) -> void:
 	js.chosen.connect(func(id: String) -> void:
 		player.apply_job(id, true)
 		shop.reputation = minf(100.0, shop.reputation + player.perk_f("rep_add", 0.0))
-		hud.show_message("%s %s. 살아남으세요" % [player.job_name(), player.char_name], 4.0))
+		hud.show_message("%s %s. 살아남으세요   (F1: 조작 안내)" % [player.job_name(), player.char_name], 6.0))
 	add_child(js)
+
+
+## 수첩 (J): 할 만한 일과 맡은 의뢰
+func _notebook_text() -> String:
+	var lines: Array[String] = ["수첩", ""]
+	var todo := goals.note()
+	if todo != "":
+		lines.append_array(["[ 할 만한 일 ]", "  " + todo, ""])
+	lines.append("[ 맡은 일 ]")
+	lines.append("  " + (bounty.note().trim_prefix("의뢰: ") if bounty.note() != "" else "없어요. 생존자 거점의 상인이 일거리를 줘요"))
+	if shop.has_shop():
+		lines.append_array(["", "[ 내 가게 ]", "  평판 %d" % int(shop.reputation)])
+	lines.append_array(["", "J: 덮기"])
+	return "\n".join(lines)
 
 
 ## 화면 가운데에 알림을 띄워요. 주민, 약탈자처럼 HUD를 모르는 쪽에서 불러요.
@@ -775,12 +834,6 @@ func _update_settlements(delta: float) -> void:
 				break
 
 
-## 계절이 바뀌는 날 아침에 알려줘요.
-func _on_season_check(day: int) -> void:
-	if (day - 1) % DayCycle.SEASON_DAYS == 0:
-		hud.show_message(cycle.season_note(), 5.0)
-
-
 # ---------------------------------------------------------------- 약탈단
 
 ## 가게 금고와 창고에 쌓인 재산을 돈으로 친 값. 많을수록 약탈단이 탐내요.
@@ -833,8 +886,10 @@ func spawn_raiders(count: int) -> void:
 	var from := Vector2.ZERO
 	var found := false
 	for i in 40:
-		from = world.center_of(goal) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(560.0, 800.0)
+		from = world.center_of(goal) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(560.0, 1300.0)
 		var c := world.cell_of(from)
+		if i < 30 and from.distance_to(player.position) < view_reach():
+			continue
 		if world.is_open(c) and world.zone_of(c) < 0 and world.passable_over(c):
 			found = true
 			break
@@ -861,8 +916,13 @@ func spawn_raiders(count: int) -> void:
 		raiders.add_child(r)
 		placed += 1
 	if placed > 0:
-		hud.show_message("약탈단 %d명이 거점을 털러 오고 있어요!%s" % [placed, " 총을 든 놈이 %d명 있어요" % guns if guns > 0 else ""], 4.0)
+		hud.show_message("거점 쪽에서 낯선 고함이 들려요!", 4.0)
 		Sfx.play("alert")
+
+
+## 화면 밖까지의 거리 (게임 좌표). 새로 나타나는 것은 이보다 멀리 두어서, 눈앞에서 튀어나오지 않게 해요.
+func view_reach() -> float:
+	return clampf(1060.0 / cam.zoom.x, 620.0, 1500.0) if cam != null else 1060.0
 
 
 ## 화면 흔들림. 맞거나 때리거나 뭔가 부서질 때 불러요.
@@ -961,7 +1021,7 @@ func _setup_night_look() -> void:
 
 ## 밤이 되면 화면 밖 멀리서 좀비가 나타나 플레이어가 있는 곳으로 몰려와요. 밤새 7분마다 또 와요.
 func _on_night(_day: int, raid: int) -> void:
-	_spawn_raid(raid, "밤이 됐어요. 소음을 듣고 좀비 %d마리가 몰려와요. 지붕도 안전하지 않아요")
+	_spawn_raid(raid, "어둠 속에서 신음 소리가 다가와요")
 
 
 func _spawn_raid(base_count: int, note: String) -> void:
@@ -970,14 +1030,14 @@ func _spawn_raid(base_count: int, note: String) -> void:
 		count = roundi(base_count * Difficulty.raid_pct / 100.0)
 	if count <= 0:
 		return
-	hud.show_message(note % count, 3.5)
+	hud.show_message(note, 3.5)
 	Sfx.play("night")
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	# 습격에는 난이도 설정의 세 배 비율로 특수 좀비가 섞여요. 덩치는 둘째 밤부터 와요.
 	var special := 50.0 if world.test_map else minf(90.0, Difficulty.special_pct * 3.0)
 	for i in count:
-		var cell := _cell_around_player(rng, 620.0, 880.0)
+		var cell := _cell_around_player(rng, view_reach(), view_reach() + 260.0)
 		if cell.x < 0:
 			continue
 		var kind := "walker"
@@ -987,9 +1047,9 @@ func _spawn_raid(base_count: int, note: String) -> void:
 
 
 ## 아침이 되면 멀리 있는 좀비부터 흩어져서 평소 수로 돌아가고, 먼 곳의 빈 상자 일부가 다시 채워져요.
-func _on_day(day: int) -> void:
+func _on_day(_day: int) -> void:
 	_want_save = true
-	_save_note = "%d일차 아침. 밤을 버텼어요 (자동 저장)" % day
+	_save_note = "밤을 버텼어요. 날이 밝아요 (자동 저장)"
 	world.resupply(player.position)
 	if not world.test_map:
 		_rebalance(false)
@@ -1015,7 +1075,7 @@ func _refill_zombies() -> void:
 	var tries := 0
 	while zombies.get_child_count() < world.zombie_target and tries < 300:
 		tries += 1
-		var cell := _cell_around_player(rng, 700.0, 2600.0)
+		var cell := _cell_around_player(rng, view_reach(), 2600.0)
 		if cell.x >= 0:
 			_make_zombie(cell, _day_kind(rng, cell))
 
@@ -1090,7 +1150,7 @@ func _add_zombies(key: Vector2i, n: int) -> void:
 			continue
 		if Vector2(cell - world.start_cell).length() < 10.0:
 			continue
-		if world.center_of(cell).distance_to(player.position) < 800.0:
+		if world.center_of(cell).distance_to(player.position) < view_reach():
 			continue
 		_make_zombie(cell, _day_kind(rng, cell))
 		n -= 1

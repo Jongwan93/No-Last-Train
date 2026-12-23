@@ -198,7 +198,7 @@ func step(delta: float, gas: float, steer: float) -> void:
 		top = 0.0
 		if not _dry_told and gas != 0.0:
 			_dry_told = true
-			rider.message.emit("연료가 없어요. 연료통이 있으면 C로 넣어요")
+			rider.message.emit("연료가 떨어졌어요")
 	if kind == "bicycle" and rider.exhausted:
 		top *= 0.5
 	if broken():
@@ -273,7 +273,7 @@ func step(delta: float, gas: float, steer: float) -> void:
 				speed = 0.0
 			if hit > 320.0:
 				damage((hit - 320.0) * (0.25 if kind == "plane" else 0.06))
-				rider.message.emit("쿵! %s이(가) 상했어요 (내구도 %d)" % [label(), int(maxf(0.0, hp))])
+				rider.message.emit("쿵! %s이(가) 상했어요" % label())
 				Sfx.play("bash", position)
 				get_tree().call_group("fx_shake", "shake", 6.0)
 	if not air and st["medium"] != "water":
@@ -334,13 +334,13 @@ func toggle_flight() -> String:
 		return ""
 	if not air:
 		if skill_level() < 1:
-			return "%s 조종법을 몰라요. '%s 1권'을 찾아서 읽어야 해요 (K: 책)" % [label(), Books.SKILLS[st["skill"]]["book"]]
+			return "%s 조종법을 몰라요. '%s 1권'을 찾아서 읽어야 해요" % [label(), Books.SKILLS[st["skill"]]["book"]]
 		if broken():
 			return "망가져서 뜰 수 없어요"
 		if fuel <= 0.0:
 			return "연료가 없어요"
 		if kind == "plane" and speed < st["speed"] * Books.speed_factor("plane", skill_level()) * TAXI * 0.9:
-			return "속도가 모자라요. 곧게 뻗은 도로를 따라 더 달린 뒤에 Space를 누르세요"
+			return "속도가 모자라요. 곧게 뻗은 도로를 더 달려야 해요"
 		air = true
 		return "이륙!"
 	# 내리기: 헬기는 빈 땅이나 평평한 지붕, 비행기는 도로 위에만 내려요.
@@ -363,7 +363,7 @@ func _fall() -> void:
 		speed *= 0.5
 		hp = maxf(1.0, hp - 40.0)
 		rider.message.emit("연료가 떨어져서 거칠게 내려앉았어요")
-		rider.hurt(12.0)
+		rider.hurt(12.0, "", true)
 		return
 	# 가까운 빈 땅을 찾아 거기에 처박혀요.
 	var here := world.cell_of(position)
@@ -384,7 +384,7 @@ func _fall() -> void:
 	get_tree().call_group("fx_shake", "shake", 14.0)
 	Sfx.play("break", position)
 	who.dismount()
-	who.hurt(70.0)
+	who.hurt(70.0, "", true)
 
 
 ## 연료통 하나를 넣어요. 넣었으면 true

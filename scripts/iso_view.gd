@@ -14,7 +14,6 @@ var residents: Node
 var raiders: Node
 var vehicles: Node
 
-var _rings: Array[Dictionary] = []   # 소리 파문
 var _bits: Array[Dictionary] = []    # 튀는 피와 파편
 var _stains: Array[Dictionary] = []  # 싸움이 남긴 핏자국 (오래된 것부터 지워져요)
 var fire_at := Vector2.INF           # 약탈자 야영지의 모닥불 (main.gd가 정해요)
@@ -90,7 +89,6 @@ const FURN_ART := {
 
 func _ready() -> void:
 	add_to_group("fx_view")
-	world.noise.connect(_on_noise)
 	world.changed.connect(_forget)
 	world.sector_loaded.connect(_forget_near)
 
@@ -146,16 +144,8 @@ func _blood(at: Vector2, size: float, salt: int, alpha: float) -> void:
 		_m.poly(_ellipse(at + Vector2(cos(a), sin(a) * 0.5) * far, size * 0.24, size * 0.12), col)
 
 
-func _on_noise(pos: Vector2, radius: float) -> void:
-	if radius >= 100.0:
-		_rings.append({"pos": pos, "radius": radius, "age": 0.0})
-
-
 func _process(delta: float) -> void:
 	_time += delta
-	for r in _rings:
-		r["age"] += delta
-	_rings = _rings.filter(func(r: Dictionary) -> bool: return r["age"] < 0.5)
 	for b in _bits:
 		b["age"] += delta
 		b["vel"] += Vector2(0, 520.0) * delta
@@ -245,7 +235,6 @@ func _draw() -> void:
 	_draw_camp()
 	_draw_build_cursor()
 	_flush()
-	_draw_rings()
 
 	# 사람과 좀비를 깊이(뒤 → 앞) 순서로 줄 세워요. 화면 밖 좀비는 건너뛰어요.
 	var actors: Array[Dictionary] = [{"depth": _depth(player.position, player.lift), "node": player}]
@@ -416,15 +405,6 @@ func _depth(pos: Vector2, lift: float) -> float:
 	var u := pos / WorldMap.TILE
 	# 지붕 위에 있을 때는 밟고 있는 건물보다 나중에 그려야 해요.
 	return u.x + u.y + (1.5 if lift > 0.3 else 0.0)
-
-
-func _draw_rings() -> void:
-	for r in _rings:
-		var k: float = r["age"] / 0.5
-		var tiles: float = r["radius"] / WorldMap.TILE * lerpf(0.3, 1.0, k)
-		var pts := _ellipse(_iso(r["pos"]), tiles * WorldMap.ISO_W * 0.707, tiles * WorldMap.ISO_H * 0.707)
-		pts.append(pts[0])
-		draw_polyline(pts, Color(1, 1, 1, 0.22 * (1.0 - k)), 2.0)
 
 
 # ---------------------------------------------------------------- 모아 그리기
@@ -769,9 +749,9 @@ func _ground_cell(x: int, y: int) -> bool:
 	elif world.season == 3:
 		col = col.lerp(Color("e8eef5"), 0.45)   # 겨울에는 눈이 쌓여요
 	if world.is_settlement(Vector2i(x, y)):
-		col = col.lerp(Color("4a7fb5"), 0.42)   # 생존자 거점은 파란빛
+		col = col.lerp(Color("4a7fb5"), 0.14)   # 생존자 거점은 살짝 파란빛
 	elif world.is_my_zone(Vector2i(x, y)):
-		col = col.lerp(Color("4fae6a"), 0.16 if inside else 0.38)   # 내 안전 구역은 초록빛
+		col = col.lerp(Color("4fae6a"), 0.06 if inside else 0.12)   # 내 안전 구역은 살짝 초록빛
 	var h := Region._hash(x, y)
 	if tile != "~" and not inside:
 		# 칸마다 조금씩 다른 얼룩덜룩함. 옆 칸과 부드럽게 이어지게 넓은 무늬도 섞어요.
@@ -1282,7 +1262,15 @@ func _draw_trader(cell: Vector2i) -> void:
 
 ## 뒤질 수 있는 상자. 지상은 나무 상자, 지붕은 파란 보급 상자예요.
 func _draw_crate(cell: Vector2i, level: int, alpha: float) -> void:
-	var searched: bool = world.loot[Vector3i(cell.x, cell.y, level)]["searched"]
+	var pile: Dictionary = world.loot[Vector3i(cell.x, cell.y, level)]
+	var searched: bool = pile["searched"]
+	if pile["items"].has("drop"):
+		# 바닥에 내려놓은 짐
+		var c := _iso_t(cell.x + 0.5, cell.y + 0.5) - Vector2(0, world.lift_of(level) * WorldMap.LOW_H)
+		_m.poly(_ellipse(c + Vector2(1, 2), 13.0, 6.0), Color(0, 0, 0, 0.3 * alpha))
+		_m.poly(_ellipse(c + Vector2(-3, -4), 9.0, 6.5), Color(Color("6b5a3e"), alpha))
+		_m.poly(_ellipse(c + Vector2(6, -2), 6.0, 4.5), Color(Color("4f5a48"), alpha))
+		return
 	var base: Color = [Color("9a7445"), Color("4d86a0"), Color("c9a227")][level]
 	if searched:
 		base = base.darkened(0.5)
@@ -1308,7 +1296,7 @@ func _draw_crate(cell: Vector2i, level: int, alpha: float) -> void:
 
 ## E키가 작용할 칸을 바닥에 표시해요.
 func _draw_build_cursor() -> void:
-	if player.level != 0 or player.dead or player.lift > 0.1:
+	if not player.building or player.level != 0 or player.dead or player.lift > 0.1:
 		return
 	var cell := player.build_cell()
 	var t := world.tile_at(cell)
@@ -1317,7 +1305,7 @@ func _draw_build_cursor() -> void:
 	var col := Color(1, 1, 1, 0.35)
 	if t == "B":
 		col = Color(1.0, 0.75, 0.3, 0.6)
-	elif player.planks <= 0:
+	elif not player._has_cost(Player.BUILDABLES[player.build_index]["cost"]):
 		col = Color(1.0, 0.3, 0.3, 0.4)
 	var pts := PackedVector2Array([
 		_iso_t(cell.x, cell.y), _iso_t(cell.x + 1, cell.y),
@@ -1494,24 +1482,40 @@ func _draw_player() -> void:
 		pose = "down"
 	elif pose == "" and player.swing_t > 0.0:
 		pose = "swing" if player.swing_kind == "hit" else ("aim" if player.swing_kind == "shoot" else "lunge")
-	elif pose == "" and Gear.WEAPONS[player.equipped]["gun"] and player.aiming:
+	elif pose == "" and player.gun_in_hand() != "" and player.aiming:
 		pose = "aim"
 	if player.aiming and not player.dead:
 		# 조준선: 근접 무기는 닿는 거리까지, 총은 조금 더 멀리 보여 줘요.
-		var gear: Dictionary = Gear.WEAPONS[player.equipped]
+		var gear: Dictionary = Gear.WEAPONS[player._attack_hand()]
 		var reach: float = minf(gear["range"], 380.0) if gear["gun"] else gear["reach"]
 		var from := _iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H + 26)
 		var to := _iso(player.position + player._aim_dir() * reach) - Vector2(0, player.lift * WorldMap.LOW_H + 26)
 		_m.line(from.lerp(to, 0.25), to, Color(1, 1, 1, 0.22), 2.0)
 		_m.circle(to, 4.0, Color(1, 0.9, 0.6, 0.55))
 	_draw_person(player.position, player.lift, player.look, player.anim_phase,
-		player.moving, player.sprinting, pose, PLAYER_LOOK, player.hurt_flash / 0.3)
+		player.moving, player.sprinting, pose, _player_look(), player.hurt_flash / 0.3)
+	# 바로 옆에 아직 안 뒤진 가구가 있으면 작은 빛으로만 알려 줘요.
+	if player.near_furniture.x >= 0 and player.level == 0:
+		var f: Dictionary = world.furniture.get(player.near_furniture, {})
+		if not f.is_empty() and not f["searched"]:
+			var c := player.near_furniture
+			_m.circle(_iso_t(c.x + 0.5, c.y + 0.5) - Vector2(0, 46), 2.2, Color(1.0, 0.95, 0.6, 0.45 + 0.35 * sin(_time * 4.0)))
 	# 상자를 뒤지는 동안 머리 위에 진행 막대가 차올라요.
 	var work := maxf(player.search_progress, player.repair_progress)
 	if work > 0.0:
 		var at := _iso(player.position) - Vector2(18, player.lift * WorldMap.LOW_H + 62)
 		_m.rect(Rect2(at, Vector2(36, 6)), Color(0, 0, 0, 0.6))
 		_m.rect(Rect2(at + Vector2(1, 1), Vector2(34 * work, 4)), Color("f2c94c"))
+
+
+## 플레이어의 겉모습: 입은 옷의 색이 보여요.
+func _player_look() -> Dictionary:
+	var pal := PLAYER_LOOK.duplicate()
+	for pair: Array in [["body", "shirt"], ["legs", "pants"], ["feet", "shoes"], ["head", "hair"]]:
+		if player.worn.has(pair[0]):
+			pal[pair[1]] = Color(String(Gear.ARMORS[player.worn[pair[0]]]["color"]))
+	pal["pack"] = player.worn.has("back")
+	return pal
 
 
 func _draw_zombie(z: Zombie) -> void:
@@ -1530,25 +1534,9 @@ func _draw_zombie(z: Zombie) -> void:
 	_draw_person(z.position, z.lift, z.look, z.anim_phase, z.moving,
 		z.state == Zombie.State.CHASE and (z.runs or z.kind != "walker"),
 		pose, pal, z.hurt_flash / 0.2, z.size())
-	var head := _iso(z.position) - Vector2(0, z.lift * WorldMap.LOW_H + 50.0 * z.size())
-	# 체력이 깎인 좀비는 머리 위에 체력 막대가 보여요.
-	if z.health < z.max_health:
-		var bar := head - Vector2(13, 2)
-		_m.rect(Rect2(bar, Vector2(26, 4)), Color(0, 0, 0, 0.6))
-		_m.rect(Rect2(bar + Vector2(1, 1), Vector2(24.0 * z.health / z.max_health, 2)), Color("d9534f"))
-	if z.stun > 0.0:
-		return
-	# 머리 위 표시: 빨강 = 쫓는 중, 노랑 = 소리를 듣고 확인하러 가는 중
-	var mark := head - Vector2(0, 8)
-	if z.state == Zombie.State.CHASE:
-		_m.poly(PackedVector2Array([
-			mark + Vector2(0, -5), mark + Vector2(4, 0), mark + Vector2(0, 5), mark + Vector2(-4, 0),
-		]), Color("ff4d3d"))
-	elif z.state == Zombie.State.INVESTIGATE:
-		_m.circle(mark, 3.0, Color("f2c94c"))
 
 
-## 약탈자. 검은 옷에 붉은 두건. 훔친 것을 들고 있으면 머리 위에 동전이 보여요.
+## 약탈자. 검은 옷에 붉은 두건을 했어요.
 func _draw_raider(r: Raider) -> void:
 	var pal := {
 		"skin": Color("c99b78"), "shirt": Color("26262b"), "pants": Color("1c1c20"),
@@ -1557,16 +1545,6 @@ func _draw_raider(r: Raider) -> void:
 	var pose := ("aim" if r.weapon == "gun" else "swing") if r.swing_t > 0.0 else ("air" if r.lift > 0.2 else "")
 	_draw_person(r.position, r.lift, r.look, r.anim_phase, r.moving, r.state == Raider.State.FLEE,
 		pose, pal, r.hurt_flash / 0.2)
-	var head := _iso(r.position) - Vector2(0, r.lift * WorldMap.LOW_H + 52.0)
-	if r.health < r.max_health:
-		var bar := head - Vector2(13, 2)
-		_m.rect(Rect2(bar, Vector2(26, 4)), Color(0, 0, 0, 0.6))
-		_m.rect(Rect2(bar + Vector2(1, 1), Vector2(24.0 * r.health / r.max_health, 2)), Color("d9534f"))
-	var mark := head - Vector2(0, 9)
-	if r.carrying_money > 0 or r.carrying_parts > 0 or r.carrying_scrap > 0:
-		_m.circle(mark, 4.5, Color("f2c94c"))
-	else:
-		_m.poly(PackedVector2Array([mark + Vector2(-5, -4), mark + Vector2(5, -4), mark + Vector2(0, 5)]), Color("ff4d3d"))
 
 
 ## 거점 주민. 초록 옷을 입고, 경비는 창을 들어요.
@@ -1577,18 +1555,6 @@ func _draw_resident(r: Resident) -> void:
 	}
 	var pose := "swing" if r.stab_t > 0.0 else ""
 	_draw_person(r.position, 0.0, r.look, r.anim_phase, r.moving, false, pose, pal, r.hurt_flash / 0.2)
-	var head := _iso(r.position) - Vector2(0, 58)
-	if r.health < Resident.MAX_HEALTH - 1.0:
-		var bar := head + Vector2(-13, 7)
-		_m.rect(Rect2(bar, Vector2(26, 4)), Color(0, 0, 0, 0.6))
-		_m.rect(Rect2(bar + Vector2(1, 1), Vector2(24.0 * r.health / Resident.MAX_HEALTH, 2)), Color("6fcf6f"))
-	# 머리 위 표시: 파랑 = 경비, 노랑 = 가게 보기, 회색 = 배고픔
-	if r.hungry():
-		_m.circle(head, 3.5, Color("8a8f98"))
-	elif r.role() == 1:
-		_m.rect(Rect2(head - Vector2(3.5, 3.5), Vector2(7, 7)), Color("6fc3ff"))
-	elif r.role() == 2:
-		_m.rect(Rect2(head - Vector2(3.5, 3.5), Vector2(7, 7)), Color("f2c94c"))
 
 
 ## 내 가게에 오는 손님. 옷 색이 저마다 달라요.
@@ -1598,13 +1564,6 @@ func _draw_customer(c: Customer) -> void:
 		"shoes": Color("1b1b1f"), "hair": Color("3a2a1c"), "pack": true,
 	}
 	_draw_person(c.position, 0.0, c.look, c.anim_phase, c.moving, c.scared, "", pal, c.hurt_flash / 0.2)
-	var mark := _iso(c.position) - Vector2(0, 58)
-	if c.scared:
-		_m.circle(mark, 3.5, Color("ff4d3d"))
-	elif c.state != Customer.State.LEAVING:
-		# 사러 오는 중: 초록 동전
-		_m.circle(mark, 4.5, Color("6fdc6f"))
-		_m.circle(mark, 2.0, Color("2f7a2f"))
 
 
 ## 사람 모양 하나를 그려요. 플레이어와 좀비, 손님이 같이 써요.

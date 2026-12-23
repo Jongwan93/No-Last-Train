@@ -17,7 +17,7 @@ func run() -> void:
 	await measure("차이나타운 달리기", 900.0, 6.0)
 	m.player.position = home
 	await create_timer(1.5).timeout
-	for i in 3: m._spawn_raid(25, "%d")
+	for i in 3: m._spawn_raid(25, "")
 	await measure("좀비 떼", 0.0, 7.0)
 	quit()
 func measure(id: String, speed: float, secs: float) -> void:

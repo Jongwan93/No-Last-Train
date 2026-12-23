@@ -121,9 +121,9 @@ func _process(delta: float) -> void:
 	var shop := shops[_rng.randi_range(0, shops.size() - 1)]
 	var spot := world.shop_spot(shop)
 	for i in 40:
-		var pos := world.center_of(spot) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(480.0, 720.0)
+		var pos := world.center_of(spot) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(480.0, 1100.0)
 		var cell := world.cell_of(pos)
-		if world.is_open(cell) and world.zone_of(cell) < 0:
+		if world.is_open(cell) and world.zone_of(cell) < 0 and (i > 30 or pos.distance_to(player.position) > 900.0):
 			var c := Customer.new()
 			c.world = world
 			c.shop_sim = self

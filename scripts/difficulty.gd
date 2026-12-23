@@ -12,7 +12,8 @@ static var raid_pct := 100        # 밤 습격 규모(%). 100이 기본
 
 static var volume := 80           # 소리 크기(%). Esc 창에서 바꿔요
 static var fullscreen := false
-static var show_goals := true     # 첫 목표 안내
+static var show_goals := true     # 수첩에 첫 목표를 적어 둘지
+static var show_hints := false    # 할 수 있는 일을 화면 아래에 글로 알려 줄지 (처음 배울 때만 켜세요)
 
 
 static func load_settings() -> void:
@@ -30,6 +31,7 @@ static func load_settings() -> void:
 	volume = clampi(int(d.get("volume", volume)), 0, 100)
 	fullscreen = bool(d.get("fullscreen", fullscreen))
 	show_goals = bool(d.get("show_goals", show_goals))
+	show_hints = bool(d.get("show_hints", show_hints))
 
 
 static func save_settings() -> void:
@@ -39,7 +41,7 @@ static func save_settings() -> void:
 	f.store_string(JSON.stringify({
 		"zombie_count": zombie_count, "runner_pct": runner_pct,
 		"special_pct": special_pct, "raid_pct": raid_pct,
-		"volume": volume, "fullscreen": fullscreen, "show_goals": show_goals,
+		"volume": volume, "fullscreen": fullscreen, "show_goals": show_goals, "show_hints": show_hints,
 	}))
 	f.close()
 

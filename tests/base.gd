@@ -104,9 +104,9 @@ func away(m) -> void:
 	ok(w.facilities[c]["ready"] == 0, "no dawn, no harvest")
 	b.settle(keys, DAY * 0.9, DAY * 1.1)
 	ok(w.facilities[c]["ready"] == 0 and not w.facilities[c + Vector2i(2, 0)]["hungry"], "dawn: grew one, resident ate it")
-	b.settle(keys, DAY * 9.0 + 10.0, DAY * 11.0)
+	b.settle(keys, DAY * 17.0 + 10.0, DAY * 19.0)   # 11월 중순부터 겨울
 	ok(w.facilities[c + Vector2i(2, 0)]["hungry"], "winter: resident starves")
-	b.settle(keys, DAY * 12.0 + 10.0, DAY * 16.5)
+	b.settle(keys, DAY * 210.0 + 10.0, DAY * 214.5)
 	ok(w.facilities[c]["ready"] == 1 and not w.facilities[c + Vector2i(2, 0)]["hungry"], "summer: leftover %d" % w.facilities[c]["ready"])
 	# 약탈: 재산이 많으면 언젠가 당하고, 잃는 양이 맞아요
 	w.place_facility(c + Vector2i(4, 0), "W")
@@ -336,7 +336,10 @@ func camp(m) -> void:
 	for z in m.zombies.get_children(): z.queue_free()
 	var gang: Array = m.raiders.get_children(); var need: int = b.active["need"]
 	ok(gang.size() == need, "%d raiders at the camp" % gang.size())
-	await wait(3.0); ok(gang.all(func(r): return r.position.distance_to(r.camp) < 260.0), "they stay by the fire")
+	for i in 6:   # 나중에 흘러든 좀비와 싸우러 나가면 재는 게 흐려져요
+		for z in m.zombies.get_children(): z.queue_free()
+		await wait(0.5)
+	ok(gang.all(func(r): return r.position.distance_to(r.camp) < 260.0), "they stay by the fire %s" % [gang.map(func(r): return [int(r.position.distance_to(r.camp)), r.state, int(r.position.distance_to(p.position))])])
 	gang[0].hurt(9999.0, p.position); await wait(0.1); ok(b.active["have"] == 1, "kill counts")
 	gang[1].hurt(5.0, p.position); ok(gang[1]._angry > 0.0, "hit one, wake them")
 	ok(SaveGame.write(m), "save"); ok(SaveGame.read(m), "load"); await wait(0.9)
@@ -360,3 +363,64 @@ func goals(m) -> void:
 	await wait(0.7); ok(g.done.has("trader"), "trader found")
 	g.finish("shop"); ok(g.current().is_empty() and g.note() == "", "all done, line gone")
 	g.done = {}; Difficulty.show_goals = false; ok(g.note() == "", "can be hidden"); Difficulty.show_goals = true
+## 몸 상태: 다치고, 피가 나고, 붕대를 감고, 배가 고파져요
+func body(m) -> void:
+	var p = m.player; p.set_process(false); m.cycle.set_process(false)
+	p.armors = {}; p.worn = {}; p.refresh_perks()
+	p.hurt(14.0, "l_arm"); ok(p.wounds["l_arm"]["kind"] == "cut" and p.bleeding() > 0.2 and is_equal_approx(p.health, 86.0), "cut bleeds")
+	p.hurt(4.0, "chest"); ok(p.wounds["chest"]["kind"] == "scratch", "scratch")
+	var hp: float = p.health; for i in 10: p._update_body(1.0)
+	ok(p.health < hp - 1.5, "loses blood"); print(p.moods())
+	p.bandages = 1; p.use_bandage(); ok(p.wounds["l_arm"]["band"] and p.bandages == 0 and p.bleeding() < 0.1, "worst first")
+	p.use_bandage(); ok(not p.wounds["chest"]["band"], "no bandage left")
+	ok(p.health_cap() < p.max_health(), "wounds hold health down")
+	for i in 900: p._update_body(1.0)
+	ok(p.wounds.is_empty() and p.health > 80.0, "heals: %s hp %d" % [p.wounds, p.health])
+	p.hurt(18.0, "r_shin", true); ok(p.wounds["r_shin"]["kind"] == "bruise" and p.limp() > 0.3, "bruised leg limps %.2f" % p.limp())
+	p.give_armor("vest"); p.wounds = {}; p.health = 100.0
+	p.hurt(20.0, "chest"); var a: float = 100.0 - p.health; p.health = 100.0; p.hurt(20.0, "r_arm")
+	ok(a < 10.0 and is_equal_approx(100.0 - p.health, 20.0), "vest covers the torso only")
+	p.hunger = 80.0; p.food = 1; p.eat_food(); ok(p.hunger < 55.0 and p.food == 0, "eating")
+	p.wounds = {}; p.hurt(12.0, "neck"); p.hunger = 33.0
+	ok(SaveGame.write(m), "save"); p.wounds = {}; p.hunger = 0.0; ok(SaveGame.read(m), "load")
+	ok(p.wounds.has("neck") and p.wounds["neck"]["bleed"] > 0.0 and absf(p.hunger - 33.0) < 0.1, "body saved")
+	p.wounds = {"head": {"kind": "deep", "sev": 90.0, "bleed": 2.0, "band": false}}; p.health = 3.0
+	p._update_body(1.0); p._update_body(1.0); ok(p.dead, "bleeds out")
+## 소지품: 칸마다 걸치기, 두 손, 버리고 줍기, 시계
+func bag(m) -> void:
+	var p = m.player; var w = m.world; m.cycle.set_process(false)
+	for z in m.zombies.get_children(): z.queue_free()
+	ok(p.worn.get("legs") == "jeans" and p.worn.get("feet") == "sneakers", "starts dressed")
+	await wait(0.2); ok(not m.hud.watch.visible and not m.hud.dash.visible, "no watch, no clock")
+	p.give_armor("watch"); await wait(0.2); ok(m.hud.watch.visible, "watch shows the time"); print(m.cycle.date_text(), " ", m.cycle.clock_text())
+	var cap: float = p.carry_max(); p.give_armor("hikebag"); ok(is_equal_approx(p.carry_max(), cap + 14.0), "bag carries more")
+	p.give_armor("schoolbag"); ok(p.worn["back"] == "hikebag", "keeps the better one")
+	p.wear("schoolbag"); ok(p.worn["back"] == "schoolbag", "swap by hand"); p.wear("schoolbag"); ok(not p.worn.has("back"), "take off")
+	p.give_weapon("knife"); p.give_weapon("pistol"); p.give_weapon("shotgun"); p.hold("club", false) if p.equipped != "club" else null
+	p.hold("knife", true); ok(p.off_hand == "knife" and p.equipped == "club", "two hands")
+	var used := {}; for i in 4: p.stamina = 100.0; p._act_cooldown = 0.0; used[p._attack_hand()] = true; p.attack(Vector2.RIGHT)
+	ok(used.has("club") and used.has("knife"), "hands take turns")
+	p.hold("pistol", true); p.aiming = true; ok(p._attack_hand() == "pistol", "aim with the gun hand"); p.aiming = false; ok(p._attack_hand() == "club", "swing with the other")
+	p.hold("shotgun", false); ok(p.off_hand == "" and p.equipped == "shotgun", "shotgun needs both"); p.hold("shotgun", true); ok(p.off_hand == "", "not one handed")
+	p.weapons["club"] = 23; p.drop_item("club", 1); ok(p.weapons.has("club"), "bad name does nothing")
+	p.drop_item("w:club", 1); p.drop_item("food", 3); p.food = 0
+	var key := Vector3i(w.cell_of(p.position).x, w.cell_of(p.position).y, 0)
+	ok(not p.weapons.has("club") and w.loot.has(key) and w.loot[key]["items"].has("drop"), "dropped")
+	p.set_process(false); Input.parse_input_event(down(KEY_F)); await process_frame
+	for i in 30: p._search(0.1)
+	ok(p.weapons.get("club") == 23 and not w.loot.has(key), "picked up with its wear"); p.set_process(true)
+	m.bag_open = true; await wait(0.2); var rows: Array = m.hud.bag.rows(); print(rows)
+	ok(m.hud.bag.visible and rows.any(func(r): return r[0] == "a:hikebag") and not rows.any(func(r): return r[0] == "a:watch"), "worn things leave the list")
+	ok(m.close_menus() and not m.bag_open, "esc closes")
+	ok(SaveGame.write(m), "save"); p.worn = {}; p.off_hand = ""; ok(SaveGame.read(m), "load"); ok(p.worn.get("wrist") == "watch", "worn saved")
+	# 예전 저장 (몸과 머리만 있던 때)
+	var d: Dictionary = p.to_save(); d.erase("worn"); d["armors"] = ["vest", "helmet"]; d["body_armor"] = "vest"; p.from_save(d)
+	ok(p.body_armor == "vest" and p.head_armor == "helmet" and p.worn.has("legs"), "old save dresses")
+	p.become("다음", p.position); ok(p.armors.size() == 2 and p.wounds.is_empty() and not p.armors.has("watch"), "successor starts plain")
+	var seen := {}; var rng := RandomNumberGenerator.new(); rng.seed = 5
+	for i in 4000: for k in ["clothes", "desk", "locker", "guns", "arms", "fire", "tools"]: for it in Buildings.roll(rng, k, 0.5): seen[it] = seen.get(it, 0) + 1
+	for id in Gear.ARMORS: if not seen.has("a:" + id) and not id in ["ironpads", "ironshin"]: ok(false, "never found: " + id)
+	ok(seen.has("a:watch"), "watches: %d" % seen["a:watch"])
+func down(key: int) -> InputEventKey:
+	var e := InputEventKey.new(); e.keycode = key; e.physical_keycode = key; e.pressed = true
+	return e

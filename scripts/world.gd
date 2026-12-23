@@ -1344,9 +1344,25 @@ func take_loot(cell: Vector2i, level: int) -> Dictionary:
 	var key := Vector3i(cell.x, cell.y, level)
 	if not has_loot(cell, level):
 		return {}
-	loot[key]["searched"] = true
 	touch(cell)
-	return loot[key]["items"]
+	var items: Dictionary = loot[key]["items"]
+	if items.has("drop"):
+		loot.erase(key)      # 바닥에 내려놓은 것은 주우면 없어져요
+	else:
+		loot[key]["searched"] = true
+	return items
+
+
+## 물건을 바닥에 내려놓아요. 이미 뭔가 있으면 거기에 더해요. "drop" 표시가 있으면 상자가 아니라 바닥에 놓인 짐이에요.
+func drop_loot(cell: Vector2i, level: int, items: Dictionary) -> void:
+	var key := Vector3i(cell.x, cell.y, level)
+	if not loot.has(key):
+		loot[key] = {"items": {"drop": 1}, "searched": false}
+	var pile: Dictionary = loot[key]["items"].duplicate() if not loot[key]["searched"] else {}
+	for name: String in items:
+		pile[name] = items[name] if name.begins_with("wear:") else int(pile.get(name, 0)) + int(items[name])
+	loot[key] = {"items": pile, "searched": false}
+	touch(cell)
 
 
 ## 아침마다 부르면, 플레이어에게서 먼 빈 상자 일부가 다시 채워져요.

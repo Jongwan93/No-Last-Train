@@ -264,7 +264,7 @@ func note() -> String:
 	if done():
 		return "의뢰: %s에 보고하기   %s" % [active["from"], way]
 	var count := "" if active["kind"] == "fetch" else "  %d / %d" % [active["have"], active["need"]]
-	return "의뢰: %s%s   %s   (%d일차까지)" % [_what(active), count, way, active["due"]]
+	return "의뢰: %s%s   %s   (%s까지)" % [_what(active), count, way, DayCycle.short_date(active["due"])]
 
 
 ## 상인 창에 덧붙는 글

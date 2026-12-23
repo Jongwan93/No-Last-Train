@@ -18,13 +18,46 @@ const WEAPONS := {
 	"rifle": {"name": "소총", "gun": true, "durability": 0, "damage": 140.0, "cooldown": 1.2, "range": 640.0, "noise": 820.0, "mag": 5, "ammo": "rifle", "pellets": 1, "spread": 0.01, "pierce": 2, "reload": 2.4, "weight": 3.8},
 }
 
-## block = 막아주는 피해 비율. 몸에 하나, 머리에 하나 입을 수 있어요.
-const ARMORS := {
-	"jacket": {"name": "가죽 재킷", "slot": "body", "block": 0.2, "weight": 2.0},
-	"vest": {"name": "방검복", "slot": "body", "block": 0.35, "weight": 4.0},
-	"riot": {"name": "진압 방호복", "slot": "body", "block": 0.5, "weight": 8.0},
-	"helmet": {"name": "오토바이 헬멧", "slot": "head", "block": 0.1, "weight": 1.2},
+## 몸에 걸치는 칸. 소지품 창에 이 순서로 나와요 (무기를 드는 두 손은 player.gd의 equipped와 off_hand).
+const SLOTS := {
+	"head": "헬멧", "eyes": "안경", "mask": "마스크", "neck": "목도리", "shoulder": "어깨갑옷", "body": "갑옷",
+	"hands": "장갑", "wrist": "시계", "back": "가방", "legs": "바지", "shin": "정강이갑옷", "feet": "신발",
 }
+
+## 옷과 방어구. slot = 걸치는 칸, block = 가려 주는 곳(covers)을 맞았을 때 막아 주는 피해 비율,
+## carry = 더 들 수 있는 무게(kg), perks = 입고 있는 동안의 효과 (특성과 같은 방식), rip = 찢어서 붕대로 쓸 수 있는지
+const ARMORS := {
+	"jacket": {"name": "가죽 재킷", "slot": "body", "block": 0.3, "covers": ["torso", "arms"], "weight": 2.0, "color": "5a4130", "rip": true},
+	"vest": {"name": "방검복", "slot": "body", "block": 0.55, "covers": ["torso"], "weight": 4.0, "color": "2f3540"},
+	"riot": {"name": "진압 방호복", "slot": "body", "block": 0.65, "covers": ["torso", "arms"], "weight": 8.0, "color": "22252b"},
+	"helmet": {"name": "오토바이 헬멧", "slot": "head", "block": 0.6, "covers": ["head"], "weight": 1.2, "color": "b0413a"},
+	"hardhat": {"name": "안전모", "slot": "head", "block": 0.4, "covers": ["head"], "weight": 0.5, "color": "e0b840"},
+	"armyhelmet": {"name": "방탄모", "slot": "head", "block": 0.75, "covers": ["head"], "weight": 1.4, "color": "4a5236"},
+	"glasses": {"name": "안경", "slot": "eyes", "block": 0.0, "covers": [], "weight": 0.05, "color": "2b2d30", "perks": {"gun_spread": 0.9}, "note": "멀리까지 또렷해요"},
+	"goggles": {"name": "고글", "slot": "eyes", "block": 0.15, "covers": ["head"], "weight": 0.2, "color": "4f8fc9"},
+	"dustmask": {"name": "방진 마스크", "slot": "mask", "block": 0.05, "covers": ["head"], "weight": 0.05, "color": "dfe3e4"},
+	"gasmask": {"name": "방독면", "slot": "mask", "block": 0.25, "covers": ["head"], "weight": 0.8, "color": "2f3330", "perks": {"sprint_drain": 1.15}, "note": "숨이 조금 차요"},
+	"scarf": {"name": "목도리", "slot": "neck", "block": 0.3, "covers": ["neck"], "weight": 0.2, "color": "a23b3b", "rip": true, "note": "겨울에 덜 지쳐요"},
+	"pads": {"name": "어깨 보호대", "slot": "shoulder", "block": 0.35, "covers": ["arms"], "weight": 1.2, "color": "33363a"},
+	"ironpads": {"name": "철판 어깨갑옷", "slot": "shoulder", "block": 0.55, "covers": ["arms", "neck"], "weight": 3.0, "color": "7d848a", "perks": {"step_noise": 1.1}, "note": "걸을 때 철컥거려요"},
+	"gloves": {"name": "가죽 장갑", "slot": "hands", "block": 0.45, "covers": ["hands"], "weight": 0.2, "color": "4a3824"},
+	"watch": {"name": "손목시계", "slot": "wrist", "block": 0.0, "covers": [], "weight": 0.05, "color": "1c1d20", "note": "날짜와 시각을 볼 수 있어요"},
+	"jeans": {"name": "청바지", "slot": "legs", "block": 0.15, "covers": ["thighs", "shins"], "weight": 0.7, "color": "2f3b52", "rip": true},
+	"cargo": {"name": "작업 바지", "slot": "legs", "block": 0.2, "covers": ["thighs", "shins"], "weight": 0.9, "color": "5a5640", "carry": 2.0, "rip": true},
+	"leatherpants": {"name": "가죽 바지", "slot": "legs", "block": 0.35, "covers": ["thighs", "shins"], "weight": 1.6, "color": "2a2320"},
+	"shinguard": {"name": "정강이 보호대", "slot": "shin", "block": 0.4, "covers": ["shins"], "weight": 0.8, "color": "3f4a55"},
+	"ironshin": {"name": "철판 정강이갑옷", "slot": "shin", "block": 0.65, "covers": ["shins"], "weight": 2.4, "color": "7d848a", "perks": {"step_noise": 1.1}, "note": "걸을 때 철컥거려요"},
+	"sneakers": {"name": "운동화", "slot": "feet", "block": 0.1, "covers": ["feet"], "weight": 0.6, "color": "c9ccd0", "perks": {"step_noise": 0.9}, "note": "발소리가 작아요"},
+	"workboots": {"name": "안전화", "slot": "feet", "block": 0.45, "covers": ["feet"], "weight": 1.4, "color": "7a5230"},
+	"armyboots": {"name": "군화", "slot": "feet", "block": 0.5, "covers": ["feet", "shins"], "weight": 1.6, "color": "1b1b1f"},
+	"schoolbag": {"name": "책가방", "slot": "back", "block": 0.0, "covers": [], "weight": 0.6, "color": "3b5a8a", "carry": 6.0},
+	"hikebag": {"name": "등산 가방", "slot": "back", "block": 0.0, "covers": [], "weight": 1.4, "color": "5b6b3a", "carry": 14.0},
+	"armybag": {"name": "군용 배낭", "slot": "back", "block": 0.0, "covers": [], "weight": 2.0, "color": "4a5236", "carry": 20.0},
+}
+const WORN_WEIGHT := 0.4          # 입고 있는 것은 이만큼만 무겁게 느껴져요
+const START_CLOTHES: Array[String] = ["jeans", "sneakers"]
+## 두 손으로 들어야 하는 무기 (왼손이 비어 있어야 해요)
+const TWO_HANDED: Array[String] = ["shotgun", "rifle"]
 
 const AMMO_NAMES := {"9mm": "9mm 탄", "shell": "산탄", "rifle": "소총탄"}
 const AMMO_WEIGHT := 0.02
@@ -42,6 +75,12 @@ const CATALOG: Array[Dictionary] = [
 	{"item": "w:rifle", "count": 1, "price": 520, "rep": 70},
 	{"item": "ammo:rifle", "count": 5, "price": 45, "rep": 70},
 ]
+
+
+## 같은 칸의 것끼리 어느 쪽이 나은지 견주는 값
+static func rank(id: String) -> float:
+	var a: Dictionary = ARMORS[id]
+	return a["block"] * (1.0 + a["covers"].size() * 0.2) * 10.0 + a.get("carry", 0.0)
 
 
 static func is_gear(item: String) -> bool:

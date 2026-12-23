@@ -13,8 +13,7 @@ const BUY_ORDER: Array[String] = ["plank", "food", "bandage"]             # 5~7�
 const SELL_DROP := 0.06           # 하나 팔 때마다 값이 이만큼 내려가요
 const SELL_FLOOR := 0.4
 const BUY_RISE := 0.05            # 하나 살 때마다 값이 이만큼 올라가요
-const BAG_PRICE := 60
-const BAG_BONUS := 10.0           # 배낭 확장 한 번에 늘어나는 무게(kg)
+const BAGS := {"schoolbag": 40, "hikebag": 90, "armybag": 180}   # 파는 가방과 값 (작은 것부터)
 const REP_PRICE := 0.002          # 평판 1마다 값이 0.2%씩 유리해져요 (100이면 20%)
 const HIRE_REP := 50.0            # 이 평판부터 주민을 소개받을 수 있어요
 const HIRE_PRICE := 150
@@ -93,11 +92,25 @@ func deliver(p: Player) -> String:
 
 
 func buy_bag(p: Player) -> String:
-	if p.money < BAG_PRICE:
-		return "돈이 모자라요 (%d원 필요)" % BAG_PRICE
-	p.money -= BAG_PRICE
-	p.carry_cap += BAG_BONUS
-	return "배낭을 넓혔어요. 이제 %d kg까지 들 수 있어요" % int(p.carry_cap)
+	var id := next_bag(p)
+	if id == "":
+		return "더 큰 가방은 없어요"
+	var price: int = BAGS[id]
+	if p.money < price:
+		return "돈이 모자라요 (%d원 필요)" % price
+	p.money -= price
+	p.give_armor(id)
+	return "%s을(를) 샀어요" % Gear.ARMORS[id]["name"]
+
+
+## 지금 가진 것보다 한 단계 큰 가방
+func next_bag(p: Player) -> String:
+	var best := -1
+	var ids: Array = BAGS.keys()
+	for i in ids.size():
+		if p.armors.has(ids[i]):
+			best = i
+	return ids[best + 1] if best + 1 < ids.size() else ""
 
 
 ## 평판이 높으면 이 거점 사람을 내 거점의 주민으로 소개받아요. 빈 침상이 있어야 해요.
@@ -209,7 +222,8 @@ func menu_text(p: Player, bounty: String = "") -> String:
 	if bounty != "":
 		lines.append(bounty)
 	lines.append("")
-	lines.append("  9   배낭 확장 +%d kg   -%d원   (지금 %d kg)" % [int(BAG_BONUS), BAG_PRICE, int(p.carry_cap)])
+	var bag := next_bag(p)
+	lines.append("  9   %s   -%d원" % [Gear.ARMORS[bag]["name"], BAGS[bag]] if bag != "" else "  9   (더 큰 가방은 없어요)")
 	lines.append("  Y   주민 소개받기   -%d원   (평판 %d부터, 빈 침상 필요)" % [HIRE_PRICE, int(HIRE_REP)])
 	lines.append("부품을 팔면 방어가 올라 이 근처 좀비가 줄고,")
 	lines.append("음식·붕대를 팔면 인구가 늘어 내 가게에 손님이 늘어요.")

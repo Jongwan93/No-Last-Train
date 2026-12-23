@@ -321,6 +321,19 @@ static func _all_reachable(w: Sector, r: Rect2i) -> bool:
 	return queue.size() == total
 
 
+## 무게(weights)에 따라 하나를 골라요.
+static func _pick(rng: RandomNumberGenerator, ids: Array, weights: Array) -> String:
+	var total := 0
+	for n: int in weights:
+		total += n
+	var r := rng.randi_range(0, total - 1)
+	for i in ids.size():
+		r -= weights[i]
+		if r < 0:
+			return ids[i]
+	return ids[0]
+
+
 ## 가구를 뒤졌을 때 나올 물건을 정해요. far = 시작 지점에서 먼 정도(0~1): 멀수록 조금 더 나와요.
 static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictionary:
 	var items := {}
@@ -342,6 +355,8 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 				items["a:helmet"] = 1
 			if rng.randf() < 0.3:
 				items["bandage"] = 1
+			if rng.randf() < 0.45:
+				items["a:" + _pick(rng, ["scarf", "cargo", "gloves", "sneakers", "schoolbag", "glasses", "watch", "leatherpants", "hikebag", "jeans"], [5, 4, 3, 3, 3, 3, 4, 1, 1, 2])] = 1
 		"books":
 			# 책장: 기술 경험치를 주는 책이나, 탈것 교본이 나와요.
 			var r := rng.randf()
@@ -358,6 +373,8 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 				items["ammo:9mm"] = rng.randi_range(2, 5)
 			if rng.randf() < 0.05:
 				items["book:" + Books.roll(rng)] = 1
+			if rng.randf() < 0.14:
+				items["a:" + _pick(rng, ["watch", "glasses"], [3, 2])] = 1
 		"medicine":
 			if rng.randf() < 0.7:
 				items["bandage"] = rng.randi_range(1, 2)
@@ -391,6 +408,8 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 				items["a:jacket"] = 1
 			if rng.randf() < 0.2:
 				items["money"] = rng.randi_range(3, 20)
+			if rng.randf() < 0.35:
+				items["a:" + _pick(rng, ["pads", "shinguard", "gloves", "sneakers", "schoolbag", "watch"], [3, 3, 2, 2, 2, 2])] = 1
 		"guns":
 			# 경찰서 총기함: 탄약은 흔하고 총은 가끔
 			if rng.randf() < 0.7:
@@ -404,6 +423,8 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 				items["w:shotgun"] = 1
 			elif r < 0.42:
 				items["a:vest"] = 1
+			if rng.randf() < 0.25:
+				items["a:" + _pick(rng, ["pads", "shinguard", "gasmask"], [2, 2, 1])] = 1
 		"arms":
 			if rng.randf() < 0.6:
 				items["ammo:rifle"] = rng.randi_range(4, 10)
@@ -416,11 +437,15 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 				items["a:riot"] = 1
 			elif r < 0.38:
 				items["a:vest"] = 1
+			if rng.randf() < 0.45:
+				items["a:" + _pick(rng, ["armyhelmet", "armyboots", "armybag", "gasmask", "goggles"], [2, 4, 1, 2, 2])] = 1
 		"fire":
 			if rng.randf() < 0.3:
 				items["w:hatchet"] = 1
 			if rng.randf() < 0.25:
-				items["a:helmet"] = 1
+				items["a:hardhat"] = 1
+			if rng.randf() < 0.3:
+				items["a:" + _pick(rng, ["gasmask", "workboots", "gloves"], [1, 2, 2])] = 1
 			if rng.randf() < 0.5:
 				items["bandage"] = rng.randi_range(1, 2)
 		"tools":
@@ -432,6 +457,8 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 				items["fuel"] = 1
 			if rng.randf() < 0.08:
 				items["w:pipe"] = 1
+			if rng.randf() < 0.3:
+				items["a:" + _pick(rng, ["hardhat", "goggles", "dustmask", "gloves", "workboots", "cargo"], [2, 2, 3, 3, 2, 2])] = 1
 		"cargo":
 			var pick: String = ["food", "plank", "scrap", "bandage", "fuel"][rng.randi_range(0, 4)]
 			items[pick] = 1 if pick == "fuel" else rng.randi_range(2, 4) + bonus
