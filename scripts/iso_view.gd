@@ -90,6 +90,8 @@ const FURN_ART := {
 func _ready() -> void:
 	add_to_group("fx_view")
 	world.noise.connect(_on_noise)
+	world.changed.connect(_forget)
+	world.sector_loaded.connect(func(_key: Vector2i) -> void: _forget())
 
 
 ## 피나 파편이 튀어요. pos = 게임 좌표, lift = 높이
@@ -125,20 +127,22 @@ func _stain(pos: Vector2, size: float) -> void:
 
 
 func _draw_stains() -> void:
+	_m = _batch
 	for s in _stains:
 		var at := _iso(s["pos"])
 		if _view.has_point(at) and not _hidden(s["pos"], 0.0):
 			_blood(at, s["size"], s["seed"], 0.6)
+	_flush()
 
 
 ## 핏자국 하나: 큰 웅덩이와 주변에 튄 방울
 func _blood(at: Vector2, size: float, salt: int, alpha: float) -> void:
 	var col := Color(0.24, 0.03, 0.03, alpha)
-	draw_colored_polygon(_ellipse(at, size, size * 0.45), col)
+	_m.poly(_ellipse(at, size, size * 0.45), col)
 	for i in 4:
 		var a := float((salt * (i + 3) * 37) % 628) / 100.0
 		var far := size * (0.9 + float((salt >> i) % 5) * 0.18)
-		draw_colored_polygon(_ellipse(at + Vector2(cos(a), sin(a) * 0.5) * far, size * 0.24, size * 0.12), col)
+		_m.poly(_ellipse(at + Vector2(cos(a), sin(a) * 0.5) * far, size * 0.24, size * 0.12), col)
 
 
 func _on_noise(pos: Vector2, radius: float) -> void:
@@ -166,6 +170,8 @@ func _process(delta: float) -> void:
 	for c in _corpses:
 		c["age"] += delta
 	_corpses = _corpses.filter(func(c: Dictionary) -> bool: return c["age"] < CORPSE_TIME)
+	_update_view_range()
+	_update_ground()
 	queue_redraw()
 
 
@@ -196,6 +202,9 @@ func _update_view_range() -> void:
 		_ox = roundf(center.x / 64.0) * 64.0
 		_oy = roundf(center.y / 64.0) * 64.0
 		position = Vector2(_ox, _oy)
+		_blocks.clear()
+		for key: Vector2i in _chunks:
+			_chunks[key].position = _chunks[key].base - position
 	var cam := get_viewport().get_camera_2d()
 	if cam != null:
 		center = cam.get_screen_center_position()
@@ -226,11 +235,6 @@ func _hidden(pos: Vector2, lift: float) -> bool:
 
 func _draw() -> void:
 	_update_view_range()
-	_open = -1
-	var pcell := world.cell_of(player.position)
-	if player.level == 0 and not player.flying and world.is_indoor(pcell):
-		_open = world.building_at(pcell)
-	_draw_ground()
 	_draw_traps()
 	_draw_stains()
 	_draw_corpses()
@@ -267,6 +271,7 @@ func _draw() -> void:
 			var node: Node2D = actors[next]["node"]
 			if node == player:
 				player_drawn = true
+			_flush()
 			_draw_actor(node)
 			next += 1
 		var xr := _x_range(d)
@@ -285,10 +290,14 @@ func _draw() -> void:
 					var ob: Dictionary = world.buildings[_open]
 					if x >= ob["x"] and cell.y >= ob["y"] and x < ob["x"] + ob["w"] + 5 and cell.y < ob["y"] + ob["h"] + 5:
 						alpha = 0.25
-				_draw_block(cell, top, h, alpha)
+				_put_block(cell, top, h, alpha)
 				if world.loot.has(Vector3i(x, cell.y, top)):
+					_flush()
 					_draw_crate(cell, top, alpha)
-			elif t == "t":
+				continue
+			if _batch.pts.size() > 0 and not ".,:~ #Hf".contains(t):
+				_flush()
+			if t == "t":
 				_draw_tree(cell, 0.35 if player_drawn and not elevated and _covers(cell, 60.0, body) else 1.0)
 			elif t == "R":
 				_draw_rock(cell)
@@ -305,7 +314,9 @@ func _draw() -> void:
 			elif t == "W" or t == "G" or t == "P" or t == "S" or t == "D":
 				_draw_facility(cell, t)
 			elif world.loot.has(Vector3i(x, cell.y, 0)):
+				_flush()
 				_draw_crate(cell, 0, 1.0)
+	_flush()
 	while next < actors.size():
 		_draw_actor(actors[next]["node"])
 		next += 1
@@ -403,96 +414,282 @@ func _draw_rings() -> void:
 		draw_polyline(pts, Color(1, 1, 1, 0.22 * (1.0 - k)), 2.0)
 
 
+# ---------------------------------------------------------------- 모아 그리기
+# 도형을 하나씩 그리면 아주 느려요 (한 화면에 3천 개쯤). 그래서 땅은 16×16칸 덩어리로 한 번만 만들어 두고,
+# 건물은 칸마다 만든 모양을 기억해 뒀다가 이어 붙여서 한꺼번에 그려요.
+# 땅이나 건물의 모습이 바뀌면 world.changed를 알려야 화면에 나타나요.
+
+## 세모를 모으는 곳
+class Mesh2:
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+
+	func poly(p: PackedVector2Array, col: Color) -> void:
+		for i in range(2, p.size()):
+			pts.append(p[0])
+			pts.append(p[i - 1])
+			pts.append(p[i])
+			cols.append(col)
+			cols.append(col)
+			cols.append(col)
+
+	func poly_c(p: PackedVector2Array, c: PackedColorArray) -> void:
+		for i in range(2, p.size()):
+			pts.append_array([p[0], p[i - 1], p[i]])
+			cols.append_array([c[0], c[i - 1], c[i]])
+
+	func line(a: Vector2, b: Vector2, col: Color, width: float) -> void:
+		var side := (b - a).orthogonal().normalized() * width * 0.5
+		poly(PackedVector2Array([a + side, b + side, b - side, a - side]), col)
+
+	func circle(at: Vector2, r: float, col: Color) -> void:
+		var ring := PackedVector2Array()
+		for i in 10:
+			ring.append(at + Vector2.from_angle(TAU * i / 10.0) * r)
+		poly(ring, col)
+
+	func clear() -> void:
+		pts.clear()
+		cols.clear()
+
+	func draw_on(item: RID) -> void:
+		if pts.is_empty():
+			return
+		var n := pts.size()
+		while _order.size() < n:
+			_order.append(_order.size())
+		RenderingServer.canvas_item_add_triangle_array(item, _order.slice(0, n), pts, cols)
+
+	static var _order := PackedInt32Array()
+
+
+## 땅 한 덩어리. 한 번 그려 두면 다시 만들 때까지 그대로 있어요.
+class Chunk extends Node2D:
+	var mesh := Mesh2.new()
+	var base := Vector2.ZERO      # 기준점 (화면 좌표)
+	var dirty := true
+	var water := false            # 물결 때문에 가끔 다시 그려요
+	var born := 0.0               # 마지막으로 만든 시각
+
+	func _draw() -> void:
+		mesh.draw_on(get_canvas_item())
+
+
+const CHUNK := 16
+const CHUNK_BUDGET := 3000        # 한 프레임에 땅을 다시 만드는 데 쓰는 시간 (마이크로초)
+const WATER_EVERY := 0.25
+var _m: Mesh2                     # 지금 그려 넣는 곳
+var _batch := Mesh2.new()         # 이번 프레임에 모으는 중인 도형
+var _chunks := {}                 # 덩어리 좌표 → Chunk
+var _blocks := {}                 # 건물 칸 → 만들어 둔 모양
+var _seen_season := -1
+
+
+## 모아 둔 도형을 지금까지의 그림 위에 그려요. 다른 것을 그리기 전에 불러야 앞뒤가 맞아요.
+func _flush() -> void:
+	if _batch.pts.is_empty():
+		return
+	_batch.draw_on(get_canvas_item())
+	_batch.clear()
+
+
+## 지도가 바뀌었으니 만들어 둔 모양을 다시 만들어요.
+func _forget() -> void:
+	_blocks.clear()
+	for key: Vector2i in _chunks:
+		_chunks[key].dirty = true
+
+
+func _put_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
+	if alpha < 1.0:
+		_m = _batch
+		_draw_block(cell, roof, h, alpha)
+		return
+	var made: Mesh2 = _blocks.get(cell)
+	if made == null:
+		if _blocks.size() > 6000:
+			_blocks.clear()
+		made = Mesh2.new()
+		_m = made
+		_draw_block(cell, roof, h, 1.0)
+		_blocks[cell] = made
+	_batch.pts.append_array(made.pts)
+	_batch.cols.append_array(made.cols)
+
+
+## 화면에 보이는 땅 덩어리를 준비해요. 처음 보이는 것은 바로, 바뀐 것과 화면 밖의 것은 조금씩 만들어요.
+func _update_ground() -> void:
+	if world.season != _seen_season:
+		_seen_season = world.season
+		_forget()
+	var was := _open
+	_open = -1
+	var pcell := world.cell_of(player.position)
+	if player.level == 0 and not player.flying and world.is_indoor(pcell):
+		_open = world.building_at(pcell)
+	var hurry := {}
+	if was != _open:
+		# 드나든 건물의 바닥은 바로 바꿔요.
+		for id: int in [was, _open]:
+			if world.buildings.has(id):
+				var ob: Dictionary = world.buildings[id]
+				for cy in range(ob["y"] >> 4, ((ob["y"] + ob["h"]) >> 4) + 1):
+					for cx in range(ob["x"] >> 4, ((ob["x"] + ob["w"]) >> 4) + 1):
+						hurry[Vector2i(cx, cy)] = true
+	var see := Rect2(_view.position + Vector2(_ox, _oy), _view.size)
+	var near := see.grow(320.0)
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for corner: Vector2 in [near.position, near.end, Vector2(near.position.x, near.end.y), Vector2(near.end.x, near.position.y)]:
+		var c := world.from_iso(corner) / WorldMap.TILE
+		lo = lo.min(c)
+		hi = hi.max(c)
+	var until := Time.get_ticks_usec() + CHUNK_BUDGET
+	var later: Array[Vector2i] = []
+	var keep := {}
+	for cy in range(maxi(0, floori(lo.y / CHUNK)), mini((world.height - 1) / CHUNK, floori(hi.y / CHUNK)) + 1):
+		for cx in range(maxi(0, floori(lo.x / CHUNK)), mini((world.width - 1) / CHUNK, floori(hi.x / CHUNK)) + 1):
+			var key := Vector2i(cx, cy)
+			var box := Rect2((cx - cy - 1) * CHUNK * WorldMap.ISO_W * 0.5, (cx + cy) * CHUNK * WorldMap.ISO_H * 0.5, CHUNK * WorldMap.ISO_W, CHUNK * WorldMap.ISO_H)
+			if not near.intersects(box):
+				continue
+			keep[key] = true
+			var ch: Chunk = _chunks.get(key)
+			var seen := see.intersects(box)
+			if (ch == null and seen) or hurry.has(key):
+				_build_chunk(key)
+			elif ch == null or ch.dirty or (seen and ch.water and _time - ch.born > WATER_EVERY):
+				if seen:
+					later.push_front(key)
+				else:
+					later.append(key)
+	for key in later:
+		if Time.get_ticks_usec() > until:
+			break
+		_build_chunk(key)
+	for key: Vector2i in _chunks.keys():
+		if not keep.has(key):
+			_chunks[key].queue_free()
+			_chunks.erase(key)
+
+
+func _build_chunk(key: Vector2i) -> void:
+	var ch: Chunk = _chunks.get(key)
+	if ch == null:
+		ch = Chunk.new()
+		ch.show_behind_parent = true
+		ch.base = Vector2((key.x - key.y) * CHUNK * WorldMap.ISO_W * 0.5, (key.x + key.y) * CHUNK * WorldMap.ISO_H * 0.5)
+		ch.position = ch.base - Vector2(_ox, _oy)
+		_chunks[key] = ch
+		add_child(ch)
+	# 만드는 동안만 기준점을 이 덩어리의 모서리로 옮겨요.
+	var ox := _ox
+	var oy := _oy
+	_ox = ch.base.x
+	_oy = ch.base.y
+	ch.mesh.clear()
+	_m = ch.mesh
+	ch.water = false
+	for y in range(key.y * CHUNK, mini(world.height, (key.y + 1) * CHUNK)):
+		for x in range(key.x * CHUNK, mini(world.width, (key.x + 1) * CHUNK)):
+			_ground_cell(x, y)
+			if not ch.water and world.tile_at(Vector2i(x, y)) == "~":
+				ch.water = true
+	_ox = ox
+	_oy = oy
+	ch.dirty = false
+	ch.born = _time
+	ch.queue_redraw()
+
+
 # ---------------------------------------------------------------- 지도
 
-func _draw_ground() -> void:
+## 땅 한 칸을 _m에 그려 넣어요. 아직 지도가 안 만들어진 칸이면 false
+func _ground_cell(x: int, y: int) -> bool:
 	var a := Color("4a4b4d")          # 차도
 	var b := a
 	var walk_a := Color("626260")     # 건물 옆 인도
 	var walk_b := walk_a
 	var crack := Color(0, 0, 0, 0.22)
-	for d in range(_d0, _d1 + 1):
-		var xr := _x_range(d)
-		for x in range(xr.x, xr.y + 1):
-			var y := d - x
-			var tile := world.tile_at(Vector2i(x, y))
-			if tile == " ":
-				continue   # 아직 안 만들어진 먼 구역
-			var paved := world.is_sidewalk(x, y)
-			var pts := PackedVector2Array([
-				_iso_t(x, y), _iso_t(x + 1, y),
-				_iso_t(x + 1, y + 1), _iso_t(x, y + 1),
-			])
-			var col := a if (x + y) % 2 == 0 else b
-			if paved:
-				col = walk_a if (x + y) % 2 == 0 else walk_b
-			var inside := _open >= 0 and world.building_at(Vector2i(x, y)) == _open
-			var natural := true
-			if tile == "," or tile == "t" or tile == "R":
-				col = Color("3d4529")
-				if tile == "R":
-					col = col.lerp(Color("5a5750"), 0.5)
-			elif tile == ":":
-				col = Color("8f835f")
-			elif tile == "~":
-				col = Color("1d3b47").lerp(Color("24485a"), 0.5 + 0.5 * sin(_time * 0.8 + x * 0.7 + y * 0.45))
-			else:
-				natural = false
-			if inside:
-				# 들어가 있는 건물의 바닥
-				col = Buildings.TYPES[world.buildings[_open]["type"]]["floor"]
-				if (x + y) % 2 == 0:
-					col = col.lightened(0.06)
-			elif world.season == 3:
-				col = col.lerp(Color("e8eef5"), 0.45)   # 겨울에는 눈이 쌓여요
-			if world.is_settlement(Vector2i(x, y)):
-				col = col.lerp(Color("4a7fb5"), 0.42)   # 생존자 거점은 파란빛
-			elif world.is_my_zone(Vector2i(x, y)):
-				col = col.lerp(Color("4fae6a"), 0.16 if inside else 0.38)   # 내 안전 구역은 초록빛
-			var h := Region._hash(x, y)
-			if tile != "~" and not inside:
-				# 칸마다 조금씩 다른 얼룩덜룩함. 옆 칸과 부드럽게 이어지게 넓은 무늬도 섞어요.
-				col = col.darkened(float(h & 15) * 0.005 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.03 + 0.06)
-			draw_colored_polygon(pts, col)
-			# 군데군데 갈라진 틈과 얼룩 (칸 좌표로 정해져서 늘 같은 자리에 있어요)
-			if not natural and not inside and tile == ".":
-				_draw_street(x, y, pts, paved, h)
-			if tile == "~":
-				# 잔물결
-				if h % 5 == 0:
-					var c := _iso_t(x + 0.5, y + 0.5) + Vector2(sin(_time * 0.6 + x) * 4.0, 0)
-					draw_line(c + Vector2(-9, 0), c + Vector2(9, 0), Color(1, 1, 1, 0.07), 1.5)
-			elif natural:
-				# 풀포기와 조약돌
-				if h % 7 == 0 and tile != ":":
-					var c := _iso_t(x + 0.3 + float(h % 5) * 0.1, y + 0.5)
-					draw_line(c, c + Vector2(-2, -6), Color("56683a"), 1.5)
-					draw_line(c, c + Vector2(3, -5), Color("4d5e34"), 1.5)
-				elif h % 11 == 0:
-					draw_colored_polygon(_ellipse(_iso_t(x + 0.5, y + 0.6), 5.0, 2.5), Color(0, 0, 0, 0.14))
-			elif inside:
-				# 바닥 널 이음매
-				draw_line(pts[0], pts[1], Color(0, 0, 0, 0.12), 1.0)
-				draw_line(pts[0], pts[3], Color(0, 0, 0, 0.12), 1.0)
-			elif h % 17 == 0:
-				var c := _iso_t(x + 0.5, y + 0.5)
-				var k := float(h % 5) - 2.0
-				draw_line(c + Vector2(-12, k), c + Vector2(-2, k + 3.0), crack, 1.5)
-				draw_line(c + Vector2(-2, k + 3.0), c + Vector2(9, k - 1.0), crack, 1.5)
-			elif h % 23 == 0:
-				draw_colored_polygon(_ellipse(_iso_t(x + 0.5, y + 0.5), 9.0, 4.0), Color(0, 0, 0, 0.12))
+	var tile := world.tile_at(Vector2i(x, y))
+	if tile == " ":
+		return false   # 아직 안 만들어진 먼 구역
+	var paved := world.is_sidewalk(x, y)
+	var pts := PackedVector2Array([
+		_iso_t(x, y), _iso_t(x + 1, y),
+		_iso_t(x + 1, y + 1), _iso_t(x, y + 1),
+	])
+	var col := a if (x + y) % 2 == 0 else b
+	if paved:
+		col = walk_a if (x + y) % 2 == 0 else walk_b
+	var inside := _open >= 0 and world.building_at(Vector2i(x, y)) == _open
+	var natural := true
+	if tile == "," or tile == "t" or tile == "R":
+		col = Color("3d4529")
+		if tile == "R":
+			col = col.lerp(Color("5a5750"), 0.5)
+	elif tile == ":":
+		col = Color("8f835f")
+	elif tile == "~":
+		col = Color("1d3b47").lerp(Color("24485a"), 0.5 + 0.5 * sin(_time * 0.8 + x * 0.7 + y * 0.45))
+	else:
+		natural = false
+	if inside:
+		# 들어가 있는 건물의 바닥
+		col = Buildings.TYPES[world.buildings[_open]["type"]]["floor"]
+		if (x + y) % 2 == 0:
+			col = col.lightened(0.06)
+	elif world.season == 3:
+		col = col.lerp(Color("e8eef5"), 0.45)   # 겨울에는 눈이 쌓여요
+	if world.is_settlement(Vector2i(x, y)):
+		col = col.lerp(Color("4a7fb5"), 0.42)   # 생존자 거점은 파란빛
+	elif world.is_my_zone(Vector2i(x, y)):
+		col = col.lerp(Color("4fae6a"), 0.16 if inside else 0.38)   # 내 안전 구역은 초록빛
+	var h := Region._hash(x, y)
+	if tile != "~" and not inside:
+		# 칸마다 조금씩 다른 얼룩덜룩함. 옆 칸과 부드럽게 이어지게 넓은 무늬도 섞어요.
+		col = col.darkened(float(h & 15) * 0.005 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.03 + 0.06)
+	_m.poly(pts, col)
+	# 군데군데 갈라진 틈과 얼룩 (칸 좌표로 정해져서 늘 같은 자리에 있어요)
+	if not natural and not inside and tile == ".":
+		_draw_street(x, y, pts, paved, h)
+	if tile == "~":
+		# 잔물결
+		if h % 5 == 0:
+			var c := _iso_t(x + 0.5, y + 0.5) + Vector2(sin(_time * 0.6 + x) * 4.0, 0)
+			_m.line(c + Vector2(-9, 0), c + Vector2(9, 0), Color(1, 1, 1, 0.07), 1.5)
+	elif natural:
+		# 풀포기와 조약돌
+		if h % 7 == 0 and tile != ":":
+			var c := _iso_t(x + 0.3 + float(h % 5) * 0.1, y + 0.5)
+			_m.line(c, c + Vector2(-2, -6), Color("56683a"), 1.5)
+			_m.line(c, c + Vector2(3, -5), Color("4d5e34"), 1.5)
+		elif h % 11 == 0:
+			_m.poly(_ellipse(_iso_t(x + 0.5, y + 0.6), 5.0, 2.5), Color(0, 0, 0, 0.14))
+	elif inside:
+		# 바닥 널 이음매
+		_m.line(pts[0], pts[1], Color(0, 0, 0, 0.12), 1.0)
+		_m.line(pts[0], pts[3], Color(0, 0, 0, 0.12), 1.0)
+	elif h % 17 == 0:
+		var c := _iso_t(x + 0.5, y + 0.5)
+		var k := float(h % 5) - 2.0
+		_m.line(c + Vector2(-12, k), c + Vector2(-2, k + 3.0), crack, 1.5)
+		_m.line(c + Vector2(-2, k + 3.0), c + Vector2(9, k - 1.0), crack, 1.5)
+	elif h % 23 == 0:
+		_m.poly(_ellipse(_iso_t(x + 0.5, y + 0.5), 9.0, 4.0), Color(0, 0, 0, 0.12))
+	return true
 
 
 ## 길바닥의 무늬: 인도 이음매, 중앙선, 횡단보도, 쓰레기, 오래된 핏자국 (칸 좌표로 정해져서 늘 같은 자리예요)
 func _draw_street(x: int, y: int, pts: PackedVector2Array, paved: bool, h: int) -> void:
 	if paved:
-		draw_line(pts[0], pts[1], Color(0, 0, 0, 0.2), 1.0)
-		draw_line(pts[0], pts[3], Color(0, 0, 0, 0.2), 1.0)
+		_m.line(pts[0], pts[1], Color(0, 0, 0, 0.2), 1.0)
+		_m.line(pts[0], pts[3], Color(0, 0, 0, 0.2), 1.0)
 		if h % 6 == 0:
 			# 틈으로 올라온 잡초
 			var c := pts[0].lerp(pts[1], 0.4)
-			draw_line(c, c + Vector2(-3, -6), Color("4d5a33"), 1.5)
-			draw_line(c, c + Vector2(2, -7), Color("44522d"), 1.5)
+			_m.line(c, c + Vector2(-3, -6), Color("4d5a33"), 1.5)
+			_m.line(c, c + Vector2(2, -7), Color("44522d"), 1.5)
 	elif world.plan != null:
 		var lx := x & 63
 		var ly := y & 63
@@ -501,24 +698,24 @@ func _draw_street(x: int, y: int, pts: PackedVector2Array, paved: bool, h: int) 
 			var key := Vector2i(x >> 6, y >> 6)
 			var flags: int = world.plan.roads_at(key)
 			if lx == 1 and ly > 3 and flags & 1 and ly % 4 < 2:
-				draw_line(_iso_t(x + 0.5, y), _iso_t(x + 0.5, y + 1), paint, 3.0)
+				_m.line(_iso_t(x + 0.5, y), _iso_t(x + 0.5, y + 1), paint, 3.0)
 			elif ly == 1 and lx > 3 and flags & 2 and lx % 4 < 2:
-				draw_line(_iso_t(x, y + 0.5), _iso_t(x + 1, y + 0.5), paint, 3.0)
+				_m.line(_iso_t(x, y + 0.5), _iso_t(x + 1, y + 0.5), paint, 3.0)
 			elif flags == 3 and lx < 3 and ly == 3:
 				for k: float in [0.2, 0.7]:
-					draw_line(_iso_t(x + k, y + 0.1), _iso_t(x + k, y + 0.9), paint, 5.0)
+					_m.line(_iso_t(x + k, y + 0.1), _iso_t(x + k, y + 0.9), paint, 5.0)
 			elif flags == 3 and ly < 3 and lx == 3:
 				for k: float in [0.2, 0.7]:
-					draw_line(_iso_t(x + 0.1, y + k), _iso_t(x + 0.9, y + k), paint, 5.0)
+					_m.line(_iso_t(x + 0.1, y + k), _iso_t(x + 0.9, y + k), paint, 5.0)
 		elif ly == 50 and lx > 4 and lx < 61 and lx % 6 < 3 and world.plan.places.get(Vector2i(x >> 6, y >> 6), "") == "airport":
-			draw_line(_iso_t(x, y + 0.5), _iso_t(x + 1, y + 0.5), Color(0.85, 0.84, 0.78, 0.5), 6.0)   # 활주로
+			_m.line(_iso_t(x, y + 0.5), _iso_t(x + 1, y + 0.5), Color(0.85, 0.84, 0.78, 0.5), 6.0)   # 활주로
 	if h % 131 == 0:
 		_blood(_iso_t(x + 0.5, y + 0.5), 8.0 + float(h % 9), h & 1023, 0.4)
 	elif h % 37 == 0:
 		# 바람에 날려 온 종이와 낙엽
 		var c := _iso_t(x + 0.35 + float(h % 4) * 0.1, y + 0.5)
 		var tilt := Vector2(5, 2) if h & 64 else Vector2(5, -2)
-		draw_colored_polygon(PackedVector2Array([c, c + tilt, c + tilt + Vector2(-3, 3), c + Vector2(-3, 3)]), Color("8a8676") if h & 32 else Color("6a5232"))
+		_m.poly(PackedVector2Array([c, c + tilt, c + tilt + Vector2(-3, 3), c + Vector2(-3, 3)]), Color("8a8676") if h & 32 else Color("6a5232"))
 
 
 func _covers(cell: Vector2i, h: float, point: Vector2) -> bool:
@@ -570,8 +767,8 @@ func _draw_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
 			if bid < 0 and (x * 5 + y * 3) % 6 == 0:
 				var d0 := w.lerp(s, 0.36)
 				var d1 := w.lerp(s, 0.64)
-				draw_colored_polygon(PackedVector2Array([d0 - Vector2(0, 30), d1 - Vector2(0, 30), d1, d0]), Color(Color("3a2c20"), alpha))
-		draw_line(w, s, Color(0, 0, 0, 0.35 * alpha), 3.0)
+				_m.poly(PackedVector2Array([d0 - Vector2(0, 30), d1 - Vector2(0, 30), d1, d0]), Color(Color("3a2c20"), alpha))
+		_m.line(w, s, Color(0, 0, 0, 0.35 * alpha), 3.0)
 	# 오른쪽 아래를 향한 벽
 	if world.block_key(cell + Vector2i(1, 0)) != key:
 		_draw_wall(s, e, h, right, alpha, Region._hash(y, x))
@@ -580,32 +777,32 @@ func _draw_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
 		else:
 			for r in rows.size():
 				_draw_window(s, e, h, rows[r][0], rows[r][1], _lit(x + 3, y, r), alpha)
-		draw_line(s, e, Color(0, 0, 0, 0.35 * alpha), 3.0)
+		_m.line(s, e, Color(0, 0, 0, 0.35 * alpha), 3.0)
 	# 지붕
 	top = top.darkened(0.1 + float(Region._hash(x, y) & 15) * 0.006)
-	draw_colored_polygon(PackedVector2Array([n + up, e + up, s + up, w + up]), Color(top, alpha))
+	_m.poly(PackedVector2Array([n + up, e + up, s + up, w + up]), Color(top, alpha))
 	if world.block_key(cell + Vector2i(0, -1)) != key:
-		draw_line(n + up, e + up, edge, 2.0)
+		_m.line(n + up, e + up, edge, 2.0)
 	if world.block_key(cell + Vector2i(1, 0)) != key:
-		draw_line(e + up, s + up, edge, 2.0)
+		_m.line(e + up, s + up, edge, 2.0)
 	if world.block_key(cell + Vector2i(0, 1)) != key:
-		draw_line(s + up, w + up, edge, 2.0)
+		_m.line(s + up, w + up, edge, 2.0)
 	if world.block_key(cell + Vector2i(-1, 0)) != key:
-		draw_line(w + up, n + up, edge, 2.0)
+		_m.line(w + up, n + up, edge, 2.0)
 	# 뒤쪽 벽에 난 문은 안 보이니까, 지붕 가장자리에 차양을 달아 표시해요.
 	if is_door:
 		for dir: Vector2i in [Vector2i(0, -1), Vector2i(-1, 0)]:
 			if world.block_key(cell + dir) != key:
 				var p0 := n + up
 				var p1 := (e if dir.y < 0 else w) + up
-				draw_line(p0.lerp(p1, 0.2), p0.lerp(p1, 0.8), Color(Color("d9a441"), alpha), 4.0)
+				_m.line(p0.lerp(p1, 0.2), p0.lerp(p1, 0.8), Color(Color("d9a441"), alpha), 4.0)
 	# 지붕 위 환풍기 (상자가 없는 칸에 가끔)
 	if (x * 7 + y * 11) % 13 == 0 and not world.loot.has(Vector3i(x, y, roof)):
 		var c := _iso_t(x + 0.5, y + 0.5) + up
 		var vent := Color(top.darkened(0.3), alpha)
-		draw_colored_polygon(PackedVector2Array([c + Vector2(-9, -6), c + Vector2(0, -10), c + Vector2(9, -6), c + Vector2(0, -2)]), Color(top.lightened(0.12), alpha))
-		draw_colored_polygon(PackedVector2Array([c + Vector2(-9, -6), c + Vector2(0, -2), c + Vector2(0, 5), c + Vector2(-9, 1)]), vent)
-		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -2), c + Vector2(9, -6), c + Vector2(9, 1), c + Vector2(0, 5)]), Color(top.darkened(0.45), alpha))
+		_m.poly(PackedVector2Array([c + Vector2(-9, -6), c + Vector2(0, -10), c + Vector2(9, -6), c + Vector2(0, -2)]), Color(top.lightened(0.12), alpha))
+		_m.poly(PackedVector2Array([c + Vector2(-9, -6), c + Vector2(0, -2), c + Vector2(0, 5), c + Vector2(-9, 1)]), vent)
+		_m.poly(PackedVector2Array([c + Vector2(0, -2), c + Vector2(9, -6), c + Vector2(9, 1), c + Vector2(0, 5)]), Color(top.darkened(0.45), alpha))
 
 
 ## 나무: 칸 좌표에 따라 크기와 색이 조금씩 달라요. 겨울에는 잎이 지고 눈이 얹혀요.
@@ -651,15 +848,15 @@ func _draw_face_door(a: Vector2, b: Vector2, closed: bool, alpha: float) -> void
 	var d0 := a.lerp(b, 0.22)
 	var d1 := a.lerp(b, 0.78)
 	var up := Vector2(0, -40)
-	draw_colored_polygon(PackedVector2Array([d0 + up, d1 + up, d1, d0]), Color(Color("3a2c20"), alpha))
+	_m.poly(PackedVector2Array([d0 + up, d1 + up, d1, d0]), Color(Color("3a2c20"), alpha))
 	var i0 := a.lerp(b, 0.27)
 	var i1 := a.lerp(b, 0.73)
 	var col := Color("9a6a3a") if closed else Color("0e0f12")
-	draw_colored_polygon(PackedVector2Array([i0 + Vector2(0, -36), i1 + Vector2(0, -36), i1, i0]), Color(col, alpha))
+	_m.poly(PackedVector2Array([i0 + Vector2(0, -36), i1 + Vector2(0, -36), i1, i0]), Color(col, alpha))
 	if closed:
-		draw_circle(a.lerp(b, 0.66) + Vector2(0, -17), 2.0, Color(Color("e8d08a"), alpha))
+		_m.circle(a.lerp(b, 0.66) + Vector2(0, -17), 2.0, Color(Color("e8d08a"), alpha))
 	# 문 위의 노란 차양: 멀리서도 문이 어디인지 알 수 있어요.
-	draw_line(d0 + up, d1 + up, Color(Color("d9a441"), alpha), 4.0)
+	_m.line(d0 + up, d1 + up, Color(Color("d9a441"), alpha), 4.0)
 
 
 ## 칸 안의 상자 모양 하나. (x0, y0)~(x1, y1)은 지도 칸 단위, z0~z1은 높이(픽셀)
@@ -748,7 +945,7 @@ func _draw_window(a: Vector2, b: Vector2, h: float, k0: float, k1: float, lit: i
 	var col := Color("a88a4a") if lit == 1 else (Color("0d0e11") if lit == 3 else Color("1e2126"))
 	var p0 := a.lerp(b, 0.26)
 	var p1 := a.lerp(b, 0.74)
-	draw_colored_polygon(PackedVector2Array([
+	_m.poly(PackedVector2Array([
 		p0 - Vector2(0, h * k1), p1 - Vector2(0, h * k1),
 		p1 - Vector2(0, h * k0), p0 - Vector2(0, h * k0),
 	]), Color(col, alpha))
@@ -756,14 +953,14 @@ func _draw_window(a: Vector2, b: Vector2, h: float, k0: float, k1: float, lit: i
 		var wood := Color(Color("6b5238"), alpha)
 		for k: float in [0.2, 0.5, 0.8]:
 			var up := Vector2(0, h * lerpf(k0, k1, k))
-			draw_line(p0 - up - Vector2(0, 2), p1 - up + Vector2(0, 2), wood, 4.0)
+			_m.line(p0 - up - Vector2(0, 2), p1 - up + Vector2(0, 2), wood, 4.0)
 	elif lit == 3:
 		# 틀에 남은 유리 조각
 		var glass := Color(0.55, 0.62, 0.66, 0.55 * alpha)
 		var top := Vector2(0, h * k1)
 		var low := Vector2(0, h * k0)
-		draw_line(p0 - top, p0.lerp(p1, 0.35) - top.lerp(low, 0.4), glass, 1.5)
-		draw_line(p1 - low, p0.lerp(p1, 0.6) - low.lerp(top, 0.35), glass, 1.5)
+		_m.line(p0 - top, p0.lerp(p1, 0.35) - top.lerp(low, 0.4), glass, 1.5)
+		_m.line(p1 - low, p0.lerp(p1, 0.6) - low.lerp(top, 0.35), glass, 1.5)
 
 
 ## 벽 한 면: 아래로 갈수록 때가 타고, 군데군데 빗물 자국과 담쟁이가 있어요.
@@ -771,15 +968,15 @@ func _draw_wall(p: Vector2, q: Vector2, h: float, col: Color, alpha: float, salt
 	var up := Vector2(0, h)
 	var hi := Color(col, alpha)
 	var lo := Color(col.darkened(0.42), alpha)
-	draw_polygon(PackedVector2Array([p - up, q - up, q, p]), PackedColorArray([hi, hi, lo, lo]))
+	_m.poly_c(PackedVector2Array([p - up, q - up, q, p]), PackedColorArray([hi, hi, lo, lo]))
 	var h2 := Region._hash(salt, salt * 7 + 3)
 	if h2 % 5 == 0:
 		var at := p.lerp(q, 0.12) - up
-		draw_line(at, at + Vector2(0, h * (0.35 + float(h2 % 7) * 0.08)), Color(0, 0, 0, 0.16 * alpha), 4.0)
+		_m.line(at, at + Vector2(0, h * (0.35 + float(h2 % 7) * 0.08)), Color(0, 0, 0, 0.16 * alpha), 4.0)
 	if h2 % 17 == 0 and world.season != 3:
 		for i in 7:
 			var k := float((h2 >> i) % 9) / 9.0
-			draw_circle(p.lerp(q, 0.08 + k * 0.2) - Vector2(0, h * float(i) * 0.1), 5.0 - i * 0.35, Color(0.17, 0.22, 0.11, 0.85 * alpha))
+			_m.circle(p.lerp(q, 0.08 + k * 0.2) - Vector2(0, h * float(i) * 0.1), 5.0 - i * 0.35, Color(0.17, 0.22, 0.11, 0.85 * alpha))
 
 
 ## 울타리(F)와 바리케이드(B)를 그려요. 옆 칸의 벽 쪽으로 판자가 이어져요.

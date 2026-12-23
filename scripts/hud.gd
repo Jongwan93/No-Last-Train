@@ -46,6 +46,7 @@ var job_note := ""                # 맡은 용병 의뢰 한 줄 (main.gd가 정
 var job_at := Vector2(-1, -1)     # 그 의뢰로 가야 할 칸
 var _job: Label
 var _wm_job: Label
+var _trade_was := ""
 var _wm_root: Control
 var _wm_me: ColorRect
 var _wm_me_label: Label
@@ -88,7 +89,7 @@ func _ready() -> void:
 	_heat_label = _make_label(Vector2(780, 76), Vector2(480, 26), 15)
 	_heat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
-	_job = _make_label(Vector2(560, 98), Vector2(700, 26), 15)
+	_job = _make_label(Vector2(560, 124), Vector2(700, 26), 15)
 	_job.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_job.modulate = Color("ffd36e")
 
@@ -406,6 +407,23 @@ func set_trade(text: String) -> void:
 	_trade_bg.visible = text != ""
 	_trade.visible = text != ""
 	_trade.text = text
+	_map_root.modulate.a = 0.0 if text != "" else 0.85   # 창과 겹치지 않게
+	if text == "" or text == _trade_was:
+		return
+	_trade_was = text
+	# 글이 길면 글자와 줄 간격을 줄이고, 그래도 모자라면 창을 위로 늘려요.
+	var rows := text.count("\n") + 1
+	var font_size := 17
+	while font_size > 13 and rows * (_font.get_height(font_size) + 1.0) > 660.0:
+		font_size -= 1
+	var gap := clampf(560.0 / rows - _font.get_height(font_size), 0.0, 3.0)
+	_trade.add_theme_font_size_override("font_size", font_size)
+	_trade.add_theme_constant_override("line_spacing", int(gap))
+	var tall := maxf(560.0, rows * (_font.get_height(font_size) + int(gap)))
+	_trade_bg.position.y = 672.0 - tall
+	_trade_bg.size.y = tall + 30.0
+	_trade.position.y = _trade_bg.position.y + 16.0
+	_trade.size.y = tall
 
 
 func show_message(text: String, seconds: float = 1.8) -> void:
