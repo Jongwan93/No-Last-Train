@@ -2,22 +2,33 @@ extends SceneTree
 ## 사람과 좀비 그림을 구워요. 관절이 있는 몸을 8방향에서 찍어 크게 저장하고, finish.py가 도트로 줄여요.
 ##   godot --path . -s <이 파일의 전체 경로> -- 저장할폴더     (창이 잠깐 떠요)
 const SS := 4                       # 몇 배로 크게 찍을지
-const CELL := Vector2i(96, 88)      # finish.py와 body.gdshader도 같은 값을 써요
+const CELL := Vector2i(96, 112)      # finish.py와 body.gdshader도 같은 값을 써요
 const UP := Vector3(0, 1, 0)
 
-# 재질 번호: 0 겉옷, 1 살, 2 바지, 3 신발, 4 머리카락, 5 가방, 6 속옷(티셔츠), 7 나무, 8 쇠
-const PLAYER := {"tint": {0: ["6e2623", 1], 1: ["c08d6c", 0], 2: ["343d4c", 1], 3: ["2a2420", 0], 4: ["1d1714", 0], 5: ["4c5236", 1], 6: ["77736a", 1], 7: ["7c5a38", 0], 8: ["4a4d52", 0]},
-	"pack": true, "blood": Vector4(0, 0, 1, 0)}
+# 재질 번호: 0 겉옷, 1 살, 2 바지, 3 신발, 4 머리카락, 5 가방, 7 나무, 8 쇠, 9 피, 10 모자
+# 0~5와 10은 무채색으로 구워서 게임에서 옷 색을 곱해요. 7~9는 제 색 그대로예요.
+const TINT := {0: ["b8b8b8", 1], 1: ["c4c4c4", 0], 2: ["b8b8b8", 1], 3: ["a8a8a8", 0], 4: ["a8a8a8", 0], 5: ["b4b4b4", 1], 7: ["7c5a38", 0], 8: ["73777b", 0], 10: ["bcbcbc", 0]}
+const HUMAN := {"idle": 4, "walk": 8, "run": 8, "bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "gidle": 4, "gwalk": 8, "grun": 8,
+	"aim": 1, "aiml": 1, "lunge": 4, "air": 1, "climb": 4, "sit": 1, "down": 1}
+const ZOMBIE := {"idle": 4, "shamble": 8, "reach": 8, "lunge": 6, "climb": 4, "down": 1}
+const HAND := {"bidle": 4, "bwalk": 8, "brun": 8}
+const LONG := {"gidle": 4, "gwalk": 8, "grun": 8, "aiml": 1}
+## 구울 것. only = 이 재질들만 남기는 덧그림 (무기, 모자)
 const LOOKS := {
-	"player": PLAYER,
-	"player_light": PLAYER,
-	"walker0": {"tint": {0: ["6a6c60", 1], 1: ["7f8a6c", 0], 2: ["3a3831", 1], 3: ["221f1c", 0], 4: ["24221b", 0], 6: ["6a6c60", 1]}, "zombie": true, "blood": Vector4(1.0, 1, 2, 0)},
-	"walker1": {"tint": {0: ["46505c", 1], 1: ["8b8a74", 0], 2: ["4d4636", 1], 3: ["221f1c", 0], 4: ["4a3a28", 0], 6: ["46505c", 1]}, "zombie": true, "blood": Vector4(0.8, 1, 5, 0)},
-	"walker2": {"tint": {0: ["47523f", 1], 1: ["8a8f76", 0], 2: ["2c3138", 1], 3: ["221f1c", 0], 4: ["3a3835", 0], 6: ["47523f", 1]}, "zombie": true, "blood": Vector4(1.1, 1, 9, 0)},
-}
-const ANIMS := {
-	"player": {"idle": 4, "walk": 8, "run": 8, "swing": 6, "bidle": 4, "bwalk": 8, "brun": 8, "aim": 1, "lunge": 4, "air": 1, "climb": 4, "down": 1},
-	"walker0": {"idle": 4, "shamble": 8, "reach": 8, "lunge": 6, "climb": 4, "down": 1},
+	"human": {"anims": HUMAN},
+	"humanp": {"anims": HUMAN, "pack": true},
+	"zombie": {"anims": ZOMBIE, "zombie": true, "blood": Vector4(1.0, 1, 2, 0)},
+	"zombie2": {"anims": ZOMBIE, "zombie": true, "long": true, "blood": Vector4(0.9, 1, 6, 0)},
+	"crawler": {"anims": ZOMBIE, "zombie": true, "thin": 0.8, "hunch": 0.38, "blood": Vector4(0.8, 1, 9, 0)},
+	"brute": {"anims": ZOMBIE, "zombie": true, "thin": 1.42, "bulk": 1.32, "blood": Vector4(1.1, 1, 12, 0)},
+	"hat": {"anims": HUMAN, "hat": true, "only": true},
+	"w_club": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6}, "weapon": "club", "only": true},
+	"w_pipe": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6}, "weapon": "pipe", "only": true},
+	"w_hatchet": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6}, "weapon": "hatchet", "only": true},
+	"w_knife": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6}, "weapon": "knife", "only": true},
+	"w_pistol": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "aim": 1}, "weapon": "pistol", "only": true},
+	"w_shotgun": {"anims": LONG, "weapon": "shotgun", "only": true},
+	"w_rifle": {"anims": LONG, "weapon": "rifle", "only": true},
 }
 
 var _prims: Array = []
@@ -48,9 +59,8 @@ func _initialize() -> void:
 	for who: String in LOOKS:
 		if only != "" and only != who:
 			continue
-		var look: Dictionary = LOOKS[who].duplicate()
-		look["pack"] = who == "player"
-		var anims: Dictionary = ANIMS["player" if who.begins_with("player") else "walker0"]
+		var look: Dictionary = LOOKS[who]
+		var anims: Dictionary = look["anims"]
 		for anim: String in anims:
 			var n: int = anims[anim]
 			for d in 8:
@@ -63,7 +73,7 @@ func _initialize() -> void:
 			for k in 2:
 				await process_frame
 			await RenderingServer.frame_post_draw
-			view.get_texture().get_image().save_png("%s/%s_%s_%d.png" % [out, who, anim, n])
+			view.get_texture().get_image().save_png("%s/%s-%s-%d.png" % [out, who, anim, n])
 		print(who)
 	quit()
 
@@ -78,13 +88,13 @@ func _send(mat: ShaderMaterial, look: Dictionary) -> void:
 		b.append(Vector4(p[2].x, p[2].y, p[2].z, p[3]))
 		m.append(Vector4(p[4], p[5], p[6], p[7]))
 		s.append(Vector4(p[8].x, p[8].y, p[8].z, 0))
-	assert(a.size() <= 44)
+	assert(a.size() <= 52)
 	var t: Array[Vector4] = []
 	for i in 12:
-		var e: Array = look["tint"].get(i, ["808080", 0])
+		var e: Array = TINT.get(i, ["808080", 0])
 		var c := Color(String(e[0]))
 		t.append(Vector4(c.r, c.g, c.b, e[1]))
-	for pair: Array in [["count", a.size()], ["pa", a], ["pb", b], ["pm", m], ["ps", s], ["tint", t], ["blood", look["blood"]]]:
+	for pair: Array in [["count", a.size()], ["pa", a], ["pb", b], ["pm", m], ["ps", s], ["tint", t], ["blood", look.get("blood", Vector4.ZERO)], ["bulk", look.get("bulk", 1.0)]]:
 		mat.set_shader_parameter(pair[0], pair[1])
 
 
@@ -119,7 +129,8 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	var s := Vector3(-f.z, 0, f.x)               # 몸의 오른쪽 … 화면에서 시계 방향
 	_f = f
 	var bat := anim.begins_with("b") or anim == "swing"
-	var kind := anim.substr(1) if anim in ["bidle", "bwalk", "brun"] else anim
+	var long := anim.begins_with("g") or anim == "aiml"
+	var kind := anim.substr(1) if anim in ["bidle", "bwalk", "brun", "gidle", "gwalk", "grun"] else anim
 	var ph := t * TAU
 	var lean := 0.05
 	var bob := 0.0
@@ -152,6 +163,11 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		"aim":
 			fl = [0.16, 0.0, 0.0]; fr = [-0.14, 0.0, 0.0]; lean = 0.08; twist = 0.25; bob = -0.03
 			ar = [1.42, -0.22, 0.1]; al = [1.35, -0.45, 0.35]
+		"aiml":
+			fl = [0.17, 0.0, 0.0]; fr = [-0.15, 0.0, 0.0]; lean = 0.12; twist = -0.45; bob = -0.04
+		"sit":
+			fl = [0.24, 0.12, 0.0]; fr = [0.2, 0.12, 0.0]; lean = 0.3; bob = -0.3
+			al = [1.05, 0.1, 0.25]; ar = [1.05, 0.1, 0.25]
 		"air":
 			fl = [0.3, 0.38, 0.2]; fr = [-0.3, 0.22, -0.5]; lean = 0.3; bob = 0.0
 			al = [1.5, 0.35, 0.3]; ar = [1.1, 0.4, 0.4]
@@ -173,6 +189,7 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 			al = [1.4 + 0.14 * sin(ph), 0.12, 0.3]; ar = [1.2 - 0.16 * sin(ph), 0.18, 0.55]; head = Vector3(-0.15, 0.18, 0)
 	if zombie and kind == "idle":
 		lean = 0.22; twist = 0.18; al = [0.35, 0.14, 0.4]; ar = [0.05 + 0.03 * sin(ph), 0.1, 0.12]; head = Vector3(0.2, 0.34, 0); bob -= 0.03
+	lean += look.get("hunch", 0.0)
 	if bat and kind in ["idle", "walk"]:
 		ar = [ar[0] * 0.4 + 0.15, 0.2, 0.55]
 
@@ -206,7 +223,7 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	_bone(pel - s * 0.06, 0.105, pel + s * 0.06, 0.105, 2, 0.06, 0.0)
 
 	# 몸통
-	var thin := 0.93 if zombie else 1.0
+	var thin: float = look.get("thin", 0.93 if zombie else 1.0)
 	_bone(pel + ut * 0.09 - s * 0.075, 0.108 * thin, pel + ut * 0.09 + s * 0.075, 0.108 * thin, 0, 0.09, 1.0, 0.9)
 	_bone(pel + ut * 0.24 - st * 0.07, 0.112 * thin, pel + ut * 0.24 + st * 0.07, 0.112 * thin, 0, 0.09, 1.0, 0.9, fc)
 	_bone(pel + ut * 0.38 - st * 0.09, 0.122 * thin, pel + ut * 0.38 + st * 0.09, 0.122 * thin, 0, 0.09, 1.0, 0.88, fc)
@@ -217,7 +234,7 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	if not zombie:
 		# 두건 달린 겉옷의 깃과 안에 입은 티셔츠
 		_bone(neck - fc * 0.075 - st * 0.06 + ut * 0.02, 0.048, neck - fc * 0.075 + st * 0.06 + ut * 0.02, 0.048, 0, 0.05, 2.0)
-		_bone(neck + fc * 0.05 - ut * 0.02, 0.052, neck + fc * 0.085 - ut * 0.075, 0.03, 6, 0.02)
+		_bone(neck + fc * 0.05 - ut * 0.02, 0.052, neck + fc * 0.085 - ut * 0.075, 0.03, 1, 0.02)
 	else:
 		_bone(neck + fc * 0.06 - ut * 0.035, 0.05, neck + fc * 0.09 - ut * 0.09, 0.03, 1, 0.02)
 
@@ -227,8 +244,25 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	_bone(hc - hd * 0.05 + hf * 0.018, 0.066, hc + hd * 0.035, 0.086, 1, 0.03, 9.0, 0.0, hf)
 	_bone(hc + hd * 0.052 - hf * 0.022, 0.092, hc + hd * 0.045 - hf * 0.03, 0.09, 4, 0.03, 0.0)
 	_bone(hc - hd * 0.02 - hf * 0.05, 0.072, hc + hd * 0.05 - hf * 0.04, 0.086, 4, 0.03, 0.0)
+	if look.get("long", false):
+		# 긴 머리
+		_bone(hc - hf * 0.055, 0.08, hc - hd * 0.2 - hf * 0.07, 0.062, 4, 0.05, 0.0)
+	if look.get("hat", false):
+		_bone(hc + hd * 0.058 - hf * 0.018 - s * 0.012, 0.121, hc + hd * 0.058 - hf * 0.018 + s * 0.012, 0.121, 10, 0.02)
+		_bone(hc + hd * 0.045 + hf * 0.09 - s * 0.05, 0.022, hc + hd * 0.045 + hf * 0.09 + s * 0.05, 0.022, 10, 0.05)
 	if not zombie:
 		_bone(hc + hd * 0.105 + hf * 0.045 - s * 0.03, 0.035, hc + hd * 0.1 + hf * 0.05 + s * 0.035, 0.03, 4, 0.04, 0.0)
+
+	# 두 손으로 드는 총: 총의 자리를 먼저 정하고 손을 거기에 맞춰요
+	var gun_at := Vector3.ZERO
+	var gun_dir := Vector3.ZERO
+	if long:
+		if kind == "aiml":
+			gun_at = pel + ut * (sh_y - 0.02) + s * 0.1 + f * 0.2
+			gun_dir = f
+		else:
+			gun_at = pel + ut * 0.2 + s * 0.13 + f * 0.14
+			gun_dir = (f * 0.55 - s * 0.62 - UP * 0.42).normalized() if kind != "run" else (f * 0.35 - s * 0.6 + UP * 0.55).normalized()
 
 	# 팔
 	side = -1.0
@@ -242,6 +276,11 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		var d2: Vector3 = (-ut * cos(a2) + fc * sin(a2) + st * side * (arm[1] * 0.3)).normalized()
 		var el := sh + d1 * 0.28
 		var wr := el + d2 * 0.235
+		if long:
+			wr = gun_at + gun_dir * (0.3 if side < 0.0 else -0.02) - UP * 0.02
+			el = _knee(sh, wr, 0.28, 0.26, (-UP + s * side * 0.7).normalized())
+			d2 = (wr - el).normalized()
+			wr -= d2 * 0.04
 		_bone(sh, 0.062 * thin, el, 0.05 * thin, 0, 0.04, side + 11.0)
 		if zombie and side < 0.0:
 			_bone(el, 0.05, el + d2 * 0.05, 0.05, 0, 0.03, 12.0)
@@ -253,16 +292,39 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		grip_dir = d2
 		side = 1.0
 
-	if bat:
+	var weapon: String = look.get("weapon", "")
+	if weapon != "" and not long:
 		var out := (fc * 0.8 + ut * 0.55 + st * 0.18).normalized()
 		if kind == "swing":
 			out = (grip_dir + fc * 0.35).normalized()
 		elif kind == "run":
 			out = (fc * 0.7 + ut * 0.9).normalized()
-		_bone(grip - out * 0.1, 0.019, grip + out * 0.3, 0.024, 7, 0.01)
-		_bone(grip + out * 0.3, 0.024, grip + out * 0.62, 0.038, 7, 0.02)
-	if kind == "aim":
-		_bone(grip - fc * 0.02 + ut * 0.03, 0.024, grip + fc * 0.2 + ut * 0.035, 0.018, 8, 0.01)
+		elif kind == "aim":
+			out = fc
+		match weapon:
+			"club":
+				_bone(grip - out * 0.1, 0.019, grip + out * 0.3, 0.024, 7, 0.01)
+				_bone(grip + out * 0.3, 0.024, grip + out * 0.62, 0.038, 7, 0.02)
+			"pipe":
+				_bone(grip - out * 0.12, 0.02, grip + out * 0.62, 0.02, 8, 0.01)
+				_bone(grip + out * 0.58, 0.03, grip + out * 0.66, 0.03, 8, 0.01)
+			"hatchet":
+				var blade := (fc - out * fc.dot(out) - ut * 0.4).normalized()
+				_bone(grip - out * 0.08, 0.02, grip + out * 0.36, 0.02, 7, 0.01)
+				_bone(grip + out * 0.32 - blade * 0.03, 0.028, grip + out * 0.33 + blade * 0.1, 0.045, 8, 0.01)
+			"knife":
+				_bone(grip - out * 0.03, 0.02, grip + out * 0.05, 0.02, 7, 0.01)
+				_bone(grip + out * 0.07, 0.023, grip + out * 0.25, 0.01, 8, 0.01)
+			"pistol":
+				var aim_dir := fc if kind == "aim" else (fc * 0.8 - ut * 0.7).normalized()
+				_bone(grip + ut * 0.035, 0.022, grip + aim_dir * 0.19 + ut * 0.035, 0.019, 8, 0.01)
+	if weapon != "" and long:
+		var wood := weapon == "rifle"
+		_bone(gun_at + gun_dir * 0.12, 0.024, gun_at + gun_dir * (0.72 if wood else 0.6), 0.016 if wood else 0.022, 8, 0.01)
+		_bone(gun_at - gun_dir * 0.26 - UP * 0.035, 0.04, gun_at + gun_dir * 0.1, 0.028, 7, 0.01)
+		_bone(gun_at + gun_dir * 0.18 - UP * 0.015, 0.028, gun_at + gun_dir * 0.38 - UP * 0.012, 0.026, 7, 0.01)
+		if wood:
+			_bone(gun_at + gun_dir * 0.03 + UP * 0.05, 0.018, gun_at + gun_dir * 0.2 + UP * 0.05, 0.018, 8, 0.01)
 	if look.get("pack", false):
 		var c := pel + ut * 0.3 - fc * 0.185
 		_bone(c - ut * 0.13 - st * 0.07, 0.1, c - ut * 0.13 + st * 0.07, 0.1, 5, 0.09, 1.0, 0.8, fc)

@@ -2,17 +2,17 @@ shader_type canvas_item;
 render_mode unshaded, blend_disabled;
 // 사람 한 명을 둥근 뼈대(라운드 콘)들의 모임으로 그려요. bake_people.gd가 관절 위치를 넣어 줘요.
 // 좌표: x = 화면 오른쪽, y = 위, z = 카메라 쪽. 단위는 미터.
-const int MAX = 44;
 uniform int count = 0;
-uniform vec4 pa[44];      // xyz = 시작점, w = 반지름
-uniform vec4 pb[44];      // xyz = 끝점, w = 반지름
-uniform vec4 pm[44];      // x = 재질 번호, y = 섞임, z = 무늬 번호(좌우 구분), w = 납작함
-uniform vec4 ps[44];      // xyz = 앞쪽 방향
+uniform vec4 pa[52];      // xyz = 시작점, w = 반지름
+uniform vec4 pb[52];      // xyz = 끝점, w = 반지름
+uniform vec4 pm[52];      // x = 재질 번호, y = 섞임, z = 무늬 번호(좌우 구분), w = 납작함
+uniform vec4 ps[52];      // xyz = 앞쪽 방향
 uniform vec4 tint[12];    // 재질 색
+uniform float bulk = 1.0;            // 덩치의 크기
 uniform vec4 blood = vec4(0.0);     // x = 피 묻은 정도, y = 해진 정도, z = 씨앗
 uniform float ppm = 35.0;           // 1미터가 몇 픽셀인지 (최종 그림 기준)
-uniform vec2 cell = vec2(96.0, 88.0);
-uniform vec2 foot = vec2(48.0, 66.0);
+uniform vec2 cell = vec2(96.0, 112.0);
+uniform vec2 foot = vec2(48.0, 90.0);
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) {
@@ -67,7 +67,7 @@ vec3 local(vec3 p, int i) {
 }
 
 void fragment() {
-	vec2 px = UV * cell - foot;
+	vec2 px = (UV * cell - foot) / bulk;
 	float ce = 0.8660254; float se = 0.5;
 	vec3 up = vec3(0.0, ce, -se); vec3 rd = vec3(0.0, -se, -ce);
 	vec3 ro = vec3(px.x / ppm, 0.0, 0.0) - up * (px.y / ppm) - rd * 4.0;
@@ -99,7 +99,7 @@ void fragment() {
 			float eye = smoothstep(0.026, 0.012, length(vec2(abs(f.x) - 0.033, (f.y - 0.052) * 1.3)));
 			col *= 1.0 - 0.72 * eye * front;
 			float mouth = smoothstep(0.034, 0.018, length(vec2(f.x, (f.y + 0.018) * 2.2)));
-			col = mix(col, blood.x > 0.0 ? vec3(0.23, 0.03, 0.02) : col * 0.72, mouth * front * (blood.x > 0.0 ? 1.0 : 0.6));
+			col = mix(col, col * (blood.x > 0.0 ? 0.3 : 0.72), mouth * front * (blood.x > 0.0 ? 1.0 : 0.6));
 		}
 		if (blood.x > 0.0) {
 			// 핏자국과 때
@@ -107,11 +107,11 @@ void fragment() {
 			float chest = (mat == 0 && kind == 1) ? 0.13 * smoothstep(-0.02, 0.06, n.z * 0.5 + 0.2) : 0.0;
 			float hands = (kind == 7) ? 0.24 : 0.0;
 			float b = smoothstep(0.70, 0.76, s1 + chest * blood.x + hands);
-			col = mix(col, vec3(0.2, 0.035, 0.03), b * 0.85);
 			col *= 0.72 + 0.45 * noise(qn * 6.0);
+			if (b > 0.5) { col = vec3(0.21, 0.035, 0.03) * (0.8 + 0.4 * noise(qn * 30.0)); mat = 9; }
 		}
 		// 바짓단과 신발의 흙먼지
-		col = mix(col, vec3(0.27, 0.24, 0.2), 0.45 * smoothstep(0.35, 0.0, p.y) * noise(p * 14.0 + 3.0));
+		col = mix(col, col * vec3(0.66, 0.58, 0.48), 0.8 * smoothstep(0.35, 0.0, p.y) * noise(p * 14.0 + 3.0));
 		vec3 L = normalize(vec3(-0.62, 0.85, 0.5));
 		float dif = max(dot(n, L), 0.0);
 		// 자기 그림자
@@ -122,6 +122,6 @@ void fragment() {
 		for (int i = 1; i < 5; i++) { float h = 0.02 + 0.03 * float(i); ao += (h - mapd(p + n * h)) * sc; sc *= 0.75; }
 		ao = clamp(1.0 - 2.6 * ao, 0.25, 1.0);
 		vec3 lit = vec3(1.18, 1.12, 1.0) * dif * sh + vec3(0.36, 0.4, 0.47) * ao * (0.65 + 0.35 * n.y) + vec3(0.12, 0.11, 0.1) * max(n.z, 0.0) * ao;
-		COLOR = vec4(clamp(col * lit, 0.0, 1.0), 1.0);
+		COLOR = vec4(clamp(col * lit, 0.0, 1.0), float(mat + 1) / 16.0);     // 투명도 자리에 재질 번호를 적어요
 	}
 }

@@ -1,60 +1,19 @@
 """구운 그림을 도트로 줄이고, 땅과 벽 무늬를 만들어 한 장(assets/art/atlas.png)에 모아요.
-  python finish.py <bake_people이 저장한 폴더> <assets/art 폴더>
-이름과 자리는 atlas.json에 적어요: 이름 -> [x, y, 너비, 높이, 기준점까지 x, 기준점까지 y]"""
-import glob, json, os, sys
+  python finish.py <bake_people이 저장한 폴더> <bake_props가 저장한 폴더> <assets/art 폴더> [--small]
+이름과 자리는 atlas.json에 적어요: 이름 -> [x, y, 너비, 높이, 기준점까지 x, 기준점까지 y]
+사람은 people.json에 적어요: 누구 -> 동작 -> [방향 * 장수 + 장] -> [재질, x, y, 너비, 높이, 기준점까지 x, 기준점까지 y]들"""
+import json, os, pickle, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
-from scipy.cluster.vq import kmeans2, vq
 
-RAW, OUT = sys.argv[1], sys.argv[2]
-SS, CW, CH, FX, FY = 4, 96, 88, 48, 66
+RAW, PROPS, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 rng = np.random.default_rng(7)
 sprites = {}          # 이름 -> (RGBA uint8 배열, 기준점 x, 기준점 y)
-
-
-# ------------------------------------------------------------ 사람
-def shrink(big):
-    h, w = big.shape[0] // SS, big.shape[1] // SS
-    b = big.reshape(h, SS, w, SS, 4).astype(np.float32)
-    a = b[..., 3:] / 255.0
-    cover = a.mean((1, 3))
-    rgb = (b[..., :3] * a).sum((1, 3)) / np.maximum(a.sum((1, 3)), 1e-4)
-    return rgb, cover[..., 0] > 0.5
-
-
-people = {}
-for path in sorted(glob.glob(RAW + "/*.png")):
-    who, anim, n = os.path.basename(path)[:-4].rsplit("_", 2)
-    rgb, on = shrink(np.asarray(Image.open(path).convert("RGBA")))
-    # 살짝 또렷하게 한 다음, 가장자리 픽셀을 어둡게 해서 땅과 구분되게 해요
-    blur = nd.gaussian_filter(rgb * on[..., None], (0.9, 0.9, 0)) / np.maximum(nd.gaussian_filter(on.astype(np.float32), 0.9), 1e-3)[..., None]
-    rgb = np.clip(rgb + (rgb - blur) * 0.55, 0, 255)
-    inner = nd.binary_erosion(on, np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]]))
-    rgb[on & ~inner] *= 0.62
-    grey = rgb.mean(-1, keepdims=True)
-    rgb = np.clip((grey + (rgb - grey) * 0.86) * 1.3 + 5, 0, 255)
-    rgb[~on] = 0
-    for d in range(8):
-        for i in range(int(n)):
-            box = np.s_[d * CH:(d + 1) * CH, i * CW:(i + 1) * CW]
-            people[f"{who}/{anim}/{d}/{i}"] = (rgb[box], on[box])
-for who in sorted({k.split("/")[0] for k in people}):
-    keys = [k for k in people if k.startswith(who + "/")]
-    pix = np.concatenate([people[k][0][people[k][1]] for k in keys])
-    # 몽둥이처럼 작은 것의 색도 잃지 않게, 채도가 높은 색을 더 많이 뽑아요
-    vivid = pix[(pix.max(1) - pix.min(1)) > 34]
-    pix = np.concatenate([pix] + [vivid[rng.choice(len(vivid), len(pix) // 3)]] * (len(vivid) > 0))
-    pal, _ = kmeans2(pix[rng.choice(len(pix), min(16000, len(pix)), False)].astype(np.float64), 30, iter=16, seed=3, minit="++")
-    for k in keys:
-        rgb, on = people[k]
-        ys, xs = np.nonzero(on)
-        y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-        im = np.zeros((y1 - y0, x1 - x0, 4), np.uint8)
-        part, m = rgb[y0:y1, x0:x1], on[y0:y1, x0:x1]
-        im[m, :3] = np.clip(pal[vq(part[m].astype(np.float64), pal)[0]], 0, 255)
-        im[m, 3] = 255
-        sprites[k] = (im, FX - x0, FY - y0)
+# 사람과 물건은 따로 도는 프로그램에서 줄이고, 그동안 여기서는 땅과 벽을 만들어요
+os.makedirs(OUT, exist_ok=True)
+packed = OUT + "/.shrunk.pickle"
+work = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "shrink.py"), RAW, PROPS, packed])
 
 
 # ------------------------------------------------------------ 무늬 재료
@@ -401,22 +360,41 @@ for var in range(4):
     sprites[f"blood{var}"] = (im, 24, 13)
 
 # ------------------------------------------------------------ 한 장에 모으기
-SIZE = 2048
+assert work.wait() == 0
+sprites.update(pickle.load(open(packed, "rb")))
+os.remove(packed)
+SIZE = 4096
 sheet = np.zeros((SIZE, SIZE, 4), np.uint8)
 sheet[:4, :4] = 255                     # 왼쪽 위 흰 점: 무늬 없는 도형이 쓰는 자리
 info = {}
 x = y = 6
 tall = 0
+people = {}
+same = {}                               # 똑같은 그림은 한 번만 넣어요
 for name in sorted(sprites, key=lambda k: (-sprites[k][0].shape[0], k)):
     im, ax, ay = sprites[name]
     h, w = im.shape[:2]
-    if x + w + 2 > SIZE:
-        x, y, tall = 6 if y < 6 else 2, y + tall + 2, 0
-    assert y + h + 2 <= SIZE, "한 장에 다 안 들어가요"
-    sheet[y:y + h, x:x + w] = im
-    info[name] = [x, y, w, h, int(ax), int(ay)]
-    x, tall = x + w + 2, max(tall, h)
-os.makedirs(OUT, exist_ok=True)
-Image.fromarray(sheet).save(OUT + "/atlas.png", optimize="--small" in sys.argv, compress_level=9 if "--small" in sys.argv else 1)
+    key = (h, w, im.tobytes())
+    if key not in same:
+        if x + w + 1 > SIZE:
+            x, y, tall = 6 if y < 6 else 1, y + tall + 1, 0
+        assert y + h + 1 <= SIZE, "한 장에 다 안 들어가요"
+        sheet[y:y + h, x:x + w] = im
+        same[key] = (x, y)
+        x, tall = x + w + 1, max(tall, h)
+    spot = [*same[key], w, h, int(ax), int(ay)]
+    if name[0] != "@":
+        info[name] = spot
+        continue
+    one, anim, d, i, k = name[1:].split("/")
+    people.setdefault(one, {}).setdefault(anim, {}).setdefault((int(d), int(i)), []).append([int(k), *spot])
+for one in people.values():
+    for anim, f in one.items():
+        n = max(i for _, i in f) + 1
+        one[anim] = [f.get((d, i), []) for d in range(8) for i in range(n)]
+sheet = sheet[:-(-(y + tall + 1) // 64) * 64]
+small = "--small" in sys.argv
+Image.fromarray(sheet).save(OUT + "/atlas.png", optimize=small, compress_level=9 if small else 1)
 json.dump(info, open(OUT + "/atlas.json", "w"), separators=(",", ":"))
-print(len(info), "장, 쓴 높이", y + tall)
+json.dump(people, open(OUT + "/people.json", "w"), separators=(",", ":"))
+print(len(sprites), "장, 크기", sheet.shape[1], sheet.shape[0])
