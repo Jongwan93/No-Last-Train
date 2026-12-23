@@ -1,0 +1,126 @@
+extends SceneTree
+## 지도를 끊김 없이 올리는 일과 좀비 떼의 길찾기 시험
+##   --headless --path . -s res://tests/stream.gd -- zones|crowd|spread
+var bad := 0
+func ok(cond: bool, text: String) -> void:
+	print(("PASS " if cond else "FAIL ") + text)
+	if not cond: bad += 1
+func _initialize() -> void:
+	await process_frame
+	await call("part_" + OS.get_cmdline_user_args()[0])
+	quit(1 if bad > 0 else 0)
+func make_world(pos_key: Vector2i = Vector2i(-1, -1)) -> WorldMap:
+	var w := WorldMap.new(); w.seed = 777; root.add_child(w); w.set_process(false)
+	if pos_key.x >= 0: w.focus(w.center_of(pos_key * 64 + Vector2i(32, 32)))
+	return w
+
+## 지금 있는 안전 구역들을 비교할 수 있는 글자로
+func zones_text(w: WorldMap) -> String:
+	var out: Array = []
+	for id: int in w._zones:
+		var z: Dictionary = w._zones[id]
+		var c: Array = z["cells"].duplicate(); c.sort()
+		var b: Array = z["walls"].duplicate(); b.sort()
+		out.append("%s|%s|%s|%s" % [c, b, z["trader"], z["mine"]])
+	out.sort()
+	return "\n".join(out)
+
+## 다른 스레드에서 미리 찾은 안전 구역이, 지도 위에서 처음부터 훑은 결과와 같아야 해요.
+func part_zones() -> void:
+	var w := make_world()
+	var spots: Array = [w.plan.start_key]
+	for k: Vector2i in w.plan.places:
+		if spots.size() < 7: spots.append(k)
+	var total := 0; var traders := 0
+	for spot: Vector2i in spots:
+		w.focus(w.center_of(spot * 64 + Vector2i(32, 32)))
+		while not w._far.is_empty(): w._evict(w._far.pop_back())
+		var fast := zones_text(w)
+		for id: int in w._zones.keys(): w._drop_zone(id)
+		for key: Vector2i in w._sectors:
+			w._sectors[key].zoned = false
+			if w._sectors[key].built: w._zone_pass(w._sectors[key])
+		var slow := zones_text(w)
+		total += w._zones.size(); traders += w._settlements.size()
+		if fast != slow: ok(false, "안전 구역이 달라요: %s" % spot)
+	ok(total > 100, "안전 구역 %d개를 비교했고 모두 같아요 (상인 거점 %d개)" % [total, traders])
+	# 바리케이드로 막은 곳은 기억해 뒀다가 다시 올려도 내 거점이에요.
+	var home := w.center_of(w.start_cell); w.focus(home)
+	var cell := Vector2i(-1, -1)
+	for id: int in w._zones:
+		var z: Dictionary = w._zones[id]
+		for d: Vector2i in z["walls"]:
+			if w.tile_at(d) == "d" and not z["trader"] and w.sector_key(d) == w.plan.start_key: cell = d
+	w.toggle_door(cell); ok(w.place_barricade(cell), "문 자리에 바리케이드를 놓았어요")
+	var before := zones_text(w)
+	var key := w.sector_key(cell)
+	w._evict(key); ok(w.tile_at(cell) == " ", "구역을 치웠어요")
+	w._center = Vector2i(-9999, -9999); w.focus(home)
+	ok(w.tile_at(cell) == "B" and w._sectors[key].zoned, "바리케이드가 있는 채로 다시 올라왔어요")
+	ok(zones_text(w) == before, "안전 구역도 그대로예요")
+
+## 길 지도로 간 걸음 수가, 하나씩 따로 찾은 길과 같아야 해요.
+func part_crowd() -> void:
+	var w := make_world(); w.focus(w.center_of(w.start_cell))
+	var goal := w.center_of(w.start_cell)
+	var rng := RandomNumberGenerator.new(); rng.seed = 5
+	var tried := 0; var same := 0; var waits := 0; var most := 0
+	while tried < 25:
+		var from := w.start_cell + Vector2i(rng.randi_range(-18, 18), rng.randi_range(-18, 18))
+		if not w.walkable(from, 0) or from == w.start_cell: continue
+		tried += 1
+		var a := await walk(w, w.center_of(from), goal, false)
+		var b := await walk(w, w.center_of(from), goal, true)
+		waits += b.y
+		if a.x == b.x: same += 1
+		most = maxi(most, w._spent)
+	ok(same == tried, "길이가 같은 길 %d/%d (기다린 횟수 %d)" % [same, tried, waits])
+	ok(w._flows.size() <= 12, "길 지도가 끝없이 쌓이지 않아요 (%d개)" % w._flows.size())
+	# 한 프레임에 찾는 양에 한도가 있어요: 아주 많은 좀비가 한꺼번에 물어봐도
+	await process_frame
+	w._forget_paths()
+	var later := 0
+	for i in 300:
+		var c := w.start_cell + Vector2i(rng.randi_range(-25, 25), rng.randi_range(-25, 25))
+		if w.walkable(c, 0) and w.crowd_step(w.center_of(c), goal + Vector2(48 * (i % 9), 0), 0, true) == WorldMap.LATER: later += 1
+	ok(w._spent <= WorldMap.PATH_BUDGET + 2100, "한 프레임에 살펴본 칸 %d개 (미룬 좀비 %d마리)" % [w._spent, later])
+	# 길이 막히면 바로 새 길을 찾아요 (옛 길 지도를 계속 쓰면 안 돼요)
+	await process_frame
+	var spot := w.start_cell + Vector2i(1, 0)
+	if w.walkable(spot, 0) and w.walkable(spot + Vector2i(1, 0), 0):
+		w.crowd_step(w.center_of(spot + Vector2i(1, 0)), goal, 0, true)
+		w.place_barricade(spot)
+		await process_frame
+		var step := w.crowd_step(w.center_of(spot + Vector2i(1, 0)), goal, 0, true)
+		ok(step != WorldMap.LATER and w.cell_of(step) != spot, "막은 칸으로는 안 가요")
+
+func walk(w: WorldMap, pos: Vector2, goal: Vector2, crowd: bool) -> Vector2i:
+	var n := 0; var waits := 0
+	while w.cell_of(pos) != w.cell_of(goal) and n < 300:
+		var to := w.crowd_step(pos, goal, 0, true) if crowd else w.next_step(pos, goal)
+		if to == WorldMap.LATER:
+			waits += 1
+			await process_frame
+			if waits > 200: return Vector2i(-1, waits)
+			continue
+		if to.distance_to(pos) < 1.0: break
+		pos = to; n += 1
+	return Vector2i(n, waits)
+
+## 먼 구역은 한 프레임에 하나씩만 치우고, 결국 다 치워요.
+func part_spread() -> void:
+	var w := make_world(); w.focus(w.center_of(w.start_cell)); w.set_process(true)
+	for i in 400:
+		await process_frame
+		if w._want.is_empty() and w._jobs.is_empty(): break
+	ok(w._sectors.size() >= 20, "둘레 구역이 미리 올라와요 (%d개)" % w._sectors.size())
+	w.focus(w.center_of((w.plan.start_key + Vector2i(5, 0)) * 64 + Vector2i(32, 32)))
+	var most := 0; var was := w._sectors.size()
+	for i in 600:
+		await process_frame
+		most = maxi(most, absi(w._sectors.size() - was)); was = w._sectors.size()
+		if w._want.is_empty() and w._jobs.is_empty() and w._far.is_empty(): break
+	ok(most <= 1, "한 프레임에 하나씩만 올리거나 치워요 (%d)" % most)
+	var far := w._sectors.keys().filter(func(k: Vector2i) -> bool: return not w._near(k))
+	ok(far.is_empty(), "먼 구역은 다 치웠어요")
+	ok(w.tile_at(w.start_cell) == " ", "처음 자리도 치워졌어요")

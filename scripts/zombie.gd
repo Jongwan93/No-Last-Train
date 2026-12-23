@@ -81,6 +81,9 @@ var _groan := 5.0
 var _people_check := 0.0
 var _people_cool := 0.0
 var _prey: Node2D = null
+static var _grid := {}              # 칸 → 거기 있는 좀비들 (서로 밀어낼 때 써요)
+static var _grid_at := -1
+static var _grid_world: WorldMap = null
 
 
 func _ready() -> void:
@@ -420,10 +423,14 @@ func _start_wander() -> void:
 func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void:
 	_repath -= delta
 	if _repath <= 0.0:
-		_waypoint = world.next_step(position, goal, level)
-		_repath = _rng.randf_range(0.2, 0.35)
-		if track_block:
-			_blocked = _waypoint.distance_to(position) < 3.0
+		var next := world.crowd_step(position, goal, level, state != State.WANDER)
+		if next == WorldMap.LATER:
+			_repath = 0.03   # 다른 좀비들이 길을 찾는 중이에요. 가던 대로 가다가 다시 물어봐요
+		else:
+			_waypoint = next
+			_repath = _rng.randf_range(0.2, 0.35)
+			if track_block:
+				_blocked = _waypoint.distance_to(position) < 3.0
 	var to := _waypoint - position
 	if to.length() < 2.0:
 		_repath = 0.0   # 중간 지점에 도착했으니 바로 다음 길을 찾아요
@@ -496,12 +503,27 @@ func _face(world_dir: Vector2) -> void:
 
 ## 같은 높이의 좀비끼리 겹치지 않게 살짝 밀어내요.
 func _separate() -> void:
-	for other: Zombie in get_tree().get_nodes_in_group("zombies"):
-		if other == self or other.level != level:
-			continue
-		var off := position - other.position
-		var d := off.length()
-		if d > 0.01 and d < 18.0:
-			var push_by := off / d * (18.0 - d) * 0.5
-			if world.can_stand(position + push_by, RADIUS, level):
-				position += push_by
+	var frame := Engine.get_process_frames()
+	if frame != _grid_at or _grid_world != world:
+		# 가까이 있는 놈만 보려고, 프레임마다 한 번 칸별로 나눠 둬요.
+		_grid_at = frame
+		_grid_world = world
+		_grid.clear()
+		for z: Zombie in get_tree().get_nodes_in_group("zombies"):
+			var c := world.cell_of(z.position)
+			if _grid.has(c):
+				_grid[c].append(z)
+			else:
+				_grid[c] = [z]
+	var here := world.cell_of(position)
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			for other: Variant in _grid.get(here + Vector2i(dx, dy), []):
+				if not is_instance_valid(other) or other == self or other.level != level:
+					continue
+				var off: Vector2 = position - other.position
+				var d := off.length()
+				if d > 0.01 and d < 18.0:
+					var push_by := off / d * (18.0 - d) * 0.5
+					if world.can_stand(position + push_by, RADIUS, level):
+						position += push_by

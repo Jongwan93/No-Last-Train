@@ -92,7 +92,7 @@ func _ready() -> void:
 	add_to_group("fx_view")
 	world.noise.connect(_on_noise)
 	world.changed.connect(_forget)
-	world.sector_loaded.connect(func(_key: Vector2i) -> void: _forget())
+	world.sector_loaded.connect(_forget_near)
 
 
 ## 피나 파편이 튀어요. pos = 게임 좌표, lift = 높이
@@ -203,7 +203,6 @@ func _update_view_range() -> void:
 		_ox = roundf(center.x / 64.0) * 64.0
 		_oy = roundf(center.y / 64.0) * 64.0
 		position = Vector2(_ox, _oy)
-		_blocks.clear()
 		for key: Vector2i in _chunks:
 			_chunks[key].position = _chunks[key].base - position
 	var cam := get_viewport().get_camera_2d()
@@ -236,11 +235,16 @@ func _hidden(pos: Vector2, lift: float) -> bool:
 
 func _draw() -> void:
 	_update_view_range()
+	_redo = BLOCK_BUDGET
+	_m = _batch
 	_draw_traps()
+	_flush()
 	_draw_stains()
 	_draw_corpses()
+	_flush()
 	_draw_camp()
 	_draw_build_cursor()
+	_flush()
 	_draw_rings()
 
 	# 사람과 좀비를 깊이(뒤 → 앞) 순서로 줄 세워요. 화면 밖 좀비는 건너뛰어요.
@@ -273,7 +277,6 @@ func _draw() -> void:
 			var node: Node2D = actors[next]["node"]
 			if node == player:
 				player_drawn = true
-			_flush()
 			_draw_actor(node)
 			next += 1
 		var xr := _x_range(d)
@@ -294,34 +297,21 @@ func _draw() -> void:
 						alpha = 0.25
 				_put_block(cell, top, h, alpha)
 				if world.loot.has(Vector3i(x, cell.y, top)):
-					_flush()
 					_draw_crate(cell, top, alpha)
 				continue
-			if _batch.pts.size() > 0 and not ".,:~ #Hf".contains(t):
-				_flush()
-			if t == "t":
-				_draw_tree(cell, 0.35 if player_drawn and not elevated and _covers(cell, 60.0, body) else 1.0)
-			elif t == "R":
-				_draw_rock(cell)
-			elif t == "w":
-				_draw_wall_stub(cell)
-			elif t == "d" or t == "o":
-				_draw_door(cell, t == "d")
-			elif t == "u":
-				_draw_furniture(cell)
-			elif t == "F" or t == "B":
-				_draw_fence(cell, t)
-			elif t == "T":
+			if PROPS.contains(t):
+				_put_prop(cell, t, 0.35 if t == "t" and player_drawn and not elevated and _covers(cell, 60.0, body) else 1.0)
+				continue
+			if t == "T":
 				_draw_trader(cell)
 			elif t == "W" or t == "G" or t == "P" or t == "S" or t == "D" or t == "A" or t == "L":
 				_draw_facility(cell, t)
 			elif world.loot.has(Vector3i(x, cell.y, 0)):
-				_flush()
 				_draw_crate(cell, 0, 1.0)
-	_flush()
 	while next < actors.size():
 		_draw_actor(actors[next]["node"])
 		next += 1
+	_flush()
 	_draw_ziplines()
 	_draw_signs()
 	_draw_bits()
@@ -413,9 +403,8 @@ func _draw_corpses() -> void:
 			pal = BRUTE_LOOK
 		# 마지막 5초 동안 서서히 사라져요.
 		var fade := clampf((CORPSE_TIME - c["age"]) / 5.0, 0.0, 1.0)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		modulate_corpse = fade
-		draw_colored_polygon(_ellipse(_iso(c["pos"]), 17.0, 8.0), Color(0.35, 0.05, 0.05, 0.45 * fade))
+		_m.poly(_ellipse(_iso(c["pos"]), 17.0, 8.0), Color(0.35, 0.05, 0.05, 0.45 * fade))
 		_draw_person(c["pos"], 0.0, c["look"], 0.0, false, false, "down", pal, 0.0, 1.35 if c["kind"] == "brute" else 1.0)
 		modulate_corpse = 1.0
 
@@ -447,8 +436,14 @@ func _draw_rings() -> void:
 class Mesh2:
 	var pts := PackedVector2Array()
 	var cols := PackedColorArray()
+	var rev := 0                  # 어느 때의 모습인지 (건물과 물건 칸에서만 써요)
+	var base := Vector2.ZERO      # 만들 때의 기준점 (건물과 물건 칸에서만 써요)
 
 	func poly(p: PackedVector2Array, col: Color) -> void:
+		if p.size() == 4:
+			pts.append_array([p[0], p[1], p[2], p[0], p[2], p[3]])
+			cols.append_array([col, col, col, col, col, col])
+			return
 		for i in range(2, p.size()):
 			pts.append(p[0])
 			pts.append(p[i - 1])
@@ -464,17 +459,41 @@ class Mesh2:
 
 	func line(a: Vector2, b: Vector2, col: Color, width: float) -> void:
 		var side := (b - a).orthogonal().normalized() * width * 0.5
-		poly(PackedVector2Array([a + side, b + side, b - side, a - side]), col)
+		var c := b - side
+		pts.append_array([a + side, b + side, c, a + side, c, a - side])
+		cols.append_array([col, col, col, col, col, col])
 
+	## 동그라미. 미리 만들어 둔 모양을 옮기고 늘이기만 해서 빨라요.
 	func circle(at: Vector2, r: float, col: Color) -> void:
-		var ring := PackedVector2Array()
-		for i in 10:
-			ring.append(at + Vector2.from_angle(TAU * i / 10.0) * r)
-		poly(ring, col)
+		if _round.is_empty():
+			for i in range(2, 14):
+				_round.append_array([Vector2.RIGHT, Vector2.from_angle(TAU * (i - 1) / 14.0), Vector2.from_angle(TAU * i / 14.0)])
+		pts.append_array(Transform2D(Vector2(r, 0), Vector2(0, r), at) * _round)
+		var c := PackedColorArray()
+		c.resize(_round.size())
+		c.fill(col)
+		cols.append_array(c)
+
+	func rect(r: Rect2, col: Color) -> void:
+		var a := r.position
+		var b := r.end
+		poly(PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]), col)
+
+	## from번째 점부터 at을 중심으로 k배로 늘여요.
+	func grow(from: int, at: Vector2, k: float) -> void:
+		var tail := Transform2D(Vector2(k, 0), Vector2(0, k), at * (1.0 - k)) * pts.slice(from)
+		pts.resize(from)
+		pts.append_array(tail)
 
 	func clear() -> void:
 		pts.clear()
 		cols.clear()
+
+	## 기준점이 옮겨졌으면 모양은 그대로 두고 자리만 옮겨요.
+	func rebase(to: Vector2) -> void:
+		if base != to:
+			pts = Transform2D(0.0, base - to) * pts
+			base = to
 
 	func draw_on(item: RID) -> void:
 		if pts.is_empty():
@@ -485,6 +504,7 @@ class Mesh2:
 		RenderingServer.canvas_item_add_triangle_array(item, _order.slice(0, n), pts, cols)
 
 	static var _order := PackedInt32Array()
+	static var _round := PackedVector2Array()
 
 
 ## 땅 한 덩어리. 한 번 그려 두면 다시 만들 때까지 그대로 있어요.
@@ -500,13 +520,18 @@ class Chunk extends Node2D:
 
 
 const CHUNK := 16
-const CHUNK_BUDGET := 3000        # 한 프레임에 땅을 다시 만드는 데 쓰는 시간 (마이크로초)
+const CHUNK_BUDGET := 2000        # 한 프레임에 땅을 다시 만드는 데 쓰는 시간 (마이크로초)
 const WATER_EVERY := 0.25
 var _m: Mesh2                     # 지금 그려 넣는 곳
 var _batch := Mesh2.new()         # 이번 프레임에 모으는 중인 도형
 var _chunks := {}                 # 덩어리 좌표 → Chunk
 var _blocks := {}                 # 건물 칸 → 만들어 둔 모양
 var _seen_season := -1
+const BLOCK_BUDGET := 80          # 한 프레임에 다시 만드는 옛 건물 칸 수
+var _rev := 0                     # 지도의 모습이 바뀔 때마다 올라가요
+const PROPS := "tRwdouFB"         # 한 번 만들어 두고 쓰는 것들: 나무, 바위, 잘린 벽, 문, 가구, 울타리, 바리케이드
+var _props := {}                  # 칸 → 만들어 둔 모양
+var _redo := 0                    # 이번 프레임에 더 다시 만들 수 있는 칸 수
 
 
 ## 모아 둔 도형을 지금까지의 그림 위에 그려요. 다른 것을 그리기 전에 불러야 앞뒤가 맞아요.
@@ -518,25 +543,103 @@ func _flush() -> void:
 
 
 ## 지도가 바뀌었으니 만들어 둔 모양을 다시 만들어요.
+## 한꺼번에 다시 만들면 화면이 끊기니까, 옛 모양을 보여 주면서 몇 프레임에 나눠서 갈아 끼워요.
 func _forget() -> void:
-	_blocks.clear()
+	_rev += 1
 	for key: Vector2i in _chunks:
 		_chunks[key].dirty = true
 
 
+## 새 구역이 올라왔을 때: 그 구역과 맞닿은 곳만 다시 만들어요.
+func _forget_near(key: Vector2i) -> void:
+	var area := Rect2i(key * 64, Vector2i(64, 64)).grow(1)
+	for y in range(area.position.y >> 4, ((area.end.y - 1) >> 4) + 1):
+		for x in range(area.position.x >> 4, ((area.end.x - 1) >> 4) + 1):
+			var ch: Chunk = _chunks.get(Vector2i(x, y))
+			if ch != null:
+				ch.dirty = true
+	# 건물 칸의 벽은 옆 칸이 무엇인지에 따라 달라져요.
+	for i in range(-1, 65):
+		for c: Vector2i in [Vector2i(i, -1), Vector2i(i, 64), Vector2i(-1, i), Vector2i(64, i)]:
+			var made: Mesh2 = _blocks.get(key * 64 + c)
+			if made != null:
+				made.rev = -1
+
+
 func _put_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
 	if alpha < 1.0:
-		_m = _batch
 		_draw_block(cell, roof, h, alpha)
 		return
 	var made: Mesh2 = _blocks.get(cell)
-	if made == null:
-		if _blocks.size() > 6000:
-			_blocks.clear()
+	if made == null or (made.rev != _rev and _redo > 0):
+		if made == null:
+			_drop_oldest(_blocks, 6000)
+		if made != null:
+			_redo -= 1
 		made = Mesh2.new()
+		made.rev = _rev
+		made.base = Vector2(_ox, _oy)
 		_m = made
 		_draw_block(cell, roof, h, 1.0)
+		_m = _batch
 		_blocks[cell] = made
+	else:
+		made.rebase(Vector2(_ox, _oy))
+	_batch.pts.append_array(made.pts)
+	_batch.cols.append_array(made.cols)
+
+
+## 너무 많이 쌓였으면 가장 오래된 것 하나를 버려요 (한꺼번에 비우면 보이는 것까지 다시 만드느라 끊겨요).
+func _drop_oldest(made: Dictionary, limit: int) -> void:
+	if made.size() < limit:
+		return
+	for cell: Vector2i in made:
+		made.erase(cell)
+		return
+
+
+## 나무, 문, 가구 같은 것 하나를 그려요. 모습을 바꾸는 값들을 숫자 하나로 모아 두고, 그게 달라졌을 때만 다시 만들어요.
+func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
+	if alpha < 1.0:
+		_draw_tree(cell, alpha)
+		return
+	var look := 0
+	match t:
+		"t", "R":
+			look = world.season
+		"w":
+			look = _open
+		"u":
+			var f: Dictionary = world.furniture.get(cell, {})
+			if f.is_empty():
+				return
+			look = String(f["type"]).hash() * 8 + int(f["rot"]) * 2 + int(f["searched"])
+		"B":
+			look = _rev * 4096 + int(world.barricade_hp.get(cell, WorldMap.BARRICADE_HP))
+		"d", "o":
+			look = _rev * 2 + int(world.broken_doors.has(cell))
+		_:
+			look = _rev
+	look = look * 128 + t.unicode_at(0)
+	var made: Mesh2 = _props.get(cell)
+	if made == null or made.rev != look:
+		if made == null:
+			_drop_oldest(_props, 4000)
+		made = Mesh2.new()
+		made.rev = look
+		made.base = Vector2(_ox, _oy)
+		_m = made
+		match t:
+			"t": _draw_tree(cell, 1.0)
+			"R": _draw_rock(cell)
+			"w": _draw_wall_stub(cell)
+			"d", "o": _draw_door(cell, t == "d")
+			"u": _draw_furniture(cell)
+			_: _draw_fence(cell, t)
+		_m = _batch
+		_props[cell] = made
+	else:
+		made.rebase(Vector2(_ox, _oy))
 	_batch.pts.append_array(made.pts)
 	_batch.cols.append_array(made.cols)
 
@@ -834,23 +937,23 @@ func _draw_tree(cell: Vector2i, alpha: float) -> void:
 	var h := Region._hash(cell.x, cell.y)
 	var k := 0.85 + float(h % 40) / 100.0
 	var foot := _iso_t(cell.x + 0.5, cell.y + 0.5)
-	draw_colored_polygon(_ellipse(foot + Vector2(4, 2), 20.0 * k, 9.0 * k), Color(0, 0, 0, 0.28 * alpha))
+	_m.poly(_ellipse(foot + Vector2(4, 2), 20.0 * k, 9.0 * k), Color(0, 0, 0, 0.28 * alpha))
 	var trunk := Color(Color("4a3724"), alpha)
-	draw_line(foot, foot + Vector2(0, -34.0 * k), trunk, 5.0)
+	_m.line(foot, foot + Vector2(0, -34.0 * k), trunk, 5.0)
 	var leaf := Color("2f4a2a").lerp(Color("3d5a2f"), float((h >> 6) % 10) / 10.0)
 	if world.season == 2:
 		leaf = leaf.lerp(Color("8a5a2a"), 0.55)   # 가을 단풍
 	if world.season == 3:
 		# 겨울: 앙상한 가지
-		draw_line(foot + Vector2(0, -26.0 * k), foot + Vector2(-13, -46) * k, trunk, 2.5)
-		draw_line(foot + Vector2(0, -30.0 * k), foot + Vector2(12, -50) * k, trunk, 2.5)
-		draw_line(foot + Vector2(0, -34.0 * k), foot + Vector2(-2, -58) * k, trunk, 2.5)
-		draw_colored_polygon(_ellipse(foot + Vector2(0, -52) * k, 12.0 * k, 4.0 * k), Color(0.92, 0.95, 0.98, 0.8 * alpha))
+		_m.line(foot + Vector2(0, -26.0 * k), foot + Vector2(-13, -46) * k, trunk, 2.5)
+		_m.line(foot + Vector2(0, -30.0 * k), foot + Vector2(12, -50) * k, trunk, 2.5)
+		_m.line(foot + Vector2(0, -34.0 * k), foot + Vector2(-2, -58) * k, trunk, 2.5)
+		_m.poly(_ellipse(foot + Vector2(0, -52) * k, 12.0 * k, 4.0 * k), Color(0.92, 0.95, 0.98, 0.8 * alpha))
 		return
-	draw_colored_polygon(_ellipse(foot + Vector2(-7, -36) * k, 15.0 * k, 12.0 * k), Color(leaf.darkened(0.25), alpha))
-	draw_colored_polygon(_ellipse(foot + Vector2(8, -40) * k, 15.0 * k, 13.0 * k), Color(leaf.darkened(0.12), alpha))
-	draw_colored_polygon(_ellipse(foot + Vector2(0, -52) * k, 16.0 * k, 14.0 * k), Color(leaf, alpha))
-	draw_colored_polygon(_ellipse(foot + Vector2(-4, -57) * k, 8.0 * k, 6.0 * k), Color(leaf.lightened(0.12), alpha))
+	_m.poly(_ellipse(foot + Vector2(-7, -36) * k, 15.0 * k, 12.0 * k), Color(leaf.darkened(0.25), alpha))
+	_m.poly(_ellipse(foot + Vector2(8, -40) * k, 15.0 * k, 13.0 * k), Color(leaf.darkened(0.12), alpha))
+	_m.poly(_ellipse(foot + Vector2(0, -52) * k, 16.0 * k, 14.0 * k), Color(leaf, alpha))
+	_m.poly(_ellipse(foot + Vector2(-4, -57) * k, 8.0 * k, 6.0 * k), Color(leaf.lightened(0.12), alpha))
 
 
 func _draw_rock(cell: Vector2i) -> void:
@@ -860,11 +963,11 @@ func _draw_rock(cell: Vector2i) -> void:
 	var base := Color("6d6a62").lerp(Color("57554f"), float((h >> 5) % 10) / 10.0)
 	if world.season == 3:
 		base = base.lerp(Color("e8eef5"), 0.35)
-	draw_colored_polygon(_ellipse(c + Vector2(3, 3), 22.0 * k, 9.0 * k), Color(0, 0, 0, 0.25))
+	_m.poly(_ellipse(c + Vector2(3, 3), 22.0 * k, 9.0 * k), Color(0, 0, 0, 0.25))
 	var top := PackedVector2Array([c + Vector2(-20, -4) * k, c + Vector2(-10, -24) * k, c + Vector2(6, -30) * k, c + Vector2(20, -12) * k, c + Vector2(22, 2) * k, c + Vector2(0, 10) * k])
-	draw_colored_polygon(top, base)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-20, -4) * k, c + Vector2(-10, -24) * k, c + Vector2(-2, -6) * k, c + Vector2(0, 10) * k]), base.darkened(0.25))
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-10, -24) * k, c + Vector2(6, -30) * k, c + Vector2(4, -12) * k, c + Vector2(-2, -6) * k]), base.lightened(0.1))
+	_m.poly(top, base)
+	_m.poly(PackedVector2Array([c + Vector2(-20, -4) * k, c + Vector2(-10, -24) * k, c + Vector2(-2, -6) * k, c + Vector2(0, 10) * k]), base.darkened(0.25))
+	_m.poly(PackedVector2Array([c + Vector2(-10, -24) * k, c + Vector2(6, -30) * k, c + Vector2(4, -12) * k, c + Vector2(-2, -6) * k]), base.lightened(0.1))
 
 
 ## 건물 바깥벽에 보이는 문. 닫힌 문은 나무색, 열린 문은 어두운 구멍이에요.
@@ -891,9 +994,9 @@ func _slab(x0: float, y0: float, x1: float, y1: float, z0: float, z1: float, bas
 	var w := _iso_t(x0, y1)
 	var lo := Vector2(0, -z0)
 	var up := Vector2(0, -z1)
-	draw_colored_polygon(PackedVector2Array([w + up, s + up, s + lo, w + lo]), base.darkened(0.22))
-	draw_colored_polygon(PackedVector2Array([s + up, e + up, e + lo, s + lo]), base.darkened(0.4))
-	draw_colored_polygon(PackedVector2Array([n + up, e + up, s + up, w + up]), base)
+	_m.poly(PackedVector2Array([w + up, s + up, s + lo, w + lo]), base.darkened(0.22))
+	_m.poly(PackedVector2Array([s + up, e + up, e + lo, s + lo]), base.darkened(0.4))
+	_m.poly(PackedVector2Array([n + up, e + up, s + up, w + up]), base)
 
 
 ## 들어가 있는 건물의 벽: 안이 보이게 낮게 잘라서 그려요.
@@ -901,7 +1004,7 @@ func _draw_wall_stub(cell: Vector2i) -> void:
 	var col: Color = Buildings.TYPES[world.buildings[_open]["type"]]["wall"]
 	_slab(cell.x, cell.y, cell.x + 1.0, cell.y + 1.0, 0.0, WALL_STUB, col)
 	var c := _iso_t(cell.x + 0.5, cell.y + 0.5) - Vector2(0, WALL_STUB)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-20, 0), c + Vector2(0, -10), c + Vector2(20, 0), c + Vector2(0, 10)]), col.darkened(0.55))
+	_m.poly(PackedVector2Array([c + Vector2(-20, 0), c + Vector2(0, -10), c + Vector2(20, 0), c + Vector2(0, 10)]), col.darkened(0.55))
 
 
 ## 들어가 있는 건물의 문. 닫힌 문은 문짝이 서 있고, 열린 문은 문틀만 있어요.
@@ -1022,22 +1125,22 @@ func _draw_fence(cell: Vector2i, t: String) -> void:
 		any = true
 		var end := _iso_t(cell.x + 0.5 + dir.x * 0.5, cell.y + 0.5 + dir.y * 0.5)
 		var shade := wood.darkened(0.25) if dir.x != 0 else wood
-		draw_colored_polygon(PackedVector2Array([
+		_m.poly(PackedVector2Array([
 			c - Vector2(0, fh), end - Vector2(0, fh), end, c,
 		]), shade)
-		draw_line(c - Vector2(0, fh), end - Vector2(0, fh), wood.lightened(0.25), 2.0)
-		draw_line(c - Vector2(0, fh * 0.45), end - Vector2(0, fh * 0.45), wood.darkened(0.45), 1.5)
+		_m.line(c - Vector2(0, fh), end - Vector2(0, fh), wood.lightened(0.25), 2.0)
+		_m.line(c - Vector2(0, fh * 0.45), end - Vector2(0, fh * 0.45), wood.darkened(0.45), 1.5)
 		if barricade:
 			# 엇갈려 덧댄 판자
-			draw_line(c - Vector2(0, fh * 0.9), end - Vector2(0, fh * 0.1), wood.darkened(0.5), 2.5)
+			_m.line(c - Vector2(0, fh * 0.9), end - Vector2(0, fh * 0.1), wood.darkened(0.5), 2.5)
 	if barricade and not any:
 		# 이어질 벽이 없으면 양쪽으로 짧게 세워요.
 		for dir: Vector2 in [Vector2(-0.35, 0), Vector2(0.35, 0), Vector2(0, -0.35), Vector2(0, 0.35)]:
 			var end := _iso_t(cell.x + 0.5 + dir.x, cell.y + 0.5 + dir.y)
-			draw_colored_polygon(PackedVector2Array([
+			_m.poly(PackedVector2Array([
 				c - Vector2(0, fh), end - Vector2(0, fh), end, c,
 			]), wood.darkened(0.15))
-	draw_line(c, c - Vector2(0, fh + 5), wood.darkened(0.5), 4.0)
+	_m.line(c, c - Vector2(0, fh + 5), wood.darkened(0.5), 4.0)
 
 
 ## 칸 한가운데에 놓인 상자 모양 하나를 그려요. r = 반지름(칸 단위), h = 높이
@@ -1047,9 +1150,9 @@ func _draw_box(cx: float, cy: float, r: float, h: float, base: Color) -> void:
 	var s := _iso_t(cx + r, cy + r)
 	var w := _iso_t(cx - r, cy + r)
 	var up := Vector2(0, -h)
-	draw_colored_polygon(PackedVector2Array([w + up, s + up, s, w]), base.darkened(0.25))
-	draw_colored_polygon(PackedVector2Array([s + up, e + up, e, s]), base.darkened(0.45))
-	draw_colored_polygon(PackedVector2Array([n + up, e + up, s + up, w + up]), base)
+	_m.poly(PackedVector2Array([w + up, s + up, s, w]), base.darkened(0.25))
+	_m.poly(PackedVector2Array([s + up, e + up, e, s]), base.darkened(0.45))
+	_m.poly(PackedVector2Array([n + up, e + up, s + up, w + up]), base)
 
 
 ## 거점 시설: 작업대, 발전기, 텃밭
@@ -1063,24 +1166,24 @@ func _draw_facility(cell: Vector2i, t: String) -> void:
 			_draw_box(cx, cy, 0.38, 18.0, Color("a57c4e"))
 			# 작업대 위의 연장. 전기가 들어오면 파랗게 빛나요.
 			var tool_col := Color("6fc3ff") if f.get("powered", false) else Color("c9ccd1")
-			draw_line(top + Vector2(-8, -20), top + Vector2(6, -17), tool_col, 3.0)
-			draw_circle(top + Vector2(8, -21), 3.0, tool_col)
+			_m.line(top + Vector2(-8, -20), top + Vector2(6, -17), tool_col, 3.0)
+			_m.circle(top + Vector2(8, -21), 3.0, tool_col)
 			if f.get("powered", false):
 				var at := top + Vector2(-16, -34)
-				draw_rect(Rect2(at, Vector2(32, 5)), Color(0, 0, 0, 0.6))
-				draw_rect(Rect2(at + Vector2(1, 1), Vector2(30.0 * f.get("progress", 0.0), 3)), Color("6fc3ff"))
+				_m.rect(Rect2(at, Vector2(32, 5)), Color(0, 0, 0, 0.6))
+				_m.rect(Rect2(at + Vector2(1, 1), Vector2(30.0 * f.get("progress", 0.0), 3)), Color("6fc3ff"))
 		"G":
 			var on: bool = f.get("on", false)
 			# 켜져 있으면 덜덜 떨려요.
 			var shake := sin(_time * 40.0) * 0.012 if on else 0.0
 			_draw_box(cx + shake, cy, 0.34, 24.0, Color("5a5f66"))
-			draw_line(top + Vector2(-12, -14), top + Vector2(4, -6), Color("f2c94c"), 3.0)
-			draw_circle(top + Vector2(0, -30), 4.0, Color("6fdc6f") if on else Color("70757c"))
+			_m.line(top + Vector2(-12, -14), top + Vector2(4, -6), Color("f2c94c"), 3.0)
+			_m.circle(top + Vector2(0, -30), 4.0, Color("6fdc6f") if on else Color("70757c"))
 			if on:
 				# 연기
 				for i in 3:
 					var k := fmod(_time * 0.8 + i * 0.33, 1.0)
-					draw_circle(top + Vector2(10 + sin(k * 6.0) * 3.0, -28 - k * 26.0), 3.0 + k * 3.0, Color(0.8, 0.8, 0.8, 0.35 * (1.0 - k)))
+					_m.circle(top + Vector2(10 + sin(k * 6.0) * 3.0, -28 - k * 26.0), 3.0 + k * 3.0, Color(0.8, 0.8, 0.8, 0.35 * (1.0 - k)))
 		"L":
 			_draw_box(cx, cy, 0.08, 16.0, Color("6c757c"))
 			# 남쪽으로 기울어진 검푸른 판
@@ -1088,53 +1191,54 @@ func _draw_facility(cell: Vector2i, t: String) -> void:
 			var b := _iso_t(cx + 0.45, cy - 0.35) - Vector2(0, 30)
 			var c := _iso_t(cx + 0.45, cy + 0.35) - Vector2(0, 14)
 			var d := _iso_t(cx - 0.45, cy + 0.35) - Vector2(0, 14)
-			draw_colored_polygon(PackedVector2Array([a, b, c, d]), Color("24406b"))
+			_m.poly(PackedVector2Array([a, b, c, d]), Color("24406b"))
 			for k: float in [0.33, 0.66]:
-				draw_line(a.lerp(b, k), d.lerp(c, k), Color("8fb0d8"), 1.0)
-			draw_line(a.lerp(d, 0.5), b.lerp(c, 0.5), Color("8fb0d8"), 1.0)
-			draw_polyline(PackedVector2Array([a, b, c, d, a]), Color("c5ccd1"), 1.5)
+				_m.line(a.lerp(b, k), d.lerp(c, k), Color("8fb0d8"), 1.0)
+			_m.line(a.lerp(d, 0.5), b.lerp(c, 0.5), Color("8fb0d8"), 1.0)
+			for side: Array in [[a, b], [b, c], [c, d], [d, a]]:
+				_m.line(side[0], side[1], Color("c5ccd1"), 1.5)
 		"A":
 			_draw_box(cx, cy, 0.3, 14.0, Color("5a5f66"))
 			var on: bool = f.get("powered", false)
 			var way := Vector2.from_angle(f.get("aim", 0.8))
 			_obox(Vector2(cx, cy), way, -0.16, 0.16, -0.14, 0.14, 14.0, 27.0, Color("4a5236"))
 			var muzzle := _iso_t(cx + way.x * 0.5, cy + way.y * 0.5) - Vector2(0, 21)
-			draw_line(top - Vector2(0, 21) + (muzzle - top + Vector2(0, 21)) * 0.3, muzzle, Color("1c1d20"), 4.0)
-			draw_circle(top - Vector2(0, 30), 2.5, Color("70757c") if not on else (Color("6fdc6f") if player.stash_ammo > 0 else Color("ff6b5e")))
+			_m.line(top - Vector2(0, 21) + (muzzle - top + Vector2(0, 21)) * 0.3, muzzle, Color("1c1d20"), 4.0)
+			_m.circle(top - Vector2(0, 30), 2.5, Color("70757c") if not on else (Color("6fdc6f") if player.stash_ammo > 0 else Color("ff6b5e")))
 		"S":
 			_draw_box(cx, cy, 0.46, 20.0, Color("b48a58"))
 			# 줄무늬 천막
 			for i in 4:
 				var a := top + Vector2(-26 + i * 13, -44 + absf(i - 1.5) * 2.0)
-				draw_colored_polygon(PackedVector2Array([a, a + Vector2(13, 0), a + Vector2(13, 9), a + Vector2(0, 9)]),
+				_m.poly(PackedVector2Array([a, a + Vector2(13, 0), a + Vector2(13, 9), a + Vector2(0, 9)]),
 					Color("d9534f") if i % 2 == 0 else Color("f1ede4"))
-			draw_line(top + Vector2(-26, -22), top + Vector2(-26, -42), Color("5a4630"), 2.0)
-			draw_line(top + Vector2(26, -22), top + Vector2(26, -42), Color("5a4630"), 2.0)
+			_m.line(top + Vector2(-26, -22), top + Vector2(-26, -42), Color("5a4630"), 2.0)
+			_m.line(top + Vector2(26, -22), top + Vector2(26, -42), Color("5a4630"), 2.0)
 			# 진열한 물건이 있으면 판 위에 작은 상자들이 보여요.
 			var shown := 0
 			for item: String in f.get("stock", {}):
 				shown += f["stock"][item]
 			for i in mini(shown, 4):
-				draw_rect(Rect2(top + Vector2(-16 + i * 9, -27), Vector2(6, 6)), Color("f2c94c"))
+				_m.rect(Rect2(top + Vector2(-16 + i * 9, -27), Vector2(6, 6)), Color("f2c94c"))
 		"D":
 			_draw_box(cx, cy, 0.4, 8.0, Color("7d5a3a"))
 			# 이불과 베개. 주민이 살면 이불이 초록색이에요.
 			var blanket := Color("5fae6a") if f.get("resident", "") != "" else Color("8a8f98")
-			draw_colored_polygon(PackedVector2Array([
+			_m.poly(PackedVector2Array([
 				_iso_t(cx - 0.3, cy - 0.1) - Vector2(0, 10), _iso_t(cx + 0.3, cy - 0.1) - Vector2(0, 10),
 				_iso_t(cx + 0.3, cy + 0.32) - Vector2(0, 10), _iso_t(cx - 0.3, cy + 0.32) - Vector2(0, 10),
 			]), blanket)
-			draw_circle(_iso_t(cx, cy - 0.24) - Vector2(0, 11), 5.0, Color("f1ede4"))
+			_m.circle(_iso_t(cx, cy - 0.24) - Vector2(0, 11), 5.0, Color("f1ede4"))
 		"P":
 			_draw_box(cx, cy, 0.42, 6.0, Color("6b4a2b"))
 			var ready: int = f.get("ready", 0)
 			# 새싹은 늘 있고, 수확할 게 있으면 붉은 열매가 달려요.
 			for i in 4:
 				var p := _iso_t(cx - 0.2 + 0.4 * (i % 2), cy - 0.2 + 0.4 * (i / 2)) - Vector2(0, 8)
-				draw_line(p, p - Vector2(0, 7), Color("4fae4a"), 2.0)
-				draw_circle(p - Vector2(0, 8), 2.5, Color("6fcf5a"))
+				_m.line(p, p - Vector2(0, 7), Color("4fae4a"), 2.0)
+				_m.circle(p - Vector2(0, 8), 2.5, Color("6fcf5a"))
 				if i < ready * 2:
-					draw_circle(p - Vector2(2, 5), 2.5, Color("e2513c"))
+					_m.circle(p - Vector2(2, 5), 2.5, Color("e2513c"))
 
 
 ## 바닥에 깔린 덫
@@ -1167,13 +1271,13 @@ func _draw_trader(cell: Vector2i) -> void:
 	var s := _iso_t(cx + r, cy + r)
 	var w := _iso_t(cx - r + 0.2, cy + r)
 	var up := Vector2(0, -h)
-	draw_colored_polygon(PackedVector2Array([w + up, s + up, s, w]), base.darkened(0.2))
-	draw_colored_polygon(PackedVector2Array([s + up, e + up, e, s]), base.darkened(0.4))
-	draw_colored_polygon(PackedVector2Array([n + up, e + up, s + up, w + up]), base.lightened(0.1))
+	_m.poly(PackedVector2Array([w + up, s + up, s, w]), base.darkened(0.2))
+	_m.poly(PackedVector2Array([s + up, e + up, e, s]), base.darkened(0.4))
+	_m.poly(PackedVector2Array([n + up, e + up, s + up, w + up]), base.lightened(0.1))
 	# 머리 위 노란 표시: 거래할 수 있는 사람
 	var mark := _iso_t(cx - 0.18, cy - 0.18) - Vector2(0, 60.0 + sin(_time * 3.0) * 2.0)
-	draw_circle(mark, 5.0, Color("f2c94c"))
-	draw_circle(mark, 2.2, Color("8a6a1e"))
+	_m.circle(mark, 5.0, Color("f2c94c"))
+	_m.circle(mark, 2.2, Color("8a6a1e"))
 
 
 ## 뒤질 수 있는 상자. 지상은 나무 상자, 지붕은 파란 보급 상자예요.
@@ -1192,14 +1296,14 @@ func _draw_crate(cell: Vector2i, level: int, alpha: float) -> void:
 	var s := _iso_t(cx + r, cy + r) + lift
 	var w := _iso_t(cx - r, cy + r) + lift
 	var up := Vector2(0, -h)
-	draw_colored_polygon(PackedVector2Array([w + up, s + up, s, w]), Color(base.darkened(0.25), alpha))
-	draw_colored_polygon(PackedVector2Array([s + up, e + up, e, s]), Color(base.darkened(0.45), alpha))
-	draw_colored_polygon(PackedVector2Array([n + up, e + up, s + up, w + up]), Color(base, alpha))
+	_m.poly(PackedVector2Array([w + up, s + up, s, w]), Color(base.darkened(0.25), alpha))
+	_m.poly(PackedVector2Array([s + up, e + up, e, s]), Color(base.darkened(0.45), alpha))
+	_m.poly(PackedVector2Array([n + up, e + up, s + up, w + up]), Color(base, alpha))
 	if not searched:
-		draw_line(n.lerp(s, 0.5) + up + Vector2(-7, 0), n.lerp(s, 0.5) + up + Vector2(7, 0), Color(base.darkened(0.5), alpha), 1.5)
+		_m.line(n.lerp(s, 0.5) + up + Vector2(-7, 0), n.lerp(s, 0.5) + up + Vector2(7, 0), Color(base.darkened(0.5), alpha), 1.5)
 		# 안 뒤진 상자는 위에서 작은 빛이 깜빡여요.
 		var glow := 0.55 + 0.45 * sin(_time * 4.0 + cell.x)
-		draw_circle(n.lerp(s, 0.5) + up - Vector2(0, 12), 2.2, Color(1.0, 0.95, 0.6, glow * alpha))
+		_m.circle(n.lerp(s, 0.5) + up - Vector2(0, 12), 2.2, Color(1.0, 0.95, 0.6, glow * alpha))
 
 
 ## E키가 작용할 칸을 바닥에 표시해요.
@@ -1234,9 +1338,9 @@ func _ellipse(center: Vector2, rx: float, ry: float) -> PackedVector2Array:
 
 
 func _limb(a: Vector2, b: Vector2, col: Color, width: float) -> void:
-	draw_line(a, b, col, width)
-	draw_circle(a, width * 0.5, col)
-	draw_circle(b, width * 0.5, col)
+	_m.line(a, b, col, width)
+	_m.circle(a, width * 0.5, col)
+	_m.circle(b, width * 0.5, col)
 
 
 const PLAYER_LOOK := {
@@ -1309,9 +1413,9 @@ func _obox(c: Vector2, f: Vector2, f0: float, f1: float, s0: float, s1: float, z
 func _quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color) -> void:
 	var area := absf((c - a).cross(d - b)) * 0.5
 	if area < 6.0:
-		draw_line((a + d) * 0.5, (b + c) * 0.5, col, maxf(1.5, a.distance_to(d)))
+		_m.line((a + d) * 0.5, (b + c) * 0.5, col, maxf(1.5, a.distance_to(d)))
 	else:
-		draw_colored_polygon(PackedVector2Array([a, b, c, d]), col)
+		_m.poly(PackedVector2Array([a, b, c, d]), col)
 
 
 func _draw_vehicle(car: Vehicle) -> void:
@@ -1327,7 +1431,7 @@ func _draw_vehicle(car: Vehicle) -> void:
 	var sh := 1.0 - car.alt * 0.45
 	var big := 1.0 if car.kind in ["car", "boat"] else (1.5 if car.kind in ["helicopter", "plane"] else 0.6)
 	if car.kind != "boat":
-		draw_colored_polygon(_ellipse(ground + Vector2(3, 3), 34.0 * big * sh, 15.0 * big * sh), Color(0, 0, 0, 0.3 * sh))
+		_m.poly(_ellipse(ground + Vector2(3, 3), 34.0 * big * sh, 15.0 * big * sh), Color(0, 0, 0, 0.3 * sh))
 	match car.kind:
 		"car":
 			for side: float in [-0.42, 0.34]:
@@ -1367,7 +1471,7 @@ func _draw_vehicle(car: Vehicle) -> void:
 			for k in 2:
 				var blade := Vector2.from_angle(car.spin + k * PI * 0.5) * 1.7
 				var a := _iso_t(c.x + blade.x, c.y + blade.y) - Vector2(0, up + 34.0)
-				draw_line(hub * 2.0 - a, a, Color(0.1, 0.1, 0.12, 0.85 if car.rider == null else 0.5), 4.0)
+				_m.line(hub * 2.0 - a, a, Color(0.1, 0.1, 0.12, 0.85 if car.rider == null else 0.5), 4.0)
 		"plane":
 			_obox(c, f, 0.1, 0.3, -0.5, -0.42, up, up + 7.0, dark)
 			_obox(c, f, 0.1, 0.3, 0.42, 0.5, up, up + 7.0, dark)
@@ -1379,7 +1483,7 @@ func _draw_vehicle(car: Vehicle) -> void:
 			var nose := c + f * 1.05
 			var tip := _iso_t(nose.x, nose.y) - Vector2(0, up + 12.0)
 			var sweep := Vector2(cos(car.spin * 2.0) * 3.0, sin(car.spin * 2.0) * 13.0)
-			draw_line(tip - sweep, tip + sweep, Color(0.1, 0.1, 0.12, 0.8), 3.0)
+			_m.line(tip - sweep, tip + sweep, Color(0.1, 0.1, 0.12, 0.8), 3.0)
 
 
 func _draw_player() -> void:
@@ -1398,16 +1502,16 @@ func _draw_player() -> void:
 		var reach: float = minf(gear["range"], 380.0) if gear["gun"] else gear["reach"]
 		var from := _iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H + 26)
 		var to := _iso(player.position + player._aim_dir() * reach) - Vector2(0, player.lift * WorldMap.LOW_H + 26)
-		draw_line(from.lerp(to, 0.25), to, Color(1, 1, 1, 0.22), 2.0)
-		draw_circle(to, 4.0, Color(1, 0.9, 0.6, 0.55))
+		_m.line(from.lerp(to, 0.25), to, Color(1, 1, 1, 0.22), 2.0)
+		_m.circle(to, 4.0, Color(1, 0.9, 0.6, 0.55))
 	_draw_person(player.position, player.lift, player.look, player.anim_phase,
 		player.moving, player.sprinting, pose, PLAYER_LOOK, player.hurt_flash / 0.3)
 	# 상자를 뒤지는 동안 머리 위에 진행 막대가 차올라요.
 	var work := maxf(player.search_progress, player.repair_progress)
 	if work > 0.0:
 		var at := _iso(player.position) - Vector2(18, player.lift * WorldMap.LOW_H + 62)
-		draw_rect(Rect2(at, Vector2(36, 6)), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(at + Vector2(1, 1), Vector2(34 * work, 4)), Color("f2c94c"))
+		_m.rect(Rect2(at, Vector2(36, 6)), Color(0, 0, 0, 0.6))
+		_m.rect(Rect2(at + Vector2(1, 1), Vector2(34 * work, 4)), Color("f2c94c"))
 
 
 func _draw_zombie(z: Zombie) -> void:
@@ -1430,18 +1534,18 @@ func _draw_zombie(z: Zombie) -> void:
 	# 체력이 깎인 좀비는 머리 위에 체력 막대가 보여요.
 	if z.health < z.max_health:
 		var bar := head - Vector2(13, 2)
-		draw_rect(Rect2(bar, Vector2(26, 4)), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(bar + Vector2(1, 1), Vector2(24.0 * z.health / z.max_health, 2)), Color("d9534f"))
+		_m.rect(Rect2(bar, Vector2(26, 4)), Color(0, 0, 0, 0.6))
+		_m.rect(Rect2(bar + Vector2(1, 1), Vector2(24.0 * z.health / z.max_health, 2)), Color("d9534f"))
 	if z.stun > 0.0:
 		return
 	# 머리 위 표시: 빨강 = 쫓는 중, 노랑 = 소리를 듣고 확인하러 가는 중
 	var mark := head - Vector2(0, 8)
 	if z.state == Zombie.State.CHASE:
-		draw_colored_polygon(PackedVector2Array([
+		_m.poly(PackedVector2Array([
 			mark + Vector2(0, -5), mark + Vector2(4, 0), mark + Vector2(0, 5), mark + Vector2(-4, 0),
 		]), Color("ff4d3d"))
 	elif z.state == Zombie.State.INVESTIGATE:
-		draw_circle(mark, 3.0, Color("f2c94c"))
+		_m.circle(mark, 3.0, Color("f2c94c"))
 
 
 ## 약탈자. 검은 옷에 붉은 두건. 훔친 것을 들고 있으면 머리 위에 동전이 보여요.
@@ -1456,13 +1560,13 @@ func _draw_raider(r: Raider) -> void:
 	var head := _iso(r.position) - Vector2(0, r.lift * WorldMap.LOW_H + 52.0)
 	if r.health < r.max_health:
 		var bar := head - Vector2(13, 2)
-		draw_rect(Rect2(bar, Vector2(26, 4)), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(bar + Vector2(1, 1), Vector2(24.0 * r.health / r.max_health, 2)), Color("d9534f"))
+		_m.rect(Rect2(bar, Vector2(26, 4)), Color(0, 0, 0, 0.6))
+		_m.rect(Rect2(bar + Vector2(1, 1), Vector2(24.0 * r.health / r.max_health, 2)), Color("d9534f"))
 	var mark := head - Vector2(0, 9)
 	if r.carrying_money > 0 or r.carrying_parts > 0 or r.carrying_scrap > 0:
-		draw_circle(mark, 4.5, Color("f2c94c"))
+		_m.circle(mark, 4.5, Color("f2c94c"))
 	else:
-		draw_colored_polygon(PackedVector2Array([mark + Vector2(-5, -4), mark + Vector2(5, -4), mark + Vector2(0, 5)]), Color("ff4d3d"))
+		_m.poly(PackedVector2Array([mark + Vector2(-5, -4), mark + Vector2(5, -4), mark + Vector2(0, 5)]), Color("ff4d3d"))
 
 
 ## 거점 주민. 초록 옷을 입고, 경비는 창을 들어요.
@@ -1476,15 +1580,15 @@ func _draw_resident(r: Resident) -> void:
 	var head := _iso(r.position) - Vector2(0, 58)
 	if r.health < Resident.MAX_HEALTH - 1.0:
 		var bar := head + Vector2(-13, 7)
-		draw_rect(Rect2(bar, Vector2(26, 4)), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(bar + Vector2(1, 1), Vector2(24.0 * r.health / Resident.MAX_HEALTH, 2)), Color("6fcf6f"))
+		_m.rect(Rect2(bar, Vector2(26, 4)), Color(0, 0, 0, 0.6))
+		_m.rect(Rect2(bar + Vector2(1, 1), Vector2(24.0 * r.health / Resident.MAX_HEALTH, 2)), Color("6fcf6f"))
 	# 머리 위 표시: 파랑 = 경비, 노랑 = 가게 보기, 회색 = 배고픔
 	if r.hungry():
-		draw_circle(head, 3.5, Color("8a8f98"))
+		_m.circle(head, 3.5, Color("8a8f98"))
 	elif r.role() == 1:
-		draw_rect(Rect2(head - Vector2(3.5, 3.5), Vector2(7, 7)), Color("6fc3ff"))
+		_m.rect(Rect2(head - Vector2(3.5, 3.5), Vector2(7, 7)), Color("6fc3ff"))
 	elif r.role() == 2:
-		draw_rect(Rect2(head - Vector2(3.5, 3.5), Vector2(7, 7)), Color("f2c94c"))
+		_m.rect(Rect2(head - Vector2(3.5, 3.5), Vector2(7, 7)), Color("f2c94c"))
 
 
 ## 내 가게에 오는 손님. 옷 색이 저마다 달라요.
@@ -1496,11 +1600,11 @@ func _draw_customer(c: Customer) -> void:
 	_draw_person(c.position, 0.0, c.look, c.anim_phase, c.moving, c.scared, "", pal, c.hurt_flash / 0.2)
 	var mark := _iso(c.position) - Vector2(0, 58)
 	if c.scared:
-		draw_circle(mark, 3.5, Color("ff4d3d"))
+		_m.circle(mark, 3.5, Color("ff4d3d"))
 	elif c.state != Customer.State.LEAVING:
 		# 사러 오는 중: 초록 동전
-		draw_circle(mark, 4.5, Color("6fdc6f"))
-		draw_circle(mark, 2.0, Color("2f7a2f"))
+		_m.circle(mark, 4.5, Color("6fdc6f"))
+		_m.circle(mark, 2.0, Color("2f7a2f"))
 
 
 ## 사람 모양 하나를 그려요. 플레이어와 좀비, 손님이 같이 써요.
@@ -1529,15 +1633,15 @@ func _draw_person_at(ground: Vector2, pos: Vector2, lift: float, look: Vector2, 
 	var height := lift * WorldMap.LOW_H
 	var gap := maxf(0.0, height - surface)
 	var shrink := clampf(1.0 - gap / 160.0, 0.5, 1.0)
-	draw_colored_polygon(
+	_m.poly(
 		_ellipse(ground - Vector2(0, surface), 11.0 * shrink, 5.5 * shrink), Color(0, 0, 0, 0.35))
 
 	var feet := ground - Vector2(0, height)
 	# 덩치는 크게, 기는 놈은 작게: 발을 기준으로 전체를 늘이거나 줄여요.
-	if scale_k != 1.0:
-		draw_set_transform(feet * (1.0 - scale_k), 0.0, Vector2(scale_k, scale_k))
+	var from := _m.pts.size()
 	_draw_body(feet, look, ph, moving, fast, pose, skin, shirt, pants, shoes, hair, has_pack)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if scale_k != 1.0:
+		_m.grow(from, feet, scale_k)
 
 
 func _draw_body(feet: Vector2, look: Vector2, ph: float, moving: bool, fast: bool,
@@ -1555,7 +1659,7 @@ func _draw_body(feet: Vector2, look: Vector2, ph: float, moving: bool, fast: boo
 		var b := feet + along * 10.0
 		_limb(a, feet, pants, 6.0)
 		_limb(feet - Vector2(0, 3), b - Vector2(0, 3), shirt, 10.0)
-		draw_circle(b + along * 7.0 - Vector2(0, 4), 6.0, hair)
+		_m.circle(b + along * 7.0 - Vector2(0, 4), 6.0, hair)
 		return
 
 	var swing := 0.0
@@ -1620,37 +1724,37 @@ func _draw_body(feet: Vector2, look: Vector2, ph: float, moving: bool, fast: boo
 	# 뒤쪽 팔 → 다리 → (가방) → 몸통 → (가방) → 앞쪽 팔 → 머리
 	if l_is_back:
 		_limb(sl, hand_l, shirt.darkened(0.25), 4.0)
-		draw_circle(hand_l, 2.2, skin.darkened(0.15))
+		_m.circle(hand_l, 2.2, skin.darkened(0.15))
 	else:
 		_limb(sr, hand_r, shirt.darkened(0.25), 4.0)
-		draw_circle(hand_r, 2.2, skin.darkened(0.15))
+		_m.circle(hand_r, 2.2, skin.darkened(0.15))
 	_limb(hip + side * 2.5, foot_l, pants, 5.0)
 	_limb(hip - side * 2.5, foot_r, pants, 5.0)
-	draw_circle(foot_l, 3.0, shoes)
-	draw_circle(foot_r, 3.0, shoes)
+	_m.circle(foot_l, 3.0, shoes)
+	_m.circle(foot_r, 3.0, shoes)
 
 	var pack_pos := hip.lerp(shoulder, 0.6) - along * 5.0
 	if has_pack and not away:
-		draw_circle(pack_pos, 6.0, PACK)
+		_m.circle(pack_pos, 6.0, PACK)
 	_limb(hip, shoulder, shirt, 10.0)
 	if has_pack and away:
-		draw_circle(pack_pos, 6.5, PACK)
-		draw_circle(pack_pos - Vector2(0, 1), 3.0, PACK.darkened(0.3))
+		_m.circle(pack_pos, 6.5, PACK)
+		_m.circle(pack_pos - Vector2(0, 1), 3.0, PACK.darkened(0.3))
 
 	if l_is_back:
 		_limb(sr, hand_r, shirt.lightened(0.05), 4.0)
-		draw_circle(hand_r, 2.2, skin)
+		_m.circle(hand_r, 2.2, skin)
 	else:
 		_limb(sl, hand_l, shirt.lightened(0.05), 4.0)
-		draw_circle(hand_l, 2.2, skin)
+		_m.circle(hand_l, 2.2, skin)
 
 	if pose == "aim":
-		draw_line(hand_r, hand_r + along * 13.0, Color("2b2b30"), 4.0)
+		_m.line(hand_r, hand_r + along * 13.0, Color("2b2b30"), 4.0)
 	if pose == "swing":
 		var tip := hand_r + along * 20.0 - Vector2(0, 4.0)
-		draw_line(hand_r, tip, Color("6b4a2b"), 4.0)
-		draw_circle(tip, 2.5, Color("8a6238"))
+		_m.line(hand_r, tip, Color("6b4a2b"), 4.0)
+		_m.circle(tip, 2.5, Color("8a6238"))
 
-	draw_circle(head, 6.3, hair)
+	_m.circle(head, 6.3, hair)
 	if not away:
-		draw_circle(head + along * 2.4 + Vector2(0, 1.6), 4.6, skin)
+		_m.circle(head + along * 2.4 + Vector2(0, 1.6), 4.6, skin)

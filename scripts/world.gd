@@ -133,8 +133,8 @@ var _on_disk := {}            # 파일로 저장돼 있는 구역들 (user://wor
 var _beds_far := {}           # 치워진 구역 → 거기 있는, 주민이 사는 침상 칸들
 const SAVE_DIR := "user://world"
 var _jobs := {}               # 구역 좌표 → 다른 스레드에서 만드는 중인 작업
-var _queue: Array[Vector2i] = []   # 기억해 둔 내용으로 되살릴 구역들 (한 프레임에 하나씩)
 var _want: Array[Vector2i] = []    # 다른 스레드에서 미리 만들 구역들 (차례를 기다리는 중)
+var _far: Array[Vector2i] = []     # 멀어져서 치울 구역들 (한 프레임에 하나씩)
 var _center := Vector2i(-9999, -9999)
 var _last_key := Vector2i(-9999, -9999)
 var _last: Sector = null
@@ -143,6 +143,8 @@ var _under := {}              # 바리케이드나 시설을 놓은 칸의 원�
 var _zone_of := {}            # 칸 → 안전 구역 번호
 var _zones := {}              # 안전 구역 번호 → {"cells", "walls", "trader", "mine"}
 var _next_zone := 0
+var _zone_rev := 0            # 안전 구역이 생기거나 없어질 때마다 올라가요
+var _spilled := false         # 방금 올린 구역 때문에 이웃 구역에 걸친 안전 구역이 생겼는지
 var _settlements := {}        # 상인이 있는 안전 구역 번호들
 var _claimed := {}            # 내 바리케이드나 시설이 있는 안전 구역 번호들
 
@@ -182,8 +184,9 @@ func _reset() -> void:
 			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed]:
 		d.clear()
 	ziplines.clear()
-	_queue.clear()
+	_forget_paths()
 	_want.clear()
+	_far.clear()
 	_center = Vector2i(-9999, -9999)
 	_last_key = Vector2i(-9999, -9999)
 	_last = null
@@ -233,17 +236,16 @@ func focus(pos: Vector2) -> void:
 	for dy in range(-2, 3):
 		for dx in range(-2, 3):
 			_request(k + Vector2i(dx, dy))
-	for key: Vector2i in _sectors.keys():
-		if maxi(absi(key.x - k.x), absi(key.y - k.y)) > KEEP:
-			_evict(key)
+	_far.clear()
+	for key: Vector2i in _sectors:
+		if not _near(key):
+			_far.append(key)
 
 
 func _process(_delta: float) -> void:
-	# 미리 만들어 둔 구역은 한 프레임에 하나씩만 올려서 화면이 끊기지 않게 해요.
-	if not _queue.is_empty():
-		var key: Vector2i = _queue.pop_front()
-		if not _sectors.has(key) and _near(key):
-			_install(_restore(key))
+	# 구역을 올리거나 치우는 일은 한 프레임에 하나씩만 해서 화면이 끊기지 않게 해요.
+	if not _far.is_empty():
+		_evict(_far.pop_back())
 		return
 	for key: Vector2i in _jobs:
 		var job: Dictionary = _jobs[key]
@@ -251,7 +253,7 @@ func _process(_delta: float) -> void:
 			WorkerThreadPool.wait_for_task_completion(job["id"])
 			_jobs.erase(key)
 			if not _sectors.has(key) and _near(key):
-				_install(job["box"].result)
+				_arrive(job["box"].result)
 			return
 	# 미리 만들 구역은 한 번에 하나씩만 만들어요 (여러 개를 한꺼번에 돌리면 게임이 버벅여요).
 	while _jobs.is_empty() and not _want.is_empty():
@@ -260,7 +262,9 @@ func _process(_delta: float) -> void:
 			continue
 		var box := GenBox.new()
 		var p := plan
-		var id := WorkerThreadPool.add_task(func() -> void: box.result = Sector.generate(p, key))
+		var snap: Dictionary = _snaps.get(key, {})
+		var path := _snap_path(key) if _on_disk.has(key) else ""
+		var id := WorkerThreadPool.add_task(func() -> void: box.result = _cook(p, key, snap, path))
 		_jobs[key] = {"id": id, "box": box}
 
 
@@ -279,11 +283,9 @@ func _ensure(key: Vector2i) -> Sector:
 		WorkerThreadPool.wait_for_task_completion(_jobs[key]["id"])
 		s = _jobs[key]["box"].result
 		_jobs.erase(key)
-	elif _has_snap(key):
-		s = _restore(key)
 	else:
-		s = Sector.generate(plan, key)
-	_install(s)
+		s = _cook(plan, key, _snaps.get(key, {}), _snap_path(key) if _on_disk.has(key) else "")
+	_arrive(s)
 	return s
 
 
@@ -291,38 +293,42 @@ func _ensure(key: Vector2i) -> Sector:
 func _request(key: Vector2i) -> void:
 	if not plan.has(key) or _sectors.has(key) or _jobs.has(key):
 		return
-	if _has_snap(key):
-		if not _queue.has(key):
-			_queue.append(key)
-		return
 	if not _want.has(key):
 		_want.append(key)
-
-
-func _has_snap(key: Vector2i) -> bool:
-	return _snaps.has(key) or _on_disk.has(key)
 
 
 func _snap_path(key: Vector2i) -> String:
 	return "%s/%d_%d.json" % [SAVE_DIR, key.x, key.y]
 
 
-## 기억해 둔 구역을 되살려요: 메모리에 있으면 그것, 아니면 파일에서. 파일이 없거나 깨졌으면 새로 만들어요.
-func _restore(key: Vector2i) -> Sector:
-	if _snaps.has(key):
-		# 다시 올라온 구역의 옛 기록은 지워요. 남겨 두면 저장할 때 새 기록을 덮어써요.
-		var s := Sector.from_snapshot(key, _snaps[key])
+## 구역 하나를 준비해요: 기억해 둔 내용(snap)이 있으면 그것, 아니면 파일(path)에서. 둘 다 없거나 깨졌으면 새로 만들어요.
+## 다른 스레드에서도 돌아가니까, 여기서는 world의 변수를 건드리면 안 돼요.
+static func _cook(p_plan: Region, key: Vector2i, snap: Dictionary, path: String) -> Sector:
+	var s: Sector = null
+	if not snap.is_empty():
+		s = Sector.from_snapshot(key, snap)
+	elif path != "":
+		var f := FileAccess.open(path, FileAccess.READ)
+		if f != null:
+			var d: Variant = JSON.parse_string(f.get_as_text())
+			f.close()
+			if typeof(d) == TYPE_DICTIONARY and d.has("rows"):
+				s = Sector.from_snapshot(key, d)
+	if s == null:
+		s = Sector.generate(p_plan, key)
+	if s.built:
+		s.find_zones()
+	return s
+
+
+## 준비된 구역을 지도에 올려요. 다시 올라온 구역의 옛 기록은 지워요 (남겨 두면 저장할 때 새 기록을 덮어써요).
+func _arrive(s: Sector) -> void:
+	if _snaps.has(s.key):
 		s.stale = true   # 파일에는 아직 안 적힌 내용이에요
-		_snaps.erase(key)
-		return s
-	var f := FileAccess.open(_snap_path(key), FileAccess.READ)
-	if f != null:
-		var d: Variant = JSON.parse_string(f.get_as_text())
-		f.close()
-		if typeof(d) == TYPE_DICTIONARY and d.has("rows"):
-			return Sector.from_snapshot(key, d)
-	_on_disk.erase(key)
-	return Sector.generate(plan, key)
+		_snaps.erase(s.key)
+	elif not s.dirty:
+		_on_disk.erase(s.key)   # 파일이 깨져서 새로 만들었어요
+	_install(s)
 
 
 ## 내가 지은 것이 있는 구역인지. 시설과 덫, 바리케이드는 수시로 바뀌니까 늘 새로 적어야 해요.
@@ -369,6 +375,7 @@ static func wipe_files() -> void:
 
 
 func _install(s: Sector) -> void:
+	_forget_paths()
 	_sectors[s.key] = s
 	_beds_far.erase(s.key)
 	_last_key = Vector2i(-9999, -9999)
@@ -397,6 +404,9 @@ func _install(s: Sector) -> void:
 		_zone_pass(s)   # 건물도 울타리도 없는 들판에는 안전 구역이 있을 수 없어요
 		_refresh_claims()
 	sector_loaded.emit(s.key)
+	if _spilled:
+		_spilled = false
+		changed.emit()
 	if beds:
 		residents_changed.emit()
 
@@ -433,6 +443,7 @@ func _evict(key: Vector2i) -> void:
 		if s.has(_zones[id]["cells"][0]):
 			_drop_zone(id)
 	_sectors.erase(key)
+	_forget_paths()
 	pending_left.erase(key)
 	_last_key = Vector2i(-9999, -9999)
 	if beds:
@@ -484,6 +495,7 @@ func set_tile(cell: Vector2i, t: String) -> void:
 	var s := _sector_at(cell)
 	if s != null:
 		s.tiles[(cell.y & 63) * 64 + (cell.x & 63)] = t
+		_forget_paths()
 		s.dirty = true
 		s.stale = true
 
@@ -715,7 +727,16 @@ func next_step(from_pos: Vector2, target_pos: Vector2, level: int = 0) -> Vector
 		return target_pos
 	if start == goal:
 		return target_pos
+	var way := _search(start, goal, level)
+	if way[0] == start:
+		return center_of(start)
+	if way[1] == goal:
+		return target_pos
+	return center_of(way[1])
 
+
+## start에서 갈 수 있는 곳 중 goal에 가장 가까운 칸과, 그리로 가는 첫 칸
+func _search(start: Vector2i, goal: Vector2i, level: int) -> Array[Vector2i]:
 	var came := {start: start}
 	var queue: Array[Vector2i] = [start]
 	var best := start
@@ -737,14 +758,123 @@ func next_step(from_pos: Vector2, target_pos: Vector2, level: int = 0) -> Vector
 				came[nb] = c
 				queue.append(nb)
 
-	if best == start:
-		return center_of(start)
+	_spent += head
 	var step := best
 	while came[step] != start:
 		step = came[step]
-	if step == goal:
+	return [best, step]
+
+
+## 여럿이 같은 곳으로 갈 때 같이 쓰는 길 지도. 목표에서부터 거꾸로 번져 나가면서, 칸마다 목표 쪽 옆 칸을 적어요.
+class Flow:
+	var goal := Vector2i.ZERO
+	var level := 0
+	var came := {}
+	var queue: Array[Vector2i] = []
+	var head := 0
+	var gap := -1.0               # 0 이상이면 "진짜 목표에 가장 가까운 칸"으로 가는 지도이고, 이 값은 그 칸과 목표의 거리(제곱)
+	var aim := Vector2i.ZERO      # 진짜 목표
+
+	func _init(p_goal: Vector2i, p_level: int) -> void:
+		goal = p_goal
+		aim = p_goal
+		level = p_level
+		came[goal] = goal
+		queue.append(goal)
+
+
+const FLOW_MAX := 6000            # 길 지도 하나가 번지는 칸 수의 한도
+const PATH_BUDGET := 1000         # 한 프레임에 길찾기로 살펴보는 칸 수. 넘으면 다음 프레임으로 미뤄요
+const LATER := Vector2.INF        # "아직 몰라요. 가던 대로 가다가 곧 다시 물어보세요"
+var _flows: Array[Flow] = []      # 요즘 쓴 길 지도들 (새것이 뒤)
+var _spent := 0                   # 이번 프레임에 길찾기로 살펴본 칸 수
+var _spent_at := -1
+
+
+## 지나갈 수 있는 칸이 달라졌으니 길 지도를 버려요.
+func _forget_paths() -> void:
+	_flows.clear()
+
+
+func _path_left() -> bool:
+	var f := Engine.get_process_frames()
+	if f != _spent_at:
+		_spent_at = f
+		_spent = 0
+	return _spent < PATH_BUDGET
+
+
+## next_step과 같은데, 좀비 떼처럼 여럿이 같은 곳으로 갈 때 써요 (shared). 길 지도를 같이 써서 훨씬 빨라요.
+## 이번 프레임에 길찾기를 너무 많이 했으면 LATER를 돌려줘요.
+func crowd_step(from_pos: Vector2, target_pos: Vector2, level: int, shared: bool) -> Vector2:
+	var start := cell_of(from_pos)
+	var goal := cell_of(target_pos)
+	if start == goal or not walkable(start, level):
 		return target_pos
-	return center_of(step)
+	if not shared:
+		return next_step(from_pos, target_pos, level) if _path_left() else LATER
+	var main: Flow = null
+	for f in _flows:
+		if f.level == level and f.goal == goal and f.gap < 0.0:
+			main = f
+	if main == null:
+		main = _add_flow(Flow.new(goal, level))
+	if _spread(main, start):
+		var step: Vector2i = main.came[start]
+		return target_pos if step == goal else center_of(step)
+	if main.head < main.queue.size() and main.head < FLOW_MAX:
+		# 아직 여기까지 안 번졌어요. 목표가 조금 전에 있던 곳으로 가는 길이라도 알면 그리로 가요.
+		for i in range(_flows.size() - 1, -1, -1):
+			var f := _flows[i]
+			if f.gap < 0.0 and f.level == level and f.came.has(start) and f.goal != start \
+					and maxi(absi(f.goal.x - goal.x), absi(f.goal.y - goal.y)) <= 4:
+				return center_of(f.came[start])
+		return LATER
+	# 목표까지 갈 길이 없어요: 갈 수 있는 곳 중 목표에 가장 가까운 칸으로 가요.
+	for f in _flows:
+		if f.gap >= 0.0 and f.aim == goal and f.level == level and _spread(f, start):
+			if Vector2(start - goal).length_squared() <= f.gap:
+				return center_of(start)
+			return center_of(f.came[start])
+	if not _path_left():
+		return LATER
+	var way := _search(start, goal, level)
+	var side := Flow.new(way[0], level)
+	side.aim = goal
+	side.gap = Vector2(way[0] - goal).length_squared()
+	_add_flow(side)
+	return center_of(way[1])
+
+
+func _add_flow(f: Flow) -> Flow:
+	_flows.append(f)
+	if _flows.size() > 12:
+		_flows.pop_front()
+	return f
+
+
+## 길 지도를 start에 닿을 때까지 더 번지게 해요. 닿았으면 true
+func _spread(f: Flow, start: Vector2i) -> bool:
+	if f.came.has(start):
+		return true
+	if not _path_left():
+		return false
+	var was := f.head
+	if walkable(f.goal, f.level):
+		while f.head < f.queue.size() and f.head < FLOW_MAX and _spent + f.head - was < PATH_BUDGET:
+			var c := f.queue[f.head]
+			f.head += 1
+			for dir in DIRS:
+				var nb := c + dir
+				if not f.came.has(nb) and walkable(nb, f.level):
+					f.came[nb] = c
+					f.queue.append(nb)
+			if f.came.has(start):
+				break
+	else:
+		f.head = f.queue.size()
+	_spent += f.head - was
+	return f.came.has(start)
 
 
 # ---------------------------------------------------------------- 바리케이드와 시설
@@ -767,7 +897,9 @@ func place_barricade(cell: Vector2i) -> bool:
 func park(v: Vehicle, cells: Array[Vector2i]) -> bool:
 	for c in cells:
 		parked[c] = v
+	_forget_paths()
 	var made := false
+	var rev := _zone_rev
 	for c in cells:
 		made = _rezone(c) or made
 	# 그 자리에 서 있던 사람과 좀비는 끼지 않게 옆으로 비켜나요.
@@ -779,7 +911,8 @@ func park(v: Vehicle, cells: Array[Vector2i]) -> bool:
 				if parked.get(cell_of(n.position + off * 12.0)) == v:
 					n.position = _free_spot(n.position)
 					break
-	changed.emit()
+	if _zone_rev != rev:
+		changed.emit()   # 땅 색은 안전 구역이 달라졌을 때만 바뀌어요
 	return made
 
 
@@ -789,10 +922,13 @@ func unpark(v: Vehicle, cells: Array[Vector2i]) -> void:
 	for c in cells:
 		if parked.get(c) == v:
 			parked.erase(c)
+			_forget_paths()
 			gone.append(c)
+	var rev := _zone_rev
 	for c in gone:
 		_rezone(c)
-	changed.emit()
+	if _zone_rev != rev:
+		changed.emit()
 
 
 ## 가장 가까운, 지상에서 설 수 있는 칸의 가운데
@@ -1116,17 +1252,23 @@ func _flood_zone(start: Vector2i, open: Dictionary) -> int:
 		for c in cells:
 			open[c] = true
 		return -1
+	return _add_zone({"cells": cells, "walls": walls.keys(), "trader": trader, "mine": mine})
+
+
+func _add_zone(z: Dictionary) -> int:
 	var id := _next_zone
 	_next_zone += 1
-	_zones[id] = {"cells": cells, "walls": walls.keys(), "trader": trader, "mine": mine}
-	for c in cells:
+	_zone_rev += 1
+	_zones[id] = z
+	for c: Vector2i in z["cells"]:
 		_zone_of[c] = id
-	if trader:
+	if z["trader"]:
 		_settlements[id] = true
 	return id
 
 
 func _drop_zone(id: int) -> void:
+	_zone_rev += 1
 	for c: Vector2i in _zones[id]["cells"]:
 		_zone_of.erase(c)
 	_zones.erase(id)
@@ -1137,6 +1279,21 @@ func _drop_zone(id: int) -> void:
 ## 새로 올라온 구역 안의 안전 구역을 전부 찾아요.
 func _zone_pass(s: Sector) -> void:
 	var open := {}
+	if s.zoned:
+		# 구역 안에서 닫힌 땅은 미리 찾아 뒀어요. 이웃 구역과 이어진 작은 땅만 여기서 따져요.
+		for z: Dictionary in s.shut:
+			_add_zone(z)
+		for cell in s.loose:
+			if not _zone_of.has(cell) and not open.has(cell):
+				if _flood_zone(cell, open) >= 0:
+					_spilled = true
+		s.shut = []
+		s.loose = []
+		# 먼저 와서 서 있던 차가 있으면 그 둘레만 다시 따져요.
+		for c: Vector2i in parked:
+			if s.has(c):
+				_rezone(c)
+		return
 	for ly in s.h:
 		for lx in s.w:
 			if GROUND.contains(s.tiles[ly * 64 + lx]):

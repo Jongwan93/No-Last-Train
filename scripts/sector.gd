@@ -41,6 +41,9 @@ var dirty := false                # 만들어진 뒤로 뭔가 바뀌었는지
 var stale := false                # 마지막으로 파일에 적은 뒤로 또 바뀌었는지
 var place := ""                   # 특별한 장소 (places.gd). 없으면 빈 글자
 var built := false                # 건물이나 울타리가 있는지 (없으면 안전 구역을 찾아볼 필요가 없어요)
+var zoned := false                # 아래 두 가지를 미리 찾아 뒀는지
+var shut: Array[Dictionary] = []  # 이 구역 안에서 완전히 닫힌 작은 땅들 = 안전 구역 {"cells", "walls", "trader", "mine"}
+var loose: Array[Vector2i] = []   # 이웃 구역과 이어진 작은 땅들의 칸 하나씩 (이웃까지 봐야 닫혔는지 알 수 있어요)
 var extra := {}                   # 기억해 둔 구역을 되살릴 때만: 시설, 덫, 바리케이드 같은 것들
 
 
@@ -108,6 +111,69 @@ func stamp_solid() -> void:
 			roof[i] = 1
 		elif tiles[i] == "H":
 			roof[i] = 2
+
+
+## 안전 구역을 미리 찾아 둬요. world.gd의 _flood_zone과 같은 규칙이고, 다른 스레드에서 돌아서 화면이 안 끊겨요.
+func find_zones() -> void:
+	zoned = true
+	var done := PackedByteArray()   # 1 = 훑은 칸
+	done.resize(S * S)
+	var step: Array[int] = [1, -1, S, -S]
+	for start in S * S:
+		if done[start] == 1 or not WorldMap.GROUND.contains(tiles[start]):
+			continue
+		var at := PackedInt32Array([start])
+		var mine_at := {start: true}
+		var walls := {}
+		var trader := false
+		var mine := false
+		var open := false
+		var edge := false
+		var head := 0
+		done[start] = 1
+		while head < at.size() and not open:
+			var i := at[head]
+			head += 1
+			var x := i & 63
+			var y := i >> 6
+			if ox + x <= 0 or oy + y <= 0 or ox + x >= Region.TW - 1 or oy + y >= Region.TH - 1:
+				open = true   # 지도 끝
+				break
+			for d in 4:
+				if (d == 0 and x == S - 1) or (d == 1 and x == 0) or (d == 2 and y == S - 1) or (d == 3 and y == 0):
+					edge = true
+					continue
+				var nb := i + step[d]
+				if mine_at.has(nb):
+					continue
+				var t := tiles[nb]
+				if WorldMap.GROUND.contains(t):
+					if done[nb] == 1 or at.size() >= WorldMap.ZONE_MAX_CELLS:
+						open = true
+						break
+					done[nb] = 1
+					mine_at[nb] = true
+					at.append(nb)
+				elif t == "T":
+					trader = true
+				elif t == "B":
+					walls[_cell(nb)] = true
+					mine = true
+				elif t == "d":
+					walls[_cell(nb)] = true
+		if open:
+			continue
+		if edge:
+			loose.append(_cell(start))
+			continue
+		var cells: Array[Vector2i] = []
+		for i in at:
+			cells.append(_cell(i))
+		shut.append({"cells": cells, "walls": walls.keys(), "trader": trader, "mine": mine})
+
+
+func _cell(i: int) -> Vector2i:
+	return Vector2i(ox + (i & 63), oy + (i >> 6))
 
 
 # ---------------------------------------------------------------- 만들기
