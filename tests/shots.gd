@@ -223,7 +223,7 @@ func shot_cast(m) -> void:
 	for arm in ["", "blade", "gun"]:
 		var r = Raider.new(); r.world = m.world; r.player = p; r.weapon = arm; m.raiders.add_child(r); r.set_process(false)
 		r.position = m.world.center_of(c + Vector2i(-2 + row, 2 - row)) + Vector2(12, 12); r.look = Vector2(1, 0.6); row += 1
-	for kind in ["walker", "walker", "walker", "climber", "brute"]:
+	for kind in ["walker", "brute", "climber", "walker"]:
 		var z = m.make_zombie_at(p.position); z.kind = kind; z.set_process(false); z.moving = true; z.anim_phase = row * 1.3
 		z.position = m.world.center_of(c + Vector2i(-2 + row, 2 - row)); z.look = [Vector2(-1, 0.6), Vector2(0, 1), Vector2(1, 1)][row % 3]; row += 1
 	for i in 2:
@@ -246,3 +246,23 @@ func shot_home_night(m) -> void:
 	m.cycle.clock = DayCycle.DAY_LEN + 600.0; m.cycle.is_night = true; m.cycle._next_wave = 1e9
 	m._wheel = 1.6; m.cam.zoom = Vector2.ONE * 1.6
 	await create_timer(0.6).timeout; m.cam.reset_smoothing()
+## 밤에 불이 켜진 집 안의 거점, 상인, 겨울 거리, 오토바이
+func shot_home_in(m) -> void:
+	await shot_art_in(m)
+	var c: Vector2i = m.world.cell_of(m.player.position); var n := 0
+	for d in [Vector2i(1, 1), Vector2i(2, 0), Vector2i(0, 2), Vector2i(2, 2), Vector2i(1, 0)]:
+		if m.world.tile_at(c + d) == "f" and n < 3: m.world.place_facility(c + d, ["D", "W", "P"][n]); n += 1
+	m.cycle.clock = DayCycle.DAY_LEN + 600.0; m.cycle.is_night = true; m.cycle._next_wave = 1e9; m.player.light_on = false
+	m._wheel = 1.6; m.cam.zoom = Vector2.ONE * 1.6
+	await create_timer(0.4).timeout
+func shot_trader(m) -> void:
+	await create_timer(0.5).timeout
+	await _stage(m, m.traders.keys()[0] + Vector2i(1, 2), Vector2(-1, -1)); m._wheel = 1.6; m.cam.zoom = Vector2.ONE * 1.6
+func shot_winter(m) -> void:
+	while DayCycle.season_of(m.cycle.day) != 3: m.cycle.day += 5
+	await shot_art_street(m)
+func shot_ride(m) -> void:
+	await go(m, "police", Vector2i(1, 24))
+	var v = m._make_vehicle({"id": "d", "kind": "motorcycle", "x": m.player.position.x, "y": m.player.position.y, "dir": 0.3, "fuel": 100.0, "hp": 100.0})
+	await create_timer(0.1).timeout
+	m.player.near_vehicle = v; m.player.use_vehicle(); m._wheel = 1.6; m.cam.zoom = Vector2.ONE * 1.6

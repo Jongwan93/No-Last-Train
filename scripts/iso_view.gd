@@ -544,7 +544,7 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 
 ## 비스듬히 뻗은 벽은 시선이 듬성듬성 닿아서, 바로 앞의 바닥이 보이면 벽도 보이는 거예요.
 func _wall_seen(cell: Vector2i) -> bool:
-	for dir: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.UP, Vector2i.LEFT]:
+	for dir: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.UP, Vector2i.LEFT, Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
 		if sight.cell_seen(cell + dir) and not Sight.WALLS.contains(world.tile_at(cell + dir)):
 			return true
 	return false
@@ -1255,7 +1255,7 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 			_m.sprite(Art.at("blood%d" % (h % 4)), _iso_t(x + 0.5, y + 0.5).round(), Color(1, 1, 1, 0.55))
 		return
 	if world.season == 3:
-		_m.poly(pts, Color(0.88, 0.92, 0.97, 0.42 + 0.02 * float(h & 7)))   # 눈
+		_m.tiled(Art.at("slush" if tile == "." else "snow"), pts, Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), Color.WHITE)
 	if tile == ".":
 		_draw_street(x, y, pts, paved, h)
 	elif tile == "," and h % 3 == 0 and world.season != 3:
@@ -1785,7 +1785,10 @@ func _draw_tree(cell: Vector2i, alpha: float) -> void:
 	var k := 0.85 + float(h % 40) / 100.0
 	var foot := _iso_t(cell.x + 0.5, cell.y + 0.5)
 	_m.poly(_ellipse(foot + Vector2(4, 2), 20.0 * k, 9.0 * k), Color(0, 0, 0, 0.28 * alpha))
-	if Art.ready() and world.season != 3:
+	if Art.ready() and world.season == 3:
+		_m.sprite(Art.at("bare%d" % (h & 3)), foot.round(), Color(1, 1, 1, alpha), 1.0 if h % 3 else 1.25)
+		return
+	if Art.ready():
 		var tone := 0.72 + float((h >> 6) % 10) * 0.03
 		var leaf := Color(tone, tone, tone) if world.season != 2 else Color(tone * 1.35, tone * 0.85, tone * 0.6)
 		_m.sprite(Art.at("tree%d" % (h & 3)), foot.round(), Color(leaf, alpha), 1.0 if h % 3 else 1.25)
@@ -2238,8 +2241,13 @@ func _draw_trader(cell: Vector2i) -> void:
 	var cx := cell.x + 0.5
 	var cy := cell.y + 0.5
 	# 상인이 가판대 뒤에 서 있어요.
-	_draw_person(Vector2(cx - 0.18, cy - 0.18) * WorldMap.TILE, 0.0, Vector2(0, 1), 0.0, false, false,
-		"", TRADER_LOOK, 0.0)
+	if Art.ready():
+		var salt := Region._hash(cell.x, cell.y)
+		_person_art(["human"], Art.tints(_faded([Color("4f7396"), Color("7a5a48"), Color("5a6b4e")][salt % 3], 0.2, 1.0), Color("cf9f80"), Color("5a5046"), Color("2b2a2a"), Color("8a8a86")),
+			Vector2(cx - 0.3, cy - 0.3) * WorldMap.TILE, 0.0, Vector2(0, 1), 0.0, false, false, "", 0.0, 0.0)
+	else:
+		_draw_person(Vector2(cx - 0.18, cy - 0.18) * WorldMap.TILE, 0.0, Vector2(0, 1), 0.0, false, false,
+			"", TRADER_LOOK, 0.0)
 	if Art.ready():
 		_prop_art("s_T/0", _iso_t(cx, cy))
 		var glint := _iso_t(cx - 0.18, cy - 0.18) - Vector2(0, 62.0 + sin(_time * 3.0) * 2.0)
@@ -2531,7 +2539,7 @@ func _vehicle_art(car: Vehicle, ground: Vector2, up: float, col: Color) -> void:
 	if n == 16:
 		var sh := 1.0 - car.alt * 0.45
 		_m.poly(_ellipse(ground + Vector2(4, 3), 50.0 * sh, 22.0 * sh), Color(0, 0, 0, 0.34 * sh))
-	_prop_art(id, ground - Vector2(0, up), own, _faded(col, 0.3, 1.0), 1.0, car.kind != "boat")
+	_prop_art(id, _iso(car.position) - Vector2(0, up), own, _faded(col, 0.3, 1.0), 1.0, car.kind != "boat")
 	if car.kind in ["motorcycle", "bicycle", "boat"] and car.rider != null:
 		var riding := Vector2(car.heading.x - car.heading.y, car.heading.x + car.heading.y)
 		_player_art(car.position, 0.12 if car.kind == "boat" else 0.16, riding, "sit", 0.0, false)

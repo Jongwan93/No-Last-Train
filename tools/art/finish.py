@@ -104,6 +104,13 @@ k = np.clip(fbm(N, N, 48) * 7 - 4.1, 0, 1)[..., None]
 lay_ground("grass", grass * (1 - k) + dirt * k)
 lay_ground("sand", paint(fbm(N, N, 30) * 0.8 + speck * 0.35 - 0.05, (112, 101, 72), (164, 150, 112)))
 
+# 눈: 다른 땅 위에 덮어요. snow는 풀밭에 수북이, slush는 길에 얼룩덜룩하게
+deep = fbm(N, N, 50) * 0.7 + fbm(N, N, 9) * 0.3
+for name, cover in [("snow", np.clip(deep * 5 - 0.9, 0, 1) * 235), ("slush", np.clip(deep * 5 - 2.2, 0, 1) * 150)]:
+    lay_ground(name, paint(deep * 1.3 - 0.1 + speck * 0.12, (138, 148, 162), (206, 213, 220)))
+    lay_ground("_a", np.repeat(cover[..., None], 3, 2), 30)
+    sprites[name][0][..., 3] = np.minimum(sprites.pop("_a")[0][..., 0], 240)
+
 # 바닥과 지붕은 무채색으로 만들고, 건물마다 다른 색은 게임에서 곱해요
 plank = yy // 11
 off = (rng.random(64) * 128).astype(int)[plank]
@@ -446,6 +453,29 @@ for var in range(4):
     r = np.random.default_rng(40 + var)
     blobs = [(0, -58, 15)] + [(float(np.cos(a) * 15), float(-44 + np.sin(a) * 9 - r.random() * 6), float(9 + r.random() * 4)) for a in np.linspace(0, 6.28, 7)[:-1] + r.random()]
     sprites[f"tree{var}"] = (lit_blobs((84, 92), (42, 86), blobs, ((22, 28, 17), (92, 102, 56)), var, 1700, 1.5), 42, 86)
+# 겨울 나무: 앙상한 가지에 눈이 조금 얹혀요
+for var in range(4):
+    r = np.random.default_rng(140 + var)
+    q = 4
+    im = Image.new("RGBA", (84 * q, 92 * q), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    def branch(px, py, a, l, w):
+        ex, ey = px + np.cos(a) * l, py + np.sin(a) * l * 0.9
+        d.line((px * q, py * q, ex * q, ey * q), fill=(52, 43, 36), width=max(2, round(w * q)))
+        d.line((px * q + 1, py * q - w * q * 0.3, ex * q + 1, ey * q - w * q * 0.3), fill=(82, 70, 58), width=max(1, round(w * q * 0.35)))
+        if w < 2.2 and r.random() < 0.55 and abs(np.cos(a)) > 0.45:
+            d.line((px * q, (py - w * 0.5) * q, ex * q, (ey - w * 0.5) * q), fill=(188, 196, 204), width=max(2, round(w * q * 0.7)))
+        if w > 0.7:
+            for _ in range(2 + (r.random() < 0.6)):
+                k = 0.55 + 0.45 * r.random()
+                branch(px + (ex - px) * k, py + (ey - py) * k, a + r.normal(0, 0.62), l * (0.55 + 0.25 * r.random()), w * 0.6)
+
+    branch(42, 87, -1.57 + r.normal(0, 0.06), 30, 4.4)
+    a = np.asarray(im).reshape(92, q, 84, q, 4).astype(np.float32)
+    al = a[..., 3:].mean((1, 3))
+    c = (a[..., :3] * a[..., 3:]).sum((1, 3)) / np.maximum(a[..., 3:].sum((1, 3)), 1e-3)
+    sprites[f"bare{var}"] = (np.dstack([steps(c, 9), (al > 85) * 255]).astype(np.uint8), 42, 86)
 for var in range(3):
     im = Image.new("RGBA", (18 * 4, 14 * 4), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)

@@ -74,8 +74,10 @@ def person(raw, who):
         _, anim, n = os.path.basename(path)[:-4].split("-")
         over = who.startswith("w_")
         rgb, mat = shrink(*load(path), 0.3 if over else 0.5)
-        rgb = crisp(rgb, mat >= 0, 0.8 if over else 0.6)
+        rgb = crisp(rgb, np.isin(mat, (7, 8)) if over else mat >= 0, 0.8 if over else 0.6)
         lay = np.where(np.isin(mat, (7, 8)), 9, mat)
+        if over or who == "hat":
+            lay = np.where(lay == (9 if over else 10), lay, -1)      # 무기와 모자는 그것만 덧그려요
         for k, g in GAIN.items():
             rgb[lay == k] = np.clip(rgb[lay == k] * g, 0, 255)
         own = lay == 9

@@ -387,7 +387,7 @@ func _update_home_lamps() -> void:
 		l.position = world.iso(world.center_of(cell)) - Vector2(0, 18)
 		l.texture_scale = 2.4 if power else 1.5
 		var t := Time.get_ticks_msec() / 1000.0 + i * 7.0
-		l.energy = cycle.darkness * (1.0 if power else 0.8 + 0.07 * sin(t * 7.0) + 0.05 * sin(t * 17.0))
+		l.energy = cycle.darkness * (0.55 if power else 0.62 + 0.04 * sin(t * 7.0) + 0.03 * sin(t * 17.0))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1052,7 +1052,7 @@ func _setup_night_look() -> void:
 	for i in HOME_LAMPS:
 		var l := PointLight2D.new()
 		l.texture = tex
-		l.color = Color(1.0, 0.7, 0.38)
+		l.color = Color(1.0, 0.56, 0.24)
 		l.enabled = false
 		home_lamps.append(l)
 		add_child(l)
