@@ -42,6 +42,10 @@ var _map_dirty := false
 var _map_row := -1                # 그리는 중인 줄 (-1 = 안 그리는 중)
 var _map_next := Vector2i.ZERO    # 그리는 중인 그림의 왼쪽 위 칸
 var _map_img: Image
+var job_note := ""                # 맡은 용병 의뢰 한 줄 (main.gd가 정해요)
+var job_at := Vector2(-1, -1)     # 그 의뢰로 가야 할 칸
+var _job: Label
+var _wm_job: Label
 var _wm_root: Control
 var _wm_me: ColorRect
 var _wm_me_label: Label
@@ -83,6 +87,10 @@ func _ready() -> void:
 	_heat_fill.get_parent().get_child(_heat_fill.get_index() - 1).position.x = 1260.0 - BAR_W - 4.0
 	_heat_label = _make_label(Vector2(780, 76), Vector2(480, 26), 15)
 	_heat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+	_job = _make_label(Vector2(560, 98), Vector2(700, 26), 15)
+	_job.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_job.modulate = Color("ffd36e")
 
 	# 거래 창 (상인 옆에서 R)
 	_trade_bg = ColorRect.new()
@@ -136,6 +144,7 @@ func _process(delta: float) -> void:
 
 
 func refresh(player: Player, cycle: DayCycle) -> void:
+	_job.text = "" if _trade_bg.visible else job_note
 	_clock.text = "%s · %d일차  %s  %s" % [cycle.season_name(), cycle.day, "밤" if cycle.is_night else "낮", cycle.clock_text()]
 	_heat_fill.size.x = BAR_W * cycle.heat / 100.0
 	if cycle.is_night:
@@ -160,6 +169,8 @@ func refresh(player: Player, cycle: DayCycle) -> void:
 		var here := _wm_point(player.position / WorldMap.TILE / Region.S)
 		_wm_me.position = here - Vector2(5, 5)
 		_wm_me_label.position = here + Vector2(8, -10)
+		_wm_job.visible = job_at.x >= 0.0
+		_wm_job.position = _wm_point(job_at / Region.S) - Vector2(8, 13)
 	var ratio := minf(1.0, player.stamina / player.max_stamina())
 	_bar_fill.size.x = BAR_W * ratio
 	_bar_fill.color = Color("c0504a") if player.exhausted else Color("6fcf6f")
@@ -345,6 +356,11 @@ func toggle_world_map() -> void:
 		dot.size = Vector2(6, 6)
 		dot.position = _wm_point(Vector2(key) + Vector2(0.5, 0.5)) - Vector2(3, 3)
 		_wm_root.add_child(dot)
+	_wm_job = _make_label(Vector2.ZERO, Vector2(120, 22), 18)
+	_wm_job.text = "★ 의뢰"
+	_wm_job.modulate = Color("ffd36e")
+	remove_child(_wm_job)
+	_wm_root.add_child(_wm_job)
 	_wm_me = ColorRect.new()
 	_wm_me.color = Color("ff4d3d")
 	_wm_me.size = Vector2(10, 10)

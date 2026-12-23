@@ -179,7 +179,7 @@ func _new_contract() -> void:
 	contract = {"item": item, "count": count, "reward": reward, "done": false}
 
 
-func menu_text(p: Player) -> String:
+func menu_text(p: Player, bounty: String = "") -> String:
 	var likes: Array[String] = []
 	for item: String in bias:
 		likes.append(Player.ITEM_NAME[item])
@@ -206,10 +206,11 @@ func menu_text(p: Player) -> String:
 		lines.append("[ 의뢰 ]  %s %d개 납품 → 보상 %d원   (가진 것 %d)" % [
 			Player.ITEM_NAME[item], contract["count"], contract["reward"], p.get_item(item)])
 		lines.append("  8   납품하기")
+	if bounty != "":
+		lines.append(bounty)
 	lines.append("")
 	lines.append("  9   배낭 확장 +%d kg   -%d원   (지금 %d kg)" % [int(BAG_BONUS), BAG_PRICE, int(p.carry_cap)])
 	lines.append("  Y   주민 소개받기   -%d원   (평판 %d부터, 빈 침상 필요)" % [HIRE_PRICE, int(HIRE_REP)])
-	lines.append("")
 	lines.append("부품을 팔면 방어가 올라 이 근처 좀비가 줄고,")
 	lines.append("음식·붕대를 팔면 인구가 늘어 내 가게에 손님이 늘어요.")
 	lines.append("E: 무기·방어구·탄약 보기      R: 닫기")

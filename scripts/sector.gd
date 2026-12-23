@@ -555,7 +555,7 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 			"W": fac[cell] = {"type": "W", "progress": float(f["progress"]), "powered": false}
 			"G": fac[cell] = {"type": "G", "on": bool(f["on"]), "timer": 0.0}
 			"P": fac[cell] = {"type": "P", "ready": int(f["ready"])}
-			"S": fac[cell] = {"type": "S", "stock": _items(f["stock"]), "till": int(f["till"]), "price": int(f["price"])}
+			"S": fac[cell] = {"type": "S", "stock": _items(f["stock"]), "wear": _items(f.get("wear", {})), "till": int(f["till"]), "price": int(f["price"])}
 			"D": fac[cell] = {"type": "D", "resident": String(f["resident"]), "role": int(f["role"]), "hungry": bool(f["hungry"])}
 	var traps := {}
 	for t: Array in d["traps"]:

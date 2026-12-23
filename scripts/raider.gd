@@ -14,6 +14,12 @@ const DAMAGE := 15.0
 const ATTACK_EVERY := 1.0
 const ATTACK_RANGE := 28.0
 const AGGRO_RANGE := 170.0          # 플레이어가 이 안에 오면 덤벼요
+const BLADE_DAMAGE := 22.0          # 칼이나 도끼를 든 놈
+const GUN_DAMAGE := 14.0            # 권총을 든 놈: 멀리서 쏴요
+const GUN_RANGE := 260.0
+const GUN_AGGRO := 300.0
+const GUN_EVERY := 1.6
+const GUN_NOISE := 520.0
 const LOOT_TIME := 4.0              # 금고를 터는 데 걸리는 시간
 const FLEE_HEALTH := 40.0
 const STEAL_STASH := 3              # 창고에서 한 명이 들고 가는 고철·부품 수
@@ -22,6 +28,7 @@ var world: WorldMap
 var player: Player
 var goal_cell := Vector2i(-1, -1)   # 털러 가는 시설 칸
 
+var weapon := ""                    # "" 몽둥이, "blade" 칼, "gun" 권총 (내 가게가 무기를 많이 팔수록 흔해요)
 var state := State.APPROACH
 var health := MAX_HEALTH
 var max_health := MAX_HEALTH
@@ -110,7 +117,7 @@ func _process(delta: float) -> void:
 
 ## 덤빌 상대: 가까운 순서로 플레이어, 좀비, 주민. 없으면 null
 func _nearest_foe() -> Node2D:
-	var best := AGGRO_RANGE
+	var best := GUN_AGGRO if weapon == "gun" else AGGRO_RANGE
 	var foe: Node2D = null
 	if player.level == 0 and not player.dead and position.distance_to(player.position) < best:
 		best = position.distance_to(player.position)
@@ -131,6 +138,11 @@ func _nearest_foe() -> Node2D:
 func _fight(delta: float, foe: Node2D) -> void:
 	var dist := position.distance_to(foe.position)
 	_cool -= delta
+	if weapon == "gun" and dist > ATTACK_RANGE and dist < GUN_RANGE and world.sight_clear(position, foe.position):
+		_face(foe.position - position)
+		if _cool <= 0.0:
+			_shoot(foe, dist)
+		return
 	if dist > ATTACK_RANGE - 4.0:
 		_walk(delta, SPEED, foe.position)
 	else:
@@ -143,7 +155,27 @@ func _fight(delta: float, foe: Node2D) -> void:
 		if foe is Zombie:
 			foe.hurt(DAMAGE * 2.0, position, false)   # 약탈자는 무기를 들어서 좀비에게 세요
 		else:
-			foe.call("hurt", DAMAGE)
+			foe.call("hurt", BLADE_DAMAGE if weapon == "blade" else DAMAGE)
+
+
+## 총을 쏴요. 멀수록, 상대가 달리고 있을수록 잘 빗나가요. 총소리는 좀비도 불러요.
+func _shoot(foe: Node2D, dist: float) -> void:
+	_cool = GUN_EVERY
+	swing_t = 0.25
+	Sfx.play("gunshot", position, -4.0)
+	world.make_noise(position, GUN_NOISE)
+	var chance := lerpf(0.8, 0.35, dist / GUN_RANGE)
+	if foe == player and player.sprinting:
+		chance -= 0.15
+	var hit := randf() < chance
+	var at := foe.position if hit else foe.position + Vector2.from_angle(randf() * TAU) * 40.0
+	get_tree().call_group("fx_view", "tracer", position, at, 0.0)
+	if not hit:
+		return
+	if foe is Zombie:
+		foe.hurt(GUN_DAMAGE * 3.0, position, false)
+	else:
+		foe.call("hurt", GUN_DAMAGE)
 
 
 func _steal() -> void:
@@ -172,6 +204,14 @@ func hurt(amount: float, from_pos: Vector2 = Vector2.INF, _alert: bool = true) -
 			player.stash_parts += carrying_parts
 			player.stash_scrap += carrying_scrap
 			get_tree().call_group("fx_shake", "notify", "약탈자를 쓰러뜨리고 훔쳐 간 것을 되찾았어요")
+		if weapon == "gun":
+			var shots := randi_range(3, 8)
+			player.add_item("ammo:9mm", shots)
+			var found := "9mm 탄 %d발" % shots
+			if not player.weapons.has("pistol"):
+				player.add_item("w:pistol", 1)
+				found = "권총과 " + found
+			get_tree().call_group("fx_shake", "notify", "약탈자가 떨어뜨린 %s을 주웠어요" % found)
 		Sfx.play("hurt", position)
 		get_tree().call_group("fx_view", "corpse", position, look, "raider")
 		queue_free()

@@ -30,6 +30,7 @@ var craft_open := false
 var gear_page := false             # 상인 창에서 장비 쪽을 보고 있는지
 var base: BaseSim
 var shop: ShopSim
+var bounty: Bounty
 var customers: Node
 var shop_open := false
 var bed_open := false
@@ -128,6 +129,14 @@ func _ready() -> void:
 	shop.customers = customers
 	add_child(shop)
 	base.shop = shop
+	bounty = Bounty.new()
+	bounty.world = world
+	bounty.player = player
+	bounty.cycle = cycle
+	add_child(bounty)
+	cycle.day_started.connect(func(_d: int) -> void:
+		bounty.on_new_day(traders)
+		shop.arms = maxf(0.0, shop.arms - ShopSim.ARMS_FADE))
 	base.settled.connect(func(text: String) -> void: hud.show_message(text, 7.0))
 	setup_traders()
 	world.sector_loaded.connect(func(_key: Vector2i) -> void:
@@ -171,6 +180,9 @@ func _ready() -> void:
 	player.message.connect(hud.show_message)
 	player.died.connect(_on_player_died)
 	shop.notice.connect(func(text: String) -> void: hud.show_message(text, 3.0))
+	bounty.notice.connect(func(text: String) -> void:
+		hud.show_message(text, 5.0)
+		Sfx.play("levelup"))
 
 	# 저장 파일이 있으면 이어서 시작하고, 없으면 새 게임이니 직업부터 골라요.
 	if SaveGame.exists() and SaveGame.read(self):
@@ -229,6 +241,8 @@ func _process(delta: float) -> void:
 		_want_save = true
 		_save_note = "안전 구역에 들어와서 자동 저장했어요"
 	_was_safe = player.in_safe_zone
+	hud.job_note = bounty.note()
+	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
 	hud.refresh(player, cycle)
 	_update_settlements(delta)
 	if not _raid_checked and not cycle.is_night and cycle.clock >= _raid_time:
@@ -258,7 +272,7 @@ func _process(delta: float) -> void:
 	elif trade_open and gear_page:
 		hud.set_trade(near_trader().gear_menu_text(player))
 	elif trade_open:
-		hud.set_trade(near_trader().menu_text(player))
+		hud.set_trade(near_trader().menu_text(player, bounty.menu_lines(near_trader())))
 	elif trunk_open:
 		hud.set_trade(player.trunk_menu_text(trunk_of, trunk_taking, trunk_page))
 	elif bed_open:
@@ -379,6 +393,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == KEY_C and trade_open and not gear_page:
 		Sfx.play("ui")
 		hud.show_message(near_trader().buy(player, "fuel"))
+		return
+	if key == KEY_J and trade_open and not gear_page:
+		Sfx.play("ui")
+		hud.show_message(bounty.give_up(near_trader()) if event.shift_pressed else bounty.talk(near_trader()), 3.5)
 		return
 	if key == KEY_Y and trade_open:
 		hud.show_message(near_trader().hire(player, world), 3.0)
@@ -684,6 +702,9 @@ func _update_settlements(delta: float) -> void:
 	var people := 0.0
 	for t: Trader in traders.values():
 		people += t.population
+	for t: Trader in traders.values():
+		t.population = minf(100.0, t.population + shop.healed * 0.5)
+	shop.healed = 0
 	shop.population_bonus = people / maxf(1.0, traders.size()) / 100.0
 	_cull -= delta
 	if _cull > 0.0:
@@ -767,6 +788,7 @@ func spawn_raiders(count: int) -> void:
 	if not found:
 		return
 	var placed := 0
+	var guns := 0
 	for i in count * 30:
 		if placed >= count:
 			break
@@ -778,10 +800,15 @@ func spawn_raiders(count: int) -> void:
 		r.player = player
 		r.goal_cell = goal
 		r.position = world.center_of(cell)
+		if rng.randf() * 100.0 < shop.arms * 0.6:
+			r.weapon = "gun"
+			guns += 1
+		elif rng.randf() * 100.0 < shop.arms:
+			r.weapon = "blade"
 		raiders.add_child(r)
 		placed += 1
 	if placed > 0:
-		hud.show_message("약탈단 %d명이 거점을 털러 오고 있어요!" % placed, 4.0)
+		hud.show_message("약탈단 %d명이 거점을 털러 오고 있어요!%s" % [placed, " 총을 든 놈이 %d명 있어요" % guns if guns > 0 else ""], 4.0)
 		Sfx.play("alert")
 
 

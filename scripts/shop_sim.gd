@@ -8,6 +8,15 @@ signal notice(text: String)
 
 const ITEMS: Array[String] = ["part", "food", "bandage", "trap", "plank"]   # 가게 창의 1~5번
 const RETAIL := {"part": 30, "food": 9, "bandage": 18, "trap": 40, "plank": 6}   # 보통 가격
+## 무기와 탄약도 팔 수 있어요. 비싸게 팔리지만, 돌고 돌아 약탈자의 손에 들어가요.
+## arms = 하나 팔 때마다 도시에 풀리는 무기 (0~100으로 쌓여요). 탄약은 6발 한 묶음으로 팔아요.
+const ARMS := {
+	"w:club": {"price": 14, "arms": 2.0}, "w:knife": {"price": 28, "arms": 3.0}, "w:pipe": {"price": 45, "arms": 4.0},
+	"w:hatchet": {"price": 60, "arms": 4.0}, "w:pistol": {"price": 180, "arms": 10.0}, "w:shotgun": {"price": 260, "arms": 14.0},
+	"w:rifle": {"price": 360, "arms": 18.0}, "ammo:9mm": {"price": 42, "arms": 3.0},
+}
+const AMMO_LOT := 6
+const ARMS_FADE := 2.0                           # 풀린 무기가 하루에 줄어드는 양
 const PRICE_NAMES: Array[String] = ["싸게", "보통", "비싸게"]
 const PRICE_MULT: Array[float] = [0.8, 1.0, 1.3]
 const BUY_MAX: Array[int] = [3, 2, 1]            # 가격대별로 손님 한 명이 사는 최대 개수
@@ -26,6 +35,9 @@ var customers: Node                              # 손님 노드들이 들어가
 var reputation := START_REP                      # 0~100
 var population_bonus := 0.0                      # 생존자 거점들의 인구가 많을수록 손님이 자주 와요 (0~1)
 var grudge := 0.0                                # 0~100. 비싸게 팔수록 쌓이는 원한. 약탈단을 불러요
+
+var arms := 0.0                                  # 0~100. 무기를 팔수록 쌓여요. 약탈자가 칼과 총을 들고 와요
+var healed := 0                                  # 손님에게 판 붕대 수. 생존자 거점들의 인구가 늘어요 (main.gd가 가져가요)
 
 var _rng := RandomNumberGenerator.new()
 var _timer := 15.0
@@ -60,7 +72,39 @@ func stock_count(f: Dictionary) -> int:
 
 
 func price_of(f: Dictionary, item: String) -> int:
-	return roundi(RETAIL[item] * PRICE_MULT[f["price"]])
+	return roundi((RETAIL[item] if RETAIL.has(item) else ARMS[item]["price"]) * PRICE_MULT[f["price"]])
+
+
+static func label(item: String) -> String:
+	return "%s(%d발)" % [Gear.label(item), AMMO_LOT] if item.begins_with("ammo:") else Gear.label(item)
+
+
+## 진열한 물건을 도로 챙겨요. 이미 가진 무기는 또 들 수 없어서 남겨요 (closing이면 헐값에 넘겨요).
+static func take_back(f: Dictionary, p: Player, closing: bool = false) -> void:
+	for item: String in f["stock"].keys():
+		var n: int = f["stock"][item]
+		if n <= 0:
+			continue
+		if item.begins_with("w:"):
+			if p.get_item(item) == 0:
+				p.add_item(item, 1)
+				p.weapons[item.substr(2)] = f.get("wear", {}).get(item, 0)
+				n -= 1
+			if closing:
+				p.money += n * int(ARMS[item]["price"]) / 2
+				n = 0
+			f["stock"][item] = n
+			continue
+		p.add_item(item, n * (AMMO_LOT if item.begins_with("ammo:") else 1))
+		f["stock"][item] = 0
+
+
+## 지금 가게에 내놓을 수 있는 무기: 손에 들지 않은 것 중 첫 번째
+func spare_weapon() -> String:
+	for id: String in player.weapons:
+		if id != player.equipped and ARMS.has("w:" + id):
+			return "w:" + id
+	return ""
 
 
 func _process(delta: float) -> void:
@@ -109,7 +153,7 @@ func purchase(shop: Vector2i) -> void:
 	player.gain_tree_xp("trade", 5.0)
 	var parts: Array[String] = []
 	for item: String in bought:
-		parts.append("%s %d" % [Player.ITEM_NAME[item], bought[item]])
+		parts.append("%s %d" % [label(item), bought[item]])
 	notice.emit("손님이 %s개를 사 갔어요 (+%d원, 금고에 보관)" % [", ".join(parts), sale["total"]])
 	# 평판이 좋고 빈 침상이 있으면, 물건을 사 간 손님이 가끔 눌러앉아요.
 	var bed := world.free_bed()
@@ -135,6 +179,11 @@ func _sell(f: Dictionary) -> Dictionary:
 		f["stock"][item] -= 1
 		bought[item] = bought.get(item, 0) + 1
 		total += price_of(f, item)
+		# 파는 물건이 도시를 바꿔요: 무기는 약탈자에게, 붕대는 생존자 거점에.
+		if ARMS.has(item):
+			arms = minf(100.0, arms + ARMS[item]["arms"])
+		elif item == "bandage":
+			healed += 1
 	f["till"] += total
 	reputation = minf(100.0, reputation + REP_GAIN[tier] + player.perk_f("rep_gain", 0.0))
 	# 비싸게 팔면 원한이 쌓이고, 싸게 팔면 풀려요.
@@ -184,10 +233,29 @@ func handle_key(n: int, shop: Vector2i) -> String:
 		player.add_item(item, -1)
 		f["stock"][item] = f["stock"].get(item, 0) + 1
 		return "%s 1개를 진열했어요" % Player.ITEM_NAME[item]
+	if n == 7:
+		var item := spare_weapon()
+		if item == "":
+			return "내놓을 무기가 없어요 (손에 든 것은 빼고)"
+		var id := item.substr(2)
+		var worn: Dictionary = f.get_or_add("wear", {})
+		var left: int = player.weapons[id]
+		worn[item] = mini(left, worn.get(item, left)) if f["stock"].get(item, 0) > 0 else left
+		f["stock"][item] = f["stock"].get(item, 0) + 1
+		var shots: int = player.mags.get(id, 0)
+		if shots > 0:
+			player.add_item("ammo:" + Gear.WEAPONS[id]["ammo"], shots)
+		player.mags.erase(id)
+		player.weapons.erase(id)
+		return "%s을(를) 진열했어요" % label(item)
+	if n == 8:
+		if player.get_item("ammo:9mm") < AMMO_LOT:
+			return "9mm 탄이 %d발은 있어야 해요" % AMMO_LOT
+		player.add_item("ammo:9mm", -AMMO_LOT)
+		f["stock"]["ammo:9mm"] = f["stock"].get("ammo:9mm", 0) + 1
+		return "9mm 탄 %d발을 진열했어요" % AMMO_LOT
 	if n == 6:
-		for item: String in f["stock"]:
-			player.add_item(item, f["stock"][item])
-			f["stock"][item] = 0
+		take_back(f, player)
 		return "진열한 물건을 전부 도로 챙겼어요"
 	if n == 9:
 		f["price"] = (f["price"] + 1) % 3
@@ -215,6 +283,16 @@ func menu_text(shop: Vector2i) -> String:
 		var item := ITEMS[i]
 		lines.append("  %d   %s   %d원      진열 %d   (가진 것 %d)" % [
 			i + 1, Player.ITEM_NAME[item], price_of(f, item), f["stock"].get(item, 0), player.get_item(item)])
+	var spare := spare_weapon()
+	lines.append("  7   무기: %s" % ("%s   %d원" % [label(spare), price_of(f, spare)] if spare != "" else "내놓을 것이 없어요"))
+	lines.append("  8   9mm 탄 %d발   %d원      진열 %d   (가진 것 %d발)" % [AMMO_LOT, price_of(f, "ammo:9mm"), f["stock"].get("ammo:9mm", 0), player.get_item("ammo:9mm")])
+	var shown: Array[String] = []
+	for item: String in f["stock"]:
+		if item.begins_with("w:") and f["stock"][item] > 0:
+			shown.append("%s %d" % [label(item), f["stock"][item]])
+	if not shown.is_empty():
+		lines.append("      진열한 무기: %s" % ", ".join(shown))
+	lines.append("도시에 풀린 무기 %d / 100  (무기를 팔면 약탈자가 무장하고 와요)" % int(arms))
 	lines.append("")
 	lines.append("  6   진열한 물건 전부 도로 챙기기")
 	lines.append("  9   가격: %s   (싸게 = 많이 사고 평판 빨리 오름, 비싸게 = 덜 삼)" % PRICE_NAMES[f["price"]])
@@ -235,9 +313,10 @@ func menu_text(shop: Vector2i) -> String:
 
 
 func to_save() -> Dictionary:
-	return {"reputation": reputation, "grudge": grudge}
+	return {"reputation": reputation, "grudge": grudge, "arms": arms}
 
 
 func from_save(d: Dictionary) -> void:
 	reputation = float(d.get("reputation", START_REP))
 	grudge = float(d.get("grudge", 0.0))
+	arms = float(d.get("arms", 0.0))

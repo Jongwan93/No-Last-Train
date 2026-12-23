@@ -77,3 +77,15 @@ func shot_zip(m) -> void:
 	var p = m.player; var w = m.world
 	p.level = w.roof_of(f[0]); p.lift = w.lift_of(p.level); p.position = w.center_of(f[0]); p.facing = f[1]; p.skills["zipline"] = true; p.parts = 9; p.scrap = 9
 	p.try_build(); await create_timer(0.1).timeout; p.try_action(); await create_timer(0.35).timeout; p.set_process(false)
+func shot_trade(m) -> void:
+	await go(m, "school", Vector2i(24, 1))
+	var p = m.player; p.set_process(false)
+	m.bounty.talk(m.trader); p.near_trader = true; p.near_kind = "T"; p.near_cell = m.trader.cell; m.trade_open = true
+func shot_job(m) -> void:
+	m.bounty.talk(m.trader); await create_timer(0.2).timeout
+	m.hud.toggle_world_map()
+func shot_shop(m) -> void:
+	var t = load("res://tests/base.gd").new(); var c: Vector2i = t.yard(m, 5, 5); t.free()
+	var p = m.player; p.position = m.world.center_of(c + Vector2i(0, 1)); p.set_process(false); m.world.place_facility(c, "S")
+	p.weapons["pistol"] = 0; p.weapons["knife"] = 50; p.ammo["9mm"] = 20; m.bounty.talk(m.trader)
+	m.shop.handle_key(7, c); m.shop.handle_key(8, c); p.near_kind = "S"; p.near_cell = c; m.shop_open = true

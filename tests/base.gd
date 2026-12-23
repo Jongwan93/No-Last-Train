@@ -209,3 +209,73 @@ func zip(m) -> void:
 			p.facing = f[1]
 		else: p.facing = f[1]
 		p.parts = 0; p.dismantle(); ok(w.ziplines.is_empty() and p.parts == 3, "taken down")
+## 용병 의뢰
+func bounty(m) -> void:
+	var b = m.bounty; var w = m.world; var t = m.trader; var p = m.player
+	for z in m.zombies.get_children(): z.queue_free()
+	p.set_process(false)
+	var kinds := {}
+	for i in 40:
+		b.offers.clear(); var o: Dictionary = b.offer_of(t)
+		if o.is_empty(): ok(false, "empty offer"); break
+		var d := Vector2(o["x"], o["y"]).distance_to(Vector2(w.sector_key(t.cell)))
+		if d < 3.0 or d > 14.0 or o["reward"] <= 0: ok(false, "bad offer %s" % o)
+		if not kinds.has(o["kind"]): print(o)
+		kinds[o["kind"]] = o
+	ok(kinds.size() == 2, "both kinds offered")
+	b.offers[t.cell] = kinds["clear"].duplicate(); print(b.menu_lines(t)); print(b.talk(t))
+	ok(b.active["due"] == m.cycle.day + 3 and b.talk(t).contains("아직"), "taken")
+	ok(b.menu_lines(t).contains("포기"), "menu shows it"); print(b.note())
+	var at: Vector2 = w.center_of(b.target() * 64 + Vector2i(32, 32))
+	b.on_kill(at + Vector2(64 * 48 * 3, 0)); ok(b.active["have"] == 0, "elsewhere does not count")
+	var z = m.make_zombie_at(p.position + Vector2(100, 0)); z.position = at; z.hurt(9999.0, at); await wait(0.1)
+	ok(b.active["have"] == 1, "a real kill counts")
+	ok(SaveGame.write(m), "save"); b.active = {}; b.offers.clear(); ok(SaveGame.read(m), "load")
+	t = m.traders[Vector2i(b.active["tx"], b.active["ty"])]
+	ok(b.active["have"] == 1 and b.active["need"] is int and b.offers[t.cell].has("taken"), "progress saved")
+	for i in 40: b.on_kill(at)
+	ok(b.done() and b.active["have"] == b.active["need"], "done"); print(b.note())
+	var cash: int = p.money; var rep: float = t.reputation; var pay: int = b.active["reward"]
+	print(b.talk(t)); ok(p.money == cash + pay and t.reputation == rep + 12.0 and b.active.is_empty(), "paid")
+	ok(b.talk(t).contains("오늘은"), "one a day")
+	b.offers[t.cell] = kinds["fetch"].duplicate(); b.talk(t)
+	at = w.center_of(b.target() * 64 + Vector2i(32, 32))
+	b.on_search(at + Vector2(64 * 48, 0)); ok(b.active["tries"] == 0, "must be the right place")
+	for i in 6: b.on_search(at)
+	ok(b.done(), "found within six searches")
+	b.active["have"] = 0; rep = t.reputation
+	m.cycle.day = b.active["due"]; b.on_new_day(m.traders); ok(not b.active.is_empty(), "last day still fine")
+	m.cycle.day += 1; b.on_new_day(m.traders); ok(b.active.is_empty() and t.reputation == rep - 6.0, "late fails")
+## 무기를 팔면 약탈자가 무장해요
+func arms(m) -> void:
+	var w = m.world; var p = m.player; var s = m.shop
+	for z in m.zombies.get_children(): z.queue_free()
+	var c := yard(m, 9, 9); p.set_process(false); w.place_facility(c, "S"); var f: Dictionary = w.facilities[c]
+	p.weapons = {"club": 60, "hatchet": 33, "pistol": 0}; p.equipped = "club"; p.mags = {"pistol": 4}; p.ammo = {"9mm": 8}
+	print(s.handle_key(7, c)); print(s.handle_key(7, c)); print(s.handle_key(7, c)); print(s.handle_key(8, c))
+	ok(f["stock"] == {"w:hatchet": 1, "w:pistol": 1, "ammo:9mm": 2} or f["stock"] == {"w:hatchet": 1, "w:pistol": 1, "ammo:9mm": 1}, "on display %s" % f["stock"])
+	ok(p.weapons.keys() == ["club"] and p.ammo["9mm"] == 6, "left my hands")
+	print(s.menu_text(c))
+	ok(SaveGame.write(m), "save"); ok(SaveGame.read(m), "load"); await wait(0.3); f = w.facilities[c]
+	ok(f["wear"].get("w:hatchet") == 33, "wear saved")
+	s.handle_key(6, c); ok(p.weapons == {"club": 60, "hatchet": 33, "pistol": 0} and p.ammo["9mm"] == 12, "taken back %s %s" % [p.weapons, p.ammo])
+	p.equipped = "club"   # 되찾은 손도끼가 더 세서 자동으로 들었어요
+	s.handle_key(7, c); s.handle_key(7, c); s.handle_key(8, c); p.add_item("bandage", 2); s.handle_key(3, c); s.handle_key(3, c)
+	var pop: float = m.trader.population
+	while s.stock_count(f) > 0: s._sell(f)
+	ok(f["till"] == 60 + 180 + 42 + 36 and s.arms == 17.0, "sold: till %s arms %s" % [f["till"], s.arms])
+	await wait(0.1); ok(m.trader.population >= pop + 1.0 and s.healed == 0, "bandages grow settlements")
+	ok(s.to_save()["arms"] == 17.0, "arms saved")
+	s.arms = 0.0; m.spawn_raiders(6); ok(m.raiders.get_children().all(func(r): return r.weapon == ""), "unarmed at 0")
+	for r in m.raiders.get_children(): r.free()
+	s.arms = 100.0; m.spawn_raiders(6); m.spawn_raiders(6); m.spawn_raiders(6)
+	var guns: Array = m.raiders.get_children().filter(func(r): return r.weapon == "gun")
+	ok(guns.size() > 3 and m.raiders.get_children().all(func(r): return r.weapon != ""), "armed at 100: %d guns" % guns.size())
+	for r in m.raiders.get_children(): r.free()
+	var r = Raider.new(); r.world = w; r.player = p; r.weapon = "gun"; r.position = w.center_of(c + Vector2i(1, 1)); m.raiders.add_child(r)
+	p.position = w.center_of(c + Vector2i(5, 1)); p.level = 0; p.health = 100.0
+	for i in 90:
+		if p.health < 100.0: break
+		await wait(0.1)
+	ok(p.health < 100.0 and r.position.distance_to(p.position) > 100.0, "shoots from afar: hp %s" % p.health)
+	p.weapons.erase("pistol"); p.ammo = {}; r.hurt(999.0); ok(p.weapons.has("pistol") and p.ammo["9mm"] >= 3, "drops the gun")

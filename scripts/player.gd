@@ -1501,8 +1501,7 @@ func dismantle() -> void:
 	# 가판대를 철거하면 진열한 물건과 금고의 돈을 돌려받아요.
 	var f: Dictionary = world.facilities.get(near_cell, {})
 	if id == "S":
-		for item: String in f["stock"]:
-			add_item(item, f["stock"][item])
+		ShopSim.take_back(f, self, true)
 		money += f["till"]
 	world.remove_facility(near_cell)
 	for b in BUILDABLES:
@@ -1741,6 +1740,7 @@ func _search(delta: float) -> void:
 	search_progress = 0.0
 	world.make_noise(position, NOISE_SEARCH * perk_f("search_noise", 1.0))
 	gain_tree_xp("stealth", 4.0)
+	get_tree().call_group.call_deferred("bounty", "on_search", position)   # 찾은 물건 안내보다 나중에 보이게
 	var items: Dictionary
 	if crate:
 		items = world.take_loot(cell, level)

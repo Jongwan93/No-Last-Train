@@ -1209,7 +1209,7 @@ func _draw_raider(r: Raider) -> void:
 		"skin": Color("c99b78"), "shirt": Color("26262b"), "pants": Color("1c1c20"),
 		"shoes": Color("0f0f12"), "hair": Color("a3261f"), "pack": true,
 	}
-	var pose := "swing" if r.swing_t > 0.0 else ("air" if r.lift > 0.2 else "")
+	var pose := ("aim" if r.weapon == "gun" else "swing") if r.swing_t > 0.0 else ("air" if r.lift > 0.2 else "")
 	_draw_person(r.position, r.lift, r.look, r.anim_phase, r.moving, r.state == Raider.State.FLEE,
 		pose, pal, r.hurt_flash / 0.2)
 	var head := _iso(r.position) - Vector2(0, r.lift * WorldMap.LOW_H + 52.0)

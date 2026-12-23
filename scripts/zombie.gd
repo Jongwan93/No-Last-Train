@@ -360,6 +360,7 @@ func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> voi
 	if health <= 0.0:
 		Sfx.play("zdie", position)
 		get_tree().call_group("fx_view", "corpse", position, look, kind)
+		get_tree().call_group("bounty", "on_kill", position)
 		queue_free()
 		return
 	push(from_pos, 14.0, 0.35)

@@ -850,7 +850,7 @@ func place_facility(cell: Vector2i, type: String) -> bool:
 		"W": facilities[cell] = {"type": "W", "progress": 0.0, "powered": false}
 		"G": facilities[cell] = {"type": "G", "on": false, "timer": 0.0}
 		"P": facilities[cell] = {"type": "P", "ready": 0}
-		"S": facilities[cell] = {"type": "S", "stock": {}, "till": 0, "price": 1}
+		"S": facilities[cell] = {"type": "S", "stock": {}, "wear": {}, "till": 0, "price": 1}
 		"D": facilities[cell] = {"type": "D", "resident": "", "role": 0, "hungry": false}
 	_rezone(cell)
 	changed.emit()
