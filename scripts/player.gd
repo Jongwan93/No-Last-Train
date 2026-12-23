@@ -30,6 +30,7 @@ const START_PLANKS := 4
 
 # 파밍과 짐
 const SEARCH_TIME := 1.3          # F를 누르고 있어야 하는 시간
+const REPAIR_TIME := 2.0          # T를 누르고 있어야 하는 시간 (탈것 수리 한 번)
 const NOISE_DOOR := 70.0
 const NOISE_SEARCH := 110.0
 const CARRY_CAP := 20.0           # 편하게 들 수 있는 무게(kg)
@@ -153,6 +154,7 @@ var near_trader := false          # 상인 가판대 바로 옆에 있는지
 var stash_scrap := 0              # 안전 구역 창고에 넣어둔 고철
 var food_boost := 0.0             # 음식 효과가 남은 시간
 var search_progress := 0.0        # 0~1, 상자를 뒤지는 진행도
+var repair_progress := 0.0        # 0~1, 탈것을 고치는 진행도
 
 var fr_level := 0                 # 프리러닝 레벨
 var fr_xp := 0.0
@@ -214,6 +216,7 @@ func _process(delta: float) -> void:
 		_drive(delta)
 		return
 	if _busy:
+		repair_progress = 0.0
 		_advance_action(delta)
 		hint = ""
 	else:
@@ -242,6 +245,7 @@ func _process(delta: float) -> void:
 						hint = _vehicle_hint(near_vehicle)
 					elif near_door.x >= 0 and not world.broken_doors.has(near_door):
 						hint = "R: 문 닫기" if world.tile_at(near_door) == "o" else "R: 문 열기"
+		_repair(delta)
 		_read(delta)
 
 
@@ -320,6 +324,7 @@ func _drive(delta: float) -> void:
 	anim_phase += absf(v.speed) * delta * 0.03
 	in_safe_zone = false
 	search_progress = 0.0
+	repair_progress = 0.0
 	if v.kind != "bicycle" or inp == Vector2.ZERO:
 		stamina = minf(max_stamina(), stamina + REGEN_IDLE * 0.6 * delta)
 		if exhausted and stamina >= EXHAUST_RECOVER:
@@ -336,13 +341,22 @@ func _drive(delta: float) -> void:
 
 func _vehicle_hint(v: Vehicle) -> String:
 	if v.broken():
-		return "망가진 %s (탈 수 없어요)" % v.label()
+		return "망가진 %s   %s" % [v.label(), _repair_hint(v)]
 	var text := "R: %s 타기" % v.label()
 	if v.stats()["tank"] > 0.0:
 		text += " (연료 %d%%)" % v.fuel_pct()
 		if fuel > 0 and v.fuel_pct() < 99:
 			text += "   C: 연료 넣기"
+	if v.can_repair():
+		text += "   내구도 %d%%   %s" % [v.hp_pct(), _repair_hint(v)]
 	return text
+
+
+func _repair_hint(v: Vehicle) -> String:
+	var cost := v.repair_cost()
+	if parts < cost:
+		return "(수리하려면 부품 %d개 필요)" % cost
+	return "T: 수리 (누르고 있기, 부품 %d개)" % cost
 
 
 ## R키: 옆의 탈것에 타거나, 타고 있으면 내려요. 탈것과 상관없으면 false
@@ -353,7 +367,7 @@ func use_vehicle() -> bool:
 	if near_vehicle == null or level != 0 or _busy:
 		return false
 	if near_vehicle.broken():
-		message.emit("망가져서 탈 수 없어요")
+		message.emit("망가져서 탈 수 없어요. 부품이 있으면 T로 고쳐요")
 		return true
 	vehicle = near_vehicle
 	vehicle.rider = self
@@ -415,7 +429,7 @@ func refuel() -> void:
 	if v == null or v.stats()["tank"] <= 0.0:
 		return
 	if fuel <= 0:
-		message.emit("연료통이 없어요 (창고 선반이나 상자 더미에서 찾을 수 있어요)")
+		message.emit("연료통이 없어요 (상인에게 사거나, 창고 선반이나 상자 더미에서 찾을 수 있어요)")
 		return
 	if v.air:
 		message.emit("떠 있을 때는 넣을 수 없어요")
@@ -426,6 +440,26 @@ func refuel() -> void:
 	fuel -= 1
 	message.emit("%s에 연료를 넣었어요 (연료 %d%%, 남은 연료통 %d)" % [v.label(), v.fuel_pct(), fuel])
 	Sfx.play("pickup")
+
+
+## T키를 누르고 있으면 옆의 탈것을 고쳐요. 움직이거나 손을 떼면 취소돼요. 계속 누르고 있으면 이어서 고쳐요.
+func _repair(delta: float) -> void:
+	var v := near_vehicle
+	if v == null or not v.can_repair() or parts < v.repair_cost() or moving or menu_open \
+			or search_progress > 0.0 or not Input.is_physical_key_pressed(KEY_T):
+		repair_progress = 0.0
+		return
+	hint = "%s 고치는 중   내구도 %d%%   (남은 부품 %d)" % [v.label(), v.hp_pct(), parts]
+	repair_progress += delta / REPAIR_TIME
+	if repair_progress < 1.0:
+		return
+	repair_progress = 0.0
+	parts -= v.repair_cost()
+	v.repair()
+	world.make_noise(position, NOISE_BUILD * perk_f("build_noise", 1.0))
+	Sfx.play("hammer")
+	gain_tree_xp("engineer", 4.0)
+	message.emit("%s을(를) 고쳤어요 (내구도 %d%%, 남은 부품 %d)" % [v.label(), v.hp_pct(), parts])
 
 
 # ---------------------------------------------------------------- 교본 읽기
@@ -461,7 +495,7 @@ func read_pct(id: String) -> int:
 func _read(delta: float) -> void:
 	if reading == "":
 		return
-	if moving or search_progress > 0.0:
+	if moving or search_progress > 0.0 or repair_progress > 0.0:
 		if hint == "":
 			hint = "%s: 멈춰 서면 이어서 읽어요 (%d%%)" % [Books.title(reading), read_pct(reading)]
 		return
@@ -1406,6 +1440,7 @@ func get_item(item: String) -> int:
 		"scrap": return scrap
 		"part": return parts
 		"trap": return traps
+		"fuel": return fuel
 	return 0
 
 

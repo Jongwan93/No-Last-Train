@@ -7,9 +7,9 @@ extends Node
 ## 같은 물건을 많이 팔수록 값이 내려가고, 많이 살수록 값이 올라가요. 아침마다 절반쯤 회복돼요.
 
 const SELL_BASE := {"scrap": 8, "food": 3, "bandage": 6, "plank": 2, "part": 20}   # 상인이 사주는 값
-const BUY_BASE := {"plank": 4, "food": 6, "bandage": 12}               # 상인이 파는 값
+const BUY_BASE := {"plank": 4, "food": 6, "bandage": 12, "fuel": 25}               # 상인이 파는 값
 const SELL_ORDER: Array[String] = ["scrap", "food", "bandage", "plank"]   # 1~4번 키
-const BUY_ORDER: Array[String] = ["plank", "food", "bandage"]             # 5~7번 키
+const BUY_ORDER: Array[String] = ["plank", "food", "bandage"]             # 5~7번 키 (연료통은 C키)
 const SELL_DROP := 0.06           # 하나 팔 때마다 값이 이만큼 내려가요
 const SELL_FLOOR := 0.4
 const BUY_RISE := 0.05            # 하나 살 때마다 값이 이만큼 올라가요
@@ -20,7 +20,7 @@ const HIRE_REP := 50.0            # 이 평판부터 주민을 소개받을 수 
 const HIRE_PRICE := 150
 
 var sell_mult := {"scrap": 1.0, "food": 1.0, "bandage": 1.0, "plank": 1.0, "part": 1.0}
-var buy_mult := {"plank": 1.0, "food": 1.0, "bandage": 1.0}
+var buy_mult := {"plank": 1.0, "food": 1.0, "bandage": 1.0, "fuel": 1.0}
 var contract := {}                # {"item", "count", "reward", "done"}
 
 var cell := Vector2i.ZERO         # 이 상인이 있는 칸
@@ -197,6 +197,7 @@ func menu_text(p: Player) -> String:
 	for i in BUY_ORDER.size():
 		var item := BUY_ORDER[i]
 		lines.append("  %d   %s   -%d원" % [i + 5, Player.ITEM_NAME[item], buy_price(item)])
+	lines.append("  C   연료통   -%d원      (가진 것 %d)" % [buy_price("fuel"), p.fuel])
 	lines.append("")
 	if contract["done"]:
 		lines.append("[ 의뢰 ]  오늘 의뢰 완료. 내일 아침에 새 의뢰가 나와요")

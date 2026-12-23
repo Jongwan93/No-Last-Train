@@ -47,7 +47,7 @@ var _want_save := false           # 저장 예약 (동작이 끝나면 저장해
 var _save_note := ""
 
 var vehicles: Node                # 탈것들 (지금 올라와 있는 구역의 것만)
-var _veh_used := {}               # 플레이어가 탄 적 있는 탈것의 번호 (원래 자리에 다시 생기지 않게)
+var _veh_used := {}               # 플레이어가 타거나 손댄 적 있는 탈것의 번호 (원래 자리에 다시 생기지 않게)
 var _veh_records := {}            # 탄 적 있는 탈것 중 먼 곳에 세워 둔 것들. 번호 → 상태
 var _dev_count := 0
 var books_open := false
@@ -321,6 +321,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		gear_page = not gear_page
 		Sfx.play("ui")
 		return
+	if key == KEY_C and trade_open and not gear_page:
+		Sfx.play("ui")
+		hud.show_message(near_trader().buy(player, "fuel"))
+		return
 	if key == KEY_Y and trade_open:
 		hud.show_message(near_trader().hire(player, world), 3.0)
 		return
@@ -453,6 +457,7 @@ func vehicles_to_save() -> Dictionary:
 	var recs: Array = _veh_records.values()
 	for v: Vehicle in vehicles.get_children():
 		if v.used:
+			_veh_used[v.id] = true   # 타지 않고 고치거나 연료만 넣은 것도 두 대로 생기지 않게
 			recs.append(v.to_record())
 	return {"used": _veh_used.keys(), "records": recs}
 
@@ -491,6 +496,7 @@ func _dev_menu_text() -> String:
 		"  1   자전거 소환", "  2   오토바이 소환", "  3   자동차 소환",
 		"  4   보트 소환 (가까운 물 위에)", "  5   헬기 소환", "  6   경비행기 소환 (가까운 도로 위에)", "",
 		"  7   탈것 숙련도 전부 최고로", "  8   교본 전부 받기", "  9   연료통 5개 받기",
+		"  0   부품 10개 받기",
 	])
 
 
@@ -534,6 +540,9 @@ func _dev_key(n: int) -> String:
 	if n == 9:
 		player.add_item("fuel", 5)
 		return "연료통 5개를 받았어요"
+	if n == 0:
+		player.add_item("part", 10)
+		return "부품 10개를 받았어요"
 	return ""
 
 

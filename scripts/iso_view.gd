@@ -1001,10 +1001,11 @@ func _draw_player() -> void:
 	_draw_person(player.position, player.lift, player.look, player.anim_phase,
 		player.moving, player.sprinting, pose, PLAYER_LOOK, player.hurt_flash / 0.3)
 	# 상자를 뒤지는 동안 머리 위에 진행 막대가 차올라요.
-	if player.search_progress > 0.0:
+	var work := maxf(player.search_progress, player.repair_progress)
+	if work > 0.0:
 		var at := _iso(player.position) - Vector2(18, player.lift * WorldMap.LOW_H + 62)
 		draw_rect(Rect2(at, Vector2(36, 6)), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(at + Vector2(1, 1), Vector2(34 * player.search_progress, 4)), Color("f2c94c"))
+		draw_rect(Rect2(at + Vector2(1, 1), Vector2(34 * work, 4)), Color("f2c94c"))
 
 
 func _draw_zombie(z: Zombie) -> void:

@@ -23,6 +23,8 @@ const KINDS := {
 	"plane": {"name": "경비행기", "speed": 2100.0, "accel": 480.0, "turn": 1.3, "noise": 900.0, "tank": 360.0, "hp": 180.0,
 		"skill": "plane", "medium": "air", "cover": true, "ram": 0.0, "rough": 1.0},
 }
+const REPAIR_HP := 40.0          # 수리 한 번에 돌아오는 내구도
+const WRECK_PARTS := 3           # 완전히 망가진 것을 되살리는 첫 수리에 드는 부품 (그 뒤로는 1개씩)
 const FUEL_PER_CAN := 150.0      # 연료통 하나로 채워지는 양 (달릴 수 있는 초)
 const FLY_LIFT := 2.9            # 떠 있을 때의 높이 (낮은 건물 높이를 1로 쳤을 때). 높은 건물보다 높아요
 const RADIUS := 15.0
@@ -38,7 +40,7 @@ var fuel := 0.0
 var hp := 100.0
 var air := false                 # 떠 있는지
 var alt := 0.0                   # 화면에 보이는 높이 (0 = 땅, 1 = 다 떴음)
-var used := false                # 플레이어가 한 번이라도 탔는지 (탄 것만 저장해요)
+var used := false                # 플레이어가 타거나 연료를 넣거나 고친 적이 있는지 (그런 것만 저장해요)
 var rider: Player = null
 var spin := 0.0                  # 프로펠러 회전 (그리기용)
 var tint := 0                    # 색 (그리기용)
@@ -316,7 +318,27 @@ func refuel() -> bool:
 		return false
 	fuel = minf(tank, fuel + FUEL_PER_CAN)
 	_dry_told = false
+	used = true
 	return true
+
+
+func hp_pct() -> int:
+	return ceili(hp / float(KINDS[kind]["hp"]) * 100.0)
+
+
+func can_repair() -> bool:
+	return hp < float(KINDS[kind]["hp"])
+
+
+## 다음 수리 한 번에 드는 부품 수
+func repair_cost() -> int:
+	return WRECK_PARTS if broken() else 1
+
+
+## 한 번 고쳐요. 부품은 부르는 쪽(player.gd)에서 내요.
+func repair() -> void:
+	hp = minf(KINDS[kind]["hp"], hp + REPAIR_HP)
+	used = true
 
 
 func to_record() -> Dictionary:
