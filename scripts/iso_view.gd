@@ -19,6 +19,8 @@ var _stains: Array[Dictionary] = []  # 싸움이 남긴 핏자국 (오래된 것
 var fire_at := Vector2.INF           # 약탈자 야영지의 모닥불 (main.gd가 정해요)
 const STAINS_MAX := 160
 var _corpses: Array[Dictionary] = [] # 쓰러진 좀비 (잠시 뒤 사라져요)
+var _booms: Array[Dictionary] = []   # 터지는 중인 것들
+var _scorch: Array[Array] = []       # 그을린 자리 [어디, 반지름]
 var _tracers: Array[Dictionary] = [] # 총알이 지나간 자국
 
 const CORPSE_TIME := 25.0
@@ -119,6 +121,19 @@ func tracer(from: Vector2, to: Vector2, lift: float) -> void:
 	_tracers.append({"a": _iso(from) - up, "b": _iso(to) - Vector2(0, 26.0), "age": 0.0})
 
 
+## 포구의 불꽃. high = 땅에서의 높이(픽셀)
+func muzzle(at: Vector2, high: float) -> void:
+	_booms.append({"pos": at, "r": 34.0, "age": 0.55, "high": high})
+
+
+## 포탄이 터진 자리: 번쩍임, 불덩이, 연기, 그을린 땅
+func explode(at: Vector2, r: float) -> void:
+	_booms.append({"pos": at, "r": r, "age": 0.0, "high": 0.0})
+	_scorch.append([at, r])
+	if _scorch.size() > 40:
+		_scorch.pop_front()
+
+
 ## 쓰러진 좀비를 그 자리에 남겨요.
 func corpse(pos: Vector2, look: Vector2, kind: String) -> void:
 	_stain(pos, randf_range(13.0, 19.0))
@@ -176,6 +191,9 @@ func _process(delta: float) -> void:
 	for t in _tracers:
 		t["age"] += delta
 	_tracers = _tracers.filter(func(t: Dictionary) -> bool: return t["age"] < 0.09)
+	for b in _booms:
+		b["age"] += delta
+	_booms = _booms.filter(func(b: Dictionary) -> bool: return b["age"] < BOOM_TIME)
 	for c in _corpses:
 		c["age"] += delta
 	_corpses = _corpses.filter(func(c: Dictionary) -> bool: return c["age"] < CORPSE_TIME)
@@ -362,7 +380,7 @@ func _draw_storey() -> void:
 	var next := 0
 	for d in range(r.position.x + r.position.y, r.end.x + r.end.y - 1):
 		while next < actors.size() and actors[next]["depth"] <= d + 1:
-			_draw_actor(actors[next]["node"])
+			_draw_actor(actors[next]["node"], actors[next])
 			next += 1
 		for x in range(maxi(r.position.x, d - r.end.y + 1), mini(r.end.x - 1, d - r.position.y) + 1):
 			var cell := Vector2i(x, d - x)
@@ -375,7 +393,7 @@ func _draw_storey() -> void:
 				if not sight.cell_seen(cell):
 					_dim_from(from, 0.5 - 0.3 * _dusk())
 	while next < actors.size():
-		_draw_actor(actors[next]["node"])
+		_draw_actor(actors[next]["node"], actors[next])
 		next += 1
 	_flush()
 	_draw_bits()
@@ -397,11 +415,36 @@ func _line_up() -> Array[Dictionary]:
 				actors.append({"depth": _depth(n.position, high), "node": n})
 	if vehicles != null and not _within:
 		for car: Vehicle in vehicles.get_children():
-			if _view.grow(140.0).has_point(_iso(car.position) - Vector2(0, car.height() * WorldMap.LOW_H)):
-				# 떠 있는 것은 건물에 가려지지 않게 맨 나중에 그려요.
-				actors.append({"depth": 1e12 if car.alt > 0.3 else _depth(car.position, 0.0) + (2.5 if car.level > 0 else 0.01), "node": car})
+			if _view.grow(220.0).has_point(_iso(car.position) - Vector2(0, car.height() * WorldMap.LOW_H)):
+				var strips := _strips(car)
+				for i in strips.size():
+					actors.append({"depth": strips[i][2], "node": car, "strip": strips[i], "first": i == 0, "last": i == strips.size() - 1})
+				if strips.is_empty():
+					# 떠 있는 것은 건물에 가려지지 않게 맨 나중에 그려요.
+					actors.append({"depth": 1e12 if car.alt > 0.3 else _depth(car.position, 0.0) + (2.5 if car.level > 0 else 0.01), "node": car})
 	actors.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["depth"] < b["depth"])
 	return actors
+
+
+## 긴 차는 세로로 잘라서 조각마다 깊이를 따로 재요. 그래야 차 옆이나 뒤에 선 사람이 바르게 가려져요.
+## 조각: [화면에서 왼쪽 끝, 오른쪽 끝 (차 가운데가 0), 깊이]. 짧거나 떠 있는 것은 자르지 않아요 (빈 목록). 뒤 → 앞 순서예요
+func _strips(car: Vehicle) -> Array:
+	var long: float = car.stats()["len"]
+	if long < 2.2 or car.alt > 0.0 or car.level > 0 or not Art.ready() or car.stats()["medium"] != "ground":
+		return []
+	var across := car.heading.x - car.heading.y      # 앞으로 한 칸 갈 때 화면에서 옆으로 가는 정도
+	var down := car.heading.x + car.heading.y
+	var wide: float = (absf(across) * long + absf(down) * float(car.stats()["wide"])) * 32.0 * 0.5
+	var n := clampi(roundi(wide * 2.0 / 34.0), 1, 9)
+	var out := []
+	for i in n:
+		var a := lerpf(-wide, wide, float(i) / n)
+		var b := lerpf(-wide, wide, float(i + 1) / n)
+		var t := clampf((a + b) * 0.5 / 32.0 * across / (across * across + 0.12), -long * 0.5, long * 0.5)
+		out.append([a if i > 0 else -999.0, b if i < n - 1 else 999.0, _depth(car.position, 0.0) + down * t + 0.01])
+	if out[0][2] > out[-1][2]:
+		out.reverse()
+	return out
 
 
 ## 지도 전체를 뒤에서 앞으로 그려요.
@@ -409,6 +452,7 @@ func _draw_layer() -> void:
 	_m = _batch
 	_draw_traps()
 	_flush()
+	_draw_scorch()
 	_draw_stains()
 	_draw_corpses()
 	_flush()
@@ -432,7 +476,7 @@ func _draw_layer() -> void:
 			var node: Node2D = actors[next]["node"]
 			if node == player:
 				player_drawn = true
-			_draw_actor(node)
+			_draw_actor(node, actors[next])
 			next += 1
 		var xr := _x_range(d)
 		if d > _d1:
@@ -442,7 +486,7 @@ func _draw_layer() -> void:
 			continue
 		_draw_row(d, xr.x, xr.y, body, player_drawn and not elevated)
 	while next < actors.size():
-		_draw_actor(actors[next]["node"])
+		_draw_actor(actors[next]["node"], actors[next])
 		next += 1
 	_flush()
 	_draw_ziplines()
@@ -822,7 +866,55 @@ func _draw_signs() -> void:
 		draw_string(font, at - Vector2(size.x * 0.5, 2.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("f0e6d0"))
 
 
+const BOOM_TIME := 1.7
+
+func _draw_booms() -> void:
+	for b in _booms:
+		var at := _iso(b["pos"]) - Vector2(0, b["high"])
+		var r: float = b["r"]
+		var k: float = b["age"] / BOOM_TIME
+		if k < 0.12:
+			draw_circle(at, r * 1.5 * (1.0 - k * 4.0), Color(1.0, 0.95, 0.75, 0.75))
+		# 저마다 다른 쪽으로 부푸는 덩어리들: 불에서 연기로 식어요
+		for i in 14:
+			var h := Region._hash(i * 7 + int(b["pos"].x), i * 13) % 1000 / 1000.0
+			var way := Vector2.from_angle(i * 2.4 + h) * r * (0.25 + 0.6 * h) * (0.35 + 0.65 * sqrt(minf(1.0, k * 2.5)))
+			var puff := at + Vector2(way.x, way.y * 0.55 - r * (0.15 + h * 0.5) * k * 2.2)
+			var size := r * (0.2 + 0.2 * h) * (0.6 + k)
+			var hot := clampf(1.0 - k * (2.4 + h), 0.0, 1.0)
+			var col := Color(0.2, 0.19, 0.18).lerp(Color(1.0, 0.55 + 0.3 * hot, 0.15), hot)
+			col.a = clampf(1.0 - k, 0.0, 1.0) * (0.55 + 0.35 * hot)
+			draw_circle(puff, size, col)
+
+
+func _draw_scorch() -> void:
+	for s in _scorch:
+		if _view.grow(200.0).has_point(_iso(s[0])):
+			for i in 4:
+				_m.poly(_ellipse(_iso(s[0]), s[1] * (1.0 - i * 0.2), s[1] * (0.5 - i * 0.1)), Color(0.05, 0.045, 0.04, 0.2))
+
+
+## 포가 달린 차를 몰 때: 포탄이 떨어질 자리
+func _draw_reticle() -> void:
+	var car := player.vehicle
+	if car == null or not car.stats().has("gun") or player.dead or player.menu_open:
+		return
+	var gun: Dictionary = Vehicle.GUNS[car.stats()["gun"]]
+	var to := world.from_iso(get_global_mouse_position())
+	var far := to.distance_to(car.position)
+	var at := _iso(car.position + (to - car.position).limit_length(gun["reach"]))
+	var ok: bool = car.reload <= 0.0 and car.shells > 0 and far >= gun["near"] and absf(angle_difference(car.aim, (to - car.position).angle())) < 0.12
+	var col := Color(0.95, 0.95, 0.9, 0.75) if ok else Color(0.9, 0.45, 0.35, 0.6)
+	var r: float = maxf(18.0, gun["blast"] * 0.9)
+	var ring := _ellipse(at, r, r * 0.5)
+	ring.append(ring[0])
+	draw_polyline(ring, col, 1.6, true)
+	draw_circle(at, 2.5, col)
+
+
 func _draw_bits() -> void:
+	_draw_booms()
+	_draw_reticle()
 	for t in _tracers:
 		var k: float = 1.0 - t["age"] / 0.09
 		draw_line(t["a"], t["b"], Color(1.0, 0.92, 0.6, 0.8 * k), 2.0)
@@ -1520,7 +1612,8 @@ func _draw_street(x: int, y: int, pts: PackedVector2Array, paved: bool, h: int) 
 				for k: float in [0.06, 0.56]:
 					_m.poly(PackedVector2Array([_iso_t(x + 0.06, y + k), _iso_t(x + 0.94, y + k), _iso_t(x + 0.94, y + k + 0.26), _iso_t(x + 0.06, y + k + 0.26)]), white)
 			Sector.STALL:
-				_m.line(_iso_t(x, y), _iso_t(x, y + 1), white, 1.5)
+				if x & 1 == 0:
+					_m.line(_iso_t(x, y), _iso_t(x, y + 1), white, 1.5)
 				if world.paving_at(x + 1, y) != Sector.STALL:
 					_m.line(_iso_t(x + 1, y), _iso_t(x + 1, y + 1), white, 1.5)
 		if y & 63 == 50 and (x & 63) > 4 and (x & 63) < 61 and x % 6 < 3 and world.plan != null and world.plan.places.get(Vector2i(x >> 6, y >> 6), "") == "airport":
@@ -2650,9 +2743,12 @@ func _dim_from(from: int, k: float) -> void:
 		_m.cols[i] = Color(c.r * k, c.g * k, c.b * k, c.a)
 
 
-func _draw_actor(node: Node2D) -> void:
+func _draw_actor(node: Node2D, how := {}) -> void:
 	var from := _m.cols.size()
-	_draw_actor_full(node)
+	if how.has("strip"):
+		_vehicle_strip(node, how["strip"], how["first"], how["last"])
+	else:
+		_draw_actor_full(node)
 	if node is Vehicle and node.rider == null and not sight.sees(node.position, true):
 		_dim_from(from, 0.5 - 0.3 * _dusk())
 	# 시야에서 벗어나는 중이면 서서히 사라져요.
@@ -2679,7 +2775,18 @@ func _draw_actor_full(node: Node2D) -> void:
 
 # ---------------------------------------------------------------- 탈것
 
-const CAR_COLORS: Array[Color] = [Color("8a3b34"), Color("3d5a80"), Color("c9c2b0"), Color("4a5d43"), Color("2b2d33"), Color("b08a3c")]
+const CAR_COLORS: Array[Color] = [Color("e9eaea"), Color("2a2c30"), Color("b4b8bc"), Color("6b7076"), Color("e9eaea"), Color("26426e"), Color("a22a2c"), Color("3a6fae"), Color("2a2c30"), Color("44604e"), Color("c4b59a"), Color("8fb0c0")]
+## 이런 차는 어울리는 색이 따로 있어요
+const OWN_COLORS := {
+	"sports": [Color("d8342a"), Color("f0b01e"), Color("2b2d31"), Color("e9eaea"), Color("2f6fd0"), Color("e8641e")],
+	"dump": [Color("e2a02a"), Color("e2a02a"), Color("d86a24"), Color("5a7f9a")],
+	"truck": [Color("3a6fae"), Color("e9eaea"), Color("4a8f6a"), Color("a22a2c")],
+	"bus": [Color("2f6fc0"), Color("3f9a55"), Color("c8392e")],
+	"camper": [Color("4a86a8"), Color("8a6a4a"), Color("6a8f5a")],
+	"scooter": [Color("7fbfae"), Color("e9eaea"), Color("d8a23a"), Color("c8392e"), Color("2b2d31")],
+	"motorcycle": [Color("c8302a"), Color("2b2d31"), Color("2f5fb0"), Color("3f8a4a"), Color("d87a1e")],
+	"bicycle": [Color("3a7fb8"), Color("c8392e"), Color("2b2d31"), Color("4f9a6a")],
+}
 
 ## 탈것의 한 부분인 상자. c = 탈것 중심(칸 좌표), f = 향한 방향, f0~f1 = 앞뒤, s0~s1 = 좌우 (칸 단위), z0~z1 = 높이(픽셀)
 func _obox(c: Vector2, f: Vector2, f0: float, f1: float, s0: float, s1: float, z0: float, z1: float, col: Color) -> void:
@@ -2713,13 +2820,17 @@ func _quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color) -> void:
 		_m.poly(PackedVector2Array([a, b, c, d]), col)
 
 
+func _car_color(car: Vehicle) -> Color:
+	var all: Array = OWN_COLORS.get(car.kind, CAR_COLORS)
+	var col: Color = all[car.tint % all.size()]
+	return col.lerp(Color("4a3a30"), 0.6) if car.broken() else col
+
+
 func _draw_vehicle(car: Vehicle) -> void:
 	var c := car.position / WorldMap.TILE
 	var f := car.heading
 	var up := car.height() * WorldMap.LOW_H
-	var col: Color = CAR_COLORS[car.tint % CAR_COLORS.size()]
-	if car.broken():
-		col = col.lerp(Color("3a3632"), 0.7)
+	var col := _car_color(car)
 	var ground := _iso(car.position) - Vector2(0, 0.0 if car.air else world.lift_of(car.level) * WorldMap.LOW_H)
 	var dark := Color("1c1d20")
 	if Art.ready():
@@ -2730,7 +2841,7 @@ func _draw_vehicle(car: Vehicle) -> void:
 	var big := 1.0 if car.kind in ["car", "boat"] else (1.5 if car.kind in ["helicopter", "plane"] else 0.6)
 	if car.kind != "boat":
 		_m.poly(_ellipse(ground + Vector2(3, 3), 34.0 * big * sh, 15.0 * big * sh), Color(0, 0, 0, 0.3 * sh))
-	match car.kind:
+	match "car" if car.stats()["cover"] and car.stats()["medium"] == "ground" else car.kind:
 		"car":
 			for side: float in [-0.42, 0.34]:
 				_obox(c, f, -0.62, -0.38, side, side + 0.08, 0.0, 8.0, dark)
@@ -2741,7 +2852,7 @@ func _draw_vehicle(car: Vehicle) -> void:
 			if not car.broken():
 				_obox(c, f, 0.84, 0.89, -0.36, -0.2, 9.0, 13.0, Color("f2e6b0"))
 				_obox(c, f, 0.84, 0.89, 0.2, 0.36, 9.0, 13.0, Color("f2e6b0"))
-		"motorcycle", "bicycle":
+		"motorcycle", "bicycle", "scooter":
 			var thin := 0.035 if car.kind == "bicycle" else 0.07
 			var body_h := 12.0 if car.kind == "bicycle" else 15.0
 			_obox(c, f, -0.48, -0.2, -thin, thin, 0.0, 11.0, dark)
@@ -2784,20 +2895,47 @@ func _draw_vehicle(car: Vehicle) -> void:
 			_m.line(tip - sweep, tip + sweep, Color(0.1, 0.1, 0.12, 0.8), 3.0)
 
 
+const SEATS := {"motorcycle": "ride", "scooter": "scoot", "bicycle": "cycle"}
+
+func _vehicle_id(car: Vehicle, angle: float, more := "") -> String:
+	var n := 16 if car.kind in ["helicopter", "plane"] else 32
+	return "v_%s%s/%d" % [car.kind, more, posmod(roundi(angle / TAU * n), n)]
+
+
+## 긴 차의 한 조각. 가장 뒤 조각에서 그림자를, 마지막 조각에서 포탑을 그려요
+func _vehicle_strip(car: Vehicle, strip: Array, first: bool, last: bool) -> void:
+	var id := _vehicle_id(car, car.heading.angle())
+	var at := _iso(car.position)
+	var own := Color(0.5, 0.45, 0.41) if car.broken() else Color.WHITE
+	if first and Art.has(id + "s"):
+		_m.sprite(Art.at(id + "s"), at, Color.BLACK)
+	for layer: Array in [[id, own], [id + "p", _faded(_car_color(car), 0.06, 1.12)]]:
+		if Art.has(layer[0]):
+			var e: Array = Art.at(layer[0])
+			var x0 := clampf((strip[0] + e[3].x) / e[2].x, 0.0, 1.0)
+			var x1 := clampf((strip[1] + e[3].x) / e[2].x, 0.0, 1.0)
+			if x1 > x0:
+				_m.strip(e, at - Vector2(e[3].x, 0), layer[1], x0, x1)
+	if last and car.stats().has("gun"):
+		var mount := car.position + car.heading * float(car.stats()["mount"]) * WorldMap.TILE
+		_prop_art(_vehicle_id(car, car.aim, "_gun"), _iso(mount), own)
+
+
 ## 새 그림으로 탈것 하나. 구워 둔 여러 방향 가운데 가장 가까운 것을 써요.
 func _vehicle_art(car: Vehicle, ground: Vector2, up: float, col: Color) -> void:
-	var n := 16 if car.kind in ["helicopter", "plane"] else 32
-	var id := "v_%s/%d" % [car.kind, posmod(roundi(car.heading.angle() / TAU * n), n)]
+	var id := _vehicle_id(car, car.heading.angle())
 	var own := Color.WHITE
 	if car.broken():
-		own = Color(0.5, 0.47, 0.44)
-	if n == 16:
+		own = Color(0.5, 0.45, 0.41)
+	if car.kind in ["helicopter", "plane"]:
 		var sh := 1.0 - car.alt * 0.45
 		_m.poly(_ellipse(ground + Vector2(4, 3), 50.0 * sh, 22.0 * sh), Color(0, 0, 0, 0.34 * sh))
-	_prop_art(id, _iso(car.position) - Vector2(0, up), own, _faded(col, 0.3, 1.0), 1.0, car.kind != "boat")
-	if car.kind in ["motorcycle", "bicycle", "boat"] and car.rider != null:
-		var riding := Vector2(car.heading.x - car.heading.y, car.heading.x + car.heading.y)
-		_player_art(car.position, 0.12 if car.kind == "boat" else 0.16, riding, "sit", 0.0, false)
+	_prop_art(id, _iso(car.position) - Vector2(0, up), own, _faded(col, 0.06, 1.12), 1.0, car.kind != "boat")
+	var riding := Vector2(car.heading.x - car.heading.y, car.heading.x + car.heading.y)
+	if car.rider != null and SEATS.has(car.kind):
+		_player_art(car.position, 0.0, riding, SEATS[car.kind], 0.0, false)
+	elif car.rider != null and car.kind == "boat":
+		_player_art(car.position, 0.12, riding, "sit", 0.0, false)
 	elif car.kind == "helicopter":
 		var c := car.position / WorldMap.TILE
 		var hub := _iso_t(c.x, c.y) - Vector2(0, up + 38.0)
@@ -2981,7 +3119,7 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 	var ground := _iso(pos)
 	var surface := world.lift_of(world.roof_of(world.cell_of(pos))) * WorldMap.LOW_H if lift > 0.5 else 0.0
 	var height := lift * WorldMap.LOW_H
-	if pose != "down" and pose != "sit":
+	if not pose in ["down", "sit", "ride", "scoot", "cycle"]:
 		var shrink := clampf(1.0 - maxf(0.0, height - surface) / 160.0, 0.5, 1.0) * (1.35 if who[0] == "brute" else 1.0)
 		_m.poly(_ellipse(ground - Vector2(-3, surface), 13.0 * shrink, 6.0 * shrink), Color(0, 0, 0, 0.38 * alpha))
 	var at := ground - Vector2(0, height)

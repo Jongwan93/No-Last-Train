@@ -208,6 +208,8 @@ func _build() -> void:
 	_streams["gunshot"] = _stream(_mix(_noise(0.22, 3.0, 0.75), _tone(0.16, 190.0, 50.0, 2.0), 0.9), 0.85)
 	_streams["shotgun"] = _stream(_mix(_noise(0.4, 2.2, 0.5), _tone(0.3, 120.0, 35.0, 1.6), 1.0), 0.9)
 	_streams["rifle"] = _stream(_mix(_noise(0.3, 2.6, 0.85), _tone(0.22, 240.0, 45.0, 1.8), 0.9), 0.9)
+	_streams["cannon"] = _stream(_mix(_noise(0.7, 1.4, 0.35), _tone(0.6, 95.0, 24.0, 1.2), 1.1), 1.0)
+	_streams["boom"] = _stream(_mix(_noise(1.3, 1.0, 0.25), _tone(1.0, 70.0, 20.0, 1.0), 1.0), 1.0)
 	_streams["reload"] = _stream(_join(_mix(_tone(0.04, 700.0, 500.0, 3.0), _noise(0.03, 4.0, 0.9), 1.0), _noise(0.05, 3.0, 0.6)), 0.4)
 	_streams["empty"] = _stream(_mix(_tone(0.03, 900.0, 700.0, 3.0), _noise(0.02, 4.0, 0.9), 1.0), 0.3)
 	# 발전기: 낮게 웅웅거리며 덜덜 떨리는 소리가 끊김 없이 이어져요.

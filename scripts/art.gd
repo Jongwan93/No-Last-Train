@@ -104,6 +104,11 @@ static func frame(who: String, look: Vector2, ph: float, moving: bool, fast: boo
 	var anim := pose
 	var i := 0
 	match pose:
+		"ride", "scoot", "cycle":
+			# 두 바퀴에 앉은 자세는 32방향으로 구워 뒀어요. 자전거는 페달을 밟아요
+			if pose == "cycle":
+				anim = "cyc" + "abcd"[int(fposmod(ph, TAU) / TAU * 4.0) % 4]
+			return [anim, posmod(roundi(look.angle() / (PI / 16.0)), 32)]
 		"climb":
 			i = int(time * 9.0)
 		"shamble", "reach":

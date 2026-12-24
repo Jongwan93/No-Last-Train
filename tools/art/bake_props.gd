@@ -1,8 +1,8 @@
 extends SceneTree
 ## 가구, 탈것, 시설 그림을 구워요.  godot --path . -s <이 파일의 전체 경로> -- 저장할폴더 [furn | veh | site]
-## 조각 하나 = [u0, v0, u1, v1, z0, z1, 색, 재질, 둥글기, 모양, 좁아짐]
+## 조각 하나 = [u0, v0, u1, v1, z0, z1, 색, 재질, 둥글기, 모양, 앞뒤로 좁아짐, 앞으로 밀림, 좌우로 좁아짐]
 ##   u = 벽을 따라 가로(0~1), v = 벽에서 방 안쪽으로(0~1), z = 높이(픽셀. 사람 키가 52쯤)
-##   재질: 1 나무, 2 쇠, 3 천, 4 유리, 5 풀, 6 칠(게임에서 색을 곱해요), 7 빛, 8 그 밖, 9 천 (게임에서 색을 곱해요)
+##   재질: 1 나무, 2 쇠, 3 천, 4 유리, 5 풀, 6 칠(게임에서 색을 곱해요), 7 빛, 8 그 밖, 9 천 (게임에서 색을 곱해요), 10 정해진 색의 칠, 11 얼룩무늬
 ##   모양: 0 상자, 1 옆으로 누운 원통, 2 선 원통, 3 공, 4 앞뒤로 누운 원통
 const SS := 4
 const ZPX := 39.192                # 높이 한 칸이 화면에서 몇 픽셀인지
@@ -40,39 +40,60 @@ func _initialize() -> void:
 		for id: String in all:
 			await _sheet("s_" + id, all[id], 1, Vector2i(88, 100), Vector2i(44, 76), 0)
 	if part in ["", "veh"]:
-		var all := _vehicles()
+		var one: String = args[2] if args.size() > 2 else ""      # 하나만 구울 때 그 이름
+		var others := _others()
+		for id: String in others:
+			if one == "" or one == id:
+				var big := id != "boat"
+				await _sheet("v_" + id, others[id], 16 if big else 32, Vector2i(200, 176) if big else Vector2i(120, 100), Vector2i(100, 116) if big else Vector2i(60, 64), 1)
+		var all: Dictionary = load(get_script().resource_path.get_base_dir() + "/vehicles.gd").new().all()
 		for id: String in all:
-			var big := id in ["helicopter", "plane"]
-			await _sheet("v_" + id, all[id], 16 if big else 32, Vector2i(200, 176) if big else Vector2i(120, 100), Vector2i(100, 116) if big else Vector2i(60, 64), 1)
+			if one != "" and not one.split(",").has(id):
+				continue
+			# 어느 쪽을 봐도 들어가는 칸의 크기. 그림자는 오른쪽 위로 져요
+			var v: Dictionary = all[id]
+			var r := Vector2(v["l"], v["w"]).length() * 0.5 * 45.2548
+			var shade: float = v["h"] if v["shadow"] else 0.0
+			var foot := Vector2i(ceili(r) + 6, ceili(r * 0.5 + maxf(v["h"], shade * 0.6)) + 8)
+			var cell := Vector2i(ceili((r * 2.0 + 12.0 + shade * 0.8) / 20.0) * 20, ceili((foot.y + r * 0.5 + 8.0) / 20.0) * 20)
+			await _sheet("v_" + id, v["parts"], 32, cell, foot, 1, v["shadow"])
 	quit()
 
 
 ## 한 물건을 n방향으로 찍어서 가로 8칸짜리 한 장으로 저장해요. way = 1이면 탈것 (앞 = +x)
-func _sheet(id: String, parts: Array, n: int, cell: Vector2i, foot: Vector2i, way: int) -> void:
+func _sheet(id: String, parts: Array, n: int, cell: Vector2i, foot: Vector2i, way: int, shadow := true) -> void:
+	# 한 줄(8방향)씩 찍어서 이어 붙여요. 큰 차를 한꺼번에 찍으면 그래픽 카드가 힘들어해요
 	var cols := mini(n, 8)
-	_view.size = Vector2i(cell.x * cols, cell.y * ceili(n / 8.0)) * SS
-	while _rects.size() < n:
+	var rows := ceili(n / 8.0)
+	_view.size = Vector2i(cell.x * cols, cell.y) * SS
+	while _rects.size() < 8:
 		var r := ColorRect.new()
 		r.material = ShaderMaterial.new()
 		r.material.shader = _shader
 		_view.add_child(r)
 		_rects.append(r)
-	for i in _rects.size():
-		var r := _rects[i]
-		r.visible = i < n
-		if i >= n:
-			continue
-		r.size = cell * SS
-		r.position = Vector2(i % 8 * cell.x, i / 8 * cell.y) * SS
-		_send(r.material, parts, i, n, way)
-		r.material.set_shader_parameter("cell", Vector2(cell))
-		r.material.set_shader_parameter("foot", Vector2(foot))
-		r.material.set_shader_parameter("dirt", 0.35)
-		r.material.set_shader_parameter("reach", 0.45 if id.begins_with("f_") else (0.9 if id.begins_with("s_") else 2.5))
-	for k in 2:
-		await process_frame
-	await RenderingServer.frame_post_draw
-	_view.get_texture().get_image().save_png("%s/%s-%d-%d-%d-%d-%d.png" % [_out, id, n, cell.x, cell.y, foot.x, foot.y])
+	var sheet := Image.create_empty(cell.x * cols * SS, cell.y * rows * SS, false, Image.FORMAT_RGBA8)
+	for row in rows:
+		for k in 8:
+			var r := _rects[k]
+			var i := row * 8 + k
+			r.visible = i < n
+			if i >= n:
+				continue
+			r.size = cell * SS
+			r.position = Vector2(k * cell.x, 0) * SS
+			_send(r.material, parts, i, n, way)
+			var veh := id.begins_with("v_")
+			for pair: Array in [["cell", Vector2(cell)], ["foot", Vector2(foot)], ["dirt", 0.1 if veh else 0.35], ["glossy", 1.0 if veh else 0.0],
+					["reach", 0.45 if id.begins_with("f_") else (0.9 if id.begins_with("s_") else (3.2 if shadow else 0.0))]]:
+				r.material.set_shader_parameter(pair[0], pair[1])
+		for k in 2:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var shot := _view.get_texture().get_image()
+		shot.convert(Image.FORMAT_RGBA8)
+		sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, shot.get_size()), Vector2i(0, row * cell.y * SS))
+	sheet.save_png("%s/%s-%d-%d-%d-%d-%d.png" % [_out, id, n, cell.x, cell.y, foot.x, foot.y])
 
 
 func _send(mat: ShaderMaterial, parts: Array, i: int, n: int, way: int) -> void:
@@ -102,7 +123,8 @@ func _send(mat: ShaderMaterial, parts: Array, i: int, n: int, way: int) -> void:
 		var col := Color(String(p[6]))
 		a.append(Vector4(mid.x, mid.y, (z0 + z1) * 0.5, ang))
 		b.append(Vector4(h.x, h.y, h.z, minf(round_k, minf(h.x, minf(h.y, h.z)) * 0.98)))
-		c.append(Vector4(kind, p[7], p[10] if p.size() > 10 else 0.0, 0.0))
+		var thin: float = p[10] if p.size() > 10 else 0.0
+		c.append(Vector4(kind, p[7], thin, p[12] if p.size() > 12 else thin))
 		d.append(Vector4(col.r, col.g, col.b, p[11] if p.size() > 11 else 0.0))
 	assert(a.size() <= 72, "조각이 너무 많아요")
 	mat.set_shader_parameter("count", a.size())
@@ -265,31 +287,10 @@ func _sites() -> Dictionary:
 
 # ---------------------------------------------------------------- 탈것 (앞 = +x, 옆 = y, 단위는 칸)
 
-func _vehicles() -> Dictionary:
+## 물과 하늘의 탈것. 땅 위의 것은 vehicles.gd에 있어요
+func _others() -> Dictionary:
 	var tire := "17181a"
-	var hub := "7f8484"
-	var glass := "26343d"
-	var car: Array = [
-		[-0.9, -0.38, 0.9, 0.38, 6, 17, "b4b4b4", P, 0.09], [-0.86, -0.36, -0.42, 0.36, 14, 19.5, "b4b4b4", P, 0.08], [0.3, -0.35, 0.86, 0.35, 13, 18.5, "b8b8b8", P, 0.09, 0, 0.06],
-		[-0.6, -0.34, 0.42, 0.34, 17, 30, glass, G, 0.05, 0, 0.26, -0.04], [-0.46, -0.27, 0.2, 0.27, 29, 32, "bababa", P, 0.05], [-0.1, -0.33, -0.04, 0.33, 17, 30, "9c9c9c", P, 0.01, 0, 0.2],
-		[0.84, -0.36, 0.94, 0.36, 5, 10, "3a3d3f", M, 0.03], [-0.94, -0.36, -0.84, 0.36, 5, 10, "3a3d3f", M, 0.03], [0.87, -0.33, 0.915, -0.18, 11, 15, "c9c3a0", G, 0.01], [0.87, 0.18, 0.915, 0.33, 11, 15, "c9c3a0", G, 0.01],
-		[-0.915, -0.34, -0.87, -0.2, 11, 15, "7a221c", G, 0.01], [-0.915, 0.2, -0.87, 0.34, 11, 15, "7a221c", G, 0.01], [0.885, -0.14, 0.915, 0.14, 11, 14.5, "1f2224", M], [0.16, -0.42, 0.24, -0.36, 19, 22, "8c8c8c", P], [0.16, 0.36, 0.24, 0.42, 19, 22, "8c8c8c", P]]
-	for x: float in [-0.56, 0.54]:
-		for y: float in [-0.36, 0.36]:
-			car.append([x - 0.165, y - 0.055, x + 0.165, y + 0.055, 0, 13, tire, O, 0.02, 1])
-			car.append([x - 0.085, y - 0.065, x + 0.085, y + 0.065, 3, 10, hub, M, 0.01, 1])
-	var bike := func(motor: bool) -> Array:
-		var out: Array = []
-		var r := 0.17 if motor else 0.165
-		var w := 0.045 if motor else 0.014
-		for x: float in [-0.36, 0.36]:
-			out.append([x - r, -w, x + r, w, 0, r * 2.0 * ZPX, tire, O, 0.012, 1])
-			out.append([x - r * 0.45, -w - 0.01, x + r * 0.45, w + 0.01, r * 1.1 * ZPX * 0.5, r * 1.45 * ZPX, hub, M, 0.01, 1])
-		if motor:
-			out += [[-0.2, -0.07, 0.2, 0.07, 6, 15, "4a4d50", M, 0.04], [-0.02, -0.08, 0.28, 0.08, 15, 22, "b4b4b4", P, 0.07], [-0.44, -0.07, 0.0, 0.07, 15, 19, "1e1c1c", C, 0.04], [0.28, -0.03, 0.36, 0.03, 8, 25, "6b7072", M, 0.02], [0.22, -0.2, 0.28, 0.2, 24, 26, "2a2c2e", M, 0.01], [0.34, -0.06, 0.42, 0.06, 18, 24, "c9c3a0", G, 0.03], [-0.5, -0.12, -0.1, -0.07, 6, 9, "8a8f8f", M, 0.02], [-0.5, -0.05, -0.28, 0.05, 13, 16, "a4a4a4", P, 0.03]]
-		else:
-			out += [[-0.24, -0.015, 0.24, 0.015, 17, 19, "b4b4b4", P, 0.01], [-0.12, -0.015, -0.07, 0.015, 7, 24, "b4b4b4", P, 0.01], [-0.12, -0.012, 0.3, 0.012, 6, 8, "a4a4a4", P, 0.01, 0, 0.0], [0.24, -0.015, 0.29, 0.015, 6, 27, "a8a8a8", P, 0.01], [-0.18, -0.045, -0.02, 0.045, 24, 27, "1e1c1c", C, 0.03], [0.22, -0.17, 0.27, 0.17, 27, 28.5, "3a3d3f", M, 0.01], [-0.12, -0.06, -0.02, 0.06, 5, 8, "3a3d3f", M, 0.01]]
-		return out
+	var glass := "1d2a33"
 	var boat: Array = [[-0.9, -0.36, 0.62, 0.36, 0, 11, "a39c8c", W, 0.06, 0, -0.12], [0.5, -0.31, 0.78, 0.31, 0.5, 11, "a39c8c", W, 0.05, 0, -0.14], [0.66, -0.24, 0.93, 0.24, 1.5, 11.6, "a39c8c", W, 0.06, 0, -0.18], [0.82, -0.15, 1.06, 0.15, 3, 12.4, "a39c8c", W, 0.07, 0, -0.2], [-0.8, -0.29, 0.6, 0.29, 9, 11.5, "4d3a27", W, 0.02], [-0.92, -0.38, 0.66, -0.33, 10, 13, "b0b0b0", P, 0.01], [-0.92, 0.33, 0.66, 0.38, 10, 13, "b0b0b0", P, 0.01], [-0.46, -0.31, -0.28, 0.31, 11, 15, "6e5233", W], [0.16, -0.31, 0.34, 0.31, 11, 15, "6e5233", W], [-1.02, -0.08, -0.88, 0.08, 4, 20, "2f3335", M, 0.04]]
 	var heli: Array = [[-0.62, -0.38, 0.62, 0.38, 5, 28, "b4b4b4", P, 0.2], [0.3, -0.33, 0.98, 0.33, 6, 25, glass, G, 0.2], [-1.75, -0.07, -0.5, 0.07, 16, 23, "acacac", P, 0.05], [-1.86, -0.03, -1.62, 0.03, 16, 38, "b4b4b4", P, 0.02], [-1.8, -0.22, -1.66, 0.22, 20, 22, "a4a4a4", P, 0.01], [-0.4, -0.2, 0.2, 0.2, 27, 32, "9c9c9c", P, 0.08], [-0.13, -0.05, -0.03, 0.05, 31, 38, "2a2c2e", M, 0.02, 2],
 		[-0.6, -0.48, 0.7, -0.43, 0, 2.5, "2a2c2e", M, 0.02], [-0.6, 0.43, 0.7, 0.48, 0, 2.5, "2a2c2e", M, 0.02], [-0.32, -0.46, -0.27, 0.46, 2, 7, "2a2c2e", M], [0.32, -0.46, 0.37, 0.46, 2, 7, "2a2c2e", M], [-0.3, 0.375, 0.16, 0.395, 9, 25, "a0a0a0", P], [-0.24, 0.385, 0.08, 0.405, 17, 24, glass, G], [-0.24, -0.405, 0.08, -0.385, 17, 24, glass, G]]
@@ -297,4 +298,4 @@ func _vehicles() -> Dictionary:
 		[-1.38, -0.56, -1.06, 0.56, 14, 16, "b4b4b4", P, 0.02], [-1.4, -0.03, -1.08, 0.03, 15, 36, "b4b4b4", P, 0.02, 0, 0.25], [1.0, -0.05, 1.1, 0.05, 11, 15, "3a3d3f", M, 0.04]]
 	for w: Array in [[0.12, -0.42], [0.12, 0.42], [0.78, 0.0]]:
 		plane.append([w[0] - 0.08, w[1] - 0.035, w[0] + 0.08, w[1] + 0.035, 0, 6.3, tire, O, 0.02, 1])
-	return {"car": car, "motorcycle": bike.call(true), "bicycle": bike.call(false), "boat": boat, "helicopter": heli, "plane": plane}
+	return {"boat": boat, "helicopter": heli, "plane": plane}

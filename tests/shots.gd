@@ -295,3 +295,35 @@ func shot_metrores(m) -> void: await core(m, 3, Vector2i(3, 40), Vector2i(0, -18
 func shot_big(m) -> void: await core(m, 2)
 func shot_mid(m) -> void: await core(m, 1, Vector2i(6, 30), Vector2i(1, 1))
 func shot_village(m) -> void: await core(m, 0)
+## 땅 위의 탈것 전부 (화면에 7개씩 네 줄)
+func shot_garage(m) -> void:
+	await go(m, "airport", Vector2i(32, 40)); m.player.position += Vector2(0, 240)
+	var w = m.world; var mid: Vector2 = w.iso(m.player.position); var i := 0
+	for v in m.vehicles.get_children(): v.queue_free()
+	for kind in Vehicle.KINDS:
+		if Vehicle.KINDS[kind]["medium"] != "ground": continue
+		var at: Vector2 = w.from_iso(mid + Vector2((i % 6 - 2.5) * 285, (i / 6 - 1.5) * 235 + 30))
+		m._make_vehicle({"id": "s%d" % i, "kind": kind, "x": at.x, "y": at.y, "dir": [0.35, 1.2, 2.0, -0.4, 0.0, 1.57][(i * 5 + i / 6) % 6], "fuel": 100.0, "hp": 200.0, "tint": i, "shells": 5})
+		i += 1
+	m.player.position += Vector2(20, 20)
+	await create_timer(0.3).timeout; m.cam.reset_smoothing()
+## 탱크를 몰며 쏘는 중
+func shot_tank(m) -> void:
+	await core(m, 2)
+	var p = m.player
+	var v = m._make_vehicle({"id": "t", "kind": "tank", "x": p.position.x, "y": p.position.y, "dir": -PI / 2, "fuel": 600.0, "hp": 2600.0, "shells": 9})
+	for i in 5: m._make_vehicle({"id": "p%d" % i, "kind": ["taxi", "bus", "police", "sports", "suv"][i], "x": p.position.x + (110 if i % 2 else -110), "y": p.position.y - 360 + i * 170, "dir": PI / 2, "fuel": 100.0, "hp": 200.0, "tint": i})
+	await create_timer(0.1).timeout
+	p.near_vehicle = v; p.use_vehicle(); p.prof["drive"] = 3; await create_timer(0.3).timeout
+	v.trip = 164.6
+	print(v.fire(p.position + Vector2(10, -420))); v.aim = -PI / 2; p.set_process(false); await create_timer(0.38).timeout
+func shot_ride2(m) -> void:
+	await core(m, 1, Vector2i(3, 30))
+	var p = m.player
+	for i in 3:
+		m._make_vehicle({"id": "b%d" % i, "kind": ["scooter", "bicycle", "van"][i], "x": p.position.x + 80 + i * 60, "y": p.position.y + 120 - i * 160, "dir": 0.8 + i, "fuel": 100.0, "hp": 100.0, "tint": i})
+	var v = m._make_vehicle({"id": "d", "kind": "motorcycle", "x": p.position.x, "y": p.position.y, "dir": PI / 2, "fuel": 300.0, "hp": 100.0})
+	await create_timer(0.1).timeout
+	p.near_vehicle = v; p.use_vehicle(); p.prof["bike"] = 3
+	var e := InputEventKey.new(); e.physical_keycode = KEY_W; e.keycode = KEY_W; e.pressed = true; Input.parse_input_event(e)
+	await create_timer(0.9).timeout

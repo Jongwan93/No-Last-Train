@@ -42,6 +42,7 @@ func run() -> void:
 	elif part == "roof": await roof(m, p, car)
 	elif part == "trunksave": await trunksave(m, p, car)
 	elif part == "trunkgear": await trunkgear(m, p, car)
+	elif part == "fleet": await fleet(m, p, car)
 	else: await save(m, p, car)
 	print("DONE ", part, " FAILS ", fails)
 	quit(fails)
@@ -199,7 +200,7 @@ func block(m, p, car) -> void:
 		pos = w.next_step(pos, goal); through = through or w.parked.has(w.cell_of(pos))
 	ok(pos.distance_to(goal) < 1.0 and not through, "zombie path goes round")
 	var other = m._make_vehicle({"id": "x1", "kind": "car", "x": w.center_of(c + Vector2i(0, 3)).x, "y": w.center_of(c + Vector2i(0, 3)).y, "dir": -PI / 2, "fuel": 100.0, "hp": 300.0})
-	ok(other.fits(other.position) and not other.fits(car.position), "cars collide")
+	ok(other.fits(other.position) and not other.fits(car.position), "cars collide"); other.queue_free()
 	car.hp = 0.0; await wait(0.1); ok(w.walkable(c, 0), "wreck passable")
 	car.hp = 50.0; await wait(0.1); ok(not w.walkable(c, 0), "repaired blocks again")
 	p.position = w.center_of(c + Vector2i(0, 1)); await wait(0.1)
@@ -279,3 +280,37 @@ func trunkgear(m, p, car) -> void:
 	p.weapons.erase("club"); p.equipped = "fists"
 	await tap(KEY_0); ok(car.cargo.is_empty() and car.wear.is_empty(), "all out: %s" % car.cargo)
 	ok(p.weapons == {"club": 41, "pistol": 0} and p.ammo["9mm"] == 12 and p.body_armor == "vest" and p.manuals == {"drive1": 2}, "all back %s %s" % [p.weapons, p.manuals])
+## 새 차들: 긴 차의 자리, 큰 차를 모는 숙련도, 포, 무한궤도, 달린 거리
+func fleet(m, p, car) -> void:
+	var w = m.world
+	var y := yard(m, 13, 6); var c := y + Vector2i(6, 3)
+	ok(y.x >= 0, "yard"); car.queue_free(); await process_frame
+	var make := func(kind: String, at: Vector2i, dir: float) -> Vehicle:
+		return m._make_vehicle({"id": kind + str(at), "kind": kind, "x": w.center_of(at).x, "y": w.center_of(at).y, "dir": dir, "fuel": 300.0, "hp": Vehicle.KINDS[kind]["hp"], "shells": 3})
+	for kind in Vehicle.KINDS:
+		var st: Dictionary = Vehicle.KINDS[kind]
+		ok(Art.has("v_%s/0" % kind) and (not st.has("gun") or Art.has("v_%s_gun/0" % kind)), "art " + kind)
+	var bus: Vehicle = make.call("bus", c, 0.0)
+	ok(bus._parked.size() >= 5 and bus._parked.size() <= 7, "bus blocks %d cells" % bus._parked.size())
+	p.position = w.center_of(c + Vector2i(2, 1)); await wait(0.15)
+	ok(p.near_vehicle == bus and p.use_vehicle(), "board from the back door")
+	p.prof["drive"] = 0; bus.step(0.1, 1.0, 0.0); ok(bus.speed == 0.0, "no licence, no bus")
+	p.prof["drive"] = 1; var at: Vector2 = bus.position; var had: float = bus.odometer()
+	for i in 6: bus.step(0.05, 1.0, 0.0)
+	ok(bus.position.x > at.x and bus.trip > 0.0 and bus.meter > had, "bus drives, odometer runs")
+	ok(p.dismount() and w.can_stand(p.position, 12.0, 0), "off the bus"); bus.queue_free(); await process_frame
+	# 탱크: 세워 둔 차를 밟고, 포를 쏴요
+	p.prof["drive"] = 2
+	var tank: Vehicle = make.call("tank", c + Vector2i(-4, 0), 0.0); var taxi: Vehicle = make.call("taxi", c + Vector2i(1, 0), PI / 2)
+	p.position = w.center_of(c + Vector2i(-4, 1)); await wait(0.15)
+	ok(p.near_vehicle == tank and p.use_vehicle(), "in the tank"); p.set_process(false)
+	for i in 40: tank.step(0.05, 1.0, 0.0)
+	ok(taxi.broken() and tank.position.x > w.center_of(c).x, "tank rolls over the taxi")
+	tank.position = w.center_of(c + Vector2i(-5, 0)); tank.speed = 0.0
+	var z = m.make_zombie_at(w.center_of(c + Vector2i(3, 0))); await process_frame
+	ok(tank.fire(tank.position + Vector2(60, 0)) != "" and tank.shells == 3, "too close"); tank.reload = 0.0
+	tank.fire(z.position); ok(tank.shells == 2 and tank.reload > 1.0, "shot"); await wait(0.5)
+	ok(not is_instance_valid(z) or z.is_queued_for_deletion() or z.health <= 0.0, "shell kills")
+	var hp: float = tank.hp; tank.damage(100.0); ok(hp - tank.hp < 25.0, "armour")
+	var v := Vehicle.new(); v.from_record(JSON.parse_string(JSON.stringify(tank.to_record()))); ok(v.shells == 2 and absf(v.trip - tank.trip) < 0.001, "shells and trip saved"); v.free()
+	p.set_process(true); ok(p.dismount(), "out")

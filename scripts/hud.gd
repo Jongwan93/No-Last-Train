@@ -149,6 +149,7 @@ func _process(delta: float) -> void:
 
 
 func refresh(player: Player) -> void:
+	_msg.position.y = 536.0 if player.vehicle == null else 494.0      # 계기판 위로 비켜요
 	var red := player.hurt_flash / 0.3 * 0.3
 	if player.health < 35.0 and not player.dead:
 		# 체력이 낮으면 심장 뛰듯 붉게 깜빡여요.

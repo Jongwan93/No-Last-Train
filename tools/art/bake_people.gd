@@ -9,7 +9,15 @@ const UP := Vector3(0, 1, 0)
 # 0~5와 10은 무채색으로 구워서 게임에서 옷 색을 곱해요. 7~9는 제 색 그대로예요.
 const TINT := {0: ["b8b8b8", 1], 1: ["c4c4c4", 0], 2: ["b8b8b8", 1], 3: ["a8a8a8", 0], 4: ["a8a8a8", 0], 5: ["b4b4b4", 1], 7: ["7c5a38", 0], 8: ["73777b", 0], 10: ["bcbcbc", 0]}
 const HUMAN := {"idle": 4, "walk": 8, "run": 8, "bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "gidle": 4, "gwalk": 8, "grun": 8,
-	"aim": 1, "aiml": 1, "lunge": 4, "air": 1, "climb": 4, "sit": 1, "down": 1}
+	"aim": 1, "aiml": 1, "lunge": 4, "air": 1, "climb": 4, "sit": 1, "down": 1,
+	"ride": 4, "scoot": 4, "cyca": 4, "cycb": 4, "cycc": 4, "cycd": 4}
+## 두 바퀴에 앉은 자세: 32방향이라, 네 장이 8방향 사이를 4로 나눈 방향이에요. 자리는 vehicles.gd의 두 바퀴와 맞춰요 (미터)
+## seat = 엉덩이 [앞뒤, 높이], hands = [앞뒤, 좌우, 높이], feet = [앞뒤, 좌우, 높이], lean = 숙임
+const RIDES := {
+	"ride": {"seat": [-0.28, 0.93], "hands": [0.36, 0.33, 1.1], "feet": [-0.1, 0.2, 0.3], "lean": 0.42},
+	"scoot": {"seat": [-0.36, 0.92], "hands": [0.29, 0.29, 1.06], "feet": [0.12, 0.13, 0.38], "lean": 0.12},
+	"cyc": {"seat": [-0.17, 1.04], "hands": [0.36, 0.23, 1.05], "feet": [0.0, 0.1, 0.3], "lean": 0.62},
+}
 const ZOMBIE := {"idle": 4, "shamble": 8, "reach": 8, "lunge": 6, "climb": 4, "down": 1}
 const HAND := {"bidle": 4, "bwalk": 8, "brun": 8}
 const LONG := {"gidle": 4, "gwalk": 8, "grun": 8, "aiml": 1}
@@ -38,7 +46,8 @@ var _f := Vector3.FORWARD
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0]
-	var only: String = args[1] if args.size() > 1 else ""
+	var only: Array = Array(args[1].split(",")) if args.size() > 1 else []       # 이 사람들만
+	var some: Array = Array(args[2].split(",")) if args.size() > 2 else []       # 이 동작들만
 	var shader := Shader.new()
 	shader.code = FileAccess.get_file_as_string(get_script().resource_path.get_base_dir() + "/body.gdshader")
 	var view := SubViewport.new()
@@ -57,18 +66,21 @@ func _initialize() -> void:
 			view.add_child(r)
 			rects.append(r)
 	for who: String in LOOKS:
-		if only != "" and only != who:
+		if not only.is_empty() and not only.has(who):
 			continue
 		var look: Dictionary = LOOKS[who]
 		var anims: Dictionary = look["anims"]
 		for anim: String in anims:
+			if not some.is_empty() and not some.has(anim):
+				continue
 			var n: int = anims[anim]
+			var fine: float = PI / 16.0 if RIDES.has(anim.trim_suffix(anim.right(1))) or RIDES.has(anim) else 0.0
 			for d in 8:
 				for i in 8:
 					var r := rects[d * 8 + i]
 					r.visible = i < n
 					if i < n:
-						_pose(look, anim, float(i) / n, d * PI / 4.0)
+						_pose(look, anim, float(i) / n, d * PI / 4.0 + i * fine)
 						_send(r.material, look)
 			for k in 2:
 				await process_frame
@@ -132,6 +144,7 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	var long := anim.begins_with("g") or anim == "aiml"
 	var kind := anim.substr(1) if anim in ["bidle", "bwalk", "brun", "gidle", "gwalk", "grun"] else anim
 	var ph := t * TAU
+	var ride: Dictionary = RIDES.get("cyc" if kind.begins_with("cyc") else kind, {})
 	var lean := 0.05
 	var bob := 0.0
 	var twist := 0.0
@@ -190,12 +203,40 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	if zombie and kind == "idle":
 		lean = 0.22; twist = 0.18; al = [0.35, 0.14, 0.4]; ar = [0.05 + 0.03 * sin(ph), 0.1, 0.12]; head = Vector3(0.2, 0.34, 0); bob -= 0.03
 	lean += look.get("hunch", 0.0)
+	if not ride.is_empty():
+		lean = ride["lean"]
+		bob = ride["seat"][1] - 0.9
+		var foot: Array = ride["feet"]
+		spread = foot[1] - 0.015
+		fl = [foot[0] + lean * 0.05, foot[2] - 0.085, 0.0]
+		fr = fl.duplicate()
+		if kind.begins_with("cyc"):
+			# 페달: 반대쪽 발이 반 바퀴 뒤에 와요
+			var turn := "abcd".find(kind.right(1)) * PI * 0.5
+			for k in 2:
+				var leg: Array = [fl, fr][k]
+				leg[0] += cos(turn + k * PI) * 0.16
+				leg[1] += -sin(turn + k * PI) * 0.16
+				leg[2] = 0.12
+		# 탈것이 가리는 곳: 바퀴, 엔진, 안장
+		var side_way := Vector3(-f.z, 0, f.x)
+		var body: Array = [[-0.7, 0.31, 0.29, -0.7, 0.31, 0.29], [0.72, 0.31, 0.29, 0.72, 0.31, 0.29], [-0.12, 0.48, 0.2, 0.2, 0.52, 0.2], [0.1, 0.84, 0.12, 0.32, 0.84, 0.12]]
+		var flat_by := 0.35
+		if kind == "scoot":
+			body = [[-0.55, 0.52, 0.17, -0.3, 0.52, 0.17], [0.37, 0.4, 0.09, 0.37, 0.85, 0.09]]
+			flat_by = 0.9
+		elif kind.begins_with("cyc"):
+			body = [[-0.52, 0.34, 0.32, -0.52, 0.34, 0.32], [0.52, 0.34, 0.32, 0.52, 0.34, 0.32]]
+			flat_by = 0.08
+		for one: Array in body:
+			_bone(f * one[0] + UP * one[1], one[2], f * (one[3] + 0.002) + UP * one[4], one[5], 11, 0.001, 0.0, flat_by, side_way)
 	if bat and kind in ["idle", "walk"]:
 		ar = [ar[0] * 0.4 + 0.15, 0.2, 0.55]
 
 	var hip_h := 0.9 + bob
 	var pel := UP * hip_h + f * (lean * -0.08)
 	if kind == "climb": pel += f * -0.06
+	if not ride.is_empty(): pel = UP * hip_h + f * float(ride["seat"][0])
 	var ut := (UP * cos(lean) + f * sin(lean)).normalized()
 	var ft := (f * cos(lean) - UP * sin(lean)).normalized()
 	var st := (s * cos(twist) + ft * sin(twist)).normalized()
@@ -281,6 +322,12 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 			el = _knee(sh, wr, 0.28, 0.26, (-UP + s * side * 0.7).normalized())
 			d2 = (wr - el).normalized()
 			wr -= d2 * 0.04
+		if not ride.is_empty():
+			var bar: Array = ride["hands"]
+			wr = f * float(bar[0]) + s * side * float(bar[1]) + UP * float(bar[2])
+			el = _knee(sh, wr, 0.28, 0.26, (-UP * 0.8 + s * side * 0.8).normalized())
+			d2 = (wr - el).normalized()
+			wr -= d2 * 0.05
 		_bone(sh, 0.062 * thin, el, 0.05 * thin, 0, 0.04, side + 11.0)
 		if zombie and side < 0.0:
 			_bone(el, 0.05, el + d2 * 0.05, 0.05, 0, 0.03, 12.0)

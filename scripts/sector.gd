@@ -246,14 +246,70 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 
 # ---------------------------------------------------------------- 탈것
 
-func _add_vehicle(rng: RandomNumberGenerator, type: String, cell: Vector2i, dir: float, wreck: float) -> void:
+## off = 칸 가운데에서 비켜 세울 거리(칸). 긴 차는 앞뒤가 비어 있지 않으면 승용차로 바꾸고, 그것도 안 되면 안 세워요.
+func _add_vehicle(rng: RandomNumberGenerator, type: String, cell: Vector2i, dir: float, wreck: float, off := Vector2.ZERO) -> void:
+	if type == "any":
+		type = _pick_car(rng)
+	if not _room_for(type, cell, dir):
+		if Vehicle.KINDS[type]["len"] <= 3.2 or not _room_for("car", cell, dir):
+			return
+		type = "car"
 	var st: Dictionary = Vehicle.KINDS[type]
 	var hp: float = st["hp"] * rng.randf_range(0.45, 1.0)
 	if rng.randf() < wreck:
 		hp = 0.0   # 망가진 채 버려진 것
+	var rounds := int(Vehicle.GUNS[st["gun"]]["rounds"] * rng.randf_range(0.2, 1.0)) if st.has("gun") else 0
 	vehicles.append({"id": "%d,%d,%d" % [key.x, key.y, vehicles.size()], "kind": type,
-		"x": (cell.x + 0.5) * 48.0, "y": (cell.y + 0.5) * 48.0, "dir": dir,
-		"fuel": st["tank"] * rng.randf_range(0.05, 0.6), "hp": hp, "air": false, "tint": rng.randi_range(0, 5)})
+		"x": (cell.x + 0.5 + off.x) * 48.0, "y": (cell.y + 0.5 + off.y) * 48.0, "dir": dir,
+		"fuel": st["tank"] * rng.randf_range(0.05, 0.6), "hp": hp, "air": false, "tint": rng.randi_range(0, 11), "shells": rounds})
+
+
+## 차가 서는 줄이 맨땅이고 옆 차와 겹치지 않는지
+func _room_for(type: String, cell: Vector2i, dir: float) -> bool:
+	var long: float = Vehicle.KINDS[type]["len"]
+	var at := Vector2(cell) + Vector2(0.5, 0.5)
+	var way := Vector2.from_angle(dir)
+	if long > 1.8 and Vehicle.KINDS[type]["medium"] == "ground":
+		var n := ceili(long)
+		for i in n + 1:
+			var c := Vector2i((at + way * long * 0.46 * (2.0 * i / n - 1.0)).floor())
+			if not is_open(c) or roof_of(c) != 0:
+				return false
+	for v in vehicles:
+		var to := Vector2(v["x"], v["y"]) / 48.0 - at
+		var other: Dictionary = Vehicle.KINDS[v["kind"]]
+		var turned := absf(way.dot(Vector2.from_angle(v["dir"])))      # 1 = 나란히, 0 = 직각
+		var ahead := (long + lerpf(other["wide"], other["len"], turned)) * 0.5
+		var beside := (float(Vehicle.KINDS[type]["wide"]) + lerpf(other["len"], other["wide"], turned)) * 0.5
+		if absf(to.dot(way)) < ahead + 0.1 and absf(to.cross(way)) < beside + 0.1:
+			return false
+	return true
+
+
+## 동네마다 흔한 차가 달라요 (숫자가 클수록 흔해요)
+const CARS := {
+	"home": {"car": 28, "compact": 16, "suv": 22, "pickup": 10, "van": 9, "sports": 4, "taxi": 2, "camper": 4, "scooter": 5},
+	"shop": {"car": 24, "compact": 16, "suv": 14, "van": 14, "taxi": 12, "truck": 7, "pickup": 5, "sports": 4, "bus": 4, "scooter": 8, "police": 3, "ambulance": 2},
+	"down": {"taxi": 30, "car": 20, "suv": 15, "van": 8, "sports": 7, "bus": 7, "compact": 6, "truck": 6, "police": 5, "ambulance": 3, "scooter": 5, "firetruck": 1},
+	"work": {"truck": 30, "dump": 18, "pickup": 18, "van": 16, "car": 12, "compact": 4, "tractor": 2},
+	"camp": {"pickup": 28, "suv": 18, "van": 18, "car": 14, "camper": 12, "truck": 6, "tractor": 4},
+	"wild": {"car": 20, "suv": 16, "pickup": 16, "camper": 9, "tractor": 10, "truck": 9, "van": 7, "jeep": 4, "armytruck": 4, "motorcycle": 14, "sports": 2, "bus": 3, "dump": 4, "tank": 1, "apc": 1},
+	"army": {"jeep": 40, "armytruck": 30, "apc": 14, "tank": 10, "spg": 6},
+}
+const CARS_AT := {Region.RES: "home", Region.START: "home", Region.COM: "shop", Region.DOWN: "down", Region.IND: "work", Region.SETTLE: "camp", Region.WILD: "wild"}
+
+
+func _pick_car(rng: RandomNumberGenerator, from := "") -> String:
+	var all: Dictionary = CARS[from if from != "" else CARS_AT[kind]]
+	var total := 0
+	for id: String in all:
+		total += all[id]
+	var pick := rng.randi_range(1, total)
+	for id: String in all:
+		pick -= all[id]
+		if pick <= 0:
+			return id
+	return "car"
 
 
 func _vehicle_near(cell: Vector2i, dist: float) -> bool:
@@ -283,9 +339,9 @@ func _park(rng: RandomNumberGenerator, flags: int) -> void:
 			if _vehicle_near(cell, 4.0) or (start_cell.x >= 0 and Vector2(cell - start_cell).length() < 6.0):
 				continue
 			var roll := rng.randf()
-			var type := "car"
-			if roll > (0.45 if kind == Region.RES else 0.6):
-				type = "bicycle" if roll < 0.85 else "motorcycle"
+			var type := "any"
+			if roll > (0.6 if kind == Region.RES else 0.72):
+				type = "bicycle" if roll < 0.9 else "motorcycle"
 			var wide := AVENUE if paving[S * 20 + AVENUE] == WALK else ROAD
 			var dir := PI * 0.5 if lx < wide else (0.0 if ly < wide else (PI * 0.5 if rng.randf() < 0.5 else 0.0))
 			_add_vehicle(rng, type, cell, dir, 0.3 if type != "bicycle" else 0.0)
@@ -298,7 +354,7 @@ func _park(rng: RandomNumberGenerator, flags: int) -> void:
 		if r < 0.012 and tile_at(road_cell) == ".":
 			_add_vehicle(rng, "plane", road_cell, along, 0.0)   # 도로를 활주로로 쓰는 간이 비행장
 		elif r < 0.13 and tile_at(road_cell) == ".":
-			_add_vehicle(rng, "car" if rng.randf() < 0.75 else "motorcycle", road_cell, along, 0.4)
+			_add_vehicle(rng, "any", road_cell, along, 0.4)
 	_shore_boat(rng)
 
 
@@ -546,12 +602,15 @@ func _green(rng: RandomNumberGenerator, b: Rect2i) -> void:
 func _parking(rng: RandomNumberGenerator, b: Rect2i) -> void:
 	_paint.append([b, ASPHALT])
 	var y := b.position.y + 1
-	while y + 2 < b.end.y:
-		_paint.append([Rect2i(b.position.x + 1, y, b.size.x - 2, 2), STALL])
-		for x in range(b.position.x + 1, b.end.x - 1):
-			if rng.randf() < 0.16:
-				_add_vehicle(rng, "car", Vector2i(x, y), PI * 0.5 if rng.randf() < 0.5 else -PI * 0.5, 0.35)
-		y += 5
+	# 한 자리는 가로 두 칸, 세로 세 칸. 선은 짝수 칸마다 그려요 (iso_view.gd)
+	var x0 := b.position.x + 1 + (b.position.x + 1 & 1)
+	var n := (b.end.x - 1 - x0) / 2
+	while y + 3 < b.end.y and n > 0:
+		_paint.append([Rect2i(x0, y, n * 2, 3), STALL])
+		for i in n:
+			if rng.randf() < 0.3:
+				_add_vehicle(rng, "any", Vector2i(x0 + i * 2, y + 1), PI * 0.5 if rng.randf() < 0.5 else -PI * 0.5, 0.35, Vector2(0.5, 0.0))
+		y += 6
 
 
 ## 대로 옆 인도의 차도 쪽 줄에 가로등, 가로수, 벤치 같은 것들을 놓아요.
@@ -664,7 +723,7 @@ func _home_lot(rng: RandomNumberGenerator, b: Rect2i, d: Dictionary) -> void:
 	fill_rect(drive, ".")
 	Buildings.build(self, rng, home, "house", 0)
 	if rng.randf() < 0.3 and drive.size.y >= 4:
-		_add_vehicle(rng, "car", drive.position + Vector2i(1, drive.size.y / 2), PI * 0.5, 0.35)
+		_add_vehicle(rng, "any", drive.position + Vector2i(0, drive.size.y / 2), PI * 0.5, 0.35, Vector2(0.5, 0.0))
 	for y in range(b.position.y, b.end.y):
 		for x in range(b.position.x, b.end.x):
 			if tiles[(y - oy) * S + x - ox] == "," and rng.randf() < 0.07 and not home.grow(1).has_point(Vector2i(x, y)):

@@ -77,7 +77,7 @@ void fragment() {
 		if (d < 0.0015) { hit = true; break; }
 		t += d * 0.8; if (t > 8.0) break;
 	}
-	if (!hit) { COLOR = vec4(0.0); }
+	if (!hit || mat == 11) { COLOR = vec4(0.0); }      // 11 = 타고 있는 것에 가려진 곳
 	else {
 		vec3 p = ro + rd * t; vec3 q = local(p, who); float seed = pm[who].z * 7.3 + blood.z;
 		vec2 e = vec2(0.004, -0.004);

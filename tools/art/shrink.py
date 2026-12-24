@@ -1,6 +1,6 @@
 """크게 구운 그림을 게임 크기로 부드럽게 줄이는 함수들. finish.py가 여러 개를 한꺼번에 돌리려고 따로 두었어요.
 게임의 1픽셀을 그림의 R픽셀로 저장해서, 큰 화면에서도 또렷해요."""
-import glob, os, pickle, sys
+import glob, inspect, os, pickle, sys
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image
@@ -101,7 +101,7 @@ def person(raw, who):
 def prop(path):
     name, n, cw, ch, fx, fy = os.path.basename(path)[:-4].split("-")
     n, cw, ch, foot = int(n), int(cw), int(ch), (int(fx), int(fy))
-    r = 1.5 if name.startswith("v_") else 2
+    r = 2 if name[0] != "v" else (1.5 if cw <= 140 else (1.25 if cw <= 240 else 1))      # 큰 차는 조금 작게
     rgb, mat = load(path)
     dark = small((mat == 14).astype(np.float32), round(mat.shape[1] / SS), round(mat.shape[0] / SS))
     mat = np.where((mat >= 0) & (mat != 6) & (mat != 14), 0, mat)
@@ -120,18 +120,25 @@ def prop(path):
         if name not in ("v_helicopter", "v_plane"):
             # 그림자는 부드럽게 번지고, 작게 저장해요
             box = np.s_[i // 8 * ch:(i // 8 + 1) * ch, i % 8 * cw:(i % 8 + 1) * cw]
-            one = cut(np.zeros((ch, cw, 3)), nd.gaussian_filter(dark[box], 1.3) * 0.42, foot, 1)
+            soft = nd.gaussian_filter(dark[box], 1.3) * 0.42
+            q = 0.5 if cw > 140 else 1
+            if q < 1:
+                soft = small(soft, cw // 2, ch // 2)
+            one = cut(np.zeros((*soft.shape, 3)), soft, foot, q)
             if one:
                 out[f"{name}/{i}s"] = one
     return out
 
 
 def kept(cache, sources, make, *args):
-    """구운 그림도 이 파일도 그대로면 지난번 결과를 써요"""
-    if os.path.exists(cache) and os.path.getmtime(cache) > max(map(os.path.getmtime, [*sources, __file__])):
-        return pickle.load(open(cache, "rb"))
+    """구운 그림도, 줄이는 방법도 그대로면 지난번 결과를 써요"""
+    how = "".join(inspect.getsource(f) for f in (load, small, layers, polish, stacked, cut, make)) + str((SS, R, GAIN))
+    if os.path.exists(cache) and os.path.getmtime(cache) > max(map(os.path.getmtime, sources)):
+        old = pickle.load(open(cache, "rb"))
+        if type(old) is tuple and old[0] == how:
+            return old[1]
     out = make(*args)
-    pickle.dump(out, open(cache, "wb"))
+    pickle.dump((how, out), open(cache, "wb"))
     return out
 
 
@@ -139,7 +146,7 @@ if __name__ == "__main__":
     raw, props, to = sys.argv[1:4]
     who = sorted({os.path.basename(p).split("-")[0] for p in glob.glob(raw + "/*.png")})
     done = {}
-    with Pool(4) as pool:
+    with Pool(6) as pool:
         jobs = [pool.apply_async(kept, (f"{raw}/{w}.pickle", glob.glob(f"{raw}/{w}-*.png"), person, raw, w)) for w in who]
         jobs += [pool.apply_async(kept, (p[:-3] + "pickle", [p], prop, p)) for p in sorted(glob.glob(props + "/*.png"))]
         for j in jobs:

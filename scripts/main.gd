@@ -714,7 +714,7 @@ func mount_saved(id: String) -> void:
 func _dev_menu_text() -> String:
 	return "\n".join([
 		"개발용 시험 메뉴   (게임을 만들면서 시험해 보는 용도예요. F4: 닫기)", "",
-		"  1   자전거 소환", "  2   오토바이 소환", "  3   자동차 소환",
+		"  1   자전거 소환", "  2   오토바이 소환", "  3   자동차 소환 (누를 때마다 다른 차)",
 		"  4   보트 소환 (가까운 물 위에)", "  5   헬기 소환", "  6   경비행기 소환 (가까운 도로 위에)", "",
 		"  7   탈것 숙련도 전부 최고로", "  8   교본 전부 받기", "  9   연료통 5개 받기",
 		"  0   부품 10개 받기",
@@ -725,6 +725,9 @@ func _dev_key(n: int) -> String:
 	var kinds: Array[String] = ["bicycle", "motorcycle", "car", "boat", "helicopter", "plane"]
 	if n >= 1 and n <= 6:
 		var kind := kinds[n - 1]
+		if n == 3:
+			var cars: Array = Vehicle.KINDS.keys().filter(func(k: String) -> bool: return Vehicle.KINDS[k]["skill"] == "drive")
+			kind = cars[_dev_count % cars.size()]
 		var probe := Vehicle.new()
 		probe.kind = kind
 		probe.world = world
@@ -745,7 +748,8 @@ func _dev_key(n: int) -> String:
 		_dev_count += 1
 		var id := "dev,%d,%d" % [Time.get_ticks_msec(), _dev_count]
 		var v := _make_vehicle({"id": id, "kind": kind, "x": world.center_of(spot).x, "y": world.center_of(spot).y,
-			"dir": 0.0, "fuel": Vehicle.KINDS[kind]["tank"], "hp": Vehicle.KINDS[kind]["hp"], "air": false, "tint": _dev_count % 6})
+			"dir": 0.0, "fuel": Vehicle.KINDS[kind]["tank"], "hp": Vehicle.KINDS[kind]["hp"], "air": false, "tint": _dev_count % 12,
+			"shells": Vehicle.GUNS[Vehicle.KINDS[kind]["gun"]]["rounds"] if Vehicle.KINDS[kind].has("gun") else 0})
 		v.used = true
 		_veh_used[id] = true
 		return "%s을(를) %d칸 떨어진 곳에 놓았어요" % [v.label(), int(sqrt(best))]

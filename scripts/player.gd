@@ -380,6 +380,14 @@ func _drive(delta: float) -> void:
 	v.step(delta, -inp.y, inp.x)
 	if vehicle == null:
 		return   # 망가지거나 추락해서 내렸어요
+	if v.stats().has("gun"):
+		# 포탑은 마우스를 따라 천천히 돌고, 왼쪽 버튼으로 쏴요
+		var to := world.from_iso(get_global_mouse_position())
+		v.aim = rotate_toward(v.aim, (to - v.position).angle(), delta * 1.6)
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not menu_open and absf(angle_difference(v.aim, (to - v.position).angle())) < 0.12:
+			var said := v.fire(to)
+			if said != "":
+				message.emit(said)
 	position = v.position
 	flying = v.air or v.alt > 0.02
 	lift = v.height()
@@ -443,6 +451,7 @@ func use_vehicle() -> bool:
 	vehicle.rider = self
 	vehicle.used = true
 	vehicle.update_parking()
+	vehicle._need_told = false
 	position = vehicle.position
 	reading = ""
 	pose = ""
@@ -466,8 +475,9 @@ func dismount() -> bool:
 	var here := world.cell_of(v.position)
 	var spot := Vector2i(-1, -1)
 	var best := INF
-	for dy in range(-2, 3):
-		for dx in range(-2, 3):
+	var far := 2 + ceili(v.reach_of() / WorldMap.TILE)
+	for dy in range(-far, far + 1):
+		for dx in range(-far, far + 1):
 			var c := here + Vector2i(dx, dy)
 			var d := world.center_of(c).distance_squared_to(v.position)
 			if world.walkable(c, v.level) and d < best:
@@ -1872,7 +1882,7 @@ func _look_around() -> void:
 	var reach := 80.0
 	for v: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		# 보트는 물 위에 떠 있어서 조금 멀어도 탈 수 있어요.
-		var d := v.position.distance_to(position) - (48.0 if v.kind == "boat" else 0.0)
+		var d := v.gap_to(position) - (48.0 if v.kind == "boat" else 0.0)
 		if d < reach and v.rider == null and v.level == level and world.floors.now == 0:
 			reach = d
 			near_vehicle = v

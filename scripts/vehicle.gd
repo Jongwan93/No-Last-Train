@@ -8,28 +8,74 @@ extends Node2D
 ##  - 숙련도(books.gd)가 낮으면 느리고 연료를 많이 써요. 헬기와 비행기는 교본을 읽어야 뜰 수 있어요.
 
 ## tank = 연료통 크기(가득 채우면 달릴 수 있는 초), noise = 소리가 퍼지는 거리, ram = 좀비를 칠 때의 위력,
-## cover = 타고 있으면 좀비가 사람 대신 차체를 때림, trunk = 짐칸에 실을 수 있는 무게(kg)
+## cover = 타고 있으면 좀비가 사람 대신 차체를 때림, trunk = 짐칸에 실을 수 있는 무게(kg), rough = 풀밭에서의 속도,
+## len, wide = 길이와 폭(칸), need = 몰려면 있어야 하는 숙련도, armor = 받는 피해 배율, gun = 달린 포(GUNS), mount = 포탑 자리(칸, 앞이 +)
 const KINDS := {
 	"bicycle": {"name": "자전거", "speed": 430.0, "accel": 520.0, "turn": 6.0, "noise": 70.0, "tank": 0.0, "hp": 60.0,
-		"trunk": 5.0, "skill": "", "medium": "ground", "cover": false, "ram": 0.0, "rough": 0.7},
+		"trunk": 5.0, "skill": "", "medium": "ground", "cover": false, "ram": 0.0, "rough": 0.7, "len": 1.35, "wide": 0.45},
+	"scooter": {"name": "스쿠터", "speed": 620.0, "accel": 480.0, "turn": 4.8, "noise": 360.0, "tank": 360.0, "hp": 90.0,
+		"trunk": 14.0, "skill": "bike", "medium": "ground", "cover": false, "ram": 0.25, "rough": 0.55, "len": 1.6, "wide": 0.5},
 	"motorcycle": {"name": "오토바이", "speed": 900.0, "accel": 640.0, "turn": 4.2, "noise": 520.0, "tank": 480.0, "hp": 120.0,
-		"trunk": 10.0, "skill": "bike", "medium": "ground", "cover": false, "ram": 0.35, "rough": 0.7},
-	"car": {"name": "자동차", "speed": 820.0, "accel": 420.0, "turn": 2.8, "noise": 460.0, "tank": 600.0, "hp": 320.0,
-		"trunk": 80.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.0, "rough": 0.55},
+		"trunk": 10.0, "skill": "bike", "medium": "ground", "cover": false, "ram": 0.35, "rough": 0.7, "len": 1.65, "wide": 0.6},
+	"compact": {"name": "경차", "speed": 740.0, "accel": 380.0, "turn": 3.1, "noise": 400.0, "tank": 520.0, "hp": 260.0,
+		"trunk": 60.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 0.9, "rough": 0.5, "len": 2.4, "wide": 1.08},
+	"car": {"name": "승용차", "speed": 820.0, "accel": 420.0, "turn": 2.8, "noise": 460.0, "tank": 600.0, "hp": 320.0,
+		"trunk": 80.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.0, "rough": 0.55, "len": 3.1, "wide": 1.2},
+	"taxi": {"name": "택시", "speed": 840.0, "accel": 430.0, "turn": 2.8, "noise": 460.0, "tank": 600.0, "hp": 320.0,
+		"trunk": 80.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.0, "rough": 0.55, "len": 3.1, "wide": 1.2},
+	"sports": {"name": "스포츠카", "speed": 1450.0, "accel": 900.0, "turn": 3.0, "noise": 720.0, "tank": 480.0, "hp": 260.0,
+		"trunk": 30.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.0, "rough": 0.3, "len": 2.9, "wide": 1.26},
+	"police": {"name": "경찰차", "speed": 1080.0, "accel": 620.0, "turn": 2.9, "noise": 520.0, "tank": 600.0, "hp": 400.0,
+		"trunk": 80.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.2, "rough": 0.55, "len": 3.1, "wide": 1.2},
+	"suv": {"name": "SUV", "speed": 860.0, "accel": 430.0, "turn": 2.6, "noise": 500.0, "tank": 700.0, "hp": 420.0,
+		"trunk": 110.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.2, "rough": 0.78, "len": 3.05, "wide": 1.24},
+	"pickup": {"name": "픽업트럭", "speed": 820.0, "accel": 400.0, "turn": 2.5, "noise": 520.0, "tank": 720.0, "hp": 420.0,
+		"trunk": 170.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.3, "rough": 0.82, "len": 3.45, "wide": 1.27},
+	"van": {"name": "봉고차", "speed": 740.0, "accel": 340.0, "turn": 2.4, "noise": 480.0, "tank": 700.0, "hp": 380.0,
+		"trunk": 190.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.2, "rough": 0.5, "len": 3.3, "wide": 1.27},
+	"ambulance": {"name": "구급차", "speed": 920.0, "accel": 430.0, "turn": 2.3, "noise": 560.0, "tank": 700.0, "hp": 460.0,
+		"trunk": 150.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.4, "rough": 0.5, "len": 3.85, "wide": 1.42},
+	"camper": {"name": "캠핑카", "speed": 640.0, "accel": 280.0, "turn": 2.1, "noise": 520.0, "tank": 800.0, "hp": 420.0,
+		"trunk": 220.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.3, "rough": 0.5, "len": 3.9, "wide": 1.44},
+	"truck": {"name": "화물트럭", "speed": 640.0, "accel": 260.0, "turn": 1.9, "noise": 640.0, "tank": 900.0, "hp": 600.0,
+		"trunk": 420.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.7, "rough": 0.5, "len": 4.25, "wide": 1.56, "need": 1},
+	"dump": {"name": "덤프트럭", "speed": 560.0, "accel": 220.0, "turn": 1.7, "noise": 760.0, "tank": 1000.0, "hp": 900.0,
+		"trunk": 480.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 2.4, "rough": 0.75, "len": 4.5, "wide": 1.62, "need": 1},
+	"firetruck": {"name": "소방차", "speed": 700.0, "accel": 290.0, "turn": 1.8, "noise": 720.0, "tank": 1000.0, "hp": 850.0,
+		"trunk": 260.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 2.2, "rough": 0.55, "len": 4.95, "wide": 1.56, "need": 1},
+	"bus": {"name": "버스", "speed": 640.0, "accel": 240.0, "turn": 1.6, "noise": 660.0, "tank": 1000.0, "hp": 700.0,
+		"trunk": 300.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 2.2, "rough": 0.4, "len": 5.8, "wide": 1.58, "need": 1},
+	"tractor": {"name": "트랙터", "speed": 380.0, "accel": 260.0, "turn": 2.6, "noise": 560.0, "tank": 700.0, "hp": 420.0,
+		"trunk": 60.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.4, "rough": 1.0, "len": 2.35, "wide": 1.4},
+	"jeep": {"name": "군용 지프", "speed": 900.0, "accel": 460.0, "turn": 2.7, "noise": 540.0, "tank": 700.0, "hp": 520.0,
+		"trunk": 120.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.4, "rough": 0.92, "len": 3.05, "wide": 1.38},
+	"armytruck": {"name": "군용 트럭", "speed": 680.0, "accel": 270.0, "turn": 1.9, "noise": 680.0, "tank": 1000.0, "hp": 800.0,
+		"trunk": 420.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 2.2, "rough": 0.88, "len": 4.4, "wide": 1.56, "need": 1},
+	"apc": {"name": "장갑차", "speed": 720.0, "accel": 290.0, "turn": 1.8, "noise": 820.0, "tank": 900.0, "hp": 1500.0,
+		"trunk": 200.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 3.5, "rough": 0.88, "len": 4.45, "wide": 1.78, "need": 2, "armor": 0.35, "gun": "auto", "mount": 0.0},
+	"tank": {"name": "탱크", "speed": 480.0, "accel": 230.0, "turn": 1.6, "noise": 1000.0, "tank": 800.0, "hp": 2600.0,
+		"trunk": 120.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 7.0, "rough": 1.0, "len": 4.5, "wide": 2.25, "need": 2, "armor": 0.18, "gun": "cannon", "mount": -0.1},
+	"spg": {"name": "자주포", "speed": 440.0, "accel": 200.0, "turn": 1.5, "noise": 1000.0, "tank": 800.0, "hp": 2000.0,
+		"trunk": 150.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 6.0, "rough": 1.0, "len": 4.7, "wide": 2.2, "need": 2, "armor": 0.22, "gun": "howitzer", "mount": -0.45},
 	"boat": {"name": "보트", "speed": 560.0, "accel": 260.0, "turn": 2.0, "noise": 380.0, "tank": 500.0, "hp": 200.0,
-		"trunk": 60.0, "skill": "sail", "medium": "water", "cover": false, "ram": 0.0, "rough": 1.0},
+		"trunk": 60.0, "skill": "sail", "medium": "water", "cover": false, "ram": 0.0, "rough": 1.0, "len": 1.95, "wide": 0.76},
 	"helicopter": {"name": "헬기", "speed": 1300.0, "accel": 520.0, "turn": 2.4, "noise": 1100.0, "tank": 300.0, "hp": 250.0,
-		"trunk": 60.0, "skill": "heli", "medium": "air", "cover": true, "ram": 0.0, "rough": 1.0},
+		"trunk": 60.0, "skill": "heli", "medium": "air", "cover": true, "ram": 0.0, "rough": 1.0, "len": 2.5, "wide": 0.9},
 	"plane": {"name": "경비행기", "speed": 2100.0, "accel": 480.0, "turn": 1.3, "noise": 900.0, "tank": 360.0, "hp": 180.0,
-		"trunk": 40.0, "skill": "plane", "medium": "air", "cover": true, "ram": 0.0, "rough": 1.0},
+		"trunk": 40.0, "skill": "plane", "medium": "air", "cover": true, "ram": 0.0, "rough": 1.0, "len": 3.0, "wide": 1.0},
+}
+## 차에 달린 포. reach = 사거리, near = 이보다 가까이는 못 쏴요, blast = 터지는 반지름 (0이면 총알), rounds = 처음에 실려 있을 수 있는 포탄 수
+const GUNS := {
+	"auto": {"reach": 620.0, "near": 0.0, "blast": 0.0, "damage": 45.0, "wait": 0.16, "fly": 0.0, "noise": 1000.0, "rounds": 240},
+	"cannon": {"reach": 900.0, "near": 150.0, "blast": 120.0, "damage": 420.0, "wait": 3.6, "fly": 0.12, "noise": 2200.0, "rounds": 14},
+	"howitzer": {"reach": 1900.0, "near": 420.0, "blast": 190.0, "damage": 600.0, "wait": 6.5, "fly": 1.3, "noise": 2800.0, "rounds": 10},
 }
 const REPAIR_HP := 40.0          # 수리 한 번에 돌아오는 내구도
 const WRECK_PARTS := 3           # 완전히 망가진 것을 되살리는 첫 수리에 드는 부품 (그 뒤로는 1개씩)
-## 세워 두면 길을 막는 큰 탈것: 가운데에서 앞뒤로 차지하는 길이. 망가진 것은 밟고 넘어 다닐 수 있어요
-const BLOCK_LEN := {"car": 28.0, "helicopter": 36.0, "plane": 48.0}
 const FUEL_PER_CAN := 150.0      # 연료통 하나로 채워지는 양 (달릴 수 있는 초)
 const FLY_LIFT := 2.9            # 떠 있을 때의 높이 (낮은 건물 높이를 1로 쳤을 때). 높은 건물보다 높아요
-const RADIUS := 15.0
+const RADIUS := 15.0             # 두 바퀴와 물 위, 하늘의 탈것이 차지하는 폭의 반. 차는 radius()를 봐요
+const KM := 0.0000325             # 1픽셀 움직이면 몇 km인지 (계기판의 시속도 이 값으로 재요)
 const TAXI := 0.42               # 비행기가 땅에서 낼 수 있는 속도 (최고 속도 대비). 이 속도가 돼야 떠요
 const CRUISE_MIN := 0.5          # 비행기는 떠 있는 동안 이보다 느려질 수 없어요
 
@@ -50,10 +96,16 @@ var cargo := {}                  # 짐칸에 실은 물건: 이름 → 개수
 var rider: Player = null
 var spin := 0.0                  # 프로펠러 회전 (그리기용)
 var tint := 0                    # 색 (그리기용)
+var shells := 0                  # 남은 포탄
+var meter := -1.0                # 지금까지 달린 거리(km). 처음 볼 때 차마다 다르게 정해요
+var trip := 0.0                  # 내가 타고 달린 거리(km)
+var aim := 0.0                   # 포탑이 향한 방향 (지도 기준)
+var reload := 0.0                # 다음 포를 쏠 때까지
 
 var _noise_t := 0.0
 var _sound_t := 0.0
 var _dry_told := false
+var _need_told := false
 var _parked: Array[Vector2i] = []   # 지금 막고 있는 칸들
 
 
@@ -71,10 +123,11 @@ func _exit_tree() -> void:
 ## 세워 두면 길을 막고, 타거나 망가지면 풀어요. 바뀐 게 없으면 아무 일도 안 해요. 새 안전 구역이 생겼으면 true
 func update_parking() -> bool:
 	var cells: Array[Vector2i] = []
-	if rider == null and not air and level == 0 and not broken() and BLOCK_LEN.has(kind):
-		var reach: float = BLOCK_LEN[kind]
-		for k: float in [0.0, -0.5, 0.5, -1.0, 1.0]:
-			var c := world.cell_of(position + heading * reach * k)
+	if rider == null and not air and level == 0 and not broken() and blocks():
+		var reach := reach_of() * 0.8
+		var steps := ceili(reach / 24.0)
+		for i in steps * 2 + 1:
+			var c := world.cell_of(position + heading * reach * (float(i) / steps - 1.0))
 			if not cells.has(c) and WorldMap.GROUND.contains(world.tile_at(c)):
 				cells.append(c)
 	if cells == _parked:
@@ -116,6 +169,27 @@ func landing_level(pos: Vector2) -> int:
 	return roof
 
 
+## 세워 두면 길을 막는 큰 탈것인지. 망가진 것은 밟고 넘어 다닐 수 있어요
+func blocks() -> bool:
+	return KINDS[kind]["medium"] != "water" and KINDS[kind]["wide"] > 0.8
+
+
+## 가운데에서 앞(뒤)쪽 끝 바퀴까지의 거리
+func reach_of() -> float:
+	return (float(KINDS[kind]["len"]) * 0.5 - 0.5) * WorldMap.TILE if blocks() else 0.0
+
+
+## 차지하는 폭의 반. 한 칸짜리 틈은 지나갈 수 있어야 해서 칸의 반보다 작아요
+func radius() -> float:
+	return clampf(float(KINDS[kind]["wide"]) * 0.36 * WorldMap.TILE, RADIUS, 22.0) if KINDS[kind]["medium"] == "ground" else RADIUS
+
+
+## 이 자리에서 차체까지의 거리 (긴 차는 옆구리 어디로든 다가갈 수 있어요)
+func gap_to(pos: Vector2) -> float:
+	var r := reach_of()
+	return pos.distance_to(position + heading * clampf((pos - position).dot(heading), -r, r))
+
+
 func stats() -> Dictionary:
 	return KINDS[kind]
 
@@ -147,6 +221,9 @@ func rowing() -> bool:
 
 func _process(delta: float) -> void:
 	update_parking()
+	reload = maxf(0.0, reload - delta)
+	if rider == null:
+		aim = heading.angle()
 	var up := air
 	alt = move_toward(alt, 1.0 if up else 0.0, delta * 0.8)
 	if alt > 0.0:
@@ -155,42 +232,81 @@ func _process(delta: float) -> void:
 		spin += delta * (26.0 if air else 10.0)
 
 
-## 이 자리에 설 수 있는지: 땅 위 탈것은 맨땅, 보트는 물, 땅에 있는 비행기는 포장된 길
-func fits(pos: Vector2) -> bool:
+## 이 자리에 이 방향으로 설 수 있는지: 땅 위 탈것은 맨땅, 보트는 물, 땅에 있는 비행기는 포장된 길.
+## 긴 차는 앞뒤 끝도 봐요. 이미 걸쳐 있던 곳은 빠져나올 수 있게 봐줘요.
+func fits(pos: Vector2, way := Vector2.ZERO) -> bool:
 	if air:
 		return world.inside(world.cell_of(pos))
-	if _hits_parked(pos):
+	if way == Vector2.ZERO:
+		way = heading
+	if _hits_parked(pos, way):
 		return false
-	for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		var t := world.tile_at(world.cell_of(pos + off * RADIUS))
-		match kind:
-			"boat":
-				if t != "~":
-					return false
-			"plane":
-				if t != ".":
-					return false
-			_:
-				if not WorldMap.OPEN.contains(t):
+	var r := radius()
+	for off: Vector2 in CORNERS:
+		if not _ground_ok(world.cell_of(pos + off * r)):
+			return false
+	var end := reach_of()
+	if end > 0.0 and KINDS[kind]["medium"] == "ground":
+		for k: float in [-1.0, 1.0]:
+			var tip := pos + way * end * k
+			for off: Vector2 in CORNERS:
+				var c := world.cell_of(tip + off * r * 0.7)
+				if not _ground_ok(c) and not _over(c):
 					return false
 	return true
 
 
-## 다른 세워 둔 탈것과 겹치는지. 이미 겹쳐 있던 칸은 빠져나올 수 있게 봐줘요.
-func _hits_parked(pos: Vector2) -> bool:
-	if kind == "boat":
-		return false
-	for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		var c := world.cell_of(pos + off * RADIUS)
-		if not world.parked.has(c) or world.parked[c] == self:
-			continue
-		var already := false
-		for off2: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-			if world.cell_of(position + off2 * RADIUS) == c:
-				already = true
-		if not already:
-			return true
+const CORNERS: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]
+
+
+func _ground_ok(c: Vector2i) -> bool:
+	var t := world.tile_at(c)
+	match kind:
+		"boat":
+			return t == "~"
+		"plane":
+			return t == "."
+	return WorldMap.OPEN.contains(t)
+
+
+## 지금 자리에서 앞뒤 끝이 이 칸에 걸쳐 있는지
+func _over(c: Vector2i) -> bool:
+	var r := radius()
+	var end := reach_of()
+	for k: float in [-1.0, 0.0, 1.0]:
+		for off: Vector2 in CORNERS:
+			if world.cell_of(position + heading * end * k + off * r * (0.7 if k != 0.0 else 1.0)) == c:
+				return true
 	return false
+
+
+## 다른 세워 둔 탈것과 겹치는지. 이미 겹쳐 있던 칸은 빠져나올 수 있게 봐줘요.
+func _hits_parked(pos: Vector2, way: Vector2) -> bool:
+	if kind == "boat" or world.parked.is_empty():
+		return false
+	var r := radius()
+	var end := reach_of()
+	for k: float in [-1.0, 0.0, 1.0] if end > 0.0 else [0.0]:
+		for off: Vector2 in CORNERS:
+			var c := world.cell_of(pos + way * end * k + off * r * (0.7 if k != 0.0 else 1.0))
+			if world.parked.has(c) and world.parked[c] != self and not _over(c):
+				if _crush(world.parked[c]):
+					continue
+				return true
+	return false
+
+
+## 무한궤도 차는 세워 둔 차를 밟고 지나가요.
+func _crush(other: Vehicle) -> bool:
+	if KINDS[kind]["ram"] < 6.0 or absf(speed) < 60.0 or KINDS[other.kind].has("armor"):
+		return false
+	other.used = true
+	other.damage(9999.0)
+	other.update_parking()
+	speed *= 0.7
+	Sfx.play("break", position)
+	get_tree().call_group("fx_shake", "shake", 6.0)
+	return true
 
 
 ## 한 프레임 움직여요. 좀보이드처럼 몰아요:
@@ -214,6 +330,11 @@ func step(delta: float, gas: float, steer: float) -> void:
 		top *= 0.5
 	if broken():
 		top = 0.0
+	if lvl < int(st.get("need", 0)):
+		top = 0.0
+		if gas != 0.0 and not _need_told:
+			_need_told = true
+			rider.message.emit("이런 큰 차는 몰 줄 몰라요. '%s %d권'까지 읽어야 해요" % [Books.SKILLS[skill]["book"], st["need"]])
 	var min_speed := 0.0
 	var back := top * 0.35          # 후진 최고 속도
 	if st["medium"] == "air":
@@ -255,7 +376,10 @@ func step(delta: float, gas: float, steer: float) -> void:
 		elif kind == "bicycle":
 			grip = clampf(absf(speed) / 90.0, 0.0, 1.0)
 		var way := -1.0 if speed < 0.0 else 1.0
-		heading = heading.rotated(steer * way * st["turn"] * grip * delta)
+		var turned := heading.rotated(steer * way * st["turn"] * grip * delta)
+		# 긴 차는 옆이 벽에 걸리면 그쪽으로 못 돌아요
+		if reach_of() <= 0.0 or air or fits(position, turned):
+			heading = turned
 
 	if motor and top > 0.0:
 		if gas != 0.0:
@@ -268,6 +392,7 @@ func step(delta: float, gas: float, steer: float) -> void:
 			rider.exhausted = true
 
 	# 움직이기: 막히면 벽을 따라 미끄러지고, 세게 박으면 탈것이 상해요.
+	var before := position
 	var move := heading * speed * delta
 	if move != Vector2.ZERO:
 		if fits(position + move):
@@ -287,6 +412,9 @@ func step(delta: float, gas: float, steer: float) -> void:
 				rider.message.emit("쿵! %s이(가) 상했어요" % label())
 				Sfx.play("bash", position)
 				get_tree().call_group("fx_shake", "shake", 6.0)
+	var km := before.distance_to(position) * KM
+	meter = odometer() + km
+	trip += km
 	if not air and st["medium"] != "water":
 		_ram(st)
 
@@ -312,8 +440,9 @@ func _ram(st: Dictionary) -> void:
 	var fast := absf(speed)
 	if fast < 120.0:
 		return
+	var hit_at := 16.0 + radius()
 	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
-		if z.level != 0 or z.position.distance_squared_to(position) > 30.0 * 30.0:
+		if z.level != 0 or gap_to(z.position) > hit_at:
 			continue
 		var ram: float = st["ram"]
 		if ram <= 0.0:
@@ -324,18 +453,84 @@ func _ram(st: Dictionary) -> void:
 		z.push(position, 70.0 * ram, 0.5)
 		var tough := 0.5 if skill_level() >= 3 else 1.0
 		damage(3.0 * tough / ram)
-		speed *= 0.86 if ram >= 1.0 else 0.5
+		speed *= clampf(0.86 + (ram - 1.0) * 0.07, 0.86, 0.99) if ram >= 0.9 else 0.5
 		Sfx.play("hit", position)
 
 
 func damage(amount: float) -> void:
-	hp -= amount
+	hp -= amount * float(KINDS[kind].get("armor", 1.0))
 	if hp <= 0.0:
 		hp = 0.0
 		speed = 0.0
 		if rider != null and not air:
 			rider.message.emit("%s이(가) 완전히 망가졌어요" % label())
 			rider.dismount()
+
+
+## 처음 만난 차도 저마다 달린 거리가 있어요
+func odometer() -> float:
+	if meter < 0.0:
+		meter = 2000.0 + absi(hash(id)) % 180000
+	return meter
+
+
+## 포나 기관포를 to(지도 자리)로 쏴요. 화면에 띄울 말을 돌려줘요.
+func fire(to: Vector2) -> String:
+	if not KINDS[kind].has("gun") or reload > 0.0 or broken():
+		return ""
+	var gun: Dictionary = GUNS[KINDS[kind]["gun"]]
+	if shells <= 0:
+		reload = 0.6
+		Sfx.play("empty")
+		return "포탄이 떨어졌어요"
+	var from := position + heading * float(KINDS[kind].get("mount", 0.0)) * WorldMap.TILE
+	var way := to - from
+	if way.length() < gun["near"]:
+		reload = 0.6
+		return "너무 가까워서 겨눌 수 없어요"
+	reload = gun["wait"]
+	shells -= 1
+	used = true
+	var dir := way.normalized()
+	aim = dir.angle()
+	world.make_noise(position, gun["noise"])
+	get_tree().call_group("fx_shake", "shake", 3.0 if gun["blast"] <= 0.0 else 12.0)
+	if gun["blast"] <= 0.0:
+		Sfx.play("rifle", position)
+		_burst(from, dir.rotated(randf_range(-0.03, 0.03)), gun)
+		return ""
+	Sfx.play("cannon", position)
+	var spot := from + dir * minf(way.length(), gun["reach"])
+	if kind == "tank":
+		spot = _first_wall(from, spot)      # 직사포는 건물에 막혀요. 자주포는 넘겨서 쏴요
+	get_tree().call_group("fx_view", "muzzle", from + dir * 150.0, 46.0)
+	Blast.drop(self, spot, gun["blast"], gun["damage"], gun["fly"])
+	return ""
+
+
+## 기관포 한 발: 그 줄에 있는 적 셋까지 맞아요
+func _burst(from: Vector2, dir: Vector2, gun: Dictionary) -> void:
+	var end := _first_wall(from, from + dir * float(gun["reach"]))
+	var far := from.distance_to(end)
+	var hits: Array = []
+	for group in ["zombies", "raiders"]:
+		for z: Node2D in get_tree().get_nodes_in_group(group):
+			var along := (z.position - from).dot(dir)
+			if along > 0.0 and along < far and absf((z.position - from).cross(dir)) < 18.0 and z.get("level") == 0:
+				hits.append([along, z])
+	hits.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i in mini(3, hits.size()):
+		hits[i][1].call("hurt", gun["damage"], from)
+	get_tree().call_group("fx_view", "tracer", from + dir * 90.0, end, 0.35)
+
+
+func _first_wall(from: Vector2, to: Vector2) -> Vector2:
+	var n := maxi(1, int(from.distance_to(to) / 20.0))
+	for i in range(1, n + 1):
+		var at := from.lerp(to, float(i) / n)
+		if world.roof_of(world.cell_of(at)) > 0:
+			return from.lerp(to, float(i - 1) / n)
+	return to
 
 
 ## Space: 이륙하거나 착륙해요. 화면에 띄울 말을 돌려줘요.
@@ -459,7 +654,8 @@ func add_cargo(item: String, n: int) -> void:
 
 func to_record() -> Dictionary:
 	return {"id": id, "kind": kind, "x": position.x, "y": position.y, "dir": heading.angle(),
-		"fuel": fuel, "hp": hp, "air": air, "tint": tint, "cargo": cargo.duplicate(), "wear": wear.duplicate(), "level": level}
+		"fuel": fuel, "hp": hp, "air": air, "tint": tint, "cargo": cargo.duplicate(), "wear": wear.duplicate(), "level": level,
+		"shells": shells, "meter": meter, "trip": trip}
 
 
 func from_record(d: Dictionary) -> void:
@@ -473,6 +669,10 @@ func from_record(d: Dictionary) -> void:
 	alt = 1.0 if air else 0.0
 	tint = int(d.get("tint", 0))
 	level = int(d.get("level", 0))
+	shells = int(d.get("shells", 0))
+	meter = float(d.get("meter", -1.0))
+	trip = float(d.get("trip", 0.0))
+	aim = heading.angle()
 	cargo = {}
 	for item: String in d.get("cargo", {}):
 		cargo[item] = int(d["cargo"][item])
