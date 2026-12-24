@@ -248,7 +248,7 @@ func hurt(amount: float) -> void:
 	if not cargo.is_empty():
 		var pile := cargo.duplicate()
 		for k: String in wear:
-			pile[k if k.begins_with("born:") else "wear:" + k] = wear[k]
+			pile[k if k.begins_with("born:") else "wear:" + k.trim_prefix("w:")] = wear[k]
 		world.drop_loot(world.cell_of(position), 0, pile)
 	if not wild:
 		player.message.emit("%s 쓰러졌어요" % Items.ko(who, "이가"))

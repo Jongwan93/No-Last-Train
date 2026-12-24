@@ -565,3 +565,17 @@ func shot_grid(m) -> void:
 	dress(m); var p = m.player; p.worn["back"] = "schoolbag"; p.armors["schoolbag"] = true; p.weapons = {"maul": 80, "spear": 50, "shotgun": 0, "pistol": 0, "knife": 50, "club": 40}; p.equipped = "maul"; p.scrap = 3; p.planks = 5; p.food = 4; p.parts = 9; p.bandages = 6; p.ammo = {"9mm": 60, "shell": 12}
 	p.stuff = {"water": 4, "tape_a": 1, "lp_b": 1, "can": 3, "meat": 2, "guitar": 1, "candle": 2, "soju": 1, "radio": 1}; m.bag_open = true; await create_timer(0.3).timeout; m.hud.bag._pick = "can"
 	var c: Vector2i = m.world.cell_of(p.position); m.world.place_facility(c + Vector2i(2, 0), "Z"); m.world.facilities[c + Vector2i(2, 0)]["charge"] = 5000.0
+## 덧댄 차와 트레일러, 뜯는 창
+func shot_convoy(m) -> void:
+	var w = m.world; var p: Vector2 = m.player.position; m.cycle.set_process(false); m.cycle.darkness = 0.0; w.darkness = 0.0
+	for v in m.vehicles.get_children(): v.queue_free()
+	for z in m.zombies.get_children(): z.queue_free()
+	await create_timer(0.1).timeout
+	var i := 0
+	for row in [["pickup", 0.45, Vector2(-90, -150)], ["suv", 2.0, Vector2(150, 60)], ["bus", -0.5, Vector2(330, -330)]]:
+		var v = m._make_vehicle({"id": "dev%d" % i, "kind": row[0], "x": p.x + row[2].x, "y": p.y + row[2].y, "dir": row[1], "fuel": 300.0, "hp": 300.0, "tint": i + 1}); v.used = true; v.plate = 3 - (i % 2)
+		var t = m._make_vehicle({"id": "devt%d" % i, "kind": "trailer" if i < 2 else "car", "x": v.position.x - v.heading.x * 180, "y": v.position.y - v.heading.y * 180, "dir": row[1], "fuel": 0.0, "hp": 200.0, "tint": 3}); m.garage.hitch(v, t); t.position = v.position; v.pull(); v.pull()
+		if i == 0: t.add_cargo("scrap", 70)
+		i += 1
+	m.player.position = p + Vector2(-40, -60); m.player.stuff["tire"] = 1
+	await create_timer(0.3).timeout; m.garage.ask(m.vehicles.get_child(m.vehicles.get_child_count() - 6)); m.cam.reset_smoothing()

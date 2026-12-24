@@ -61,6 +61,9 @@ const LIST := {
 	"harmonica": {"name": "하모니카", "weight": 0.1, "color": "b8c0c8", "group": "o", "use": "연주", "price": 15, "rep": 0, "note": "기타보다 조용해요"},
 	"candle": {"name": "향초", "weight": 0.2, "color": "e8d8b0", "group": "o", "use": "피우기", "price": 9, "rep": 0, "note": "켜 놓고 숨을 고르면 마음이 가라앉아요"},
 	"journal": {"name": "빈 공책", "weight": 0.2, "color": "8a6a4a", "group": "o", "price": 8, "rep": 0, "note": "거점의 침상 맡에서 배운 것을 적어 둘 수 있어요"},
+	# 차 부속 (garage.gd)
+	"tire": {"name": "타이어", "weight": 7.0, "color": "26282c", "group": "o", "price": 45, "rep": 0, "note": "차 옆에서 살펴볼 때 갈아 끼워요"},
+	"carbattery": {"name": "자동차 배터리", "weight": 5.0, "color": "3a5a8a", "group": "o", "price": 60, "rep": 5, "note": "차 옆에서 살펴볼 때 갈아요"},
 	# 불과 공기 (fire.gd, world.gd의 foul)
 	"lighter": {"name": "라이터", "weight": 0.05, "color": "d8503a", "group": "o", "price": 6, "rep": 0, "note": "불을 붙여요"},
 	"molotov": {"name": "화염병", "weight": 0.5, "color": "d87a2a", "group": "o", "use": "던지기", "price": 30, "rep": 20, "note": "깨진 자리에서 불이 번져요. 집 안에서는 절대로"},
@@ -86,7 +89,7 @@ const LOOT := {
 	"snack": [["glassbottle", 0.1, 2], ["juice", 0.32, 3], ["water", 0.3, 3], ["soju", 0.08, 2]],
 	"food": [["glassbottle", 0.08, 1], ["water", 0.2, 2], ["juice", 0.12, 2], ["kimchi", 0.07, 1], ["rotten", 0.24, 2]],
 	"desk": [["journal", 0.06, 1], ["tape_a", 0.012, 1], ["tape_c", 0.012, 1], ["lighter", 0.06, 1], ["painkiller", 0.05, 1], ["pick", 0.05, 2]],
-	"parts": [["pick", 0.12, 3], ["w:crowbar", 0.09, 1]],
+	"parts": [["tire", 0.09, 1], ["carbattery", 0.08, 1], ["pick", 0.12, 3], ["w:crowbar", 0.09, 1]],
 	"planks": [["w:crowbar", 0.05, 1]],
 	"fire": [["w:crowbar", 0.15, 1], ["extinguisher", 0.35, 1], ["filter", 0.2, 2]],
 	"guns": [["pick", 0.08, 3]],

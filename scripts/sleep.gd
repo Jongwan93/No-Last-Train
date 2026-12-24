@@ -36,11 +36,13 @@ var _nodding := 0.0
 
 func _ready() -> void:
 	world.noise.connect(_on_noise)
+	player.woken.connect(wake)
 
 
 ## 누워요. 못 자면 그 까닭을 돌려줘요.
-func lie_down(bed: Vector2i) -> String:
-	if player.dead or player.asleep or player.is_busy() or player.vehicle != null:
+## soft > 0 이면 차 안에서 눕는 거예요 (garage.gd)
+func lie_down(bed: Vector2i, soft: float = 0.0) -> String:
+	if player.dead or player.asleep or player.is_busy() or (player.vehicle != null) != (soft > 0.0):
 		return ""
 	if player.bleeding() > 0.02:
 		return "피가 나서 잘 수가 없어요"
@@ -52,9 +54,9 @@ func lie_down(bed: Vector2i) -> String:
 		return "배가 고파서 잠이 안 와요"
 	if player.tired < ENOUGH and not cycle.is_night:
 		return "아직 안 졸려요"
-	_soft = BEDS.get(world.furniture.get(bed, {}).get("type", ""), COT)
+	_soft = soft if soft > 0.0 else float(BEDS.get(world.furniture.get(bed, {}).get("type", ""), COT))
 	player.asleep = true
-	player.lying = world.center_of(bed)
+	player.lying = world.center_of(bed) if soft <= 0.0 else player.position
 	player.building = false
 	player.reading = ""
 	_deep = 0.0
@@ -158,7 +160,9 @@ func _prowl(passed: float) -> void:
 			n += 1
 			if close == null or d < close.position.distance_to(player.position):
 				close = z
-	if close != null and randf() > pow(1.0 - PROWL, n):
+	# 차 안은 문이 잠겨 있고, 커튼까지 치면 거의 못 알아채요.
+	var odds := PROWL if player.vehicle == null else (PROWL * (0.12 if player.vehicle.curtain else 0.5))
+	if close != null and randf() > pow(1.0 - odds, n):
 		close.alert(player.position)
 
 

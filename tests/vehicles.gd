@@ -290,6 +290,7 @@ func fleet(m, p, car) -> void:
 		return m._make_vehicle({"id": kind + str(at), "kind": kind, "x": w.center_of(at).x, "y": w.center_of(at).y, "dir": dir, "fuel": 300.0, "hp": Vehicle.KINDS[kind]["hp"], "shells": 3})
 	for kind in Vehicle.KINDS:
 		var st: Dictionary = Vehicle.KINDS[kind]
+		if kind == "trailer": continue   # 상자로 그려요
 		if kind == "horse":   # 말은 짐승 그림판에 있어요
 			ok(not Art.layers("horse", "run", 0).is_empty() and not Art.layers("saddle", "run", 0).is_empty(), "art horse")
 			continue

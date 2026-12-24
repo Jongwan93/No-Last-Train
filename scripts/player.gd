@@ -4,6 +4,7 @@ extends Node2D
 ## 여기서는 규칙만 계산하고, 화면에 그리는 건 iso_view.gd가 해요.
 ## 숫자를 바꿔서 손맛을 조절하려면 아래 상수들을 고치면 돼요.
 
+signal woken(why: String)          # 자다가 흔들려 깼을 때
 signal message(text: String)
 signal died
 ## 계단으로 다른 층이나 옥상에 왔을 때
@@ -553,13 +554,13 @@ func _honk(delta: float, v: Vehicle) -> void:
 
 func _vehicle_hint(v: Vehicle) -> String:
 	if v.broken():
-		return "망가진 %s   L: 짐칸   %s" % [v.label(), _repair_hint(v)]
-	var text := "E: %s 타기" % v.label()
+		return "망가진 %s   L: 짐칸   X: 살펴보기   %s" % [v.label(), _repair_hint(v)]
+	var text := "E: %s 타기" % v.label() if v.kind != "trailer" else v.label()
 	if v.stats()["tank"] > 0.0:
 		text += " (연료 %d%%)" % v.fuel_pct()
 		if fuel > 0 and v.fuel_pct() < 99:
 			text += "   C: 연료 넣기"
-	text += "   L: 짐칸"
+	text += "   L: 짐칸   X: 살펴보기"
 	if v.can_repair():
 		text += "   내구도 %d%%   %s" % [v.hp_pct(), _repair_hint(v)]
 	return text
@@ -579,6 +580,9 @@ func use_vehicle() -> bool:
 		return true
 	if near_vehicle == null or _busy:
 		return false
+	if near_vehicle.kind == "trailer":
+		message.emit("차 뒤에 달아서 끄는 거예요. 짐은 실을 수 있어요")
+		return true
 	if near_vehicle.broken():
 		message.emit("망가졌어요. 부품이 있으면 고칠 수 있을 것 같아요")
 		return true
@@ -3043,6 +3047,8 @@ func hurt(amount: float, part: String = "", blunt: bool = false, by: String = ""
 	if vehicle != null and vehicle.stats()["cover"] and not vehicle.broken() and amount < 50.0:
 		# 차 안에 있으면 좀비는 차체를 두드려요.
 		vehicle.damage(amount * 0.6)
+		if asleep:
+			woken.emit("차가 흔들려요!")
 		hurt_flash = 0.12
 		Sfx.play("bash", position)
 		return

@@ -11,7 +11,7 @@ const ROW_KG := 3.5               # 가방이 더해 주는 무게 이만큼마�
 const SIZES := {
 	"plank": [4, 1, 2], "scrap": [2, 1, 1], "part": [1, 1, 4], "food": [1, 1, 2], "bandage": [1, 1, 5], "trap": [2, 1, 1], "fuel": [2, 2, 1],
 	"feed": [2, 1, 2], "wool": [2, 1, 2],
-	"rod": [4, 1, 1], "saw": [2, 1, 1], "burner": [2, 1, 1], "boombox": [3, 2, 1], "guitar": [5, 2, 1], "extinguisher": [2, 3, 1],
+	"tire": [3, 3, 1], "carbattery": [2, 2, 1], "rod": [4, 1, 1], "saw": [2, 1, 1], "burner": [2, 1, 1], "boombox": [3, 2, 1], "guitar": [5, 2, 1], "extinguisher": [2, 3, 1],
 	"lp_a": [2, 2, 4], "lp_b": [2, 2, 4], "lp_c": [2, 2, 4], "lp_d": [2, 2, 4], "noisemaker": [2, 1, 1], "peg": [2, 1, 1],
 }
 const MELEE := {"knife": [2, 1], "club": [4, 1], "pipe": [4, 1], "crowbar": [3, 1], "hatchet": [3, 1], "nailbat": [4, 1], "spear": [6, 1], "maul": [4, 2], "scrapblade": [4, 1]}

@@ -401,6 +401,9 @@ func _can_see(dist: float) -> bool:
 	if kind == "listener":
 		# 숨소리가 들릴 만큼 가까워야 알아요. 가만히 서 있으면 코앞을 지나가기도 해요.
 		return level == player.level and not player.away and dist < (52.0 if player.moving or player.vehicle != null else 21.0) and world.sight_clear(position, player.position)
+	# 커튼을 친 차 안은 들여다보이지 않아요.
+	if player.vehicle != null and player.vehicle.curtain and absf(player.vehicle.speed) < 5.0:
+		return false
 	var player_up := player.level >= 1 or player.lift > 0.3
 	if level > 0:
 		# 지붕 위에서는 탁 트여서 잘 보여요.

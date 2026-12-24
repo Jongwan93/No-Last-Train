@@ -251,7 +251,7 @@ func _add_vehicle(rng: RandomNumberGenerator, type: String, cell: Vector2i, dir:
 	if type == "any":
 		type = _pick_car(rng)
 	if not _room_for(type, cell, dir):
-		if Vehicle.KINDS[type]["len"] <= 3.2 or not _room_for("car", cell, dir):
+		if type == "trailer" or Vehicle.KINDS[type]["len"] <= 3.2 or not _room_for("car", cell, dir):
 			return
 		type = "car"
 	var st: Dictionary = Vehicle.KINDS[type]
@@ -356,6 +356,18 @@ func _park(rng: RandomNumberGenerator, flags: int) -> void:
 		elif r < 0.13 and tile_at(road_cell) == ".":
 			_add_vehicle(rng, "any", road_cell, along, 0.4)
 	_shore_boat(rng)
+	_trailers()
+
+
+## 가끔 짐차 뒤에 트레일러가 서 있어요. 난수를 따로 써서 다른 것들의 자리는 그대로예요
+func _trailers() -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = hash([key, "trailer"])
+	for v in vehicles.duplicate():
+		if v["kind"] in ["pickup", "suv", "van", "truck"] and own.randf() < 0.22:
+			var back := Vector2(v["x"], v["y"]) / 48.0 - Vector2.from_angle(v["dir"]) * (float(Vehicle.KINDS[v["kind"]]["len"]) * 0.5 + 1.75)
+			_add_vehicle(own, "trailer", Vector2i(back.floor()), v["dir"], 0.0)
+			return
 
 
 func _shore_boat(rng: RandomNumberGenerator) -> void:

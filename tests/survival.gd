@@ -83,7 +83,7 @@ func germs(m) -> void:
 	var t = m.traders.values()[0]; var all: Array = t.catalog(5); ok(all.size() == 10 or all.size() == Items.LIST.values().filter(func(x): return x.has("price")).size(), "sold in settlements: %d" % all.size())
 	t.reputation = 100.0; p.money = 500; print(t.buy_gear(p, 0, 5)); ok(p.stuff.has(all[0]["item"]), "bought"); print(t.gear_menu_text(p, 5))
 	m.bag_open = true; m.body_open = true; await wait(0.2); ok(m.hud.bag.rows().any(func(r: Array) -> bool: return r[0] == all[0]["item"]), "in the bag")
-	ok(p.craft_pages() >= 2 and p.craft_menu_text(1).contains("의수"), "second page at the bench")
+	ok(p.craft_pages() >= 2 and p.craft_menu_text(p.craft_pages() - 1).contains("의수"), "second page at the bench")
 ## 가까이 올라온 구역에서 잠긴 바깥문 하나
 func locked_door(m) -> Array:
 	var w = m.world
@@ -167,7 +167,7 @@ func lures(m) -> void:
 	z.state = 0; m.lures.throw("glassbottle", goal); await wait(0.8); ok(z.state != 0 and m.lures.live.is_empty(), "a breaking bottle turns heads")
 	z.state = 0; m.lures.honk(); ok(z.state == 1, "the horn too")
 	m.lures.throw("alarmclock", goal); m.lures.live[0]["wait"] = 0.0; await wait(0.8); ok(m.lures.live.size() == 1, "clock rings"); m.lures.live[0]["bash"] = 20.0; z.queue_free(); await wait(1.4); ok(m.lures.live.is_empty(), "trampled")
-	p.set_process(true); ok(p.craft_menu_text(1).contains("소음기"), "can be made")
+	p.set_process(true); ok(p.craft_menu_text(p.craft_pages() - 1).contains("소음기"), "can be made")
 func water(m) -> void:
 	quiet(m); var w = m.world; var p = m.player; var h = m.home; var o := yard(m, 9, 5); p.position = w.center_of(o + Vector2i(2, 2)); await wait(0.2); p.set_process(false)
 	p.vit.thirst = 0.0; var t := 0.0
@@ -382,3 +382,51 @@ func bank(m) -> void:
 	print(z); ok(z["charge"] > 60.0 and e["powered"], "stores the sun"); var c: float = z["charge"]; m.cycle.is_night = true; for i in 20: s._process(1.0)
 	ok(e["powered"] and z["charge"] < c, "runs at night: %.0f -> %.0f" % [c, z["charge"]]); z["charge"] = 0.2; for i in 3: s._process(1.0)
 	ok(not e["powered"], "until it is empty"); p.near_cell = o + Vector2i(3, 2); print(BaseSim.charge_word(z)); s.set_process(true); m.cycle.is_night = false; m.cycle.set_process(true)
+func car_at(m, kind: String, at: Vector2, dir := 0.0, hp := 1.0) -> Vehicle:
+	var v = m._make_vehicle({"id": "dev" + kind + str(at), "kind": kind, "x": at.x, "y": at.y, "dir": dir, "fuel": 500.0, "hp": Vehicle.KINDS[kind]["hp"] * hp, "keyed": true}); v.used = true; return v
+func work(p, t := 0.3) -> void:
+	await wait(0.05); if not p._chore.is_empty(): p._chore["need"] = 0.02
+	await wait(t)
+func garage(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var g = m.garage; m.events.auto = false; for v in m.vehicles.get_children(): v.queue_free()
+	var o := yard(m, 16, 9); var c: Vector2 = w.center_of(o + Vector2i(8, 4)); var v = car_at(m, "pickup", c); p.position = c + Vector2(0, 70); await wait(0.3); quiet(m); p.stuff = {}; p.scrap = 40; p.parts = 40; p.planks = 9; p.worn["back"] = "armybag"; p.armors["armybag"] = true
+	ok(p.near_vehicle == v, "beside it"); v.cond = {"engine": 0.3, "tires": 0.2, "battery": 0.05}; g.ask(v); print(m.ask.text()); await tap(KEY_X); ok(m.ask == null, "X closes"); await tap(KEY_X); ok(m.ask is Garage.HoodAsk, "X opens")
+	m.ask.pressed(1, false); await work(p); ok(v.part("engine") > 0.65, "engine mended: %.2f" % v.part("engine"))
+	p.stuff["tire"] = 1; m.ask.pressed(2, false); await work(p); ok(v.part("tires") > 0.75 and not p.stuff.has("tire"), "new tire"); p.stuff["carbattery"] = 1; print(m.ask.text())
+	var has := func(word: String) -> int: return m.ask.acts().find_custom(func(a): return a[0].contains(word)) + 1
+	m.ask.pressed(has.call("배터리 갈기"), false); await work(p); ok(v.part("battery") == 1.0, "new battery")
+	for i in 3: m.ask.pressed(has.call("고철"), false); await work(p)
+	ok(v.plate == 3 and has.call("쇠창살") == 0, "armoured"); var hp: float = v.hp; v.damage(100.0); ok(absf(hp - v.hp - 40.0) < 0.1, "takes less: %.0f" % (hp - v.hp))
+	# 트레일러
+	var t = car_at(m, "trailer", c + Vector2(-170, 10)); await wait(0.1); ok(has.call("트레일러 달기") > 0, "a trailer behind"); m.ask.pressed(has.call("트레일러 달기"), false); ok(v.tow == t and t.towed_by == v, "hitched"); m.ask = null
+	p.near_vehicle = v; ok(p.use_vehicle(), "in"); p.set_process(false); p.prof["drive"] = 2; await wait(0.1); var from: Vector2 = t.position; for i in 30: v.step(0.05, 1.0, 0.0)
+	ok(t.position.x > from.x + 60.0 and absf(v.position.distance_to(t.position) - 48.0 * (3.45 + 2.6) * 0.5) < 30.0, "it follows: %.0f" % v.position.distance_to(t.position)); var top: float = v.speed; print("speed ", top)
+	for i in 14: v.step(0.05, 1.0, 1.0)
+	ok(absf(t.heading.angle_to(v.heading)) > 0.1 and absf(t.heading.angle_to(v.heading)) < 1.2, "bends round the corner"); for i in 20: v.step(0.05, -1.0, 0.0)
+	v.speed = 0.0; t.add_cargo("scrap", 50); p.in_safe_zone = true; ok(SaveGame.write(m) and SaveGame.read(m), "saved"); await wait(0.3); v = m.vehicles.get_children().filter(func(x): return x.kind == "pickup" and x.plate == 3)[0]; ok(v.tow != null and v.tow.cargo.get("scrap") == 50, "still hitched after loading")
+	p.set_process(true); if p.vehicle != null: p.dismount()
+	await wait(0.2); g.ask(v); m.ask.pressed(has.call("떼기"), false); ok(v.tow == null and v.tow_id == "", "let go"); m.ask = null
+	# 폐차
+	for x in m.vehicles.get_children(): x.queue_free()
+	await wait(0.1); var wreck = car_at(m, "car", c, 0.0, 0.0); wreck.add_cargo("food", 2); p.position = c + Vector2(0, 70); await wait(0.2); g.ask(wreck); print(m.ask.text()); p.weapons = {"club": 9}; p.scrap = 0; p.parts = 0; p.planks = 0; m.ask.pressed(1, false); ok(p._chore.is_empty(), "bare hands won't do"); p.weapons["crowbar"] = 50
+	for i in 3:
+		if m.ask == null: g.ask(wreck)
+		m.ask.pressed(1, false); await work(p)
+	ok(p.scrap >= 6 and p.parts >= 3, "salvaged %d %d %s" % [p.scrap, p.parts, p.stuff]); ok(m.vehicles.get_children().all(func(x): return x.kind != "car") and m._veh_used.has("devcar" + str(c)), "nothing left"); ok(w.loot.get(Vector3i(w.cell_of(p.position).x, w.cell_of(p.position).y, 0), {}).get("items", {}).get("food", 0) == 2, "cargo on the ground")
+	var bad = car_at(m, "van", c, 0.0, 0.0); await wait(0.2); g.ask(bad); p.scrap = 9; p.parts = 9; m.ask.pressed(has.call("트레일러로"), false); await work(p); ok(bad.kind == "trailer" and not bad.broken(), "a trailer from a wreck")
+	var n := 0; var all := 0
+	for id in ["a", "b"]: n += 1
+	for wear in 2000: all += 1
+	v = car_at(m, "car", c + Vector2(300, 0)); v.cond = {"engine": 1.0, "tires": 1.0, "battery": 0.0}; v.rider = p; v.step(0.1, 1.0, 0.0); ok(v.speed == 0.0, "a dead battery"); v.cond["battery"] = 0.5; v.step(0.1, 1.0, 0.0); ok(v.speed > 0.0, "a live one"); v.rider = null
+func cabin(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var g = m.garage; m.events.auto = false; for v in m.vehicles.get_children(): v.queue_free()
+	var o := yard(m, 14, 9); var c: Vector2 = w.center_of(o + Vector2i(6, 4)); var v = car_at(m, "bus", c); p.position = c + Vector2(0, 80); await wait(0.3); quiet(m); p.planks = 5; p.parts = 3; g.ask(v); var has := func(word: String) -> int: return m.ask.acts().find_custom(func(a): return a[0].contains(word)) + 1
+	m.ask.pressed(has.call("살림"), false); await work(p); ok(v.fitted, "furnished"); m.ask = null; p.near_vehicle = v; p.use_vehicle(); await wait(0.1); p.stuff = {"rawwater": 9}; await tap(KEY_X); ok(m.ask is Garage.CabinAsk, "inside"); print(m.ask.text())
+	m.ask.pressed(has.call("붓기"), false); ok(v.water == 9.0 and p.stuff.get("bottle", 0) == 9, "water in the tank"); p.vit.thirst = 60.0; m.ask.pressed(has.call("마시기"), false); ok(p.vit.thirst < 25.0, "a drink"); p.vit.dirt = 90.0; m.ask.pressed(has.call("씻기"), false); ok(p.vit.dirt < 40.0 and v.water == 4.0, "a wash")
+	var z = m.make_zombie_at(p.position + Vector2(90, 60)); z.set_process(false); ok(z._can_see(100.0), "seen through the glass"); m.ask.pressed(has.call("커튼 치기"), false); ok(not z._can_see(100.0), "not behind curtains"); z.queue_free(); await wait(0.1)
+	v.add_cargo("fish", 1); v.wear["born:fish"] = int(w.now) - 100; var b0: int = v.wear["born:fish"]; var bat: float = v.part("battery"); g._tick = 1000.0; g._process(0.1); ok(v.wear["born:fish"] > b0 + 700 and v.part("battery") < bat, "a cold box")
+	m.ask.pressed(has.call("요리"), false); await wait(0.1); ok(m.ask != null and not m.ask is Garage.CabinAsk, "the stove"); m.ask = null; p.tired = 60.0; p.vit.stress = 0.0; g.cabin(v); m.ask.pressed(1, false); await wait(0.2); ok(p.asleep and p.vehicle == v, "asleep in the back"); await wait(3.0); ok(p.tired < 60.0 and w.rush > 5.0, "time flies: %.0f" % p.tired); p.hurt(10.0, "", false, "zombie"); await wait(0.1); ok(not p.asleep, "shaken awake")
+	p.in_safe_zone = true; ok(SaveGame.write(m) and SaveGame.read(m), "save"); await wait(0.2); v = p.vehicle; ok(v != null and v.fitted and v.curtain and v.water == 4.0, "remembered")
+func tap(key: int, shift := false) -> void:
+	var e := down(key); e.shift_pressed = shift; Input.parse_input_event(e); await process_frame; await process_frame
+	var u := down(key); u.pressed = false; Input.parse_input_event(u); await process_frame

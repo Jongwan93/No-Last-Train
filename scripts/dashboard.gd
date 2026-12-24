@@ -221,6 +221,7 @@ func _power(c: Vector2, r: float, car: Vehicle) -> void:
 
 
 func _battery(c: Vector2) -> void:
+	var DIM := ORANGE if player.vehicle != null and player.vehicle.motor() and player.vehicle.part("battery") < 0.2 else Dashboard.DIM
 	draw_rect(Rect2(c + Vector2(-7, -4), Vector2(14, 9)), DIM, false, 1.2)
 	draw_rect(Rect2(c + Vector2(-5, -6), Vector2(3, 2)), DIM)
 	draw_rect(Rect2(c + Vector2(2, -6), Vector2(3, 2)), DIM)

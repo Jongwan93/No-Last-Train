@@ -59,6 +59,7 @@ var events: WorldEvents           # 헬기, 보급품, 떠도는 무리
 var radio: Radio
 var corpses: Corpses
 var music: Music
+var garage: Garage
 var company: Company
 var fire: Fire
 var home: Homestead               # 물, 요리, 보관함
@@ -245,6 +246,11 @@ func _ready() -> void:
 	music.player = player
 	add_child(music)
 	player.music = music
+	garage = Garage.new()
+	garage.main = self
+	garage.world = world
+	garage.player = player
+	add_child(garage)
 	company = Company.new()
 	company.main = self
 	company.world = world
@@ -748,6 +754,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		pet_of = player.near_pet
 		Sfx.play("ui")
 		return
+	if key == KEY_X and not player.dead and not player.building and player.throwing == "" and (player.vehicle != null or player.near_vehicle != null and player.near_kind == ""):
+		var was := ask is Garage.HoodAsk or ask is Garage.CabinAsk
+		close_text()
+		if was:
+			return
+		if player.vehicle != null:
+			garage.cabin(player.vehicle)
+		elif locks.car_locked(player.near_vehicle):
+			open_ask(locks.car_ask(player.near_vehicle))
+		else:
+			garage.ask(player.near_vehicle)
+		return
 	if key == KEY_J and trade_open and not gear_page:
 		Sfx.play("ui")
 		hud.show_message(bounty.give_up(near_trader()) if event.shift_pressed else bounty.talk(near_trader()), 3.5)
@@ -1013,13 +1031,27 @@ func _make_vehicle(rec: Dictionary) -> Vehicle:
 ## 구역이 치워질 때: 거기 있는 탈것을 거두고, 탄 적 있는 것은 상태를 적어 둬요.
 func _unload_vehicles(key: Vector2i) -> void:
 	for v: Vehicle in vehicles.get_children():
-		if v.rider != null or world.sector_key(world.cell_of(v.position)) != key:
+		if v.rider != null or v.towed_by != null and v.towed_by.rider != null or world.sector_key(world.cell_of(v.position)) != key:
 			continue
 		if v.used:
 			_veh_used[v.id] = true
 			_veh_records[v.id] = v.to_record()
 		vehicles.remove_child(v)
 		v.queue_free()
+
+
+## 다 뜯어낸 차를 치워요. 짐칸에 남은 것은 바닥에 떨어져요
+func scrap_vehicle(v: Vehicle) -> void:
+	if not v.cargo.is_empty():
+		var pile := v.cargo.duplicate()
+		for k: String in v.wear:
+			pile[k if k.begins_with("born:") else "wear:" + k.trim_prefix("w:")] = v.wear[k]
+		world.drop_loot(world.cell_of(player.position), 0, pile)
+	_veh_used[v.id] = true
+	_veh_records.erase(v.id)
+	player.near_vehicle = null
+	vehicles.remove_child(v)
+	v.queue_free()
 
 
 func vehicles_to_save() -> Dictionary:

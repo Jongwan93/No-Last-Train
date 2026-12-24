@@ -395,7 +395,9 @@ class CookAsk extends Ask:
 	func alive() -> bool:
 		if stove():
 			return player.near_kind == "C" and player.near_cell == cell
-		return player.stuff.get("burner", 0) > 0 and not player.moving and player.vehicle == null
+		if player.vehicle != null:
+			return Garage.homely(player.vehicle) and absf(player.vehicle.speed) < 5.0   # 살림차의 버너
+		return player.stuff.get("burner", 0) > 0 and not player.moving
 
 
 # ---------------------------------------------------------------- 말리고 삭히기

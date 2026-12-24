@@ -60,6 +60,9 @@ const KINDS := {
 		"trunk": 120.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 7.0, "rough": 1.0, "len": 4.5, "wide": 2.25, "need": 2, "armor": 0.18, "gun": "cannon", "mount": -0.1},
 	"spg": {"name": "자주포", "speed": 440.0, "accel": 200.0, "turn": 1.5, "noise": 1000.0, "tank": 800.0, "hp": 2000.0,
 		"trunk": 150.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 6.0, "rough": 1.0, "len": 4.7, "wide": 2.2, "need": 2, "armor": 0.22, "gun": "howitzer", "mount": -0.45},
+	# 차 뒤에 달아서 끌어요 (garage.gd)
+	"trailer": {"name": "트레일러", "speed": 0.0, "accel": 1.0, "turn": 1.0, "noise": 0.0, "tank": 0.0, "hp": 220.0,
+		"trunk": 260.0, "skill": "", "medium": "ground", "cover": false, "ram": 0.0, "rough": 1.0, "len": 2.6, "wide": 1.25},
 	"boat": {"name": "보트", "speed": 560.0, "accel": 260.0, "turn": 2.0, "noise": 380.0, "tank": 500.0, "hp": 200.0,
 		"trunk": 60.0, "skill": "sail", "medium": "water", "cover": false, "ram": 0.0, "rough": 1.0, "len": 1.95, "wide": 0.76},
 	"helicopter": {"name": "헬기", "speed": 1300.0, "accel": 520.0, "turn": 2.4, "noise": 1100.0, "tank": 300.0, "hp": 250.0,
@@ -107,6 +110,17 @@ var trip := 0.0                  # 내가 타고 달린 거리(km)
 var aim := 0.0                   # 포탑이 향한 방향 (지도 기준)
 var reload := 0.0                # 다음 포를 쏠 때까지
 
+# 손보고 덧댄 것 (garage.gd)
+var cond := {}                   # 부속의 상태 0 ~ 1: engine, tires, battery. 비어 있으면 처음 볼 때 정해요
+var plate := 0                   # 덧댄 정도 0 ~ 3 (쇠범퍼, 철판, 쇠창살)
+var fitted := false              # 살림을 들였는지
+var water := 0.0                 # 살림차의 물통 (병)
+var curtain := false
+var stripped := 0                # 뜯어낸 횟수
+var tow_id := ""                 # 뒤에 달고 다니는 것
+var tow: Vehicle = null
+var towed_by: Vehicle = null
+
 var wind := 100.0                # 말의 숨. 달리면 줄고 걸으면 돌아와요
 var hop := 0.0                   # 울타리를 뛰어넘는 높이
 
@@ -131,7 +145,7 @@ func _exit_tree() -> void:
 ## 세워 두면 길을 막고, 타거나 망가지면 풀어요. 바뀐 게 없으면 아무 일도 안 해요. 새 안전 구역이 생겼으면 true
 func update_parking() -> bool:
 	var cells: Array[Vector2i] = []
-	if rider == null and not air and level == 0 and not broken() and blocks():
+	if rider == null and not air and level == 0 and not broken() and blocks() and (towed_by == null or not is_instance_valid(towed_by) or towed_by.rider == null):
 		var reach := reach_of() * 0.8
 		var steps := ceili(reach / 24.0)
 		for i in steps * 2 + 1:
@@ -227,7 +241,66 @@ func rowing() -> bool:
 	return kind == "boat" and (skill_level() < 1 or fuel <= 0.0)
 
 
+## 부속의 상태. 버려진 차는 저마다 조금씩 낡았어요
+func part(what: String) -> float:
+	if not cond.has(what):
+		var luck := float(hash([id, what]) & 0xffff) / 65535.0
+		cond[what] = lerpf(0.55, 1.0, luck) if not id.begins_with("dev") else 1.0
+	return cond[what]
+
+
+func motor() -> bool:
+	return KINDS[kind]["skill"] in ["drive", "bike"]
+
+
+func drain(much: float) -> void:
+	cond["battery"] = clampf(part("battery") - much, 0.0, 1.0)
+
+
+func _wear(what: String, much: float) -> void:
+	cond[what] = maxf(0.0, part(what) - much)
+
+
+## 뒤에 단 것을 끌어요. 앞차의 꽁무니를 따라 저절로 꺾여요
+func pull() -> void:
+	if tow == null:
+		return
+	var knot := position - heading * (float(KINDS[kind]["len"]) * 0.5 * WorldMap.TILE + 5.0)
+	var arm := tow_arm()
+	var way := (knot - tow.position).normalized()
+	if way == Vector2.ZERO:
+		way = heading
+	var bend := clampf(heading.angle_to(way), -1.15, 1.15)
+	tow.heading = heading.rotated(bend)
+	tow.position = knot - tow.heading * arm
+	tow.speed = 0.0
+	tow.used = true
+	tow.level = 0
+
+
+func tow_arm() -> float:
+	return float(KINDS[tow.kind]["len"]) * 0.5 * WorldMap.TILE + (13.0 if tow.kind == "trailer" else 24.0)
+
+
+## 뒤에 단 것이 벽에 걸리는지 (앞으로 갈 때만 봐요. 물러서면 빠져나와요)
+func _snagged(move: Vector2) -> bool:
+	if tow == null or speed <= 0.0:
+		return false
+	var knot := position + move - heading * (float(KINDS[kind]["len"]) * 0.5 * WorldMap.TILE + 5.0)
+	var to := knot - (knot - tow.position).normalized() * tow_arm()
+	return not tow._ground_ok(world.cell_of(to)) and tow._ground_ok(world.cell_of(tow.position))
+
+
 func _process(delta: float) -> void:
+	if tow != null and not is_instance_valid(tow):
+		tow = null
+	if towed_by != null and not is_instance_valid(towed_by):
+		towed_by = null
+	if tow_id != "" and tow == null:
+		for v: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+			if v.id == tow_id:
+				tow = v
+				v.towed_by = self
 	update_parking()
 	reload = maxf(0.0, reload - delta)
 	if kind == "horse":
@@ -302,7 +375,7 @@ func _hits_parked(pos: Vector2, way: Vector2) -> bool:
 	for k: float in [-1.0, 0.0, 1.0] if end > 0.0 else [0.0]:
 		for off: Vector2 in CORNERS:
 			var c := world.cell_of(pos + way * end * k + off * r * (0.7 if k != 0.0 else 1.0))
-			if world.parked.has(c) and world.parked[c] != self and not _over(c):
+			if world.parked.has(c) and world.parked[c] != self and world.parked[c] != tow and not _over(c):
 				if _crush(world.parked[c]):
 					continue
 				return true
@@ -347,6 +420,16 @@ func step(delta: float, gas: float, steer: float) -> void:
 			top *= lerpf(0.38, 1.0, wind / 25.0)
 	if broken():
 		top = 0.0
+	if motor():
+		# 엔진이 낡으면 힘이 빠지고, 타이어가 닳으면 미끄러지고, 배터리가 비면 시동이 안 걸려요.
+		top *= lerpf(0.4, 1.0, minf(1.0, part("engine") * 2.0)) * lerpf(0.45, 1.0, minf(1.0, part("tires") * 2.5)) * (1.0 - 0.05 * plate)
+		if part("engine") <= 0.0 or part("battery") < 0.08 and absf(speed) < 5.0:
+			top = 0.0
+			if gas != 0.0 and not _need_told:
+				_need_told = true
+				rider.message.emit("엔진이 죽었어요" if part("engine") <= 0.0 else "틱, 틱… 시동이 안 걸려요. 배터리가 나갔어요")
+		if tow != null:
+			top *= 0.78
 	if lvl < int(st.get("need", 0)):
 		top = 0.0
 		if gas != 0.0 and not _need_told:
@@ -373,7 +456,9 @@ func step(delta: float, gas: float, steer: float) -> void:
 
 	# 가속, 브레이크, 후진. 젖거나 눈 쌓인 길에서는 잘 안 서고 덜 꺾여요.
 	var accel: float = st["accel"]
-	var slick := 1.0 - 0.4 * world.rain if st["medium"] != "air" and st["medium"] != "water" else 1.0
+	if tow != null:
+		accel *= 0.65
+	var slick := (1.0 - 0.4 * world.rain) * (lerpf(0.55, 1.0, minf(1.0, part("tires") * 2.5)) if motor() else 1.0) if st["medium"] != "air" and st["medium"] != "water" else 1.0
 	if gas > 0.0:
 		speed = move_toward(speed, maxf(top, min_speed), accel * delta * (2.2 if speed < 0.0 else 1.0))
 	elif gas < 0.0:
@@ -415,7 +500,9 @@ func step(delta: float, gas: float, steer: float) -> void:
 	var before := position
 	var move := heading * speed * delta
 	if move != Vector2.ZERO:
-		if fits(position + move):
+		if _snagged(move):
+			speed *= 0.4
+		elif fits(position + move):
 			position += move
 		else:
 			var hit := absf(speed)
@@ -429,6 +516,9 @@ func step(delta: float, gas: float, steer: float) -> void:
 				speed = 0.0
 			if hit > 320.0:
 				damage((hit - 320.0) * (0.25 if kind == "plane" else 0.06))
+				if motor():
+					_wear("engine", (hit - 320.0) * 0.00012)
+					_wear("tires", (hit - 320.0) * 0.00005)
 				if kind != "horse":
 					rider.message.emit("쿵! %s이(가) 상했어요" % label())
 				Sfx.play("bash" if kind != "horse" else "neigh", position)
@@ -436,6 +526,12 @@ func step(delta: float, gas: float, steer: float) -> void:
 	var km := before.distance_to(position) * KM
 	meter = odometer() + km
 	trip += km
+	if motor() and km > 0.0:
+		var rough_road := world.tile_at(world.cell_of(position)) != "."
+		_wear("tires", km / (90.0 if rough_road else 260.0))
+		_wear("engine", km / (420.0 if tow == null else 260.0))
+		drain(-delta / 320.0)
+	pull()
 	if not air and st["medium"] != "water":
 		_ram(st)
 
@@ -483,7 +579,7 @@ func _ram(st: Dictionary) -> void:
 	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
 		if z.level != 0 or gap_to(z.position) > hit_at:
 			continue
-		var ram: float = st["ram"]
+		var ram: float = st["ram"] + (0.0 if st["ram"] <= 0.0 else 0.35 * mini(1, plate) + 0.1 * plate)
 		if ram <= 0.0:
 			speed *= 0.3
 			z.push(position, 40.0, 0.3)
@@ -497,7 +593,7 @@ func _ram(st: Dictionary) -> void:
 
 
 func damage(amount: float) -> void:
-	hp -= amount * float(KINDS[kind].get("armor", 1.0))
+	hp -= amount * float(KINDS[kind].get("armor", 1.0)) * (1.0 - 0.2 * plate)
 	if hp <= 0.0:
 		hp = 0.0
 		speed = 0.0
@@ -694,7 +790,8 @@ func add_cargo(item: String, n: int) -> void:
 func to_record() -> Dictionary:
 	return {"id": id, "kind": kind, "x": position.x, "y": position.y, "dir": heading.angle(),
 		"fuel": fuel, "hp": hp, "air": air, "tint": tint, "cargo": cargo.duplicate(), "wear": wear.duplicate(), "level": level,
-		"shells": shells, "meter": meter, "trip": trip, "keyed": keyed, "looked": looked}
+		"shells": shells, "meter": meter, "trip": trip, "keyed": keyed, "looked": looked,
+		"cond": cond.duplicate(), "plate": plate, "fitted": fitted, "water": water, "curtain": curtain, "stripped": stripped, "tow": tow_id}
 
 
 func from_record(d: Dictionary) -> void:
@@ -714,6 +811,15 @@ func from_record(d: Dictionary) -> void:
 	keyed = bool(d.get("keyed", d.has("trip")))   # 예전 저장에서 타던 차는 열쇠가 있던 걸로 쳐요
 	looked = bool(d.get("looked", keyed))
 	aim = heading.angle()
+	cond = {}
+	for what: String in d.get("cond", {}):
+		cond[what] = float(d["cond"][what])
+	plate = int(d.get("plate", 0))
+	fitted = bool(d.get("fitted", false))
+	water = float(d.get("water", 0.0))
+	curtain = bool(d.get("curtain", false))
+	stripped = int(d.get("stripped", 0))
+	tow_id = String(d.get("tow", ""))
 	cargo = {}
 	for item: String in d.get("cargo", {}):
 		cargo[item] = int(d["cargo"][item])
