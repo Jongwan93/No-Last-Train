@@ -38,12 +38,13 @@ static func write(main: Node) -> bool:
 		"zactive": main._zactive.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
 		"zpop": main._zpop.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y, main._zpop[k][0], main._zpop[k][1]]),
 	}
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	# 다른 이름으로 다 적은 다음에 바꿔치기해요. 적다가 꺼져도 앞의 저장이 남아요.
+	var f := FileAccess.open(PATH + ".new", FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_string(JSON.stringify(data))
+	var done := f.store_string(JSON.stringify(data))
 	f.close()
-	return true
+	return done and DirAccess.rename_absolute(PATH + ".new", PATH) == OK
 
 
 static func _traders_to_save(main: Node) -> Dictionary:

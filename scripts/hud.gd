@@ -16,9 +16,6 @@ var _hint: Label
 var _msg: Label
 var _msg_time := 0.0
 var _help: UiWindow
-var _job_bg: ColorRect
-var _job_left: Label
-var _job_right: Label
 var _hurt: ColorRect                # 맞았을 때와 체력이 낮을 때 화면이 붉어져요
 
 # 미니맵: 네모난 창 안에, 화면과 같은 방향이 되도록 지도를 45도 돌려서 보여 줘요. 가운데가 나예요.
@@ -128,7 +125,7 @@ T 누르고 있기  옆에서 수리 (부품)        Space  헬기와 비행기 
 장갑차, 탱크, 자주포는 마우스로 포를 돌리고 왼쪽 클릭으로 쏴요. 큰 차는 운전 교본을 읽어야 몰 수 있어요.
 [ 그 밖에 ]
 창은 게임을 멈추지 않아요. 제목줄을 끌어 옮기고, 번호가 붙은 줄은 눌러서도 골라요. 창 크기는 Esc 창에서 바꿔요.
-P  안전 구역에서 저장 (안전 구역에 들어갈 때와 아침에는 저절로 저장돼요)        Ctrl+N  새 게임
+P  안전 구역에서 저장 (안전 구역에 들어갈 때와 아침에는 저절로 저장돼요)
 F2  난이도        F3  소리 켜고 끄기        Esc  창 닫기, 잠깐 멈춤"""
 
 
@@ -379,24 +376,6 @@ func toggle_world_map() -> void:
 
 func toggle_minimap() -> void:
 	_map_root.visible = not _map_root.visible
-
-
-## 직업 고르는 화면. 두 글이 모두 비면 닫혀요.
-func show_jobs(left: String, right: String) -> void:
-	if _job_bg == null:
-		_job_bg = ColorRect.new()
-		_job_bg.color = Color(0.05, 0.06, 0.08, 0.96)
-		_job_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-		add_child(_job_bg)
-		_job_left = _make_label(Vector2(260, 60), Vector2(560, 980), 23)
-		_job_right = _make_label(Vector2(860, 200), Vector2(900, 700), 26)
-		_job_right.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var on := left != "" or right != ""
-	_job_bg.visible = on
-	_job_left.visible = on
-	_job_right.visible = on
-	_job_left.text = left
-	_job_right.text = right
 
 
 func toggle_help() -> void:

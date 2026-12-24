@@ -186,6 +186,18 @@ func shot_body(m) -> void:
 func shot_watch(m) -> void:
 	dress(m); m.player.stamina = 5.0; m.player.set_process(false)
 func shot_diff(m) -> void: m.diff_open = true
+## 첫 화면들
+func screen(m, mode: String) -> StartScreen:
+	var s := StartScreen.new(); s.mode = mode; s.saved = true; m._show_start(s); await create_timer(1.6).timeout
+	return s
+func shot_title(m) -> void: await screen(m, "title")
+func shot_newone(m) -> void: (await screen(m, "new")).job = 2; await create_timer(0.3).timeout
+func shot_settings(m) -> void: await screen(m, "set")
+func shot_keys(m) -> void: await screen(m, "help")
+func shot_story(m) -> void:
+	m._become_someone("hunter", "가람"); m._wake_at_home(); m._follow(); m.cam.reset_smoothing()
+	m._begin_story({"job": "hunter", "name": "가람"}); await create_timer(8.0).timeout
+func shot_home(m) -> void: m._wake_at_home(); m._follow(); m.cam.reset_smoothing(); await create_timer(0.8).timeout
 func shot_help(m) -> void: m.hud.toggle_help()
 func shot_build(m) -> void: m.build_open = true
 func shot_note(m) -> void: m.note_open = true

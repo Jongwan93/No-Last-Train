@@ -86,6 +86,13 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color("17181b"))
 
 	Difficulty.load_settings()
+	# 새로 시작하기로 했을 때만 저장된 이야기를 지워요.
+	var newcomer: Dictionary = StartScreen.next
+	StartScreen.next = {}
+	if not newcomer.is_empty():
+		SaveGame.delete()
+	if not test_map and not skip_intro:
+		DisplayServer.window_set_title(StartScreen.NAME)
 	if not test_map and not skip_intro and not Difficulty.fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)      # 화면을 꽉 채워서 시작해요
 	add_to_group("fx_shake")
@@ -225,13 +232,18 @@ func _ready() -> void:
 		hud.show_message(text, 5.0)
 		Sfx.play("levelup"))
 
-	# 저장 파일이 있으면 이어서 시작하고, 없으면 새 게임이니 직업부터 골라요.
-	if SaveGame.exists() and SaveGame.read(self):
-		_follow()
-		cam.reset_smoothing()
-		hud.show_message("이어서 시작해요", 3.0)
+	# 저장 파일이 있으면 그 동네를, 없으면 새 동네를 뒤에 깔고 첫 화면을 띄워요.
+	var loaded := SaveGame.exists() and SaveGame.read(self)
+	if not newcomer.is_empty():
+		_begin_story(newcomer)
 	elif not test_map and not skip_intro:
-		pick_job("직업을 고르세요")
+		var start := StartScreen.new()
+		start.saved = loaded
+		start.broken = SaveGame.exists() and not loaded
+		_show_start(start)
+	_since_save = 0.0
+	_follow()
+	cam.reset_smoothing()
 	_sync_residents()
 	world.zone_formed.connect(func() -> void: hud.show_message("출입구를 다 막았어요. 여기서는 마음 놓고 쉴 수 있어요", 2.5))
 	world.fence_broken.connect(func(c: Vector2i) -> void:
@@ -437,11 +449,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var key: int = event.physical_keycode
-	if key == KEY_N and event.ctrl_pressed:
-		# 새 게임: 저장을 지우고 처음부터
-		SaveGame.delete()
-		get_tree().reload_current_scene()
-		return
 	if key == KEY_ESCAPE:
 		# 열린 창이 있으면 그것부터 닫고, 없으면 멈춰요.
 		if not close_menus():
@@ -854,16 +861,90 @@ func _dev_key(n: int) -> String:
 	return ""
 
 
-## 직업 고르는 화면을 띄워요. 고르면 그 직업의 능력과 시작 물건을 받아요.
-func pick_job(title: String) -> void:
-	var js := JobSelect.new()
-	js.hud = hud
-	js.title = title
-	js.chosen.connect(func(id: String) -> void:
-		player.apply_job(id, true)
-		shop.reputation = minf(100.0, shop.reputation + player.perk_f("rep_add", 0.0))
-		hud.show_message("%s %s. 살아남으세요   (F1: 조작 안내)" % [player.job_name(), player.char_name], 6.0))
-	add_child(js)
+func _show_start(screen: StartScreen) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 5
+	screen.main = self
+	add_child(layer)
+	layer.add_child(screen)
+
+
+## 죽은 뒤 새 생존자를 골라요. 고르면 그 직업의 능력과 시작 물건을 받아요.
+func pick_heir(heir: String) -> void:
+	var screen := StartScreen.new()
+	screen.mode = "new"
+	screen.heir = true
+	screen.who = heir
+	screen.chosen.connect(_become_someone)
+	_show_start(screen)
+
+
+func _become_someone(job: String, who: String) -> void:
+	player.char_name = who
+	player.apply_job(job, true)
+	shop.reputation = minf(100.0, shop.reputation + player.perk_f("rep_add", 0.0))
+
+
+## 새 이야기: 시작 마을의 어느 집에서 눈을 떠요.
+func _begin_story(newcomer: Dictionary) -> void:
+	_become_someone(newcomer["job"], newcomer["name"])
+	_wake_at_home()
+	var town: Dictionary = world.plan.town_at(world.sector_key(world.start_cell))
+	var screen := StartScreen.new()
+	screen.mode = "story"
+	screen.lines = [
+		"방송이 끊긴 지 열하루가 지났어요.",
+		String(Jobs.find(newcomer["job"])["past"]),
+		"%s 이 집에 숨어 지냈지만, 언제까지 이러고 있을 수는 없어요." % ("%s의" % town["name"] if not town.is_empty() else "마을의"),
+		"문밖은 아직 조용해요.",
+	]
+	_show_start(screen)
+	_want_save = true        # 첫 화면이 걷히면 바로 한 번 저장해요
+	_save_note = ""
+
+
+## 시작 칸에서 가장 가까운, 문이 다 닫힌 집의 침대 옆으로 가요. 그 집에는 좀비가 없어요.
+func _wake_at_home() -> void:
+	var best := Vector2i(-1, -1)
+	var least := INF
+	for id: int in world.buildings:
+		var b: Dictionary = world.buildings[id]
+		var mid := Vector2i(b["x"] + b["w"] / 2, b["y"] + b["h"] / 2)
+		if b["type"] != "house" or world.sector_key(mid) != world.sector_key(world.start_cell):
+			continue
+		var far := Vector2(mid - world.start_cell).length()
+		for y in range(b["y"], b["y"] + b["h"]):
+			for x in range(b["x"], b["x"] + b["w"]):
+				var cell := Vector2i(x, y)
+				if world.tile_at(cell) != "f" or not world.walkable(cell, 0) or world.building_at(cell) != id:
+					continue
+				var cost := far + (0.0 if world.zone_of(cell) >= 0 else 1000.0) + (0.0 if _by_bed(cell) else 3.0)
+				if cost < least:
+					least = cost
+					best = cell
+	if best.x < 0:
+		return
+	player.position = world.center_of(best)
+	player.settle()
+	var home := world.building_at(best)
+	for z: Zombie in zombies.get_children():
+		if world.building_at(world.cell_of(z.position)) == home:
+			zombies.remove_child(z)
+			z.queue_free()
+	goals.done["zone"] = true        # 이미 문을 닫고 숨어 있었으니까요
+
+
+func _by_bed(cell: Vector2i) -> bool:
+	for dir: Vector2i in WorldMap.DIRS:
+		if String(world.furniture.get(cell + dir, {}).get("type", "")).contains("bed"):
+			return true
+	return false
+
+
+## 첫 화면의 이어하기 옆에 적는 한 줄: 누가 어디에 있는지
+func story_line() -> String:
+	var town: Dictionary = world.plan.town_at(world.sector_key(world.cell_of(player.position))) if world.plan != null else {}
+	return "%s, %s%s" % [player.char_name, player.job_name(), "" if town.is_empty() else " · " + String(town["name"])]
 
 
 ## 수첩 (J): 할 만한 일과 맡은 의뢰
@@ -1462,7 +1543,7 @@ func _on_player_died() -> void:
 	world.focus(player.position)
 	if beds.is_empty() and not test_map and not skip_intro:
 		# 새 생존자는 직업을 새로 골라요.
-		pick_job("새 생존자 %s의 직업을 고르세요" % heir)
+		pick_heir(heir)
 	else:
 		# 뒤를 이은 주민은 저마다 하던 일이 있어요. 물건은 없이 능력만 받아요.
 		player.apply_job(Jobs.random_id(), false)
@@ -1473,4 +1554,4 @@ func _on_player_died() -> void:
 	_follow()
 	cam.reset_smoothing()
 	_want_save = true
-	_save_note = "%s(으)로 이어서 해요. 지녔던 것은 전부 사라졌지만 거점은 남았어요" % heir
+	_save_note = "지녔던 것은 전부 사라졌지만 거점은 그대로 남았어요"

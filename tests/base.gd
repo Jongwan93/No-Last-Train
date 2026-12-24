@@ -320,9 +320,40 @@ func pausemenu(m) -> void:
 	m.player.in_safe_zone = false
 	q.press(KEY_0); ok(q.text().contains("한 번 더"), "asks before quitting unsaved")
 	q.press(KEY_3); ok(not q.text().contains("한 번 더"), "another key cancels"); q.press(KEY_3)
-	q.press(KEY_8); ok(q.text().contains("한 번 더") and q.is_open, "asks before new game")
+	q.press(KEY_8); ok(q.text().contains("한 번 더") and q.is_open, "asks before leaving for the title")
 	e = e.duplicate(); Input.parse_input_event(e); await process_frame; await process_frame
 	ok(not q.is_open and not paused, "esc resumes")
+## 첫 화면: 이어하기, 새로 시작, 도입 글, 처음 화면으로
+func start(m) -> void:
+	m.queue_free(); await wait(0.2); Difficulty.use(Difficulty.PRESETS[1])
+	var up := func() -> StartScreen:
+		for i in 80:
+			await wait(0.1)
+			if current_scene == null: continue
+			for n in current_scene.find_children("*", "Control", true, false):
+				if n is StartScreen and paused: return n
+		return null
+	change_scene_to_file("res://main.tscn"); var s: StartScreen = await up.call()
+	ok(s != null and s.mode == "title" and not s.saved and not s.broken and not current_scene.hud.visible, "title without a save")
+	s.press(KEY_ENTER); ok(s.mode == "new", "new story"); s.press(KEY_ESCAPE); ok(s.mode == "title", "back")
+	s.open("set"); s.line = 0; var v := Difficulty.volume; s.press(KEY_LEFT); ok(Difficulty.volume == v - 10, "volume"); s.press(KEY_RIGHT)
+	s.open("new"); s.press(KEY_DOWN); s.press(KEY_DOWN); s.who = "가람"; Difficulty.use(Difficulty.PRESETS[2]); s.press(KEY_ENTER)
+	await wait(0.3); s = await up.call(); var g = current_scene; var p = g.player
+	ok(s != null and s.mode == "story" and s.lines.size() == 4, "story"); print(s.lines)
+	ok(p.char_name == "가람" and p.job == "police" and p.weapons.has("pistol") and g.world.zombie_target == 120, "the person I made")
+	ok(g.world.is_indoor(g.world.cell_of(p.position)) and g.world.zone_of(g.world.cell_of(p.position)) >= 0, "wakes up in a shut house")
+	ok(g.zombies.get_children().all(func(z) -> bool: return g.world.building_at(g.world.cell_of(z.position)) != g.world.building_at(g.world.cell_of(p.position))), "alone")
+	ok(SaveGame.exists(), "saved from the first moment"); s.press(KEY_SPACE); ok(s._leaving < 0.0, "first key shows it all"); s.press(KEY_SPACE); await wait(1.6)
+	ok(not paused and g.hud.visible and is_equal_approx(g.cam.zoom.x, g.ZOOM) and SaveGame.exists(), "the game runs and is saved")
+	p.scrap = 77; g.pause.open(); g.player.in_safe_zone = true; g.pause.press(KEY_8); await wait(0.3); s = await up.call(); g = current_scene
+	ok(s != null and s.mode == "title" and s.saved and g.player.scrap == 77, "back to the title with everything saved"); print(g.story_line())
+	s.press(KEY_DOWN); s.press(KEY_ENTER); ok(s.mode == "new" and SaveGame.exists(), "making someone new keeps the save"); s.press(KEY_ESCAPE)
+	s.press(KEY_ENTER); await wait(1.4); ok(not paused and g.player.char_name == "가람" and g.player.scrap == 77, "continue")
+	g.player.health = 0.0; g.player.died.emit(); await wait(2.8); s = await up.call()
+	ok(s != null and s.heir and s.mode == "new", "someone new after death"); s.press(KEY_ESCAPE); ok(s.mode == "new", "no way back"); s.who = "나루"; s.job = 0; s.begin(); await wait(1.4)
+	ok(not paused and g.player.char_name == "나루" and g.player.job == "none" and not g.player.weapons.has("pistol"), "goes on as them")
+	var f := FileAccess.open(SaveGame.PATH, FileAccess.WRITE); f.store_string("{ 망가진"); f.close(); reload_current_scene(); await wait(0.3); s = await up.call()
+	ok(s != null and s.broken and not s.saved and SaveGame.exists(), "a broken save is told, not wiped")
 ## 약탈자 야영지 의뢰
 func camp(m) -> void:
 	var b = m.bounty; var w = m.world; var p = m.player; var t = m.trader

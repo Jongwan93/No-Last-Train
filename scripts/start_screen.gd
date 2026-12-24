@@ -1,0 +1,382 @@
+class_name StartScreen
+extends UiPanel
+## 게임을 켜면 나오는 첫 화면, 새 사람 만들기, 도입 글. 떠 있는 동안 게임은 멈춰 있고, 뒤로 진짜 동네가 보여요.
+## mode: title 첫 화면, new 사람 만들기, set 설정, help 조작 안내, story 도입 글
+## 저장된 이야기는 새 사람으로 정말 시작할 때만 지워요 (main.gd의 _ready가 next를 보고 지워요).
+
+const NAME := "남은 도시"         # 게임 이름. 여기만 바꾸면 돼요
+const GOLD := Color("d8c9a4")
+const SOFT := Color(0.9, 0.88, 0.82, 0.72)
+const NEAR := {"title": 1.75, "new": 2.3, "set": 1.75, "help": 1.75, "story": 1.05}   # 뒤에 보이는 동네를 얼마나 가까이 볼지
+
+signal chosen(job: String, who: String)
+
+static var next := {}             # 새로 시작할 사람 {"job", "name"}. 장면을 다시 불러온 뒤에 써요
+
+var main: Node
+var mode := "title"
+var heir := false                 # 죽은 뒤 새 생존자를 고르는 중인지 (뒤로 가기와 난이도가 없어요)
+var saved := false                # 이어 할 이야기가 있는지
+var broken := false               # 저장 파일은 있는데 못 여는지
+var who := ""
+var job := 0
+var line := 0                     # 글쇠로 고르고 있는 줄
+var lines: Array[String] = []     # 도입 글
+var _hot: Array[Array] = []       # [Rect2, 눌렀을 때]
+var _own: Dictionary = {}         # 정해진 세 가지가 아닌, 내가 맞춰 둔 난이도
+var _name_box: LineEdit
+var _shade: GradientTexture2D
+var _age := 0.0
+var _leaving := -1.0              # 0부터 1까지: 화면이 걷히는 중
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	fade.colors = PackedColorArray([Color(0.03, 0.035, 0.045, 0.94), Color(0.03, 0.035, 0.045, 0.72), Color(0.03, 0.035, 0.045, 0.0)])
+	_shade = GradientTexture2D.new()
+	_shade.gradient = fade
+	_shade.width = 256
+	_shade.height = 4
+	_name_box = LineEdit.new()
+	_name_box.max_length = 8
+	_name_box.visible = false
+	_name_box.add_theme_font_override("font", font())
+	_name_box.add_theme_font_size_override("font_size", 20)
+	_name_box.text_changed.connect(func(t: String) -> void: who = t)
+	_name_box.text_submitted.connect(func(_t: String) -> void: _name_box.release_focus())
+	add_child(_name_box)
+	if Difficulty.preset() < 0:
+		_own = Difficulty.numbers()
+	if who == "":
+		who = main.world.random_name()
+	main.hud.visible = false
+	for n: Node in [main.view, main.cam]:
+		n.process_mode = Node.PROCESS_MODE_ALWAYS
+	if mode != "story":
+		main.cam.zoom = Vector2.ONE * NEAR[mode]
+	open(mode)
+	# 동네가 한 번 그려진 다음에 멈춰요.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _leaving < 0.0:
+		get_tree().paused = true
+
+
+func open(to: String) -> void:
+	mode = to
+	line = 0
+	_age = 0.0
+	_name_box.visible = mode == "new"
+	_name_box.text = who
+	_name_box.release_focus()
+
+
+func _process(delta: float) -> void:
+	_age += delta
+	var cam: Camera2D = main.cam
+	if _leaving >= 0.0:
+		_leaving += delta / 0.8
+		cam.zoom = cam.zoom.lerp(Vector2.ONE * main.ZOOM, minf(1.0, delta * 7.0))
+		cam.offset = cam.offset.lerp(Vector2.ZERO, minf(1.0, delta * 7.0))
+		modulate.a = clampf(1.0 - _leaving, 0.0, 1.0)
+		if _leaving >= 1.0:
+			_finish()
+			return
+	else:
+		var z: float = NEAR[mode]
+		cam.zoom = cam.zoom.lerp(Vector2.ONE * z, minf(1.0, delta * 4.0))
+		# 첫 화면에서는 글씨가 왼쪽에 있으니 사람이 오른쪽에 보이게 하고, 아주 천천히 흔들려요.
+		var side := Vector2(-size.x * 0.17 / z, 0.0) if mode in ["title", "set", "help"] else Vector2.ZERO
+		side += Vector2(sin(_age * 0.13) * 26.0, cos(_age * 0.1) * 14.0) / z
+		cam.offset = cam.offset.lerp(side, minf(1.0, delta * 3.0))
+	main.mood.refresh(cam, main.world.fog, main.cycle.darkness)
+	queue_redraw()
+
+
+## 화면을 걷고 게임으로 들어가요.
+func leave() -> void:
+	if _leaving < 0.0:
+		_leaving = 0.0
+		_hot.clear()
+		_name_box.visible = false
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _finish() -> void:
+	main.cam.zoom = Vector2.ONE * main.ZOOM
+	main.cam.offset = Vector2.ZERO
+	for n: Node in [main.view, main.cam]:
+		n.process_mode = Node.PROCESS_MODE_INHERIT
+	main.hud.visible = true
+	get_tree().paused = false
+	get_parent().queue_free()
+
+
+## 고른 사람으로 시작해요.
+func begin() -> void:
+	if _leaving >= 0.0:
+		return
+	var id: String = Jobs.LIST[job]["id"]
+	who = who.strip_edges()
+	if who == "":
+		who = main.world.random_name()
+	Sfx.play("levelup")
+	if heir:
+		chosen.emit(id, who)
+		leave()
+		return
+	next = {"job": id, "name": who}
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+# ---------------------------------------------------------------- 글쇠와 마우스
+
+func _gui_input(event: InputEvent) -> void:
+	accept_event()
+	if _leaving >= 0.0 or not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	_name_box.release_focus()
+	if mode == "story":
+		_skip()
+		return
+	for h: Array in _hot:
+		if h[0].has_point(event.position):
+			Sfx.play("ui")
+			h[1].call()
+			return
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	get_viewport().set_input_as_handled()
+	if not event.pressed or _leaving >= 0.0:
+		return
+	press(event.physical_keycode, event.echo)
+
+
+func press(key: int, echo: bool = false) -> void:
+	var enter := key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and not echo
+	var step := int(key in [KEY_DOWN, KEY_S]) - int(key in [KEY_UP, KEY_W])
+	var turn := int(key in [KEY_RIGHT, KEY_D]) - int(key in [KEY_LEFT, KEY_A])
+	if mode == "story":
+		if not echo:
+			_skip()
+		return
+	if key == KEY_ESCAPE and mode != "title" and not heir:
+		open("title")
+	elif mode == "title":
+		var items := _items()
+		line = posmod(line + step, items.size())
+		if enter:
+			Sfx.play("ui")
+			items[line][1].call()
+	elif mode == "new":
+		job = posmod(job + step, Jobs.LIST.size())
+		if enter:
+			begin()
+	elif mode == "set":
+		line = posmod(line + step, _settings().size())
+		if turn != 0 or enter:
+			_change(line, turn if turn != 0 else 1)
+	if step != 0:
+		Sfx.play("ui")
+
+
+func _skip() -> void:
+	# 글이 다 나오기 전에 누르면 다 보여 주고, 다 나온 뒤에 누르면 시작해요.
+	var full := lines.size() * 1.7
+	if _age < full:
+		_age = full
+	else:
+		leave()
+
+
+# ---------------------------------------------------------------- 그리기
+
+func _draw() -> void:
+	_hot.clear()
+	match mode:
+		"title": _draw_title()
+		"new": _draw_new()
+		"set": _draw_settings()
+		"help": _draw_help()
+		"story": _draw_story()
+
+
+func _side() -> void:
+	draw_texture_rect(_shade, Rect2(0, 0, minf(size.x, 1250.0), size.y), false)
+
+
+func _over(r: Rect2) -> bool:
+	return _leaving < 0.0 and r.has_point(get_local_mouse_position())
+
+
+## 누를 수 있는 네모 단추
+func _button(r: Rect2, label: String, on: bool, what: Callable, px: int = 17) -> void:
+	var over := _over(r)
+	box(r, Color(0.85, 0.72, 0.45, 0.24) if on else Color(1, 1, 1, 0.13 if over else 0.05), 5, Color(0.85, 0.75, 0.5, 0.5) if on else LINE)
+	text(r.position + Vector2(0, r.size.y * 0.5 + px * 0.36), label, px, INK if on or over else SOFT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	_hot.append([r, what])
+
+
+## 폭에 맞춰 줄을 바꿔 쓰고, 다음 글이 올 높이를 돌려줘요.
+func _write(at: Vector2, s: String, wide: float, px: int, col: Color) -> float:
+	draw_multiline_string(font(), at + Vector2(0, px), s, HORIZONTAL_ALIGNMENT_LEFT, wide, px, -1, col)
+	return at.y + font().get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, wide, px).y
+
+
+func _items() -> Array[Array]:
+	var out: Array[Array] = []
+	if saved:
+		out.append(["이어하기", leave])
+	out.append(["새로 시작", open.bind("new")])
+	out.append(["설정", open.bind("set")])
+	out.append(["조작 안내", open.bind("help")])
+	out.append(["끝내기", func() -> void: get_tree().quit()])
+	return out
+
+
+func _draw_title() -> void:
+	_side()
+	var y := size.y * 0.5 - 210.0
+	text(Vector2(118, y), NAME, 78, Color("efe8d8"))
+	y += 74.0
+	var items := _items()
+	for i in items.size():
+		var r := Rect2(100, y, 420, 50)
+		if _over(r) and Input.get_last_mouse_velocity() != Vector2.ZERO:
+			line = i
+		if line == i:
+			draw_rect(Rect2(100, y + 12, 3, 26), GOLD)
+		text(Vector2(122, y + 34), items[i][0], 25, INK if line == i else SOFT)
+		if saved and i == 0:
+			text(Vector2(250, y + 33), main.story_line(), 15, DIM)
+		_hot.append([r, items[i][1]])
+		y += 54.0
+	if broken:
+		_write(Vector2(122, y + 24), "저장된 이야기가 있지만 예전 판이거나 망가져서 열 수 없어요. 새로 시작하기 전까지는 지우지 않아요.", 420.0, 15, Color("d99a80"))
+
+
+func _draw_new() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.035, 0.045, 0.32))
+	var top := size.y * 0.5 - 430.0
+	var left := Rect2(90, top, 330, 860)
+	box(left, UiWindow.GLASS, 8, LINE)
+	text(left.position + Vector2(22, 36), "뒤를 이을 사람" if heir else "어떤 사람이었나요?", 19, GOLD)
+	for i in Jobs.LIST.size():
+		var r := Rect2(left.position + Vector2(10, 54 + i * 39.5), Vector2(left.size.x - 20, 37))
+		if i == job:
+			box(r, Color(0.85, 0.72, 0.45, 0.2), 5)
+		elif _over(r):
+			box(r, Color(1, 1, 1, 0.07), 5)
+		text(r.position + Vector2(14, 25), Jobs.LIST[i]["name"], 17, INK if i == job else SOFT)
+		_hot.append([r, func() -> void: job = i])
+
+	var j: Dictionary = Jobs.LIST[job]
+	var card := Rect2(size.x - 90 - 480, top, 480, 860)
+	box(card, UiWindow.GLASS, 8, LINE)
+	var x := card.position.x + 26.0
+	var wide := card.size.x - 52.0
+	var y := _write(Vector2(x, top + 22), j["name"], wide, 28, INK)
+	y = _write(Vector2(x, y + 4), j["desc"], wide, 16, SOFT) + 20.0
+	for id: String in j["traits"]:
+		text(Vector2(x, y + 16), Traits.LIST[id]["name"], 16, GOLD)
+		y = _write(Vector2(x, y + 22), Traits.LIST[id]["desc"], wide, 15, SOFT) + 12.0
+	y += 8.0
+	text(Vector2(x, y + 16), "지닌 것", 16, GOLD)
+	_write(Vector2(x, y + 22), Jobs.items_text(j), wide, 15, SOFT)
+
+	y = card.end.y - (190.0 if heir else 334.0)
+	draw_line(Vector2(x, y), Vector2(x + wide, y), LINE)
+	text(Vector2(x, y + 32), "이름", 16, GOLD)
+	_name_box.position = Vector2(x, y + 44)
+	_name_box.size = Vector2(wide - 130, 40)
+	_button(Rect2(x + wide - 118, y + 44, 118, 40), "다른 이름", false, func() -> void:
+		who = main.world.random_name()
+		_name_box.text = who, 15)
+	if not heir:
+		text(Vector2(x, y + 122), "바깥세상", 16, GOLD)
+		var now := Difficulty.preset()
+		var count := Difficulty.PRESETS.size() + int(not _own.is_empty())
+		var each := (wide - 8.0 * (count - 1)) / count
+		for i in count:
+			var own := i == Difficulty.PRESETS.size()
+			_button(Rect2(x + i * (each + 8.0), y + 134, each, 38), "내 설정" if own else String(Difficulty.PRESETS[i]["name"]),
+				now == (-1 if own else i), Difficulty.use.bind(_own if own else Difficulty.PRESETS[i]), 15)
+		_write(Vector2(x, y + 180), "전에 맞춰 둔 난이도 그대로예요." if now < 0 else String(Difficulty.PRESETS[now]["desc"]), wide, 14, SOFT)
+	var foot := card.end.y - 70.0
+	if heir:
+		_button(Rect2(x, foot, wide, 48), "시작", true, begin, 19)
+	else:
+		_button(Rect2(x, foot, 118, 48), "뒤로", false, open.bind("title"), 17)
+		_button(Rect2(x + 130, foot, wide - 130, 48), "시작", true, begin, 19)
+		if saved or broken:
+			text(Vector2(x, foot - 12), "시작하면 저장된 이야기는 지워져요.", 14, Color("d99a80"))
+
+
+func _settings() -> Array[Array]:
+	return [
+		["소리 크기", "%d%%" % Difficulty.volume],
+		["전체 화면", "켬" if Difficulty.fullscreen else "끔"],
+		["보조창 크기", "%d%%" % Difficulty.ui_pct],
+		["수첩에 할 만한 일 적기", "켬" if Difficulty.show_goals else "끔"],
+		["화면 아래에 조작 힌트", "켬" if Difficulty.show_hints else "끔"],
+	]
+
+
+func _change(i: int, by: int) -> void:
+	match i:
+		0: Difficulty.volume = clampi(Difficulty.volume + by * 10, 0, 100)
+		1: Difficulty.fullscreen = not Difficulty.fullscreen
+		2: Difficulty.ui_pct = clampi(Difficulty.ui_pct + by * 10, 80, 160)
+		3: Difficulty.show_goals = not Difficulty.show_goals
+		4: Difficulty.show_hints = not Difficulty.show_hints
+	Difficulty.save_settings()
+	PauseMenu.apply()
+	Sfx.play("ui")
+
+
+func _draw_settings() -> void:
+	_side()
+	var y := size.y * 0.5 - 210.0
+	text(Vector2(118, y), "설정", 40, Color("efe8d8"))
+	y += 60.0
+	var rows := _settings()
+	for i in rows.size():
+		if _over(Rect2(100, y, 620, 48)) and Input.get_last_mouse_velocity() != Vector2.ZERO:
+			line = i
+		if line == i:
+			draw_rect(Rect2(100, y + 11, 3, 26), GOLD)
+		text(Vector2(122, y + 32), rows[i][0], 20, INK if line == i else SOFT)
+		_button(Rect2(470, y + 5, 44, 38), "◀", false, _change.bind(i, -1), 14)
+		text(Vector2(514, y + 32), rows[i][1], 19, INK, HORIZONTAL_ALIGNMENT_CENTER, 110)
+		_button(Rect2(624, y + 5, 44, 38), "▶", false, _change.bind(i, 1), 14)
+		y += 54.0
+	_button(Rect2(122, y + 24, 130, 44), "뒤로", false, open.bind("title"))
+
+
+func _draw_help() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.035, 0.045, 0.82))
+	var y := size.y * 0.5 - 400.0
+	text(Vector2(118, y), "조작 안내", 40, Color("efe8d8"))
+	y += 44.0
+	for row: String in Hud.HELP.split("\n"):
+		var head := row.begins_with("[")
+		y += 10.0 if head else 0.0
+		text(Vector2(122, y + 18), row.trim_prefix("[ ").trim_suffix(" ]") if head else row, 16, GOLD if head else SOFT)
+		y += 26.0
+	_button(Rect2(122, y + 20, 130, 44), "뒤로", false, open.bind("title"))
+
+
+func _draw_story() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color("0b0c0f"))
+	var y := size.y * 0.5 - lines.size() * 24.0
+	for i in lines.size():
+		var a := clampf((_age - 0.4 - i * 1.7) / 1.1, 0.0, 1.0)
+		text(Vector2(0, y + i * 52.0), lines[i], 23, Color(0.9, 0.88, 0.82, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	if _age > lines.size() * 1.7:
+		text(Vector2(0, y + lines.size() * 52.0 + 30.0), "▼", 15, Color(0.9, 0.88, 0.82, 0.3 + 0.2 * sin(_age * 2.5)), HORIZONTAL_ALIGNMENT_CENTER, size.x)

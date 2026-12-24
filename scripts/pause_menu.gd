@@ -5,7 +5,7 @@ extends Node
 
 var main: Node
 var hud: Hud
-var _sure := ""                   # 한 번 더 눌러야 하는 것 ("quit" 끝내기, "new" 새 게임)
+var _sure := ""                   # 한 번 더 눌러야 하는 것 ("quit" 끝내기, "title" 처음 화면으로)
 
 
 func _ready() -> void:
@@ -51,14 +51,14 @@ func text() -> String:
 		"  6 ◀  창 크기  %d%%  ▶ 7" % Difficulty.ui_pct,
 		"  4   수첩에 첫 목표 적기: %s" % ("켬" if Difficulty.show_goals else "끔"),
 		"  5   화면 아래 조작 힌트: %s" % ("켬" if Difficulty.show_hints else "끔"), "",
-		"  8   새 게임 (저장된 것이 모두 지워져요)",
+		"  8   %s" % ("저장하고 처음 화면으로" if main.can_save() else "처음 화면으로"),
 		"  0   %s" % ("저장하고 끝내기" if main.can_save() else "끝내기"),
 	]
 	if not main.can_save():
 		lines.append("        안전 구역 밖이라 지금은 저장할 수 없어요")
 	if _sure != "":
 		lines.append("")
-		lines.append("한 번 더 누르면 %s" % ("저장을 지우고 새로 시작해요" if _sure == "new" else "끝내요. 마지막 저장 뒤에 한 일은 사라져요"))
+		lines.append("한 번 더 누르면 %s" % ("처음 화면으로 가요" if _sure == "title" else "끝내요") + ". 마지막 저장 뒤에 한 일은 사라져요")
 	lines.append("")
 	lines.append("조작 안내는 F1, 난이도는 F2 (이 창을 닫고 누르세요)")
 	return "\n".join(lines)
@@ -97,21 +97,23 @@ func press(key: int) -> void:
 		KEY_6, KEY_7:
 			Difficulty.ui_pct = clampi(Difficulty.ui_pct + (-10 if key == KEY_6 else 10), 80, 160)
 			Difficulty.save_settings()
-		KEY_8:
-			if asked == "new":
-				close()
-				SaveGame.delete()
-				get_tree().reload_current_scene()
-				return
-			_sure = "new"
-		KEY_0:
+		KEY_8, KEY_0:
+			var how := "title" if key == KEY_8 else "quit"
 			if main.can_save():
 				if SaveGame.write(main):
-					get_tree().quit()
+					_go(how)
 					return
 				hud.show_message("저장에 실패했어요", 3.0)
-			if asked == "quit":
-				get_tree().quit()
+			if asked == how:
+				_go(how)
 				return
-			_sure = "quit"
+			_sure = how
 	hud.set_trade(text())
+
+
+func _go(how: String) -> void:
+	if how == "quit":
+		get_tree().quit()
+		return
+	close()
+	get_tree().reload_current_scene()

@@ -19,6 +19,36 @@ static var show_goals := true     # 수첩에 첫 목표를 적어 둘지
 static var show_hints := false    # 할 수 있는 일을 화면 아래에 글로 알려 줄지 (처음 배울 때만 켜세요)
 
 
+## 새로 시작할 때 고르는 세 가지. 숫자를 하나씩 바꾸려면 게임 안에서 F2
+const PRESETS: Array[Dictionary] = [
+	{"name": "느긋하게", "desc": "좀비가 적고 대부분 느려요. 뒤지면 물건도 잘 나와요.", "set": [40, 10, 5, 50, 150]},
+	{"name": "보통", "desc": "뛰는 좀비가 섞여 있고, 시끄럽게 굴면 밤이 힘들어요.", "set": [70, 40, 15, 100, 100]},
+	{"name": "험하게", "desc": "좀비가 많고 거의 다 뛰어요. 먹을 것도 드물어요.", "set": [120, 70, 25, 150, 75]},
+]
+
+
+static func numbers() -> Dictionary:
+	return {"set": [zombie_count, runner_pct, special_pct, raid_pct, loot_pct]}
+
+
+## 지금 숫자가 위의 몇 번째와 같은지. 따로 맞춘 것이면 -1
+static func preset() -> int:
+	for i in PRESETS.size():
+		if PRESETS[i]["set"] == numbers()["set"]:
+			return i
+	return -1
+
+
+static func use(p: Dictionary) -> void:
+	var n: Array = p["set"]
+	zombie_count = n[0]
+	runner_pct = n[1]
+	special_pct = n[2]
+	raid_pct = n[3]
+	loot_pct = n[4]
+	save_settings()
+
+
 static func load_settings() -> void:
 	var f := FileAccess.open(PATH, FileAccess.READ)
 	if f == null:
