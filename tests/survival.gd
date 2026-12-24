@@ -430,3 +430,17 @@ func cabin(m) -> void:
 func tap(key: int, shift := false) -> void:
 	var e := down(key); e.shift_pressed = shift; Input.parse_input_event(e); await process_frame; await process_frame
 	var u := down(key); u.pressed = false; Input.parse_input_event(u); await process_frame
+func eras(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var c = m.cycle; m.events.auto = false; await wait(0.2)
+	ok(Era.id == "now" and not w.mains and w.growth < 0.02, "eleven days in: %.3f" % w.growth); var last := -1.0
+	for y in [0, 1, 2, 5, 10, 20]: var g := Era.growth(y * 365); ok(g >= last, "year %d: %.2f" % [y, g]); last = g
+	ok(Era.growth(365) > 0.2 and Era.growth(3650) > 0.95, "grass takes the city back"); var at: int = m._sector_target(w.sector_key(w.start_cell) + Vector2i(1, 0))
+	# 첫날
+	Era.id = "first"; c.day = 1; await wait(0.2); ok(c.date_text().begins_with("10월 14일") and w.mains, "day one, lights on: %s" % c.date_text()); ok(m._sector_target(w.sector_key(w.start_cell) + Vector2i(1, 0)) <= at * 0.45, "fewer of them yet"); ok(Era.crowd(14) == 1.0, "not for long")
+	var e: Vector2i = w.cell_of(yard(m, 5, 5) * 48 + Vector2i(120, 120)) if false else yard(m, 5, 5) + Vector2i(2, 2); w.place_facility(e, "E"); m.base._process(0.1); ok(w.facilities[e]["powered"], "the fridge just works")
+	var tap := Vector2i(-1, -1)
+	for f in w.furniture: if w.furniture[f]["type"] == "sink": tap = f; break
+	ok(tap.x < 0 or m.home.tap_left(tap) == 9, "water runs"); m._alerted = -1.0; w.now = 39.0; m._alerted = 39.0; w.now = 41.0; m._alerts(); print(m.hud.msg_text() if m.hud.has_method("msg_text") else ""); ok(m._alerted == 41.0, "phones go off")
+	p.vit.gloom = 5.0; c.day = Era.MAINS + 1; await wait(0.2); ok(not w.mains and p.vit.gloom > 5.0, "the night the lights went out"); m.base._process(0.1); ok(not w.facilities[e]["powered"], "nothing runs"); p.in_safe_zone = true; ok(SaveGame.write(m), "save"); Era.id = "now"; ok(SaveGame.read(m) and Era.id == "first", "the story keeps its start")
+	# 10년 뒤
+	Era.id = "later"; c.day = 1; await wait(0.3); ok(w.growth > 0.9 and c.date_text().begins_with("5월"), "ten years on: %.2f" % w.growth); ok(m.radio.lines(1).is_empty() and not m.radio.lines(0).is_empty(), "most stations are gone"); var v := Vehicle.new(); v.id = "old1"; ok(v.part("battery") < 0.08 and v.part("engine") < 0.5, "old cars are dead"); v.free(); Era.id = "now"

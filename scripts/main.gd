@@ -39,6 +39,7 @@ var pause: PauseMenu
 var goals: Goals
 var lift: Lift                    # 승강기
 var room_lamps: Array[PointLight2D] = []   # 노래방이나 술집처럼 조명이 있는 방의 빛
+var street_lamps: Array[PointLight2D] = []
 var home_lamps: Array[PointLight2D] = []   # 내 거점의 등불 (가까운 시설 몇 개만)
 var fire_lamp: PointLight2D       # 야영지 모닥불 빛
 var customers: Node
@@ -109,6 +110,7 @@ func _ready() -> void:
 	# 새로 시작하기로 했을 때만 저장된 이야기를 지워요.
 	var newcomer: Dictionary = StartScreen.next
 	StartScreen.next = {}
+	Era.id = String(newcomer.get("era", "now"))
 	if not newcomer.is_empty():
 		SaveGame.delete()
 	if not test_map and not skip_intro:
@@ -258,6 +260,7 @@ func _ready() -> void:
 	add_child(company)
 	player.company = company
 	cycle.day_started.connect(company.on_day)
+	cycle.mains_out.connect(_on_mains_out)
 	corpses = Corpses.new()
 	corpses.main = self
 	corpses.world = world
@@ -400,6 +403,7 @@ func _process(delta: float) -> void:
 	_ztick -= delta
 	if _ztick <= 0.0:
 		_ztick = 0.5
+		_alerts()
 		_stream_zombies()
 		# 지도에서 치워진 먼 곳에 남은 손님과 약탈자는 사라져요.
 		for group: Node in [customers, raiders]:
@@ -523,6 +527,7 @@ func _process(delta: float) -> void:
 	mood.fall(cam, world, _roof_over_me())
 	mood.eyes(sleep.lids)
 	_update_home_lamps()
+	_update_street_lamps()
 	_update_room_lamps()
 
 
@@ -541,6 +546,7 @@ func _roof_over_me() -> Rect2i:
 
 
 const HOME_LAMPS := 5
+const STREET_LAMPS := 8           # 도시의 전기가 살아 있을 때 켜지는 가까운 가로등
 const ROOM_LAMPS := 6
 
 ## 들어가 있는 층에서 조명이 있는 방들은 밤에도 제 빛깔로 밝아요. 노래방은 색이 계속 바뀌어요.
@@ -571,6 +577,17 @@ func _update_room_lamps() -> void:
 		l.position = world.iso(near[i][1] * WorldMap.TILE) - Vector2(0, 14)
 		l.texture_scale = clampf(float(near[i][2]) * 0.42, 1.0, 2.6)
 		l.energy = cycle.darkness * 0.95
+
+## 도시의 전기가 끊기기 전에는 밤에 가로등이 켜져요
+func _update_street_lamps() -> void:
+	var on := view.street_lamps()
+	for i in STREET_LAMPS:
+		var l := street_lamps[i]
+		l.enabled = i < on.size()
+		if l.enabled:
+			l.position = world.iso(world.center_of(on[i])) - Vector2(0, 34)
+			l.energy = cycle.darkness * 0.95
+
 
 ## 밤이면 내 거점의 작업대, 침대, 가판대 옆에 따뜻한 불이 켜져요. 전기가 없으면 촛불이라 작고 흔들려요.
 func _update_home_lamps() -> void:
@@ -1187,18 +1204,59 @@ func _become_someone(job: String, who: String) -> void:
 
 
 ## 새 이야기: 시작 마을의 어느 집에서 눈을 떠요.
+## 첫날부터 시작했으면 며칠 동안 재난 문자가 와요
+var _alerted := -1.0
+
+func _alerts() -> void:
+	if Era.id != "first" or player.dead:
+		return
+	var from := _alerted if _alerted >= 0.0 else world.now - 1.0
+	_alerted = world.now
+	for a: Array in Era.ALERTS:
+		var at: float = (int(a[0]) - 1) * 7200.0 + float(a[1])
+		if at > from and at <= world.now:
+			Sfx.play("alert")
+			hud.show_message(a[2], 7.0)
+			world.make_noise(player.position, 130.0)
+			return
+
+
+func _on_mains_out() -> void:
+	Sfx.play("blackout")
+	hud.show_message("웅 하던 소리가 멎고, 도시의 불이 한꺼번에 꺼졌어요", 6.0)
+	player.vit.cheer(-10.0)
+
+
 func _begin_story(newcomer: Dictionary) -> void:
 	_become_someone(newcomer["job"], newcomer["name"])
 	_wake_at_home()
 	var town: Dictionary = world.plan.town_at(world.sector_key(world.start_cell))
 	var screen := StartScreen.new()
 	screen.mode = "story"
-	screen.lines = [
-		"방송이 끊긴 지 열하루가 지났어요.",
-		String(Jobs.find(newcomer["job"])["past"]),
-		"%s 이 집에 숨어 지냈지만, 언제까지 이러고 있을 수는 없어요." % ("%s의" % town["name"] if not town.is_empty() else "마을의"),
-		"문밖은 아직 조용해요.",
-	]
+	var where: String = "%s의" % town["name"] if not town.is_empty() else "마을의"
+	match Era.id:
+		"first":
+			screen.lines = [
+				"어젯밤, 막차가 역에 들어오지 않았어요.",
+				String(Jobs.find(newcomer["job"])["past"]),
+				"%s 이 집까지 걸어서 왔어요. 밤새 사이렌이 울렸고, 지금은 뚝 그쳤어요." % where,
+				"휴대전화가 울려요.",
+			]
+		"later":
+			screen.lines = [
+				"막차가 끊긴 지 10년이 지났어요.",
+				String(Jobs.find(newcomer["job"])["past"]) + " 이제는 아무도 묻지 않는 이야기예요.",
+				"떠돌다가 %s 이 집에서 겨울을 났어요. 길이었던 곳에 나무가 자라요." % where,
+				"문밖에서 새가 울어요.",
+			]
+		_:
+			screen.lines = [
+				"방송이 끊긴 지 열하루가 지났어요.",
+				String(Jobs.find(newcomer["job"])["past"]),
+				"%s 이 집에 숨어 지냈지만, 언제까지 이러고 있을 수는 없어요." % where,
+				"문밖은 아직 조용해요.",
+			]
+	events.on_day(1)
 	_show_start(screen)
 	_want_save = true        # 첫 화면이 걷히면 바로 한 번 저장해요
 	_save_note = ""
@@ -1519,6 +1577,14 @@ func _setup_night_look() -> void:
 		l.enabled = false
 		room_lamps.append(l)
 		add_child(l)
+	for i in STREET_LAMPS:
+		var l := PointLight2D.new()
+		l.texture = tex
+		l.texture_scale = 2.3
+		l.color = Color(1.0, 0.84, 0.56)
+		l.enabled = false
+		street_lamps.append(l)
+		add_child(l)
 	for i in HOME_LAMPS:
 		var l := PointLight2D.new()
 		l.texture = tex
@@ -1606,6 +1672,7 @@ func _sector_target(key: Vector2i) -> int:
 	var n := Difficulty.zombie_count / 5.0 * world.plan.density_at(key)
 	if kind == Region.WILD and not world.plan.places.has(key) and world.plan.roads_at(key) != 0:
 		n *= 2.0
+	n *= Era.crowd(cycle.day if cycle != null else 1)
 	return roundi(n * lerpf(0.7, 1.5, world.tier_of(key * Region.S + Vector2i(32, 32))))
 
 
@@ -1715,9 +1782,10 @@ func _base_kind(rng: RandomNumberGenerator, cell: Vector2i) -> String:
 
 ## 눈먼 놈은 여드레째부터 나타나고, 날이 갈수록 늘어요
 func _late_kind(rng: RandomNumberGenerator, kind: String) -> String:
-	if world.test_map or kind != "walker" or cycle == null or cycle.day < LISTEN_DAY:
+	var day := Era.late(cycle.day) if cycle != null else 1
+	if world.test_map or kind != "walker" or cycle == null or day < LISTEN_DAY:
 		return kind
-	return "listener" if rng.randf() * 100.0 < Difficulty.special_pct * clampf(0.16 + (cycle.day - LISTEN_DAY) * 0.012, 0.0, 0.6) else kind
+	return "listener" if rng.randf() * 100.0 < Difficulty.special_pct * clampf(0.16 + (day - LISTEN_DAY) * 0.012, 0.0, 0.6) else kind
 
 
 ## 난이도 설정을 지금 도시에 바로 반영해요: 좀비 수를 맞추고, 뛰는 놈의 비율을 다시 나눠요.

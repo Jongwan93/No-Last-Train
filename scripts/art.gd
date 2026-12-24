@@ -6,6 +6,7 @@ extends RefCounted
 static var on := true                 # F6으로 새 그림과 예전 그림을 바꿔 봐요
 static var tex: Texture2D
 static var _at := {}                  # 이름 → [무늬 자리(0~1), 무늬 크기(0~1), 크기, 기준점, 게임의 1픽셀이 무늬 좌표로 얼마인지]
+static var _lit := {}             # 벽 그림 -> 유리 자리 (tools/art/lit_windows.py)
 static var _people := {}              # 누구 → 동작 → [방향 * 장수 + 장] → 겹칠 조각들
 static var _tried := false
 static var _px := Vector2.ONE         # 그림의 점 하나가 무늬 좌표로 얼마인지
@@ -27,6 +28,7 @@ static func ready() -> bool:
 				if id.begins_with("sign_"):
 					var kind := id.get_slice("_", 1)
 					_signs[kind] = _signs.get(kind, 0) + 1
+			_lit = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/lit.json"))
 			_people = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/people.json"))
 			if ResourceLoader.exists("res://assets/art/animals.png"):
 				beasts = load("res://assets/art/animals.png")
@@ -53,6 +55,11 @@ static func has(id: String) -> bool:
 
 static func at(id: String) -> Array:
 	return _at[id]
+
+
+## 벽 그림에서 유리가 있는 자리들 [왼쪽, 위, 오른쪽, 아래] (비율)
+static func panes(wall: String) -> Array:
+	return _lit.get(wall, [])
 
 
 ## 건물 종류마다 바깥벽의 모양 (tools/art/facades.py의 STYLES). 여러 개면 건물마다 하나를 골라요

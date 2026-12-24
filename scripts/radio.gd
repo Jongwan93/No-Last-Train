@@ -112,7 +112,7 @@ static func garble(text: String, k: float) -> String:
 
 ## 이 주파수에서 돌아가며 나오는 말: [글, (알려 주는 일)]
 func lines(at: int) -> Array:
-	var day: int = main.cycle.day
+	var day: int = Era.late(main.cycle.day)
 	var gone: int = DIAL[at][2]
 	if gone > 0 and day >= gone:
 		return []

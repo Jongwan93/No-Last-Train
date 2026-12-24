@@ -33,6 +33,10 @@ static func build(s: Sfx) -> void:
 	for i in 6:
 		clicks = s._join(clicks, s._join(tock, hush.slice(0, int(hush.size() * (1.0 - i * 0.1)))))
 	s.add("click", s._stream(clicks, 0.5))
+	# 재난 문자와 정전
+	var beep := s._join(s._mix(s._tone(0.16, 853.0, 853.0, 0.05), s._tone(0.16, 960.0, 960.0, 0.05), 0.5), s._noise(0.05, 0.0, 1.0))
+	s.add("alert", s._stream(s._join(s._join(beep, beep), s._join(beep, beep)), 0.3))
+	s.add("blackout", s._stream(s._join(s._tone(0.5, 118.0, 118.0, 0.1), s._tone(0.9, 118.0, 24.0, 0.8)), 0.4))
 	# 악기와 글씨
 	var strum := PackedFloat32Array()
 	for hz: float in [165.0, 247.0, 330.0, 415.0, 494.0, 330.0]:

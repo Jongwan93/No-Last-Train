@@ -9,13 +9,13 @@ signal night_started(day: int, raid: int)
 signal day_started(day: int)
 ## 밤 동안 주기적으로 오는 추가 습격
 signal raid_wave(count: int)
+signal mains_out                  # 도시의 전기가 나갔을 때
 
 const DAY_LEN := 3600.0           # 낮 길이(초) = 1시간
 const NIGHT_LEN := 3600.0         # 밤 길이(초) = 1시간
 const FADE := 90.0                # 어두워지고 밝아지는 데 걸리는 시간
 const WAVE_EVERY := 420.0         # 밤에는 7분마다 좀비 무리가 또 와요
 
-const START_DATE := "2027-10-25"  # 첫날의 날짜. 계절은 실제 달력을 따라요 (보름쯤 버티면 겨울이 와요)
 const HEAT_MIN_RADIUS := 100.0    # 이보다 작은 소리(걷는 소리)는 소음으로 안 쌓여요
 const HEAT_PER_RADIUS := 0.0004   # 소리 크기 → 소음 수치 (계속 달리면 7분쯤에 가득 차요)
 const HEAT_DECAY := 0.02          # 조용히 있으면 초당 이만큼 줄어요 (가득 찬 게 다 빠지는 데 80분쯤)
@@ -75,6 +75,11 @@ func _process(delta: float) -> void:
 		darkness = (total - clock) / FADE
 	world.darkness = darkness
 	world.season = season()
+	world.growth = Era.growth(day)
+	var mains := Era.mains(day, clock)
+	if world.mains and not mains:
+		mains_out.emit()
+	world.mains = mains
 	world.spell = Weather.spell_of(day, world.seed)
 	world.heat = 1.0 + (0.8 * (1.0 - 0.6 * darkness) if world.spell == "heat" else 0.0)
 	world.fog = maxf(fog(), 0.85 * (1.0 - 0.5 * darkness) if world.spell == "dust" else 0.0)
@@ -111,7 +116,7 @@ static func season_of(which_day: int) -> int:
 
 
 static func date_of(which_day: int) -> Dictionary:
-	return Time.get_datetime_dict_from_unix_time(Time.get_unix_time_from_datetime_string(START_DATE) + (which_day - 1) * 86400)
+	return Time.get_datetime_dict_from_unix_time(Time.get_unix_time_from_datetime_string(Era.start_date()) + (which_day - 1) * 86400)
 
 
 ## 시계에 나오는 날짜. 자정이 지나면 다음 날이에요.
@@ -127,7 +132,7 @@ static func short_date(which_day: int) -> String:
 
 ## 지금 소음 수치로 밤이 되면 몰려올 좀비 수
 func raid_size() -> int:
-	return RAID_MIN + roundi(heat / 100.0 * (RAID_MAX - RAID_MIN))
+	return roundi((RAID_MIN + heat / 100.0 * (RAID_MAX - RAID_MIN)) * lerpf(0.5, 1.0, Era.crowd(day)))
 
 
 ## 화면에 보여줄 시각. 낮은 06시~20시, 밤은 20시~06시로 쳐요.

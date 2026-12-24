@@ -617,7 +617,7 @@ static func _pick(rng: RandomNumberGenerator, ids: Array, weights: Array) -> Str
 
 ## 아직 아무도 털지 않은 가구의 비율. 시작 마을 둘레는 벌써 많이 털렸고, 멀고 위험한 곳일수록 남아 있어요.
 static func left_over(far: float) -> float:
-	return clampf(lerpf(0.5, 0.75, far) * Difficulty.loot_pct / 100.0, 0.05, 0.98)
+	return clampf(lerpf(0.5, 0.75, far) * Difficulty.loot_pct / 100.0 * float(Era.info()["loot"]), 0.05, 0.98)
 
 
 ## 가구를 뒤졌을 때 나올 물건을 정해요. far = 시작 지점에서 먼 정도(0~1): 멀수록 조금 더 나와요.

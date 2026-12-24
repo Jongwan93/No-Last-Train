@@ -83,7 +83,7 @@ func _process(delta: float) -> void:
 		var f: Dictionary = world.facilities[cell]
 		if not f["type"] in ["W", "A", "E", "J"]:
 			continue
-		f["powered"] = false
+		f["powered"] = world.mains
 		for g in generators:
 			if Vector2(g - cell).length() <= POWER_RANGE + player.perk_f("power_range", 0.0):
 				f["powered"] = true

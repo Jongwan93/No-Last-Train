@@ -1518,10 +1518,23 @@ func _dusk() -> float:
 	return roundf(world.darkness * 4.0) / 4.0
 
 
+## 창문 불빛의 세기. 도시의 전기도 내 거점도 없으면 켜질 창문이 없어요
+func _night() -> float:
+	return _dusk() if world.mains or not world.facilities.is_empty() else 0.0
+
+
 ## 화면에 보이는 땅 덩어리를 준비해요. 처음 보이는 것은 바로, 바뀐 것과 화면 밖의 것은 조금씩 만들어요.
+var _seen_growth := 0.0
+var _seen_mains := false
+var _seen_night := 0.0           # 창문 불빛의 세기. 어두울수록 도드라져요
+
 func _update_ground() -> void:
-	if world.season != _seen_season:
+	var grown := snappedf(world.growth, 0.03)
+	if world.season != _seen_season or grown != _seen_growth or world.mains != _seen_mains or _night() != _seen_night:
 		_seen_season = world.season
+		_seen_growth = grown
+		_seen_mains = world.mains
+		_seen_night = _night()
 		_forget()
 	var was := _open
 	_open = -1
@@ -1782,6 +1795,8 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 		_draw_street(x, y, pts, paved, h)
 	if paved:
 		_draw_curb(x, y, pts)
+	if _seen_growth > 0.02 and tile in [".", "k", "l", "x"]:
+		_overgrow(x, y, pts, from, h, tile)
 	if tile == "k":
 		# 가로수가 심긴 네모난 흙
 		_m.poly(PackedVector2Array([_iso_t(x + 0.18, y + 0.18), _iso_t(x + 0.82, y + 0.18), _iso_t(x + 0.82, y + 0.82), _iso_t(x + 0.18, y + 0.82)]), Color("8c8c88"))
@@ -1789,6 +1804,100 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 	elif tile == "," and h % 3 == 0 and world.season != 3:
 		_m.sprite(Art.at("weed%d" % (h % 5 % 3)), _iso_t(x + 0.2 + float(h % 7) * 0.1, y + 0.3 + float(h % 11) * 0.05).round(), Color.WHITE)
 	_draw_shadow(x, y, pts)
+
+
+## 이 자리에 풀이 얼마나 잘 자라는지 0 ~ 1. 옆 칸과 부드럽게 이어지고, 길 가장자리와 벽 밑에서 먼저 자라요
+func _fertile(x: int, y: int) -> float:
+	var n := 0.5 + 0.2 * sin(x * 0.37 + y * 0.21 + 1.3) + 0.18 * sin(y * 0.43 - x * 0.17) + 0.12 * sin(x * 0.9 + y * 1.1)
+	for d: Vector2i in WorldMap.DIRS:
+		var t := world.tile_at(Vector2i(x, y) + d)
+		if t in [",", "t", "k"] or world.roof_of(Vector2i(x, y) + d) > 0:
+			n += 0.12
+	return clampf(n, 0.0, 1.0)
+
+
+## 갈라진 길 위로 올라온 풀. 해가 갈수록 넓어지고, 나중에는 덤불과 어린나무까지 자라요
+func _overgrow(x: int, y: int, pts: PackedVector2Array, from: Vector2, h: int, tile: String) -> void:
+	var wild := _seen_growth
+	var thick := clampf((_fertile(x, y) + wild * 1.05 - 1.0) * 2.4, 0.0, 0.92)
+	var dry: Color = [Color(0.95, 1.0, 0.85), Color.WHITE, Color(1.0, 0.84, 0.6), Color(0.86, 0.8, 0.7)][world.season]
+	if world.is_my_zone(Vector2i(x, y)) or world.is_settlement(Vector2i(x, y)):
+		thick *= 0.25                 # 사람이 사는 곳은 뽑으며 살아요
+	if thick > 0.04:
+		_m.tiled(Art.at("grass"), pts, from, Color(dry, thick))
+	if world.season == 3 and wild < 0.6:
+		return
+	var many := int(thick * 3.6) + int(h % 100 < wild * 60.0)
+	for i in many:
+		var g := Region._hash(x * 7 + i, y * 13 - i)
+		_m.sprite(Art.at("weed%d" % (g % 3)), _iso_t(x + 0.1 + float(g % 9) * 0.1, y + 0.1 + float(g / 9 % 9) * 0.1).round(), Color(dry.darkened(0.1 * float(g % 3)), 1.0), 1.0 + wild * 0.5)
+	if tile == "." and thick > 0.5 and h % 23 == 0 and world.season != 3:
+		_m.sprite(Art.at(("fall%d" if world.season == 2 else "tree%d") % (h & 3)), _iso_t(x + 0.5, y + 0.5), Color(0.8, 0.86, 0.76), 0.26 + 0.2 * wild + float(h % 5) * 0.03)
+
+
+## 벽을 타고 오르는 덩굴. 건물마다, 칸마다 높이가 달라요
+func _ivy(cell: Vector2i, right: bool, foot: Vector2, slope: float, h: float, mix: int, alpha: float) -> void:
+	var wild := _seen_growth
+	if wild < 0.22 or mix % 7 == 0:
+		return
+	var along := -cell.y if right else cell.x
+	var dry: Color = [Color(0.62, 0.8, 0.5), Color(0.5, 0.68, 0.42), Color(0.86, 0.56, 0.36), Color(0.5, 0.42, 0.34)][world.season]
+	dry = Color(dry.darkened(0.25 if right else 0.02), alpha * (0.93 if world.season != 3 else 0.6))
+	var art: Array = Art.at("grass")
+	var last := -1.0
+	for i in 9:
+		var u := along + i * 0.125
+		var n := 0.5 + 0.3 * sin(u * 0.33 + mix) + 0.17 * sin(u * 0.83 + mix * 0.3) + 0.03 * sin(u * 3.7) + 0.02 * sin(u * 9.0 + mix)
+		var tall := clampf((n + wild - 0.98) * 1.25, 0.0, 1.0) * minf(h, 50.0 + 230.0 * wild)
+		tall = minf(tall + (4.0 + 9.0 * wild if n > 0.36 else 0.0), h - 2.0)
+		if i > 0 and maxf(tall, last) > 4.0:
+			var a := foot + Vector2((i - 1) * 4.0, (i - 1) * 4.0 * slope)
+			var b := foot + Vector2(i * 4.0, i * 4.0 * slope)
+			var o := Vector2(200 + (i - 1) * 4 + (along & 3) * 32, 118)
+			var leaf := dry.darkened(0.07 * float(Region._hash(along * 9 + i, mix) & 1))
+			var soft := minf(22.0, minf(tall, last))      # 끝은 성기게 흐려져요
+			var z := 0.0
+			var top := maxf(0.0, minf(tall, last) - soft)
+			while z < top:
+				var up := minf(top, z + 56.0)
+				_ivy_bit(art, a, b, z, up, up, o, leaf, 1.0)
+				z = up
+			_ivy_bit(art, a, b, top, maxf(last, top), maxf(tall, top), o, leaf, 0.0)
+		last = tall
+
+
+## 덩굴 한 조각. fade = 위쪽 끝의 진하기 (0이면 사라지듯 흐려져요)
+func _ivy_bit(art: Array, a: Vector2, b: Vector2, z: float, la: float, lb: float, o: Vector2, col: Color, fade: float) -> void:
+	if maxf(la, lb) - z < 0.5:
+		return
+	var ha := minf(la - z, 100.0)
+	var hb := minf(lb - z, 100.0)
+	_m.quad(art, PackedVector2Array([a - Vector2(0, la), b - Vector2(0, lb), b - Vector2(0, z), a - Vector2(0, z)]),
+		PackedVector2Array([o - Vector2(0, ha), o + Vector2(4, -hb), o + Vector2(4, 0), o]), col)
+	if fade < 1.0:
+		var n := _m.cols.size()
+		for k: int in [6, 5, 3]:
+			_m.cols[n - k] = Color(col, col.a * fade)
+
+
+## 도시의 전기가 살아 있을 때 켜지는 가로등들. 가까운 것부터 (빛은 main.gd가 비춰요)
+var _lamps: Array[Vector2i] = []
+var _lamps_t := 0.0
+
+func street_lamps() -> Array[Vector2i]:
+	if not world.mains or world.darkness < 0.05 or world.floors.now != 0:
+		return []
+	_lamps_t -= get_process_delta_time()
+	if _lamps_t <= 0.0:
+		_lamps_t = 0.6
+		_lamps.clear()
+		var c := world.cell_of(player.position)
+		for dy in range(-22, 23):
+			for dx in range(-22, 23):
+				if world.tile_at(c + Vector2i(dx, dy)) == "l":
+					_lamps.append(c + Vector2i(dx, dy))
+		_lamps.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return (p - c).length_squared() < (q - c).length_squared())
+	return _lamps
 
 
 ## 인도의 턱: 차도와 맞닿은 쪽에 밝은 경계석을 놓아요.
@@ -1829,8 +1938,9 @@ func _draw_street(x: int, y: int, pts: PackedVector2Array, paved: bool, h: int) 
 			_m.line(c, c + Vector2(-3, -6), Color("4d5a33"), 1.5)
 			_m.line(c, c + Vector2(2, -7), Color("44522d"), 1.5)
 	else:
-		var white := Color(0.95, 0.95, 0.93, 0.74 + float(h & 7) * 0.02)
-		var amber := Color(0.95, 0.74, 0.22, 0.76 + float(h & 7) * 0.02)
+		var worn := 1.0 - 0.85 * _seen_growth          # 해가 갈수록 칠이 벗겨져요
+		var white := Color(0.95, 0.95, 0.93, (0.74 + float(h & 7) * 0.02) * worn)
+		var amber := Color(0.95, 0.74, 0.22, (0.76 + float(h & 7) * 0.02) * worn)
 		match world.paving_at(x, y):
 			Sector.YELLOW_Y, Sector.YELLOW_Y0:
 				var u := x + (0.5 if world.paving_at(x, y) == Sector.YELLOW_Y else 0.0)
@@ -1926,8 +2036,12 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 			var e := Art.at("fac_%s_%s_%d_%d" % [mat, "g" if k == 0 else "u", st, (at + k if mat == "siding" else hash_c + k) & 1])
 			var tall := minf(WorldMap.height_of(k + 1), h) - z
 			_m.face(e, foot, slope, 0.0, z, hue, 0.0, 1.0, minf(tall, e[2].y))
+			if st == 3 and _seen_night > 0.0 and (world.mains or k == 0 and _my_wall(cell)):
+				_shine(e, "%s_%s" % [mat, "g" if k == 0 else "u"], foot, slope, z, tall, alpha, hash_c + k)
 			if tall >= e[2].y - 1.0:
 				_storey_art(b, type, mat, right, foot, slope, z, k, at, span, mix, is_door, t == "d", floors, hue)
+		if not b.is_empty():
+			_ivy(cell, right, foot, slope, h, mix, alpha)
 		# 처마 밑의 옅은 그늘
 		if h > 50.0:
 			var rise := Vector2(32, 32.0 * slope)
@@ -1942,6 +2056,9 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 		_pitch_art(cell, b, h, top, wall)
 		return
 	_m.tiled(Art.at("roof"), pts, Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), Color(top, alpha))
+	var moss := clampf((_fertile(x, y) + _seen_growth - 1.15) * 1.6, 0.0, 0.8)
+	if moss > 0.04:
+		_m.tiled(Art.at("grass"), pts, Vector2(256 + ((x & 7) - (y & 7)) * 32, ((x & 7) + (y & 7)) * 16), Color(0.85, 0.88, 0.7, moss * alpha))
 	# 지붕을 두른 낮은 담: 뒤쪽은 안쪽 면이 보이고, 앞쪽은 바깥 면과 밝은 윗면이 보여요.
 	var rim := 6.0 if h > 50.0 else 2.0
 	var cap := top.lightened(0.3)
@@ -2048,6 +2165,9 @@ func _pitch_art(cell: Vector2i, b: Dictionary, h: float, top: Color, wall: Color
 		o = Vector2(o.y, o.x)
 		u = PackedVector2Array([o, o + Vector2(0, 32), o + Vector2(32, 32), o + Vector2(32, 0)])
 	_m.quad(Art.at("shingle"), pts, u, col)
+	var moss := clampf((_fertile(x, y) + _seen_growth - 1.1) * 1.4, 0.0, 0.75)
+	if moss > 0.04:
+		_m.tiled(Art.at("grass"), pts, Vector2(256 + ((x & 7) - (y & 7)) * 32, ((x & 7) + (y & 7)) * 16), Color(0.7, 0.8, 0.55, moss))
 	if south:
 		_m.line(pts[3], pts[2], top.darkened(0.55), 3.0)
 	if east:
@@ -2074,11 +2194,17 @@ func _prop_art(id: String, at: Vector2, col := Color.WHITE, coat := Color.WHITE,
 		_m.sprite(Art.at(id + "p"), at, Color(coat, col.a), k)
 
 
+func _my_wall(cell: Vector2i) -> bool:
+	return world.is_my_zone(cell) or world.is_my_zone(cell + Vector2i.LEFT) or world.is_my_zone(cell + Vector2i.UP)
+
+
 ## 창문의 모습: 0 어두움, 1 블라인드, 2 커튼, 3 불빛, 4 깨짐, 5 판자로 막음
 func _glass(cell: Vector2i, x: int, y: int, row: int) -> int:
 	var h := Region._hash(x * 3 + row, y * 5 - row) % 100
-	if row == 0 and h > 3 and (world.is_my_zone(cell) or world.is_my_zone(cell + Vector2i.LEFT) or world.is_my_zone(cell + Vector2i.UP)):
+	if row == 0 and h > 3 and _my_wall(cell):
 		return 3      # 내 집 창문에는 불이 켜져 있어요
+	if world.mains and h < 34 and h % 3 != 0:
+		return 3      # 아직 사람이 있거나, 켜 둔 채 떠난 집
 	if h < 3:
 		return 5
 	if h < 5:
@@ -2086,6 +2212,25 @@ func _glass(cell: Vector2i, x: int, y: int, row: int) -> int:
 	if h < 7:
 		return 3
 	return 1 if h < 26 else (2 if h < 42 else 0)
+
+
+## 불 켜진 창문의 유리만 다시 밝게. 밤에는 화면 전체에 어두운 색이 곱해져서, 그만큼 1보다 큰 색으로 그려요.
+func _shine(e: Array, wall: String, foot: Vector2, slope: float, z: float, tall: float, alpha: float, salt: int) -> void:
+	var warm: Color = [Color(4.0, 2.45, 0.95), Color(3.6, 2.3, 1.0), Color(3.3, 2.6, 1.9), Color(2.6, 1.65, 0.65)][salt & 3]
+	var col := Color.WHITE.lerp(warm * (0.6 if wall.ends_with("_g") else 1.0), _seen_night)      # 1층은 가로등 빛도 받아요
+	col.a = alpha
+	var size: Vector2 = e[2]
+	for r: Array in Art.panes(wall):
+		var low: float = size.y * (1.0 - float(r[3]))
+		var high: float = minf(size.y * (1.0 - float(r[1])), tall)
+		if high - low < 2.0:
+			continue
+		var a := foot + Vector2(size.x * float(r[0]), size.x * float(r[0]) * slope - z)
+		var b := foot + Vector2(size.x * float(r[2]), size.x * float(r[2]) * slope - z)
+		var u0: float = float(r[0]) * size.x
+		var u1: float = float(r[2]) * size.x
+		_m.quad(e, PackedVector2Array([a - Vector2(0, high), b - Vector2(0, high), b - Vector2(0, low), a - Vector2(0, low)]),
+			PackedVector2Array([Vector2(u0, size.y - high), Vector2(u1, size.y - high), Vector2(u1, size.y - low), Vector2(u0, size.y - low)]), col)
 
 
 ## 건물 한 칸. floors = 그릴 층수, h = 그 높이. 뾰족지붕이면 그 위에 지붕이 얹혀요.
@@ -3352,6 +3497,8 @@ func _vehicle_art(car: Vehicle, ground: Vector2, up: float, col: Color) -> void:
 	var own := Color.WHITE
 	if car.broken():
 		own = Color(0.5, 0.45, 0.41)
+	elif not car.used and _seen_growth > 0.4:
+		own = Color(0.74, 0.66, 0.58)
 	if car.kind in ["helicopter", "plane"]:
 		var sh := 1.0 - car.alt * 0.45
 		_m.poly(_ellipse(ground + Vector2(4, 3), 50.0 * sh, 22.0 * sh), Color(0, 0, 0, 0.34 * sh))

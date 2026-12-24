@@ -579,3 +579,8 @@ func shot_convoy(m) -> void:
 		i += 1
 	m.player.position = p + Vector2(-40, -60); m.player.stuff["tire"] = 1
 	await create_timer(0.3).timeout; m.garage.ask(m.vehicles.get_child(m.vehicles.get_child_count() - 6)); m.cam.reset_smoothing()
+## 풀에 덮인 도시와 첫날 밤
+func shot_wild(m) -> void: Era.id = "later"; await create_timer(0.2).timeout; await core(m, 2); m.world.growth = 0.95; m.cycle.set_process(false)
+func shot_wildhome(m) -> void: Era.id = "later"; await create_timer(0.4).timeout; m.cam.reset_smoothing()
+func shot_wild3(m) -> void: await core(m, 1, Vector2i(6, 30), Vector2i(1, 1)); m.cycle.set_process(false); m.world.growth = 0.5; m.world.season = 1
+func shot_firstnight(m) -> void: Era.id = "first"; m.cycle.clock = 4200.0; m.cycle.is_night = true; await create_timer(0.3).timeout; await core(m, 1, Vector2i(6, 30), Vector2i(1, 1))

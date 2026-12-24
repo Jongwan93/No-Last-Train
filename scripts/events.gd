@@ -99,6 +99,10 @@ func on_day(day: int) -> void:
 		return
 	for p: Array in plan_of(day, world.seed):
 		plan(p[0], (day - 1) * 7200.0 + p[1], p[2])
+	# 처음 며칠은 여기저기서 총소리와 사고가 끊이지 않고, 도와 달라는 사람도 많아요.
+	if Era.id == "first" and day <= 6:
+		for i in 3:
+			plan(["shots", "wreck", "call", "heli"][_rng.randi_range(0, 3)], (day - 1) * 7200.0 + _rng.randf_range(200.0, 6000.0), _rng.randf_range(0.3, 1.0))
 
 
 ## 일 하나를 정해 둬요. 자리는 지금 내 둘레에서 골라요

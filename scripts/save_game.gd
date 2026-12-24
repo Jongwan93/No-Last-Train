@@ -26,6 +26,7 @@ static func write(main: Node) -> bool:
 		spots.append([z.position.x, z.position.y, z.kind, z.runs])
 	var data := {
 		"version": VERSION,
+		"era": Era.id,
 		"player": main.player.to_save(),
 		"world": main.world.to_save(),
 		"cycle": main.cycle.to_save(),
@@ -72,6 +73,7 @@ static func read(main: Node) -> bool:
 	# 파일이 깨졌거나 예전 형식이면 무시하고 새 게임으로 시작해요.
 	if typeof(data) != TYPE_DICTIONARY or int(data.get("version", 0)) != VERSION:
 		return false
+	Era.id = String(data.get("era", "now"))
 	main.vehicles_from_save(data.get("vehicles", {}))
 	main.world.from_save(data["world"])
 	main.player.from_save(data["player"])

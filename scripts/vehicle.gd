@@ -245,7 +245,7 @@ func rowing() -> bool:
 func part(what: String) -> float:
 	if not cond.has(what):
 		var luck := float(hash([id, what]) & 0xffff) / 65535.0
-		cond[what] = lerpf(0.55, 1.0, luck) if not id.begins_with("dev") else 1.0
+		cond[what] = lerpf(0.55, 1.0, luck) * (1.0 if Era.id != "later" else (0.05 if what == "battery" else 0.45)) if not id.begins_with("dev") else 1.0
 	return cond[what]
 
 

@@ -256,12 +256,15 @@ func _add_vehicle(rng: RandomNumberGenerator, type: String, cell: Vector2i, dir:
 		type = "car"
 	var st: Dictionary = Vehicle.KINDS[type]
 	var hp: float = st["hp"] * rng.randf_range(0.45, 1.0)
-	if rng.randf() < wreck:
+	# 10년이 지났으면 거의 다 녹슬었고, 첫날에는 거의 멀쩡해요. (난수는 늘 한 번만 뽑아요)
+	var ground: bool = st["medium"] == "ground" and st["tank"] > 0.0
+	var luck := rng.randf()
+	if luck < (maxf(wreck, 0.8) if Era.id == "later" and ground else (wreck * 0.25 if Era.id == "first" else wreck)):
 		hp = 0.0   # 망가진 채 버려진 것
 	var rounds := int(Vehicle.GUNS[st["gun"]]["rounds"] * rng.randf_range(0.2, 1.0)) if st.has("gun") else 0
 	vehicles.append({"id": "%d,%d,%d" % [key.x, key.y, vehicles.size()], "kind": type,
 		"x": (cell.x + 0.5 + off.x) * 48.0, "y": (cell.y + 0.5 + off.y) * 48.0, "dir": dir,
-		"fuel": st["tank"] * rng.randf_range(0.05, 0.6), "hp": hp, "air": false, "tint": rng.randi_range(0, 11), "shells": rounds})
+		"fuel": st["tank"] * rng.randf_range(0.05, 0.6) * (0.2 if Era.id == "later" else 1.0), "hp": hp, "air": false, "tint": rng.randi_range(0, 11), "shells": rounds})
 
 
 ## 차가 서는 줄이 맨땅이고 옆 차와 겹치지 않는지

@@ -201,7 +201,9 @@ func tap_left(cell: Vector2i) -> int:
 	var f: Dictionary = world.furniture.get(cell, {})
 	var span: Array = TAPS.get(f.get("type", ""), [0, 0])
 	var h := hash([world.seed, _tap_key(cell), "tap"]) & 0xffff
-	if span[1] <= 0 or h / 65535.0 >= TAP_CHANCE:
+	if span[1] > 0 and Era.taps(main.cycle.day):
+		return 9                        # 아직 물이 끊기지 않았어요
+	if span[1] <= 0 or h / 65535.0 >= TAP_CHANCE * (0.25 if Era.id == "later" else 1.0):
 		return 0
 	return maxi(0, int(span[0]) + h % (int(span[1]) - int(span[0]) + 1) - int(tapped.get(_tap_key(cell), 0)))
 

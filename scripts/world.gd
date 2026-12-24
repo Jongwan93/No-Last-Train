@@ -100,6 +100,8 @@ var rain := 0.0               # 0 = 안 옴, 1 = 퍼부음. 겨울에는 눈이�
 var wind := 0.0               # 0 ~ 1 (day_cycle.gd가 갱신해요)
 var din := 0.0                # 비와 천둥이 다른 소리를 덮는 정도 (weather.gd가 갱신해요)
 var rush := 1.0               # 잠든 동안 시간이 흐르는 빠르기 (sleep.gd가 정해요. 좀비와 사람의 움직임은 그대로예요)
+var growth := 0.0             # 풀에 덮인 정도 0 ~ 1 (era.gd)
+var mains := false            # 도시의 전기가 들어오는지
 var season := 0               # 0 봄, 1 여름, 2 가을, 3 겨울 (day_cycle.gd가 갱신해요)
 
 # 계절별 효과 (봄, 여름, 가을, 겨울 순서)

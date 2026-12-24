@@ -20,6 +20,7 @@ var saved := false                # 이어 할 이야기가 있는지
 var broken := false               # 저장 파일은 있는데 못 여는지
 var who := ""
 var job := 0
+var era := 1                      # 언제 시작하는지 (Era.LIST의 몇 번째)
 var line := 0                     # 글쇠로 고르고 있는 줄
 var lines: Array[String] = []     # 도입 글
 var _hot: Array[Array] = []       # [Rect2, 눌렀을 때]
@@ -129,7 +130,7 @@ func begin() -> void:
 		chosen.emit(id, who)
 		leave()
 		return
-	next = {"job": id, "name": who}
+	next = {"job": id, "name": who, "era": Era.LIST[era]["id"]}
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
@@ -290,7 +291,7 @@ func _draw_new() -> void:
 	text(Vector2(x, y + 16), "지닌 것", 16, GOLD)
 	_write(Vector2(x, y + 22), Jobs.items_text(j), wide, 15, SOFT)
 
-	y = card.end.y - (190.0 if heir else 334.0)
+	y = card.end.y - (190.0 if heir else 446.0)
 	draw_line(Vector2(x, y), Vector2(x + wide, y), LINE)
 	text(Vector2(x, y + 32), "이름", 16, GOLD)
 	_name_box.position = Vector2(x, y + 44)
@@ -299,6 +300,12 @@ func _draw_new() -> void:
 		who = main.world.random_name()
 		_name_box.text = who, 15)
 	if not heir:
+		text(Vector2(x, y + 122), "언제", 16, GOLD)
+		for i in Era.LIST.size():
+			var w := (wide - 16.0) / 3.0
+			_button(Rect2(x + i * (w + 8.0), y + 134, w, 38), Era.LIST[i]["name"], era == i, func() -> void: era = i, 15)
+		_write(Vector2(x, y + 178), Era.LIST[era]["desc"], wide, 14, SOFT)
+		y += 112.0
 		text(Vector2(x, y + 122), "바깥세상", 16, GOLD)
 		var now := Difficulty.preset()
 		var count := Difficulty.PRESETS.size() + int(not _own.is_empty())

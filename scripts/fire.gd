@@ -30,7 +30,7 @@ func flam(cell: Vector2i) -> float:
 	var dry := world.season == 2 or world.spell == "heat"
 	match t:
 		"u": return 0.45
-		"f", "o": return 0.2 if _wooden(cell) else 0.025
+		"f", "o": return 0.27 if _wooden(cell) else 0.025
 		"d": return 0.35
 		"B": return 0.5
 		"F": return 0.2 if world.can_break_fence(cell) else 0.0
