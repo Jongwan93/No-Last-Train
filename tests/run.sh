@@ -4,7 +4,7 @@
 #   tests/run.sh vehicles:block ...   고른 것만 (파일:부분)
 G="${GODOT:-$HOME/Desktop/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win64_console.exe}"
 cd "$(dirname "$0")/.." || exit 1
-ALL="base:sight base:body base:bag base:goals base:camp base:factory base:pausemenu base:bounty base:arms base:zip base:stairs base:stairchase base:lift base:brawl base:walkup base:bridge base:mood places:plan places:build0 places:build1 places:build2 places:shops places:loot places:game base:stale base:resave base:away base:awayshop vehicles:repair vehicles:repaircap vehicles:trade vehicles:save vehicles:trunk vehicles:trunkgear vehicles:trunksave vehicles:block vehicles:siege vehicles:roof vehicles:fleet stream:zones stream:crowd stream:spread"
+ALL="base:sight base:body base:bag base:goals base:camp base:factory base:pausemenu base:bounty base:arms base:zip base:stairs base:stairchase base:lift base:brawl base:windows base:walkup base:bridge base:mood places:plan places:build0 places:build1 places:build2 places:shops places:loot places:game base:stale base:resave base:away base:awayshop vehicles:repair vehicles:repaircap vehicles:trade vehicles:save vehicles:trunk vehicles:trunkgear vehicles:trunksave vehicles:block vehicles:siege vehicles:roof vehicles:fleet stream:zones stream:crowd stream:spread"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 # 새로 생긴 class_name 파일이 있으면 먼저 등록해요.

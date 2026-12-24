@@ -959,7 +959,7 @@ func _draw_scorch() -> void:
 ## 포가 달린 차를 몰 때: 포탄이 떨어질 자리
 func _draw_reticle() -> void:
 	var car := player.vehicle
-	if car == null or not car.stats().has("gun") or player.dead or player.menu_open:
+	if car == null or not car.stats().has("gun") or player.dead:
 		return
 	var gun: Dictionary = Vehicle.GUNS[car.stats()["gun"]]
 	var to := world.from_iso(get_global_mouse_position())
@@ -3107,7 +3107,7 @@ func _vehicle_art(car: Vehicle, ground: Vector2, up: float, col: Color) -> void:
 
 
 func _draw_player() -> void:
-	if player.vehicle != null and not player.dead:
+	if player.away or (player.vehicle != null and not player.dead):
 		return   # 타고 있을 때는 탈것과 함께 그려요
 	var pose := player.pose
 	if player.dead:

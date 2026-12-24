@@ -15,15 +15,14 @@ var bag: BagPanel
 var _hint: Label
 var _msg: Label
 var _msg_time := 0.0
-var _help_bg: ColorRect
-var _help: Label
+var _help: UiWindow
 var _job_bg: ColorRect
 var _job_left: Label
 var _job_right: Label
 var _hurt: ColorRect                # 맞았을 때와 체력이 낮을 때 화면이 붉어져요
 
 # 미니맵: 네모난 창 안에, 화면과 같은 방향이 되도록 지도를 45도 돌려서 보여 줘요. 가운데가 나예요.
-const MAP_BOX := 200.0            # 창의 크기 (픽셀)
+const MAP_BOX := 250.0            # 창의 크기 (픽셀)
 const MAP_ZOOM := Vector2(2.0, 5.0)   # 지도 한 칸이 몇 픽셀인지: 가장 멀리, 가장 가까이
 var _map_px := 2.6                # 미니맵 위에서 휠을 돌리면 바뀌어요
 var _map_spin: Control
@@ -32,7 +31,7 @@ var _map_root: Control
 var _map_tex: TextureRect
 var _map_dot: Polygon2D
 const MINI := 160                 # 미리 그려 두는 범위 (가로세로 칸 수). 가장 멀리 볼 때 모서리까지 차는 크기
-const WM_SCALE := 2.6             # 전체 지도에서 구역 하나의 크기 (픽셀)
+const WM_SCALE := 2.2             # 전체 지도에서 구역 하나의 크기 (픽셀)
 var _map_size := Vector2i(MINI, MINI)
 var _map_origin := Vector2i.ZERO  # 미니맵 왼쪽 위 칸
 var _map_player := Vector2i.ZERO
@@ -44,18 +43,16 @@ var _map_next := Vector2i.ZERO    # 그리는 중인 그림의 왼쪽 위 칸
 var _map_img: Image
 var job_at := Vector2(-1, -1)     # 그 의뢰로 가야 할 칸
 var _wm_job: Label
-var _trade_was := ""
-var _wm_root: Control
+var _wm_root: UiWindow
 var _wm_me: ColorRect
 var _wm_me_label: Label
-var _trade_bg: ColorRect
-var _trade: Label
+var page: TextWindow               # 거래, 작업대, 짐칸, 기술처럼 글로 된 창
 
 
 func _ready() -> void:
 	_hurt = ColorRect.new()
 	_hurt.color = Color(0.7, 0.05, 0.05, 0.0)
-	_hurt.size = Vector2(1280, 720)
+	_hurt.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hurt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hurt)
 
@@ -65,37 +62,41 @@ func _ready() -> void:
 	for part: Control in [moodles, dash, watch]:
 		add_child(part)
 
-	# 거래 창 (상인 옆에서 E)
-	_trade_bg = ColorRect.new()
-	_trade_bg.color = Color(0.06, 0.07, 0.09, 0.9)
-	_trade_bg.position = Vector2(700, 112)
-	_trade_bg.size = Vector2(560, 590)
-	_trade_bg.visible = false
-	add_child(_trade_bg)
-	_trade = _make_label(Vector2(724, 128), Vector2(520, 560), 17)
-	_trade.visible = false
-
-	_hint = _make_label(Vector2(0, 660), Vector2(1280, 30), 17)
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint = _wide_label(-64, 17)
 	_hint.modulate = Color(1, 1, 1, 0.75)
-
-	_msg = _make_label(Vector2(0, 536), Vector2(1280, 30), 18)
-	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_msg = _wide_label(-210, 19)
 	_msg.modulate = Color("f0d9b8")
 
 	body = BodyPanel.new()
 	bag = BagPanel.new()
-	add_child(body)
-	add_child(bag)
-
-	_help_bg = ColorRect.new()
-	_help_bg.color = Color(0.05, 0.055, 0.065, 0.95)
-	_help_bg.size = Vector2(1280, 720)
-	_help_bg.visible = false
-	add_child(_help_bg)
-	_help = _make_label(Vector2(90, 40), Vector2(1100, 640), 16)
+	page = TextWindow.new()
+	page.id = "page"
+	page.home = Vector2(-84, 116)
+	_help = UiWindow.new()
+	_help.id = "help"
+	_help.title = "조작 안내"
+	_help.home = Vector2(INF, 110)
 	_help.visible = false
-	_help.text = HELP
+	for w: UiWindow in [body, bag, page, _help]:
+		add_child(w)
+	var l := _make_label(Vector2(18, UiWindow.BAR + 10), Vector2(10, 10), 14)
+	l.text = HELP
+	remove_child(l)
+	_help.add_child(l)
+	_help.size = l.get_combined_minimum_size() + Vector2(36, UiWindow.BAR + 24)
+	_help.closed.connect(close_help)
+
+
+## 화면 아래쪽 가운데에 뜨는 한 줄 글. up = 화면 아래 끝에서 떨어진 거리 (음수)
+func _wide_label(up: float, font_size: int) -> Label:
+	var l := _make_label(Vector2.ZERO, Vector2.ZERO, font_size)
+	l.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	l.offset_left = 0.0
+	l.offset_right = 0.0
+	l.offset_top = up
+	l.offset_bottom = up + 30.0
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
 
 
 ## 화면 조각들에 플레이어와 시계를 이어 줘요.
@@ -105,9 +106,7 @@ func setup(player: Player, cycle: DayCycle) -> void:
 	watch.cycle = cycle
 
 
-const HELP := """조작 안내                                                                                             F1: 닫기
-
-[ 움직이기 ]
+const HELP := """[ 움직이기 ]
 W A S D  걷기        Shift  달리기        Space  울타리나 세워 둔 차 넘기
 계단은 걸어서 오르내려요. 상가나 병원에는 승강기도 있어요 (문 앞에서 E, 문이 열리면 한 번 더 E). 옥상 끝에는 난간이 없으니 발밑을 조심하세요.
 [ 싸우기 ]
@@ -126,6 +125,7 @@ E  타고 내리기        W  앞으로        S  브레이크와 후진        
 T 누르고 있기  옆에서 수리 (부품)        Space  헬기와 비행기 뜨고 내리기 (비행기는 도로에서 속도를 낸 뒤)
 장갑차, 탱크, 자주포는 마우스로 포를 돌리고 왼쪽 클릭으로 쏴요. 큰 차는 운전 교본을 읽어야 몰 수 있어요.
 [ 그 밖에 ]
+창은 게임을 멈추지 않아요. 제목줄을 끌어 옮기고, 번호가 붙은 줄은 눌러서도 골라요. 창 크기는 Esc 창에서 바꿔요.
 P  안전 구역에서 저장 (안전 구역에 들어갈 때와 아침에는 저절로 저장돼요)        Ctrl+N  새 게임
 F2  난이도        F3  소리 켜고 끄기        Esc  창 닫기, 잠깐 멈춤"""
 
@@ -150,7 +150,9 @@ func _process(delta: float) -> void:
 
 
 func refresh(player: Player) -> void:
-	_msg.position.y = 536.0 if player.vehicle == null else 494.0      # 계기판 위로 비켜요
+	var up := -210.0 if player.vehicle == null else -300.0      # 계기판 위로 비켜요
+	_msg.offset_top = up
+	_msg.offset_bottom = up + 30.0
 	var red := player.hurt_flash / 0.3 * 0.3
 	if player.health < 35.0 and not player.dead:
 		# 체력이 낮으면 심장 뛰듯 붉게 깜빡여요.
@@ -181,7 +183,8 @@ func setup_minimap(world: WorldMap) -> void:
 	_map_size = Vector2i(mini(MINI, world.width), mini(MINI, world.height))
 	_map_root = Control.new()
 	_map_root.size = Vector2.ONE * MAP_BOX
-	_map_root.position = Vector2(1268.0, 708.0) - _map_root.size
+	_map_root.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 16)
+	_map_root.modulate.a = 0.85
 	_map_root.clip_contents = true
 	_map_root.gui_input.connect(_minimap_wheel)
 	add_child(_map_root)
@@ -285,10 +288,12 @@ func _minimap_step() -> void:
 
 # ---------------------------------------------------------------- 전체 지도 (N키)
 
+const WM_MID := Vector2(550, 322)  # 창 안에서 지도의 한가운데
+
 ## 구역 좌표(소수도 됨)를 전체 지도 화면에서의 위치로 바꿔요. 게임 화면처럼 45도 돌려서 보여 줘요.
 func _wm_point(s: Vector2) -> Vector2:
 	var d := s - Vector2(Region.SW, Region.SH) * 0.5
-	return Vector2(640.0 + (d.x - d.y) * WM_SCALE * 0.7071, 376.0 + (d.x + d.y) * WM_SCALE * 0.7071 * 0.5)
+	return WM_MID + Vector2((d.x - d.y) * WM_SCALE * 0.7071, (d.x + d.y) * WM_SCALE * 0.7071 * 0.5)
 
 
 ## 전체 지도가 열려 있으면 닫고 true
@@ -306,19 +311,22 @@ func toggle_world_map() -> void:
 		_wm_root.visible = not _wm_root.visible
 		return
 	var plan := _map_world.plan
-	_wm_root = Control.new()
+	_wm_root = UiWindow.new()
+	_wm_root.id = "map"
+	_wm_root.title = "전체 지도"
+	_wm_root.home = Vector2(INF, 110)
+	_wm_root.size = Vector2(1100, 610)
+	_wm_root.closed.connect(close_world_map)
 	add_child(_wm_root)
-	var bg := ColorRect.new()
-	bg.color = Color(0.04, 0.05, 0.06, 0.93)
-	bg.size = Vector2(1280, 720)
-	_wm_root.add_child(bg)
 	# 그림을 45도 돌리고 위아래로 눌러서, 게임 화면과 같은 방향으로 보이게 해요.
 	var squash := Control.new()
-	squash.position = Vector2(640, 376)
+	squash.position = WM_MID
+	squash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	squash.scale = Vector2(1.0, 0.5)
 	_wm_root.add_child(squash)
 	var spin := Control.new()
 	spin.rotation = PI / 4.0
+	spin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	squash.add_child(spin)
 	var tex := TextureRect.new()
 	tex.texture = ImageTexture.create_from_image(plan.map_image())
@@ -326,6 +334,7 @@ func toggle_world_map() -> void:
 	tex.stretch_mode = TextureRect.STRETCH_SCALE
 	tex.size = Vector2(Region.SW, Region.SH) * WM_SCALE
 	tex.position = -tex.size * 0.5
+	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spin.add_child(tex)
 	for t: Dictionary in plan.towns:
 		var rank: int = t["rank"]
@@ -341,6 +350,7 @@ func toggle_world_map() -> void:
 			continue
 		var dot := ColorRect.new()
 		dot.color = mark
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		dot.size = Vector2(6, 6)
 		dot.position = _wm_point(Vector2(key) + Vector2(0.5, 0.5)) - Vector2(3, 3)
 		_wm_root.add_child(dot)
@@ -351,6 +361,7 @@ func toggle_world_map() -> void:
 	_wm_root.add_child(_wm_job)
 	_wm_me = ColorRect.new()
 	_wm_me.color = Color("ff4d3d")
+	_wm_me.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wm_me.size = Vector2(10, 10)
 	_wm_root.add_child(_wm_me)
 	_wm_me_label = _make_label(Vector2.ZERO, Vector2(120, 22), 14)
@@ -358,8 +369,8 @@ func toggle_world_map() -> void:
 	_wm_me_label.modulate = Color("ff8a7a")
 	remove_child(_wm_me_label)
 	_wm_root.add_child(_wm_me_label)
-	var title := _make_label(Vector2(24, 16), Vector2(1200, 84), 16)
-	title.text = "전체 지도   가로 %d칸 × 세로 %d칸   ·   N: 닫기\n파랑 = 강과 바다,  짙은 초록 = 숲,  회색 = 바위산,  밝은 회색 = 도시,  흰 선 = 도로,  노랑 = 생존자 거점\n점: 빨강 = 군부대,  하늘 = 공항,  파랑 = 항구,  주황 = 해변 가게" % [Region.TW, Region.TH]
+	var title := _make_label(Vector2(16, UiWindow.BAR + 8), Vector2(300, 84), 12)
+	title.text = "파랑 = 강과 바다,  짙은 초록 = 숲\n회색 = 바위산,  밝은 회색 = 도시\n흰 선 = 도로,  노랑 = 생존자 거점\n점: 빨강 = 군부대,  하늘 = 공항\n파랑 = 항구,  주황 = 해변 가게"
 	remove_child(title)
 	_wm_root.add_child(title)
 
@@ -373,10 +384,10 @@ func show_jobs(left: String, right: String) -> void:
 	if _job_bg == null:
 		_job_bg = ColorRect.new()
 		_job_bg.color = Color(0.05, 0.06, 0.08, 0.96)
-		_job_bg.size = Vector2(1280, 720)
+		_job_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 		add_child(_job_bg)
-		_job_left = _make_label(Vector2(120, 24), Vector2(420, 690), 17)
-		_job_right = _make_label(Vector2(560, 130), Vector2(660, 460), 21)
+		_job_left = _make_label(Vector2(260, 60), Vector2(560, 980), 23)
+		_job_right = _make_label(Vector2(860, 200), Vector2(900, 700), 26)
 		_job_right.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var on := left != "" or right != ""
 	_job_bg.visible = on
@@ -388,7 +399,6 @@ func show_jobs(left: String, right: String) -> void:
 
 func toggle_help() -> void:
 	_help.visible = not _help.visible
-	_help_bg.visible = _help.visible
 
 
 ## 조작 안내가 열려 있으면 닫고 true
@@ -399,27 +409,9 @@ func close_help() -> bool:
 	return true
 
 
+## 글로 된 창에 이 글을 띄워요. 빈 글이면 닫혀요
 func set_trade(text: String) -> void:
-	_trade_bg.visible = text != ""
-	_trade.visible = text != ""
-	_trade.text = text
-	_map_root.modulate.a = 0.0 if text != "" else 0.85   # 창과 겹치지 않게
-	if text == "" or text == _trade_was:
-		return
-	_trade_was = text
-	# 글이 길면 글자와 줄 간격을 줄이고, 그래도 모자라면 창을 위로 늘려요.
-	var rows := text.count("\n") + 1
-	var font_size := 17
-	while font_size > 13 and rows * (_font.get_height(font_size) + 1.0) > 660.0:
-		font_size -= 1
-	var gap := clampf(560.0 / rows - _font.get_height(font_size), 0.0, 3.0)
-	_trade.add_theme_font_size_override("font_size", font_size)
-	_trade.add_theme_constant_override("line_spacing", int(gap))
-	var tall := maxf(560.0, rows * (_font.get_height(font_size) + int(gap)))
-	_trade_bg.position.y = 672.0 - tall
-	_trade_bg.size.y = tall + 30.0
-	_trade.position.y = _trade_bg.position.y + 16.0
-	_trade.size.y = tall
+	page.show_text(text)
 
 
 func show_message(text: String, seconds: float = 1.8) -> void:

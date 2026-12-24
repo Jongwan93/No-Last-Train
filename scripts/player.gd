@@ -148,7 +148,10 @@ var wounds := {}                  # 부위 → {"kind", "sev" 0~100, "bleed" 1�
 var hunger := 15.0                # 0 = 배부름, 100 = 굶주림
 var building := false             # 지을 것을 골라서 자리를 보는 중인지 (B로 고르고 왼쪽 클릭이나 E로 지어요)
 var reload_t := 0.0               # 재장전이 남은 시간
-var menu_open := false            # 창이 열려 있으면 키와 마우스 조작을 받지 않아요 (main.gd가 정해요)
+var taken: Array[int] = []        # 열린 창이 쓰는 중이라 내가 안 받는 글쇠 (main.gd가 정해요)
+var arrows_taken := false         # 화살표 글쇠로 창의 쪽을 넘기는 중
+var mouse_busy := false           # 마우스가 창 위에 있어요
+var away := false                 # 움직이는 승강기 안에 있어요 (보이지도 맞지도 않아요)
 
 ## 예전 코드와 저장 파일을 위한 이름: 쇠파이프를 가졌는지
 var has_pipe: bool:
@@ -273,6 +276,11 @@ func _process(delta: float) -> void:
 	_update_body(delta)
 	if dead:
 		return
+	if away:
+		aiming = false
+		moving = false
+		hint = ""
+		return
 	if vehicle != null:
 		aiming = false
 		building = false
@@ -315,7 +323,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if menu_open:
+	if away or (event is InputEventKey and event.physical_keycode in taken):
 		return
 	if vehicle != null:
 		# 타고 있을 때는 Space(이륙과 착륙)와 C(연료 넣기)만 받아요. 내리기는 E예요.
@@ -361,14 +369,15 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------------------------------------------------------------- 탈것
 
 func _input_dir() -> Vector2:
+	var arrows := not arrows_taken
 	var inp := Vector2.ZERO
-	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+	if Input.is_physical_key_pressed(KEY_A) or (arrows and Input.is_physical_key_pressed(KEY_LEFT)):
 		inp.x -= 1.0
-	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+	if Input.is_physical_key_pressed(KEY_D) or (arrows and Input.is_physical_key_pressed(KEY_RIGHT)):
 		inp.x += 1.0
-	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+	if Input.is_physical_key_pressed(KEY_W) or (arrows and Input.is_physical_key_pressed(KEY_UP)):
 		inp.y -= 1.0
-	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+	if Input.is_physical_key_pressed(KEY_S) or (arrows and Input.is_physical_key_pressed(KEY_DOWN)):
 		inp.y += 1.0
 	return inp
 
@@ -376,7 +385,7 @@ func _input_dir() -> Vector2:
 ## 타고 있는 동안: 방향키로 몰고, 내 위치는 탈것을 따라가요.
 func _drive(delta: float) -> void:
 	# 좀보이드처럼: W 앞으로, S 브레이크와 후진, A / D 핸들
-	var inp := _input_dir() if not menu_open else Vector2.ZERO
+	var inp := _input_dir()
 	var v := vehicle
 	v.step(delta, -inp.y, inp.x)
 	if vehicle == null:
@@ -385,7 +394,7 @@ func _drive(delta: float) -> void:
 		# 포탑은 마우스를 따라 천천히 돌고, 왼쪽 버튼으로 쏴요
 		var to := world.from_iso(get_global_mouse_position())
 		v.aim = rotate_toward(v.aim, (to - v.position).angle(), delta * 1.6)
-		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not menu_open and absf(angle_difference(v.aim, (to - v.position).angle())) < 0.12:
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not mouse_busy and absf(angle_difference(v.aim, (to - v.position).angle())) < 0.12:
 			var said := v.fire(to)
 			if said != "":
 				message.emit(said)
@@ -528,7 +537,7 @@ func refuel() -> void:
 ## T키를 누르고 있으면 옆의 탈것을 고쳐요. 움직이거나 손을 떼면 취소돼요. 계속 누르고 있으면 이어서 고쳐요.
 func _repair(delta: float) -> void:
 	var v := near_vehicle
-	if v == null or not v.can_repair() or parts < v.repair_cost() or moving or menu_open \
+	if v == null or not v.can_repair() or parts < v.repair_cost() or moving \
 			or search_progress > 0.0 or not Input.is_physical_key_pressed(KEY_T):
 		repair_progress = 0.0
 		return
@@ -648,7 +657,7 @@ func trunk_menu_text(v: Vehicle, taking: bool, page: int = 0) -> String:
 	var items: Array = pages[page]
 	var lines: Array[String] = [
 		"%s 짐칸   %.1f / %d kg      내 짐   %.1f / %d kg" % [v.label(), v.cargo_weight(), int(v.trunk_cap()), carried_weight(), int(carry_max())],
-		"◀ A      D ▶      %s   (%d / %d쪽)" % ["재료" if page == 0 else "장비와 교본", page + 1, pages.size()],
+		"◀      %s   (%d / %d쪽)      ▶" % ["재료" if page == 0 else "장비와 교본", page + 1, pages.size()],
 		"", "[ 꺼내기 ]" if taking else "[ 싣기 ]",
 	]
 	for i in items.size():
@@ -764,21 +773,13 @@ func vehicle_skill_text() -> String:
 
 func _move(delta: float) -> void:
 	# 키 입력은 화면 기준이에요 (W = 화면 위쪽).
-	var inp := Vector2.ZERO
-	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
-		inp.x -= 1.0
-	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
-		inp.x += 1.0
-	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
-		inp.y -= 1.0
-	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
-		inp.y += 1.0
+	var inp := _input_dir()
 
 	moving = inp != Vector2.ZERO
 	# 화면 방향을 지도 방향으로 바꿔요. 지도가 45도 돌아가 보이기 때문이에요.
 	var dir := Vector2(inp.x + inp.y, inp.y - inp.x)
 	# 오른쪽 버튼을 누르고 있으면 조준: 걷는 방향과 상관없이 마우스 쪽을 바라봐요.
-	aiming = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not menu_open and not dead
+	aiming = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and (aiming or not mouse_busy) and not dead
 	aim_time = aim_time + delta if aiming else 0.0
 	if aiming:
 		var aim := _aim_dir()
@@ -1181,7 +1182,7 @@ func _aim_dir() -> Vector2:
 
 
 func _can_fight() -> bool:
-	return not _busy and _act_cooldown <= 0.0
+	return not _busy and not away and _act_cooldown <= 0.0
 
 
 ## 겨눈 방향 앞쪽, 닿는 거리 안에 있는 좀비들
@@ -1227,12 +1228,9 @@ func attack(dir: Vector2) -> void:
 	_left_next = both and id != off_hand
 	Sfx.play("swing")
 	var hit := false
-	# 가장 가까운 놈이 제대로 맞고, 몽둥이나 도끼는 그 옆의 한 놈까지 스쳐요. 여럿에게 둘러싸이면 밀치고 빠져나가야 해요.
-	var near := _zombies_in_front(dir, w["reach"])
-	near.sort_custom(func(a: Node2D, b: Node2D) -> bool: return a.position.distance_squared_to(position) < b.position.distance_squared_to(position))
-	for i in mini(near.size(), w["hits"]):
-		var z: Node2D = near[i]
-		var dmg: float = w["damage"] * perk_f("melee_damage", 1.0) * weak * (1.0 if i == 0 else 0.5)
+	# 근접 무기는 모두 크게 휘둘러서, 앞쪽에서 닿는 적을 한꺼번에 때려요.
+	for z: Node2D in _zombies_in_front(dir, w["reach"]):
+		var dmg: float = w["damage"] * perk_f("melee_damage", 1.0) * weak
 		# 뒤치기: 나를 쫓고 있지 않은 좀비에게는 훨씬 세게 들어가요.
 		if z is Zombie and z.state != Zombie.State.CHASE:
 			dmg *= perk_f("backstab", 1.0)
@@ -1619,11 +1617,11 @@ func skill_menu_text(tab: int = 0) -> String:
 		tabs.append("[%s]" % label if i == tab else label)
 	tabs.append("[탈것]" if tab == Skills.ORDER.size() else "탈것")
 	if tab == Skills.ORDER.size():
-		return "  ".join(tabs) + "\n◀ A      D ▶  로 갈래 바꾸기\n\n" + vehicle_skill_text() + "\n\nTab: 닫기"
+		return "기술\n" + "  ".join(tabs) + "\n◀      다른 갈래      ▶\n\n" + vehicle_skill_text() + "\n\nTab: 닫기"
 	var tree: String = Skills.ORDER[tab % Skills.ORDER.size()]
 	var need := 40.0 + 30.0 * level_of(tree)
 	var lines: Array[String] = [
-		"  ".join(tabs), "◀ A      D ▶  로 갈래 바꾸기", "",
+		"기술", "  ".join(tabs), "◀      다른 갈래      ▶", "",
 		"%s      레벨 %d   (경험치 %d / %d)      포인트 %d" % [
 			Skills.TREES[tree]["name"], level_of(tree), int(xp_of(tree)), int(need), points_of(tree)],
 		Skills.TREES[tree]["how"], "",
@@ -2444,7 +2442,7 @@ func become(new_name: String, pos: Vector2) -> void:
 
 ## part = 맞은 부위 (비우면 아무 데나), blunt = 부딪히거나 떨어져서 다쳤는지
 func hurt(amount: float, part: String = "", blunt: bool = false) -> void:
-	if dead:
+	if dead or away:
 		return
 	if vehicle != null and vehicle.stats()["cover"] and not vehicle.broken() and amount < 50.0:
 		# 차 안에 있으면 좀비는 차체를 두드려요.
@@ -2489,7 +2487,7 @@ func _die() -> void:
 
 ## 넘거나 오르는 동작 중인지 (이때는 저장을 미뤄요)
 func is_busy() -> bool:
-	return _busy
+	return _busy or away
 
 
 func to_save() -> Dictionary:

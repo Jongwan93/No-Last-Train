@@ -11,12 +11,12 @@ var _list: Array = []
 
 func _ready() -> void:
 	size = Vector2(40, 330)
-	position = Vector2(1280 - 40 - 18, 112)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _process(_delta: float) -> void:
 	_list = player.moods() if player != null and not player.dead else []
+	position = Vector2(get_viewport_rect().size.x - 40.0 - 20.0, 116.0)
 	queue_redraw()
 
 

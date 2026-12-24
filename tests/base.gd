@@ -576,15 +576,38 @@ func brawl(m) -> void:
 	p.position = w.center_of(yard(m, 5, 5) + Vector2i(1, 2)); p.level = 0; await wait(0.2)
 	for z in m.zombies.get_children(): z.free()
 	m.set_process(false)
-	for id in ["club", "knife"]:
+	for id in Gear.WEAPONS.keys().filter(func(k): return not Gear.WEAPONS[k]["gun"]):
 		var zs := []
 		for i in 3:
 			var z = m.make_zombie_at(p.position + Vector2(22 + i * 6, (i - 1) * 9)); z.set_process(false); z.set_physics_process(false); z.state = Zombie.State.CHASE; zs.append(z)
 		p.weapons[id] = 50; p.equipped = id; p.off_hand = ""; p.stamina = 100.0; p._act_cooldown = 0.0
 		p.attack(Vector2.RIGHT)
 		var lost: Array = zs.map(func(z): return snappedf((100.0 - z.health) / Gear.WEAPONS[id]["damage"], 0.01))
-		ok(lost == ([1.0, 0.5, 0.0] if id == "club" else [1.0, 0.0, 0.0]), "%s hits %s" % [id, lost])
+		ok(lost == [1.0, 1.0, 1.0], "%s cleaves %s" % [id, lost])
 		for z in zs: z.free()
+## 보조창: 떠 있어도 시간이 흐르고, 싸우고, 걸을 수 있어요. 창 위의 클릭만 창이 가져가요
+func click(at: Vector2, down := true, button := MOUSE_BUTTON_LEFT) -> void:
+	var e := InputEventMouseButton.new(); e.position = at; e.global_position = at; e.button_index = button; e.pressed = down; root.push_input(e, true)
+func windows(m) -> void:
+	var p = m.player; var h = m.hud
+	for z in m.zombies.get_children(): z.free()
+	hold(KEY_I, true); hold(KEY_I, false); hold(KEY_H, true); hold(KEY_H, false); hold(KEY_TAB, true); hold(KEY_TAB, false); await wait(0.15)
+	ok(m.bag_open and m.body_open and m.skills_open and h.bag.visible and h.body.visible and h.page.visible, "three windows at once")
+	var room: Vector2 = h.bag.get_viewport_rect().size
+	for w in [h.bag, h.body, h.page]: ok(w.size.x < room.x * 0.42 and w.size.y < room.y * 0.62, "%s is small: %s of %s" % [w.id, w.size, room])
+	var clock: float = m.cycle.clock; var at: Vector2 = p.position; hold(KEY_D, true); await wait(0.4); hold(KEY_D, false)
+	ok(not paused and m.cycle.clock > clock and p.position.distance_to(at) > 10.0 and m.skill_tab == 0, "time flows and I can walk")
+	p.swing_t = 0.0; p._act_cooldown = 0.0; p.stamina = 100.0; click(Vector2(room.x * 0.5, room.y * 0.9)); click(Vector2(room.x * 0.5, room.y * 0.9), false); await process_frame
+	ok(p.swing_t > 0.0, "a click outside swings"); await wait(0.7)
+	p.swing_t = 0.0; click(h.bag.position + Vector2(200, 200)); click(h.bag.position + Vector2(200, 200), false); await process_frame; ok(p.swing_t == 0.0, "a click on the window does not")
+	hold(KEY_RIGHT, true); hold(KEY_RIGHT, false); await wait(0.1); ok(m.skill_tab == 1, "arrow turns the page")
+	var row: Array = h.page._hot.filter(func(e): return e[1] == KEY_LEFT)[0]; click(h.page.position + row[0].get_center()); await wait(0.1); ok(m.skill_tab == 0, "so does a click")
+	h.bag._gui_input(press(Vector2(100, 10), true)); var move := InputEventMouseMotion.new(); move.position = Vector2(300, 60); h.bag._gui_input(move); h.bag._gui_input(press(Vector2(100, 10), false))
+	ok(h.bag.position.is_equal_approx(Vector2(224, 110)), "dragged to %s" % h.bag.position); Difficulty.windows = {}; Difficulty.load_settings(); ok(Difficulty.windows["bag"] == [224.0, 110.0], "remembers where")
+	h.bag._gui_input(press(Vector2(h.bag.size.x - 8, 10), true)); await wait(0.1); ok(not m.bag_open and m.body_open, "x closes one")
+	hold(KEY_ESCAPE, true); hold(KEY_ESCAPE, false); await wait(0.1); ok(not m.body_open and not m.skills_open and not paused, "esc closes the rest")
+func press(at: Vector2, down: bool) -> InputEventMouseButton:
+	var e := InputEventMouseButton.new(); e.position = at; e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; return e
 ## 승강기: 부르고, 타고, 층을 고르면 그 층에 내려요. 쫓아오던 좀비는 계단으로 따라와요
 func lift(m) -> void:
 	var p = m.player; var w = m.world; var fl = w.floors; var l = m.lift
@@ -604,12 +627,12 @@ func lift(m) -> void:
 	hold(KEY_E, true); hold(KEY_E, false); await wait(0.1)
 	ok(l._state == "coming" and not l.inside, "called"); l._left = 0.0; await wait(0.1)
 	ok(l._state == "here" and m.view.lift_open == Interiors.lift_of(b), "door open")
-	hold(KEY_E, true); hold(KEY_E, false); await wait(0.1); ok(l.inside and l.visible and l.size.x > 1000.0, "inside")
+	hold(KEY_E, true); hold(KEY_E, false); await wait(0.1); ok(l.inside and l.visible and l.size.x < 600.0, "inside")
 	m.close_menus(); ok(not l.inside, "can step out"); l.press()
 	var z = m.make_zombie_at(p.position + Vector2(130, 0)); z.state = Zombie.State.CHASE; z.alert(p.position)
 	var ground := shape(w, b)
-	l.choose(top - 1); ok(paused and l._state == "ride", "riding"); l._left = 0.0; await wait(0.15)
-	ok(not paused and fl.now == top - 1 and w.cell_of(p.position) == front and p.level == 0 and p.can_stand_here(), "top floor by lift")
+	l.choose(top - 1); ok(not paused and p.away and l._state == "ride", "riding, the world goes on"); var hp: float = p.health; p.hurt(20.0); ok(p.health == hp, "nothing reaches me inside"); l._left = 0.0; await wait(0.15)
+	ok(not p.away and fl.now == top - 1 and w.cell_of(p.position) == front and p.level == 0 and p.can_stand_here(), "top floor by lift")
 	ok(shape(w, b) != ground and l._state == "here", "different floor, door open")
 	ok(fl._climbing(z), "the chaser takes the stairs")
 	l.press(); l.choose(0); l._left = 0.0; await wait(0.15); ok(fl.now == 0 and shape(w, b) == ground, "back on the ground")

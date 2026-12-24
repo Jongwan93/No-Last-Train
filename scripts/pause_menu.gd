@@ -19,7 +19,7 @@ static func apply() -> void:
 	AudioServer.set_bus_mute(0, Difficulty.volume <= 0)
 	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	if full != Difficulty.fullscreen:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if Difficulty.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if Difficulty.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED)
 
 
 var is_open := false
@@ -48,6 +48,7 @@ func text() -> String:
 		"  Esc   이어서 하기", "",
 		"  1 ◀  소리 크기  %d%%  ▶ 2" % Difficulty.volume,
 		"  3   전체 화면: %s" % ("켬" if Difficulty.fullscreen else "끔"),
+		"  6 ◀  창 크기  %d%%  ▶ 7" % Difficulty.ui_pct,
 		"  4   수첩에 첫 목표 적기: %s" % ("켬" if Difficulty.show_goals else "끔"),
 		"  5   화면 아래 조작 힌트: %s" % ("켬" if Difficulty.show_hints else "끔"), "",
 		"  8   새 게임 (저장된 것이 모두 지워져요)",
@@ -92,6 +93,9 @@ func press(key: int) -> void:
 			Difficulty.save_settings()
 		KEY_5:
 			Difficulty.show_hints = not Difficulty.show_hints
+			Difficulty.save_settings()
+		KEY_6, KEY_7:
+			Difficulty.ui_pct = clampi(Difficulty.ui_pct + (-10 if key == KEY_6 else 10), 80, 160)
 			Difficulty.save_settings()
 		KEY_8:
 			if asked == "new":

@@ -34,8 +34,9 @@ func _process(delta: float) -> void:
 		return
 	var one := _single(car)
 	size = Vector2(236, 218) if one else Vector2(664, 218)
-	scale = Vector2.ONE * 0.84
-	position = Vector2((1280.0 - size.x * scale.x) * 0.5, 714.0 - size.y * scale.y)
+	scale = Vector2.ONE * 1.1
+	var room := get_viewport_rect().size
+	position = Vector2((room.x - size.x * scale.x) * 0.5, room.y - 8.0 - size.y * scale.y)
 	if not was:
 		# 시동을 걸면 바늘이 바닥에서 올라와요
 		_fuel = 0.0
@@ -45,7 +46,7 @@ func _process(delta: float) -> void:
 	var now := absf(car.speed) * KMH
 	_speed = lerpf(_speed, now, minf(1.0, delta * 8.0))
 	_fuel = lerpf(_fuel, car.fuel_pct() / 100.0, minf(1.0, delta * 3.0))
-	var inp := player._input_dir() if not player.menu_open else Vector2.ZERO
+	var inp := player._input_dir()
 	var gas := -inp.y if car.speed >= -5.0 else absf(inp.y)
 	_turn = signi(roundi(inp.x))
 	_push = lerpf(_push, clampf(gas, -1.0, 1.0) if now > 1.0 or gas > 0.0 else 0.0, minf(1.0, delta * 5.0))

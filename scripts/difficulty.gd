@@ -13,6 +13,8 @@ static var loot_pct := 100        # 물자 양(%). 가구에 물건이 남아 �
 
 static var volume := 80           # 소리 크기(%). Esc 창에서 바꿔요
 static var fullscreen := false
+static var ui_pct := 100          # 보조창 크기(%). Esc 창에서 바꿔요
+static var windows := {}          # 보조창 이름 → 끌어다 놓은 자리 [x, y]
 static var show_goals := true     # 수첩에 첫 목표를 적어 둘지
 static var show_hints := false    # 할 수 있는 일을 화면 아래에 글로 알려 줄지 (처음 배울 때만 켜세요)
 
@@ -32,6 +34,13 @@ static func load_settings() -> void:
 	loot_pct = clampi(int(d.get("loot_pct", loot_pct)), 25, 200)
 	volume = clampi(int(d.get("volume", volume)), 0, 100)
 	fullscreen = bool(d.get("fullscreen", fullscreen))
+	ui_pct = clampi(int(d.get("ui_pct", ui_pct)), 80, 160)
+	var spots: Variant = d.get("windows", {})
+	windows.clear()
+	if typeof(spots) == TYPE_DICTIONARY:
+		for id: String in spots:
+			if typeof(spots[id]) == TYPE_ARRAY and spots[id].size() == 2:
+				windows[id] = [float(spots[id][0]), float(spots[id][1])]
 	show_goals = bool(d.get("show_goals", show_goals))
 	show_hints = bool(d.get("show_hints", show_hints))
 
@@ -43,7 +52,7 @@ static func save_settings() -> void:
 	f.store_string(JSON.stringify({
 		"zombie_count": zombie_count, "runner_pct": runner_pct,
 		"special_pct": special_pct, "raid_pct": raid_pct, "loot_pct": loot_pct,
-		"volume": volume, "fullscreen": fullscreen, "show_goals": show_goals, "show_hints": show_hints,
+		"volume": volume, "fullscreen": fullscreen, "ui_pct": ui_pct, "windows": windows, "show_goals": show_goals, "show_hints": show_hints,
 	}))
 	f.close()
 

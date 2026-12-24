@@ -1,35 +1,39 @@
 class_name BodyPanel
-extends UiPanel
+extends UiWindow
 ## 신체 상태 창 (H). 부위마다 색과 %로 보여 주고, 누르면 붕대를 감아요.
 ## 초록 = 멀쩡함, 노랑 = 긁히거나 멍듦, 빨강 = 찢어지거나 깊이 다침. 심할수록 색이 짙고 %가 낮아요.
 
-## 부위 그림: [가운데 x, 가운데 y, 너비, 높이] (몸 그림 안의 자리)
+## 부위 그림: [가운데 x, 가운데 y, 너비, 높이] (몸 그림 안의 자리, 그릴 때 ZOOM만큼 줄여요)
 const SHAPE := {
 	"head": [124, 34, 52, 58], "neck": [124, 74, 34, 18], "chest": [124, 118, 88, 66], "belly": [124, 178, 76, 50],
 	"l_arm": [56, 140, 34, 104], "r_arm": [192, 140, 34, 104], "l_hand": [50, 212, 36, 34], "r_hand": [198, 212, 36, 34],
 	"l_thigh": [102, 252, 38, 92], "r_thigh": [146, 252, 38, 92], "l_shin": [102, 342, 34, 82], "r_shin": [146, 342, 34, 82],
 	"l_foot": [94, 398, 48, 24], "r_foot": [154, 398, 48, 24],
 }
-const FIG := Vector2(24, 56)      # 몸 그림의 왼쪽 위
+const FIG := Vector2(-6, 36)      # 몸 그림의 왼쪽 위
+const ZOOM := 0.84
 const GREEN := Color("3f8f4a")
 const YELLOW := Color("d9b52e")
 const RED := Color("c22a22")
-const LIST := Vector2(300, 96)    # 글이 시작하는 자리
-const ROW := 38.0
+const LIST := Vector2(202, 54)    # 글이 시작하는 자리
+const WIDE := 254.0
+const ROW := 27.0
+const MOST := 8
 
 var _over := ""
 
 
 func _ready() -> void:
-	size = Vector2(650, 520)
-	position = Vector2(315, 90)
+	id = "body"
+	title = "몸 상태"
+	home = Vector2(24, 520)
+	size = Vector2(468, 412)
 	visible = false
 
 
-func _process(_delta: float) -> void:
-	if visible:
-		_over = _part_at(get_local_mouse_position())
-		queue_redraw()
+func _process(delta: float) -> void:
+	super(delta)
+	_over = _part_at(get_local_mouse_position()) if visible else ""
 
 
 func _hurt_parts() -> Array:
@@ -40,28 +44,27 @@ func _hurt_parts() -> Array:
 
 
 func _part_at(at: Vector2) -> String:
-	for id: String in SHAPE:
-		if _rect(id).has_point(at):
-			return id
+	for part: String in SHAPE:
+		if _rect(part).has_point(at):
+			return part
 	var ids := _hurt_parts()
-	for i in mini(ids.size(), 7):
-		if Rect2(LIST + Vector2(0, 74 + i * ROW), Vector2(326, ROW - 4)).has_point(at):
+	for i in mini(ids.size(), MOST):
+		if Rect2(LIST + Vector2(0, 46 + i * ROW), Vector2(WIDE, ROW - 3)).has_point(at):
 			return ids[i]
 	return ""
 
 
 func _rect(id: String) -> Rect2:
 	var s: Array = SHAPE[id]
-	return Rect2(FIG + Vector2(s[0] - s[2] * 0.5, s[1] - s[3] * 0.5), Vector2(s[2], s[3]))
+	return Rect2(FIG + Vector2(s[0] - s[2] * 0.5, s[1] - s[3] * 0.5) * ZOOM, Vector2(s[2], s[3]) * ZOOM)
 
 
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		accept_event()
-		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			var id := _part_at(event.position)
-			if id != "" and player.wounds.has(id):
-				player.use_bandage(id)
+func clicked(event: InputEventMouseButton) -> void:
+	if event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var part := _part_at(event.position)
+	if part != "" and player.wounds.has(part):
+		player.use_bandage(part)
 
 
 ## 그 부위의 색
@@ -79,9 +82,9 @@ static func part_pct(w: Dictionary) -> int:
 
 func _percent(r: Rect2, w: Dictionary) -> void:
 	var s := "%d%%" % part_pct(w)
-	var at := Vector2(r.position.x - 10.0, r.get_center().y + (5.0 if w.is_empty() or not w["band"] else 20.0))
-	draw_string_outline(font(), at, s, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 20.0, 12, 4, Color(0, 0, 0, 0.75))
-	text(at, s, 12, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 20.0)
+	var at := Vector2(r.position.x - 10.0, r.get_center().y + (4.0 if w.is_empty() or not w["band"] else 17.0))
+	draw_string_outline(font(), at, s, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 20.0, 11, 4, Color(0, 0, 0, 0.75))
+	text(at, s, 11, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 20.0)
 
 
 func _condition() -> String:
@@ -104,13 +107,12 @@ func _feelings() -> String:
 
 
 func _draw() -> void:
-	box(Rect2(Vector2.ZERO, size), PAPER, 10, LINE)
-	text(Vector2(24, 36), "몸 상태", 20)
-	for id: String in SHAPE:
-		var r := _rect(id)
-		var w: Dictionary = player.wounds.get(id, {})
+	frame()
+	for part: String in SHAPE:
+		var r := _rect(part)
+		var w: Dictionary = player.wounds.get(part, {})
 		var col := part_color(w)
-		if id == _over:
+		if part == _over:
 			col = col.lightened(0.18)
 		box(r, col, int(minf(r.size.x, r.size.y) * 0.45))
 		if not w.is_empty() and w["band"]:
@@ -122,18 +124,18 @@ func _draw() -> void:
 			var drop := r.get_center() + Vector2(0, r.size.y * 0.2 + fmod(Time.get_ticks_msec() * 0.012, 14.0))
 			draw_circle(drop, 3.0, Color("5a0806"))
 		_percent(r, w)
-	text(LIST, _condition(), 18)
-	text(LIST + Vector2(0, 28), _feelings(), 14, DIM, HORIZONTAL_ALIGNMENT_LEFT, 326.0)
-	draw_line(LIST + Vector2(0, 50), LIST + Vector2(326, 50), LINE, 1.0)
+	text(LIST, _condition(), 14)
+	text(LIST + Vector2(0, 20), _feelings(), 12, DIM, HORIZONTAL_ALIGNMENT_LEFT, WIDE)
+	draw_line(LIST + Vector2(0, 32), LIST + Vector2(WIDE, 32), LINE, 1.0)
 	var ids := _hurt_parts()
 	if ids.is_empty():
-		text(LIST + Vector2(0, 92), "다친 곳이 없어요", 15, DIM)
-	for i in mini(ids.size(), 7):
-		var id: String = ids[i]
-		var w: Dictionary = player.wounds[id]
-		var r := Rect2(LIST + Vector2(0, 74 + i * ROW), Vector2(326, ROW - 4))
-		box(r, Color(1, 1, 1, 0.09 if id == _over else 0.04), 6)
-		text(r.position + Vector2(10, 23), Body.PARTS[id]["name"], 15, part_color(w).lightened(0.25))
-		text(r.position + Vector2(118, 23), Body.describe(w), 14, INK if w["bleed"] > 0.0 else DIM)
-	var foot := "다친 곳을 누르면 붕대를 감아요" if player.bandages > 0 else "붕대가 없어요"
-	text(Vector2(24, size.y - 18), "%s      가진 붕대 %d" % [foot, player.bandages], 13, DIM)
+		text(LIST + Vector2(0, 62), "다친 곳이 없어요", 13, DIM)
+	for i in mini(ids.size(), MOST):
+		var part: String = ids[i]
+		var w: Dictionary = player.wounds[part]
+		var r := Rect2(LIST + Vector2(0, 46 + i * ROW), Vector2(WIDE, ROW - 3))
+		box(r, Color(1, 1, 1, 0.09 if part == _over else 0.04), 5)
+		text(r.position + Vector2(8, 17), Body.PARTS[part]["name"], 13, part_color(w).lightened(0.25))
+		text(r.position + Vector2(94, 17), Body.describe(w), 12, INK if w["bleed"] > 0.0 else DIM, HORIZONTAL_ALIGNMENT_LEFT, WIDE - 98)
+	text(Vector2(LIST.x, size.y - 32), "다친 곳을 누르면 붕대를 감아요" if player.bandages > 0 else "붕대가 없어요", 12, DIM)
+	text(Vector2(LIST.x, size.y - 14), "가진 붕대 %d" % player.bandages, 12, DIM)

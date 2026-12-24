@@ -146,7 +146,7 @@ func _nearest_foe() -> Node2D:
 	if camp.is_finite():
 		best = ANGRY_RANGE if _angry > 0.0 else 260.0
 	var foe: Node2D = null
-	if player.level == 0 and not player.dead and position.distance_to(player.position) < best:
+	if player.level == 0 and not player.dead and not player.away and position.distance_to(player.position) < best:
 		best = position.distance_to(player.position)
 		foe = player
 	for z: Node2D in get_tree().get_nodes_in_group("zombies"):

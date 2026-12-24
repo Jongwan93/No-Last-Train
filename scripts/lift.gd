@@ -1,7 +1,7 @@
 class_name Lift
-extends UiPanel
+extends UiWindow
 ## 건물의 승강기. 문 앞에서 E로 부르면 잠시 뒤 와서 문이 열리고, 한 번 더 누르면 안에 타요.
-## 안에서는 벽의 단추를 눌러 층을 골라요. 움직이는 동안에는 바깥 일이 멈춰 있어요.
+## 안에서는 작은 창에 보이는 벽의 단추를 눌러 층을 골라요. 움직이는 동안에도 바깥은 그대로 흘러가요.
 ## 도착할 때 나는 "딩" 소리는 그 층의 좀비를 불러요. 쫓아오던 좀비는 계단으로 돌아서 따라와요.
 ## 어디에 승강기가 있는지는 interiors.gd의 lift_of가 정해요.
 
@@ -10,6 +10,8 @@ const PER_FLOOR := 0.45           # 한 층을 지나는 시간
 const STAY := 7.0                 # 문이 열려 있는 시간
 const NOISE_DING := 190.0
 const STEEL := Color("8d9396")
+const ART := 0.6                  # 안쪽 그림(840×660)을 줄이는 정도
+const MID := Vector2(420, 330)
 
 var world: WorldMap
 var view: IsoView
@@ -26,9 +28,11 @@ var _doors := 1.0                 # 안에서 보이는 문이 열린 정도
 
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	id = "lift"
+	title = "승강기"
+	home = Vector2(-84, 116)
+	size = MID * 2.0 * ART + Vector2(0, BAR)
+	closed.connect(step_out)
 	visible = false
 
 
@@ -86,16 +90,17 @@ func _reset() -> void:
 
 
 func _process(delta: float) -> void:
+	super(delta)
 	if _state == "":
 		return
 	if _state == "ride":
 		_left -= delta
 		_doors = maxf(0.0, _doors - delta * 2.2)
-		if _left <= 0.0:
+		if player.dead:
+			player.away = false
+			_reset()
+		elif _left <= 0.0:
 			_arrive()
-		queue_redraw()
-		return
-	if get_tree().paused:
 		return
 	var here := world.cell_of(player.position)
 	if not world.buildings.has(_bid) or world.building_at(here) != _bid or player.dead:
@@ -106,7 +111,6 @@ func _process(delta: float) -> void:
 	_left -= delta
 	if inside:
 		_left = maxf(_left, 1.0)      # 안에 있으면 문이 닫히지 않아요
-		queue_redraw()
 	if _left > 0.0:
 		return
 	if _state == "coming":
@@ -142,14 +146,15 @@ func choose(k: int) -> void:
 	_state = "ride"
 	view.lift_open = Vector2i(-1, -1)
 	Sfx.play("liftdoor")
-	get_tree().paused = true
+	# 쫓아오던 좀비는 내가 문 안으로 사라지자마자 계단으로 가요
+	world.floors.pull(player.position, player.level, _long + Floors.STEP_TIME * absi(_to - _from))
+	player.away = true
 
 
 func _arrive() -> void:
-	get_tree().paused = false
+	player.away = false
 	var fl := world.floors
 	var front := Interiors.lift_front(world.buildings[_bid])
-	fl.pull(player.position, player.level, Floors.STEP_TIME * absi(_to - _from))
 	fl.go(_bid, _to)
 	if not world.walkable(front, 0):
 		# 그 층의 문 앞이 바리케이드 같은 것으로 막혀 있어요. 왔던 층으로 돌아가요.
@@ -174,7 +179,7 @@ static func label(k: int) -> String:
 func _plate(n: int) -> Rect2:
 	var cols := 2 if n <= 16 else 3
 	var rows := ceili(float(n) / cols)
-	return Rect2(size.x * 0.5 + 222, size.y * 0.5 - rows * 23.0 - 8, cols * 50 + 22, rows * 46 + 26)
+	return Rect2(MID.x + 222, MID.y - rows * 23.0 - 8, cols * 50 + 22, rows * 46 + 26)
 
 
 func _button(k: int, n: int) -> Vector2:
@@ -184,17 +189,22 @@ func _button(k: int, n: int) -> Vector2:
 	return p.position + Vector2(36 + (k % cols) * 50, 36 + (rows - 1 - k / cols) * 46)
 
 
-func _input(event: InputEvent) -> void:
-	if not inside:
+## 창 안의 자리를 안쪽 그림의 자리로
+func _inside(at: Vector2) -> Vector2:
+	return (at - Vector2(0, BAR)) / ART
+
+
+func clicked(event: InputEventMouseButton) -> void:
+	if event.button_index != MOUSE_BUTTON_LEFT or not world.buildings.has(_bid):
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var at := get_local_mouse_position()
-		var n := int(world.buildings[_bid]["roof"])
-		for k in n:
-			if at.distance_to(_button(k, n)) < 21.0:
-				choose(k)
-		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_9:
+	var n := int(world.buildings[_bid]["roof"])
+	for k in n:
+		if _inside(event.position).distance_to(_button(k, n)) < 21.0:
+			choose(k)
+
+
+func _input(event: InputEvent) -> void:
+	if inside and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_9:
 		choose(event.physical_keycode - KEY_1)
 		get_viewport().set_input_as_handled()
 
@@ -202,9 +212,10 @@ func _input(event: InputEvent) -> void:
 func _draw() -> void:
 	if not world.buildings.has(_bid):
 		return
-	var mid := size * 0.5
+	frame()
+	draw_set_transform(Vector2(0, BAR), 0.0, Vector2.ONE * ART)
+	var mid := MID
 	var riding := _state == "ride"
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.022, 0.03, 0.8))
 	# 철판을 댄 벽
 	var room := Rect2(mid - Vector2(420, 330), Vector2(840, 660))
 	draw_rect(room, STEEL.darkened(0.45))
@@ -241,7 +252,7 @@ func _draw() -> void:
 	# 단추
 	var n := int(world.buildings[_bid]["roof"])
 	box(_plate(n), STEEL.lightened(0.1), 8, STEEL.darkened(0.5))
-	var mouse := get_local_mouse_position()
+	var mouse := _inside(get_local_mouse_position())
 	for k in n:
 		var p := _button(k, n)
 		var lit := riding and k == _to

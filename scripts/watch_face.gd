@@ -7,13 +7,13 @@ var cycle: DayCycle
 
 func _ready() -> void:
 	size = Vector2(156, 76)
-	position = Vector2(1280 - 156 - 18, 16)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _process(_delta: float) -> void:
 	visible = player != null and not player.dead and player.worn.get("wrist", "") == "watch"
 	if visible:
+		position = Vector2(get_viewport_rect().size.x - size.x - 20.0, 18.0)
 		queue_redraw()
 
 

@@ -386,7 +386,7 @@ func _can_see(dist: float) -> bool:
 			return dist < SIGHT_RANGE
 		return dist < SIGHT_RANGE_ROOF
 	var sight := SIGHT_RANGE * lerpf(1.0, LIGHT_SIGHT if player.has_light() else NIGHT_SIGHT, world.darkness) * lerpf(1.0, FOG_SIGHT, world.fog) * player.perk_f("seen_range", 1.0)
-	return dist < sight and world.sight_clear(position, player.position)
+	return not player.away and dist < sight and world.sight_clear(position, player.position)
 
 
 func _start_wander() -> void:

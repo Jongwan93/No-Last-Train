@@ -1,14 +1,16 @@
 class_name BagPanel
-extends UiPanel
+extends UiWindow
 ## 소지품 창 (I). 왼쪽은 몸에 걸친 것, 오른쪽은 가방 속.
 ## 가방 속 물건에 마우스를 올리면 할 수 있는 일(입기, 들기, 먹기, 버리기)이 단추로 나와요.
 
 ## 칸이 놓이는 자리 (왼쪽 두 줄, 가운데 몸 그림)
 const COLUMN_L: Array[String] = ["head", "eyes", "mask", "neck", "shoulder", "body", "right"]
 const COLUMN_R: Array[String] = ["back", "wrist", "hands", "legs", "shin", "feet", "left"]
-const SLOT := Vector2(150, 58)
-const LIST := Rect2(480, 78, 480, 470)
-const ROW := 34.0
+const SLOT := Vector2(116, 44)
+const SLOT_Y := 38.0
+const SLOT_GAP := 49.0
+const LIST := Rect2(372, 66, 344, 314)
+const ROW := 24.0
 const GROUPS := {"w": "무기", "a": "옷과 방어구", "x": "쓸 것", "m": "재료", "b": "책"}
 
 var _scroll := 0.0
@@ -17,14 +19,10 @@ var _buttons: Array = []          # [Rect2, Callable, 글]
 
 
 func _ready() -> void:
-	size = Vector2(980, 590)
-	position = Vector2(150, 60)
+	id = "bag"
+	home = Vector2(24, 60)
+	size = Vector2(728, 412)
 	visible = false
-
-
-func _process(_delta: float) -> void:
-	if visible:
-		queue_redraw()
 
 
 ## 가방 속 (걸치거나 든 것은 빼요)
@@ -71,8 +69,8 @@ func _actions(item: String) -> Array:
 func _slot_rect(id: String) -> Rect2:
 	var i := COLUMN_L.find(id)
 	if i >= 0:
-		return Rect2(Vector2(20, 56 + i * 74), SLOT)
-	return Rect2(Vector2(304, 56 + COLUMN_R.find(id) * 74), SLOT)
+		return Rect2(Vector2(12, SLOT_Y + i * SLOT_GAP), SLOT)
+	return Rect2(Vector2(240, SLOT_Y + COLUMN_R.find(id) * SLOT_GAP), SLOT)
 
 
 func _in_slot(id: String) -> String:
@@ -83,12 +81,7 @@ func _in_slot(id: String) -> String:
 	return "a:" + player.worn[id] if player.worn.has(id) else ""
 
 
-func _gui_input(event: InputEvent) -> void:
-	if not event is InputEventMouseButton:
-		return
-	accept_event()
-	if not event.pressed:
-		return
+func clicked(event: InputEventMouseButton) -> void:
 	if event.button_index == MOUSE_BUTTON_WHEEL_DOWN or event.button_index == MOUSE_BUTTON_WHEEL_UP:
 		_scroll += 60.0 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -60.0
 		return
@@ -115,72 +108,73 @@ func _gui_input(event: InputEvent) -> void:
 func _draw() -> void:
 	var mouse := get_local_mouse_position()
 	_buttons.clear()
-	box(Rect2(Vector2.ZERO, size), PAPER, 10, LINE)
-	text(Vector2(20, 36), "%s · %s" % [player.char_name, player.job_name()], 19)
-	_figure(Vector2(237, 330))
+	title = "%s · %s" % [player.char_name, player.job_name()]
+	frame()
+	_figure(Vector2(184, 272))
 	for id: String in COLUMN_L + COLUMN_R:
 		_draw_slot(id, mouse)
 	# 가방 속
 	var load := player.load_ratio()
-	text(LIST.position + Vector2(0, -42), "가방 속", 19)
-	text(LIST.position + Vector2(120, -42), "돈 %d원" % player.money, 14, Color("e0c878"), HORIZONTAL_ALIGNMENT_RIGHT, 150.0)
-	text(LIST.position + Vector2(290, -42), "%.1f / %d kg" % [player.carried_weight(), int(player.carry_max())], 14,
-		Color("e0604a") if load > 1.0 else DIM, HORIZONTAL_ALIGNMENT_RIGHT, 180.0)
-	var bar := Rect2(LIST.position + Vector2(0, -26), Vector2(LIST.size.x - 10, 5))
+	var top := LIST.position - Vector2(0, 16)
+	text(top, "가방 속", 14)
+	text(top + Vector2(80, 0), "돈 %d원" % player.money, 12, Color("e0c878"), HORIZONTAL_ALIGNMENT_RIGHT, 120.0)
+	text(top + Vector2(210, 0), "%.1f / %d kg" % [player.carried_weight(), int(player.carry_max())], 12,
+		Color("e0604a") if load > 1.0 else DIM, HORIZONTAL_ALIGNMENT_RIGHT, LIST.size.x - 216.0)
+	var bar := Rect2(LIST.position + Vector2(0, -9), Vector2(LIST.size.x - 6, 4))
 	box(bar, Color(1, 1, 1, 0.08), 2)
-	box(Rect2(bar.position, Vector2(bar.size.x * clampf(load, 0.01, 1.0), 5)), Color("b3261e") if load > 1.0 else (Color("c9a23b") if load > 0.75 else Color("7f9a6a")), 2)
+	box(Rect2(bar.position, Vector2(bar.size.x * clampf(load, 0.01, 1.0), 4)), Color("b3261e") if load > 1.0 else (Color("c9a23b") if load > 0.75 else Color("7f9a6a")), 2)
 	_rows = rows()
 	_scroll = clampf(_scroll, 0.0, maxf(0.0, _rows.size() * ROW - LIST.size.y))
 	if _rows.is_empty():
-		text(LIST.position + Vector2(0, 30), "비어 있어요", 15, DIM)
+		text(LIST.position + Vector2(0, 22), "비어 있어요", 13, DIM)
 	for i in _rows.size():
 		var y := LIST.position.y + i * ROW - _scroll
 		if y < LIST.position.y - 1.0 or y + ROW > LIST.end.y + 2.0:
 			continue
 		var row: Array = _rows[i]
 		if row.size() == 1:
-			text(Vector2(LIST.position.x, y + 24), row[0], 13, Color("b89a6a"))
-			draw_line(Vector2(LIST.position.x + 80, y + 19), Vector2(LIST.end.x - 10, y + 19), LINE, 1.0)
+			text(Vector2(LIST.position.x, y + 17), row[0], 12, Color("b89a6a"))
+			draw_line(Vector2(LIST.position.x + 76, y + 13), Vector2(LIST.end.x - 6, y + 13), LINE, 1.0)
 			continue
-		var r := Rect2(LIST.position.x, y + 1, LIST.size.x - 10, ROW - 3)
+		var r := Rect2(LIST.position.x, y + 1, LIST.size.x - 6, ROW - 2)
 		var over := r.has_point(mouse)
-		box(r, Color(1, 1, 1, 0.1 if over else 0.035), 5)
-		_chip(r.position + Vector2(16, r.size.y * 0.5), row[0])
-		text(r.position + Vector2(34, 21), row[1] + ("  ×%d" % row[2] if row[2] > 1 else ""), 15)
+		box(r, Color(1, 1, 1, 0.1 if over else 0.035), 4)
+		_chip(r.position + Vector2(12, r.size.y * 0.5), row[0])
+		text(r.position + Vector2(25, 16), row[1] + ("  ×%d" % row[2] if row[2] > 1 else ""), 13)
 		if not over:
-			text(r.position + Vector2(300, 21), _note(row[0]), 13, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 88.0)
-			text(r.position + Vector2(390, 21), "%.1f kg" % row[3], 13, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 70.0)
+			text(r.position + Vector2(190, 16), _note(row[0]), 12, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 82.0)
+			text(r.position + Vector2(276, 16), "%.1f kg" % row[3], 12, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 56.0)
 			continue
 		var acts := _actions(row[0])
-		var x := r.end.x - 6.0
+		var x := r.end.x - 3.0
 		for k in range(acts.size() - 1, -1, -1):
-			x -= 62.0
-			_button(Rect2(x, r.position.y + 3, 58, r.size.y - 6), acts[k][0], acts[k][1], mouse)
+			x -= 48.0
+			_button(Rect2(x, r.position.y + 2, 46, r.size.y - 4), acts[k][0], acts[k][1], mouse)
 	_draw_tip(mouse)
 
 
 func _button(r: Rect2, label: String, act: Callable, mouse: Vector2) -> void:
-	box(r, Color("5a6a4a") if r.has_point(mouse) else Color("3a4234"), 5)
-	text(r.position + Vector2(0, r.size.y * 0.5 + 5), label, 13, INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	box(r, Color("5a6a4a") if r.has_point(mouse) else Color("3a4234"), 4)
+	text(r.position + Vector2(0, r.size.y * 0.5 + 4), label, 12, INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	_buttons.append([r, act, label])
 
 
 func _draw_slot(id: String, mouse: Vector2) -> void:
 	var r := _slot_rect(id)
 	var item := _in_slot(id)
-	var title: String = "오른손" if id == "right" else ("왼손" if id == "left" else Gear.SLOTS[id])
-	box(r, Color(1, 1, 1, 0.12 if r.has_point(mouse) and item != "" else 0.05), 7, LINE)
-	text(r.position + Vector2(10, 19), title, 12, Color("b89a6a"))
+	var title_of: String = "오른손" if id == "right" else ("왼손" if id == "left" else Gear.SLOTS[id])
+	box(r, Color(1, 1, 1, 0.12 if r.has_point(mouse) and item != "" else 0.05), 5, LINE)
+	text(r.position + Vector2(7, 15), title_of, 11, Color("b89a6a"))
 	if item == "":
 		if id == "left" and player.equipped in Gear.TWO_HANDED:
-			text(r.position + Vector2(10, 43), "(두 손으로 들었어요)", 13, DIM)
+			text(r.position + Vector2(7, 34), "(두 손으로 들었어요)", 11, DIM)
 		else:
-			text(r.position + Vector2(10, 43), "—", 15, Color(1, 1, 1, 0.2))
+			text(r.position + Vector2(7, 34), "—", 13, Color(1, 1, 1, 0.2))
 		return
-	_chip(r.position + Vector2(r.size.x - 16, 16), item)
-	text(r.position + Vector2(10, 43), Gear.label(item), 15)
+	_chip(r.position + Vector2(r.size.x - 12, 12), item)
+	text(r.position + Vector2(7, 34), Gear.label(item), 13, INK, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10)
 	if item.begins_with("w:"):
-		text(r.position + Vector2(10, 19), _note(item), 12, DIM, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 40)
+		text(r.position + Vector2(7, 15), _note(item), 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 30)
 
 
 ## 물건의 상태를 짧은 말로
@@ -206,8 +200,8 @@ func _chip(c: Vector2, item: String) -> void:
 	else:
 		col = {"food": Color("b0793a"), "bandage": Color("e4e0d4"), "plank": Color("b5814a"), "scrap": Color("7d848a"), "part": Color("9aa8b0"),
 			"trap": Color("5a5f66"), "fuel": Color("b0413a")}.get(item, Color("4f6fa0") if item.begins_with("book:") else Color("c9a23b"))
-	draw_circle(c, 7.0, Color(0, 0, 0, 0.5))
-	draw_circle(c, 5.5, col)
+	draw_circle(c, 5.5, Color(0, 0, 0, 0.5))
+	draw_circle(c, 4.2, col)
 
 
 ## 마우스를 올린 옷이나 무기의 설명
@@ -222,7 +216,7 @@ func _draw_tip(mouse: Vector2) -> void:
 			item = _rows[i][0]
 	var tip := describe(item)
 	if tip != "":
-		text(Vector2(20, size.y - 12), tip, 13, DIM)
+		text(Vector2(14, size.y - 10), tip, 12, DIM, HORIZONTAL_ALIGNMENT_LEFT, size.x - 28)
 
 
 static func describe(item: String) -> String:
@@ -253,7 +247,8 @@ func _figure(foot: Vector2) -> void:
 	var skin := Color("c9a184")
 	var col := func(slot: String, bare: Color) -> Color:
 		return Color(String(Gear.ARMORS[player.worn[slot]]["color"])) if player.worn.has(slot) else bare
-	var c := foot + Vector2(0, -60)
+	draw_set_transform(foot, 0.0, Vector2.ONE * 0.78)
+	var c := Vector2(0, -60)
 	if player.worn.has("back"):
 		box(Rect2(c.x - 40, c.y - 70, 80, 96), col.call("back", skin).darkened(0.25), 14)
 	var pants: Color = col.call("legs", skin)
@@ -284,3 +279,4 @@ func _figure(foot: Vector2) -> void:
 		draw_arc(c + Vector2(0, -95), 21.0, PI, TAU, 16, Color("2a1d14"), 9.0)
 	if player.worn.has("wrist"):
 		box(Rect2(c.x - 54, c.y + 20, 22, 8), Color("1c1d20"), 3)
+	draw_set_transform(Vector2.ZERO)

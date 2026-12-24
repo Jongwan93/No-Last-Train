@@ -81,7 +81,7 @@ func trade(m, p, car) -> void:
 	p.money = 0
 	key(KEY_C, true); key(KEY_C, false); await wait(0.1)
 	ok(p.fuel == 1 and p.money == 0, "no money no fuel")
-	m.trade_open = false; p.menu_open = false
+	m.trade_open = false
 	var d: Dictionary = t.to_save().duplicate(true); d["buy_mult"].erase("fuel"); t.from_save(d)
 	ok(t.buy_price("fuel") > 0, "old trader save loads")
 	m._dev_key(0); ok(p.parts >= 10, "dev parts")
@@ -117,7 +117,7 @@ func trunk(m, p, car) -> void:
 	p.scrap = 45; p.fuel = 2; p.food = 3
 	var total: float = p.carried_weight()
 	print(p.hint)
-	await tap(KEY_L); ok(m.trunk_open and p.menu_open, "L opens")
+	await tap(KEY_L); ok(m.trunk_open and p.arrows_taken, "L opens")
 	await tap(KEY_2); ok(car.cargo == {"food": 1} and p.food == 2, "load one")
 	await tap(KEY_4, true)
 	ok(car.cargo.get("scrap") == 39 and p.scrap == 6, "shift loads what fits: %s" % car.cargo)
@@ -133,7 +133,7 @@ func trunk(m, p, car) -> void:
 	await tap(KEY_TAB); await tap(KEY_L); await tap(KEY_E)
 	ok(not m.trunk_open and p.vehicle == null, "E closes without boarding")
 	await tap(KEY_L); p.position += Vector2(300, 0); await wait(0.1)
-	ok(not m.trunk_open and not p.menu_open, "walking away closes")
+	ok(not m.trunk_open and not p.arrows_taken, "walking away closes")
 	p.position = car.position + Vector2(48, 0); await wait(0.1)
 	await tap(KEY_E); ok(p.vehicle == car, "boarded")
 	await tap(KEY_L); ok(m.trunk_open, "opens while seated"); await tap(KEY_1); await tap(KEY_L)
@@ -266,7 +266,7 @@ func trunkgear(m, p, car) -> void:
 	p.give_armor("jacket"); p.give_armor("vest"); p.add_item("book:drive1", 2); p.reading = "drive1"
 	var pages: Array = p.trunk_pages(car); print(pages[1])
 	ok(pages[1] == ["w:club", "w:pistol", "a:jacket", "a:vest", "ammo:9mm", "book:drive1"], "gear page")
-	await tap(KEY_L); await tap(KEY_D); ok(m.trunk_page == 1, "D turns page")
+	await tap(KEY_L); await tap(KEY_D); ok(m.trunk_page == 0, "D still walks"); await tap(KEY_RIGHT); ok(m.trunk_page == 1, "arrow turns page")
 	await tap(KEY_2); ok(not p.weapons.has("pistol") and p.ammo["9mm"] == 12 and car.cargo.get("w:pistol") == 1, "pistol unloaded and stored")
 	await tap(KEY_1); ok(p.equipped == "fists" and car.wear.get("w:club") == 41, "club stored with wear")
 	print(p.trunk_menu_text(car, false, 1))

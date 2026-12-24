@@ -51,7 +51,7 @@ var raiders: Node
 var _raid_time := 0.0              # 오늘 약탈단이 올 수도 있는 시각 (그날 아침부터의 초)
 var _raid_checked := false
 
-const ZOOM := 0.7                 # 보이는 크기. 늘 똑같고 바꿀 수 없어요 (숫자를 키우면 더 가까이 보여요)
+const ZOOM := 1.05                # 보이는 크기. 늘 똑같고 바꿀 수 없어요 (숫자를 키우면 더 가까이 보여요)
 var bag_open := false
 var body_open := false
 var build_open := false
@@ -84,6 +84,8 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color("17181b"))
 
 	Difficulty.load_settings()
+	if not test_map and not skip_intro and not Difficulty.fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)      # 화면을 꽉 채워서 시작해요
 	add_to_group("fx_shake")
 	sfx = Sfx.new()
 	add_child(sfx)
@@ -201,6 +203,13 @@ func _ready() -> void:
 	lift.player = player
 	lift.view = view
 	hud.add_child(lift)
+	hud.bag.closed.connect(func() -> void: bag_open = false)
+	hud.body.closed.connect(func() -> void: body_open = false)
+	hud.page.closed.connect(func() -> void:
+		if pause.is_open:
+			pause.close()
+		close_text())
+	hud.page.key_clicked.connect(_on_window_key)
 	pause = PauseMenu.new()
 	pause.main = self
 	pause.hud = hud
@@ -302,7 +311,10 @@ func _process(delta: float) -> void:
 	# 탈것에서 멀어지거나 차가 움직이면 짐칸 창이 닫혀요.
 	if trunk_open and player.trunk_vehicle() != trunk_of:
 		_close_trunk()
-	player.menu_open = bag_open or body_open or build_open or trunk_open or trade_open or craft_open or shop_open or bed_open or skills_open or diff_open or books_open or dev_open or lift.inside
+	# 창이 떠 있어도 게임은 그대로예요. 창에서 쓰는 글쇠와 창 위에 있는 마우스만 플레이어가 안 받아요.
+	player.taken.assign([KEY_Q, KEY_C] if trade_open or trunk_open else [])
+	player.arrows_taken = trunk_open or skills_open
+	player.mouse_busy = get_viewport().gui_get_hovered_control() != null
 	if not trade_open:
 		gear_page = false
 	if diff_open:
@@ -433,17 +445,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not close_menus():
 			pause.open()
 		return
-	if key in [KEY_I, KEY_H, KEY_B, KEY_J] and not player.dead and not trade_open:
-		var was: bool = {KEY_I: bag_open, KEY_H: body_open, KEY_B: build_open, KEY_J: note_open}[key]
+	if key in [KEY_I, KEY_H] and not player.dead:
+		Sfx.play("ui")
+		if key == KEY_I:
+			bag_open = not bag_open
+		else:
+			body_open = not body_open
+		return
+	if key in [KEY_B, KEY_J] and not player.dead and not trade_open:
 		if key == KEY_B and player.vehicle != null:
 			return
-		close_menus()
+		var was := build_open if key == KEY_B else note_open
+		close_text()
 		Sfx.play("ui")
-		match key:
-			KEY_I: bag_open = not was
-			KEY_H: body_open = not was
-			KEY_B: build_open = not was
-			KEY_J: note_open = not was
+		if key == KEY_B:
+			build_open = not was
+		else:
+			note_open = not was
 		return
 	if key == KEY_P and not player.dead:
 		if player.in_safe_zone:
@@ -456,14 +474,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if trunk_open:
 			_close_trunk()
 		elif player.trunk_vehicle() != null:
-			trade_open = false
-			craft_open = false
-			shop_open = false
-			bed_open = false
-			skills_open = false
-			books_open = false
-			dev_open = false
-			diff_open = false
+			close_text()
 			trunk_open = true
 			trunk_taking = false
 			trunk_page = 0
@@ -496,17 +507,17 @@ func _unhandled_input(event: InputEvent) -> void:
 					elif not player.use_vehicle():
 						player.use_door()
 				"T":
+					close_text()
 					trade_open = true
-					skills_open = false
 				"W":
+					close_text()
 					craft_open = true
-					skills_open = false
 				"S":
+					close_text()
 					shop_open = true
-					skills_open = false
 				"D":
+					close_text()
 					bed_open = true
-					skills_open = false
 				"G":
 					hud.show_message(player.toggle_generator(), 2.5)
 				"P":
@@ -539,19 +550,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.show_message("소리 끔" if Sfx.muted else "소리 켬")
 		return
 	if key == KEY_F2:
-		_close_trunk()
-		diff_open = not diff_open
+		var was := diff_open
+		close_text()
+		diff_open = not was
 		return
 	if key == KEY_K and not player.dead:
-		_close_trunk()
-		books_open = not books_open
-		dev_open = false
-		skills_open = false
+		var was := books_open
+		close_text()
+		books_open = not was
 		return
 	if key == KEY_F4 and not test_map:
-		_close_trunk()
-		dev_open = not dev_open
-		books_open = false
+		var was := dev_open
+		close_text()
+		dev_open = not was
 		return
 	if key == KEY_F6:
 		view.swap_art()
@@ -566,20 +577,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.toggle_help()
 		return
 	if key == KEY_TAB:
-		_close_trunk()
-		skills_open = not skills_open
-		if skills_open:
-			trade_open = false
-			craft_open = false
-			shop_open = false
-			bed_open = false
+		var was := skills_open
+		close_text()
+		skills_open = not was
 		return
-	if trunk_open and (key == KEY_A or key == KEY_LEFT or key == KEY_D or key == KEY_RIGHT):
-		trunk_page = posmod(trunk_page + (-1 if key == KEY_A or key == KEY_LEFT else 1), player.trunk_pages(trunk_of).size())
+	if trunk_open and (key == KEY_LEFT or key == KEY_RIGHT):
+		trunk_page = posmod(trunk_page + (-1 if key == KEY_LEFT else 1), player.trunk_pages(trunk_of).size())
 		Sfx.play("ui")
 		return
-	if skills_open and (key == KEY_A or key == KEY_LEFT or key == KEY_D or key == KEY_RIGHT):
-		var step := -1 if (key == KEY_A or key == KEY_LEFT) else 1
+	if skills_open and (key == KEY_LEFT or key == KEY_RIGHT):
+		var step := -1 if key == KEY_LEFT else 1
 		skill_tab = (skill_tab + step + Skills.ORDER.size() + 1) % (Skills.ORDER.size() + 1)
 		Sfx.play("ui")
 		return
@@ -653,11 +660,21 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---------------------------------------------------------------- 탈것
 
-## 열린 창을 모두 닫아요. 닫은 게 있으면 true
-func close_menus() -> bool:
-	var any := hud.close_help() or bag_open or body_open or build_open or note_open or trade_open or craft_open or shop_open or bed_open or skills_open or books_open or dev_open or diff_open or trunk_open
-	bag_open = false
-	body_open = false
+## 글로 된 창의 줄을 눌렀을 때: 그 글쇠를 누른 것과 똑같이 해요
+func _on_window_key(key: int, shift: bool) -> void:
+	if pause.is_open:
+		pause.press(key)
+		return
+	var e := InputEventKey.new()
+	e.physical_keycode = key
+	e.pressed = true
+	e.shift_pressed = shift
+	_unhandled_input(e)
+
+
+## 글로 된 창(거래, 기술, 수첩 등)을 닫아요. 이 창들은 한 번에 하나만 떠요. 닫은 게 있으면 true
+func close_text() -> bool:
+	var any := build_open or note_open or trade_open or craft_open or shop_open or bed_open or skills_open or books_open or dev_open or diff_open or trunk_open
 	build_open = false
 	note_open = false
 	trade_open = false
@@ -669,6 +686,15 @@ func close_menus() -> bool:
 	dev_open = false
 	diff_open = false
 	_close_trunk()
+	return any
+
+
+## 열린 창을 모두 닫아요. 닫은 게 있으면 true
+func close_menus() -> bool:
+	var any := close_text()
+	any = hud.close_help() or bag_open or body_open or any
+	bag_open = false
+	body_open = false
 	any = lift.step_out() or any
 	return hud.close_world_map() or any
 
@@ -993,7 +1019,7 @@ func spawn_raiders(count: int) -> void:
 
 ## 화면 밖까지의 거리 (게임 좌표). 새로 나타나는 것은 이보다 멀리 두어서, 눈앞에서 튀어나오지 않게 해요.
 func view_reach() -> float:
-	return clampf(1060.0 / cam.zoom.x, 620.0, 1500.0) if cam != null else 1060.0
+	return 1500.0      # 한 화면의 절반이 910쯤이에요
 
 
 ## 화면 흔들림. 맞거나 때리거나 뭔가 부서질 때 불러요.
