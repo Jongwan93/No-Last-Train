@@ -63,6 +63,8 @@ var music: Music
 var garage: Garage
 var company: Company
 var forts: Forts                  # 사람이 사는 요새들
+var story: Story                  # 한 가족의 쪽지와 숨은 산장
+var signals: Signals              # 멀리서 보이는 연기와 불빛
 var people: People                # 떠도는 사람, 갇힌 사람, 소굴
 var fire: Fire
 var home: Homestead               # 물, 요리, 보관함
@@ -284,6 +286,11 @@ func _ready() -> void:
 	people.auto = forts.auto
 	add_child(people)
 	cycle.day_started.connect(people.on_day)
+	story = Story.new()
+	story.main = self
+	story.world = world
+	story.player = player
+	add_child(story)
 	cycle.mains_out.connect(_on_mains_out)
 	corpses = Corpses.new()
 	corpses.main = self
@@ -351,6 +358,13 @@ func _ready() -> void:
 
 	mood = Mood.new()
 	add_child(mood)
+	signals = Signals.new()
+	signals.main = self
+	signals.world = world
+	signals.player = player
+	signals.forts = forts
+	signals.people = people
+	add_child(signals)
 	hud = Hud.new()
 	hud.layer = 2
 	add_child(hud)
@@ -401,6 +415,7 @@ func _ready() -> void:
 	forts.settle()
 	for key: Vector2i in world.loaded_keys():
 		people.arrive(key)
+		story.arrive(key)
 	world.zone_formed.connect(func() -> void: hud.show_message("출입구를 다 막았어요. 여기서는 마음 놓고 쉴 수 있어요", 2.5))
 	world.fence_broken.connect(func(c: Vector2i) -> void:
 		hud.show_message("덩치가 울타리를 부쉈어요!", 2.0)
@@ -454,7 +469,7 @@ func _process(delta: float) -> void:
 		fire_lamp.position = world.iso(view.fire_at) - Vector2(0, 12)
 		fire_lamp.energy = cycle.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
-	hud.signs = events.marks() + forts.marks() + people.marks()
+	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks()
 	player.talk_hint = forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null else "")
 	hud.refresh(player)
 	_update_settlements(delta)
@@ -732,7 +747,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						_touch_pet()
 					elif player.near_lift:
 						lift.press()
-					elif player.vehicle == null and (forts.touch() or people.touch()):
+					elif player.vehicle == null and (forts.touch() or story.touch() or people.touch()):
 						pass
 					elif player.near_note.x >= 0:
 						read_note()
@@ -991,6 +1006,8 @@ func _on_window_key(key: int, shift: bool) -> void:
 func _lie_down(bed: Vector2i) -> void:
 	var why := forts.no_bed(bed)
 	if why == "":
+		why = story.no_bed(bed)
+	if why == "":
 		why = sleep.lie_down(bed)
 	if why != "":
 		hud.show_message(why, 2.5)
@@ -1029,6 +1046,7 @@ func read_note() -> void:
 	close_text()
 	page = String(t.get("text", ""))
 	people.read(page)
+	story.note(t)
 	page_at = player.position
 	Sfx.play("page")
 

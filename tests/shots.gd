@@ -634,4 +634,22 @@ func shot_ft_clinic(m) -> void: await fort(m, "clinic", -2, 10)
 func shot_ft_farm(m) -> void: await fort(m, "farm", 9, 14)
 func shot_ft_faith(m) -> void: await fort(m, "faith", 6, 14)
 func shot_ft_village(m) -> void: await site(m, "village", "barrel", Vector2i(0, 2))
+## 멀리서 본 요새: 낮의 연기, 무너진 날의 검은 연기, 밤의 불빛
+func far_fort(m, night: bool, fell := false) -> void:
+	var key: Vector2i = m.world.plan.sites.find_key("fort_apt"); var gate: Vector2 = m.forts.gate_at(key)
+	for a in 60:
+		var at := gate + Vector2.from_angle(a * 0.4 + 2.0) * 3000.0
+		m.player.position = at; await create_timer(0.25).timeout
+		if m.world.is_open(m.world.cell_of(at)): break
+	if fell: m.forts.fall(key, m.cycle.day)
+	m.cycle.clock = 5000.0 if night else 1200.0
+	await create_timer(6.0).timeout
+	m.player.health = 100.0; m._follow(); m.cam.reset_smoothing()
+func shot_sg_smoke(m) -> void: await far_fort(m, false)
+func shot_sg_black(m) -> void: await far_fort(m, false, true)
+func shot_sg_glow(m) -> void: await far_fort(m, true)
+func shot_sg_haven(m) -> void:
+	var p := Traces.haven_plan(m.world.plan.sites.find_key("haven"))
+	m.player.position = m.world.center_of(p["door"] + Vector2i(2, 1)); await create_timer(1.5).timeout
+	m.player.health = 100.0; m._follow(); m.cam.reset_smoothing()
 func shot_ft_lair(m) -> void: await site(m, "lair", "barrel", Vector2i(0, 9))

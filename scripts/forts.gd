@@ -776,7 +776,7 @@ func marks() -> Array:
 	var out := []
 	for key: Vector2i in state:
 		var f: Dictionary = state[key]
-		if f["met"] or f.get("told", false):
+		if f["met"] or f.get("told", false) or f.get("known", false):
 			out.append([Vector2(plan_of(key)["gate"][0]), ("무너진 " if f["ruined"] else "") + title(key)])
 	return out
 

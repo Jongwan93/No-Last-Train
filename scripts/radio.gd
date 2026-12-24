@@ -5,7 +5,7 @@ extends Node
 ## 켜 두면 소리가 나서 가까운 좀비가 들어요. 날이 갈수록 방송국은 하나씩 조용해져요.
 
 ## 방송국: [주파수, 이름, 이날부터 조용해짐 (0 = 계속)]
-const DIAL := [["88.1", "재난 방송", 0], ["94.3", "막차 라디오", 45], ["101.7", "군 통신", 60], ["107.9", "숫자 방송", 0], ["121.5", "조난 주파수", 0]]
+const DIAL := [["88.1", "재난 방송", 0], ["94.3", "막차 라디오", 45], ["97.7", "동네 방송", 0], ["101.7", "군 통신", 60], ["107.9", "숫자 방송", 0], ["121.5", "조난 주파수", 0]]
 const BATTERY := 5400.0           # 건전지 하나로 듣는 시간(초)
 const NOISE := 95.0
 const LINE := 8.5                 # 한 마디에서 다음 마디까지
@@ -39,6 +39,14 @@ const OFFICIAL: Array[String] = [
 	"상수도 공급은 중단되었습니다. 남은 물은 아껴 쓰십시오.",
 	"불빛과 소리는 감염자를 부릅니다. 밤에는 불을 끄십시오.",
 ]
+## 요새들이 돌아가며 내보내는 방송. %s = 어디인지. 무너진 곳은 마지막 날의 녹음이 그대로 되풀이돼요 (가 봐야 알아요)
+const LOCAL := {
+	"apt": ["아파트 주민회에서 알립니다. 오늘로 %d일째예요. %s, 아직 사람 살아요. 물건 바꾸러 오실 분은 해 있을 때 오세요.", "주민회 방송이에요. %d일째. %s 골목 어귀에 상자를 내놨어요. 말보다 물건으로 인사해 주세요."],
+	"clinic": ["야전 진료소입니다. %d일째 문 열고 있습니다. %s. 다친 분은 데려오세요. 붕대와 소독약이 모자랍니다.", "진료소예요. %d일째. %s. 열이 나면 숨기지 말고 문밖에서 말해 주세요."],
+	"farm": ["농장 공동체입니다. %d일째 되는 아침이에요. %s, 감자가 났어요. 연장하고 바꿉시다.", "여기는 농장이에요. %d일째. %s. 씨앗 가진 분 찾습니다. 밥은 드려요."],
+	"faith": ["기도합시다. %d일째 아침입니다. %s, 문은 두드리는 이에게 열립니다.", "%d일째 밤을 넘겼습니다. %s. 떠난 이들의 이름을 읽겠습니다. …"],
+}
+const CRIES: Array[String] = ["…들려요? …%s…건물 안에… 창문을 두드릴게요. 세 번씩…", "…%s… 문 앞에 …네 마리… 못 나가… 물이…", "…누구든… %s… 불은 못 켜요… 두드리는 소리를 …"]
 const ARMY: Array[String] = [
 	"…여기는 …둘, 응답 바람. …교량은 이미 …반복한다, 교량은 …",
 	"…연료 …사십 분. …착륙 불가. …",
@@ -89,7 +97,7 @@ func say() -> void:
 	_turn += 1
 	if it.size() > 1:
 		it[1]["known"] = true
-	last = garble(it[0], 0.4 * world.rain * float(not world.snowing()) + (0.12 if dial == 2 else 0.0))
+	last = garble(it[0], 0.4 * world.rain * float(not world.snowing()) + (0.12 if dial == 3 else 0.0))
 	# 창을 닫아 두면 귀에 들어오는 말만 가끔 떠요.
 	if not main.ask is RadioAsk and (it.size() > 1 or _turn % 3 == 0):
 		player.message.emit("라디오: " + last)
@@ -146,6 +154,8 @@ func lines(at: int) -> Array:
 				elif e["kind"] == "crash" and e["step"] >= 2:
 					out.append(["헬기가 떨어졌어요. %s 근처예요. 살아남은 사람이 있을까요?" % place(e), e])
 		2:
+			out.append_array(_local())
+		3:
 			out.append([ARMY[day % ARMY.size()]])
 			for e: Dictionary in events.live:
 				if e["step"] > 1:
@@ -154,12 +164,18 @@ func lines(at: int) -> Array:
 					"gunship": out.append(["…건십 하나, %s …구역 정리 …움직이는 것은 전부 …" % hour_text(e["at"])])
 					"heli": out.append(["…정찰 …%s 통과 예정 …" % hour_text(e["at"])])
 					"drop": out.append(["…투하 …%s …%s …" % [hour_text(e["at"]), place(e)], e])
-		3:
+		4:
 			if world.darkness > 0.5:
 				var r := RandomNumberGenerator.new()
 				r.seed = hash([day, _turn / 2, world.seed])
 				out.append(["%d …%d …%d …%d …" % [r.randi_range(0, 9), r.randi_range(0, 9), r.randi_range(0, 9), r.randi_range(0, 9)]])
-		4:
+		5:
+			var here := world.sector_key(world.cell_of(player.position))
+			for key: Vector2i in main.people.calls(here):
+				out.append([CRIES[absi(hash(key)) % 3] % world.plan.place_name(key), main.people.heard_of(key)])
+			var home: String = main.story.call_out()
+			if home != "":
+				out.append([home])
 			for e: Dictionary in events.live:
 				if e["kind"] == "call" and world.now >= e["at"]:
 					var who := int(e["roll"] * 1000.0)
@@ -167,6 +183,44 @@ func lines(at: int) -> Array:
 						"들리는 분 있으면 와 주세요. %s이에요. 다리를 다쳐서 못 움직여요." % place(e),
 						"여기 %s인데요, 먹을 것도 약도 많아요. 사람만 오면 돼요. 어서 오세요." % place(e)][2 if e["roll"] < 0.2 else who % 2], e])
 	return out
+
+
+## 가까운 요새들의 방송과 소식. 군인들은 여기 안 나와요
+func _local() -> Array:
+	var out := []
+	var forts: Forts = main.forts
+	var here := world.sector_key(world.cell_of(player.position))
+	var near: Array = forts.all_keys().filter(func(k: Vector2i) -> bool: return Traces._cheb(k, here) <= 16 and forts.plan_of(k)["kind"] != "army")
+	near.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - here).length_squared() < (b - here).length_squared())
+	var voice := ""
+	for key: Vector2i in near.slice(0, 4):
+		var f := forts.of(key)
+		var alive := forts.alive(key)
+		var day: int = main.cycle.day if alive else maxi(1, int(f["fallen"]) - 1)
+		var all: Array = LOCAL[forts.plan_of(key)["kind"]]
+		out.append([all[(day + absi(hash(key))) % all.size()] % [day, town(key)], f])
+		if alive and voice == "":
+			voice = forts.title(key)
+	if voice != "":
+		for n: Array in forts.news:
+			if not near.has(n[2]):
+				continue
+			if n[1] == "grow":
+				out.append(["%s입니다. %s 쪽에 사람이 늘었답니다. 반가운 소식은 오랜만이네요." % [voice, forts.title(n[2])]])
+			elif main.cycle.day - int(n[0]) >= 2:
+				out.append(["%s입니다. %s, 불러도 대답이 없어요. 방송은 나오는데… 누가 가서 봐 주실래요?" % [voice, forts.title(n[2])]])
+	return out
+
+
+## 어느 도시인지 ("애쉬포드 북쪽")
+func town(key: Vector2i) -> String:
+	var t: Dictionary = world.plan.town_at(key)
+	if t.is_empty():
+		return "마을 바깥"
+	var v := Vector2(key.x - int(t["x"]), key.y - int(t["y"]))
+	if v.length() < 1.5:
+		return "%s 한가운데" % t["name"]
+	return "%s %s" % [t["name"], main.forts.bearing(Vector2.ZERO, v).split("으로")[0]]
 
 
 func place(e: Dictionary) -> String:

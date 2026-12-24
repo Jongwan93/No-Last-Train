@@ -27,6 +27,7 @@ var forts: Forts
 var auto := true
 var lairs := {}                   # 구역 → {"left", "held": [이름], "stash": {}, "cleared": 날}
 var saved := {}                   # 갇힌 사람을 만난 구역 → true
+var heard := {}                   # 라디오로 들은 갇힌 사람: 구역 → {"known"}
 var crowd := {}                   # 문밖에 좀비를 이미 놓은 구역 → true
 var loading := false              # 불러오는 중 (지도가 먼저 올라오고 내 기억은 나중에 와요)
 var tips: Array = []              # 들은 자리 {"x", "y", "good", "day", "done"}
@@ -271,6 +272,26 @@ func trapped_in(key: Vector2i) -> bool:
 	return absi(hash([key.x, key.y, world.seed, "trapped"])) % 100 < TRAPPED and Traces._cheb(key, world.plan.start_key) > 0
 
 
+## 이 둘레에서 무전으로 도와 달라는 구역들, 가까운 것부터 셋. 말하던 사람이 아직 살아 있는지는 가 봐야 알아요
+func calls(here: Vector2i) -> Array:
+	var out := []
+	for d in range(1, 8):
+		for y in range(-d, d + 1):
+			for x in range(-d, d + 1):
+				var k := here + Vector2i(x, y)
+				if maxi(absi(x), absi(y)) == d and world.plan.has(k) and trapped_in(k):
+					out.append(k)
+					if out.size() >= 3:
+						return out
+	return out
+
+
+func heard_of(key: Vector2i) -> Dictionary:
+	if not heard.has(key):
+		heard[key] = {"known": false}
+	return heard[key]
+
+
 ## 언제까지 버티는지
 func last_day(key: Vector2i) -> int:
 	return 5 + absi(hash([key.x, key.y, world.seed, "until"])) % 22
@@ -486,6 +507,9 @@ func marks() -> Array:
 	var out := []
 	for t: Dictionary in tips:
 		out.append([Vector2(world.cell_of(Vector2(t["x"], t["y"]))), "들은 곳"])
+	for key: Vector2i in heard:
+		if heard[key]["known"] and trapped_in(key):
+			out.append([Vector2(key * 64 + Vector2i(32, 32)), "도와 달라던 곳"])
 	return out
 
 
@@ -730,6 +754,7 @@ func to_save() -> Dictionary:
 		if int(of(key)["cleared"]) == 0:
 			_count(key)
 	return {"lairs": lairs.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y, lairs[k]]), "saved": saved.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
+		"heard": heard.keys().filter(func(k: Vector2i) -> bool: return heard[k]["known"]).map(func(k: Vector2i) -> Array: return [k.x, k.y]),
 		"crowd": crowd.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
 		"tips": tips, "sought": sought, "found": found, "next": _next}
 
@@ -747,6 +772,9 @@ func from_save(d: Dictionary) -> void:
 	loading = false
 	lairs.clear()
 	saved.clear()
+	heard.clear()
+	for e: Array in d.get("heard", []):
+		heard[Vector2i(int(e[0]), int(e[1]))] = {"known": true}
 	crowd.clear()
 	for e: Array in d.get("crowd", []):
 		crowd[Vector2i(int(e[0]), int(e[1]))] = true

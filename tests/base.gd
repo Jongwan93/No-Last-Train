@@ -365,11 +365,12 @@ func camp(m) -> void:
 	b.offers.clear(); var o: Dictionary = b.offer_of(t)
 	while o["kind"] != "camp": b.offers.clear(); o = b.offer_of(t)
 	print(b.menu_lines(t)); b.talk(t); print(b.note())
-	ok(m.raiders.get_child_count() == 0 and not b.fire_at().is_finite(), "nobody until I come close")
+	ok(m.raiders.get_children().all(func(r): return r.has_meta("lair")) and not b.fire_at().is_finite(), "nobody until I come close")
 	p.position = w.center_of(b.target() * 64 + Vector2i(32, 32)); await wait(1.5)
 	ok(b.active["cx"] >= 0, "camp picked"); p.position = b.fire_at() + Vector2(700, 0); await wait(0.8)
 	for z in m.zombies.get_children(): z.queue_free()
-	var gang: Array = m.raiders.get_children(); var need: int = b.active["need"]
+	var mine := func() -> Array: return m.raiders.get_children().filter(func(r): return not r.has_meta("lair"))   # 멀리 있는 소굴 사람은 빼고
+	var gang: Array = mine.call(); var need: int = b.active["need"]
 	ok(gang.size() == need, "%d raiders at the camp" % gang.size())
 	for i in 6:   # 나중에 흘러든 좀비와 싸우러 나가면 재는 게 흐려져요
 		for z in m.zombies.get_children(): z.queue_free()
@@ -378,9 +379,9 @@ func camp(m) -> void:
 	gang[0].hurt(9999.0, p.position); await wait(0.1); ok(b.active["have"] == 1, "kill counts")
 	gang[1].hurt(5.0, p.position); ok(gang[1]._angry > 0.0, "hit one, wake them")
 	ok(SaveGame.write(m), "save"); ok(SaveGame.read(m), "load"); await wait(0.9)
-	ok(m.raiders.get_child_count() == need - 1 and b.active["have"] == 1, "the rest come back: %d" % m.raiders.get_child_count())
-	for r in m.raiders.get_children(): r.hurt(9999.0, p.position)
-	await wait(0.7); ok(b.done() and m.raiders.get_child_count() == 0, "cleared, nobody respawns"); print(b.note())
+	ok(mine.call().size() == need - 1 and b.active["have"] == 1, "the rest come back: %d" % mine.call().size())
+	for r in mine.call(): r.hurt(9999.0, p.position)
+	await wait(0.7); ok(b.done() and mine.call().is_empty(), "cleared, nobody respawns"); print(b.note())
 ## 첫 목표
 func goals(m) -> void:
 	var g = m.goals; var w = m.world; var p = m.player

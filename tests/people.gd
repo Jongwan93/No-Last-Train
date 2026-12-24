@@ -232,3 +232,68 @@ func lair(m) -> void:
 	ok(SaveGame.write(m) and SaveGame.read(m), "saved"); await wait(0.6); ok(int(P.of(key)["cleared"]) > 0 and P._gang.get(key, []).is_empty(), "still empty after loading")
 	P.of(key)["cleared"] = 0; P.of(key)["stash"] = {}; P.hoard({"part": 3, "money": 0})
 	ok(int(P.of(key)["stash"].get("part", 0)) == 3 and not P.of(key)["stash"].has("money"), "thieves take it to the nearest den")
+
+## 멀리서 보이는 것: 낮의 연기, 밤의 불빛, 무너진 곳의 검은 연기, 안개와 실내
+func signals(m) -> void:
+	m.cycle.clock = 600.0; var F = m.forts; var S = m.signals; var w: WorldMap = m.world
+	var key: Vector2i = w.plan.sites.find_key("fort_apt"); var gate: Vector2 = F.gate_at(key); var at := Vector2.INF
+	for a in 40:
+		var c: Vector2 = gate + Vector2.from_angle(a * 0.4) * (3200.0 + a * 40.0)
+		if at.is_finite(): break
+		m.player.position = c; await wait(0.3)
+		if w.is_open(w.cell_of(c)): at = c
+	w.fog = 0.0; w.rain = 0.0; m.cycle.set_process(false); w.darkness = 0.0; m.player.level = 0; m.player.lift = 0.0; S.look()
+	var has := func(kind: String) -> bool: return S.seen.any(func(s): return s["kind"] == kind and s["at"] == gate)
+	ok(has.call("smoke") and not has.call("glow"), "smoke by day"); var k0: float = S.clear_at(gate, "smoke")
+	w.fog = 1.0; ok(S.clear_at(gate, "smoke") < k0 * 0.3, "not in the fog"); w.fog = 0.0
+	w.darkness = 1.0; S.look(); ok(has.call("glow") and not has.call("smoke"), "a glow at night"); w.darkness = 0.0
+	ok(S.far_shots(), "gunfire far away")
+	var e: Vector2 = S.edge(gate, Vector2(1600, 900)); ok(Rect2(0, 0, 1600, 900).has_point(e), "at the edge of the screen %s" % e)
+	F.fall(key, m.cycle.day); S.look(); ok(has.call("black"), "black smoke where it fell")
+	m.cycle.day += 3; S.look(); ok(not has.call("black") and not has.call("smoke"), "and then nothing"); m.cycle.day -= 3
+	var near: Vector2 = gate + (at - gate).normalized() * 500.0; m.player.position = near; ok(S.clear_at(gate, "smoke") == 0.0, "no hint when you can see it")
+## 무전: 동네 방송, 무너진 곳의 되풀이, 희미한 구조 요청
+func airwaves(m) -> void:
+	var F = m.forts; var P = m.people; var R = m.radio; var w: WorldMap = m.world; m.cycle.day = 9
+	var key := Vector2i(-1, -1)
+	for k in F.all_keys(): if F.plan_of(k)["kind"] == "clinic" and (key.x < 0 or Traces._cheb(k, w.plan.start_key) < Traces._cheb(key, w.plan.start_key)): key = k
+	m.player.position = w.center_of(key * 64 + Vector2i(32, 2)); await wait(0.8); m.player.health = 100.0
+	F.of(key)["met"] = false; var n0: int = F.marks().size()
+	for l in R.lines(2): print(l[0])
+	var mine := func() -> String:
+		for l in R.lines(2): if l.size() > 1 and is_same(l[1], F.of(key)): return l[0]
+		return ""
+	ok(mine.call().contains("9일째"), "they are on the air"); R.on = true; R.power = 500.0; R.dial = 2
+	for i in 8: R.say()
+	ok(F.of(key)["known"] and F.marks().size() > n0, "and on my map")
+	F.fall(key, 6); var last: String = mine.call(); m.cycle.day = 12; ok(last.contains("5일째") and mine.call() == last, "a dead station repeats itself: " + last)
+	ok(R.lines(2).any(func(l): return l[0].contains("대답이 없어요")) or F.news.size() > 0, "others wonder")
+	var cell := Vector2i(-1, -1)
+	for i in w.plan.kind.size():
+		var k := Vector2i(i % Region.SW, i / Region.SW)
+		if P.trapped_in(k) and Traces._cheb(k, w.plan.start_key) < 12: cell = k; break
+	m.player.position = w.center_of(cell * 64 + Vector2i(32, 32) + Vector2i(128, 0)); await wait(0.5)
+	print(R.lines(5)); ok(P.calls(cell + Vector2i(2, 0)).has(cell), "someone calls for help"); P.heard_of(cell)["known"] = true
+	ok(P.marks().any(func(x): return x[1] == "도와 달라던 곳"), "marked"); ok(SaveGame.write(m) and SaveGame.read(m), "saved"); ok(P.heard.has(cell) and F.of(key)["known"], "remembered")
+	P.saved[cell] = true; ok(not P.marks().any(func(x): return x[1] == "도와 달라던 곳" and Vector2i(x[0]) / 64 == cell), "gone when it is over")
+## 가족 이야기: 쪽지 다섯 장, 숨은 산장
+func story(m) -> void:
+	for sd in [777, 5, 90210]:
+		var pl := Region.new(sd); var c := Traces.chain(pl); print(sd, " ", c); ok(c.size() == 6 and pl.kind_at(c[5]) == Region.WILD and Traces._lonely(pl, c[5]), "a trail in seed %d" % sd)
+	var T = m.story; var w: WorldMap = m.world; var all: Array = T.chain()
+	for i in 5:
+		m.player.position = w.center_of(all[i] * 64 + Vector2i(32, 32)) if i > 0 else w.center_of(w.start_cell); await wait(1.2); m.player.health = 100.0; clear_out(m)
+		var at := Vector2i(-1, -1)
+		for c in w._sectors[all[i]].things: if w._sectors[all[i]].things[c].get("story", -1) == i: at = c
+		ok(at.x >= 0 and w.walkable(at, 0), "note %d at %s" % [i, at])
+		if at.x < 0: continue
+		m.player.near_note = at; m.player.level = 0; m.read_note(); ok(T.read.has(i) and T.marks().size() == 1, "read, and the next place is marked: %s" % [T.marks()]); m.close_text()
+	ok(T.call_out() != "", "a voice on the radio"); var p := Traces.haven_plan(all[5])
+	m.player.position = w.center_of(p["door"]) + Vector2(0, 60); await wait(1.4); clear_out(m)
+	ok(T._home.size() == 3, "they are here"); ok(w.zone_of(p["door"]) == WorldMap.WARD, "a quiet place"); ok(T.no_bed(p["house"].get_center()) != "", "not my bed yet")
+	m.player.position = T._home[0][1].position + Vector2(20, 0); await wait(0.4); ok(T.touch() and m.ask is Story.HomeAsk, "talk"); print(m.ask.text())
+	m.ask.pressed(1, false); ok(T.told, "the notes are home"); print(m.ask.text()); m.player.hunger = 80.0; m.ask.pressed(1, false); ok(m.player.hunger < 40.0 and T.last == m.cycle.day, "a place at the table")
+	var pets: int = m.ranch.herd.size() if "herd" in m.ranch else -1; m.ask.pressed(1, false); ok(T.dog, "the dog comes along (%d)" % pets); m.close_text(); ok(T.no_bed(p["house"].get_center()) == "", "a bed")
+	ok(SaveGame.write(m) and SaveGame.read(m), "saved"); await wait(0.6); ok(T.told and T.read.size() == 5 and T._home.size() == 3, "remembered")
+	m.player.position = w.center_of(all[4] * 64 + Vector2i(32, 32)); await wait(1.2); m.player.health = 100.0
+	ok(not w._sectors[all[4]].things.values().any(func(t): return t.get("story", -1) == 4 and not T.read.has(4)), "no second copy")

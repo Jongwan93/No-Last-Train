@@ -186,9 +186,18 @@ static func _hide(plan: Region, out: Dictionary) -> void:
 				var key: Vector2i = links[4] + Vector2i(x, y)
 				if maxi(absi(x), absi(y)) == d and plan.has(key) and key.x > 0 and key.y > 0 and key.x < Region.SW - 1 and key.y < Region.SH - 1 \
 						and plan.kind_at(key) == Region.WILD and plan.roads_at(key) == 0 and not plan.is_wet(key) and not plan.places.has(key) \
-						and _apart(out, key, 1) and _cheb(key, plan.start_key) > 5 and plan.rockiness(key.x * 64 + 32, key.y * 64 + 32) < 4:
+						and _lonely(plan, key) and _apart(out, key, 1) and _cheb(key, plan.start_key) > 5 and plan.rockiness(key.x * 64 + 32, key.y * 64 + 32) < 4:
 					out[key] = "haven"
 					return
+
+
+## 둘레에도 길과 마을이 없는지
+static func _lonely(plan: Region, key: Vector2i) -> bool:
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			if plan.kind_at(key + Vector2i(x, y)) != Region.WILD or plan.roads_at(key + Vector2i(x, y)) != 0:
+				return false
+	return true
 
 
 ## 이야기가 이어지는 구역들: 시작한 동네 → 대피소 → 검문소 → 막힌 피난길 → 버려진 마을. 앞의 것에서 가장 가까운 곳이에요
