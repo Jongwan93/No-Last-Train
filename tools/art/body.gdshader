@@ -13,6 +13,8 @@ uniform vec4 blood = vec4(0.0);     // x = 피 묻은 정도, y = 해진 정도,
 uniform float ppm = 35.0;           // 1미터가 몇 픽셀인지 (최종 그림 기준)
 uniform vec2 cell = vec2(96.0, 112.0);
 uniform vec2 foot = vec2(48.0, 90.0);
+uniform vec4 patchy = vec4(0.0);    // 짐승의 얼룩: x = 얼룩이 시작되는 정도(0이면 없음), yz = 몸이 향한 쪽, w = 씨앗
+uniform float dust = 0.35;          // 흙먼지가 묻는 높이 (미터)
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) {
@@ -82,6 +84,10 @@ void fragment() {
 		vec3 p = ro + rd * t; vec3 q = local(p, who); float seed = pm[who].z * 7.3 + blood.z;
 		vec2 e = vec2(0.004, -0.004);
 		vec3 n = normalize(e.xyy * mapd(p + e.xyy) + e.yyx * mapd(p + e.yyx) + e.yxy * mapd(p + e.yxy) + e.xxx * mapd(p + e.xxx));
+		if (patchy.x > 0.0 && mat == 0) {
+			vec3 o = vec3(dot(p.xz, patchy.yz), p.y, dot(p.xz, vec2(-patchy.z, patchy.y)));
+			if (noise(o * 3.4 + patchy.w) > patchy.x) mat = 1;
+		}
 		vec3 col = tint[mat].rgb; float rough = tint[mat].a;
 		vec3 qn = q + seed;
 		// 옷 주름: 재질이 천이면 면을 울퉁불퉁하게
@@ -111,7 +117,7 @@ void fragment() {
 			if (b > 0.5) { col = vec3(0.21, 0.035, 0.03) * (0.8 + 0.4 * noise(qn * 30.0)); mat = 9; }
 		}
 		// 바짓단과 신발의 흙먼지
-		col = mix(col, col * vec3(0.66, 0.58, 0.48), 0.8 * smoothstep(0.35, 0.0, p.y) * noise(p * 14.0 + 3.0));
+		col = mix(col, col * vec3(0.66, 0.58, 0.48), 0.8 * smoothstep(dust, 0.0, p.y) * noise(p * 14.0 + 3.0));
 		vec3 L = normalize(vec3(-0.62, 0.85, 0.5));
 		float dif = max(dot(n, L), 0.0);
 		// 자기 그림자

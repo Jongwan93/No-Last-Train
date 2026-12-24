@@ -52,6 +52,7 @@ var _shake := 0.0
 var _last_money := 0
 var residents: Node
 var raiders: Node
+var wildlife: Wildlife            # 짐승들
 var _raid_time := 0.0              # 오늘 약탈단이 올 수도 있는 시각 (그날 아침부터의 초)
 var _raid_checked := false
 
@@ -204,6 +205,14 @@ func _ready() -> void:
 	view.residents = residents
 	view.raiders = raiders
 	view.vehicles = vehicles
+	wildlife = Wildlife.new()
+	wildlife.world = world
+	wildlife.player = player
+	wildlife.view = view
+	wildlife.sfx = sfx
+	wildlife.auto = not skip_intro
+	add_child(wildlife)
+	view.animals = wildlife
 	add_child(view)
 
 	cam = Camera2D.new()

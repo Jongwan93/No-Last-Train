@@ -33,7 +33,7 @@ func _go() -> void:
 	_world.make_noise(_at, 1500.0)
 	tree.call_group("fx_view", "explode", _at, _r)
 	tree.call_group("fx_shake", "shake", 10.0)
-	for group in ["zombies", "raiders", "residents", "customers", "player"]:
+	for group in ["zombies", "raiders", "residents", "customers", "animals", "player"]:
 		for n: Node2D in tree.get_nodes_in_group(group):
 			var d := n.position.distance_to(_at)
 			if d > _r or int(n.get("level") if n.get("level") != null else 0) != 0:
@@ -41,7 +41,7 @@ func _go() -> void:
 			var got := _power * (1.0 - 0.75 * d / _r)
 			if n is Player:
 				n.hurt(minf(got * 0.4, 45.0 if n.vehicle != null else 200.0), "", true)
-			elif n is Zombie or n is Raider:
+			elif n is Zombie or n is Raider or n is Animal:
 				n.hurt(got, _at)
 			else:
 				n.call("hurt", got)

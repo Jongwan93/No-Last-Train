@@ -10,13 +10,14 @@ const UP := Vector3(0, 1, 0)
 const TINT := {0: ["b8b8b8", 1], 1: ["c4c4c4", 0], 2: ["b8b8b8", 1], 3: ["a8a8a8", 0], 4: ["a8a8a8", 0], 5: ["b4b4b4", 1], 6: ["34373c", 0], 7: ["7c5a38", 0], 8: ["73777b", 0], 9: ["5c6344", 0], 10: ["bcbcbc", 0]}
 const HUMAN := {"idle": 4, "walk": 8, "run": 8, "bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "gidle": 4, "gwalk": 8, "grun": 8,
 	"aim": 1, "aiml": 1, "lunge": 4, "air": 1, "climb": 4, "sit": 1, "down": 1,
-	"ride": 4, "scoot": 4, "cyca": 4, "cycb": 4, "cycc": 4, "cycd": 4}
+	"ride": 4, "scoot": 4, "cyca": 4, "cycb": 4, "cycc": 4, "cycd": 4, "horse": 4}
 ## 두 바퀴에 앉은 자세: 32방향이라, 네 장이 8방향 사이를 4로 나눈 방향이에요. 자리는 vehicles.gd의 두 바퀴와 맞춰요 (미터)
 ## seat = 엉덩이 [앞뒤, 높이], hands = [앞뒤, 좌우, 높이], feet = [앞뒤, 좌우, 높이], lean = 숙임
 const RIDES := {
 	"ride": {"seat": [-0.28, 0.93], "hands": [0.36, 0.33, 1.1], "feet": [-0.1, 0.2, 0.3], "lean": 0.42},
 	"scoot": {"seat": [-0.36, 0.92], "hands": [0.29, 0.29, 1.06], "feet": [0.12, 0.13, 0.38], "lean": 0.12},
 	"cyc": {"seat": [-0.17, 1.04], "hands": [0.36, 0.23, 1.05], "feet": [0.0, 0.1, 0.3], "lean": 0.62},
+	"horse": {"seat": [-0.06, 1.58], "hands": [0.3, 0.09, 1.72], "feet": [0.12, 0.3, 0.82], "lean": 0.12},
 }
 const ZOMBIE := {"idle": 4, "shamble": 8, "reach": 8, "lunge": 6, "climb": 4, "down": 1}
 const HAND := {"bidle": 4, "bwalk": 8, "brun": 8}
@@ -253,6 +254,10 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		elif kind.begins_with("cyc"):
 			body = [[-0.52, 0.34, 0.32, -0.52, 0.34, 0.32], [0.52, 0.34, 0.32, 0.52, 0.34, 0.32]]
 			flat_by = 0.08
+		elif kind == "horse":
+			# 말의 몸통, 목, 머리 (bake_animals.gd의 말과 맞춰요)
+			body = [[-0.5, 1.2, 0.26, 0.5, 1.22, 0.25], [0.6, 1.34, 0.15, 0.98, 1.8, 0.09], [0.98, 1.84, 0.09, 1.28, 1.6, 0.06]]
+			flat_by = 0.82
 		for one: Array in body:
 			_bone(f * one[0] + UP * one[1], one[2], f * (one[3] + 0.002) + UP * one[4], one[5], 11, 0.001, 0.0, flat_by, side_way)
 	if bat and kind in ["idle", "walk"]:

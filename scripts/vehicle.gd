@@ -444,6 +444,19 @@ func _ram(st: Dictionary) -> void:
 	if fast < 120.0:
 		return
 	var hit_at := 16.0 + radius()
+	for a: Animal in Animal.targets(get_tree()):
+		var big := float(a.info()["r"])
+		if a.lift > 0.5 or gap_to(a.position) > 6.0 + big + radius():
+			continue
+		# 큰 짐승을 치면 차도 크게 상하고 휘청해요. 작은 것은 밟고 지나가요
+		a.hurt(fast * 0.42 * maxf(0.3, st["ram"]), position, false)
+		Sfx.play("hit", position)
+		if big >= 8.0:
+			damage(fast * 0.022 / maxf(0.5, st["ram"]))
+			speed *= 0.62 if st["ram"] < 1.6 else 0.9
+			get_tree().call_group("fx_shake", "shake", 5.0)
+			if a.is_in_group("prey"):
+				a.push(position, 60.0, 0.6)
 	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
 		if z.level != 0 or gap_to(z.position) > hit_at:
 			continue
@@ -516,11 +529,10 @@ func _burst(from: Vector2, dir: Vector2, gun: Dictionary) -> void:
 	var end := _first_wall(from, from + dir * float(gun["reach"]))
 	var far := from.distance_to(end)
 	var hits: Array = []
-	for group in ["zombies", "raiders"]:
-		for z: Node2D in get_tree().get_nodes_in_group(group):
-			var along := (z.position - from).dot(dir)
-			if along > 0.0 and along < far and absf((z.position - from).cross(dir)) < 18.0 and z.get("level") == 0:
-				hits.append([along, z])
+	for z: Node2D in get_tree().get_nodes_in_group("zombies") + get_tree().get_nodes_in_group("raiders") + Animal.targets(get_tree()):
+		var along := (z.position - from).dot(dir)
+		if along > 0.0 and along < far and absf((z.position - from).cross(dir)) < 18.0 and z.get("level") == 0:
+			hits.append([along, z])
 	hits.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for i in mini(3, hits.size()):
 		hits[i][1].call("hurt", gun["damage"], from)

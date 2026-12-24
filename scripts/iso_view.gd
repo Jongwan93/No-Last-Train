@@ -12,6 +12,7 @@ var zombies: Node
 var customers: Node
 var residents: Node
 var raiders: Node
+var animals: Node
 var vehicles: Node
 
 var _bits: Array[Dictionary] = []    # 튀는 피와 파편
@@ -110,6 +111,13 @@ const FURN_ART := {
 
 func _ready() -> void:
 	add_to_group("fx_view")
+	if Art.ready() and Art.beasts != null:
+		# 짐승 그림은 다른 장에 있어요. 무늬 자리의 x가 2부터면 그쪽에서 가져와요 (한 번에 다 그릴 수 있게)
+		var both := ShaderMaterial.new()
+		both.shader = Shader.new()
+		both.shader.code = BOTH
+		both.set_shader_parameter("beasts", Art.beasts)
+		material = both
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world.changed.connect(_forget)
 	world.sector_loaded.connect(_forget_near)
@@ -117,6 +125,23 @@ func _ready() -> void:
 	world.sector_loaded.connect(func(_key: Vector2i) -> void: sight.forget())
 	world.sector_loaded.connect(func(_k: Vector2i) -> void: _tall_list.clear())
 	world.sector_unloaded.connect(func(_k: Vector2i) -> void: _tall_list.clear())
+
+
+const BOTH := """shader_type canvas_item;
+uniform sampler2D beasts : filter_linear_mipmap;
+varying vec4 own;
+void vertex() { own = COLOR; }
+void fragment() { if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
+
+
+## 쓰러져 있는 것들의 자리 (까마귀가 모여요)
+func fallen() -> Array:
+	return _corpses.map(func(c: Dictionary) -> Vector2: return c["pos"])
+
+
+## 핏자국을 남겨요
+func stain(pos: Vector2, size: float) -> void:
+	_stain(pos, size)
 
 
 ## 피나 파편이 튀어요. pos = 게임 좌표, lift = 높이
@@ -271,7 +296,7 @@ func _update_sight(delta: float) -> void:
 		_sight_floor = world.floors.now
 		sight.forget()
 	sight.update(world, player.position, facing, player.level)
-	for group: Node in [zombies, raiders, customers, residents]:
+	for group: Node in [zombies, raiders, customers, residents, animals]:
 		for n: Node2D in group.get_children():
 			var lift: float = n.get("lift") if "lift" in n else 0.0
 			# 지붕 위로 올라온 놈은 하늘을 등지고 있어서 잘 보여요.
@@ -456,14 +481,14 @@ func _line_up() -> Array[Dictionary]:
 	var actors: Array[Dictionary] = []
 	if not up or _within:
 		actors.append({"depth": _depth(player.lying, 0.0) + 0.6 if player.asleep else _depth(player.position, player.lift), "node": player})
-	for group: Node in [zombies, residents, raiders, customers]:
+	for group: Node in [zombies, residents, raiders, customers, animals]:
 		for n: Node2D in group.get_children():
 			if not n.visible or n.get_meta("seen", 1.0) <= 0.02:
 				continue
-			var high: float = n.lift if (n is Zombie or n is Raider) else 0.0
+			var high: float = n.lift if (n is Zombie or n is Raider or n is Animal) else 0.0
 			if _view.has_point(_iso(n.position) - Vector2(0, high * WorldMap.LOW_H)) and not _hidden(n.position, high) \
 					and (not up or world.floors.has(world.cell_of(n.position)) == _within):
-				actors.append({"depth": _depth(n.position, high), "node": n})
+				actors.append({"depth": 1e12 if n is Animal and high > 1.0 else _depth(n.position, high) - (0.4 if n is Animal and n.dead() else 0.0), "node": n})
 	if vehicles != null and not _within:
 		for car: Vehicle in vehicles.get_children():
 			if _view.grow(220.0).has_point(_iso(car.position) - Vector2(0, car.height() * WorldMap.LOW_H)):
@@ -3004,6 +3029,8 @@ func _draw_actor_full(node: Node2D) -> void:
 		_draw_resident(node)
 	elif node is Raider:
 		_draw_raider(node)
+	elif node is Animal:
+		_draw_animal(node)
 	else:
 		_draw_zombie(node)
 
@@ -3300,6 +3327,38 @@ func _draw_zombie(z: Zombie) -> void:
 
 
 ## 약탈자. 검은 옷에 붉은 두건을 했어요.
+## 짐승 한 마리
+func _draw_animal(a: Animal) -> void:
+	var k := a.info()
+	var ground := _iso(a.position)
+	var high := a.lift * WorldMap.LOW_H
+	var wide: float = float(k["body"]) * a.size()
+	if not a.dead():
+		var surface := world.lift_of(world.roof_of(world.cell_of(a.position))) * WorldMap.LOW_H if a.lift > 0.5 else 0.0
+		var thin := clampf(1.0 - maxf(0.0, high - surface) / 400.0, 0.35, 1.0)
+		_m.poly(_ellipse(ground - Vector2(0, surface), wide * thin, wide * 0.5 * thin), Color(0, 0, 0, 0.32 * thin))
+	var at := ground - Vector2(0, high)
+	if not Art.ready() or Art.beasts == null:
+		_m.poly(_ellipse(at - Vector2(0, wide * 0.6), wide, wide * 0.7), a.tint[0])
+		return
+	var anim := a.anim
+	if a.dead():
+		anim = "down"
+	elif a.state == Animal.State.FLY:
+		anim = "fly"
+	elif a.moving:
+		anim = "run" if a.fast else "walk"
+	elif anim == "":
+		anim = "idle"
+	var f := Art.beast(k["art"], a.look, anim, a.anim_phase, a.anim_t, _time + float(a.get_instance_id() % 97))
+	var hurt := clampf(a.hurt_flash / 0.2, 0.0, 1.0) * 0.6
+	for lay: Array in Art.layers(k["art"], f[0], f[1]):
+		var c := a.tint[lay[0]]
+		if hurt > 0.0:
+			c = c.lerp(Color(1.0, 0.3, 0.25), hurt)
+		_m.sprite(lay[1], at, c, a.size())
+
+
 func _draw_raider(r: Raider) -> void:
 	var pal := {
 		"skin": Color("c99b78"), "shirt": Color("26262b"), "pants": Color("1c1c20"),

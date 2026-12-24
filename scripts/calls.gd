@@ -1,0 +1,122 @@
+class_name Calls
+extends RefCounted
+## 짐승들의 울음과 기척을 파형으로 만들어요. 오래 걸려서 다른 스레드에서 돌아요 (wildlife.gd).
+
+const RATE := 22050
+
+
+static func bake(out: Dictionary) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 5252
+	out["flap"] = _pack(_flap(r), 0.6)
+	out["caw"] = _pack(_join(_voice(r, 0.26, [520.0, 610.0, 430.0], 0.55, 0.0), _gap(0.12), _voice(r, 0.3, [500.0, 590.0, 400.0], 0.6, 0.0)), 0.3)
+	out["coo"] = _pack(_voice(r, 0.6, [340.0, 420.0, 330.0], 0.04, 14.0), 0.12)
+	out["meow"] = _pack(_voice(r, 0.5, [520.0, 780.0, 560.0], 0.12, 4.0), 0.28)
+	out["hiss"] = _pack(_breath(r, 0.45, 0.85), 0.35)
+	out["squeak"] = _pack(_join(_voice(r, 0.07, [2600.0, 3300.0, 2500.0], 0.1, 0.0), _gap(0.05), _voice(r, 0.08, [2500.0, 3100.0, 2300.0], 0.1, 0.0)), 0.16)
+	out["clatter"] = _pack(_clatter(r), 0.6)
+	out["growl"] = _pack(_voice(r, 0.95, [78.0, 92.0, 70.0], 0.75, 27.0), 0.55)
+	out["bark"] = _pack(_join(_voice(r, 0.13, [330.0, 420.0, 210.0], 0.6, 0.0), _gap(0.14), _voice(r, 0.15, [350.0, 430.0, 200.0], 0.6, 0.0)), 0.6)
+	out["yelp"] = _pack(_join(_voice(r, 0.16, [900.0, 1250.0, 620.0], 0.2, 0.0), _gap(0.07), _voice(r, 0.2, [800.0, 1050.0, 520.0], 0.2, 0.0)), 0.35)
+	out["bite"] = _pack(_join(_voice(r, 0.12, [210.0, 260.0, 120.0], 0.8, 40.0), _breath(r, 0.06, 0.5)), 0.6)
+	out["snort"] = _pack(_join(_breath(r, 0.22, 0.3), _gap(0.05), _voice(r, 0.28, [95.0, 120.0, 80.0], 0.8, 33.0)), 0.6)
+	out["squeal"] = _pack(_voice(r, 0.55, [950.0, 1350.0, 800.0], 0.45, 22.0), 0.32)
+	out["scream"] = _pack(_join(_voice(r, 0.6, [430.0, 620.0, 380.0], 0.65, 9.0), _gap(0.35), _voice(r, 0.7, [440.0, 650.0, 350.0], 0.7, 9.0)), 0.5)
+
+
+static func _pack(a: PackedFloat32Array, volume: float) -> AudioStreamWAV:
+	return Sfx.pack(a, volume, RATE, false)
+
+
+static func _gap(dur: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(dur * RATE))
+	return out
+
+
+static func _join(a: PackedFloat32Array, b: PackedFloat32Array, c := PackedFloat32Array()) -> PackedFloat32Array:
+	var out := a.duplicate()
+	out.append_array(b)
+	out.append_array(c)
+	return out
+
+
+## 목소리: 높이가 세 점(처음, 가운데, 끝)을 지나가요. rough = 거친 정도, shake = 떨림의 빠르기(Hz)
+static func _voice(r: RandomNumberGenerator, dur: float, f: Array, rough: float, shake: float) -> PackedFloat32Array:
+	var n := int(dur * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var ph := 0.0
+	var y := 0.0
+	var low := 0.0
+	for i in n:
+		var t := float(i) / n
+		var hz: float = lerpf(f[0], f[1], smoothstep(0.0, 0.4, t)) if t < 0.4 else lerpf(f[1], f[2], smoothstep(0.4, 1.0, t))
+		if shake > 0.0:
+			hz *= 1.0 + 0.05 * sin(TAU * shake * t * dur)
+		ph += hz / RATE
+		var saw := fmod(ph, 1.0) * 2.0 - 1.0
+		var s := lerpf(sin(TAU * ph) + 0.4 * sin(TAU * ph * 2.0) + 0.2 * sin(TAU * ph * 3.0), saw * 1.2 + r.randf_range(-0.8, 0.8), rough)
+		# 목과 입에서 울리는 만큼 깎아요
+		y += (s - y) * clampf(hz * 7.0 / RATE, 0.1, 0.8)
+		low += (y - low) * 0.012
+		var env := minf(1.0, t * dur / 0.012) * pow(1.0 - t, 0.6)
+		if shake > 12.0:
+			env *= 0.6 + 0.4 * sin(TAU * shake * t * dur)
+		out[i] = clampf((y - low) * env, -1.0, 1.0)
+	return out
+
+
+static func _breath(r: RandomNumberGenerator, dur: float, sharp: float) -> PackedFloat32Array:
+	var n := int(dur * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var y := 0.0
+	var low := 0.0
+	for i in n:
+		var t := float(i) / n
+		y += (r.randf_range(-1.0, 1.0) - y) * sharp
+		low += (y - low) * 0.1
+		out[i] = (y - low) * minf(1.0, t * 12.0) * pow(1.0 - t, 1.3) * 1.3
+	return out
+
+
+## 여러 마리가 한꺼번에 푸드덕거려요
+static func _flap(r: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(1.5 * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for b in 9:
+		var at := r.randf() * 0.35
+		var gap := r.randf_range(0.062, 0.085)
+		var loud := r.randf_range(0.25, 0.6)
+		while at < 1.35:
+			var from := int(at * RATE)
+			var y := 0.0
+			for i in int(0.045 * RATE):
+				if from + i >= n:
+					break
+				var t := i / (0.045 * RATE)
+				y += (r.randf_range(-1.0, 1.0) - y) * 0.22
+				out[from + i] += y * sin(PI * t) * loud * (1.0 - at / 1.5)
+			at += gap * r.randf_range(0.9, 1.1)
+	return out
+
+
+## 깡통과 병이 굴러떨어져요
+static func _clatter(r: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(0.9 * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var at := 0.0
+	while at < 0.7:
+		var hz := r.randf_range(700.0, 2300.0)
+		var loud := r.randf_range(0.3, 0.7) * (1.0 - at)
+		var from := int(at * RATE)
+		for i in int(0.14 * RATE):
+			if from + i >= n:
+				break
+			var t := float(i) / RATE
+			out[from + i] += (sin(TAU * hz * t) * 0.6 + sin(TAU * hz * 2.76 * t) * 0.4) * exp(-t * 34.0) * loud
+		at += r.randf_range(0.04, 0.16)
+	return out

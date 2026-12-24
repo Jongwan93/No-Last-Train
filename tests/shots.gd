@@ -436,3 +436,46 @@ func shot_bed(m) -> void:
 	m.player.lying = m.world.center_of(m.player.near_bed); m.sleep.lids = 0.35
 func shot_asleep(m) -> void: await shot_bed(m); m.sleep.lids = 1.0; dress(m)
 func shot_drowsy(m) -> void: await shot_home(m); m.sleep.set_process(false); m.player.tired = 95.0; m.player.wet = 80.0; m.body_open = true; m.sleep.lids = 0.12
+## 짐승들: 도시와 들판
+func beasts(m, wild: bool) -> Vector2:
+	m.wildlife.auto = false
+	for z in m.zombies.get_children(): z.free()
+	if wild:
+		var p: Region = m.world.plan
+		for i in p.kind.size():
+			var k := Vector2i(i % Region.SW, i / Region.SW)
+			if p.kind[i] == Region.WILD and not p.places.has(k) and not p.is_wet(k) and p.roads_at(k) == 0 and k.x > 8 and k.y > 8:
+				m.player.position = m.world.center_of(k * 64 + Vector2i(32, 32)); break
+		await create_timer(1.4).timeout
+	for z in m.zombies.get_children(): z.free()
+	m.cycle.set_process(false); m.weather.set_process(false); m.world.rain = 0.0; m.world.fog = 0.0; m.cycle.darkness = 0.0; m.world.darkness = 0.0
+	m.player.set_process(false); m.player.look = Vector2(1, 0.4); m._follow(); m.cam.reset_smoothing()
+	return m.player.position
+func put(m, kind: String, off: Vector2, n := 1) -> Array:
+	var a: Array = m.wildlife.release(kind, m.player.position + m.world.from_iso(off), n)
+	for x in a: x.set_process(false)
+	return a
+func shot_birds(m) -> void:
+	await beasts(m, false)
+	var a := put(m, "pigeon", Vector2(110, 40), 7); var c := put(m, "crow", Vector2(-160, 60), 4)
+	for i in a.size():
+		if i % 2: a[i].anim = "eat"
+	for i in 3: c[i].state = Animal.State.FLY; c[i].lift = 0.6 + i * 0.5; c[i].anim_phase = i * 1.6
+	put(m, "cat", Vector2(60, -70)); put(m, "rat", Vector2(-40, 70))
+	put(m, "cat", Vector2(150, -90))[0].anim = "sit"
+	m.cam.zoom = Vector2.ONE * 1.8
+func shot_game(m) -> void:
+	await beasts(m, true)
+	put(m, "deer", Vector2(170, 20), 3); put(m, "gorani", Vector2(-150, 90), 2)
+	var b := put(m, "boar", Vector2(-190, -60), 2); b[1].moving = true; b[1].fast = true; b[1].anim_phase = 2.0
+	var d = put(m, "deer", Vector2(40, 90))[0]; d.hurt(999.0, m.player.position); await create_timer(0.3).timeout
+	m.cam.zoom = Vector2.ONE * 1.8
+func shot_pack(m) -> void:
+	await beasts(m, false)
+	m.cycle.darkness = 0.85; m.world.darkness = 0.85
+	var a := put(m, "stray", Vector2(150, 40), 5)
+	for i in 5:
+		a[i].position = m.player.position + Vector2.from_angle(i * 0.9 - 1.6) * (100.0 + i * 14.0); a[i]._face(m.player.position - a[i].position)
+		if i % 2: a[i].moving = true; a[i].anim_phase = i * 1.3
+	a[2].anim = "bite"; a[2].anim_t = 0.5; a[2].moving = false
+	m.cam.zoom = Vector2.ONE * 1.8

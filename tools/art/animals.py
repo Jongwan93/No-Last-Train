@@ -1,0 +1,78 @@
+"""bake_animals.gd가 구운 짐승을 줄여서 한 장(assets/art/animals.png)에 모아요. 말을 탄 사람(bake_people.gd의 horse 동작)도 여기에 넣어요.
+  python animals.py <구운 그림 폴더> <assets/art 폴더>
+animals.json: 누구 -> 동작 -> [방향 * 장수 + 장] -> [재질, x, y, 너비, 높이, 기준점 x, 기준점 y, 배율]들
+재질은 0 털, 1 둘째 색 털, 9 제 색 그대로예요. 사람은 people.json과 같아요."""
+import glob, json, os, sys
+from multiprocessing import Pool
+import numpy as np
+from PIL import Image
+from shrink import CH, CW, FX, FY, GAIN, R, cut, layers, load, polish, stacked
+
+
+def frames(path, dirs, n, cw, ch, foot, own):
+    """그림 하나를 방향과 장마다, 재질마다 오려요"""
+    rgb, mat = load(path)
+    mat = np.where(np.isin(mat, own), 9, mat)
+    mat = np.where(mat == 11, -1, mat)
+    lay = layers(rgb, mat, sorted(GAIN), R)
+    polish(lay, 0.8)
+    out, w, h = {}, round(cw * R), round(ch * R)
+    for k, (col, a) in stacked(lay).items():
+        for d in range(dirs):
+            for i in range(n):
+                box = np.s_[d * h:(d + 1) * h, i * w:(i + 1) * w]
+                one = cut(col[box] * GAIN[k], a[box], foot, R)
+                if one:
+                    out[d, i, k] = one
+    return out
+
+
+def beast(path):
+    who, anim, dirs, n, cw, ch, fx, fy = os.path.basename(path)[:-4].split("-")
+    return who, anim, int(dirs), int(n), frames(path, int(dirs), int(n), int(cw), int(ch), (int(fx), int(fy)), range(2, 9))
+
+
+def rider(path):
+    who, anim, n = os.path.basename(path)[:-4].split("-")
+    f = frames(path, 8, int(n), CW, CH, (FX, FY), (6, 7, 8))
+    keep = {"humanp": [5], "hat": [10]}.get(who)
+    return ("pack" if who == "humanp" else who), anim, 8, int(n), {k: v for k, v in f.items() if keep is None or k[2] in keep}
+
+
+if __name__ == "__main__":
+    raw, out = sys.argv[1:3]
+    all_of = glob.glob(raw + "/*.png")
+    with Pool(6) as pool:
+        got = pool.map(beast, sorted(p for p in all_of if os.path.basename(p).count("-") == 7)) + \
+            pool.map(rider, sorted(p for p in all_of if p.endswith("-horse-4.png")))
+    pieces = [(who, anim, d, i, k, one) for who, anim, _, _, f in got for (d, i, k), one in f.items()]
+    pieces.sort(key=lambda p: -p[5][0].shape[0])
+    WIDE, GAP = 4096, 3
+    x = y = tall = 0
+    spots, same = [], {}
+    for p in pieces:
+        im = p[5][0]
+        h, w = im.shape[:2]
+        key = (h, w, im.tobytes())
+        if key not in same:
+            if x + w + GAP * 2 > WIDE:
+                x, y, tall = 0, y + tall, 0
+            same[key] = (x + GAP, y + GAP, im)
+            x, tall = x + w + GAP * 2, max(tall, h + GAP * 2)
+        spots.append(same[key])
+    sheet = np.zeros((-(-(y + tall) // 64) * 64, WIDE, 4), np.uint8)
+    book = {}
+    for who, anim, dirs, n, _ in got:
+        book.setdefault(who, {})[anim] = [[] for _ in range(dirs * n)]
+    count = {(who, anim): n for who, anim, _, n, _ in got}
+    for (who, anim, d, i, k, one), (px, py, im) in zip(pieces, spots):
+        h, w = im.shape[:2]
+        sheet[py:py + h, px:px + w] = im
+        book[who][anim][d * count[who, anim] + i].append([int(k), px, py, w, h, round(float(one[1]), 2), round(float(one[2]), 2), R])
+    for anims in book.values():
+        for f in anims.values():
+            for one in f:
+                one.sort()
+    Image.fromarray(sheet).save(out + "/animals.png", optimize="--small" in sys.argv, compress_level=9 if "--small" in sys.argv else 6)
+    json.dump(book, open(out + "/animals.json", "w"), separators=(",", ":"))
+    print(len(pieces), "조각", sheet.shape[1], sheet.shape[0], round(os.path.getsize(out + "/animals.png") / 1e6, 1), "MB")

@@ -31,6 +31,7 @@ const START_PLANKS := 4
 # 파밍과 짐
 const SEARCH_TIME := 1.3          # F를 누르고 있어야 하는 시간
 const TRUNK_ITEMS: Array[String] = ["plank", "food", "bandage", "scrap", "part", "trap", "fuel"]   # 짐칸 창의 1~7번 키
+const BUTCHER_TIME := 4.0         # 사슴만 한 짐승을 손질하는 시간
 const REPAIR_TIME := 2.0          # T를 누르고 있어야 하는 시간 (탈것 수리 한 번)
 const NOISE_DOOR := 70.0
 const NOISE_SEARCH := 110.0
@@ -193,6 +194,7 @@ var near_kind := ""               # 바로 옆에 있는 것: "T" 상인, "W" �
 var near_cell := Vector2i.ZERO
 var near_door := Vector2i(-1, -1)        # 바로 옆의 문 칸 (없으면 -1)
 var near_vehicle: Vehicle = null         # 바로 옆의 탈것
+var near_animal: Animal = null           # 바로 옆의 짐승 (쓰러진 것)
 
 # 탈것과 숙련도 (books.gd, vehicle.gd)
 var vehicle: Vehicle = null       # 지금 타고 있는 탈것
@@ -1224,16 +1226,20 @@ func _can_fight() -> bool:
 ## 겨눈 방향 앞쪽, 닿는 거리 안에 있는 좀비들
 func _zombies_in_front(dir: Vector2, reach: float) -> Array:
 	var found: Array = []
-	for group in ["zombies", "raiders"]:
-		for z: Node2D in get_tree().get_nodes_in_group(group):
-			# 같은 높이에 있는 적만 닿아요.
-			if z.get("level") != level or (z is Raider and z.climb_t >= 0.0):
-				continue
-			var to := z.position - position
-			if to.length() <= reach and to.normalized().dot(dir) >= AIM_SPREAD \
-					and world.reach_clear(position, z.position, level):
-				found.append(z)
+	for z: Node2D in _foes():
+		# 같은 높이에 있는 적만 닿아요.
+		if z.get("level") != level or (z is Raider and z.climb_t >= 0.0):
+			continue
+		var to := z.position - position
+		if to.length() <= reach and to.normalized().dot(dir) >= AIM_SPREAD \
+				and world.reach_clear(position, z.position, level):
+			found.append(z)
 	return found
+
+
+## 내 무기에 맞을 수 있는 것들
+func _foes() -> Array:
+	return get_tree().get_nodes_in_group("zombies") + get_tree().get_nodes_in_group("raiders") + Animal.targets(get_tree())
 
 
 func _start_swing(kind: String, dir: Vector2, cooldown: float) -> void:
@@ -1533,13 +1539,13 @@ func _bullet_end(d: Vector2, reach: float) -> Vector2:
 ## 이 방향, 이 거리 안의 줄 위에 있는 적을 가까운 순서로
 func _on_line(d: Vector2, reach: float) -> Array:
 	var found: Array = []
-	for group in ["zombies", "raiders"]:
-		for z: Node2D in get_tree().get_nodes_in_group(group):
-			var to := z.position - position
-			var along := to.dot(d)
-			# level < 0 = 같은 건물의 다른 층에 있어요
-			if along > 0.0 and along <= reach + 12.0 and absf(to.cross(d)) <= 15.0 and z.get("level") >= 0:
-				found.append([along, z])
+	for z: Node2D in _foes():
+		var to := z.position - position
+		var along := to.dot(d)
+		# level < 0 = 같은 건물의 다른 층에 있어요. 작은 짐승은 맞히기 어려워요
+		var wide := 15.0 if not z is Animal else clampf(float(z.info()["body"]), 5.0, 15.0)
+		if along > 0.0 and along <= reach + 12.0 and absf(to.cross(d)) <= wide and z.get("level") >= 0:
+			found.append([along, z])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	return found.map(func(e: Array) -> Node2D: return e[1])
 
@@ -2050,6 +2056,7 @@ func _look_around() -> void:
 	near_bed = Vector2i(-1, -1)
 	near_furniture = Vector2i(-1, -1)
 	near_vehicle = null
+	near_animal = null
 	var reach := 80.0
 	for v: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		# 보트는 물 위에 떠 있어서 조금 멀어도 탈 수 있어요.
@@ -2060,6 +2067,12 @@ func _look_around() -> void:
 	var cell := world.cell_of(position)
 	if level != 0:
 		return
+	var close := 46.0
+	for a: Animal in get_tree().get_nodes_in_group("animals"):
+		var gap := a.position.distance_to(position) - float(a.info()["r"])
+		if gap < close and a.dead() and a.meat > 0 and world.floors.now == 0:
+			close = gap
+			near_animal = a
 	var b := world.building_at(cell)
 	near_lift = b >= 0 and Interiors.lift_front(world.buildings[b]) == cell
 	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
@@ -2278,7 +2291,7 @@ func _search(delta: float) -> void:
 		if furn.is_empty() or furn["searched"]:
 			furn = {}
 	if not crate and furn.is_empty():
-		search_progress = 0.0
+		_butcher(delta)
 		return
 	if hint == "" or hint.begins_with("E: 문"):
 		if crate:
@@ -2336,6 +2349,33 @@ func _search(delta: float) -> void:
 	else:
 		message.emit("찾았어요: " + ", ".join(parts))
 		Sfx.play("pickup")
+
+
+## 쓰러진 짐승 곁에서 F를 누르고 있으면 고기를 발라내요. 날붙이가 없으면 절반은 못 건져요.
+func _butcher(delta: float) -> void:
+	if near_animal == null or not is_instance_valid(near_animal) or not near_animal.dead():
+		search_progress = 0.0
+		return
+	var a := near_animal
+	if hint == "" or hint.begins_with("E: 문"):
+		hint = "F: %s 손질하기 (누르고 있기)" % a.info()["name"]
+	if moving or not Input.is_physical_key_pressed(KEY_F):
+		search_progress = 0.0
+		return
+	search_progress += delta / (BUTCHER_TIME * clampf(float(a.info()["body"]) / 14.0, 0.3, 1.2))
+	if search_progress < 1.0:
+		return
+	search_progress = 0.0
+	carve(a)
+
+
+func carve(a: Animal) -> void:
+	var blade := weapons.has("knife") or weapons.has("hatchet")
+	var n := a.butcher(blade)
+	food += n
+	world.make_noise(position, NOISE_SEARCH * 0.6)
+	Sfx.play("pickup")
+	message.emit("고기 %d개를 얻었어요%s" % [n, "" if blade or n <= 1 else ". 날붙이가 있었으면 더 건졌을 거예요"])
 
 
 ## 붕대를 감아요. part가 비어 있으면 가장 급한 상처부터

@@ -9,6 +9,9 @@ static var _at := {}                  # 이름 → [무늬 자리(0~1), 무늬 �
 static var _people := {}              # 누구 → 동작 → [방향 * 장수 + 장] → 겹칠 조각들
 static var _tried := false
 static var _px := Vector2.ONE         # 그림의 점 하나가 무늬 좌표로 얼마인지
+static var beasts: Texture2D           # 짐승 그림 (animals.png). 무늬 자리의 x에 2를 더해서 구분해요 (iso_view.gd의 셰이더)
+static var _second := {}               # "누구/동작" → 짐승 그림 쪽에 있는 것
+static var _px2 := Vector2.ONE
 static var _signs := {}               # 가게 종류 → 간판이 몇 가지인지
 
 
@@ -25,14 +28,23 @@ static func ready() -> bool:
 					var kind := id.get_slice("_", 1)
 					_signs[kind] = _signs.get(kind, 0) + 1
 			_people = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/people.json"))
+			if ResourceLoader.exists("res://assets/art/animals.png"):
+				beasts = load("res://assets/art/animals.png")
+				_px2 = Vector2.ONE / beasts.get_size()
+				var more: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/animals.json"))
+				for who: String in more:
+					for anim: String in more[who]:
+						_people.get_or_add(who, {})[anim] = more[who][anim]
+						_second[who + "/" + anim] = true
 	return on and tex != null
 
 
 ## 자리표의 일곱 숫자(자리, 크기, 기준점, 배율)를 그리기 좋은 모양으로. from = 어디서부터인지
-static func _entry(e: Array, from: int) -> Array:
+static func _entry(e: Array, from: int, second := false) -> Array:
 	var k: float = e[from + 6]
-	return [Vector2(e[from], e[from + 1]) * _px, Vector2(e[from + 2], e[from + 3]) * _px,
-		Vector2(e[from + 2], e[from + 3]) / k, Vector2(e[from + 4], e[from + 5]) / k, _px * k]
+	var px := _px2 if second else _px
+	return [Vector2(e[from], e[from + 1]) * px + (Vector2(2, 0) if second else Vector2.ZERO), Vector2(e[from + 2], e[from + 3]) * px,
+		Vector2(e[from + 2], e[from + 3]) / k, Vector2(e[from + 4], e[from + 5]) / k, px * k]
 
 
 static func has(id: String) -> bool:
@@ -95,10 +107,26 @@ static func layers(who: String, anim: String, i: int) -> Array:
 		# 처음 쓰는 장은 여기서 그리기 좋은 모양으로 바꿔 둬요.
 		var made := []
 		for e: Array in f:
-			made.append([int(e[0]), _entry(e, 1)])
+			made.append([int(e[0]), _entry(e, 1, _second.has(who + "/" + anim))])
 		all[i] = made
 		f = made
 	return f
+
+
+## 짐승의 모습 → [동작 이름, 몇 번째 장]
+static func beast(who: String, look: Vector2, anim: String, ph: float, t: float, time: float) -> Array:
+	var all: Dictionary = _people.get(who, {})
+	if not all.has(anim):
+		anim = "run" if anim == "walk" else "idle"
+	var frames: Array = all[anim]
+	var dirs := 16 if who == "horse" or who == "saddle" else 8
+	var n := frames.size() / dirs
+	var i := int(time * 1.6)
+	if anim in ["walk", "run", "fly"]:
+		i = int(fposmod(ph, TAU) / TAU * n)
+	elif anim == "bite":
+		i = clampi(int(t * n), 0, n - 1)
+	return [anim, posmod(roundi(look.angle() / (TAU / dirs)), dirs) * n + i % n]
 
 
 ## 사람의 자세 → [동작 이름, 몇 번째 장]. 없는 자세면 서 있는 모습
@@ -109,8 +137,8 @@ static func frame(who: String, look: Vector2, ph: float, moving: bool, fast: boo
 	var anim := pose
 	var i := 0
 	match pose:
-		"ride", "scoot", "cycle":
-			# 두 바퀴에 앉은 자세는 32방향으로 구워 뒀어요. 자전거는 페달을 밟아요
+		"ride", "scoot", "cycle", "horse":
+			# 두 바퀴와 말에 앉은 자세는 32방향으로 구워 뒀어요. 자전거는 페달을 밟아요
 			if pose == "cycle":
 				anim = "cyc" + "abcd"[int(fposmod(ph, TAU) / TAU * 4.0) % 4]
 			return [anim, posmod(roundi(look.angle() / (PI / 16.0)), 32)]
