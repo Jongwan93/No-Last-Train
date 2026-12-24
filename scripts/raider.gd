@@ -119,6 +119,7 @@ func _process(delta: float) -> void:
 			if position.distance_to(_home) < 20.0:
 				if carrying_money > 0 or carrying_parts > 0 or carrying_scrap > 0:
 					get_tree().call_group("fx_shake", "notify", "약탈자가 훔친 것을 들고 달아났어요")
+					get_tree().call_group("people", "hoard", {"money": carrying_money, "part": carrying_parts, "scrap": carrying_scrap})
 				queue_free()
 			else:
 				_walk(delta, FLEE_SPEED, _home)
@@ -239,7 +240,7 @@ func hurt(amount: float, from_pos: Vector2 = Vector2.INF, _alert: bool = true) -
 				player.add_item("w:pistol", 1)
 				found = "권총과 " + found
 			get_tree().call_group("fx_shake", "notify", "약탈자가 떨어뜨린 %s을 주웠어요" % found)
-		if camp.is_finite():
+		if camp.is_finite() and not has_meta("lair"):
 			get_tree().call_group("bounty", "on_camp_kill")
 		Sfx.play("hurt", position)
 		get_tree().call_group("fx_view", "corpse", position, look, "raider")

@@ -63,6 +63,7 @@ var music: Music
 var garage: Garage
 var company: Company
 var forts: Forts                  # 사람이 사는 요새들
+var people: People                # 떠도는 사람, 갇힌 사람, 소굴
 var fire: Fire
 var home: Homestead               # 물, 요리, 보관함
 var build_page := 0
@@ -274,6 +275,15 @@ func _ready() -> void:
 	add_child(forts)
 	player.forts = forts
 	cycle.day_started.connect(forts.on_day)
+	people = People.new()
+	people.main = self
+	people.world = world
+	people.player = player
+	people.cycle = cycle
+	people.forts = forts
+	people.auto = forts.auto
+	add_child(people)
+	cycle.day_started.connect(people.on_day)
 	cycle.mains_out.connect(_on_mains_out)
 	corpses = Corpses.new()
 	corpses.main = self
@@ -389,6 +399,8 @@ func _ready() -> void:
 	cam.reset_smoothing()
 	_sync_residents()
 	forts.settle()
+	for key: Vector2i in world.loaded_keys():
+		people.arrive(key)
 	world.zone_formed.connect(func() -> void: hud.show_message("출입구를 다 막았어요. 여기서는 마음 놓고 쉴 수 있어요", 2.5))
 	world.fence_broken.connect(func(c: Vector2i) -> void:
 		hud.show_message("덩치가 울타리를 부쉈어요!", 2.0)
@@ -442,7 +454,7 @@ func _process(delta: float) -> void:
 		fire_lamp.position = world.iso(view.fire_at) - Vector2(0, 12)
 		fire_lamp.energy = cycle.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
-	hud.signs = events.marks() + forts.marks()
+	hud.signs = events.marks() + forts.marks() + people.marks()
 	player.talk_hint = forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null else "")
 	hud.refresh(player)
 	_update_settlements(delta)
@@ -720,7 +732,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						_touch_pet()
 					elif player.near_lift:
 						lift.press()
-					elif player.vehicle == null and forts.touch():
+					elif player.vehicle == null and (forts.touch() or people.touch()):
 						pass
 					elif player.near_note.x >= 0:
 						read_note()
@@ -1016,6 +1028,7 @@ func read_note() -> void:
 	var t := world.thing_at(player.near_note) if player.level == 0 else world.top_at(player.near_note)
 	close_text()
 	page = String(t.get("text", ""))
+	people.read(page)
 	page_at = player.position
 	Sfx.play("page")
 
@@ -1767,6 +1780,18 @@ func _activate(key: Vector2i) -> void:
 		if randf() > 0.35 + Difficulty.zombie_count / 110.0 or not world.walkable(at, 0):
 			continue
 		_make_zombie(at, String(f[2])).set_meta("nest", key)
+
+
+## 이 구역에 처음부터 있던 좀비를 하나 더해요. 아직 안 풀어 둔 구역이면 풀 때 같이 나와요
+func add_nest(key: Vector2i, cell: Vector2i, kind: String) -> void:
+	if _zactive.has(key):
+		_make_zombie(cell, kind).set_meta("nest", key)
+		if not _nests.has(key):
+			_nests[key] = []
+		return
+	if not _nests.has(key):
+		_nests[key] = world.foes_of(key).duplicate()
+	_nests[key].append([cell.x, cell.y, kind])
 
 
 ## 이 구역의 아무 곳에나 좀비 n마리를 놓아요. 플레이어 눈앞, 생존자 거점, 시작 광장은 피해요.

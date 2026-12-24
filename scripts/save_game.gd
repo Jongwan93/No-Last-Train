@@ -42,6 +42,7 @@ static func write(main: Node) -> bool:
 		"music": main.music.to_save(),
 		"company": main.company.to_save(),
 		"forts": main.forts.to_save(),
+		"people": main.people.to_save(),
 		"corpses": main.corpses.to_save(),
 		"fire": main.fire.to_save(),
 		"events": main.events.to_save(),
@@ -76,6 +77,7 @@ static func read(main: Node) -> bool:
 	if typeof(data) != TYPE_DICTIONARY or int(data.get("version", 0)) != VERSION:
 		return false
 	Era.id = String(data.get("era", "now"))
+	main.people.loading = true               # 사람들은 지도가 다 올라온 뒤에 (people.from_save)
 	main.vehicles_from_save(data.get("vehicles", {}))
 	main.world.from_save(data["world"])
 	main.player.from_save(data["player"])
@@ -107,6 +109,7 @@ static func read(main: Node) -> bool:
 	main.music.from_save(data.get("music", {}))
 	main.company.from_save(data.get("company", {}))
 	main.forts.from_save(data.get("forts", {}))
+	main.people.from_save(data.get("people", {}))
 	main.corpses.from_save(data.get("corpses", []))
 	main.fire.from_save(data.get("fire", {}))
 	main.events.from_save(data.get("events", {}))

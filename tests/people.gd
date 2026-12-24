@@ -95,7 +95,9 @@ func trust(m) -> void:
 	# 저장하고 되살려요
 	ok(SaveGame.write(m) and SaveGame.read(m), "saved"); await wait(0.6)
 	ok(absf(F.of(key)["trust"] - st["trust"]) < 1.0 and F.here.has(key) and F.here[key]["folk"].size() >= 4, "they remember you")
-	ok(m.get_tree().get_nodes_in_group("survivors").filter(func(q): return not q.is_queued_for_deletion()).size() == F.here[key]["folk"].size(), "nobody doubled")
+	var alive: Array = m.get_tree().get_nodes_in_group("survivors").filter(func(q): return not q.is_queued_for_deletion()); var held := {}
+	for q in alive: if q.fort.x < 0: held[q.mind["key"]] = held.get(q.mind["key"], 0) + 1
+	print("outside the fort: ", held); ok(alive.filter(func(q): return q.fort.x >= 0).size() == F.here[key]["folk"].size() and held.values().all(func(n): return n == 1), "nobody doubled")
 	await leave(m); ok(not F.here.has(key) and get_nodes_in_group("survivors").is_empty(), "gone with the sector"); await back(m); ok(F.here.has(key), "and back")
 ## 도둑질, 규칙, 사이 나쁜 쪽, 편지, 다친 사람
 func manners(m) -> void:
@@ -154,3 +156,79 @@ func siege(m) -> void:
 	F.besiege(key); F.of(key)["siege"] = m.world.now + 0.1; await wait(1.0)
 	ok(not F.alive(key) and F.of(key)["ruined"], "or lost")
 	ok(SaveGame.write(m) and SaveGame.read(m), "saved"); await wait(0.5); ok(not F.alive(key) and not F.here.has(key), "stays lost")
+## 떠도는 사람: 종류마다 하는 짓이 다르고, 벽보에서 본 사람도 만나요
+func roam(m) -> void:
+	var c := yard(m, 9, 9); var P = m.people; m.player.position = m.world.center_of(c + Vector2i(4, 4)); await wait(0.5); clear_out(m)
+	var at: Vector2 = m.player.position + Vector2(170, 0)
+	P.read("찾습니다\n\n민서, 20살\n노란 비옷"); ok(P.sought == ["민서"], "remember the poster")
+	var s = P.meet("trade", at); await wait(0.9); ok(s.mind["said"] and s.position.distance_to(m.player.position) < 200.0, "walks up and talks")
+	s.position = m.player.position + Vector2(50, 0); s.mind["name"] = true; s.who = "민서"; await wait(0.4)
+	ok(m.player.hint.contains("말 걸기"), "hint: " + m.player.hint); ok(P.touch() and m.ask is People.RoamAsk, "talk"); print(m.ask.text())
+	m.ask.pressed(1, false); ok(P.found == ["민서"], "tell them someone is looking"); print(m.ask.text())
+	var e: Array = s.mind["swaps"][0]; m.player.add_item(e[2], e[3]); var was: int = m.player.get_item(e[0]); m.ask._swap(e); ok(m.player.get_item(e[0]) == was + e[1], "swap %s" % e[0])
+	m.ask.pressed(m.ask.acts().size(), false); await wait(0.6); ok(s.mind["leave"] and m.ask == null, "goes on their way"); s.queue_free()
+	s = P.meet("shy", m.player.position + Vector2(300, 0)); m.player.equipped = "fists"; await wait(0.4); ok(s.mind["kind"] == "shy", "keeps a distance")
+	await wait(6.0); ok(s.mind["kind"] == "trade", "stand still with empty hands and they come"); s.queue_free()
+	s = P.meet("shy", m.player.position + Vector2(180, 0)); m.player.give_weapon("club"); m.player.equipped = "club"; await wait(0.7); ok(s.mind["leave"], "walk up armed and they run"); s.queue_free()
+	s = P.meet("need", m.player.position + Vector2(60, 0)); await wait(0.6); m.player.add_item(s.mind["need"][0], 5); P.touch(); print(m.ask.text()); m.ask.pressed(1, false)
+	ok(not is_instance_valid(s) or s.mind["kind"] == "done" or s.is_queued_for_deletion(), "helped"); m.close_text()
+	for f in m.company.all(): f.queue_free()
+	if is_instance_valid(s): s.queue_free()
+	s = P.meet("rob", m.player.position + Vector2(70, 0)); m.player.add_item("food", 8); await wait(0.8); ok(s.aim, "hands up"); P.touch(); print(m.ask.text())
+	var had: int = m.player.food; m.ask.pressed(1, false); ok(m.player.food < had and s.mind["leave"], "robbed (%d → %d)" % [had, m.player.food]); s.queue_free()
+	s = P.meet("rob", m.player.position + Vector2(70, 0)); await wait(0.6); P.touch(); m.ask.pressed(2, false); await wait(0.1); ok(m.raiders.get_child_count() == 1, "say no and it is a fight")
+	for r in m.raiders.get_children(): r.queue_free()
+	P.tips.clear(); ok(P.add_tip(false), "a tip"); P.tips[0]["x"] = m.player.position.x + 400.0; P.tips[0]["y"] = m.player.position.y; await wait(0.7); ok(m.raiders.get_child_count() >= 2, "that was a lie (%d)" % m.raiders.get_child_count())
+	ok(SaveGame.write(m) and SaveGame.read(m), "saved"); ok(P.found == ["민서"] and P.tips.size() == 1, "remembered")
+## 갇힌 사람
+func trapped(m) -> void:
+	var P = m.people; var w: WorldMap = m.world; var key := Vector2i(-1, -1); var n := 0; var close := 0
+	for i in w.plan.kind.size():
+		var k := Vector2i(i % Region.SW, i / Region.SW)
+		if P.trapped_in(k):
+			n += 1
+			if Traces._cheb(k, w.plan.start_key) < 6: close += 1; key = k if key.x < 0 or Traces._cheb(k, w.plan.start_key) < Traces._cheb(key, w.plan.start_key) else key
+	print(n, " trapped, near ", close, " ", key, " until ", P.last_day(key)); ok(close >= 1, "someone nearby")
+	m.player.position = w.center_of(key * 64 + Vector2i(32, 32)); await wait(1.6); m.player.health = 100.0
+	var all: Array = P.folk().filter(func(s): return s.duty == "trapped" and s.mind["key"] == key); ok(all.size() == 1, "in a room behind the window")
+	if all.is_empty(): return
+	var s = all[0]; ok(w.is_indoor(w.cell_of(s.position)), "indoors"); ok(m.zombies.get_children().filter(func(z): return z.position.distance_to(s.position) < 260.0).size() >= 1, "and the dead outside")
+	clear_out(m); m.player.position = s.position + Vector2(0, 20); m.player.health = 100.0
+	for i in 40:
+		if s.mind["heard"]: break
+		m.player.position = w._free_spot(s.position + Vector2(200 + i, 200)); m.player.health = 100.0; await wait(0.2)
+	ok(s.mind["heard"], "you hear them knock"); clear_out(m)
+	# 그냥 두고 다녀와도, 불러와도 사람은 한 명이고 문밖의 좀비는 다시 안 생겨요
+	var outside := func() -> int: return m.zombies.get_children().filter(func(z): return z.get_meta("nest", Vector2i(-1, -1)) == key and not z.is_queued_for_deletion()).size() + m._nests.get(key, []).size()
+	for i in 2: await leave(m); await back(m)
+	ok(outside.call() == 0, "the dead do not come back (%d)" % outside.call()); m.player.health = 100.0
+	ok(SaveGame.write(m) and SaveGame.read(m), "saved"); await wait(0.6); ok(outside.call() == 0, "nor after loading (%d)" % outside.call())
+	all = P.folk().filter(func(q): return q.duty == "trapped" and q.mind["key"] == key); ok(all.size() == 1, "still waiting (%d)" % all.size()); s = all[0]; clear_out(m)
+	m.player.position = s.position + Vector2(20, 0); await wait(0.5); ok(P.touch() and m.ask is People.CellAsk, "found them"); print(m.ask.text())
+	var f0: Vector2i = P.nearest_fort(); var t0: float = m.forts.of(f0)["trust"]
+	m.ask.pressed(2, false); await wait(0.3); ok(m.forts.of(f0)["trust"] > t0, "sent to a fort, which hears about you"); ok(P.saved.has(key), "saved")
+	await leave(m); await back(m); ok(P.folk().filter(func(q): return q.duty == "trapped" and q.mind["key"] == key).is_empty(), "not there twice")
+	P.saved.erase(key); m.cycle.day = 40; await leave(m); await back(m); ok(P.saved.has(key) and w.thing_at(P._window_seat(key)[0] if not P._window_seat(key).is_empty() else Vector2i.ZERO).get("text", "") != "" or P.saved.has(key), "too late")
+## 약탈자 소굴
+func lair(m) -> void:
+	var P = m.people; var w: WorldMap = m.world; var key := Vector2i(-1, -1); var n := 0
+	for k in w.plan.sites:
+		if w.plan.sites[k] != "lair": continue
+		n += 1
+		if P.of(k)["held"].size() > 0 and key.x < 0: key = k
+	ok(n >= 6, "%d lairs" % n); var p := Traces.lair_plan(w.plan, key)
+	var home := Vector2(m.player.position); m.player.stash_parts = 5
+	P.lairs[key]["stash"] = {"part": 4, "money": 50}
+	m.player.position = w.center_of(p["rect"].position - Vector2i(9, 0)); await wait(1.4)
+	ok(P._gang.has(key) and P._gang[key].size() >= 4, "a gang (%d)" % P._gang.get(key, []).size()); m.player.health = 100.0
+	ok(w.has_loot(p["stash"], 0), "with stolen goods")
+	var held: Array = P.folk().filter(func(s): return s.duty == "captive"); ok(held.size() == P.of(key)["held"].size(), "and people in cages (%d)" % held.size())
+	var a: People.CellAsk = People.CellAsk.new(P, held[0]); a.main = m; a.player = m.player; a.world = w; ok(a.acts().is_empty(), "not while they watch"); print(a.text())
+	var fk: Vector2i = m.forts.all_keys()[0]; m.forts.of(fk)["met"] = true
+	for r in P._gang[key]: r.hurt(9999.0)
+	await wait(0.6); ok(int(P.of(key)["cleared"]) > 0, "cleared"); ok(a.acts().size() >= 2, "now")
+	print(a.text()); m.player.position = held[0].position + Vector2(40, 0); m.player.health = 100.0; await wait(0.3); a.pressed(1, false); await wait(0.2)
+	ok(m.company.mates().size() == 1 and P.of(key)["held"].size() == held.size() - 1 and w.thing_at(p["cages"][0]).get("id", "") != "cage", "freed")
+	ok(SaveGame.write(m) and SaveGame.read(m), "saved"); await wait(0.6); ok(int(P.of(key)["cleared"]) > 0 and P._gang.get(key, []).is_empty(), "still empty after loading")
+	P.of(key)["cleared"] = 0; P.of(key)["stash"] = {}; P.hoard({"part": 3, "money": 0})
+	ok(int(P.of(key)["stash"].get("part", 0)) == 3 and not P.of(key)["stash"].has("money"), "thieves take it to the nearest den")

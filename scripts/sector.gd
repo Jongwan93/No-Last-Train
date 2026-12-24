@@ -230,6 +230,9 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		if site.begins_with("fort_"):
 			Traces.lay_fort(s, own, Traces.fort_plan(plan, p_key))
 			s.built = true
+		elif site == "lair":
+			Traces.lay_lair(s, own, Traces.lair_plan(plan, p_key))
+			s.built = true
 		elif site != "":
 			Traces.lay(s, own, site, flags)
 			s.built = true

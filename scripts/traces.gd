@@ -57,7 +57,12 @@ const SITES := {
 	"fort_clinic": {"name": "야전 진료소", "zombies": 0.2},
 	"fort_farm": {"name": "농장 공동체", "zombies": 0.15},
 	"fort_faith": {"name": "기도원", "zombies": 0.15},
+	"lair": {"name": "약탈자 소굴", "zombies": 0.1},
 }
+const LAIR_RULES: Array[String] = [
+	"번호판을 뜯어 만든 팻말\n\n우리 구역.\n통행료: 가진 것 전부.\n\n밑에 줄 그은 이름이 열두 개 있어요.",
+	"함석에 못으로 긁은 글\n\n몫 나누기\n형님 셋, 나머지 하나씩.\n철창 밥은 하루 한 번.\n도망가면 다 같이 굶는다.",
+]
 const FORTS: Array[String] = ["fort_apt", "fort_farm", "fort_army", "fort_clinic", "fort_faith"]
 
 const HEAPS: Array[String] = ["heap_sofa", "heap_desk", "heap_cart", "heap_fridge", "heap_boards", "heap_metal"]
@@ -153,6 +158,24 @@ static func _settle(plan: Region, out: Dictionary, rng: RandomNumberGenerator) -
 	var turn := rng.randi_range(0, 4)
 	for i in picked.size():
 		out[picked[i]] = FORTS[(i + turn) % 5]
+	# 약탈자 소굴은 길목에
+	for e: Array in lists:
+		var left: int = 2 if e == lists[0] else e[1]
+		for key: Vector2i in e[0]:
+			if left <= 0:
+				break
+			if vacant(plan, out, key) and not plan.is_wet(key) and _apart(out, key, 2) and _cheb(key, plan.start_key) > 4:
+				out[key] = "lair"
+				left -= 1
+
+
+## 소굴의 모양 {"rect", "mid"(불통), "stash"(물건 쌓는 칸), "cages"}
+static func lair_plan(plan: Region, key: Vector2i) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([key.x, key.y, plan.seed, "den"])
+	var v := r.randi_range(12, 40)
+	var at := key * Sector.S + (Vector2i(10, v) if plan.roads_at(key) & 1 != 0 else Vector2i(v, 10))
+	return {"rect": Rect2i(at, Vector2i(15, 13)), "mid": at + Vector2i(7, 6), "stash": at + Vector2i(11, 3), "cages": [at + Vector2i(3, 9), at + Vector2i(5, 9)]}
 
 
 ## 요새가 놓이는 모양. 구역을 만들지 않아도 알 수 있어서 forts.gd도 같이 써요.
@@ -368,6 +391,31 @@ static func lay_fort(s: Sector, rng: RandomNumberGenerator, f: Dictionary) -> vo
 	for c: Vector2i in s.things:
 		if r.has_point(c) or c == f["box"]:
 			s.things[c]["owner"] = 1
+
+
+## 약탈자 소굴: 고철과 차로 두르고 한쪽을 터 뒀어요. 철창과 빼앗은 물건 더미가 있어요
+static func lay_lair(s: Sector, rng: RandomNumberGenerator, p: Dictionary) -> void:
+	var r: Rect2i = p["rect"]
+	var o := r.position
+	_clear(s, r.grow(3))
+	_ring(s, rng, r, ["heap_metal", "heap_metal", "heap_cart", "heap_fridge", "wire"])
+	breach(s, rng, r)
+	put(s, p["mid"], "barrel")
+	for c: Vector2i in p["cages"]:
+		put(s, c, "cage")
+	put(s, o + Vector2i(7, 9), "drum")
+	put_big(s, o + Vector2i(2, 2), "tent", 0)
+	put_big(s, o + Vector2i(5, 2), "tent", 0)
+	put(s, o + Vector2i(10, 2), "table", 0)
+	put(s, o + Vector2i(12, 6), "tires")
+	put(s, o + Vector2i(12, 7), "drum")
+	put(s, o + Vector2i(9, 9), "cot", 0)
+	put(s, o + Vector2i(7, 3), "board", 0, {"word": "keepout", "text": _any(rng, LAIR_RULES)})
+	mess(s, rng, p["mid"], 5, 9)
+	pile(s, p["stash"] + Vector2i(1, 0), Arsenal.add_loot({"can": rng.randi_range(4, 8), "water": 3, "soju": 2}, rng, "crate2"), false)
+	pile(s, p["stash"] + Vector2i(1, 1), {"ammo:9mm": rng.randi_range(12, 30), "ammo:shell": rng.randi_range(4, 10), "part": rng.randi_range(1, 4), "fuel": 1, "bandage": 3}, false)
+	if rng.randf() < 0.5:
+		pile(s, p["stash"] + Vector2i(0, 1), {_any(rng, ["w:shotgun", "w:pistol", "w:rifle", "a:vest", "a:jacket"]): 1, "battery": 2, "scrap": rng.randi_range(3, 7)}, false)
 
 
 static func _stock(rng: RandomNumberGenerator, kind: String) -> Dictionary:

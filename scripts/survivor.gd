@@ -25,6 +25,9 @@ var aim := false                   # 나를 겨누고 있는지
 var fire := false                  # 나에게 쏘는지
 var spots: Array[Vector2] = []     # 서성이는 자리들
 var post := Vector2.INF            # 보초를 서는 자리
+var mind := {}                     # 요새 밖의 사람이 품은 생각 (people.gd)
+var go := Vector2.INF              # 지금 가는 곳 (떠도는 사람)
+var pace := WALK
 var _foe: Node2D = null
 var _think := 0.0
 var _idle := 0.0
@@ -55,7 +58,7 @@ func _process(delta: float) -> void:
 	_think -= delta
 	if _think <= 0.0:
 		_think = 0.28
-		_foe = _nearest()
+		_foe = _nearest() if not duty in ["trapped", "captive"] else null
 	if not fire:
 		_warned = false
 	if _foe != null and is_instance_valid(_foe) and not _foe.is_queued_for_deletion():
@@ -96,7 +99,7 @@ func _fight(delta: float) -> void:
 			_strike(_foe, STAB_DAMAGE * 1.3)
 	elif gun and _cool <= 0.0:
 		_shoot(_foe)
-	elif not gun and duty != "guard":
+	elif not gun and duty != "guard" and fort.x >= 0:
 		_step(delta, _home, WALK * 1.8)
 
 
@@ -134,6 +137,10 @@ func _shoot(foe: Node2D) -> void:
 
 ## 할 일이 없을 때: 보초는 자리를 지키고, 나머지는 마당을 오가요
 func _live(delta: float) -> void:
+	if duty == "roam":
+		if go.is_finite() and position.distance_to(go) > 14.0:
+			_step(delta, go, pace)
+		return
 	if post.is_finite():
 		if position.distance_to(post) > 10.0:
 			_step(delta, post, WALK)
@@ -179,6 +186,8 @@ func say(text: String) -> void:
 
 
 func hurt(amount: float) -> void:
+	if duty == "captive":
+		return                     # 철창 안이라 손이 안 닿아요
 	health -= amount * 0.7
 	hurt_flash = 0.2
 	Sfx.play("hurt", position, -4.0)
