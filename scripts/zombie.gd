@@ -371,6 +371,7 @@ func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> voi
 		get_tree().call_group("fx_view", "corpse", position, look, kind)
 		get_tree().call_group("bounty", "on_kill", position)
 		get_tree().call_group("player", "on_zombie_down", position)
+		get_tree().call_group("forts", "on_kill", position)
 		queue_free()
 		return
 	push(from_pos, 14.0, 0.35)

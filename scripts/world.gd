@@ -52,6 +52,7 @@ const FOUL := {"hospital": 0.6, "factory": 0.2, "school": 0.18, "terminal": 0.4,
 const NAMES: Array[String] = ["민준", "서연", "도윤", "하은", "지호", "수아", "태양", "유나", "건우", "지안", "현우", "소희", "준서", "나래", "성민", "보라",
 	"영숙", "재훈", "미경", "동현", "은정", "상우", "혜린", "기태", "정아", "용수", "가람", "선영", "태호", "윤슬", "경민", "주희"]
 const TRAP_DAMAGE := 60.0
+const WARD := 1000000000          # 요새의 안전 구역 번호
 const ZONE_MAX_CELLS := 120   # 이보다 넓으면 안전 구역으로 안 쳐요
 const MAP_SIZE := 96          # (자동 시험용 지도에서만) 시작 지점에서 먼 정도를 재는 기준
 const RESUPPLY_CHANCE := 0.12     # 아침마다 멀리 있는 빈 상자가 다시 채워질 확률
@@ -158,6 +159,8 @@ var _under := {}              # 바리케이드나 시설을 놓은 칸의 원�
 var _zone_of := {}            # 칸 → 안전 구역 번호
 var _zones := {}              # 안전 구역 번호 → {"cells", "walls", "trader", "mine"}
 var _next_zone := 0
+var wards := {}                   # 사람이 사는 요새: 구역 → 담까지의 네모 (forts.gd). 그 안은 언제나 안전 구역으로 쳐요
+var soft_wards := {}              # 무리가 몰려와서 담이 부서질 수 있는 요새
 var _zone_rev := 0            # 안전 구역이 생기거나 없어질 때마다 올라가요
 var _spilled := false         # 방금 올린 구역 때문에 이웃 구역에 걸친 안전 구역이 생겼는지
 var _settlements := {}        # 상인이 있는 안전 구역 번호들
@@ -198,7 +201,7 @@ func new_world(p_seed: int) -> void:
 func _reset() -> void:
 	_wait_jobs()
 	for d: Dictionary in [barricade_hp, fence_hp, loot, facilities, buildings, furniture, door_hp, broken_doors, traps,
-			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed, _tops_block]:
+			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed, _tops_block, wards, soft_wards]:
 		d.clear()
 	things_rev += 1
 	ziplines.clear()
@@ -1317,7 +1320,7 @@ func door_toward(from: Vector2, goal: Vector2) -> Vector2i:
 ## 이 울타리를 덩치 좀비가 부술 수 있는지. 생존자 거점의 울타리는 못 부숴요.
 func can_break_fence(cell: Vector2i) -> bool:
 	if tile_at(cell) == "J":
-		return true
+		return not thing_at(cell).has("owner") or soft_wards.has(sector_key(cell))
 	if tile_at(cell) != "F":
 		return false
 	for dir in DIRS:
@@ -1370,7 +1373,21 @@ func damage_barrier(cell: Vector2i, amount: float) -> void:
 func zone_of(cell: Vector2i) -> int:
 	if floors.now > 0 and floors.rect.has_point(cell):
 		return floors.zone_of(cell)
+	for key: Vector2i in wards:
+		if wards[key].has_point(cell):
+			return WARD
 	return _zone_of.get(cell, -1)
+
+
+## 요새를 안전 구역으로 두거나(r) 거둬요(빈 네모).
+func set_ward(key: Vector2i, r: Rect2i) -> void:
+	soft_wards.erase(key)
+	if r.has_area():
+		wards[key] = r
+		_settlements[WARD] = true
+	else:
+		wards.erase(key)
+	changed.emit()
 
 
 ## 내 거점으로 표시할 안전 구역인지: 지금 내가 들어가 있거나, 내 바리케이드나 시설이 있는 곳.

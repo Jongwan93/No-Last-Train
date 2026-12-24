@@ -973,6 +973,9 @@ func _draw_thing(cell: Vector2i, t: Dictionary, h: float, alpha: float) -> void:
 	if t["id"] == "wire":
 		_draw_wire(cell, rot, false)
 	_prop_art(Traces.art_of(t), at, Color(1, 1, 1, alpha))
+	if t["id"] == "patch":
+		for i in 4:
+			_m.sprite(Art.at("weed%d" % ((i + cell.x) % 3)), (_iso_t(cell.x + 0.3 + 0.4 * (i % 2), cell.y + 0.3 + 0.4 * (i / 2)) - Vector2(0, h + 5)).round(), Color(0.85, 1.0, 0.7, alpha), 0.9)
 	if t["id"] == "wire":
 		_draw_wire(cell, rot, true)
 	elif t["id"] == "board" and t.has("word"):
@@ -982,7 +985,7 @@ func _draw_thing(cell: Vector2i, t: Dictionary, h: float, alpha: float) -> void:
 		var tall := minf(24.0, e[2].y * (b.x - a.x) / e[2].x)
 		var mid := Vector2(0, -h - 31.0)
 		var half := Vector2(0, tall * 0.5)
-		_m.quad(e, PackedVector2Array([a + mid - half, b + mid - half, b + mid + half, a + mid + half]), PackedVector2Array([Vector2.ZERO, Vector2(e[2].x, 0), e[2], Vector2(0, e[2].y)]), Color(0.12, 0.1, 0.09, 0.95))
+		_m.quad(e, PackedVector2Array([a + mid - half, b + mid - half, b + mid + half, a + mid + half]), PackedVector2Array([Vector2.ZERO, Vector2(e[2].x, 0), e[2], Vector2(0, e[2].y)]), Color(0.94, 0.9, 0.82, 0.92))
 
 
 ## 두 기둥 사이에 감긴 철조망. front = 앞쪽 절반
@@ -3886,6 +3889,23 @@ func _draw_raider(r: Raider) -> void:
 		pose, pal, r.hurt_flash / 0.2)
 
 
+## 요새 사람과 떠도는 사람. 나를 겨누고 있으면 총을 들어 올려요
+func _draw_survivor(s: Survivor) -> void:
+	var salt := absi(s.who.hash())
+	var who: Array = ["human"]
+	if s.bag:
+		who.append("pack")
+	if s.hold != "":
+		who.append(s.hold)
+	var pose := "one" if s.hold != "" else ""
+	if s.hold in ["w_rifle", "w_shotgun", "w_pistol"]:
+		pose = "aim" if s.aim or s.fire or s.stab_t > 0.0 else "long"
+	elif s.stab_t > 0.0:
+		pose = "swing"
+	_person_art(who, Art.tints(s.coat.darkened(0.04 * (salt % 4)), Color("d2a88c").darkened(0.05 * (salt % 5)), s.pants, Color("33302e"), HAIR[salt % HAIR.size()], Color("5a5a4a")),
+		s.position, 0.0, s.look, s.anim_phase, s.moving, false, pose, 1.0 - s.stab_t / 0.25, s.hurt_flash / 0.2)
+
+
 ## 거점 주민. 초록 옷을 입고, 경비는 창을 들어요.
 ## 같이 다니는 사람
 func _draw_friend(f: Friend) -> void:
@@ -3899,6 +3919,9 @@ func _draw_friend(f: Friend) -> void:
 
 
 func _draw_resident(r: Resident) -> void:
+	if r is Survivor and Art.ready():
+		_draw_survivor(r)
+		return
 	if r is Friend and Art.ready():
 		_draw_friend(r)
 		return

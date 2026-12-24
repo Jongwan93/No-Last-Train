@@ -49,7 +49,7 @@ func plan(m) -> void:
 	ok(bad == 0, "things follow the rules (%d)" % bad)
 	ok(stuck == 0, "nobody stands in a wall (%d)" % stuck)
 	for id in Traces.THINGS:
-		if not id in ["cage", "offer", "bucket"]: ok(kinds.has(id) or id == "paint", "there is a " + id)
+		if not id in ["cage", "offer", "bucket", "gate", "gateopen", "patch", "laundry"]: ok(kinds.has(id) or id == "paint", "there is a " + id)
 ## 더미: 넘고, 뜯고, 거점 벽으로 쓰고, 덩치가 부수고
 func heap(m) -> void:
 	clear_out(m)

@@ -622,3 +622,14 @@ func shot_tr_words(m) -> void: await trace(m, "arrow", Vector2i(1, 3))
 func shot_tr_shrine(m) -> void: await trace(m, "shrine", Vector2i(1, 2))
 func shot_tr_fight(m) -> void: await trace(m, "drag", Vector2i(1, 2))
 func shot_tr_roof(m) -> void: await trace(m, "paint")
+func fort(m, kind: String, deep: int, along: int, trust := 70.0) -> void:
+	var key: Vector2i = m.world.plan.sites.find_key("fort_" + kind)
+	m.forts.of(key)["trust"] = trust
+	m.player.position = m.world.center_of(Traces.spot(m.forts.plan_of(key), deep, along))
+	await create_timer(1.6).timeout
+	m.player.health = 100.0; m._follow(); m.cam.reset_smoothing()
+func shot_ft_apt(m) -> void: await fort(m, "apt", 5, 9)
+func shot_ft_army(m) -> void: await fort(m, "army", -7, 9, 5.0)
+func shot_ft_clinic(m) -> void: await fort(m, "clinic", -2, 10)
+func shot_ft_farm(m) -> void: await fort(m, "farm", 9, 14)
+func shot_ft_faith(m) -> void: await fort(m, "faith", 6, 14)

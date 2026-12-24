@@ -196,6 +196,8 @@ var gas := 0                      # 버너에 꽂은 가스로 할 수 있는 �
 var radio: Radio = null
 var music: Music = null
 var company: Company = null
+var forts: Forts = null
+var talk_hint := ""                    # 곁에 말을 걸 사람이 있을 때 (main.gd가 정해요)
 var pack := Pack.new()            # 칸을 차지하는 가방
 var habits := Habits.new()        # 살아온 대로 붙는 특성
 var corpses: Corpses = null
@@ -412,6 +414,8 @@ func _process(delta: float) -> void:
 				"":
 					if near_pet != null:
 						hint = get_tree().get_first_node_in_group("ranch").touch_hint(near_pet)
+					elif talk_hint != "":
+						hint = talk_hint
 					elif near_note.x >= 0:
 						hint = "E: 읽기"
 					elif near_stray != null:
@@ -422,6 +426,8 @@ func _process(delta: float) -> void:
 						hint = "E: 눕기"
 					elif near_door.x >= 0 and not world.broken_doors.has(near_door):
 						hint = "E: 문 닫기" if world.tile_at(near_door) == "o" else "E: 문 열기"
+		if talk_hint != "" and near_kind == "" and near_pet == null and not hint.begins_with("E"):
+			hint = talk_hint + ("   " + hint if hint != "" else "")
 		if near_note.x >= 0 and near_kind == "" and near_pet == null and not hint.begins_with("E"):
 			hint = "E: 읽기" + ("   " + hint if hint != "" else "")
 		_repair(delta)
@@ -1210,7 +1216,7 @@ func _find_action() -> Dictionary:
 			return {"hint": "E: 문 열기"}
 		if world.is_indoor(cell) or t == "o":
 			return {}
-		if t == "F" or t == "B" or t == "S" or (t == "J" and not world.thing_at(front)["id"] in ["tower", "lightpost", "barrel"]) or world.parked.has(front):
+		if t == "F" or t == "B" or t == "S" or (t == "J" and not world.thing_at(front)["id"] in ["tower", "lightpost", "barrel", "gate"]) or world.parked.has(front):
 			var beyond := front + facing
 			# 세워 둔 차는 길이만큼 (두세 칸) 넘어가요.
 			var extra := 0
@@ -2662,6 +2668,8 @@ func _search(delta: float) -> void:
 	if not items.has("drop"):      # 내려놓은 것을 다시 줍는 건 뒤지는 게 아니에요
 		gain_tree_xp("stealth", 4.0)
 		habits.add("search")
+		if forts != null:
+			forts.took(cell)
 	var rest := {}                 # 가방에 안 들어가서 두고 가는 것
 	var wear_left := {}               # 버렸던 무기를 다시 주우면 닳은 만큼 그대로예요
 	for name: String in items.keys():

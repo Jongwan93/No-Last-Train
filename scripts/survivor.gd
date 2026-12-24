@@ -1,0 +1,192 @@
+class_name Survivor
+extends Resident
+## 나와 상관없이 살아가는 사람. 요새를 지키거나(guard), 그 안에서 살거나(folk), 길을 떠돌아요(roam, people.gd).
+## 요새 사람이 나를 어떻게 대할지는 forts.gd가 정해서 aim(총을 겨눔)과 fire(쏨)로 알려 줘요.
+
+const SIGHT := 430.0               # 총을 든 사람이 좀비를 쏘는 거리
+const GUN_EVERY := 1.5
+const GUN_DAMAGE := 46.0
+const GUN_NOISE := 300.0           # 담 안에서 한 발씩 아껴 쏴요
+const HURT_ME := 15.0
+const HP := 100.0
+const WALK := 78.0
+
+var player: Player
+var forts: Forts = null
+var fort := Vector2i(-1, -1)        # 속한 요새의 구역
+var who := ""
+var duty := "folk"
+var gun := false
+var hold := ""                     # 그림으로 보이는, 손에 든 것
+var coat := Color("6a6a5a")
+var pants := Color("4a4a56")
+var bag := false
+var aim := false                   # 나를 겨누고 있는지
+var fire := false                  # 나에게 쏘는지
+var spots: Array[Vector2] = []     # 서성이는 자리들
+var post := Vector2.INF            # 보초를 서는 자리
+var _foe: Node2D = null
+var _think := 0.0
+var _idle := 0.0
+var _goal := Vector2.INF
+var _warned := false               # 첫 발은 발치에 쏴요
+
+
+func _ready() -> void:
+	health = HP
+	add_to_group("residents")
+	add_to_group("survivors")
+	_home = position
+	_waypoint = position
+	_think = randf() * 0.3
+	_idle = randf_range(0.5, 6.0)
+
+
+func resident_name() -> String:
+	return who
+
+
+func _process(delta: float) -> void:
+	moving = false
+	stab_t = maxf(0.0, stab_t - delta)
+	hurt_flash = maxf(0.0, hurt_flash - delta)
+	health = minf(HP, health + 0.8 * delta)
+	_cool -= delta
+	_think -= delta
+	if _think <= 0.0:
+		_think = 0.28
+		_foe = _nearest()
+	if not fire:
+		_warned = false
+	if _foe != null and is_instance_valid(_foe) and not _foe.is_queued_for_deletion():
+		_fight(delta)
+	elif fire and gun:
+		_face(player.position - position)
+		if _cool <= 0.0 and world.sight_clear(position, player.position):
+			_shoot(player)
+	elif aim or fire:
+		_face(player.position - position)
+	else:
+		_live(delta)
+
+
+## 가까운 좀비나 약탈자. 총이 있으면 멀리까지, 없으면 창이 닿는 데까지만 봐요
+func _nearest() -> Node2D:
+	var best := SIGHT if gun else STAB_RANGE + 24.0
+	var out: Node2D = null
+	for group: String in ["zombies", "raiders"]:
+		for z: Node2D in get_tree().get_nodes_in_group(group):
+			if z.get("level") != 0:
+				continue
+			var d := z.position.distance_to(position)
+			if d < best and world.sight_clear(position, z.position):
+				best = d
+				out = z
+	return out
+
+
+func _fight(delta: float) -> void:
+	var d := position.distance_to(_foe.position)
+	_face(_foe.position - position)
+	if d <= STAB_RANGE:
+		if _cool <= 0.0:
+			_cool = STAB_EVERY
+			stab_t = 0.25
+			Sfx.play("hit", position, -5.0)
+			_strike(_foe, STAB_DAMAGE * 1.3)
+	elif gun and _cool <= 0.0:
+		_shoot(_foe)
+	elif not gun and duty != "guard":
+		_step(delta, _home, WALK * 1.8)
+
+
+func _strike(foe: Node2D, amount: float) -> void:
+	foe.set_meta("by_fort", true)      # 내가 잡은 것으로 안 쳐요
+	foe.call("hurt", amount, position, false)
+	if is_instance_valid(foe) and not foe.is_queued_for_deletion():
+		foe.remove_meta("by_fort")
+
+
+## 총을 쏴요. 나에게 쏠 때 첫 발은 일부러 발치에 쏴서 물러설 틈을 줘요
+func _shoot(foe: Node2D) -> void:
+	_cool = GUN_EVERY * randf_range(0.9, 1.4)
+	stab_t = 0.25
+	Sfx.play("gunshot", position, -5.0, 1.1)
+	world.make_noise(position, GUN_NOISE)
+	var d := position.distance_to(foe.position)
+	var hit := randf() < lerpf(0.85, 0.4, d / 460.0)
+	if foe == player:
+		if not _warned:
+			_warned = true
+			hit = false
+			_cool = 1.7
+		elif player.sprinting:
+			hit = hit and randf() < 0.6
+	var at := foe.position if hit else foe.position + Vector2.from_angle(randf() * TAU) * randf_range(26.0, 44.0)
+	get_tree().call_group("fx_view", "tracer", position, at, 0.0)
+	if not hit:
+		get_tree().call_group("fx_view", "burst", at, 0.0, Color("9a9284"), 3)
+	elif foe == player:
+		player.hurt(HURT_ME)
+	else:
+		_strike(foe, GUN_DAMAGE)
+
+
+## 할 일이 없을 때: 보초는 자리를 지키고, 나머지는 마당을 오가요
+func _live(delta: float) -> void:
+	if post.is_finite():
+		if position.distance_to(post) > 10.0:
+			_step(delta, post, WALK)
+		elif randf() < delta * 0.15:
+			look = look.rotated(randf_range(-0.8, 0.8))
+		return
+	_idle -= delta
+	if _idle <= 0.0:
+		_idle = randf_range(5.0, 16.0)
+		if not spots.is_empty():
+			_goal = spots[randi() % spots.size()]
+	if _goal.is_finite():
+		if position.distance_to(_goal) > 12.0:
+			_step(delta, _goal, WALK)
+		else:
+			_goal = Vector2.INF
+
+
+func _step(delta: float, goal: Vector2, speed: float) -> void:
+	_repath -= delta
+	if _repath <= 0.0:
+		_waypoint = world.next_step(position, goal)
+		_repath = 0.4
+	var to := _waypoint - position
+	if to.length() < 2.0:
+		_repath = minf(_repath, 0.1)
+		return
+	var step := to.normalized() * minf(speed * delta, to.length())
+	var before := position
+	if world.can_stand(position + Vector2(step.x, 0), RADIUS, 0):
+		position.x += step.x
+	if world.can_stand(position + Vector2(0, step.y), RADIUS, 0):
+		position.y += step.y
+	var d := position.distance_to(before)
+	if d > 0.0:
+		moving = true
+		anim_phase += d * 0.05
+		_face(to)
+
+
+func say(text: String) -> void:
+	player.message.emit("%s: %s" % [who, text])
+
+
+func hurt(amount: float) -> void:
+	health -= amount * 0.7
+	hurt_flash = 0.2
+	Sfx.play("hurt", position, -4.0)
+	get_tree().call_group("fx_view", "burst", position, 0.0, Color("c0392b"), 6)
+	if health > 0.0:
+		return
+	get_tree().call_group("fx_view", "corpse", position, look, "person")
+	if forts != null:
+		forts.lost(self)
+	remove_from_group("residents")
+	queue_free()

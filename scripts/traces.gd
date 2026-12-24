@@ -30,6 +30,8 @@ const THINGS := {
 	"lightpost": {"name": "조명등", "solid": true, "give": {"scrap": 1, "part": 1}},
 	"cage": {"name": "우리", "solid": true, "give": {"scrap": 2}},
 	"bucket": {"name": "빗물통", "solid": true, "give": {}},
+	"gate": {"name": "요새의 문", "solid": true, "turn": true, "give": {}}, "gateopen": {"name": "열린 문", "turn": true},
+	"patch": {"name": "텃밭", "solid": true, "give": {}, "art": "s_P/0"}, "laundry": {"name": "빨랫줄", "solid": true, "turn": true, "give": {"plank": 1}},
 	"part": {"solid": true},                       # 두 칸짜리의 나머지 칸 ("of" = 본체의 칸)
 	"cone": {"name": "고깔"}, "cross": {"name": "무덤"}, "shrine": {"name": "추모 자리"}, "pot": {"name": "냄비"}, "offer": {"name": "상자"},
 	"shells": {"flat": true}, "drag": {"flat": true}, "blood": {"flat": true}, "note": {"name": "쪽지", "flat": true},
@@ -49,13 +51,24 @@ const SITES := {
 	"check": {"name": "검문소", "zombies": 0.15},
 	"jam": {"name": "막힌 피난길", "zombies": 0.25},
 	"shelter": {"name": "대피소"},
+	# 사람이 사는 요새 (forts.gd)
+	"fort_apt": {"name": "아파트 주민회", "zombies": 0.2},
+	"fort_army": {"name": "군인들의 진지", "zombies": 0.2},
+	"fort_clinic": {"name": "야전 진료소", "zombies": 0.2},
+	"fort_farm": {"name": "농장 공동체", "zombies": 0.15},
+	"fort_faith": {"name": "기도원", "zombies": 0.15},
 }
+const FORTS: Array[String] = ["fort_apt", "fort_farm", "fort_army", "fort_clinic", "fort_faith"]
 
 const HEAPS: Array[String] = ["heap_sofa", "heap_desk", "heap_cart", "heap_fridge", "heap_boards", "heap_metal"]
 const DIRS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
 
 static func art_of(t: Dictionary) -> String:
+	if THINGS[t["id"]].has("art"):
+		return THINGS[t["id"]]["art"]
+	if t["id"] == "gateopen":
+		return "j_gateopen%s%d/0" % ["b" if t.get("end", false) else "", int(t.get("rot", 0))]
 	return "j_%s%s/0" % [t["id"], str(int(t.get("rot", 0))) if THINGS[t["id"]].get("turn", false) else ""]
 
 
@@ -97,7 +110,75 @@ static func scatter(plan: Region) -> Dictionary:
 	for key: Vector2i in plan.places:
 		if plan.places[key] in ["school", "hospital"] and rng.randf() < 0.6 and _cheb(key, plan.start_key) > 1:
 			out[key] = "shelter"
+	_settle(plan, out, rng)
 	return out
+
+
+## 사람이 사는 요새들의 자리. 도시마다 몇 곳, 시작한 곳 둘레에는 꼭 몇 곳이 있어요. 가까운 것부터 종류를 돌아가며 정해요.
+static func _settle(plan: Region, out: Dictionary, rng: RandomNumberGenerator) -> void:
+	var picked: Array[Vector2i] = []
+	var home: Array[Vector2i] = []
+	for d in range(4, 15):
+		for y in range(-d, d + 1):
+			for x in range(-d, d + 1):
+				if maxi(absi(x), absi(y)) == d:
+					home.append(plan.start_key + Vector2i(x, y))
+	var lists: Array = [[home, 4]]
+	for t in plan.towns:
+		var c := Vector2i(t["x"], t["y"])
+		var r: int = t["r"] + 8
+		var list: Array[Vector2i] = []
+		for y in range(c.y - r, c.y + r + 1):
+			for x in range(c.x - r, c.x + r + 1):
+				list.append(Vector2i(x, y))
+		Places._shuffle(rng, list)
+		lists.append([list, [1, 1, 2, 3][t["rank"]]])
+	for e: Array in lists:
+		var left: int = e[1]
+		for key: Vector2i in e[0]:
+			if left <= 0:
+				break
+			if vacant(plan, out, key) and not plan.is_wet(key) and _apart(out, key, 1):
+				var close := false
+				for k in picked:
+					close = close or _cheb(k, key) < 4
+				if not close:
+					picked.append(key)
+					out[key] = "fort_apt"
+					left -= 1
+	picked.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var da := Vector2(a - plan.start_key).length_squared()
+		var db := Vector2(b - plan.start_key).length_squared()
+		return da < db if da != db else (a.y < b.y or a.y == b.y and a.x < b.x))
+	var turn := rng.randi_range(0, 4)
+	for i in picked.size():
+		out[picked[i]] = FORTS[(i + turn) % 5]
+
+
+## 요새가 놓이는 모양. 구역을 만들지 않아도 알 수 있어서 forts.gd도 같이 써요.
+## {"kind", "rect"(담까지), "gate"(문 두 칸), "out"(바깥쪽), "box"(물건 두는 상자), "house"(건물 자리)}
+static func fort_plan(plan: Region, key: Vector2i) -> Dictionary:
+	var site: String = plan.sites.get(key, "")
+	if not site.begins_with("fort_"):
+		return {}
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([key.x, key.y, plan.seed, "fort"])
+	var west := plan.roads_at(key) & 1 != 0
+	var from := key * Sector.S
+	var v := r.randi_range(10, 32)
+	var rect := Rect2i(from + (Vector2i(11, v) if west else Vector2i(v, 11)), Vector2i(22, 20) if west else Vector2i(20, 22))
+	var f := {"kind": site.trim_prefix("fort_"), "rect": rect, "out": Vector2i(-1, 0) if west else Vector2i(0, -1), "west": west}
+	f["gate"] = [spot(f, 0, 9), spot(f, 0, 10)]
+	f["box"] = spot(f, -6, 9)
+	var a := spot(f, 10, 2)
+	var b := spot(f, 19, 13)
+	f["house"] = Rect2i(a, b - a + Vector2i.ONE)
+	return f
+
+
+## 요새 안의 자리: 문에서 안으로 deep칸, 담을 따라 along칸
+static func spot(f: Dictionary, deep: int, along: int) -> Vector2i:
+	return f["rect"].position + (Vector2i(deep, along) if f["west"] else Vector2i(along, deep))
 
 
 ## 아무것도 없는 야외 도로 구역인지. 시작한 곳 바로 옆은 비워 둬요.
@@ -224,6 +305,74 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String, flags: int) -
 		"village": _village(s, rng, flags)
 		"check": _check(s, rng, flags)
 		"jam": _jam(s, rng, flags)
+
+
+## 사람이 사는 요새. 담과 문, 안의 건물, 마당의 살림. 담과 살림에는 "owner"가 적혀 있어서 못 뜯어요.
+static func lay_fort(s: Sector, rng: RandomNumberGenerator, f: Dictionary) -> void:
+	var kind: String = f["kind"]
+	var r: Rect2i = f["rect"]
+	_clear(s, r.grow(8))
+	var walls: Array = {"apt": ["heap_metal", "heap_boards", "heap_fridge", "heap_metal", "heap_cart"], "army": ["sand", "heap_metal", "sand", "sand"],
+		"clinic": ["heap_boards", "heap_metal", "block", "heap_desk", "heap_metal"], "farm": ["heap_boards", "heap_boards", "heap_boards", "heap_metal"], "faith": ["heap_boards", "heap_boards", "heap_desk"]}[kind]
+	_ring(s, rng, r, walls)
+	var side := 1 if f["west"] else 0          # 문이 난 담이 뻗은 쪽
+	for c: Vector2i in f["gate"]:
+		if s.things.has(c):
+			s.set_tile(c, s.things[c]["under"])
+			s.things.erase(c)
+		put(s, c, "gate", side)
+	_clear(s, f["house"].grow(1), ".")
+	s.fill_rect(f["house"].grow(1), ".")
+	Buildings.build(s, rng, f["house"], {"apt": "apt_brick", "army": "barracks", "clinic": "hospital", "farm": "house", "faith": "lodge"}[kind], 0)
+	# 문 앞: 물건 두는 상자와 경고
+	put(s, f["box"], "offer")
+	put(s, spot(f, -5, 12), "board", side, {"word": "keepout", "text": _any(rng, KEEP_OUT)})
+	put(s, spot(f, -2, 6), "wire" if kind == "army" else "drum", side)
+	put(s, spot(f, -2, 13), "wire" if kind == "army" else "tires", side)
+	mess(s, rng, spot(f, -4, 9), 4, 5)
+	# 문 안쪽: 망루와 불통
+	put(s, spot(f, 2, 14), "tower")
+	put(s, spot(f, 5, 11), "barrel")
+	put(s, spot(f, 6, 12), "pot")
+	put(s, spot(f, 4, 7), "board", side, {"word": "count", "text": _any(rng, RULES) % someone(rng)})
+	put(s, spot(f, 6, 4), "table", side)
+	put(s, spot(f, 6, 6), "bucket")
+	put(s, spot(f, 8, 16), "cot", side)
+	var rows := {"apt": 4, "army": 0, "clinic": 2, "farm": 12, "faith": 6}[kind] as int
+	for i in rows:
+		put(s, spot(f, 10 + (i / 2) * 2, 15 + (i % 2) * 2), "patch")
+	put_big(s, spot(f, 2, 2), "tent", side)
+	match kind:
+		"army":
+			put_big(s, spot(f, 10, 16), "tent", side)
+			put_big(s, spot(f, 14, 16), "tent", side)
+			put(s, spot(f, 3, 5), "lightpost")
+			put(s, spot(f, 3, 17), "lightpost")
+			put(s, spot(f, 8, 3), "drum")
+			put(s, spot(f, 8, 4), "drum")
+			for a: int in [7, 8, 12, 13]:
+				put(s, spot(f, -3, a), "sand", side)
+		"clinic":
+			put_big(s, spot(f, 14, 16), "tent", side)
+			put(s, spot(f, 8, 6), "cot", side)
+			put(s, spot(f, 8, 8), "cot", side)
+		"faith":
+			put(s, spot(f, 4, 16), "shrine")
+			for i in 4:
+				put(s, spot(f, 17 + (i / 2) * 2, 15 + (i % 2) * 2), "cross")
+		_:
+			put(s, spot(f, 7, 9), "laundry", side)
+			put(s, spot(f, 8, 2), "tires")
+	pile(s, spot(f, 7, 3), _stock(rng, kind), false)
+	pile(s, spot(f, 5, 3), _stock(rng, kind), false)
+	for c: Vector2i in s.things:
+		if r.has_point(c) or c == f["box"]:
+			s.things[c]["owner"] = 1
+
+
+static func _stock(rng: RandomNumberGenerator, kind: String) -> Dictionary:
+	return {"apt": {"water": 3, "can": rng.randi_range(2, 4)}, "army": {"ammo:rifle": rng.randi_range(8, 18), "ammo:9mm": 10}, "clinic": {"bandage": rng.randi_range(3, 5), "disinfect": 2},
+		"farm": {"food": rng.randi_range(5, 8), "veg": 4}, "faith": {"candle": 3, "food": rng.randi_range(2, 4)}}[kind]
 
 
 ## 도로에서 옆으로 u칸, 도로를 따라 v칸 간 자리. 서쪽 도로는 남북으로, 북쪽 도로는 동서로 나 있어요
@@ -406,6 +555,12 @@ static func trunk(rng: RandomNumberGenerator, far: float) -> Dictionary:
 		out[_any(rng, ["w:club", "w:hatchet", "w:knife", "w:pistol", "a:jacket", "a:hikebag"])] = 1
 	return out
 
+
+const KEEP_OUT: Array[String] = [
+	"판자에 붉은 글씨\n\n여기서부터는 우리 땅.\n더 오면 쏜다.\n\n(아래에 작은 글씨로)\n줄 것이 있으면 상자에 두고 물러날 것.",
+	"함석판에 페인트\n\n멈춰.\n손 보이게 해.\n우리는 한 번만 말한다.\n\n물건은 상자에.",
+	"큼직하게 쓴 팻말\n\n사람 있음. 빈자리 없음.\n\n그 밑에 다른 글씨체로\n\"미안합니다. 저희도 살아야 해서요.\"",
+]
 
 # ---------------------------------------------------------------- 동네 곳곳의 작은 흔적 (건물이 다 선 뒤에)
 

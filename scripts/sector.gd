@@ -227,7 +227,10 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		s.built = true
 	elif s.kind == Region.WILD:
 		s._roads(flags)
-		if site != "":
+		if site.begins_with("fort_"):
+			Traces.lay_fort(s, own, Traces.fort_plan(plan, p_key))
+			s.built = true
+		elif site != "":
 			Traces.lay(s, own, site, flags)
 			s.built = true
 		elif flags != 0 and rng.randf() < 0.28:

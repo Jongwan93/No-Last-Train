@@ -62,6 +62,7 @@ var corpses: Corpses
 var music: Music
 var garage: Garage
 var company: Company
+var forts: Forts                  # 사람이 사는 요새들
 var fire: Fire
 var home: Homestead               # 물, 요리, 보관함
 var build_page := 0
@@ -264,6 +265,15 @@ func _ready() -> void:
 	add_child(company)
 	player.company = company
 	cycle.day_started.connect(company.on_day)
+	forts = Forts.new()
+	forts.main = self
+	forts.world = world
+	forts.player = player
+	forts.cycle = cycle
+	forts.auto = not skip_intro and not test_map
+	add_child(forts)
+	player.forts = forts
+	cycle.day_started.connect(forts.on_day)
 	cycle.mains_out.connect(_on_mains_out)
 	corpses = Corpses.new()
 	corpses.main = self
@@ -378,6 +388,7 @@ func _ready() -> void:
 	_follow()
 	cam.reset_smoothing()
 	_sync_residents()
+	forts.settle()
 	world.zone_formed.connect(func() -> void: hud.show_message("출입구를 다 막았어요. 여기서는 마음 놓고 쉴 수 있어요", 2.5))
 	world.fence_broken.connect(func(c: Vector2i) -> void:
 		hud.show_message("덩치가 울타리를 부쉈어요!", 2.0)
@@ -431,7 +442,8 @@ func _process(delta: float) -> void:
 		fire_lamp.position = world.iso(view.fire_at) - Vector2(0, 12)
 		fire_lamp.energy = cycle.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
-	hud.signs = events.marks()
+	hud.signs = events.marks() + forts.marks()
+	player.talk_hint = forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null else "")
 	hud.refresh(player)
 	_update_settlements(delta)
 	if not _raid_checked and not cycle.is_night and cycle.clock >= _raid_time:
@@ -708,6 +720,8 @@ func _unhandled_input(event: InputEvent) -> void:
 						_touch_pet()
 					elif player.near_lift:
 						lift.press()
+					elif player.vehicle == null and forts.touch():
+						pass
 					elif player.near_note.x >= 0:
 						read_note()
 					elif player.near_stray != null and player.near_door.x < 0:
@@ -963,7 +977,9 @@ func _on_window_key(key: int, shift: bool) -> void:
 
 
 func _lie_down(bed: Vector2i) -> void:
-	var why := sleep.lie_down(bed)
+	var why := forts.no_bed(bed)
+	if why == "":
+		why = sleep.lie_down(bed)
 	if why != "":
 		hud.show_message(why, 2.5)
 
@@ -1837,7 +1853,7 @@ func _on_floor_changed() -> void:
 	cam.reset_smoothing()
 	var fl := world.floors
 	var id := Vector3i(fl.rect.position.x, fl.rect.position.y, fl.now)
-	if fl.now == 0 or fl.fresh.has(id):
+	if fl.now == 0 or fl.fresh.has(id) or world.wards.values().any(func(r: Rect2i) -> bool: return r.encloses(fl.rect)):
 		return
 	fl.fresh[id] = true
 	var rng := RandomNumberGenerator.new()
@@ -1879,7 +1895,7 @@ const ROLE_NAMES: Array[String] = ["쉬기", "경비", "가게 보기"]
 func _sync_residents() -> void:
 	var have := {}
 	for r: Resident in residents.get_children():
-		if r is Friend:
+		if r is Friend or r is Survivor:
 			continue
 		have[r.bed] = true
 	for bed in world.occupied_beds():
