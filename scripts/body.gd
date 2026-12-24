@@ -62,7 +62,9 @@ static func worse(a: String, b: String) -> String:
 
 ## 상처 하나를 말로
 static func describe(w: Dictionary) -> String:
-	var text: String = WOUNDS[w["kind"]]["name"]
+	var text: String = "잘라 낸 자리" if w.get("stump", false) else ("물린 상처" if w.get("bite", false) else WOUNDS[w["kind"]]["name"])
+	if w.get("germ", 0.0) > 30.0:
+		return text + (", 붉게 부었어요" if w["germ"] < 60.0 else ", 곪았어요")
 	if w["band"]:
 		return text + ", 붕대를 감았어요"
 	if w["bleed"] > 0.15:
@@ -78,4 +80,9 @@ static func from_save(d: Dictionary) -> Dictionary:
 		if PARTS.has(id):
 			var w: Dictionary = d[id]
 			out[id] = {"kind": String(w["kind"]), "sev": float(w["sev"]), "bleed": float(w["bleed"]), "band": bool(w["band"])}
+			if w.has("germ"):
+				out[id]["germ"] = float(w["germ"])
+			for more: String in ["bite", "stump"]:
+				if w.get(more, false):
+					out[id][more] = true
 	return out

@@ -18,9 +18,12 @@ const RED := Color("c22a22")
 const LIST := Vector2(202, 54)    # 글이 시작하는 자리
 const WIDE := 254.0
 const ROW := 27.0
-const MOST := 8
+const MOST := 7
 
 var _over := ""
+var _picked := ""                 # 고른 부위
+var _sure := ""                   # 한 번 더 눌러야 자르는 부위
+var _buttons: Array = []          # [Rect2, Callable]
 
 
 func _ready() -> void:
@@ -62,9 +65,36 @@ func _rect(id: String) -> Rect2:
 func clicked(event: InputEventMouseButton) -> void:
 	if event.button_index != MOUSE_BUTTON_LEFT:
 		return
+	for b: Array in _buttons:
+		if b[0].has_point(event.position):
+			b[1].call()
+			return
 	var part := _part_at(event.position)
-	if part != "" and player.wounds.has(part):
+	_sure = ""
+	_picked = part
+	if part != "" and player.wounds.has(part) and not player.wounds[part]["band"] and player.wounds[part]["kind"] != "bruise":
 		player.use_bandage(part)
+
+
+## 고른 부위에 할 수 있는 일: [글, 하는 일]
+func _choices() -> Array:
+	var out: Array = []
+	if _picked == "":
+		return out
+	var w: Dictionary = player.wounds.get(_picked, {})
+	if not w.is_empty() and w["kind"] != "bruise" and player.stuff.get("disinfect", 0) > 0:
+		out.append(["소독하기", func() -> void: player.message.emit(player.vit.clean(_picked))])
+	if (w.get("bite", false) or w.get("germ", 0.0) > 30.0) and Vitals.CUTS.has(_picked) and not player.vit.missing.has(_picked):
+		out.append(["정말 잘라 내기" if _sure == _picked else "잘라 내기", func() -> void:
+			if _sure != _picked:
+				_sure = _picked
+			else:
+				_sure = ""
+				player.vit.start_cut(_picked)])
+	for id: String in ["hook", "peg"]:
+		if player.vit.missing.get(_picked, "x") == "" and player.stuff.get(id, 0) > 0 and _picked.contains("hand" if id == "hook" else "foot"):
+			out.append(["%s 달기" % Items.LIST[id]["name"], func() -> void: player.message.emit(player.vit.attach(id))])
+	return out
 
 
 ## 그 부위의 색
@@ -101,7 +131,7 @@ func _condition() -> String:
 func _feelings() -> String:
 	var out: Array[String] = []
 	for m: Array in player.moods():
-		if m[0] in ["breath", "hunger", "load", "leg", "wet", "tired"]:
+		if m[0] in ["breath", "hunger", "load", "leg", "wet", "tired", "germ", "fever"]:
 			out.append(m[2])
 	return " · ".join(out) if not out.is_empty() else "숨도 고르고 배도 안 고파요"
 
@@ -111,7 +141,14 @@ func _draw() -> void:
 	for part: String in SHAPE:
 		var r := _rect(part)
 		var w: Dictionary = player.wounds.get(part, {})
+		if player.vit.missing.has(part):
+			var fake: String = player.vit.missing[part]
+			box(r, Color("8a7048") if fake != "" else Color(1, 1, 1, 0.06), 6, LINE)
+			if fake != "" or part != _picked:
+				continue
 		var col := part_color(w)
+		if player.vit.missing.has(part):
+			continue
 		if part == _over:
 			col = col.lightened(0.18)
 		box(r, col, int(minf(r.size.x, r.size.y) * 0.45))
@@ -137,5 +174,14 @@ func _draw() -> void:
 		box(r, Color(1, 1, 1, 0.09 if part == _over else 0.04), 5)
 		text(r.position + Vector2(8, 17), Body.PARTS[part]["name"], 13, part_color(w).lightened(0.25))
 		text(r.position + Vector2(94, 17), Body.describe(w), 12, INK if w["bleed"] > 0.0 else DIM, HORIZONTAL_ALIGNMENT_LEFT, WIDE - 98)
+	_buttons.clear()
+	var mouse := get_local_mouse_position()
+	var x := LIST.x
+	for c: Array in _choices():
+		var b := Rect2(x, size.y - 78, 108, 24)
+		x += 114.0
+		box(b, Color("5a6a4a") if b.has_point(mouse) else Color("3a4234"), 4)
+		text(b.position + Vector2(0, 16), c[0], 12, INK, HORIZONTAL_ALIGNMENT_CENTER, b.size.x)
+		_buttons.append([b, c[1]])
 	text(Vector2(LIST.x, size.y - 32), "다친 곳을 누르면 붕대를 감아요" if player.bandages > 0 else "붕대가 없어요", 12, DIM)
 	text(Vector2(LIST.x, size.y - 14), "가진 붕대 %d" % player.bandages, 12, DIM)

@@ -53,6 +53,9 @@ var _last_money := 0
 var residents: Node
 var raiders: Node
 var wildlife: Wildlife            # 짐승들
+var locks: Locks                  # 잠긴 문과 차, 경보기
+var lock_panel: LockPanel
+var ask: Ask = null               # 옆에 있는 것에 할 일을 고르는 창 (ask.gd)
 var ranch: Ranch                  # 내가 기르는 짐승들
 var pet_of: Animal = null         # 돌보기 창을 띄운 짐승
 var _raid_time := 0.0              # 오늘 약탈단이 올 수도 있는 시각 (그날 아침부터의 초)
@@ -78,6 +81,7 @@ var dev_open := false
 var trunk_open := false
 var trunk_taking := false          # 짐칸 창에서 꺼내는 중인지 (아니면 싣는 중)
 var trunk_page := 0
+var craft_page := 0
 var trunk_of: Vehicle = null       # 짐칸을 열어 둔 탈것
 var _ztick := 0.0
 var _zactive := {}                # 좀비를 풀어 둔 구역들
@@ -207,6 +211,13 @@ func _ready() -> void:
 	view.residents = residents
 	view.raiders = raiders
 	view.vehicles = vehicles
+	locks = Locks.new()
+	locks.main = self
+	locks.world = world
+	locks.player = player
+	locks.on = not skip_intro and not test_map
+	add_child(locks)
+	player.locks = locks
 	wildlife = Wildlife.new()
 	wildlife.world = world
 	wildlife.player = player
@@ -250,6 +261,10 @@ func _ready() -> void:
 	lift.player = player
 	lift.view = view
 	hud.add_child(lift)
+	lock_panel = LockPanel.new()
+	lock_panel.locks = locks
+	lock_panel.player = player
+	hud.add_child(lock_panel)
 	hud.bag.closed.connect(func() -> void: bag_open = false)
 	hud.body.closed.connect(func() -> void: body_open = false)
 	hud.page.closed.connect(func() -> void:
@@ -351,6 +366,8 @@ func _process(delta: float) -> void:
 		bed_open = false
 	if pet_of != null and (player.near_pet != pet_of or player.dead or not is_instance_valid(pet_of)):
 		pet_of = null
+	if ask != null and (player.dead or ask.done or not ask.alive()):
+		ask = null
 	if player.dead:
 		books_open = false
 		dev_open = false
@@ -366,8 +383,8 @@ func _process(delta: float) -> void:
 	if trunk_open and player.trunk_vehicle() != trunk_of:
 		_close_trunk()
 	# 창이 떠 있어도 게임은 그대로예요. 창에서 쓰는 글쇠와 창 위에 있는 마우스만 플레이어가 안 받아요.
-	player.taken.assign([KEY_Q, KEY_C, KEY_V] if trade_open or trunk_open else [])
-	player.arrows_taken = trunk_open or skills_open or (trade_open and gear_page)
+	player.taken.assign([KEY_Q, KEY_C, KEY_V] if trade_open or trunk_open or diff_open or ask != null else [])
+	player.arrows_taken = ask != null or trunk_open or skills_open or craft_open or (trade_open and gear_page)
 	player.mouse_busy = get_viewport().gui_get_hovered_control() != null
 	if not trade_open:
 		gear_page = false
@@ -386,7 +403,7 @@ func _process(delta: float) -> void:
 	elif shop_open:
 		hud.set_trade(shop.menu_text(player.near_cell))
 	elif craft_open:
-		hud.set_trade(player.craft_menu_text())
+		hud.set_trade(player.craft_menu_text(craft_page))
 	elif skills_open:
 		hud.set_trade(player.skill_menu_text(skill_tab))
 	elif books_open:
@@ -397,6 +414,8 @@ func _process(delta: float) -> void:
 		hud.set_trade(_notebook_text())
 	elif dev_open:
 		hud.set_trade(_dev_menu_text())
+	elif ask != null:
+		hud.set_trade(ask.text())
 	else:
 		hud.set_trade("")
 
@@ -548,6 +567,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == KEY_L and not player.dead:
 		if trunk_open:
 			_close_trunk()
+		elif player.vehicle == null and player.near_vehicle != null and locks.car_locked(player.near_vehicle):
+			open_ask(locks.car_ask(player.near_vehicle))
 		elif player.trunk_vehicle() != null:
 			close_text()
 			trunk_open = true
@@ -565,8 +586,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		Sfx.play("ui")
 		return
 	if key == KEY_E:
-		if trade_open or craft_open or shop_open or bed_open or pet_of != null:
+		if trade_open or craft_open or shop_open or bed_open or pet_of != null or ask != null:
 			pet_of = null
+			ask = null
 			trade_open = false
 			craft_open = false
 			shop_open = false
@@ -614,6 +636,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == KEY_Q and trade_open:
 		gear_page = not gear_page
 		Sfx.play("ui")
+		return
+	if key == KEY_C and diff_open:
+		Sfx.play("ui")
+		Difficulty.next_infect()
 		return
 	if key == KEY_C and trade_open and not gear_page:
 		Sfx.play("ui")
@@ -680,6 +706,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		trunk_page = posmod(trunk_page + (-1 if key == KEY_LEFT else 1), player.trunk_pages(trunk_of).size())
 		Sfx.play("ui")
 		return
+	if craft_open and (key == KEY_LEFT or key == KEY_RIGHT):
+		craft_page = posmod(craft_page + (-1 if key == KEY_LEFT else 1), player.craft_pages())
+		Sfx.play("ui")
+		return
 	if trade_open and gear_page and (key == KEY_LEFT or key == KEY_RIGHT):
 		gear_tab = posmod(gear_tab + (-1 if key == KEY_LEFT else 1), Trader.TABS.size())
 		Sfx.play("ui")
@@ -690,6 +720,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		Sfx.play("ui")
 		return
 	var n := key - KEY_0
+	if ask != null:
+		if key == KEY_LEFT or key == KEY_RIGHT:
+			ask.turned(-1 if key == KEY_LEFT else 1)
+			Sfx.play("ui")
+		elif n >= 0 and n <= 9:
+			Sfx.play("ui")
+			var said: String = ask.pressed(n, event.shift_pressed)
+			if said != "":
+				hud.show_message(said, 3.0)
+		return
 	if build_open:
 		if n >= 0 and n <= 9 and (n + 9) % 10 < player.build_list().size():
 			Sfx.play("ui")
@@ -740,7 +780,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if craft_open:
 		if n >= 0 and n <= 7:
-			hud.show_message(player.craft(posmod(n - 1, 8)), 2.5)
+			hud.show_message(player.craft(craft_page * Player.CRAFT_PAGE + posmod(n - 1, 8)), 2.5)
 		elif n == 8:
 			hud.show_message(player.take_stash_ammo(), 2.5)
 		elif n == 9:
@@ -796,10 +836,27 @@ func _touch_pet() -> void:
 	Sfx.play("ui")
 
 
+## 고르는 창을 띄워요
+func open_ask(a: Ask) -> void:
+	close_text()
+	a.main = self
+	a.player = player
+	a.world = world
+	ask = a
+	Sfx.play("ui")
+
+
+## 자물쇠 따는 창을 띄워요. 문이면 cell, 차면 car
+func open_lock(cell: Vector2i, car: Vehicle) -> void:
+	close_text()
+	lock_panel.begin(cell, car)
+
+
 ## 글로 된 창(거래, 기술, 수첩 등)을 닫아요. 이 창들은 한 번에 하나만 떠요. 닫은 게 있으면 true
 func close_text() -> bool:
-	var any := build_open or note_open or trade_open or craft_open or shop_open or bed_open or skills_open or books_open or dev_open or diff_open or trunk_open or pet_of != null
+	var any := build_open or note_open or trade_open or craft_open or shop_open or bed_open or skills_open or books_open or dev_open or diff_open or trunk_open or pet_of != null or ask != null
 	pet_of = null
+	ask = null
 	build_open = false
 	note_open = false
 	trade_open = false
@@ -820,7 +877,8 @@ func close_menus() -> bool:
 	any = hud.close_help() or bag_open or body_open or any
 	bag_open = false
 	body_open = false
-	any = lift.step_out() or any
+	any = lift.step_out() or lock_panel.open or any
+	lock_panel.shut()
 	return hud.close_world_map() or any
 
 
@@ -940,7 +998,7 @@ func _dev_key(n: int) -> String:
 		_dev_count += 1
 		var id := "dev,%d,%d" % [Time.get_ticks_msec(), _dev_count]
 		var v := _make_vehicle({"id": id, "kind": kind, "x": world.center_of(spot).x, "y": world.center_of(spot).y,
-			"dir": 0.0, "fuel": Vehicle.KINDS[kind]["tank"], "hp": Vehicle.KINDS[kind]["hp"], "air": false, "tint": _dev_count % 12,
+			"dir": 0.0, "fuel": Vehicle.KINDS[kind]["tank"], "hp": Vehicle.KINDS[kind]["hp"], "keyed": true, "air": false, "tint": _dev_count % 12,
 			"shells": Vehicle.GUNS[Vehicle.KINDS[kind]["gun"]]["rounds"] if Vehicle.KINDS[kind].has("gun") else 0})
 		v.used = true
 		_veh_used[id] = true
@@ -1639,6 +1697,9 @@ func _bed_key(n: int, bed: Vector2i) -> String:
 ## 주민이 있으면 그중 한 명이 침상 옆에서 뒤를 잇고, 없으면 새 생존자가 도시 한가운데 광장으로 들어와요.
 ## 어느 쪽이든 거점과 창고, 가게 금고, 지도는 그대로 남아요.
 func _on_player_died() -> void:
+	# 병에 걸린 채 죽으면 그 몸이 일어나요.
+	if player.vit.infected and player.level == 0:
+		make_zombie_at(player.position, "walker")
 	var beds := world.occupied_beds()
 	if beds.is_empty():
 		# 거점이 멀어서 지도에서 치워져 있어도, 거기 사는 주민이 뒤를 이어요.

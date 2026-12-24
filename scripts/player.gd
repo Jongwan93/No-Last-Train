@@ -111,6 +111,9 @@ const RECIPES: Array[Dictionary] = [
 	{"id": "a:ironpads", "name": "철판 어깨갑옷", "cost": {"scrap": 3, "part": 1}, "desc": "팔과 목을 가려 줘요. 걸을 때 철컥거려요"},
 	{"id": "a:ironshin", "name": "철판 정강이갑옷", "cost": {"scrap": 3, "part": 1}, "desc": "정강이를 단단히 가려 줘요. 걸을 때 철컥거려요"},
 	{"id": "a:fleece", "name": "양털 외투", "cost": {"wool": 4}, "desc": "가슴과 팔을 가려 줘요. 겨울에 덜 지쳐요"},
+	{"id": "pick", "name": "철사 따개 3개", "make": 3, "cost": {"part": 1}, "desc": "자물쇠를 조용히 열어요. 서툴면 부러져요"},
+	{"id": "hook", "name": "갈고리 의수", "cost": {"part": 2, "scrap": 1}, "desc": "잃은 손 자리에 달아요"},
+	{"id": "peg", "name": "나무 의족", "cost": {"plank": 1, "part": 1}, "desc": "잃은 발 자리에 달아요"},
 ]
 
 const VAULT_COST := 10.0
@@ -163,6 +166,10 @@ var asleep := false               # 자는 중 (움직이거나 싸울 수 없�
 var lying := Vector2.ZERO         # 누워 있는 자리의 가운데 (그리기용)
 var near_bed := Vector2i(-1, -1)  # 바로 옆의 누울 자리 (없으면 -1)
 var wet := 0.0                    # 옷이 젖은 정도. 0 = 보송보송, 100 = 흠뻑
+var locks: Locks = null            # 잠긴 문과 차 (main.gd가 넣어요)
+var _chore := {}                  # 가만히 서서 하는 일: {"t", "need", "done", "hp", "at", "sound"}
+var vit := Vitals.new()           # 감염과 면역, 곪은 상처, 잘라 낸 팔다리 (vitals.gd)
+var stuff := {}                   # 약, 연장 같은 자잘한 물건: 이름 → 개수 (items.gd)
 var building := false             # 지을 것을 골라서 자리를 보는 중인지 (B로 고르고 왼쪽 클릭이나 E로 지어요)
 var reload_t := 0.0               # 재장전이 남은 시간
 var taken: Array[int] = []        # 열린 창이 쓰는 중이라 내가 안 받는 글쇠 (main.gd가 정해요)
@@ -287,6 +294,7 @@ func drowsy() -> float:
 
 func _ready() -> void:
 	add_to_group("player")
+	vit.p = self
 	if armors.is_empty():
 		_dress()
 
@@ -324,6 +332,7 @@ func _process(delta: float) -> void:
 		aiming = false
 		building = false
 		_drive(delta)
+		_work_chore(delta)
 		return
 	if _busy:
 		repair_progress = 0.0
@@ -367,6 +376,8 @@ func _process(delta: float) -> void:
 						hint = "E: 문 닫기" if world.tile_at(near_door) == "o" else "E: 문 열기"
 		_repair(delta)
 		_read(delta)
+		vit.work(delta)
+		_work_chore(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -436,6 +447,8 @@ func _drive(delta: float) -> void:
 	# W 앞으로, S 브레이크와 후진, A / D 핸들
 	var inp := _input_dir()
 	var v := vehicle
+	if locks != null and locks.no_key(v):
+		inp = Vector2.ZERO             # 열쇠가 없으면 시동이 안 걸려요
 	v.step(delta, -inp.y, inp.x)
 	if vehicle == null:
 		return   # 망가지거나 추락해서 내렸어요
@@ -508,6 +521,9 @@ func use_vehicle() -> bool:
 	if near_vehicle.broken():
 		message.emit("망가졌어요. 부품이 있으면 고칠 수 있을 것 같아요")
 		return true
+	if locks != null and locks.car_locked(near_vehicle):
+		locks.main.open_ask(locks.car_ask(near_vehicle))
+		return true
 	vehicle = near_vehicle
 	vehicle.rider = self
 	vehicle.used = true
@@ -521,6 +537,12 @@ func use_vehicle() -> bool:
 	if vehicle.kind == "boat" and prof["sail"] < 1:
 		message.emit("모터를 다룰 줄 몰라요. 노를 저어야겠어요")
 	Sfx.play("door" if vehicle.kind != "horse" else "hoof", position)
+	if locks != null:
+		var note := locks.look_in(vehicle)
+		if note != "":
+			message.emit(note)
+		if locks.no_key(vehicle):
+			locks.main.open_ask(locks.car_ask(vehicle))
 	return true
 
 
@@ -615,6 +637,8 @@ func trunk_vehicle() -> Vehicle:
 		return null
 	if vehicle != null:
 		return null if vehicle.air or vehicle.alt > 0.05 or absf(vehicle.speed) > 20.0 else vehicle
+	if near_vehicle != null and locks != null and locks.car_locked(near_vehicle):
+		return null
 	return near_vehicle
 
 
@@ -632,6 +656,7 @@ func trunk_pages(v: Vehicle) -> Array:
 	var books := {}
 	for id: String in manuals:
 		books["book:" + id] = true
+	gear.append_array(Items.LIST.keys())
 	for item: String in v.cargo:
 		if item.begins_with("book:"):
 			books[item] = true
@@ -910,7 +935,7 @@ func _move(delta: float) -> void:
 			regen *= 0.6 if hunger > 90.0 else 0.8
 		var cold: float = WorldMap.SEASON_REGEN[world.season]   # 겨울에는 쉽게 지쳐요
 		var warm := (0.5 if worn.get("neck", "") == "scarf" else 0.0) + (0.5 if body_armor == "fleece" else 0.0)
-		regen *= lerpf(cold, 1.0, warm)
+		regen *= lerpf(cold, 1.0, warm) * vit.vigor()
 		regen *= (1.0 - CHILL[world.season] * wet / 100.0) * (1.0 - 0.45 * drowsy())
 		stamina = minf(max_stamina(), stamina + regen * delta)
 	if exhausted and stamina >= EXHAUST_RECOVER:
@@ -1270,7 +1295,7 @@ func _start_swing(kind: String, dir: Vector2, cooldown: float) -> void:
 ## 왼쪽 클릭: 든 무기로 공격해요. 근접 무기는 휘두르고, 총은 쏴요.
 func attack(dir: Vector2) -> void:
 	building = false
-	if not _can_fight():
+	if not _can_fight() or vit.cutting != "":
 		return
 	var id := _attack_hand()
 	var w: Dictionary = Gear.WEAPONS[id]
@@ -1299,11 +1324,25 @@ func attack(dir: Vector2) -> void:
 		z.call("hurt", dmg, position)
 		gain_tree_xp("combat", 4.0)
 		hit = true
+	if not hit:
+		hit = _bash_door(dir, w)
 	if hit:
 		world.make_noise(position, w["noise"])
 		Sfx.play("hit")
 		get_tree().call_group("fx_shake", "shake", 2.5)
 		_wear_weapon(id)
+
+
+## 앞에 적이 없고 닫힌 문이 있으면 문을 때려요. 바리케이드나 울타리는 못 부숴요
+func _bash_door(dir: Vector2, w: Dictionary) -> bool:
+	if level != 0 or equipped == "fists":
+		return false
+	var cell := world.cell_of(position + dir * 40.0)
+	if world.tile_at(cell) != "d" or (world.is_base(cell) and not (locks != null and locks.locked(cell))):
+		return false
+	world.damage_barrier(cell, w["damage"] * 0.22)
+	world.make_noise(position, 260.0)
+	return true
 
 
 ## 이번에 쓸 손의 무기. 한 손에만 총이 있으면 조준할 때는 총, 아닐 때는 다른 손을 써요.
@@ -1390,6 +1429,9 @@ func wear(id: String) -> void:
 func hold(id: String, left: bool) -> void:
 	reload_t = 0.0
 	Sfx.play("ui")
+	if not can_hold(id, left):
+		message.emit("남은 손으로는 들 수 없어요")
+		return
 	if left:
 		if off_hand == id:
 			off_hand = ""
@@ -1407,7 +1449,26 @@ func hold(id: String, left: bool) -> void:
 	_take_right(id)
 
 
+## 손을 잃으면 하나만 들 수 있어요. 갈고리를 달면 두 손 무기도 받칠 수 있고, 두 손을 다 잃으면 아무것도 못 들어요
+func can_hold(id: String, left: bool = false) -> bool:
+	var lost := vit.hands_lost()
+	if lost == 0 or id == "fists":
+		return true
+	return not left and (lost < 2 or vit.hooked()) and (not id in Gear.TWO_HANDED or vit.hooked())
+
+
+## 손을 잃었을 때: 더는 못 드는 것을 놓아요
+func drop_unholdable() -> void:
+	if off_hand != "" and not can_hold(off_hand, true):
+		off_hand = ""
+	if not can_hold(equipped):
+		equipped = "fists"
+	reload_t = 0.0
+
+
 func _take_right(id: String) -> void:
+	if not can_hold(id):
+		return
 	equipped = id
 	if off_hand == id or id in Gear.TWO_HANDED:
 		off_hand = ""
@@ -1594,8 +1655,39 @@ func start_reload() -> void:
 		message.emit("%s이(가) 없어요" % Arsenal.AMMO[w["ammo"]]["name"])
 		return
 	_reloading = id
-	reload_t = w["reload"] * perk_f("reload_time", 1.0) * (1.0 + 0.5 * arm_pain())
+	reload_t = w["reload"] * perk_f("reload_time", 1.0) * (1.0 + 0.5 * arm_pain()) * (1.0 + 0.7 * vit.hands_lost())
 	Sfx.play("reload")
+
+
+## 가만히 서서 하는 일을 시작해요 (문 젖히기, 배선 잇기, 시체 옮기기 등). 움직이거나 맞으면 그만둬요.
+## 다 되면 done을 불러요. sound = 하는 동안 되풀이할 소리
+func begin_chore(seconds: float, done: Callable, sound: String = "") -> void:
+	_chore = {"t": 0.0, "need": maxf(0.05, seconds), "done": done, "hp": health, "sound": sound, "beat": 0.0}
+
+
+func _work_chore(delta: float) -> void:
+	if _chore.is_empty():
+		return
+	var rolling := vehicle != null and absf(vehicle.speed) > 20.0
+	if (moving and vehicle == null) or rolling or _busy or health < _chore["hp"] - 1.0:
+		_chore = {}
+		message.emit("하던 일을 멈췄어요")
+		return
+	_chore["hp"] = minf(_chore["hp"], health)
+	_chore["t"] += delta
+	_chore["beat"] -= delta
+	if _chore["sound"] != "" and _chore["beat"] <= 0.0:
+		_chore["beat"] = 1.1
+		Sfx.play(_chore["sound"], position, -5.0)
+	if _chore["t"] >= _chore["need"]:
+		var done: Callable = _chore["done"]
+		_chore = {}
+		done.call()
+
+
+## 하고 있는 일이 얼마나 됐는지 0 ~ 1
+func chore_progress() -> float:
+	return clampf(_chore["t"] / _chore["need"], 0.0, 1.0) if not _chore.is_empty() else 0.0
 
 
 func _update_reload(delta: float) -> void:
@@ -1617,7 +1709,7 @@ func _update_reload(delta: float) -> void:
 
 ## Z키: 가진 무기를 차례로 바꿔 들어요.
 func cycle_weapon() -> void:
-	var order: Array = weapons.keys()
+	var order: Array = weapons.keys().filter(func(id: String) -> bool: return can_hold(id))
 	order.append("fists")
 	var i := order.find(equipped)
 	_take_right(order[(i + 1) % order.size()])
@@ -2037,6 +2129,8 @@ func dismantle() -> void:
 
 
 func open_door(cell: Vector2i) -> void:
+	if locks != null and locks.stops(cell):
+		return
 	if world.toggle_door(cell):
 		Sfx.play("door", position)
 		world.make_noise(position, NOISE_DOOR * perk_f("step_noise", 1.0))
@@ -2063,6 +2157,10 @@ func use_door() -> bool:
 				if world.cell_of(n.position) == near_door:
 					message.emit("문간에 누가 있어서 닫을 수 없어요")
 					return true
+	if locks != null and locks.locked(near_door) and not locks.from_inside(near_door):
+		locks.stops(near_door)
+		locks.main.open_ask(locks.door_ask(near_door))
+		return true
 	open_door(near_door)
 	return true
 
@@ -2138,16 +2236,23 @@ func craft(index: int) -> String:
 	match r["id"]:
 		"part": parts += 1
 		"trap": traps += 1
-		_: add_item(r["id"], 1)
+		_: add_item(r["id"], r.get("make", 1))
 	gain_tree_xp("engineer", 6.0)
 	return "%s을(를) 만들었어요" % r["name"]
 
 
-func craft_menu_text() -> String:
+## 작업대 창의 한 쪽에 여덟 개씩 (글쇠 1~7과 0)
+const CRAFT_PAGE := 8
+
+func craft_pages() -> int:
+	return ceili(RECIPES.size() / float(CRAFT_PAGE))
+
+
+func craft_menu_text(page: int = 0) -> String:
 	var f: Dictionary = world.facilities.get(near_cell, {})
-	var lines: Array[String] = ["작업대", ""]
-	for i in RECIPES.size():
-		var r := RECIPES[i]
+	var lines: Array[String] = ["작업대", "◀      만들 것   (%d / %d쪽)      ▶" % [page + 1, craft_pages()], ""]
+	for i in mini(CRAFT_PAGE, RECIPES.size() - page * CRAFT_PAGE):
+		var r := RECIPES[page * CRAFT_PAGE + i]
 		lines.append("  %d   %s   ← %s" % [i + 1 if i < 7 else 0, r["name"], cost_text(r["cost"])])
 		lines.append("        %s" % r["desc"])
 	lines.append("")
@@ -2253,7 +2358,14 @@ func carried_weight() -> float:
 	return planks * ITEM_WEIGHT["plank"] + food * ITEM_WEIGHT["food"] \
 		+ bandages * ITEM_WEIGHT["bandage"] + scrap * ITEM_WEIGHT["scrap"] \
 		+ parts * ITEM_WEIGHT["part"] + traps * ITEM_WEIGHT["trap"] + _gear_weight() \
-		+ fuel * ITEM_WEIGHT["fuel"] + feeds * ITEM_WEIGHT["feed"] + wool * ITEM_WEIGHT["wool"] + _manual_count() * ITEM_WEIGHT["manual"]
+		+ fuel * ITEM_WEIGHT["fuel"] + feeds * ITEM_WEIGHT["feed"] + wool * ITEM_WEIGHT["wool"] + _manual_count() * ITEM_WEIGHT["manual"] + _stuff_weight()
+
+
+func _stuff_weight() -> float:
+	var total := 0.0
+	for id: String in stuff:
+		total += stuff[id] * Items.LIST[id]["weight"]
+	return total
 
 
 func _manual_count() -> int:
@@ -2284,7 +2396,7 @@ func get_item(item: String) -> int:
 		return mods.get(item.substr(4), 0)
 	if item.begins_with("book:"):
 		return manuals.get(item.substr(5), 0)
-	return 0
+	return stuff.get(item, 0)
 
 
 func add_item(item: String, n: int) -> void:
@@ -2322,6 +2434,11 @@ func add_item(item: String, n: int) -> void:
 		"scrap": scrap += n
 		"part": parts += n
 		"trap": traps += n
+		_:
+			if Items.LIST.has(item):
+				stuff[item] = stuff.get(item, 0) + n
+				if stuff[item] <= 0:
+					stuff.erase(item)
 
 
 func _gear_weight() -> float:
@@ -2363,7 +2480,7 @@ func _search(delta: float) -> void:
 	if moving or not Input.is_physical_key_pressed(KEY_F):
 		search_progress = 0.0
 		return
-	search_progress += delta / (SEARCH_TIME * perk_f("search_time", 1.0))
+	search_progress += delta / (SEARCH_TIME * perk_f("search_time", 1.0) * (1.0 + 0.5 * vit.hands_lost()))
 	if search_progress < 1.0:
 		return
 	search_progress = 0.0
@@ -2487,17 +2604,17 @@ func _pain(ids: Array[String]) -> float:
 	for id in ids:
 		if wounds.has(id):
 			worst = maxf(worst, wounds[id]["sev"] * (0.5 if wounds[id]["band"] else 1.0))
-	return clampf(worst / 50.0, 0.0, 1.0)
+	return clampf(worst / 50.0, 0.0, 1.0) * (0.3 if vit.dull > 0.0 else 1.0)
 
 
 ## 다리를 다친 정도 (0~1). 절뚝거리고, 심하면 못 뛰어요.
 func limp() -> float:
-	return _pain(Body.LEGS)
+	return clampf(maxf(_pain(Body.LEGS), vit.lame()), 0.0, 1.0)
 
 
 ## 팔을 다친 정도 (0~1). 휘두르는 힘과 조준이 나빠져요.
 func arm_pain() -> float:
-	return _pain(Body.ARMS)
+	return clampf(_pain(Body.ARMS) + 0.25 * vit.hands_lost(), 0.0, 1.0)
 
 
 ## 비를 안 맞는 곳에 있는지: 지붕 아래나, 지붕 있는 차 안
@@ -2523,12 +2640,14 @@ func _update_body(delta: float) -> void:
 	if not asleep:
 		tired = minf(100.0, tired + 100.0 / TIRE_TIME * delta)
 	_update_wet(delta)
-	var lost := 0.0
+	var lost := vit.update(delta)
 	var resting := 3.0 if in_safe_zone and not moving else 1.0
 	for id: String in wounds.keys():
 		var w: Dictionary = wounds[id]
 		lost += w["bleed"] * delta
 		w["bleed"] = maxf(0.0, w["bleed"] - Body.BLEED_STOP * delta)
+		if w.get("germ", 0.0) > 25.0:
+			continue                   # 곪은 상처는 소독하기 전에는 안 아물어요
 		w["sev"] -= (Body.HEAL_BANDAGED if w["band"] or w["kind"] == "bruise" else Body.HEAL) * resting * delta
 		if w["sev"] <= 0.0:
 			wounds.erase(id)
@@ -2557,6 +2676,7 @@ func moods() -> Array:
 		out.append(["breath", 3 if exhausted else 1, "숨이 턱까지 찼어요" if exhausted else "숨이 차요"])
 	if hunger > 45.0:
 		out.append(["hunger", 1 if hunger < 70.0 else (2 if hunger < 90.0 else 3), "출출해요" if hunger < 70.0 else ("배고파요" if hunger < 90.0 else "굶주렸어요")])
+	vit.moods(out)
 	if tired > DROWSY:
 		out.append(["tired", 1 if tired < 75.0 else (2 if tired < SLEEPY else 3), "졸려요" if tired < 75.0 else ("피곤해서 몸이 무거워요" if tired < SLEEPY else "눈이 저절로 감겨요")])
 	if wet > 30.0:
@@ -2689,6 +2809,8 @@ func become(new_name: String, pos: Vector2) -> void:
 	fuel = 0
 	feeds = 0
 	wool = 0
+	stuff = {}
+	vit.reset()
 	manuals = {}
 	reading = ""
 	read_done = {}
@@ -2704,6 +2826,7 @@ func become(new_name: String, pos: Vector2) -> void:
 	lift = 0.0
 	pose = ""
 	_busy = false
+	_chore = {}
 	dead = false
 	job = "none"
 	traits = []
@@ -2752,8 +2875,8 @@ func become(new_name: String, pos: Vector2) -> void:
 
 # ---------------------------------------------------------------- 피해
 
-## part = 맞은 부위 (비우면 아무 데나), blunt = 부딪히거나 떨어져서 다쳤는지
-func hurt(amount: float, part: String = "", blunt: bool = false) -> void:
+## part = 맞은 부위 (비우면 아무 데나), blunt = 부딪히거나 떨어져서 다쳤는지, by = 누구한테 ("zombie"면 물릴 수 있어요)
+func hurt(amount: float, part: String = "", blunt: bool = false, by: String = "") -> void:
 	if dead or away:
 		return
 	if vehicle != null and vehicle.stats()["cover"] and not vehicle.broken() and amount < 50.0:
@@ -2769,6 +2892,8 @@ func hurt(amount: float, part: String = "", blunt: bool = false) -> void:
 		return
 	if part == "":
 		part = Body.random_part()
+		while vit.missing.has(part):
+			part = Body.random_part()
 	if asleep:
 		amount *= 1.4                  # 자다가 맞으면 막을 새가 없어요
 	var got := amount * (1.0 - block_at(part)) * perk_f("damage_taken", 1.0)
@@ -2780,6 +2905,10 @@ func hurt(amount: float, part: String = "", blunt: bool = false) -> void:
 		var bleed: float = Body.WOUNDS[kind]["bleed"]
 		wounds[part] = {"kind": Body.worse(old["kind"], kind), "sev": minf(100.0, old["sev"] + got * 1.6),
 			"bleed": maxf(old["bleed"], bleed), "band": old["band"] and bleed <= 0.0}
+		for more: String in ["germ", "bite", "stump"]:
+			if old.has(more):
+				wounds[part][more] = old[more]
+		vit.on_wound(wounds[part], by)
 	hurt_flash = 0.3
 	Sfx.play("hurt")
 	get_tree().call_group("fx_shake", "shake", 7.0)
@@ -2822,7 +2951,7 @@ func to_save() -> Dictionary:
 		"fr_level": fr_level, "fr_xp": fr_xp, "skill_points": skill_points, "skills": skills.keys(),
 		"tree_level": tree_level, "tree_xp": tree_xp, "tree_points": tree_points,
 		"light_on": light_on, "fuel": fuel, "feeds": feeds, "wool": wool, "manuals": manuals, "prof": prof, "reading": reading, "read_done": read_done,
-		"riding": vehicle.id if vehicle != null else "",
+		"riding": vehicle.id if vehicle != null else "", "stuff": stuff, "vit": vit.to_save(),
 	}
 
 
@@ -2900,6 +3029,11 @@ func from_save(d: Dictionary) -> void:
 	elif bool(d.get("has_pipe", false)):
 		has_pipe = true   # 예전 저장
 	wounds = Body.from_save(d.get("wounds", {}))
+	vit.from_save(d.get("vit", {}))
+	stuff = {}
+	for id: String in d.get("stuff", {}):
+		if Items.LIST.has(id):
+			stuff[id] = int(d["stuff"][id])
 	hunger = float(d.get("hunger", 15.0))
 	wet = float(d.get("wet", 0.0))
 	tired = float(d.get("tired", 20.0))

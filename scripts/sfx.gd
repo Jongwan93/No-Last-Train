@@ -216,6 +216,7 @@ static func pack(samples: PackedFloat32Array, volume: float, rate: int, loop: bo
 
 
 func _build() -> void:
+	Sounds.build(self)
 	_streams["step"] = _stream(_noise(0.06, 2.5, 0.25), 0.5)
 	_streams["whoosh"] = _stream(_whoosh(0.2, 0.5), 0.3)
 	_streams["climb"] = _stream(_mix(_noise(0.3, 1.0, 0.12), _tone(0.12, 180.0, 120.0, 2.0), 0.4), 0.35)

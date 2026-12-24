@@ -167,7 +167,7 @@ func _process(delta: float) -> void:
 		attack_t += delta
 		if attack_t >= ATTACK_WINDUP:
 			if dist < ATTACK_RANGE + 10.0 and same_level and world.reach_clear(position, player.position, level):
-				player.hurt(_stats["damage"])
+				player.hurt(_stats["damage"], "", false, "zombie")
 			attack_t = -1.0
 			_cooldown = ATTACK_COOLDOWN
 		return

@@ -68,6 +68,18 @@ func _icon(id: String, c: Vector2) -> void:
 				var at := c + Vector2(-8 + k * 8, 3 if k == 1 else -4)
 				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -9), at + Vector2(3.6, 1), at + Vector2(-3.6, 1)]), w)
 				draw_circle(at + Vector2(0, 2.4), 3.9, w)
+		"germ":
+			# 곪은 상처: 붉게 부은 자리에서 번지는 줄
+			draw_circle(c, 5.5, w)
+			for k in 8:
+				var out := Vector2.from_angle(TAU * k / 8.0 + 0.2)
+				draw_line(c + out * 8.0, c + out * (13.0 if k % 2 == 0 else 10.5), w, 2.2)
+		"fever":
+			# 체온계
+			draw_line(c + Vector2(4, -12), c + Vector2(-3, 4), w, 7.0)
+			draw_circle(c + Vector2(-5, 8), 6.4, w)
+			draw_line(c + Vector2(3, -8), c + Vector2(-4, 7), Color("a8332c"), 2.4)
+			draw_circle(c + Vector2(-5, 8), 3.4, Color("a8332c"))
 		"load":
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-7, -5), c + Vector2(7, -5), c + Vector2(12, 11), c + Vector2(-12, 11)]), w)
 			draw_arc(c + Vector2(0, -7), 4.0, 0.0, TAU, 12, w, 2.5)

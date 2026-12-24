@@ -94,6 +94,8 @@ var alt := 0.0                   # 화면에 보이는 높이 (0 = 내려앉음,
 var level := 0                   # 내려앉은 옥상의 층수 (0 = 땅. 헬기만)
 var _clear := 0.0                 # 아래 건물에 닿지 않게 더 떠오른 높이
 var used := false                # 플레이어가 타거나 연료를 넣거나 고치거나 짐을 실은 적이 있는지 (그런 것만 저장해요)
+var keyed := false               # 열쇠가 있거나 배선을 이어 둔 차 (locks.gd)
+var looked := false              # 차 안에서 열쇠를 찾아봤는지
 var wear := {}                   # 짐칸에 실은 무기의 남은 내구도: "w:이름" → 내구도
 var cargo := {}                  # 짐칸에 실은 물건: 이름 → 개수
 var rider: Player = null
@@ -692,7 +694,7 @@ func add_cargo(item: String, n: int) -> void:
 func to_record() -> Dictionary:
 	return {"id": id, "kind": kind, "x": position.x, "y": position.y, "dir": heading.angle(),
 		"fuel": fuel, "hp": hp, "air": air, "tint": tint, "cargo": cargo.duplicate(), "wear": wear.duplicate(), "level": level,
-		"shells": shells, "meter": meter, "trip": trip}
+		"shells": shells, "meter": meter, "trip": trip, "keyed": keyed, "looked": looked}
 
 
 func from_record(d: Dictionary) -> void:
@@ -709,6 +711,8 @@ func from_record(d: Dictionary) -> void:
 	shells = int(d.get("shells", 0))
 	meter = float(d.get("meter", -1.0))
 	trip = float(d.get("trip", 0.0))
+	keyed = bool(d.get("keyed", d.has("trip")))   # 예전 저장에서 타던 차는 열쇠가 있던 걸로 쳐요
+	looked = bool(d.get("looked", keyed))
 	aim = heading.angle()
 	cargo = {}
 	for item: String in d.get("cargo", {}):

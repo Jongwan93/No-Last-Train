@@ -36,6 +36,7 @@ static func write(main: Node) -> bool:
 		"zombies": spots,
 		"vehicles": main.vehicles_to_save(),
 		"ranch": main.ranch.to_save(),
+		"locks": main.locks.to_save(),
 		"zactive": main._zactive.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
 		"zpop": main._zpop.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y, main._zpop[k][0], main._zpop[k][1]]),
 	}
@@ -87,6 +88,7 @@ static func read(main: Node) -> bool:
 	main.bounty.from_save(data.get("bounty", {}))
 	main.goals.from_save(data.get("goals", []))
 	main.ranch.from_save(data.get("ranch", {}))
+	main.locks.from_save(data.get("locks", {}))
 	for z: Node in main.zombies.get_children():
 		main.zombies.remove_child(z)
 		z.queue_free()

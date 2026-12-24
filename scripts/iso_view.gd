@@ -3300,7 +3300,7 @@ func _draw_player() -> void:
 			var c := player.near_furniture
 			_m.circle(_iso_t(c.x + 0.5, c.y + 0.5) - Vector2(0, 46), 2.2, Color(1.0, 0.95, 0.6, 0.45 + 0.35 * sin(_time * 4.0)))
 	# 상자를 뒤지는 동안 머리 위에 진행 막대가 차올라요.
-	var work := maxf(player.search_progress, player.repair_progress)
+	var work := maxf(maxf(player.search_progress, player.repair_progress), maxf(player.vit.cut_progress(), player.chore_progress()))
 	if work > 0.0:
 		var at := _iso(player.position) - Vector2(18, player.lift * WorldMap.LOW_H + 62)
 		_m.rect(Rect2(at, Vector2(36, 6)), Color(0, 0, 0, 0.6))

@@ -31,7 +31,7 @@ var haggle := 0.0                 # 장사꾼 직업의 흥정 보너스 (main.g
 var population := 0.0             # 0~100. 음식과 붕대를 팔수록 올라요
 
 ## 장비 쪽의 갈래. 총과 부착물은 거점마다, 날마다 다른 것이 들어와요
-const TABS: Array[String] = ["장비", "총", "탄약", "부착물", "가축"]
+const TABS: Array[String] = ["장비", "총", "탄약", "부착물", "가축", "약과 연장"]
 var stock_day := 0                # 총과 부착물이 몇 번 바뀌었는지
 
 var _rng := RandomNumberGenerator.new()
@@ -153,6 +153,8 @@ func catalog(tab: int = 0) -> Array:
 			var kind: String = kinds.pop_at(pick.randi_range(0, kinds.size() - 1))
 			out.append({"item": "pet:" + kind, "count": 1, "price": Ranch.FARM[kind]["price"], "rep": Ranch.FARM[kind]["rep"]})
 		return out
+	if tab == 5:
+		return Items.shelf(hash([cell, stock_day, "shelf"]), 9)
 	var ids: Array = Arsenal.GUNS.keys() if tab == 1 else Arsenal.MODS.keys()
 	var left := 8
 	while left > 0 and not ids.is_empty():
@@ -218,7 +220,7 @@ func gear_menu_text(p: Player, tab: int = 0) -> String:
 			note = "   (평판 %d 필요)" % g["rep"]
 		lines.append("  %d   %s   -%d원%s" % [(i + 1) % 10, name, gear_price(i, tab), note])
 	lines.append("")
-	if tab in [1, 3, 4]:
+	if tab in [1, 3, 4, 5]:
 		lines.append("아침마다 들어오는 %s 달라요" % ("짐승이" if tab == 4 else "물건이"))
 	if tab == 4:
 		lines.append("내 짐승을 이 거점에 데려오면 넘길 수도 있어요 (곁에서 X)")

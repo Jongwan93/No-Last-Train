@@ -12,7 +12,7 @@ const SLOT_GAP := 49.0
 const LIST := Rect2(372, 66, 344, 264)
 const GUN := Rect2(372, 336, 344, 74)      # 손에 든 총과 거기 단 것들
 const ROW := 24.0
-const GROUPS := {"w": "무기", "a": "옷과 방어구", "x": "쓸 것", "m": "재료", "b": "책", "g": "탄약", "p": "부착물"}
+const GROUPS := {"w": "무기", "a": "옷과 방어구", "x": "쓸 것", "t": "약", "o": "연장과 잡동사니", "m": "재료", "b": "책", "g": "탄약", "p": "부착물"}
 
 var _scroll := 0.0
 var _rows: Array = []             # [item, 이름, 개수, 무게] 또는 [묶음 이름]
@@ -43,6 +43,8 @@ func rows() -> Array:
 	add.call("p", Arsenal.MODS.keys().map(func(id: String) -> String: return "mod:" + id))
 	add.call("a", Gear.ARMORS.keys().map(func(id: String) -> String: return "a:" + id))
 	add.call("x", ["food", "bandage", "trap", "fuel", "feed"])
+	for group: String in ["t", "o"]:
+		add.call(group, Items.LIST.keys().filter(func(id: String) -> bool: return Items.LIST[id]["group"] == group))
 	add.call("m", ["plank", "scrap", "part", "wool"])
 	add.call("b", player.manual_ids().map(func(id: String) -> String: return "book:" + id))
 	return out
@@ -66,6 +68,8 @@ func _actions(item: String) -> Array:
 		out.append(["감기", func() -> void: player.use_bandage()])
 	elif item.begins_with("book:"):
 		out.append(["읽기", func() -> void: player.message.emit(player.start_reading(item.substr(5)))])
+	elif Items.LIST.has(item) and Items.LIST[item].has("use"):
+		out.append([Items.LIST[item]["use"], func() -> void: player.message.emit(Items.use(player, item))])
 	if player.vehicle == null:
 		out.append(["버리기", func() -> void: player.drop_item(item, 1)])
 	return out
@@ -230,6 +234,8 @@ func _chip(c: Vector2, item: String) -> void:
 		col = Color("7f8790") if Gear.WEAPONS[item.substr(2)]["gun"] else Color("8a6238")
 	elif item.begins_with("mod:"):
 		col = Color("5f86a8")
+	elif Items.LIST.has(item):
+		col = Color(String(Items.LIST[item]["color"]))
 	else:
 		col = {"food": Color("b0793a"), "bandage": Color("e4e0d4"), "plank": Color("b5814a"), "scrap": Color("7d848a"), "part": Color("9aa8b0"),
 			"trap": Color("5a5f66"), "fuel": Color("b0413a"), "feed": Color("c2a04e"), "wool": Color("e9e2d2")}.get(item, Color("4f6fa0") if item.begins_with("book:") else Color("c9a23b"))
@@ -278,6 +284,8 @@ static func describe(item: String) -> String:
 		var m: Dictionary = Arsenal.MODS[item.substr(4)]
 		var names: Array = m["kinds"].map(func(k: String) -> String: return Arsenal.KINDS[k]["label"])
 		return "%s   ·   %s   ·   %s" % [m["name"], m["note"], ", ".join(names)]
+	if Items.LIST.has(item):
+		return "%s   ·   %s" % [Items.LIST[item]["name"], Items.LIST[item]["note"]]
 	return ""
 
 

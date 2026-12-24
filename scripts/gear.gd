@@ -12,6 +12,7 @@ const MELEE := {
 	"knife": {"name": "식칼", "gun": false, "damage": 28.0, "cooldown": 0.3, "stamina": 6.0, "reach": 38.0, "noise": 60.0, "durability": 80, "weight": 0.3},
 	"club": {"name": "나무 몽둥이", "gun": false, "damage": 34.0, "cooldown": 0.45, "stamina": 9.0, "reach": 46.0, "noise": 120.0, "durability": 60, "weight": 1.2},
 	"pipe": {"name": "쇠파이프", "gun": false, "damage": 50.0, "cooldown": 0.5, "stamina": 10.0, "reach": 48.0, "noise": 130.0, "durability": 120, "weight": 1.8},
+	"crowbar": {"name": "쇠지렛대", "gun": false, "held": "pipe", "damage": 46.0, "cooldown": 0.52, "stamina": 10.0, "reach": 47.0, "noise": 130.0, "durability": 220, "weight": 2.0},
 	"hatchet": {"name": "손도끼", "gun": false, "damage": 65.0, "cooldown": 0.6, "stamina": 13.0, "reach": 44.0, "noise": 120.0, "durability": 100, "weight": 1.1},
 }
 
@@ -109,7 +110,7 @@ static func weight_of(item: String) -> float:
 		return Arsenal.MODS[item.substr(4)]["weight"]
 	if item.begins_with("book:"):
 		return Player.ITEM_WEIGHT["manual"]
-	return Player.ITEM_WEIGHT[item]
+	return Items.LIST[item]["weight"] if Items.LIST.has(item) else Player.ITEM_WEIGHT[item]
 
 
 ## 화면에 보여줄 이름
@@ -126,4 +127,4 @@ static func label(item: String) -> String:
 		return Books.title(item.substr(5))
 	if item.begins_with("pet:"):
 		return Animal.KINDS[item.substr(4)]["name"]
-	return Player.ITEM_NAME.get(item, item)
+	return Items.LIST[item]["name"] if Items.LIST.has(item) else Player.ITEM_NAME.get(item, item)
