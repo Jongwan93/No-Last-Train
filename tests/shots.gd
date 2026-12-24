@@ -612,7 +612,6 @@ func site(m, id: String, near: String, off := Vector2i(3, 3)) -> void:
 	await create_timer(1.0).timeout
 	m.player.health = 100.0; m._follow(); m.cam.reset_smoothing()
 func shot_tr_village(m) -> void: await site(m, "village", "barrel", Vector2i(1, 2))
-func shot_tr_check(m) -> void: await site(m, "check", "board", Vector2i(-1, 5))
 func shot_tr_jam(m) -> void: await site(m, "jam", "note", Vector2i(1, 0))
 func shot_tr_shelter(m) -> void: await site(m, "shelter", "board", Vector2i(2, 4))
 func shot_tr_alley(m) -> void: await trace(m, "heap_sofa")
@@ -628,6 +627,20 @@ func fort(m, kind: String, deep: int, along: int, trust := 70.0) -> void:
 	m.player.position = m.world.center_of(Traces.spot(m.forts.plan_of(key), deep, along))
 	await create_timer(1.6).timeout
 	m.player.health = 100.0; m._follow(); m.cam.reset_smoothing()
+func post(m, deep: int, along: int, trust := 40.0, fell := false, zoom := 1.0) -> void:
+	for key in m.world.plan.sites:
+		if m.world.plan.sites[key] != "fort_post" or m.forts.alive(key) == fell: continue
+		m.forts.of(key)["trust"] = trust
+		m.player.equipped = "fists"; m.player.position = m.world.center_of(Traces.spot(m.forts.plan_of(key), deep, along)); break
+	await create_timer(1.8).timeout
+	m.player.health = 100.0; m._follow(); m.cam.reset_smoothing(); m.cam.zoom *= zoom; await create_timer(0.3).timeout
+func shot_po_gate(m) -> void: await post(m, -5, 17)
+func shot_po_yard(m) -> void: await post(m, 10, 16)
+func shot_po_back(m) -> void: await post(m, 27, 16)
+func shot_po_road(m) -> void: await post(m, -9, 10)
+func shot_po_fell(m) -> void: await post(m, 3, 17, 40.0, true)
+func shot_po_all(m) -> void: await post(m, 14, 16, 40.0, false, 0.42)
+func shot_po_night(m) -> void: m.cycle.clock = 5000.0; await post(m, 8, 16, 90.0)
 func shot_ft_apt(m) -> void: await fort(m, "apt", 5, 9)
 func shot_ft_army(m) -> void: await fort(m, "army", -7, 9, 5.0)
 func shot_ft_clinic(m) -> void: await fort(m, "clinic", -2, 10)

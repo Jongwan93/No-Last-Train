@@ -21,6 +21,11 @@ var hold := ""                     # 그림으로 보이는, 손에 든 것
 var coat := Color("6a6a5a")
 var pants := Color("4a4a56")
 var bag := false
+var helmet := false
+var vest := false
+var perch := 0.0                   # 감시탑 위에 서 있는 높이 (픽셀). 좀비의 손이 안 닿아요
+var mg := false                    # 기관총을 잡고 있는지
+var _burst := 0
 var aim := false                   # 나를 겨누고 있는지
 var fire := false                  # 나에게 쏘는지
 var spots: Array[Vector2] = []     # 서성이는 자리들
@@ -45,6 +50,25 @@ func _ready() -> void:
 	_idle = randf_range(0.5, 6.0)
 
 
+## 검문소의 자리: "tower" 감시탑의 저격수, "mg" 기관총 사수
+func set_role(id: String, out: Vector2) -> void:
+	perch = 64.0 if id == "tower" else 0.0
+	mg = id == "mg"
+	if id != "":
+		gun = true
+		hold = "w_rifle"
+	look = out
+
+
+func sight() -> float:
+	return 720.0 if perch > 0.0 else (560.0 if mg else SIGHT)
+
+
+## 보초는 더미 틈과 망루에서 내다봐서, 사람 키보다 높은 담 너머도 봐요
+func over() -> bool:
+	return perch > 0.0 or duty == "guard"
+
+
 func resident_name() -> String:
 	return who
 
@@ -65,7 +89,7 @@ func _process(delta: float) -> void:
 		_fight(delta)
 	elif fire and gun:
 		_face(player.position - position)
-		if _cool <= 0.0 and world.sight_clear(position, player.position):
+		if _cool <= 0.0 and world.sight_clear(position, player.position, over()):
 			_shoot(player)
 	elif aim or fire:
 		_face(player.position - position)
@@ -75,14 +99,14 @@ func _process(delta: float) -> void:
 
 ## 가까운 좀비나 약탈자. 총이 있으면 멀리까지, 없으면 창이 닿는 데까지만 봐요
 func _nearest() -> Node2D:
-	var best := SIGHT if gun else STAB_RANGE + 24.0
+	var best := sight() if gun else STAB_RANGE + 24.0
 	var out: Node2D = null
 	for group: String in ["zombies", "raiders"]:
 		for z: Node2D in get_tree().get_nodes_in_group(group):
 			if z.get("level") != 0:
 				continue
 			var d := z.position.distance_to(position)
-			if d < best and world.sight_clear(position, z.position):
+			if d < best and world.sight_clear(position, z.position, over()):
 				best = d
 				out = z
 	return out
@@ -91,7 +115,7 @@ func _nearest() -> Node2D:
 func _fight(delta: float) -> void:
 	var d := position.distance_to(_foe.position)
 	_face(_foe.position - position)
-	if d <= STAB_RANGE:
+	if d <= STAB_RANGE and perch <= 0.0:
 		if _cool <= 0.0:
 			_cool = STAB_EVERY
 			stab_t = 0.25
@@ -113,11 +137,15 @@ func _strike(foe: Node2D, amount: float) -> void:
 ## 총을 쏴요. 나에게 쏠 때 첫 발은 일부러 발치에 쏴서 물러설 틈을 줘요
 func _shoot(foe: Node2D) -> void:
 	_cool = GUN_EVERY * randf_range(0.9, 1.4)
+	if mg:
+		# 다섯 발씩 끊어 쏴요
+		_burst = (_burst + 1) % 5
+		_cool = randf_range(0.6, 1.2) if _burst == 0 else 0.11
 	stab_t = 0.25
-	Sfx.play("gunshot", position, -5.0, 1.1)
+	Sfx.play("gunshot", position, -7.0 if mg else -5.0, 0.86 if mg else 1.1)
 	world.make_noise(position, GUN_NOISE)
 	var d := position.distance_to(foe.position)
-	var hit := randf() < lerpf(0.85, 0.4, d / 460.0)
+	var hit := randf() < lerpf(0.85, 0.4, d / sight())
 	if foe == player:
 		if not _warned:
 			_warned = true
@@ -126,13 +154,13 @@ func _shoot(foe: Node2D) -> void:
 		elif player.sprinting:
 			hit = hit and randf() < 0.6
 	var at := foe.position if hit else foe.position + Vector2.from_angle(randf() * TAU) * randf_range(26.0, 44.0)
-	get_tree().call_group("fx_view", "tracer", position, at, 0.0)
+	get_tree().call_group("fx_view", "tracer", position, at, 0.0 if perch <= 0.0 else 1.4)
 	if not hit:
 		get_tree().call_group("fx_view", "burst", at, 0.0, Color("9a9284"), 3)
 	elif foe == player:
-		player.hurt(HURT_ME)
+		player.hurt(HURT_ME * (0.5 if mg else 1.0))
 	else:
-		_strike(foe, GUN_DAMAGE)
+		_strike(foe, GUN_DAMAGE * (0.85 if mg else (1.7 if perch > 0.0 else 1.0)))
 
 
 ## 할 일이 없을 때: 보초는 자리를 지키고, 나머지는 마당을 오가요
@@ -142,7 +170,10 @@ func _live(delta: float) -> void:
 			_step(delta, go, pace)
 		return
 	if post.is_finite():
-		if position.distance_to(post) > 10.0:
+		if perch > 0.0 or mg:
+			if randf() < delta * 0.12:
+				look = look.rotated(randf_range(-0.5, 0.5))
+		elif position.distance_to(post) > 10.0:
 			_step(delta, post, WALK)
 		elif randf() < delta * 0.15:
 			look = look.rotated(randf_range(-0.8, 0.8))
@@ -188,7 +219,7 @@ func say(text: String) -> void:
 func hurt(amount: float) -> void:
 	if duty == "captive":
 		return                     # 철창 안이라 손이 안 닿아요
-	health -= amount * 0.7
+	health -= amount * (0.45 if vest else 0.7)
 	hurt_flash = 0.2
 	Sfx.play("hurt", position, -4.0)
 	get_tree().call_group("fx_view", "burst", position, 0.0, Color("c0392b"), 6)

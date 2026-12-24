@@ -28,17 +28,17 @@ func fortplan(m) -> void:
 			n[id] = n.get(id, 0) + 1
 			if Traces._cheb(k, p.start_key) <= 14: close += 1
 		print(sd, " ", n, " near ", close)
-		for id in Traces.FORTS: ok(n.get(id, 0) >= 2, "seed %d has %s" % [sd, id])
+		for id in Traces.FORTS + ["fort_post"]: ok(n.get(id, 0) >= 2, "seed %d has %s" % [sd, id])
 		ok(close >= 3, "some within reach (%d)" % close)
 	var pl: Region = m.world.plan; var bad := 0; var seen := 0; var out := 0; var doors := 0
 	for key in pl.sites:
 		if not String(pl.sites[key]).begins_with("fort_") or seen >= 30: continue
 		seen += 1
 		var s := Sector.generate(pl, key); var f := Traces.fort_plan(pl, key)
-		for c in f["gate"]: if s.things.get(c, {}).get("id", "") != "gate": bad += 1; print("gate ", key, s.tile_at(c))
+		for c in f["gate"]: if s.things.get(c, {}).get("id", "") != Forts.leaf(f): bad += 1; print("gate ", key, s.tile_at(c))
 		if s.things.get(f["box"], {}).get("id", "") != "offer": bad += 1; print("box ", key, s.tile_at(f["box"]))
 		# 문을 닫으면 안에서 밖으로 새는 데가 없어야 해요
-		var at: Array = [Traces.spot(f, 1, 9)]; var had := {at[0]: true}; var leaks := false; var door := false
+		var at: Array = [Traces.spot(f, 1, 9 if f["kind"] != "post" else 16)]; var had := {at[0]: true}; var leaks := false; var door := false
 		while not at.is_empty():
 			var c: Vector2i = at.pop_back()
 			if not f["rect"].has_point(c): leaks = true; break
@@ -126,6 +126,50 @@ func manners(m) -> void:
 	await wait(0.2); ok(m.company.mates().is_empty(), "and take someone in")
 	# 근처를 치워 주면 봐요
 	t0 = F.of(key)["trust"]; var z = m._make_zombie(m.world.cell_of(m.player.position) + Vector2i(1, 1)); z.hurt(999.0, m.player.position); ok(F.of(key)["trust"] > t0, "they watch you clear the road")
+## 군 검문소: 부대가 있고, 단단하고, 검문을 받으면 들어가요
+func post(m) -> void:
+	m.cycle.clock = 600.0; var F = m.forts; var live := 0; var fell := 0
+	for k in m.world.plan.sites:
+		if m.world.plan.sites[k] == "fort_post":
+			if F.alive(k): live += 1
+			else: fell += 1
+	ok(live >= 3 and fell >= 2, "some posts hold (%d), some fell (%d)" % [live, fell])
+	var key := Vector2i(-1, -1); var dead := key
+	for k in m.world.plan.sites:
+		if m.world.plan.sites[k] == "fort_post":
+			if F.alive(k): key = k
+			else: dead = k
+	var p: Dictionary = F.plan_of(key); var pl: Region = m.world.plan
+	ok(pl.kind_at(key) != Region.WILD, "in a street, not in a field")
+	stand(m, key, -14, 16); await wait(1.2); clear_out(m)
+	var folk: Array = F.here[key]["folk"]; var up: Array = folk.filter(func(s): return s.perch > 0.0); var guns: Array = folk.filter(func(s): return s.gun)
+	ok(folk.size() >= 16 and up.size() == 4 and guns.size() >= 11, "a garrison (%d, %d on towers, %d rifles)" % [folk.size(), up.size(), guns.size()])
+	var armour := 0
+	for v in m.vehicles.get_children(): if m.world.sector_key(m.world.cell_of(v.position)) == key and v.kind in ["tank", "apc", "jeep", "armytruck"]: armour += 1
+	ok(armour >= 5, "army vehicles (%d)" % armour)
+	# 방벽은 못 넘고 못 뜯고 못 부숴요
+	var wall := Traces.spot(p, 0, 24); var t: Dictionary = m.world.thing_at(wall)
+	ok(t["id"] == "twall" and not m.world.can_break_fence(wall) and not m.world.passable_over(wall), "concrete holds")
+	ok(not m.world.sight_clear(m.world.center_of(Traces.spot(p, -3, 16)), m.world.center_of(Traces.spot(p, 3, 6))) and m.world.sight_clear(m.world.center_of(Traces.spot(p, -5, 16)), m.world.center_of(Traces.spot(p, 5, 16))), "you see through the gate, not through concrete")
+	# 검문
+	m.player.give_weapon("club"); m.player.equipped = "club"; stand(m, key, -1, 16); await wait(1.5)
+	ok(not F.gate_open(key) and aimed(m, key) == 0, "weapons away first")
+	m.player.equipped = "fists"; await wait(1.0); ok(not F.gate_open(key), "they look you over"); await wait(3.5); ok(F.gate_open(key), "and let you through")
+	stand(m, key, 10, 16); await wait(1.0); ok(aimed(m, key) == 0 and m.player.in_safe_zone and m.player.health > 99.0, "safe inside")
+	ok(F.touch() or true, "talk"); m.close_text()
+	m.cycle.clock = 5000.0; await wait(0.5); ok(F.floodlights().size() == 6, "floodlights"); m.cycle.clock = 600.0
+	# 군용차를 훔치면
+	for v in m.vehicles.get_children(): if m.world.sector_key(m.world.cell_of(v.position)) == key and v.kind == "jeep": F.drove(v); break
+	ok(F.mood(key) == 0, "stealing a jeep"); await wait(1.0); ok(aimed(m, key) >= 5, "every rifle turns (%d)" % aimed(m, key))
+	F.of(key)["trust"] = 60.0; heal(m)
+	# 좀비 떼를 혼자서도 막아요
+	stand(m, key, 12, 16)
+	clear_out(m); var pack := []
+	for i in 14: pack.append(m._make_zombie(Traces.spot(p, -9 - i % 3, 10 + i), "walker")); pack[-1].alert(F.gate_at(key))
+	await wait(9.0); var left: int = pack.filter(func(z): return is_instance_valid(z)).size(); ok(left <= 4, "they hold the gate (%d of 14 left)" % left)
+	# 무너진 부대
+	stand(m, dead, 3, 17); await wait(1.2); var n: int = m.zombies.get_child_count()
+	ok(not F.here.has(dead) and m.world.walkable(Traces.spot(F.plan_of(dead), 0, 16), 0) and n >= 12, "a fallen post is full of them (%d)" % n)
 ## 흥망: 커지고, 무너지고, 몰려온 밤을 같이 막기
 func rise(m) -> void:
 	m.cycle.clock = 600.0

@@ -306,7 +306,7 @@ func _update_sight(delta: float) -> void:
 			# 지붕 위로 올라온 놈은 하늘을 등지고 있어서 잘 보여요.
 			var out_there: bool = world.floors.now > 0 and not world.floors.has(world.cell_of(n.position))
 			var ours: bool = group == residents or (n is Animal and not n.rec.is_empty())
-			var seen := lift > 0.3 or out_there or sight.sees(n.position, ours)
+			var seen: bool = lift > 0.3 or out_there or (n is Survivor and n.perch > 0.0) or sight.sees(n.position, ours)
 			var was: float = n.get_meta("seen", 1.0 if seen else 0.0)
 			n.set_meta("seen", move_toward(was, 1.0 if seen else 0.0, delta * (7.0 if seen else 4.0)))
 
@@ -3895,6 +3895,8 @@ func _draw_survivor(s: Survivor) -> void:
 	var who: Array = ["human"]
 	if s.bag:
 		who.append("pack")
+	if s.helmet:
+		who.append("hat")
 	if s.hold != "":
 		who.append(s.hold)
 	var pose := "one" if s.hold != "" else ""
@@ -3902,7 +3904,16 @@ func _draw_survivor(s: Survivor) -> void:
 		pose = "aim" if s.aim or s.fire or s.stab_t > 0.0 else "long"
 	elif s.stab_t > 0.0:
 		pose = "swing"
-	_person_art(who, Art.tints(s.coat.darkened(0.04 * (salt % 4)), Color("d2a88c").darkened(0.05 * (salt % 5)), s.pants, Color("33302e"), HAIR[salt % HAIR.size()], Color("5a5a4a")),
+	var tint := Art.tints(s.coat.darkened(0.04 * (salt % 4)), Color("d2a88c").darkened(0.05 * (salt % 5)), s.pants, Color("33302e"), HAIR[salt % HAIR.size()], Color("5a5a4a"))
+	if s.helmet:
+		tint[10] = Color("4d573c")
+	if s.perch > 0.0:
+		# 감시탑 위에 선 사람. 앞쪽 난간이 다리를 가려요
+		_prop_art("j_mtower/0", _iso(s.position), Color.WHITE)
+		_person_art(who, tint, s.position, s.perch / WorldMap.LOW_H, s.look, 0.0, false, false, pose, 1.0 - s.stab_t / 0.25, 0.0)
+		_prop_art("j_mtowerf/0", _iso(s.position), Color.WHITE)
+		return
+	_person_art(who, tint,
 		s.position, 0.0, s.look, s.anim_phase, s.moving, false, pose, 1.0 - s.stab_t / 0.25, s.hurt_flash / 0.2)
 
 

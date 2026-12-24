@@ -49,7 +49,7 @@ func plan(m) -> void:
 	ok(bad == 0, "things follow the rules (%d)" % bad)
 	ok(stuck == 0, "nobody stands in a wall (%d)" % stuck)
 	for id in Traces.THINGS:
-		if not id in ["cage", "offer", "bucket", "gate", "gateopen", "patch", "laundry"]: ok(kinds.has(id) or id == "paint", "there is a " + id)
+		if not id in ["cage", "offer", "bucket", "gate", "gateopen", "igateopen", "igatepost", "patch", "laundry"]: ok(kinds.has(id) or id == "paint", "there is a " + id)
 ## 막은 골목: 동네 안에 있고, 담은 거의 다 집이고, 가구는 집과 집 사이와 골목 양 끝에만 있어요. 들판에는 없어요
 func blocks(m) -> void:
 	for sd in [777, 5]:
@@ -152,7 +152,7 @@ func village(m) -> void:
 	m.player.position = m.world.center_of(inside); await wait(0.3); ok(m.player.in_safe_zone, "safe inside")
 ## 읽기, 벽보, 검문소, 피난길, 대피소
 func sites(m) -> void:
-	var k: Vector2i = await at_site(m, "check", Vector2i(50, 60)); clear_out(m)
+	var k: Vector2i = await at_site(m, "fort_post", Vector2i(50, 60)); clear_out(m)
 	var sign := Vector2i.ZERO
 	for c in m.world._sectors[k].things: if m.world._sectors[k].things[c].has("text"): sign = c
 	var here := sign

@@ -78,7 +78,7 @@ func _lay(key: Vector2i, i: int) -> void:
 			return
 	var near := world.start_cell if i == 0 else key * 64 + Vector2i(32, 32)
 	if i > 0:
-		var want: Array = [["cot", "board"], ["table"], ["note", "cross"], ["pot", "barrel", "table"]][i - 1]
+		var want: Array = [["cot", "board"], ["offer", "table"], ["note", "cross"], ["pot", "barrel", "table"]][i - 1]
 		for id: String in want:
 			var at := Vector2i(-1, -1)
 			for c: Vector2i in s.things:

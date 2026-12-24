@@ -603,6 +603,8 @@ func use_vehicle() -> bool:
 		locks.main.open_ask(locks.car_ask(near_vehicle))
 		return true
 	vehicle = near_vehicle
+	if forts != null:
+		forts.drove(vehicle)
 	vehicle.rider = self
 	vehicle.used = true
 	vehicle.update_parking()
@@ -1216,7 +1218,7 @@ func _find_action() -> Dictionary:
 			return {"hint": "E: 문 열기"}
 		if world.is_indoor(cell) or t == "o":
 			return {}
-		if t == "F" or t == "B" or t == "S" or (t == "J" and not world.thing_at(front)["id"] in ["tower", "lightpost", "barrel", "gate"]) or world.parked.has(front):
+		if t == "F" or t == "B" or t == "S" or (t == "J" and not Traces.THINGS[world.thing_at(world.thing_root(front))["id"]].has("sheer")) or world.parked.has(front):
 			var beyond := front + facing
 			# 세워 둔 차는 길이만큼 (두세 칸) 넘어가요.
 			var extra := 0
@@ -1225,11 +1227,13 @@ func _find_action() -> Dictionary:
 				extra += 1
 			if world.walkable(beyond, 0):
 				var quick := has_skill("quick_vault")
+				# 키보다 높은 더미는 매달려서 기어올라요
+				var high: bool = t == "J" and Traces.THINGS[world.thing_at(front)["id"]].has("high")
 				return {
 					"kind": "vault", "target": world.center_of(beyond),
-					"cost": VAULT_COST * (0.6 if quick else 1.0), "time": (0.18 if quick else 0.28) + 0.12 * extra,
-					"end_level": 0, "arc": 0.6, "noise": 100.0 if quick else NOISE_VAULT, "xp": XP_VAULT,
-					"hint": "Space: 차 넘기" if world.parked.has(front) else "Space: 넘기", "sharp": t == "J" and world.thing_at(front)["id"] == "wire",
+					"cost": VAULT_COST * (0.6 if quick else 1.0) * (2.2 if high else 1.0), "time": (0.18 if quick else 0.28) * (3.4 if high else 1.0) + 0.12 * extra,
+					"end_level": 0, "arc": 1.5 if high else 0.6, "noise": 100.0 if quick else NOISE_VAULT, "xp": XP_VAULT,
+					"hint": "Space: 차 넘기" if world.parked.has(front) else ("Space: 기어올라 넘기" if high else "Space: 넘기"), "sharp": t == "J" and world.thing_at(front)["id"] == "wire",
 				}
 		return {}
 
@@ -2597,10 +2601,10 @@ func _tear(delta: float) -> bool:
 		return false
 	var cell := world.cell_of(position) + facing
 	var t := world.thing_at(world.thing_root(cell))
-	if t.is_empty() or t.has("owner"):
+	if t.is_empty() or t.has("owner") or Traces.THINGS[t["id"]].has("fixed"):
 		return false
 	var info: Dictionary = Traces.THINGS[t["id"]]
-	if hint == "" or hint.begins_with("Space: 넘기") or hint.begins_with("E: 문"):
+	if hint == "" or hint.begins_with("Space: 넘기") or hint.begins_with("Space: 기어올라") or hint.begins_with("E: 문"):
 		hint = (hint + "   " if hint.begins_with("Space") else "") + "X: %s 뜯어내기 (누르고 있기)" % info["name"]
 	if moving or building or not Input.is_physical_key_pressed(KEY_X):
 		return false

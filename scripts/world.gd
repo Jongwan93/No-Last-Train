@@ -723,7 +723,8 @@ func iso(pos: Vector2) -> Vector2:
 
 ## 사람(약탈자)이 지나갈 수 있는 칸인지. 거리는 물론이고 울타리, 바리케이드, 가판대도 넘어서 지나가요.
 func passable_over(cell: Vector2i) -> bool:
-	return ".,:FBSJfod".contains(tile_at(cell)) and inside(cell)
+	var t := tile_at(cell)
+	return ".,:FBSJfod".contains(t) and inside(cell) and not (t == "J" and Traces.THINGS.get(thing_at(thing_root(cell)).get("id", ""), {}).has("sheer"))
 
 
 func can_pass_over(pos: Vector2, radius: float) -> bool:
@@ -799,13 +800,20 @@ func snowing() -> bool:
 
 
 ## 두 지점 사이에 건물이 시야를 가리는지 확인해요. 울타리는 시야를 안 가려요.
-func sight_clear(a: Vector2, b: Vector2) -> bool:
+func sight_clear(a: Vector2, b: Vector2, over := false) -> bool:
 	var steps := maxi(1, ceili(a.distance_to(b) / 12.0))
 	for i in range(1, steps):
-		var t := tile_at(cell_of(a.lerp(b, float(i) / steps)))
-		if "#Hwd".contains(t):
+		var c := cell_of(a.lerp(b, float(i) / steps))
+		var t := tile_at(c)
+		if "#Hwd".contains(t) or t == "J" and not over and hides(c):
 			return false
 	return true
+
+
+## 사람 키보다 높은 더미나 방벽이라 너머가 안 보이는 칸인지
+func hides(cell: Vector2i) -> bool:
+	var s := _sector_at(cell)
+	return s != null and Traces.hides(s.things, cell)
 
 
 ## 두 지점 사이에 아무 장애물도 없는지 확인해요 (울타리 너머로는 못 때리게).
@@ -1143,8 +1151,11 @@ func take_thing(cell: Vector2i) -> Dictionary:
 	if was.is_empty():
 		return {}
 	var around: Array[Vector2i] = [root]
-	if Traces.THINGS[was["id"]].get("big", false):
-		around.append_array([root - Vector2i.ONE, root - Vector2i(1, 0), root - Vector2i(0, 1)])
+	var size := Traces.span(was["id"], int(was.get("rot", 0)))
+	for y in size.y:
+		for x in size.x:
+			if x + y > 0:
+				around.append(root - Vector2i(x, y))
 	for c in around:
 		var t := thing_at(c)
 		if t.is_empty():
@@ -1320,7 +1331,10 @@ func door_toward(from: Vector2, goal: Vector2) -> Vector2i:
 ## 이 울타리를 덩치 좀비가 부술 수 있는지. 생존자 거점의 울타리는 못 부숴요.
 func can_break_fence(cell: Vector2i) -> bool:
 	if tile_at(cell) == "J":
-		return not thing_at(cell).has("owner") or soft_wards.has(sector_key(cell))
+		var t := thing_at(thing_root(cell))
+		if Traces.THINGS.get(t.get("id", ""), {}).has("fixed") and t["id"] != "igate":
+			return false              # 콘크리트와 흙 방벽은 덩치도 못 부숴요
+		return not t.has("owner") or soft_wards.has(sector_key(cell))
 	if tile_at(cell) != "F":
 		return false
 	for dir in DIRS:

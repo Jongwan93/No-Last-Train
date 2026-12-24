@@ -105,7 +105,8 @@ func _cast(world: WorldMap, d: Vector2, c: Vector2i) -> float:
 func _blocks(world: WorldMap, cell: Vector2i) -> bool:
 	if _level > 0:
 		return world.roof_of(cell) > _level
-	return WALLS.contains(world.tile_at(cell))
+	var t := world.tile_at(cell)
+	return WALLS.contains(t) or t == "J" and world.hides(cell)
 
 
 ## 이 칸이 지금 보이는지 (벽이면 내 쪽을 향한 면이 보이는지)

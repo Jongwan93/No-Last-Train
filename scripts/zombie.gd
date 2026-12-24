@@ -305,6 +305,8 @@ func _hunt_people(delta: float) -> bool:
 		var best := PEOPLE_SIGHT
 		for group in ["customers", "residents", "raiders", "prey"]:
 			for p: Node2D in get_tree().get_nodes_in_group(group):
+				if p is Survivor and p.perch > 0.0:
+					continue
 				var d := p.position.distance_to(position)
 				if d < best and world.sight_clear(position, p.position):
 					best = d
