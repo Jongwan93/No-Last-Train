@@ -98,7 +98,7 @@ func trust(m) -> void:
 	var alive: Array = m.get_tree().get_nodes_in_group("survivors").filter(func(q): return not q.is_queued_for_deletion()); var held := {}
 	for q in alive: if q.fort.x < 0: held[q.mind["key"]] = held.get(q.mind["key"], 0) + 1
 	print("outside the fort: ", held); ok(alive.filter(func(q): return q.fort.x >= 0).size() == F.here[key]["folk"].size() and held.values().all(func(n): return n == 1), "nobody doubled")
-	await leave(m); ok(not F.here.has(key) and get_nodes_in_group("survivors").is_empty(), "gone with the sector"); await back(m); ok(F.here.has(key), "and back")
+	await leave(m); ok(not F.here.has(key) and get_nodes_in_group("survivors").all(func(q): return q.fort.x < 0), "gone with the sector"); await back(m); ok(F.here.has(key), "and back")
 ## 도둑질, 규칙, 사이 나쁜 쪽, 편지, 다친 사람
 func manners(m) -> void:
 	m.cycle.clock = 600.0
@@ -142,7 +142,7 @@ func rise(m) -> void:
 	ok(m.world.walkable(p["gate"][0], 0) and m.world.zone_of(Traces.spot(p, 3, 9)) < 0, "the gate is gone")
 	ok(m.zombies.get_children().filter(func(z): return z.has_meta("nest")).size() >= 4, "they walk where they lived")
 	ok(m.world.thing_at(Traces.spot(p, 7, 5)).get("text", "").contains("마지막"), "last page: " + str(m.world.thing_at(Traces.spot(p, 7, 5)).get("text", "")))
-	ok(not m.world.thing_at(Traces.spot(p, 0, 3)).has("owner"), "you can take the walls down")
+	ok(not m.world.thing_at(Traces.spot(p, 0, 6)).has("owner"), "you can take the walls down")
 	await leave(m); await back(m); ok(f["ruined"] and not F.here.has(key) and m.world.walkable(p["gate"][0], 0), "still ruined")
 func siege(m) -> void:
 	m.cycle.clock = 600.0
@@ -219,7 +219,7 @@ func lair(m) -> void:
 	ok(n >= 6, "%d lairs" % n); var p := Traces.lair_plan(w.plan, key)
 	var home := Vector2(m.player.position); m.player.stash_parts = 5
 	P.lairs[key]["stash"] = {"part": 4, "money": 50}
-	m.player.position = w.center_of(p["rect"].position - Vector2i(9, 0)); await wait(1.4)
+	m.player.position = w._free_spot(w.center_of(Traces.spot(p, -9, 8))); await wait(1.4)
 	ok(P._gang.has(key) and P._gang[key].size() >= 4, "a gang (%d)" % P._gang.get(key, []).size()); m.player.health = 100.0
 	ok(w.has_loot(p["stash"], 0), "with stolen goods")
 	var held: Array = P.folk().filter(func(s): return s.duty == "captive"); ok(held.size() == P.of(key)["held"].size(), "and people in cages (%d)" % held.size())

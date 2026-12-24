@@ -399,6 +399,8 @@ func place_name(key: Vector2i) -> String:
 			return Traces.SITES[sites[key]]["name"]
 		return "도로" if roads_at(key) != 0 else "야외"
 	var t := town_at(key)
+	if spot == "" and sites.has(key) and Era.traced():
+		spot = Traces.SITES[sites[key]]["name"]
 	return "%s · %s" % [t.get("name", "?"), spot if spot != "" else KIND_NAMES[k]]
 
 

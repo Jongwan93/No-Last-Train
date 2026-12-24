@@ -70,6 +70,8 @@ var upper := {}                   # 올라가 본 위층들. Vector2i(건물 번
 var things := {}                  # 칸 → 사람들이 남긴 것 (traces.gd)
 var tops := {}                    # 칸 → 그 칸 건물의 옥상에 남긴 것
 var foes: Array = []              # 처음 다가갔을 때 여기 있는 좀비들 [x, y, 종류]
+var hold := Rect2i()              # 막은 골목이 차지한 땅 (traces.gd). 동네는 그 둘레에 지어요
+var shut_hold := false            # 골목을 다 꾸몄으니 이제 거기에는 아무것도 더 놓지 않아요
 var extra := {}                   # 기억해 둔 구역을 되살릴 때만: 시설, 덫, 바리케이드 같은 것들
 
 
@@ -100,6 +102,11 @@ func set_tile(cell: Vector2i, t: String) -> void:
 
 func is_open(cell: Vector2i) -> bool:
 	return has(cell) and OPEN.contains(tiles[(cell.y - oy) * S + cell.x - ox])
+
+
+## 막은 골목 안이라 더 손대면 안 되는 칸인지
+func sealed(cell: Vector2i) -> bool:
+	return shut_hold and hold.has_point(cell)
 
 
 func roof_of(cell: Vector2i) -> int:
@@ -227,11 +234,8 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		s.built = true
 	elif s.kind == Region.WILD:
 		s._roads(flags)
-		if site.begins_with("fort_"):
-			Traces.lay_fort(s, own, Traces.fort_plan(plan, p_key))
-			s.built = true
-		elif site == "lair":
-			Traces.lay_lair(s, own, Traces.lair_plan(plan, p_key))
+		if site == "haven":
+			Traces.lay_haven(s, own, Traces.haven_plan(p_key))
 			s.built = true
 		elif site != "":
 			Traces.lay(s, own, site, flags)
@@ -243,6 +247,13 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		s.built = true
 	else:
 		s._roads(flags | 3)
+		if site.begins_with("fort_"):
+			Traces.lay_fort(s, own, Traces.fort_plan(plan, p_key))
+		elif site == "lair":
+			Traces.lay_lair(s, own, Traces.lair_plan(plan, p_key))
+		elif site == "village":
+			Traces.lay_village(s, own, Traces.village_plan(plan, p_key))
+		s.shut_hold = s.hold.has_area()
 		s._town(rng)
 		s.built = true
 	s.stamp_solid()
@@ -354,7 +365,7 @@ func _park(rng: RandomNumberGenerator, flags: int) -> void:
 			var lx := rng.randi_range(0, S - 1)
 			var ly := rng.randi_range(0, S - 1)
 			var i := ly * S + lx
-			if tiles[i] != "." or roof[i] != 0 or paving[i] in [WALK, STALL, ZEBRA_X, ZEBRA_Y]:
+			if tiles[i] != "." or roof[i] != 0 or hold.has_point(Vector2i(ox + lx, oy + ly)) or paving[i] in [WALK, STALL, ZEBRA_X, ZEBRA_Y]:
 				continue
 			var cell := Vector2i(ox + lx, oy + ly)
 			if _vehicle_near(cell, 4.0) or (start_cell.x >= 0 and Vector2(cell - start_cell).length() < 6.0):
@@ -466,8 +477,9 @@ func _town(rng: RandomNumberGenerator) -> void:
 	for bx: Vector2i in xs:
 		for by: Vector2i in ys:
 			var b := Rect2i(ox + bx.x, oy + by.x, bx.y, by.y)
-			if _all_paved(b):
-				blocks.append(b)
+			for part in _beside(b):
+				if _all_paved(part):
+					blocks.append(part)
 	var special := kind == Region.START or kind == Region.SETTLE
 	if special:
 		var mid := Vector2(ox + 32, oy + 32)
@@ -716,6 +728,23 @@ func _cuts(rng: RandomNumberGenerator) -> Array[Vector2i]:
 	return out
 
 
+## 막은 골목과 겹치는 구획은 겹치지 않는 조각들로 잘라요
+func _beside(b: Rect2i) -> Array[Rect2i]:
+	var h := hold.grow(1)
+	if not hold.has_area() or not b.intersects(h):
+		return [b]
+	var out: Array[Rect2i] = []
+	var top := maxi(b.position.y, h.position.y)
+	var low := mini(b.end.y, h.end.y)
+	for r: Rect2i in [Rect2i(b.position.x, b.position.y, b.size.x, top - b.position.y), Rect2i(b.position.x, low, b.size.x, b.end.y - low),
+			Rect2i(b.position.x, top, h.position.x - b.position.x, low - top), Rect2i(h.end.x, top, b.end.x - h.end.x, low - top)]:
+		if mini(r.size.x, r.size.y) >= 5:
+			out.append(r)
+		elif r.has_area() and mini(r.size.x, r.size.y) >= 2 and _all_paved(r):
+			fill_rect(r, ",")      # 집 짓기에 좁은 자투리땅
+	return out
+
+
 func _all_paved(b: Rect2i) -> bool:
 	for y in range(b.position.y, b.end.y):
 		for x in range(b.position.x, b.end.x):
@@ -871,7 +900,7 @@ func _crates(rng: RandomNumberGenerator, n_ground: int, n_roof: int, n_high: int
 			if top > 0:
 				if _roof_open(ly * S + lx, cell):
 					(roofs if grade(top) == 1 else highs).append(cell)
-			elif OPEN.contains(tiles[ly * S + lx]) and (start_cell.x < 0 or Vector2(cell - start_cell).length() >= 4.0):
+			elif OPEN.contains(tiles[ly * S + lx]) and not hold.has_point(cell) and (start_cell.x < 0 or Vector2(cell - start_cell).length() >= 4.0):
 				for dir: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 					if roof_of(cell + dir) > 0:
 						ground.append(cell)

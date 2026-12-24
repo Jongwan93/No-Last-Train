@@ -266,7 +266,7 @@ func _stage_tip(at: Vector2, good: bool) -> void:
 # ---------------------------------------------------------------- 갇힌 사람
 
 func trapped_in(key: Vector2i) -> bool:
-	if world.plan == null or not Era.traced() or saved.has(key) or world.plan.kind_at(key) == Region.WILD:
+	if world.plan == null or not Era.traced() or saved.has(key) or world.plan.sites.has(key) or world.plan.kind_at(key) == Region.WILD:
 		return false
 	return absi(hash([key.x, key.y, world.seed, "trapped"])) % 100 < TRAPPED and Traces._cheb(key, world.plan.start_key) > 0
 

@@ -16,7 +16,7 @@ func plan(m) -> void:
 		var p := Region.new(sd); var n := {}
 		for k in p.sites: n[p.sites[k]] = n.get(p.sites[k], 0) + 1
 		print(sd, " ", n, " ", Time.get_ticks_msec() - t0, "ms")
-		for id in Traces.SITES: ok(n.get(id, 0) >= 5, "seed %d has %s (%d)" % [sd, id, n.get(id, 0)])
+		for id in Traces.SITES: ok(n.get(id, 0) >= (1 if id == "haven" else 5), "seed %d has %s (%d)" % [sd, id, n.get(id, 0)])
 		ok(Region.new(sd).sites == p.sites, "same seed, same sites")
 		var close := 0
 		for k in p.sites:
@@ -50,6 +50,45 @@ func plan(m) -> void:
 	ok(stuck == 0, "nobody stands in a wall (%d)" % stuck)
 	for id in Traces.THINGS:
 		if not id in ["cage", "offer", "bucket", "gate", "gateopen", "patch", "laundry"]: ok(kinds.has(id) or id == "paint", "there is a " + id)
+## 막은 골목: 동네 안에 있고, 담은 거의 다 집이고, 가구는 집과 집 사이와 골목 양 끝에만 있어요. 들판에는 없어요
+func blocks(m) -> void:
+	for sd in [777, 5]:
+		var p := Region.new(sd); var n := 0; var wild := 0; var bad := 0; var loose := 0; var house := 0; var plug := 0; var widest := 0; var alone := 0; var small := 0; var took := 0
+		var seen := {}
+		for k in p.sites:
+			var id: String = p.sites[k]; var kind := "fort" if id.begins_with("fort_") else id
+			if not kind in ["fort", "village", "lair"]: continue
+			if p.kind_at(k) == Region.WILD: wild += 1
+			if seen.get(kind, 0) >= 14: continue
+			seen[kind] = seen.get(kind, 0) + 1; n += 1
+			var f: Dictionary = Traces.fort_plan(p, k) if kind == "fort" else (Traces.lair_plan(p, k) if kind == "lair" else Traces.village_plan(p, k))
+			var t0 := Time.get_ticks_usec(); var s := Sector.generate(p, k); took += Time.get_ticks_usec() - t0
+			if not s.has(f["hold"].position) or not s.has(f["hold"].end - Vector2i.ONE): bad += 1; print("out of the sector ", k, f["hold"])
+			var r: Rect2i = f["rect"]
+			for b in s.buildings:
+				var br := Buildings.rect_of(b)
+				if br.intersects(f["hold"]) and not f["hold"].encloses(br): bad += 1; print("cut in half ", k, br)
+			# 네모의 변마다: 집이거나, 양쪽이 집인 틈이거나, 골목의 끝
+			for side in 4:
+				var run := 0; var long: int = r.size.x if side < 2 else r.size.y; var ends := (side >= 2) if f["west"] else (side < 2)
+				for i in long + 1:
+					var c := r.position + (Vector2i(i, 0 if side == 0 else r.size.y - 1) if side < 2 else Vector2i(0 if side == 2 else r.size.x - 1, i))
+					if i < long and s.roof_of(c) == 0: run += 1; plug += 1; continue
+					if i < long: house += 1
+					if run > 0:
+						widest = maxi(widest, run)
+						if run > (int(f["wide"]) + 3 if ends else 2): loose += 1; print("long wall ", k, " ", run, " side ", side)
+						if i == long or i - run == 0: alone += 1
+					run = 0
+			var others := 0
+			for b in s.buildings: if not f["hold"].encloses(Buildings.rect_of(b)): others += 1
+			if others < 2: small += 1
+		print(sd, " ", seen, " houses ", house, " plugs ", plug, " widest ", widest, " ms ", took / 1000.0 / n)
+		ok(wild == 0, "none of them out in a field (%d)" % wild)
+		ok(bad == 0, "they fit in the street (%d)" % bad)
+		ok(loose == 0 and alone == 0, "furniture only between houses and across the street (%d, %d)" % [loose, alone])
+		ok(house > plug * 2, "the houses are the walls (%d to %d)" % [house, plug])
+		ok(small <= n / 5, "with a neighbourhood around them (%d of %d alone)" % [small, n])
 ## 더미: 넘고, 뜯고, 거점 벽으로 쓰고, 덩치가 부수고
 func heap(m) -> void:
 	clear_out(m)
@@ -99,10 +138,7 @@ func village(m) -> void:
 	ok(now == alive, "the ones I killed stay dead (%d, %d)" % [now, alive])
 	clear_out(m)
 	# 뚫린 칸을 찾아서 바리케이드로 막아요
-	var ring: Array[Vector2i] = []
-	for c in s.things: if s.things[c]["id"] in ["drum", "tires"]: ring.append(c)
-	var lo := Vector2i(1 << 30, 1 << 30); var hi := -lo
-	for c in ring: lo = lo.min(c); hi = hi.max(c)
+	var r: Rect2i = Traces.village_plan(m.world.plan, k)["rect"]; var lo := r.position; var hi := r.end - Vector2i.ONE
 	var holes := 0
 	for y in range(lo.y, hi.y + 1):
 		for x in range(lo.x, hi.x + 1):

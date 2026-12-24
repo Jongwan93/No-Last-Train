@@ -267,13 +267,13 @@ func _people(key: Vector2i) -> void:
 	r.seed = hash([key.x, key.y, world.seed, "names"])
 	var spots: Array[Vector2] = []
 	for d in range(2, 10):
-		for a in range(2, 18):
+		for a in range(4, 16):
 			var c := Traces.spot(p, d, a)
 			if world.walkable(c, 0):
 				spots.append(world.center_of(c))
 	if spots.is_empty():
 		return
-	var posts: Array[Vector2i] = [Traces.spot(p, 2, 8), Traces.spot(p, 2, 11), Traces.spot(p, 2, 16)]
+	var posts: Array[Vector2i] = [Traces.spot(p, 2, 8), Traces.spot(p, 2, 11), Traces.spot(p, 3, 14)]
 	for i in 9:
 		var who := Traces.someone(r)
 		if i == 0:
@@ -319,13 +319,13 @@ func _dress(key: Vector2i) -> void:
 				world.put_thing(c, {"id": "heap_boards", "rot": 0 if y == r.position.y or y == r.end.y - 1 else 1, "owner": 1})
 	var size := int(of(key)["size"])
 	if size >= 2:
-		_add(p, 2, 3, "tower")
-		_add(p, 9, 17, "patch")
-		_add(p, 9, 15, "patch")
+		_add(p, 2, 6, "tower")
+		_add(p, 9, 12, "patch")
+		_add(p, 10, 12, "patch")
 	if size >= 3:
-		_add(p, 5, 16, "table")
-		_add(p, 5, 14, "laundry")
-		_add(p, 7, 15, "barrel")
+		_add(p, 7, 13, "table")
+		_add(p, 14, 8, "laundry")
+		_add(p, 16, 8, "barrel")
 
 
 func _add(p: Dictionary, deep: int, along: int, id: String) -> void:
@@ -372,7 +372,7 @@ func _ruin(key: Vector2i) -> void:
 	# 여기 살던 사람들
 	var kinds: Array = main._nests.get(key, world.foes_of(key)).duplicate()
 	for i in 5 + int(f["size"]) * 3:
-		var c := Traces.spot(p, rng.randi_range(1, 9), rng.randi_range(2, 17))
+		var c := Traces.spot(p, rng.randi_range(1, 14), rng.randi_range(5, 14))
 		if not world.walkable(c, 0):
 			continue
 		if main._zactive.has(key):
