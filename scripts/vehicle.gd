@@ -13,6 +13,9 @@ extends Node2D
 const KINDS := {
 	"bicycle": {"name": "자전거", "speed": 430.0, "accel": 520.0, "turn": 6.0, "noise": 70.0, "tank": 0.0, "hp": 60.0,
 		"trunk": 5.0, "skill": "", "medium": "ground", "cover": false, "ram": 0.0, "rough": 0.7, "len": 1.35, "wide": 0.45},
+	# 말은 연료 대신 숨이 차요. 풀밭에서도 안 느려지고 낮은 울타리를 뛰어넘어요. 내리면 짐승으로 돌아가요 (ranch.gd)
+	"horse": {"name": "말", "speed": 610.0, "accel": 520.0, "turn": 4.4, "noise": 150.0, "tank": 0.0, "hp": 200.0,
+		"trunk": 25.0, "skill": "", "medium": "ground", "cover": false, "ram": 0.3, "rough": 1.0, "len": 1.6, "wide": 0.5},
 	"scooter": {"name": "스쿠터", "speed": 620.0, "accel": 480.0, "turn": 4.8, "noise": 360.0, "tank": 360.0, "hp": 90.0,
 		"trunk": 14.0, "skill": "bike", "medium": "ground", "cover": false, "ram": 0.25, "rough": 0.55, "len": 1.6, "wide": 0.5},
 	"motorcycle": {"name": "오토바이", "speed": 900.0, "accel": 640.0, "turn": 4.2, "noise": 520.0, "tank": 480.0, "hp": 120.0,
@@ -102,6 +105,9 @@ var trip := 0.0                  # 내가 타고 달린 거리(km)
 var aim := 0.0                   # 포탑이 향한 방향 (지도 기준)
 var reload := 0.0                # 다음 포를 쏠 때까지
 
+var wind := 100.0                # 말의 숨. 달리면 줄고 걸으면 돌아와요
+var hop := 0.0                   # 울타리를 뛰어넘는 높이
+
 var _noise_t := 0.0
 var _sound_t := 0.0
 var _dry_told := false
@@ -140,7 +146,7 @@ func update_parking() -> bool:
 
 ## 화면에 보이는 높이 (낮은 건물 높이를 1로 쳤을 때)
 func height() -> float:
-	return lerpf(world.lift_of(level), FLY_LIFT + _clear, alt)
+	return lerpf(world.lift_of(level), FLY_LIFT + _clear, alt) + hop
 
 
 ## 높은 건물 위를 지날 때는 부딪히지 않게 더 높이 떠요.
@@ -222,6 +228,8 @@ func rowing() -> bool:
 func _process(delta: float) -> void:
 	update_parking()
 	reload = maxf(0.0, reload - delta)
+	if kind == "horse":
+		hop = move_toward(hop, 0.42 if world.tile_at(world.cell_of(position)) == "F" else 0.0, delta * 3.5)
 	if rider == null:
 		aim = heading.angle()
 	var up := air
@@ -266,6 +274,9 @@ func _ground_ok(c: Vector2i) -> bool:
 			return t == "~"
 		"plane":
 			return t == "."
+		"horse":
+			if t == "F":
+				return absf(speed) > 300.0 or world.tile_at(world.cell_of(position)) == "F"
 	return WorldMap.OPEN.contains(t)
 
 
@@ -328,6 +339,10 @@ func step(delta: float, gas: float, steer: float) -> void:
 			rider.message.emit("연료가 떨어졌어요")
 	if kind == "bicycle" and rider.exhausted:
 		top *= 0.5
+	if kind == "horse":
+		wind = clampf(wind + delta * (-3.2 if absf(speed) > 330.0 else (3.0 if absf(speed) > 40.0 else 8.0)), 0.0, 100.0)
+		if wind < 25.0:
+			top *= lerpf(0.38, 1.0, wind / 25.0)
 	if broken():
 		top = 0.0
 	if lvl < int(st.get("need", 0)):
@@ -412,8 +427,9 @@ func step(delta: float, gas: float, steer: float) -> void:
 				speed = 0.0
 			if hit > 320.0:
 				damage((hit - 320.0) * (0.25 if kind == "plane" else 0.06))
-				rider.message.emit("쿵! %s이(가) 상했어요" % label())
-				Sfx.play("bash", position)
+				if kind != "horse":
+					rider.message.emit("쿵! %s이(가) 상했어요" % label())
+				Sfx.play("bash" if kind != "horse" else "neigh", position)
 				get_tree().call_group("fx_shake", "shake", 6.0)
 	var km := before.distance_to(position) * KM
 	meter = odometer() + km
@@ -432,6 +448,9 @@ func step(delta: float, gas: float, steer: float) -> void:
 		if _sound_t <= 0.0 and motor:
 			_sound_t = 0.22 if air else 0.3
 			Sfx.play("rotor" if air else "engine", null, -9.0)
+		elif _sound_t <= 0.0 and kind == "horse":
+			_sound_t = 0.34 if absf(speed) > 330.0 else 0.5
+			Sfx.play("hoof", null, -4.0 if absf(speed) > 330.0 else -10.0)
 
 	# 떠 있는데 연료가 떨어지면 그 자리에 떨어져요.
 	if air and fuel <= 0.0:
@@ -446,6 +465,8 @@ func _ram(st: Dictionary) -> void:
 	var hit_at := 16.0 + radius()
 	for a: Animal in Animal.targets(get_tree()):
 		var big := float(a.info()["r"])
+		if kind == "horse" and not a.rec.is_empty():
+			continue                  # 말은 제 식구를 피해 가요
 		if a.lift > 0.5 or gap_to(a.position) > 6.0 + big + radius():
 			continue
 		# 큰 짐승을 치면 차도 크게 상하고 휘청해요. 작은 것은 밟고 지나가요
@@ -479,7 +500,8 @@ func damage(amount: float) -> void:
 		hp = 0.0
 		speed = 0.0
 		if rider != null and not air:
-			rider.message.emit("%s이(가) 완전히 망가졌어요" % label())
+			if kind != "horse":
+				rider.message.emit("%s이(가) 완전히 망가졌어요" % label())
 			rider.dismount()
 
 

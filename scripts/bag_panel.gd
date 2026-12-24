@@ -42,8 +42,8 @@ func rows() -> Array:
 	add.call("g", Arsenal.AMMO.keys().map(func(id: String) -> String: return "ammo:" + id))
 	add.call("p", Arsenal.MODS.keys().map(func(id: String) -> String: return "mod:" + id))
 	add.call("a", Gear.ARMORS.keys().map(func(id: String) -> String: return "a:" + id))
-	add.call("x", ["food", "bandage", "trap", "fuel"])
-	add.call("m", ["plank", "scrap", "part"])
+	add.call("x", ["food", "bandage", "trap", "fuel", "feed"])
+	add.call("m", ["plank", "scrap", "part", "wool"])
 	add.call("b", player.manual_ids().map(func(id: String) -> String: return "book:" + id))
 	return out
 
@@ -232,7 +232,7 @@ func _chip(c: Vector2, item: String) -> void:
 		col = Color("5f86a8")
 	else:
 		col = {"food": Color("b0793a"), "bandage": Color("e4e0d4"), "plank": Color("b5814a"), "scrap": Color("7d848a"), "part": Color("9aa8b0"),
-			"trap": Color("5a5f66"), "fuel": Color("b0413a")}.get(item, Color("4f6fa0") if item.begins_with("book:") else Color("c9a23b"))
+			"trap": Color("5a5f66"), "fuel": Color("b0413a"), "feed": Color("c2a04e"), "wool": Color("e9e2d2")}.get(item, Color("4f6fa0") if item.begins_with("book:") else Color("c9a23b"))
 	draw_circle(c, 5.5, Color(0, 0, 0, 0.5))
 	draw_circle(c, 4.2, col)
 

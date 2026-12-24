@@ -479,3 +479,35 @@ func shot_pack(m) -> void:
 		if i % 2: a[i].moving = true; a[i].anim_phase = i * 1.3
 	a[2].anim = "bite"; a[2].anim_t = 0.5; a[2].moving = false
 	m.cam.zoom = Vector2.ONE * 1.8
+## 기르는 짐승들: 우리, 말 타기, 개
+func shot_barn(m) -> void:
+	await beasts(m, true)
+	var c: Vector2i = m.world.cell_of(m.player.position) + Vector2i(-3, -3)
+	for y in range(-1, 6):
+		for x in range(-1, 8):
+			var e := c + Vector2i(x, y)
+			if x < 0 or y < 0 or x > 6 or y > 4: m.world.set_tile(e, "B" if (x == 7 and y == 2) else "F")
+			else: m.world.set_tile(e, ",")
+	m.world.place_barricade(c + Vector2i(7, 1)); m.world._rezone(c)
+	m.world.place_facility(c + Vector2i(1, 0), "K"); m.world.facilities[c + Vector2i(1, 0)]["feed"] = 9.0; m.world.place_facility(c + Vector2i(3, 0), "K")
+	var i := 0
+	for e: Array in [["cow", 5, 1, 9], ["cow", 4, 3, 1], ["sheep", 1, 2, 9], ["sheep", 2, 3, 9], ["pig", 5, 4, 9], ["pig", 6, 3, 1], ["chicken", 0, 1, 9], ["chicken", 1, 1, 9], ["chicken", 0, 3, 0], ["horse", 3, 4, 9], ["dog", 4, 2, 9]]:
+		var r: Dictionary = m.ranch._new_rec(e[0], m.world.center_of(c + Vector2i(e[1], e[2])), e[3]); r["coat"] = i; i += 1
+		var a = m.ranch._bring_out(r); a.set_process(false); a.look = Vector2.from_angle(i * 1.1)
+		if i % 4 == 1: a.anim = "eat"
+		if e[0] == "dog": a.anim = "sit"
+		if e[0] == "chicken" and i == 8: a.anim = "lie"
+	m.player.position += Vector2(60, 60); m._follow(); m.cam.zoom = Vector2.ONE * 1.8; m.cam.reset_smoothing()
+func shot_horse(m) -> void:
+	await beasts(m, true)
+	for i in 5:
+		var v = m._make_vehicle({"id": "h%d" % i, "kind": "horse", "x": m.player.position.x + [0, 110, -110, 90, -100][i], "y": m.player.position.y + [0, -90, 60, 100, -70][i], "dir": i * 1.25, "fuel": 0.0, "hp": 200.0, "tint": i})
+		v.speed = [420.0, 0.0, 120.0, 600.0, 0.0][i]; v.rider = m.player if i != 4 else null
+		if i == 0: m.player.vehicle = v
+		v.set_process(false); v.hop = 0.35 if i == 3 else 0.0
+	m.ranch.set_process(false); m.cam.zoom = Vector2.ONE * 1.8
+func shot_herd(m) -> void:
+	await shot_barn(m); m.player.near_pet = m.ranch.body(1); m.pet_of = m.ranch.body(1); m.ranch.pets[1]["hunger"] = 1
+func shot_market(m) -> void:
+	m.player.position = m.world.center_of(m.trader.cell + Vector2i(0, 1)); m.player.set_process(false); m.player.near_trader = true; m.player.near_kind = "T"; m.player.near_cell = m.trader.cell
+	m.player.wool = 3; m.trade_open = true; m.gear_page = true; m.gear_tab = 4; await create_timer(0.6).timeout

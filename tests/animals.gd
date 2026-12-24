@@ -151,3 +151,159 @@ func roadkill(m) -> void:
 		v.step(0.02, 1.0, 0.0)
 		if deer.dead(): break
 	ok(deer.dead(), "hit by a car"); ok(v.hp < 320.0, "the car is dented: %.0f" % v.hp)
+## 기르는 짐승 -----------------------------------------------------------------
+## 바리케이드로 둘러막은 우리 (안쪽 5 x 4칸). 안쪽 왼쪽 위 칸을 돌려줘요
+func pen(m, o: Vector2) -> Vector2i:
+	var c: Vector2i = m.world.cell_of(o) + Vector2i(6, 2)
+	for y in range(-1, 5):
+		for x in range(-1, 6):
+			if x < 0 or y < 0 or x > 4 or y > 3: m.world.place_barricade(c + Vector2i(x, y))
+	return c
+func own(m, kind: String, cell: Vector2i, heel := false):
+	var r: Dictionary = m.ranch._new_rec(kind, m.world.center_of(cell), int(Ranch.FARM[kind]["grow"]))
+	r["heel"] = heel
+	return m.ranch._bring_out(r)
+func dawn(m) -> void: m.cycle.day += 1; m.ranch._on_day(m.cycle.day)
+## 먹이를 주면 따라오고, 우리에 들어오면 자리를 잡아요
+func tame(m) -> void:
+	var o := await field(m); var p = m.player
+	var hen = m.wildlife.release("chicken", at(m, o, 9, 5), 1)[0]
+	p.position = hen.position + Vector2(-40, 0); p.food = 0; await wait(0.15)
+	ok(p.near_stray == hen and p.near_pet == null, "a loose hen in reach")
+	ok(m.ranch.feed(hen).contains("없어요") and hen.rec.is_empty(), "nothing to give")
+	p.food = 1; print(m.ranch.feed(hen)); ok(not hen.rec.is_empty() and hen.rec["heel"] and p.food == 0, "a hen follows for one meal")
+	ok(not hen in p._foes(), "I do not hit my own"); ok(m.goals.done.has("pet"), "goal done")
+	p.set_process(false); hen.fed = 0.0; p.position = at(m, o, 1, 5); await wait(2.6)
+	ok(hen.position.distance_to(p.position) < 130.0, "it walks after me: %.0f" % hen.position.distance_to(p.position))
+	var horse = m.wildlife.release("horse", at(m, o, 9, 5), 1)[0]; p.feeds = 3; p.food = 5
+	for i in 3: horse.fed = 0.0; ok(horse.rec.is_empty(), "a horse needs patience") if i == 2 else null; m.ranch.feed(horse)
+	ok(not horse.rec.is_empty() and horse.rec["name"] != "" and p.feeds == 0 and p.food == 5, "then it is mine, fed on fodder first: %s" % horse.rec["name"])
+	ok(m.ranch.feed(horse) == "", "not while still chewing")
+	# 우리에 들어가면 자리를 잡아요
+	var c := pen(m, o); ok(m.ranch.pen_of(c) >= 0, "closed pen")
+	hen.position = m.world.center_of(c + Vector2i(1, 1)); hen.stun = 0.0; await wait(0.4)
+	ok(not hen.rec["heel"], "settles once penned")
+	m.ranch.call_or_leave(hen); await wait(0.3); ok(hen.rec["heel"], "but comes when called out")
+	# 달려들면 놀라 달아나요
+	var cow = m.wildlife.release("cow", at(m, o, 2, 8), 1)[0]
+	p.position = cow.position + Vector2(-90, 0); p.sprinting = true; p.moving = true; await wait(0.6)
+	ok(cow.state == Animal.State.FLEE, "running at a cow scares it")
+	# 상인에게 사기
+	p.sprinting = false; p.moving = false; p.money = 5000; var t = m.trader; t.reputation = 100.0; var n: int = m.ranch.count()
+	var list: Array = t.catalog(4); ok(list.size() == 4 and list[0]["item"] == "feed", "livestock for sale: %s" % [list.map(func(g): return g["item"])])
+	print(t.buy_gear(p, 0, 4), " / ", t.buy_gear(p, 1, 4)); ok(p.feeds == 5 and m.ranch.count() == n + 1, "bought fodder and a beast"); print(t.gear_menu_text(p, 4))
+## 우리에서 지내는 하루하루: 먹고, 내고, 크고, 새끼 치고, 굶어요
+func barn(m) -> void:
+	var o := await field(m); var p = m.player; p.set_process(false); p.position = at(m, o, 1, 5)
+	var c := pen(m, o); var w = m.world
+	for y in 4:
+		for x in 5: w.set_tile(c + Vector2i(x, y), ".")
+	ok(w.place_facility(c, "K"), "trough"); var k: Dictionary = w.facilities[c]; k["feed"] = 20.0
+	ok(m.ranch._troughs(m.ranch.pen_of(c + Vector2i(1, 0))).size() == 1, "trough belongs to the pen")
+	var hen = own(m, "chicken", c + Vector2i(1, 1)); var cow = own(m, "cow", c + Vector2i(3, 2)); var ewe = own(m, "sheep", c + Vector2i(1, 3)); var pig = own(m, "pig", c + Vector2i(4, 0))
+	m.ranch.rng.seed = 3; var fat: int = pig.meat
+	dawn(m)
+	ok(hen.rec["ready"] == 1 and cow.rec["ready"] == 1 and ewe.rec["ready"] == 0, "egg and milk by morning")
+	ok(absf(k["feed"] - (20.0 - 0.25 - 2.0 - 1.0 - 1.5)) < 0.01, "they ate: %.2f left" % k["feed"])
+	ok(pig.meat == fat + 1, "the pig fattens")
+	p.food = 0; print(m.ranch.collect(hen), " / ", m.ranch.collect(cow)); ok(p.food == 3 and hen.rec["ready"] == 0, "gathered: food %d" % p.food)
+	k["feed"] = 24.0
+	for i in 3: dawn(m)
+	p.weapons = {"club": 60}; ok(m.ranch.collect(ewe).contains("날붙이") and p.wool == 0, "shearing needs a blade")
+	p.weapons["knife"] = 50; m.ranch.collect(ewe); ok(p.wool == 2, "wool"); ok(ewe.size() < 1.0, "shorn")
+	ok(hen.rec["ready"] == 3, "eggs pile up to three")
+	# 새끼
+	k["feed"] = 24.0; own(m, "chicken", c + Vector2i(2, 1)); var n: int = m.ranch.count("chicken")
+	for i in 12:
+		k["feed"] = 24.0; dawn(m)
+		if m.ranch.count("chicken") > n: break
+	ok(m.ranch.count("chicken") > n, "a chick hatches"); await wait(0.5)
+	var chick = m.ranch.body(m.ranch.pets.values().filter(func(r): return Ranch.young(r))[0]["id"])
+	ok(chick != null and chick.art() == "chick", "and shows up small"); var small: float = chick.max_health
+	for i in 3: k["feed"] = 24.0; dawn(m)
+	ok(chick.art() == "chicken" and chick.max_health > small, "it grows up")
+	for i in 40: k["feed"] = 24.0; dawn(m)
+	ok(m.ranch.count("chicken") <= 8 and m.ranch.count() <= Ranch.PEN_MOST, "the pen does not overflow: %d" % m.ranch.count())
+	# 굶기기
+	k["feed"] = 0.0; hen.rec["ready"] = 0; dawn(m); ok(hen.rec["hunger"] == 1 and hen.rec["ready"] == 0, "no food, no eggs")
+	for i in 3: dawn(m)
+	ok(m.ranch.count() == 0 and hen.dead(), "starved after four days")
+	# 풀밭이면 사료 없이도 살아요 (겨울만 빼고)
+	for y in 4:
+		for x in 5:
+			if Vector2i(x, y) != Vector2i.ZERO: w.set_tile(c + Vector2i(x, y), ",")
+	for d in range(1, 400):
+		if DayCycle.season_of(d) == 0 and DayCycle.season_of(d + 1) == 0: m.cycle.day = d; break
+	var two = own(m, "sheep", c + Vector2i(2, 2)); two.rec["day"] = m.cycle.day
+	w.facilities[c]["feed"] = 1.0; dawn(m); ok(two.rec["hunger"] == 0 and w.facilities[c]["feed"] > 0.5, "grazes in spring: %.2f" % w.facilities[c]["feed"])
+	for d in range(1, 400):
+		if DayCycle.season_of(d) == 3: m.cycle.day = d; break
+	two.rec["day"] = m.cycle.day; w.facilities[c]["feed"] = 0.0; dawn(m); ok(two.rec["hunger"] == 1, "but not in winter")
+## 말 타기: 달리고, 뛰어넘고, 지치고, 내리면 다시 말이 돼요
+func ride(m) -> void:
+	var o := await field(m); var p = m.player
+	var horse = own(m, "horse", m.world.cell_of(at(m, o, 2, 5))); p.position = horse.position + Vector2(-24, 0); await wait(0.15)
+	ok(p.near_pet == horse, "beside the horse"); m._touch_pet()
+	ok(p.vehicle != null and p.vehicle.kind == "horse" and m.ranch.body(1) == null, "mounted"); var v = p.vehicle; p.set_process(false)
+	m.world.set_tile(m.world.cell_of(at(m, o, 6, 5)), "F")
+	v.heading = Vector2.RIGHT; var top := 0.0; var hop := 0.0; var x0: float = v.position.x
+	for i in 58: v.step(0.02, 1.0, 0.0); v._process(0.02); top = maxf(top, v.speed); hop = maxf(hop, v.hop)
+	ok(top > 450.0 and v.position.x > at(m, o, 6, 5).x + 40.0, "gallops over a fence: %.0f" % top); ok(hop > 0.1, "jumping it: %.2f" % hop)
+	v.wind = 0.0; v.speed = 300.0; m.world.set_tile(m.world.cell_of(at(m, o, 6, 5)), "."); v.position = at(m, o, 1, 5)
+	for i in 50: v.position = at(m, o, 1, 5); v.step(0.02, 1.0, 0.0)
+	ok(v.speed < 330.0, "a winded horse slows: %.0f" % v.speed)
+	v.add_cargo("plank", 3); v.speed = 0.0; p.position = v.position
+	ok(SaveGame.write(m), "save in the saddle"); ok(SaveGame.read(m), "load"); v = p.vehicle
+	ok(v != null and v.kind == "horse" and m.ranch._ridden == v and v.cargo.get("plank", 0) == 3, "still riding after loading")
+	p.dismount(); await wait(0.5)
+	var h = m.ranch.body(1); ok(p.vehicle == null and h != null and h.rec["bag"].get("plank", 0) == 3, "back on its own feet, bags kept")
+	ok(m.vehicles.get_children().filter(func(x) -> bool: return x.kind == "horse").is_empty(), "no spare horse left behind")
+	print(m.ranch.mount(h)); v = p.vehicle; v.damage(9999.0); await wait(0.3)
+	ok(p.vehicle == null and m.ranch.count() == 0, "killed under me"); ok(m.wildlife.get_children().any(func(a) -> bool: return a.kind == "horse" and a.dead()), "the body stays")
+	ok(m.world.has_loot(m.world.cell_of(m.wildlife.get_children().filter(func(a) -> bool: return a.dead())[0].position), 0) or not m.world.loot.is_empty(), "with the bags")
+## 개: 길들이고, 지키고, 같이 타고, 굶으면 떠나요
+func dog(m) -> void:
+	var o := await field(m); var p = m.player
+	p.set_process(false); p.position = at(m, o, 2, 5); p.moving = false; p.look = Vector2(1, 1)
+	var d = m.wildlife.release("dog", at(m, o, 6, 5), 1)[0]; await wait(3.0)
+	ok(d.position.distance_to(p.position) < 110.0, "a lost dog edges closer when I stand still: %.0f" % d.position.distance_to(p.position))
+	p.feeds = 5; p.food = 3
+	for i in 3: d.fed = 0.0; print(m.ranch.feed(d))
+	ok(not d.rec.is_empty() and p.food == 0 and p.feeds == 5, "won over with real food"); d.fed = 0.0
+	var z = m.make_zombie_at(d.position + Vector2(110, 0)); z.set_process(false); z.set_meta("seen", 1.0)
+	await wait(2.6); ok(not is_instance_valid(z) or z.health < 100.0, "goes for a zombie near me"); if is_instance_valid(z): z.free()
+	d.calm(); d._warned = 0.0; d.position = p.position + Vector2(40, 0)
+	z = m.make_zombie_at(d.position + Vector2(330, 0)); z.set_process(false); m.view.set_process(false); z.set_meta("seen", 0.0); await wait(0.6)
+	ok(d.state == Animal.State.STALK, "growls at one I cannot see: %d" % d.state)
+	# 자는 동안
+	p.set_process(true); p.asleep = true; z.state = Zombie.State.INVESTIGATE; z.position = p.position + Vector2(560, 0); await wait(0.9); ok(not p.asleep, "wakes me before it comes")
+	z.free(); p.set_process(false); d.calm()
+	# 차에 같이 타요
+	var v = m._make_vehicle({"id": "t1", "kind": "car", "x": p.position.x + 60, "y": p.position.y, "dir": 0.0, "fuel": 100.0, "hp": 320.0})
+	p.vehicle = v; v.rider = p; await wait(0.6); ok(d == null or not is_instance_valid(d) or m.ranch.pets.values()[0]["car"], "hops into the car")
+	p.dismount(); await wait(0.6); d = m.ranch.body(m.ranch.pets.keys()[0]); ok(d != null and d.position.distance_to(p.position) < 120.0, "and out again")
+	# 배고프면 떠나요
+	dawn(m); ok(d.rec["hunger"] == 1, "hungry by morning"); p.food = 1; d.fed = 0.0; m.ranch.feed(d); ok(d.rec["hunger"] == 0, "a meal settles it")
+	for i in 3: dawn(m)
+	ok(m.ranch.count() == 0 and d.rec.is_empty() and not d.dead(), "three days unfed and it leaves")
+	# 죽으면 끝
+	var e = own(m, "dog", m.world.cell_of(at(m, o, 3, 5)), true); e.hurt(999.0, p.position); ok(m.ranch.count() == 0, "a dead dog is gone for good")
+## 멀리 떠나 있던 우리도 돌아오면 지난 날만큼 흘러 있어요
+func farpen(m) -> void:
+	var o := await field(m); var p = m.player; p.set_process(false); p.position = at(m, o, 1, 5)
+	var c := pen(m, o); m.world.place_facility(c, "K"); m.world.facilities[c]["feed"] = 24.0
+	m.ranch.rng.seed = 11; own(m, "cow", c + Vector2i(3, 2)); own(m, "dog", c + Vector2i(1, 1)); var hen = own(m, "chicken", c + Vector2i(2, 1)); hen.rec["hunger"] = 1
+	var news := []; m.ranch.notice.connect(func(t: String) -> void: news.append(t))
+	await leave(m); await wait(0.5)   # 목장은 0.35초마다 치워요
+	ok(m.ranch._live.is_empty() and m.ranch.count() == 3, "off the map but in the book: %d live, %d kept %s" % [m.ranch._live.size(), m.ranch.count(), news])
+	m.cycle.day += 3; await wait(0.6); ok(m.ranch.pets.values()[0]["ready"] == 0, "nothing happens until I return")
+	ok(SaveGame.write(m) and SaveGame.read(m), "save and load from afar"); ok(m.ranch.count() == 3, "all three kept")
+	await back(m); await wait(0.6)
+	ok(m.ranch._live.size() == m.ranch.count() and m.ranch.count() >= 2, "back in the pen: %d" % m.ranch.count())
+	var cow: Dictionary = m.ranch.pets.values().filter(func(r) -> bool: return r["kind"] == "cow")[0]
+	ok(cow["ready"] == 2 and cow["day"] == m.cycle.day, "milk waits, up to a limit"); ok(m.world.facilities[c]["feed"] < 24.0, "and the trough went down: %.1f" % m.world.facilities[c]["feed"]); print(news)
+	# 울타리 밖에 두고 떠나면 없어지기 쉬워요
+	m.ranch.pets.clear(); for a in m.wildlife.get_children(): a.free()
+	m.ranch._live.clear()
+	for i in 6: own(m, "sheep", m.world.cell_of(at(m, o, 1 + i % 3, 6 + i / 3)))
+	await wait(0.5); await leave(m); await wait(0.5); m.cycle.day += 6; await back(m); await wait(0.6); ok(m.ranch.count() < 5, "strays vanish: %d left" % m.ranch.count())

@@ -288,7 +288,7 @@ func _sort_people() -> void:
 			_show(z, z.floor_at == now)
 		else:
 			z.floor_at = 0
-	for group in ["raiders", "residents", "customers"]:
+	for group in ["raiders", "residents", "customers", "animals"]:
 		for n: Node2D in tree.get_nodes_in_group(group):
 			if rect.has_point(world.cell_of(n.position)) or not n.visible:
 				_show(n, now == 0)

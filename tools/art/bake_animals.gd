@@ -319,10 +319,12 @@ func _beast(k: Dictionary, anim: String, t: float) -> void:
 		_bone(t2, 0.045, t2 - UP * 0.08, 0.02, 1, 0.02)
 	# 안장
 	if k.get("mane", false) and (k.has("only") or false):
-		_bone(mid + nrm * (belly * 0.98) - ax * 0.14, 0.06, mid + nrm * (belly * 0.96) + ax * 0.12, 0.055, 7, 0.03)
+		_bone(mid + nrm * 0.085 - ax * 0.2, belly, mid + nrm * 0.085 + ax * 0.15, belly, 7, 0.02, thin * 1.04)
+		_bone(mid + nrm * (belly + 0.09) - ax * 0.24 - _s * 0.07, 0.05, mid + nrm * (belly + 0.09) - ax * 0.24 + _s * 0.07, 0.05, 7, 0.05)
+		_bone(mid + nrm * (belly + 0.08) + ax * 0.2, 0.05, mid + nrm * (belly + 0.15) + ax * 0.23, 0.03, 7, 0.05)
 		for e: float in [-1.0, 1.0]:
-			_bone(mid + nrm * belly * 0.86 + _s * e * 0.12 - ax * 0.02, 0.08, mid + _s * e * 0.235 - nrm * 0.02, 0.04, 7, 0.03, 0.4)
-		_bone(mid + _s * 0.17 - nrm * 0.17, 0.028, mid - _s * 0.17 - nrm * 0.17, 0.028, 7, 0.02)
+			_bone(mid + _s * e * 0.24 + nrm * 0.04 - ax * 0.02, 0.15, mid + _s * e * 0.25 - nrm * 0.14 + ax * 0.02, 0.11, 7, 0.03, 0.35)
+			_bone(mid + _s * e * 0.29 - nrm * 0.12, 0.014, mid + _s * e * 0.29 - nrm * 0.42, 0.024, 7, 0.01)
 	# 다리
 	var lm: int = k.get("leg_mat", 0)
 	for i in 4:

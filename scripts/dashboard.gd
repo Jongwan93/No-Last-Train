@@ -1,6 +1,6 @@
 class_name Dashboard
 extends UiPanel
-## 탈것 계기판. 타고 있는 동안만 화면 아래 가운데에 나와요. 자전거에는 없어요.
+## 탈것 계기판. 타고 있는 동안만 화면 아래 가운데에 나와요. 자전거와 말에는 없어요.
 ## 왼쪽 = 엔진 회전수와 연료, 가운데 = 속도와 달린 거리, 오른쪽 = 기어와 배터리 (포가 달린 차는 남은 포탄).
 ## 두 바퀴는 가운데 하나만 있고, 헬기와 비행기는 왼쪽이 높이예요.
 
@@ -29,7 +29,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var car := player.vehicle if player != null else null
 	var was := visible
-	visible = car != null and car.kind != "bicycle"
+	visible = car != null and not car.kind in ["bicycle", "horse"]
 	if not visible:
 		return
 	var one := _single(car)

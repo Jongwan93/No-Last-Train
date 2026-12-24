@@ -18,9 +18,16 @@ const HERDS := {
 	"deer": {"n": [2, 4], "far": [750.0, 1400.0], "wait": [80.0, 240.0], "max": 1},
 	"gorani": {"n": [1, 2], "far": [700.0, 1300.0], "wait": [70.0, 200.0], "max": 1},
 	"boar": {"n": [1, 2], "far": [750.0, 1400.0], "wait": [150.0, 420.0], "max": 1},
+	# 주인을 잃은 것들. 먹이를 주면 데려올 수 있어요 (ranch.gd)
+	"dog": {"n": [1, 1], "far": [600.0, 1100.0], "wait": [500.0, 1500.0], "max": 1},
+	"chicken": {"n": [2, 4], "far": [650.0, 1200.0], "wait": [350.0, 1000.0], "max": 1},
+	"pig": {"n": [1, 2], "far": [700.0, 1300.0], "wait": [500.0, 1400.0], "max": 1},
+	"sheep": {"n": [2, 4], "far": [700.0, 1300.0], "wait": [500.0, 1400.0], "max": 1},
+	"cow": {"n": [1, 3], "far": [700.0, 1300.0], "wait": [600.0, 1600.0], "max": 1},
+	"horse": {"n": [1, 2], "far": [750.0, 1400.0], "wait": [800.0, 2200.0], "max": 1},
 }
-const CITY: Array[String] = ["pigeon", "crow", "cat", "rat", "stray"]
-const FIELD: Array[String] = ["deer", "gorani", "boar", "crow", "stray"]
+const CITY: Array[String] = ["pigeon", "crow", "cat", "rat", "stray", "dog", "chicken"]
+const FIELD: Array[String] = ["deer", "gorani", "boar", "crow", "stray", "dog", "chicken", "pig", "sheep", "cow", "horse"]
 
 var world: WorldMap
 var player: Player
@@ -76,6 +83,8 @@ func _process(delta: float) -> void:
 ## 멀어진 짐승과 썩은 짐승을 거둬요
 func _sweep() -> void:
 	for a: Animal in get_children():
+		if not a.rec.is_empty():
+			continue                  # 기르는 놈은 ranch.gd가 돌봐요
 		if a.rotten() or a.position.distance_to(player.position) > FAR or world.tile_at(world.cell_of(a.position)) == " ":
 			remove_child(a)
 			a.queue_free()
@@ -85,7 +94,7 @@ func _populate() -> void:
 	var alive := {}
 	var total := 0
 	for a: Animal in get_children():
-		if a.dead():
+		if a.dead() or not a.rec.is_empty():
 			continue
 		total += 1
 		alive.get_or_add(_group_of(a.kind), {})[a.herd] = true
@@ -123,6 +132,9 @@ func likes(kind: String, wild: bool) -> float:
 		"deer": return 0.3 * (1.0 - 0.6 * night)
 		"gorani": return 0.3
 		"boar": return 0.1 + 0.15 * night
+		"dog": return 0.3
+		"chicken": return 0.3 if wild or world.tier_of(world.cell_of(player.position)) < 0.35 else 0.0      # 변두리 마을에도 있어요
+		"pig", "sheep", "cow", "horse": return 0.3
 	return 0.0
 
 
@@ -154,7 +166,7 @@ func _spot(kind: String, far: Array) -> Vector2:
 			"cat":
 				if not world.is_open(cell) or view.sight.sees(at):
 					continue
-			"deer", "gorani", "boar":
+			"deer", "gorani", "boar", "sheep", "cow", "horse", "pig":
 				if t != "," and t != ":":
 					continue
 			_:
@@ -176,14 +188,21 @@ func release(kind: String, at: Vector2, n: int) -> Array[Animal]:
 			if world.can_stand(p, 10.0, 0):
 				pos = p
 				break
-		var a := Animal.new()
-		a.world = world
-		a.player = player
-		a.kind = "doe" if kind == "deer" and i > 0 else kind
-		a.herd = _herd
+		var a := make("doe" if kind == "deer" and i > 0 else kind, pos, _herd, {})
 		a.hungry = hungry
-		a.position = pos
-		add_child(a)
 		a.home = at
 		out.append(a)
 	return out
+
+
+## 한 마리를 세워요. rec = 기르는 놈의 기록 (들짐승은 비워요)
+func make(kind: String, pos: Vector2, herd: int, rec: Dictionary) -> Animal:
+	var a := Animal.new()
+	a.world = world
+	a.player = player
+	a.kind = kind
+	a.herd = herd
+	a.rec = rec
+	a.position = pos
+	add_child(a)
+	return a

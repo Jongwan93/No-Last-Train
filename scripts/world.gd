@@ -1058,6 +1058,7 @@ func place_facility(cell: Vector2i, type: String) -> bool:
 		"P": facilities[cell] = {"type": "P", "ready": 0}
 		"S": facilities[cell] = {"type": "S", "stock": {}, "wear": {}, "till": 0, "price": 1}
 		"D": facilities[cell] = {"type": "D", "resident": "", "role": 0, "hungry": false}
+		"K": facilities[cell] = {"type": "K", "feed": 0.0}
 	_rezone(cell)
 	changed.emit()
 	return true
@@ -1264,6 +1265,11 @@ func zone_of(cell: Vector2i) -> int:
 func is_my_zone(cell: Vector2i) -> bool:
 	var z := zone_of(cell)
 	return z >= 0 and (z == player_zone or _claimed.has(z))
+
+
+## 이 안전 구역을 이루는 칸들
+func zone_cells(id: int) -> Array:
+	return _zones[id]["cells"] if _zones.has(id) else []
 
 
 ## 이 칸이 상인이 있는 생존자 거점 안인지

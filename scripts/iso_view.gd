@@ -301,7 +301,8 @@ func _update_sight(delta: float) -> void:
 			var lift: float = n.get("lift") if "lift" in n else 0.0
 			# 지붕 위로 올라온 놈은 하늘을 등지고 있어서 잘 보여요.
 			var out_there: bool = world.floors.now > 0 and not world.floors.has(world.cell_of(n.position))
-			var seen := lift > 0.3 or out_there or sight.sees(n.position, group == residents)
+			var ours: bool = group == residents or (n is Animal and not n.rec.is_empty())
+			var seen := lift > 0.3 or out_there or sight.sees(n.position, ours)
 			var was: float = n.get_meta("seen", 1.0 if seen else 0.0)
 			n.set_meta("seen", move_toward(was, 1.0 if seen else 0.0, delta * (7.0 if seen else 4.0)))
 
@@ -791,7 +792,7 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 		return
 	if t == "T":
 		_draw_trader(cell)
-	elif t == "W" or t == "G" or t == "P" or t == "S" or t == "D" or t == "A" or t == "L":
+	elif t == "W" or t == "G" or t == "P" or t == "S" or t == "D" or t == "A" or t == "L" or t == "K":
 		_draw_facility(cell, t)
 	elif world.loot.has(Vector3i(x, cell.y, 0)):
 		var from := _m.cols.size()
@@ -2792,6 +2793,14 @@ func _draw_facility(cell: Vector2i, t: String) -> void:
 					_m.rect(Rect2(top + Vector2(-15 + i * 8, -25 + i * 2), Vector2(6, 2)), [Color("a98556"), Color("8a5548"), Color("70825f"), Color("b0a077")][i])
 					continue
 				_m.rect(Rect2(top + Vector2(-16 + i * 9, -27), Vector2(6, 6)), Color("f2c94c"))
+		"K":
+			var left: float = f.get("feed", 0.0)
+			if art and Art.beasts != null:
+				_m.poly(_ellipse(top + Vector2(2, 2), 25.0, 11.0), Color(0, 0, 0, 0.3))
+				for lay: Array in Art.layers("trough", "full" if left >= 0.5 else "empty", 0):
+					_m.sprite(lay[1], top, Color.WHITE)
+			else:
+				_draw_box(cx, cy, 0.4, 12.0, Color("8a6238") if left < 0.5 else Color("c2a04e"))
 		"D":
 			if art:
 				_prop_art("s_D/0", top, Color.WHITE, Color("7f9a78") if f.get("resident", "") != "" else Color("85888c"))
@@ -3088,7 +3097,33 @@ func _car_color(car: Vehicle) -> Color:
 	return col.lerp(Color("4a3a30"), 0.6) if car.broken() else col
 
 
+## 말과 안장, 그 위에 앉은 나
+func _draw_horse(car: Vehicle) -> void:
+	var up := car.hop * WorldMap.LOW_H
+	var at := _iso(car.position)
+	var tint: Array = Animal.COATS["horse"][car.tint % Animal.COATS["horse"].size()]
+	_m.poly(_ellipse(at, 19.0, 9.5), Color(0, 0, 0, 0.32))
+	at -= Vector2(0, up)
+	if not Art.ready() or Art.beasts == null:
+		_m.poly(_ellipse(at - Vector2(0, 14), 19.0, 13.0), Color(String(tint[0])))
+		if car.rider != null:
+			_draw_person(car.position, car.hop + 0.3, player.look, 0.0, false, false, "", PLAYER_LOOK, player.hurt_flash / 0.3)
+		return
+	var way := Vector2(car.heading.x - car.heading.y, car.heading.x + car.heading.y)
+	var fast := absf(car.speed)
+	var anim := "idle" if fast < 15.0 else ("walk" if fast < 230.0 else "run")
+	for who: String in ["horse", "saddle"]:
+		var f := Art.beast(who, way, anim, player.anim_phase * (0.6 if anim == "run" else 1.0), 0.0, _time)
+		for lay: Array in Art.layers(who, f[0], f[1]):
+			_m.sprite(lay[1], at, Color(String(tint[lay[0]])) if lay[0] < 2 else Color.WHITE)
+	if car.rider != null:
+		_player_art(car.position, car.hop, way, "horse", 0.0, false)
+
+
 func _draw_vehicle(car: Vehicle) -> void:
+	if car.kind == "horse":
+		_draw_horse(car)
+		return
 	var c := car.position / WorldMap.TILE
 	var f := car.heading
 	var up := car.height() * WorldMap.LOW_H
@@ -3350,9 +3385,9 @@ func _draw_animal(a: Animal) -> void:
 		anim = "run" if a.fast else "walk"
 	elif anim == "":
 		anim = "idle"
-	var f := Art.beast(k["art"], a.look, anim, a.anim_phase, a.anim_t, _time + float(a.get_instance_id() % 97))
+	var f := Art.beast(a.art(), a.look, anim, a.anim_phase, a.anim_t, _time + float(a.get_instance_id() % 97))
 	var hurt := clampf(a.hurt_flash / 0.2, 0.0, 1.0) * 0.6
-	for lay: Array in Art.layers(k["art"], f[0], f[1]):
+	for lay: Array in Art.layers(a.art(), f[0], f[1]):
 		var c := a.tint[lay[0]]
 		if hurt > 0.0:
 			c = c.lerp(Color(1.0, 0.3, 0.25), hurt)
@@ -3436,7 +3471,7 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 	var ground := _iso(pos)
 	var surface := world.lift_of(world.roof_of(world.cell_of(pos))) * WorldMap.LOW_H if lift > 0.5 else 0.0
 	var height := lift * WorldMap.LOW_H
-	if not pose in ["down", "sit", "ride", "scoot", "cycle"]:
+	if not pose in ["down", "sit", "ride", "scoot", "cycle", "horse"]:
 		var shrink := clampf(1.0 - maxf(0.0, height - surface) / 160.0, 0.5, 1.0) * (1.35 if who[0] == "brute" else 1.0)
 		_m.poly(_ellipse(ground - Vector2(-3, surface), 13.0 * shrink, 6.0 * shrink), Color(0, 0, 0, 0.38 * alpha))
 	var at := ground - Vector2(0, height)

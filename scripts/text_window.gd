@@ -7,7 +7,7 @@ signal key_clicked(key: int, shift: bool)
 const FONT := 14
 const LINE_H := 20.0
 const GAP := 9.0                  # 빈 줄의 높이
-const KEYS := {"C": KEY_C, "E": KEY_E, "J": KEY_J, "K": KEY_K, "Q": KEY_Q, "Y": KEY_Y, "Tab": KEY_TAB, "F2": KEY_F2, "F4": KEY_F4, "Esc": KEY_ESCAPE}
+const KEYS := {"C": KEY_C, "E": KEY_E, "J": KEY_J, "K": KEY_K, "Q": KEY_Q, "V": KEY_V, "Y": KEY_Y, "Tab": KEY_TAB, "F2": KEY_F2, "F4": KEY_F4, "Esc": KEY_ESCAPE}
 
 var _text := ""
 var _lines: Array = []            # [글, y]

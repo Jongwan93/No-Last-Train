@@ -22,6 +22,34 @@ static func bake(out: Dictionary) -> void:
 	out["snort"] = _pack(_join(_breath(r, 0.22, 0.3), _gap(0.05), _voice(r, 0.28, [95.0, 120.0, 80.0], 0.8, 33.0)), 0.6)
 	out["squeal"] = _pack(_voice(r, 0.55, [950.0, 1350.0, 800.0], 0.45, 22.0), 0.32)
 	out["scream"] = _pack(_join(_voice(r, 0.6, [430.0, 620.0, 380.0], 0.65, 9.0), _gap(0.35), _voice(r, 0.7, [440.0, 650.0, 350.0], 0.7, 9.0)), 0.5)
+	# 기르는 짐승들
+	out["cluck"] = _pack(_join(_voice(r, 0.09, [620.0, 760.0, 540.0], 0.3, 0.0), _gap(0.13), _join(_voice(r, 0.08, [600.0, 720.0, 520.0], 0.3, 0.0), _gap(0.1), _voice(r, 0.2, [640.0, 980.0, 620.0], 0.35, 0.0))), 0.2)
+	out["rooster"] = _pack(_join(_join(_voice(r, 0.17, [600.0, 760.0, 700.0], 0.4, 0.0), _gap(0.05), _voice(r, 0.2, [720.0, 900.0, 820.0], 0.4, 0.0)), _gap(0.04), _voice(r, 0.95, [850.0, 1120.0, 560.0], 0.42, 7.0)), 0.42)
+	out["chirp"] = _pack(_join(_voice(r, 0.06, [3200.0, 3900.0, 2900.0], 0.02, 0.0), _gap(0.11), _voice(r, 0.06, [3300.0, 4000.0, 3000.0], 0.02, 0.0)), 0.1)
+	out["moo"] = _pack(_voice(r, 1.5, [118.0, 176.0, 128.0], 0.42, 5.0), 0.55)
+	out["oink"] = _pack(_join(_voice(r, 0.17, [165.0, 235.0, 150.0], 0.8, 31.0), _gap(0.11), _voice(r, 0.22, [170.0, 250.0, 140.0], 0.8, 34.0)), 0.42)
+	out["baa"] = _pack(_voice(r, 0.85, [330.0, 385.0, 310.0], 0.35, 11.0), 0.34)
+	out["neigh"] = _pack(_join(_voice(r, 1.15, [760.0, 1050.0, 420.0], 0.4, 10.5), _breath(r, 0.3, 0.3)), 0.4)
+	out["whine"] = _pack(_join(_voice(r, 0.32, [720.0, 1050.0, 800.0], 0.05, 6.0), _gap(0.12), _voice(r, 0.42, [760.0, 1100.0, 640.0], 0.05, 6.0)), 0.16)
+	out["hoof"] = _pack(_hooves(r), 0.5)
+
+
+## 말발굽: 짧게 이어지는 둔한 울림
+static func _hooves(r: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(0.32 * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for at: float in [0.0, 0.085, 0.17]:
+		var from := int(at * RATE)
+		var hz := r.randf_range(150.0, 210.0)
+		var y := 0.0
+		for i in int(0.09 * RATE):
+			if from + i >= n:
+				break
+			var t := float(i) / RATE
+			y += (r.randf_range(-1.0, 1.0) - y) * 0.3
+			out[from + i] += (sin(TAU * hz * t) * exp(-t * 46.0) + y * exp(-t * 130.0) * 1.3) * 0.7
+	return out
 
 
 static func _pack(a: PackedFloat32Array, volume: float) -> AudioStreamWAV:

@@ -16,6 +16,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "power", "text": "발전기나 태양광판으로 작업대 돌리기"},
 	{"id": "job", "text": "상인에게 일거리를 받아 끝내기"},
 	{"id": "shop", "text": "내 가판대에서 물건 팔기"},
+	{"id": "pet", "text": "길 잃은 개나 가축에게 먹이를 나눠 주고 데려오기"},
 ]
 const XP := 10.0
 

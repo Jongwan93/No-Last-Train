@@ -102,6 +102,14 @@ Block every way in, and the place is yours. Set up a workbench, a garden and a g
 
 26 vehicles to drive, from bicycles, sedans and buses to fire engines, boats and helicopters. Fuel them, fix them with spare parts, and pack your life into the trunk.
 
+### Line 7 · Animals
+
+<img src="docs/images/barn.jpg" alt="A fenced pen with a horse, cows, pigs, a sheep, chickens and a dog" width="100%">
+
+Pigeons burst into the air when something moves below them. Stray dogs hunt in packs at night, and deer and boar roam the woods.
+
+Some animals were left behind, and a little food goes a long way. Win over chickens, cows, pigs, sheep and horses, lead them into a fenced yard and keep the trough full. They give eggs, milk and wool, and they have young. They also make noise, and the dead are listening. A dog will growl before you see what's coming. A horse needs no fuel and can clear a fence.
+
 ## 🩸 Survival Notices
 
 1. **Don't run.** Footsteps carry.
@@ -134,6 +142,7 @@ All in-game text is currently in Korean, and the game has only been tested on Wi
 | `R` / `Z` | Reload / switch weapon |
 | Hold `F` | Search containers and furniture |
 | `E` | Use doors, vehicles, traders and workbenches; lie down on a bed or sofa |
+| `E` / `X` near an animal | Feed a stray, collect eggs, milk or wool, or mount a horse / look after it |
 | `I` / `H` | Inventory / body condition |
 | `B` | Build |
 | `J` / `M` / `N` | Notebook / local map / world map |
@@ -148,6 +157,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Vehicles, guns and attachments
 - [x] Title screen and opening
 - [x] Weather, ambient sound and sleep
+- [x] Wildlife, livestock, dogs and horses
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

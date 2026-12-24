@@ -32,6 +32,12 @@ def beast(path):
     return who, anim, int(dirs), int(n), frames(path, int(dirs), int(n), int(cw), int(ch), (int(fx), int(fy)), range(2, 9))
 
 
+def trough(path):
+    """먹이통 (bake_props.gd의 site K,Kf). 그림자는 게임에서 따로 그려요"""
+    name, _, cw, ch, fx, fy = os.path.basename(path)[:-4].split("-")
+    return "trough", "full" if name == "s_Kf" else "empty", 1, 1, frames(path, 1, 1, int(cw), int(ch), (int(fx), int(fy)), range(0, 11))
+
+
 def rider(path):
     who, anim, n = os.path.basename(path)[:-4].split("-")
     f = frames(path, 8, int(n), CW, CH, (FX, FY), (6, 7, 8))
@@ -44,7 +50,8 @@ if __name__ == "__main__":
     all_of = glob.glob(raw + "/*.png")
     with Pool(6) as pool:
         got = pool.map(beast, sorted(p for p in all_of if os.path.basename(p).count("-") == 7)) + \
-            pool.map(rider, sorted(p for p in all_of if p.endswith("-horse-4.png")))
+            pool.map(rider, sorted(p for p in all_of if p.endswith("-horse-4.png"))) + \
+            pool.map(trough, sorted(p for p in all_of if os.path.basename(p).startswith("s_K")))
     pieces = [(who, anim, d, i, k, one) for who, anim, _, _, f in got for (d, i, k), one in f.items()]
     pieces.sort(key=lambda p: -p[5][0].shape[0])
     WIDE, GAP = 4096, 3

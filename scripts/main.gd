@@ -53,6 +53,8 @@ var _last_money := 0
 var residents: Node
 var raiders: Node
 var wildlife: Wildlife            # 짐승들
+var ranch: Ranch                  # 내가 기르는 짐승들
+var pet_of: Animal = null         # 돌보기 창을 띄운 짐승
 var _raid_time := 0.0              # 오늘 약탈단이 올 수도 있는 시각 (그날 아침부터의 초)
 var _raid_checked := false
 
@@ -213,6 +215,14 @@ func _ready() -> void:
 	wildlife.auto = not skip_intro
 	add_child(wildlife)
 	view.animals = wildlife
+	ranch = Ranch.new()
+	ranch.main = self
+	ranch.world = world
+	ranch.player = player
+	ranch.cycle = cycle
+	ranch.wildlife = wildlife
+	add_child(ranch)
+	ranch.notice.connect(func(text: String) -> void: hud.show_message(text, 5.0))
 	add_child(view)
 
 	cam = Camera2D.new()
@@ -339,6 +349,8 @@ func _process(delta: float) -> void:
 		shop_open = false
 	if bed_open and (player.near_kind != "D" or player.dead):
 		bed_open = false
+	if pet_of != null and (player.near_pet != pet_of or player.dead or not is_instance_valid(pet_of)):
+		pet_of = null
 	if player.dead:
 		books_open = false
 		dev_open = false
@@ -354,7 +366,7 @@ func _process(delta: float) -> void:
 	if trunk_open and player.trunk_vehicle() != trunk_of:
 		_close_trunk()
 	# 창이 떠 있어도 게임은 그대로예요. 창에서 쓰는 글쇠와 창 위에 있는 마우스만 플레이어가 안 받아요.
-	player.taken.assign([KEY_Q, KEY_C] if trade_open or trunk_open else [])
+	player.taken.assign([KEY_Q, KEY_C, KEY_V] if trade_open or trunk_open else [])
 	player.arrows_taken = trunk_open or skills_open or (trade_open and gear_page)
 	player.mouse_busy = get_viewport().gui_get_hovered_control() != null
 	if not trade_open:
@@ -369,6 +381,8 @@ func _process(delta: float) -> void:
 		hud.set_trade(player.trunk_menu_text(trunk_of, trunk_taking, trunk_page))
 	elif bed_open:
 		hud.set_trade(_bed_menu_text(player.near_cell))
+	elif pet_of != null:
+		hud.set_trade(ranch.menu_text(pet_of))
 	elif shop_open:
 		hud.set_trade(shop.menu_text(player.near_cell))
 	elif craft_open:
@@ -404,7 +418,7 @@ func _process(delta: float) -> void:
 	lamp.position = world.iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H + 20)
 	# 손전등은 바라보는 쪽을 비춰요. 탈것의 전조등은 더 멀리 가요.
 	var beam := Vector2(player.look.x, player.look.y * 0.5)
-	var driving := player.vehicle != null and player.vehicle.kind != "bicycle"
+	var driving := player.vehicle != null and not player.vehicle.kind in ["bicycle", "horse"]
 	torch.energy = cycle.darkness * (1.5 if driving else 1.25) if player.has_light() else 0.0
 	torch.texture_scale = (7.0 if driving else 5.0) * player.perk_f("lamp", 1.0) * (1.3 if player.lamp_on_gun() else 1.0)
 	torch.position = lamp.position
@@ -551,7 +565,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		Sfx.play("ui")
 		return
 	if key == KEY_E:
-		if trade_open or craft_open or shop_open or bed_open:
+		if trade_open or craft_open or shop_open or bed_open or pet_of != null:
+			pet_of = null
 			trade_open = false
 			craft_open = false
 			shop_open = false
@@ -563,8 +578,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			match player.near_kind if player.vehicle == null else "":
 				"":
-					if player.near_lift:
+					if player.near_pet != null:
+						_touch_pet()
+					elif player.near_lift:
 						lift.press()
+					elif player.near_stray != null and player.near_door.x < 0:
+						hud.show_message(ranch.feed(player.near_stray), 2.5)
 					elif player.use_vehicle():
 						pass
 					elif player.bed_first():
@@ -589,6 +608,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					hud.show_message(player.harvest(), 2.5)
 				"A":
 					hud.show_message(player.load_turret(), 2.5)
+				"K":
+					hud.show_message(player.fill_trough(), 2.5)
 		return
 	if key == KEY_Q and trade_open:
 		gear_page = not gear_page
@@ -597,6 +618,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == KEY_C and trade_open and not gear_page:
 		Sfx.play("ui")
 		hud.show_message(near_trader().buy(player, "fuel"))
+		return
+	if key == KEY_V and trade_open and not gear_page:
+		Sfx.play("ui")
+		hud.show_message(near_trader().sell(player, "wool"))
+		return
+	if key == KEY_X and player.near_pet != null and player.near_kind == "" and player.vehicle == null and not player.building and not player.dead:
+		close_text()
+		pet_of = player.near_pet
+		Sfx.play("ui")
 		return
 	if key == KEY_J and trade_open and not gear_page:
 		Sfx.play("ui")
@@ -696,13 +726,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	if bed_open:
 		hud.show_message(_bed_key(n, player.near_cell), 2.5)
 		return
+	if pet_of != null:
+		if n >= 1 and n <= 9:
+			Sfx.play("ui")
+			var pet := pet_of
+			if n != 2:
+				pet_of = null
+			hud.show_message(ranch.menu_key(n, pet), 2.5)
+		return
 	if shop_open:
 		if n >= 0 and n <= 9:
 			hud.show_message(shop.handle_key(n, player.near_cell), 2.5)
 		return
 	if craft_open:
-		if n >= 1 and n <= Player.RECIPES.size():
-			hud.show_message(player.craft(n - 1), 2.5)
+		if n >= 0 and n <= 7:
+			hud.show_message(player.craft(posmod(n - 1, 8)), 2.5)
 		elif n == 8:
 			hud.show_message(player.take_stash_ammo(), 2.5)
 		elif n == 9:
@@ -747,9 +785,21 @@ func _lie_down(bed: Vector2i) -> void:
 		hud.show_message(why, 2.5)
 
 
+## 내 짐승 곁에서 E: 거둘 것이 있으면 거두고, 말이면 올라타고, 아니면 돌보기 창을 띄워요
+func _touch_pet() -> void:
+	var note := ranch.touch(player.near_pet)
+	if note != "menu":
+		hud.show_message(note, 2.5)
+		return
+	close_text()
+	pet_of = player.near_pet
+	Sfx.play("ui")
+
+
 ## 글로 된 창(거래, 기술, 수첩 등)을 닫아요. 이 창들은 한 번에 하나만 떠요. 닫은 게 있으면 true
 func close_text() -> bool:
-	var any := build_open or note_open or trade_open or craft_open or shop_open or bed_open or skills_open or books_open or dev_open or diff_open or trunk_open
+	var any := build_open or note_open or trade_open or craft_open or shop_open or bed_open or skills_open or books_open or dev_open or diff_open or trunk_open or pet_of != null
+	pet_of = null
 	build_open = false
 	note_open = false
 	trade_open = false

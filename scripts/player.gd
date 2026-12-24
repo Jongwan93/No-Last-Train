@@ -30,14 +30,14 @@ const START_PLANKS := 4
 
 # 파밍과 짐
 const SEARCH_TIME := 1.3          # F를 누르고 있어야 하는 시간
-const TRUNK_ITEMS: Array[String] = ["plank", "food", "bandage", "scrap", "part", "trap", "fuel"]   # 짐칸 창의 1~7번 키
+const TRUNK_ITEMS: Array[String] = ["plank", "food", "bandage", "scrap", "part", "trap", "fuel", "feed", "wool"]   # 짐칸 창의 1~9번 키
 const BUTCHER_TIME := 4.0         # 사슴만 한 짐승을 손질하는 시간
 const REPAIR_TIME := 2.0          # T를 누르고 있어야 하는 시간 (탈것 수리 한 번)
 const NOISE_DOOR := 70.0
 const NOISE_SEARCH := 110.0
 const CARRY_CAP := 20.0           # 편하게 들 수 있는 무게(kg)
-const ITEM_WEIGHT := {"plank": 1.5, "food": 0.5, "bandage": 0.2, "scrap": 2.0, "part": 0.5, "trap": 1.0, "fuel": 4.0, "manual": 0.3}
-const ITEM_NAME := {"plank": "판자", "food": "음식", "bandage": "붕대", "scrap": "고철", "part": "부품", "trap": "덫", "fuel": "연료통"}
+const ITEM_WEIGHT := {"plank": 1.5, "food": 0.5, "bandage": 0.2, "scrap": 2.0, "part": 0.5, "trap": 1.0, "fuel": 4.0, "manual": 0.3, "feed": 1.0, "wool": 0.4}
+const ITEM_NAME := {"plank": "판자", "food": "음식", "bandage": "붕대", "scrap": "고철", "part": "부품", "trap": "덫", "fuel": "연료통", "feed": "사료", "wool": "양털"}
 const BANDAGE_HEAL := 12.0        # 붕대를 감으면 바로 돌아오는 체력. 피가 멎고 상처가 빨리 아무는 게 더 커요
 const HUNGER_TIME := 9000.0       # 배부른 상태에서 굶주릴 때까지 걸리는 시간(초). 하루가 7200초예요
 const FOOD_FILLS := 30.0          # 음식 하나로 가시는 배고픔
@@ -94,6 +94,7 @@ const BUILDABLES: Array[Dictionary] = [
 	{"id": "P", "name": "텃밭", "cost": {"plank": 3}, "zone": true, "desc": "아침마다 먹을 것이 열려요 (안전 구역 안)"},
 	{"id": "D", "name": "침상", "cost": {"plank": 3}, "zone": true, "desc": "주민 한 명이 살 자리 (안전 구역 안)"},
 	{"id": "S", "name": "가판대", "cost": {"plank": 4, "part": 2}, "zone": false, "desc": "손님에게 물건을 팔아요 (안전 구역의 출입구 자리)"},
+	{"id": "K", "name": "먹이통", "cost": {"plank": 2}, "zone": true, "desc": "사료를 부어 두면 같은 구역의 짐승들이 아침마다 먹어요 (안전 구역 안)"},
 ]
 # 옥상에서 지을 수 있는 것들
 const ROOF_BUILDABLES: Array[Dictionary] = [
@@ -109,6 +110,7 @@ const RECIPES: Array[Dictionary] = [
 	{"id": "a:jacket", "name": "덧댄 재킷", "cost": {"part": 3}, "desc": "가슴과 배, 두 팔을 가려 줘요"},
 	{"id": "a:ironpads", "name": "철판 어깨갑옷", "cost": {"scrap": 3, "part": 1}, "desc": "팔과 목을 가려 줘요. 걸을 때 철컥거려요"},
 	{"id": "a:ironshin", "name": "철판 정강이갑옷", "cost": {"scrap": 3, "part": 1}, "desc": "정강이를 단단히 가려 줘요. 걸을 때 철컥거려요"},
+	{"id": "a:fleece", "name": "양털 외투", "cost": {"wool": 4}, "desc": "가슴과 팔을 가려 줘요. 겨울에 덜 지쳐요"},
 ]
 
 const VAULT_COST := 10.0
@@ -128,6 +130,8 @@ var bandages := 0
 var scrap := 0                    # 무겁지만 값나가는 물건
 var parts := 0                    # 고철을 가공한 부품. 가볍고 비싸요
 var traps := 0
+var feeds := 0                    # 사료. 가축을 먹여요
+var wool := 0                     # 양털. 외투를 짓거나 팔아요
 var stash_ammo := 0               # 창고의 9mm 탄. 자동 포탑이 써요
 var stash_traps := 0              # 작업대가 만들어 창고에 쌓아둔 덫
 var stash_parts := 0              # 작업대가 만들어 창고에 쌓아둔 부품
@@ -195,6 +199,8 @@ var near_cell := Vector2i.ZERO
 var near_door := Vector2i(-1, -1)        # 바로 옆의 문 칸 (없으면 -1)
 var near_vehicle: Vehicle = null         # 바로 옆의 탈것
 var near_animal: Animal = null           # 바로 옆의 짐승 (쓰러진 것)
+var near_pet: Animal = null              # 바로 옆의 내 짐승
+var near_stray: Animal = null            # 먹이를 건넬 만한 데에 있는, 임자 없는 개나 가축
 
 # 탈것과 숙련도 (books.gd, vehicle.gd)
 var vehicle: Vehicle = null       # 지금 타고 있는 탈것
@@ -347,8 +353,13 @@ func _process(delta: float) -> void:
 				"A": hint = _turret_hint()
 				"S": hint = "E: 가게 관리   X: 철거"
 				"D": hint = "E: 침상과 주민   X: 철거"
+				"K": hint = _trough_hint()
 				"":
-					if near_vehicle != null:
+					if near_pet != null:
+						hint = get_tree().get_first_node_in_group("ranch").touch_hint(near_pet)
+					elif near_stray != null:
+						hint = "E: %s에게 먹이 주기" % near_stray.info()["name"]
+					elif near_vehicle != null:
 						hint = _vehicle_hint(near_vehicle)
 					elif bed_first():
 						hint = "E: 눕기"
@@ -450,6 +461,8 @@ func _drive(delta: float) -> void:
 	in_safe_zone = false
 	search_progress = 0.0
 	repair_progress = 0.0
+	near_pet = null
+	near_stray = null
 	if v.kind != "bicycle" or inp == Vector2.ZERO:
 		stamina = minf(max_stamina(), stamina + REGEN_IDLE * 0.6 * delta)
 		if exhausted and stamina >= EXHAUST_RECOVER:
@@ -500,12 +513,14 @@ func use_vehicle() -> bool:
 	vehicle.used = true
 	vehicle.update_parking()
 	vehicle._need_told = false
+	near_pet = null
+	near_stray = null
 	position = vehicle.position
 	reading = ""
 	pose = ""
 	if vehicle.kind == "boat" and prof["sail"] < 1:
 		message.emit("모터를 다룰 줄 몰라요. 노를 저어야겠어요")
-	Sfx.play("door", position)
+	Sfx.play("door" if vehicle.kind != "horse" else "hoof", position)
 	return true
 
 
@@ -894,7 +909,8 @@ func _move(delta: float) -> void:
 		if hunger > 70.0:
 			regen *= 0.6 if hunger > 90.0 else 0.8
 		var cold: float = WorldMap.SEASON_REGEN[world.season]   # 겨울에는 쉽게 지쳐요
-		regen *= lerpf(cold, 1.0, 0.6) if worn.get("neck", "") == "scarf" else cold
+		var warm := (0.5 if worn.get("neck", "") == "scarf" else 0.0) + (0.5 if body_armor == "fleece" else 0.0)
+		regen *= lerpf(cold, 1.0, warm)
 		regen *= (1.0 - CHILL[world.season] * wet / 100.0) * (1.0 - 0.45 * drowsy())
 		stamina = minf(max_stamina(), stamina + regen * delta)
 	if exhausted and stamina >= EXHAUST_RECOVER:
@@ -1239,7 +1255,9 @@ func _zombies_in_front(dir: Vector2, reach: float) -> Array:
 
 ## 내 무기에 맞을 수 있는 것들
 func _foes() -> Array:
-	return get_tree().get_nodes_in_group("zombies") + get_tree().get_nodes_in_group("raiders") + Animal.targets(get_tree())
+	# 내가 기르는 짐승은 안 때려요
+	return get_tree().get_nodes_in_group("zombies") + get_tree().get_nodes_in_group("raiders") \
+		+ Animal.targets(get_tree()).filter(func(a: Animal) -> bool: return a.rec.is_empty())
 
 
 func _start_swing(kind: String, dir: Vector2, cooldown: float) -> void:
@@ -2006,6 +2024,8 @@ func dismantle() -> void:
 	if id == "S":
 		ShopSim.take_back(f, self, true)
 		money += f["till"]
+	elif id == "K":
+		feeds += int(f["feed"])
 	world.remove_facility(near_cell)
 	for b in BUILDABLES:
 		if b["id"] == id:
@@ -2057,6 +2077,8 @@ func _look_around() -> void:
 	near_furniture = Vector2i(-1, -1)
 	near_vehicle = null
 	near_animal = null
+	near_pet = null
+	near_stray = null
 	var reach := 80.0
 	for v: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		# 보트는 물 위에 떠 있어서 조금 멀어도 탈 수 있어요.
@@ -2068,11 +2090,21 @@ func _look_around() -> void:
 	if level != 0:
 		return
 	var close := 46.0
+	var pet_gap := 34.0
+	var stray_gap := 82.0            # 겁 많은 놈에게는 조금 떨어져서 던져 줘요
 	for a: Animal in get_tree().get_nodes_in_group("animals"):
 		var gap := a.position.distance_to(position) - float(a.info()["r"])
 		if gap < close and a.dead() and a.meat > 0 and world.floors.now == 0:
 			close = gap
 			near_animal = a
+		if a.dead() or not a.visible or not a.mind() in ["farm", "dog"]:
+			continue
+		if not a.rec.is_empty() and gap < pet_gap:
+			pet_gap = gap
+			near_pet = a
+		elif a.rec.is_empty() and gap < stray_gap and a.state != Animal.State.FLEE:
+			stray_gap = gap
+			near_stray = a
 	var b := world.building_at(cell)
 	near_lift = b >= 0 and Interiors.lift_front(world.buildings[b]) == cell
 	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
@@ -2085,7 +2117,7 @@ func _look_around() -> void:
 			near_bed = cell + dir
 	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 		var t := world.tile_at(cell + dir)
-		if t == "T" or t == "W" or t == "G" or t == "P" or t == "S" or t == "D" or t == "A" or t == "L":
+		if t == "T" or t == "W" or t == "G" or t == "P" or t == "S" or t == "D" or t == "A" or t == "L" or t == "K":
 			near_kind = t
 			near_cell = cell + dir
 			near_trader = t == "T"
@@ -2116,7 +2148,7 @@ func craft_menu_text() -> String:
 	var lines: Array[String] = ["작업대", ""]
 	for i in RECIPES.size():
 		var r := RECIPES[i]
-		lines.append("  %d   %s   ← %s" % [i + 1, r["name"], cost_text(r["cost"])])
+		lines.append("  %d   %s   ← %s" % [i + 1 if i < 7 else 0, r["name"], cost_text(r["cost"])])
 		lines.append("        %s" % r["desc"])
 	lines.append("")
 	if f.get("powered", false):
@@ -2186,7 +2218,33 @@ func harvest() -> String:
 	var n: int = f["ready"] + int(perk_f("garden_bonus", 0.0))
 	f["ready"] = 0
 	food += n
+	if get_tree().get_first_node_in_group("ranch").count() > 0:
+		feeds += 1
+		return "음식 %d개를 수확했어요. 줄기와 잎은 사료로 묶었어요" % n
 	return "음식 %d개를 수확했어요" % n
+
+
+## E키: 가진 사료를 먹이통에 부어요
+func fill_trough() -> String:
+	var f: Dictionary = world.facilities.get(near_cell, {})
+	if f.get("type", "") != "K":
+		return ""
+	var n := mini(feeds, floori(Ranch.TROUGH_MAX - float(f["feed"])))
+	if feeds <= 0:
+		return "부을 사료가 없어요. 거점의 상인이 팔아요"
+	if n <= 0:
+		return "먹이통이 가득 찼어요"
+	feeds -= n
+	f["feed"] += n
+	world.touch(near_cell)
+	world.changed.emit()
+	Sfx.play("pickup")
+	return "사료 %d포를 부었어요" % n
+
+
+func _trough_hint() -> String:
+	var left: float = world.facilities.get(near_cell, {}).get("feed", 0.0)
+	return "E: 사료 붓기 (%s)   X: 철거" % ("비었음" if left < 0.5 else ("바닥이 보임" if left < 6.0 else "넉넉함"))
 
 
 # ---------------------------------------------------------------- 파밍과 짐
@@ -2195,7 +2253,7 @@ func carried_weight() -> float:
 	return planks * ITEM_WEIGHT["plank"] + food * ITEM_WEIGHT["food"] \
 		+ bandages * ITEM_WEIGHT["bandage"] + scrap * ITEM_WEIGHT["scrap"] \
 		+ parts * ITEM_WEIGHT["part"] + traps * ITEM_WEIGHT["trap"] + _gear_weight() \
-		+ fuel * ITEM_WEIGHT["fuel"] + _manual_count() * ITEM_WEIGHT["manual"]
+		+ fuel * ITEM_WEIGHT["fuel"] + feeds * ITEM_WEIGHT["feed"] + wool * ITEM_WEIGHT["wool"] + _manual_count() * ITEM_WEIGHT["manual"]
 
 
 func _manual_count() -> int:
@@ -2214,6 +2272,8 @@ func get_item(item: String) -> int:
 		"part": return parts
 		"trap": return traps
 		"fuel": return fuel
+		"feed": return feeds
+		"wool": return wool
 	if item.begins_with("w:"):
 		return 1 if weapons.has(item.substr(2)) else 0
 	if item.begins_with("a:"):
@@ -2253,6 +2313,8 @@ func add_item(item: String, n: int) -> void:
 		return
 	match item:
 		"fuel": fuel += n
+		"feed": feeds += n
+		"wool": wool += n
 		"money": money += n
 		"plank": planks += n
 		"food": food += n
@@ -2625,6 +2687,8 @@ func become(new_name: String, pos: Vector2) -> void:
 	vehicle = null
 	flying = false
 	fuel = 0
+	feeds = 0
+	wool = 0
 	manuals = {}
 	reading = ""
 	read_done = {}
@@ -2698,6 +2762,11 @@ func hurt(amount: float, part: String = "", blunt: bool = false) -> void:
 		hurt_flash = 0.12
 		Sfx.play("bash", position)
 		return
+	if vehicle != null and vehicle.kind == "horse" and randf() < 0.45:
+		# 말 위에 있으면 반쯤은 말이 대신 맞아요
+		vehicle.damage(amount)
+		Sfx.play("neigh", position)
+		return
 	if part == "":
 		part = Body.random_part()
 	if asleep:
@@ -2752,7 +2821,7 @@ func to_save() -> Dictionary:
 		"armors": armors.keys(), "worn": worn, "off_hand": off_hand, "wounds": wounds, "hunger": hunger, "wet": wet, "tired": tired,
 		"fr_level": fr_level, "fr_xp": fr_xp, "skill_points": skill_points, "skills": skills.keys(),
 		"tree_level": tree_level, "tree_xp": tree_xp, "tree_points": tree_points,
-		"light_on": light_on, "fuel": fuel, "manuals": manuals, "prof": prof, "reading": reading, "read_done": read_done,
+		"light_on": light_on, "fuel": fuel, "feeds": feeds, "wool": wool, "manuals": manuals, "prof": prof, "reading": reading, "read_done": read_done,
 		"riding": vehicle.id if vehicle != null else "",
 	}
 
@@ -2775,6 +2844,8 @@ func from_save(d: Dictionary) -> void:
 	carry_cap = float(d["carry_cap"])
 	parts = int(d.get("parts", 0))
 	fuel = int(d.get("fuel", 0))
+	feeds = int(d.get("feeds", 0))
+	wool = int(d.get("wool", 0))
 	light_on = bool(d.get("light_on", true))
 	manuals = {}
 	for id: String in d.get("manuals", {}):

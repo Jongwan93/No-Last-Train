@@ -396,7 +396,7 @@ func goals(m) -> void:
 	p.position = w.center_of(m.trader.cell + Vector2i(0, 1)); p.level = 0
 	for d in WorldMap.DIRS: if w.is_settlement(m.trader.cell + d): p.position = w.center_of(m.trader.cell + d)
 	await wait(0.7); ok(g.done.has("trader"), "trader found")
-	g.finish("sleep"); g.finish("shop"); ok(g.current().is_empty() and g.note() == "", "all done, line gone")
+	g.finish("sleep"); g.finish("shop"); ok(g.current().get("id", "") == "pet", "then an animal"); g.finish("pet"); ok(g.current().is_empty() and g.note() == "", "all done, line gone")
 	g.done = {}; Difficulty.show_goals = false; ok(g.note() == "", "can be hidden"); Difficulty.show_goals = true
 ## 몸 상태: 다치고, 피가 나고, 붕대를 감고, 배가 고파져요
 func body(m) -> void:
@@ -454,7 +454,7 @@ func bag(m) -> void:
 	p.become("다음", p.position); ok(p.armors.size() == 2 and p.wounds.is_empty() and not p.armors.has("watch"), "successor starts plain")
 	var seen := {}; var rng := RandomNumberGenerator.new(); rng.seed = 5
 	for i in 4000: for k in ["clothes", "desk", "locker", "guns", "arms", "fire", "tools"]: for it in Buildings.roll(rng, k, 0.5): seen[it] = seen.get(it, 0) + 1
-	for id in Gear.ARMORS: if not seen.has("a:" + id) and not id in ["ironpads", "ironshin"]: ok(false, "never found: " + id)
+	for id in Gear.ARMORS: if not seen.has("a:" + id) and not id in ["ironpads", "ironshin", "fleece"]: ok(false, "never found: " + id)
 	ok(seen.has("a:watch"), "watches: %d" % seen["a:watch"])
 ## 시야: 앞은 보이고, 등 뒤와 벽 너머는 안 보이고, 바로 옆은 느껴져요. 보이지 않게 된 좀비는 서서히 사라져요
 func sight(m) -> void:

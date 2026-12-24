@@ -6,7 +6,7 @@ extends Node
 ##   음식과 붕대를 팔면 인구가 늘어서, 내 가게에 손님이 더 자주 와요.
 ## 같은 물건을 많이 팔수록 값이 내려가고, 많이 살수록 값이 올라가요. 아침마다 절반쯤 회복돼요.
 
-const SELL_BASE := {"scrap": 8, "food": 3, "bandage": 6, "plank": 2, "part": 20}   # 상인이 사주는 값
+const SELL_BASE := {"scrap": 8, "food": 3, "bandage": 6, "plank": 2, "part": 20, "wool": 13}   # 상인이 사주는 값
 const BUY_BASE := {"plank": 4, "food": 6, "bandage": 12, "fuel": 25}               # 상인이 파는 값
 const SELL_ORDER: Array[String] = ["scrap", "food", "bandage", "plank"]   # 1~4번 키
 const BUY_ORDER: Array[String] = ["plank", "food", "bandage"]             # 5~7번 키 (연료통은 C키)
@@ -18,7 +18,7 @@ const REP_PRICE := 0.002          # 평판 1마다 값이 0.2%씩 유리해져�
 const HIRE_REP := 50.0            # 이 평판부터 주민을 소개받을 수 있어요
 const HIRE_PRICE := 150
 
-var sell_mult := {"scrap": 1.0, "food": 1.0, "bandage": 1.0, "plank": 1.0, "part": 1.0}
+var sell_mult := {"scrap": 1.0, "food": 1.0, "bandage": 1.0, "plank": 1.0, "part": 1.0, "wool": 1.0}
 var buy_mult := {"plank": 1.0, "food": 1.0, "bandage": 1.0, "fuel": 1.0}
 var contract := {}                # {"item", "count", "reward", "done"}
 
@@ -31,7 +31,7 @@ var haggle := 0.0                 # 장사꾼 직업의 흥정 보너스 (main.g
 var population := 0.0             # 0~100. 음식과 붕대를 팔수록 올라요
 
 ## 장비 쪽의 갈래. 총과 부착물은 거점마다, 날마다 다른 것이 들어와요
-const TABS: Array[String] = ["장비", "총", "탄약", "부착물"]
+const TABS: Array[String] = ["장비", "총", "탄약", "부착물", "가축"]
 var stock_day := 0                # 총과 부착물이 몇 번 바뀌었는지
 
 var _rng := RandomNumberGenerator.new()
@@ -145,6 +145,14 @@ func catalog(tab: int = 0) -> Array:
 		return out
 	var pick := RandomNumberGenerator.new()
 	pick.seed = hash([cell, stock_day, tab])
+	if tab == 4:
+		# 사료는 늘 있고, 짐승은 날마다 두어 마리만 끌고 와요
+		out.append({"item": "feed", "count": 5, "price": 14, "rep": 0})
+		var kinds: Array = Ranch.FARM.keys().filter(func(k: String) -> bool: return Ranch.FARM[k]["price"] > 0)
+		for i in 3:
+			var kind: String = kinds.pop_at(pick.randi_range(0, kinds.size() - 1))
+			out.append({"item": "pet:" + kind, "count": 1, "price": Ranch.FARM[kind]["price"], "rep": Ranch.FARM[kind]["rep"]})
+		return out
 	var ids: Array = Arsenal.GUNS.keys() if tab == 1 else Arsenal.MODS.keys()
 	var left := 8
 	while left > 0 and not ids.is_empty():
@@ -181,6 +189,9 @@ func buy_gear(p: Player, index: int, tab: int = 0) -> String:
 	if p.money < price:
 		return "돈이 모자라요 (%d원 필요)" % price
 	p.money -= price
+	if item.begins_with("pet:"):
+		p.get_tree().call_group("ranch", "arrive", item.substr(4))
+		return "%s을(를) 넘겨받았어요. 이제 따라와요" % name
 	p.add_item(item, g["count"])
 	return "%s을(를) 샀어요" % name
 
@@ -196,7 +207,7 @@ func gear_menu_text(p: Player, tab: int = 0) -> String:
 		var item: String = g["item"]
 		var name := Gear.label(item)
 		if g["count"] > 1:
-			name += " %d발" % g["count"]
+			name += (" %d포" if item == "feed" else " %d발") % g["count"]
 		if tab == 1:
 			var w: Dictionary = Gear.WEAPONS[item.substr(2)]
 			name = "%s   (%s, %s)" % [name, Arsenal.KINDS[w["kind"]]["label"], Arsenal.AMMO[w["ammo"]]["name"]]
@@ -207,8 +218,10 @@ func gear_menu_text(p: Player, tab: int = 0) -> String:
 			note = "   (평판 %d 필요)" % g["rep"]
 		lines.append("  %d   %s   -%d원%s" % [(i + 1) % 10, name, gear_price(i, tab), note])
 	lines.append("")
-	if tab in [1, 3]:
-		lines.append("아침마다 들어오는 물건이 달라요")
+	if tab in [1, 3, 4]:
+		lines.append("아침마다 들어오는 %s 달라요" % ("짐승이" if tab == 4 else "물건이"))
+	if tab == 4:
+		lines.append("내 짐승을 이 거점에 데려오면 넘길 수도 있어요 (곁에서 X)")
 	lines.append("지금 든 것: %s" % p.weapon_text())
 	if tab == 0:
 		lines.append("방어구: %s" % p.armor_text())
@@ -249,6 +262,8 @@ func menu_text(p: Player, bounty: String = "") -> String:
 		var item := SELL_ORDER[i]
 		lines.append("  %d   %s   +%d원      (가진 것 %d)" % [i + 1, Player.ITEM_NAME[item], sell_price(item), p.get_item(item)])
 	lines.append("  0   부품   +%d원      (가진 것 %d)" % [sell_price("part"), p.get_item("part")])
+	if p.wool > 0:
+		lines.append("  V   양털   +%d원      (가진 것 %d)" % [sell_price("wool"), p.wool])
 	lines.append("")
 	lines.append("[ 사기 ]")
 	for i in BUY_ORDER.size():
@@ -271,7 +286,7 @@ func menu_text(p: Player, bounty: String = "") -> String:
 	lines.append("  Y   주민 소개받기   -%d원   (평판 %d부터, 빈 침상 필요)" % [HIRE_PRICE, int(HIRE_REP)])
 	lines.append("부품을 팔면 방어가 올라 이 근처 좀비가 줄고,")
 	lines.append("음식·붕대를 팔면 인구가 늘어 내 가게에 손님이 늘어요.")
-	lines.append("Q: 무기·방어구·탄약 보기      E: 닫기")
+	lines.append("Q: 무기·방어구·탄약·가축 보기      E: 닫기")
 	return "\n".join(lines)
 
 
