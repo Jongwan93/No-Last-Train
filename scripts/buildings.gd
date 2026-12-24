@@ -549,7 +549,7 @@ static func _place(w: Sector, rng: RandomNumberGenerator, building: Rect2i, c: V
 	var loot_kind: String = FURNITURE[id]["loot"]
 	w.furniture[c] = {
 		"type": id, "rot": rot,
-		"items": roll(rng, loot_kind, w.tier),
+		"items": roll(rng, loot_kind, w.tier) if rng.randf() < left_over(w.tier) else {},
 		"searched": loot_kind == "",
 	}
 	return true
@@ -615,20 +615,26 @@ static func _pick(rng: RandomNumberGenerator, ids: Array, weights: Array) -> Str
 	return ids[0]
 
 
+## 아직 아무도 털지 않은 가구의 비율. 시작 마을 둘레는 벌써 많이 털렸고, 멀고 위험한 곳일수록 남아 있어요.
+static func left_over(far: float) -> float:
+	return clampf(lerpf(0.5, 0.75, far) * Difficulty.loot_pct / 100.0, 0.05, 0.98)
+
+
 ## 가구를 뒤졌을 때 나올 물건을 정해요. far = 시작 지점에서 먼 정도(0~1): 멀수록 조금 더 나와요.
 static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictionary:
 	var items := {}
 	var bonus := 1 if far > 0.55 and rng.randf() < 0.5 else 0
 	match kind:
 		"food":
-			items["food"] = rng.randi_range(1, 2) + bonus
+			if rng.randf() < 0.65:
+				items["food"] = 1 + bonus
 		"snack":
 			# 전기가 나가서 상하지 않은 것만 조금 남았어요.
-			if rng.randf() < 0.45:
+			if rng.randf() < 0.3:
 				items["food"] = 1
 		"kitchen":
-			if rng.randf() < 0.7:
-				items["food"] = rng.randi_range(1, 2)
+			if rng.randf() < 0.45:
+				items["food"] = 1
 			if rng.randf() < 0.15:
 				items["bandage"] = 1
 			if rng.randf() < 0.1:
@@ -654,7 +660,7 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 				items["money"] = rng.randi_range(3, 15)
 			if rng.randf() < 0.25:
 				items["scrap"] = 1
-			if rng.randf() < 0.08 + far * 0.1:
+			if rng.randf() < 0.04 + far * 0.05:
 				items["ammo:9mm"] = rng.randi_range(2, 5)
 			if rng.randf() < 0.05:
 				items["book:" + Books.roll(rng)] = 1
@@ -665,10 +671,10 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 				items["bandage"] = rng.randi_range(1, 2)
 		"goods":
 			for i in rng.randi_range(1, 2) + bonus:
-				var pick: String = ["food", "food", "bandage", "plank", "scrap"][rng.randi_range(0, 4)]
+				var pick: String = ["food", "bandage", "plank", "scrap", "scrap"][rng.randi_range(0, 4)]
 				items[pick] = items.get(pick, 0) + 1
 		"cash":
-			items["money"] = rng.randi_range(20, 65)
+			items["money"] = rng.randi_range(10, 45)
 		"parts":
 			if rng.randf() < 0.8:
 				items["scrap"] = rng.randi_range(1, 3) + bonus

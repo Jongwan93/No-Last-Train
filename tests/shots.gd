@@ -185,6 +185,7 @@ func shot_body(m) -> void:
 	dress(m); m.body_open = true
 func shot_watch(m) -> void:
 	dress(m); m.player.stamina = 5.0; m.player.set_process(false)
+func shot_diff(m) -> void: m.diff_open = true
 func shot_help(m) -> void: m.hud.toggle_help()
 func shot_build(m) -> void: m.build_open = true
 func shot_note(m) -> void: m.note_open = true

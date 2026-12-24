@@ -882,15 +882,15 @@ func _place_crates(rng: RandomNumberGenerator, cells: Array[Vector2i], count: in
 ## 상자에 들어 있을 물건. level = 상자의 등급 (grade), far = 얼마나 먼(위험한) 곳인지 0~1
 static func roll_items(rng: RandomNumberGenerator, level: int, far: float) -> Dictionary:
 	# 지상 상자는 판자 위주, 지붕 상자는 붕대와 고철이 더 잘 나와요.
-	var table := ["plank", "plank", "plank", "plank", "food", "food", "food", "bandage", "scrap", "scrap"]
-	var count := rng.randi_range(1, 3)
+	var table := ["plank", "plank", "plank", "plank", "food", "food", "bandage", "scrap", "scrap"]
+	var count := rng.randi_range(1, 2)
 	if level == 1:
 		table = ["plank", "plank", "food", "food", "bandage", "bandage", "bandage", "scrap", "scrap", "scrap"]
-		count = rng.randi_range(3, 4)
+		count = rng.randi_range(2, 3)
 	if level == 2:
 		# 높은 건물 옥상은 가장 좋은 보급품이에요.
 		table = ["bandage", "bandage", "bandage", "scrap", "scrap", "scrap", "scrap", "food", "food", "plank"]
-		count = rng.randi_range(5, 6)
+		count = rng.randi_range(4, 5)
 	# 먼 곳의 상자는 하나 더 들어 있어요.
 	if far > 0.55:
 		count += 1

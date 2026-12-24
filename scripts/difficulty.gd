@@ -9,6 +9,7 @@ static var zombie_count := 70     # 좀비 밀도. 도시 구역(64칸) 하나�
 static var runner_pct := 40       # 보통 좀비 중 뛰는 놈의 비율(%). 나머지는 걷는 것보다 느리게 어슬렁거려요
 static var special_pct := 15      # 특수 좀비(기는 놈, 덩치)의 비율(%)
 static var raid_pct := 100        # 밤 습격 규모(%). 100이 기본
+static var loot_pct := 100        # 물자 양(%). 가구에 물건이 남아 있을 비율에 곱해요. 아직 안 가 본 곳부터 바뀌어요
 
 static var volume := 80           # 소리 크기(%). Esc 창에서 바꿔요
 static var fullscreen := false
@@ -28,6 +29,7 @@ static func load_settings() -> void:
 	runner_pct = clampi(int(d.get("runner_pct", runner_pct)), 0, 100)
 	special_pct = clampi(int(d.get("special_pct", special_pct)), 0, 60)
 	raid_pct = clampi(int(d.get("raid_pct", raid_pct)), 0, 400)
+	loot_pct = clampi(int(d.get("loot_pct", loot_pct)), 25, 200)
 	volume = clampi(int(d.get("volume", volume)), 0, 100)
 	fullscreen = bool(d.get("fullscreen", fullscreen))
 	show_goals = bool(d.get("show_goals", show_goals))
@@ -40,7 +42,7 @@ static func save_settings() -> void:
 		return
 	f.store_string(JSON.stringify({
 		"zombie_count": zombie_count, "runner_pct": runner_pct,
-		"special_pct": special_pct, "raid_pct": raid_pct,
+		"special_pct": special_pct, "raid_pct": raid_pct, "loot_pct": loot_pct,
 		"volume": volume, "fullscreen": fullscreen, "show_goals": show_goals, "show_hints": show_hints,
 	}))
 	f.close()
@@ -57,6 +59,8 @@ static func handle_key(n: int) -> bool:
 		6: special_pct = mini(60, special_pct + 5)
 		7: raid_pct = maxi(0, raid_pct - 25)
 		8: raid_pct = mini(400, raid_pct + 25)
+		9: loot_pct = maxi(25, loot_pct - 25)
+		0: loot_pct = mini(200, loot_pct + 25)
 		_: return false
 	save_settings()
 	return true
@@ -76,5 +80,8 @@ static func menu_text() -> String:
 		"        밤 습격에는 이 비율의 세 배가 섞여요", "",
 		"  7 ◀  밤 습격 규모  %d%%  ▶ 8" % raid_pct,
 		"        0%로 두면 밤에 습격이 없어요", "",
+		"  9 ◀  물자 양  %d%%  ▶ 0" % loot_pct,
+		"        뒤졌을 때 물건이 남아 있을 비율. 이미 뒤진 동네는 그대로고,",
+		"        처음 가는 곳부터 바뀌어요", "",
 		"F2: 닫기",
 	])

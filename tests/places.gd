@@ -10,6 +10,7 @@ func _initialize() -> void:
 	if part == "plan": plans()
 	elif part == "game": await game()
 	elif part == "shops": shops()
+	elif part == "loot": loot()
 	else: build(int(part.trim_prefix("build")))
 	print("DONE FAILS ", fails)
 	quit(fails)
@@ -80,6 +81,30 @@ func shops() -> void:
 				if not Buildings._all_reachable(s, r): bad += 1
 				for f in s.furniture.values(): if f["type"] == MARK[t]: hits += 1
 		ok(hits >= 4 and bad == 0, "%s has %d %s, blocked %d" % [t, hits, MARK[t], bad])
+## 뒤져서 나오는 양: 하루에 음식 2.7개쯤 먹어요. 가구가 늘거나 표가 바뀌어도 너무 넉넉하거나 굶지 않게 지켜봐요
+func loot() -> void:
+	var p := Region.new(777)
+	var count := func(kind: int, pct: int) -> Dictionary:
+		Difficulty.loot_pct = pct
+		var sum := {"n": 0, "full": 0}; var left := 10
+		for i in range(p.kind.size()):
+			if p.kind[i] != kind or i % 11 != 0 or left <= 0: continue
+			left -= 1
+			for f in Sector.generate(p, Vector2i(i % Region.SW, i / Region.SW)).furniture.values():
+				if Buildings.FURNITURE[f["type"]]["loot"] == "": continue
+				sum["n"] += 1; sum["full"] += int(not f["items"].is_empty())
+				for k in f["items"]: sum[k] = sum.get(k, 0) + f["items"][k]
+		for k in sum: if k != "n": sum[k] = sum[k] * 100.0 / sum["n"]
+		return sum
+	var res: Dictionary = count.call(Region.RES, 100); var com: Dictionary = count.call(Region.COM, 100); var down: Dictionary = count.call(Region.DOWN, 100)
+	for e in [["homes", res, 8.0, 24.0], ["shops", com, 10.0, 24.0], ["downtown", down, 4.0, 16.0]]:
+		ok(e[1].get("food", 0.0) >= e[2] and e[1].get("food", 0.0) <= e[3], "%s: %.1f food in 100 searches" % [e[0], e[1].get("food", 0.0)])
+	ok(com["money"] > 70.0 and com["money"] < 200.0 and down["money"] < 230.0, "money in 100 searches: shops %.0f, downtown %.0f" % [com["money"], down["money"]])
+	ok(down.get("ammo:9mm", 0.0) < 14.0, "9mm in 100 searches downtown: %.1f" % down.get("ammo:9mm", 0.0))
+	ok(res["full"] > 25.0 and down["full"] > res["full"], "far places are less looted (%d%% < %d%%)" % [res["full"], down["full"]])
+	var poor: Dictionary = count.call(Region.COM, 50); var rich: Dictionary = count.call(Region.COM, 200)
+	ok(poor["food"] < com["food"] * 0.75 and rich["food"] > com["food"] * 1.2, "loot setting works (%.1f, %.1f, %.1f)" % [poor["food"], com["food"], rich["food"]])
+	Difficulty.loot_pct = 100
 func build(half: int) -> void:
 	var p := Region.new(777); var seen := {}; var types := {}; var slow := 0
 	var ids: Array = Places.LIST.keys()
