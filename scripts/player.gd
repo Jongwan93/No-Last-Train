@@ -238,6 +238,16 @@ var lift := 0.0                   # 화면에 보이는 높이 (0 = 지상, 1 = 
 var look := Vector2(0, 1)         # 화면 기준으로 바라보는 방향
 var aiming := false               # 오른쪽 버튼으로 조준하는 중인지
 var aim_time := 0.0               # 조준한 지 얼마나 됐는지 (오래 겨눌수록 총이 정확해요)
+var mods := {}                    # 안 달고 가진 부착물: 이름 → 개수
+var gun_mods := {}                # 총 → {자리: 단 부착물}
+var kick := 0.0                   # 반동으로 총구가 흔들리는 정도 (라디안). 쏘면 늘고, 쉬면 가라앉아요
+var drift := 0.0                  # 반동으로 총구가 돌아간 쪽
+var _reloading := ""              # 재장전하는 총
+var _trigger := false             # 방아쇠를 당기고 있는지 (연발총)
+var _aim_far := INF               # 마우스가 가리킨 곳까지의 거리 (발사기가 거기를 노려요)
+var _tuned := {}                  # 부착물까지 셈한 총의 수치 (다시 셈하지 않게)
+const KICK_CALM := 0.3            # 1초에 가라앉는 반동
+const KICK_MAX := 0.4
 const AIM_WALK := 0.7             # 조준하면서 걸을 때의 속도 배율
 var light_on := true              # 손전등 (U키). 밤에 앞을 비추지만 좀비 눈에도 잘 띄어요
 var moving := false
@@ -268,6 +278,8 @@ func _process(delta: float) -> void:
 	swing_t = maxf(0.0, swing_t - delta)
 	_update_reload(delta)
 	_act_cooldown = maxf(0.0, _act_cooldown - delta)
+	kick = maxf(0.0, kick - KICK_CALM * delta)
+	drift = move_toward(drift, 0.0, KICK_CALM * 0.8 * delta)
 	if dead:
 		moving = false
 		hint = ""
@@ -299,6 +311,7 @@ func _process(delta: float) -> void:
 			world.changed.emit()
 		if in_safe_zone and bleeding() <= 0.0 and health < health_cap():
 			health = minf(health_cap(), health + ZONE_REGEN * perk_f("zone_regen", 1.0) * delta)
+		_hold_trigger()
 		var a := _find_action()
 		hint = a.get("hint", "")
 		_search(delta)
@@ -343,6 +356,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if building and not aiming:
 				try_build()
 			else:
+				_trigger = true
+				_aim_far = world.from_iso(get_global_mouse_position()).distance_to(position)
 				attack(_aim_dir())
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_SPACE and not dead:
@@ -572,8 +587,10 @@ func trunk_pages(v: Vehicle) -> Array:
 		gear.append("w:" + id)
 	for id: String in Gear.ARMORS:
 		gear.append("a:" + id)
-	for id: String in Gear.AMMO_NAMES:
+	for id: String in Arsenal.AMMO:
 		gear.append("ammo:" + id)
+	for id: String in Arsenal.MODS:
+		gear.append("mod:" + id)
 	var books := {}
 	for id: String in manuals:
 		books["book:" + id] = true
@@ -603,10 +620,7 @@ func _move_single(v: Vehicle, item: String, taking: bool) -> void:
 	v.add_cargo(item, 1)
 	if item.begins_with("w:"):
 		v.wear[item] = weapons[id]
-		if mags.get(id, 0) > 0:
-			var kind: String = Gear.WEAPONS[id]["ammo"]
-			ammo[kind] = ammo.get(kind, 0) + mags[id]
-		mags.erase(id)
+		unload(id)
 		_lose_weapon(id)
 		return
 	_lose_armor(id)
@@ -1353,49 +1367,170 @@ func _take_right(id: String) -> void:
 		off_hand = ""
 
 
+## 부착물까지 셈한 그 무기의 수치
+func gun(id: String) -> Dictionary:
+	if not _tuned.has(id):
+		_tuned[id] = Arsenal.tuned(Gear.WEAPONS[id], gun_mods.get(id, {}))
+	return _tuned[id]
+
+
+## 가방 속 부착물을 손에 든 총에 달아요. 그 자리에 있던 것은 가방으로 돌아와요
+func attach(mod: String) -> void:
+	var id := gun_in_hand()
+	if id == "":
+		message.emit("부착물을 달 총을 먼저 드세요")
+		return
+	if mods.get(mod, 0) <= 0 or not Arsenal.fits(id, mod):
+		message.emit("%s에는 안 맞아요" % Gear.WEAPONS[id]["name"])
+		return
+	var slot: String = Arsenal.MODS[mod]["slot"]
+	detach(id, slot)
+	add_item("mod:" + mod, -1)
+	if not gun_mods.has(id):
+		gun_mods[id] = {}
+	gun_mods[id][slot] = mod
+	_tuned.erase(id)
+	reload_t = 0.0
+	Sfx.play("reload")
+
+
+func detach(id: String, slot: String) -> void:
+	if not gun_mods.get(id, {}).has(slot):
+		return
+	add_item("mod:" + gun_mods[id][slot], 1)
+	gun_mods[id].erase(slot)
+	if gun_mods[id].is_empty():
+		gun_mods.erase(id)
+	_tuned.erase(id)
+	reload_t = 0.0
+	# 작은 탄창으로 돌아오면 넘치는 탄은 가방에 넣어요
+	var over: int = mags.get(id, 0) - gun(id)["mag"]
+	if over > 0:
+		mags[id] -= over
+		add_item("ammo:" + Gear.WEAPONS[id]["ammo"], over)
+	Sfx.play("reload")
+
+
+## 총을 내놓기 전에: 든 탄과 단 부착물을 빼서 내가 가져요
+func unload(id: String) -> void:
+	for slot: String in gun_mods.get(id, {}).keys():
+		detach(id, slot)
+	if mags.get(id, 0) > 0:
+		add_item("ammo:" + Gear.WEAPONS[id]["ammo"], mags[id])
+	mags.erase(id)
+
+
+## 지금 쏘면 얼마나 빗나갈 수 있는지 (라디안)
+func gun_spread(w: Dictionary) -> float:
+	var calm := lerpf(1.0, 0.45 * float(w["aimed"]), clampf(aim_time / (0.6 * float(w["aim_t"])), 0.0, 1.0)) if aiming else 1.8 * float(w["hip"])
+	var walk: float = w["sway"] if moving else 1.0
+	return (w["spread"] * calm * walk + kick) * perk_f("gun_spread", 1.0) * (1.0 + arm_pain())
+
+
+## 조준경으로 앞을 얼마나 더 내다보는지 (0 = 그대로). main.gd가 화면을 그만큼 옮겨요
+func look_ahead() -> float:
+	var id := gun_in_hand()
+	return float(gun(id)["lead"]) if aiming and id != "" and vehicle == null else 0.0
+
+
+## 겨눈 총에 조명이 달려 있는지
+func lamp_on_gun() -> bool:
+	return aiming and gun_in_hand() != "" and gun(gun_in_hand())["lamp"]
+
+
+## 연발총은 왼쪽 버튼을 누르고 있는 동안 이어서 나가요
+func _hold_trigger() -> void:
+	if not _trigger:
+		return
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_trigger = false
+		return
+	var id := _attack_hand()
+	if Gear.WEAPONS[id].get("auto", false) and _can_fight() and reload_t <= 0.0 and mags.get(id, 0) > 0:
+		attack(_aim_dir())
+
+
 ## 총을 쏴요. 겨눈 방향으로 곧게 날아가 처음 맞는 적을 맞혀요. 소리가 아주 멀리 퍼져요.
-func _shoot(dir: Vector2, w: Dictionary, id: String) -> void:
+## 쏠 때마다 반동이 쌓여서 다음 발이 더 빗나가요. 조준하고, 멈춰 서고, 끊어서 쏘면 덜해요.
+func _shoot(dir: Vector2, _base: Dictionary, id: String) -> void:
 	if reload_t > 0.0:
 		return
 	if mags.get(id, 0) <= 0:
 		Sfx.play("empty")
 		start_reload()
 		return
+	var w := gun(id)
 	mags[id] -= 1
-	_start_swing("shoot", dir, w["cooldown"])
-	Sfx.play("shotgun" if w["pellets"] > 1 else ("rifle" if id == "rifle" else "gunshot"))
+	# 양손에 권총을 들면 번갈아 쏴서 빠르지만 잘 안 맞아요
+	var both: bool = off_hand != "" and Gear.WEAPONS[off_hand]["gun"] and Gear.WEAPONS[equipped]["gun"]
+	_left_next = both and id != off_hand
+	_start_swing("shoot", dir, w["cooldown"] * (0.55 if both else 1.0))
+	Sfx.play("quiet" if w["quiet"] else w["sound"], null, w["db"], w["pitch"])
 	world.make_noise(position, w["noise"])
-	get_tree().call_group("fx_shake", "shake", 3.0 if w["pellets"] == 1 else 5.0)
+	var spread := gun_spread(w) * (1.4 if both else 1.0)
+	var way := dir.rotated(drift)
+	var jolt: float = w["recoil"] * (1.0 if aiming else 1.35) * (float(w["still"]) if aiming and not moving else 1.0) * lerpf(1.0, perk_f("gun_spread", 1.0), 0.5) * (1.0 + arm_pain())
+	kick = minf(KICK_MAX, kick + jolt)
+	drift = clampf(drift + randf_range(-0.6, 0.6) * jolt, -0.3, 0.3)
+	get_tree().call_group("fx_shake", "shake", clampf(jolt * 34.0, 0.8, 11.0))
+	if w["blast"] > 0.0:
+		_launch(way.rotated(randf_range(-spread, spread) * 0.5), w)
+		return
 	var pellets: int = w["pellets"]
 	for i in pellets:
-		# 조준하고 쏘면 정확하고(0.6초 겨누면 가장 정확), 조준 없이 쏘면 많이 퍼져요.
-		var steady := lerpf(1.0, 0.45, clampf(aim_time / 0.6, 0.0, 1.0)) if aiming else 1.8
-		var spread: float = w["spread"] * perk_f("gun_spread", 1.0) * steady * (1.0 + arm_pain())
-		var d: Vector2 = dir.rotated(randf_range(-spread, spread))
-		var reach: float = w["range"]
-		var end: Vector2 = position + d * reach
-		# 이 탄이 지나는 길 위의 적을 가까운 순서로 찾아요.
-		var hits: Array = []
-		for group in ["zombies", "raiders"]:
-			for z: Node2D in get_tree().get_nodes_in_group(group):
-				var to := z.position - position
-				var along := to.dot(d)
-				if along <= 0.0 or along > reach or absf(to.cross(d)) > 15.0:
-					continue
-				if z.get("level") < 0:
-					continue   # 같은 건물의 다른 층에 있어요
-				# 둘 다 지상이면 건물이 가로막아요. 지붕 위에서는 내려다보고 쏠 수 있어요.
-				if level == 0 and z.get("level") == 0 and not world.sight_clear(position, z.position):
-					continue
-				hits.append({"node": z, "along": along})
-		hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["along"] < b["along"])
+		var d: Vector2 = way.rotated(randf_range(-spread, spread))
+		var end := _bullet_end(d, w["range"])
+		var hits := _on_line(d, position.distance_to(end) if level == 0 else float(w["range"]))
 		var pierce: int = w["pierce"]
 		for k in mini(hits.size(), pierce):
-			var z: Node2D = hits[k]["node"]
-			end = z.position
-			z.call("hurt", w["damage"] * perk_f("gun_damage", 1.0), position)
+			var z: Node2D = hits[k]
+			if k == pierce - 1:
+				end = z.position
+			# 꿰뚫고 나간 탄은 힘이 조금씩 빠져요
+			z.call("hurt", w["damage"] * perk_f("gun_damage", 1.0) * pow(0.8, k), position)
 			gain_tree_xp("combat", 3.0)
 		get_tree().call_group("fx_view", "tracer", position, end, lift)
+
+
+## 이 방향으로 쏘면 어디까지 날아가는지. 땅에서는 벽에 막히고, 지붕 위에서는 내려다보고 쏠 수 있어요
+func _bullet_end(d: Vector2, reach: float) -> Vector2:
+	var far := position + d * reach
+	if level != 0 or world.sight_clear(position, far):
+		return far
+	var ok := 0.0
+	var no := reach
+	for i in 7:
+		var mid := (ok + no) * 0.5
+		if world.sight_clear(position, position + d * mid):
+			ok = mid
+		else:
+			no = mid
+	return position + d * ok
+
+
+## 이 방향, 이 거리 안의 줄 위에 있는 적을 가까운 순서로
+func _on_line(d: Vector2, reach: float) -> Array:
+	var found: Array = []
+	for group in ["zombies", "raiders"]:
+		for z: Node2D in get_tree().get_nodes_in_group(group):
+			var to := z.position - position
+			var along := to.dot(d)
+			# level < 0 = 같은 건물의 다른 층에 있어요
+			if along > 0.0 and along <= reach + 12.0 and absf(to.cross(d)) <= 15.0 and z.get("level") >= 0:
+				found.append([along, z])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return found.map(func(e: Array) -> Node2D: return e[1])
+
+
+## 로켓이나 유탄: 겨눈 곳까지 날아가고, 그 전에 벽이나 적에 닿으면 거기서 터져요. 가까이서 쏘면 나도 다쳐요!
+func _launch(d: Vector2, w: Dictionary) -> void:
+	var spot := _bullet_end(d, minf(w["range"], _aim_far))
+	var first := _on_line(d, position.distance_to(spot))
+	if not first.is_empty():
+		spot = first[0].position
+	var secs: float = position.distance_to(spot) / float(w["fly"])
+	get_tree().call_group("fx_view", "rocket", position, spot, secs, lift, w["ammo"] == "40mm")
+	Blast.drop(self, spot, w["blast"], w["damage"] * perk_f("gun_damage", 1.0), secs)
 
 
 ## R키: 재장전. 탄창이 비면 저절로 시작해요.
@@ -1403,12 +1538,16 @@ func start_reload() -> void:
 	var id := gun_in_hand()
 	if id == "" or reload_t > 0.0:
 		return
-	var w: Dictionary = Gear.WEAPONS[id]
+	# 양손에 총이 있으면 빈 쪽부터
+	if off_hand != "" and Gear.WEAPONS[off_hand]["gun"] and mags.get(off_hand, 0) < mags.get(id, 0):
+		id = off_hand
+	var w := gun(id)
 	if mags.get(id, 0) >= w["mag"]:
 		return
 	if ammo.get(w["ammo"], 0) <= 0:
-		message.emit("%s이(가) 없어요" % Gear.AMMO_NAMES[w["ammo"]])
+		message.emit("%s이(가) 없어요" % Arsenal.AMMO[w["ammo"]]["name"])
 		return
+	_reloading = id
 	reload_t = w["reload"] * perk_f("reload_time", 1.0) * (1.0 + 0.5 * arm_pain())
 	Sfx.play("reload")
 
@@ -1419,10 +1558,10 @@ func _update_reload(delta: float) -> void:
 	reload_t -= delta
 	if reload_t > 0.0:
 		return
-	var id := gun_in_hand()
-	if id == "":
+	var id := _reloading
+	if not weapons.has(id) or (id != equipped and id != off_hand):
 		return
-	var w: Dictionary = Gear.WEAPONS[id]
+	var w := gun(id)
 	var need: int = w["mag"] - mags.get(id, 0)
 	var take: int = mini(need, ammo.get(w["ammo"], 0))
 	ammo[w["ammo"]] = ammo.get(w["ammo"], 0) - take
@@ -1483,7 +1622,7 @@ func weapon_text() -> String:
 	var w: Dictionary = Gear.WEAPONS[equipped]
 	var text: String = w["name"]
 	if w["gun"]:
-		text += " %d/%d (남은 탄 %d)" % [mags.get(equipped, 0), w["mag"], ammo.get(w["ammo"], 0)]
+		text += " %d/%d (남은 탄 %d)" % [mags.get(equipped, 0), gun(equipped)["mag"], ammo.get(w["ammo"], 0)]
 		if reload_t > 0.0:
 			text += " 재장전 중"
 	elif w["durability"] > 0:
@@ -2038,6 +2177,8 @@ func get_item(item: String) -> int:
 		return 1 if armors.has(item.substr(2)) else 0
 	if item.begins_with("ammo:"):
 		return ammo.get(item.substr(5), 0)
+	if item.begins_with("mod:"):
+		return mods.get(item.substr(4), 0)
 	if item.begins_with("book:"):
 		return manuals.get(item.substr(5), 0)
 	return 0
@@ -2052,6 +2193,12 @@ func add_item(item: String, n: int) -> void:
 		return
 	if item.begins_with("ammo:"):
 		ammo[item.substr(5)] = ammo.get(item.substr(5), 0) + n
+		return
+	if item.begins_with("mod:"):
+		var mod := item.substr(4)
+		mods[mod] = mods.get(mod, 0) + n
+		if mods[mod] <= 0:
+			mods.erase(mod)
 		return
 	if item.begins_with("book:"):
 		var id := item.substr(5)
@@ -2075,9 +2222,11 @@ func add_item(item: String, n: int) -> void:
 func _gear_weight() -> float:
 	var total := 0.0
 	for id: String in weapons:
-		total += Gear.WEAPONS[id]["weight"]
+		total += gun(id)["weight"] if gun_mods.has(id) else Gear.WEAPONS[id]["weight"]
 	for kind: String in ammo:
-		total += ammo[kind] * Gear.AMMO_WEIGHT
+		total += ammo[kind] * Arsenal.AMMO[kind]["weight"]
+	for mod: String in mods:
+		total += mods[mod] * Arsenal.MODS[mod]["weight"]
 	for id: String in armors:
 		total += Gear.ARMORS[id]["weight"] * (Gear.WORN_WEIGHT if in_use("a:" + id) else 1.0)
 	return total
@@ -2271,10 +2420,7 @@ func drop_item(item: String, n: int) -> void:
 		var id := item.substr(2)
 		if weapons[id] > 0:
 			pile["wear:" + id] = weapons[id]
-		if mags.get(id, 0) > 0:
-			var kind: String = Gear.WEAPONS[id]["ammo"]
-			ammo[kind] = ammo.get(kind, 0) + mags[id]
-		mags.erase(id)
+		unload(id)
 		_lose_weapon(id)
 	elif item.begins_with("a:"):
 		_lose_armor(item.substr(2))
@@ -2414,6 +2560,9 @@ func become(new_name: String, pos: Vector2) -> void:
 	parts = 0
 	traps = 0
 	money = 0
+	mods = {}
+	gun_mods = {}
+	_tuned = {}
 	weapons = {}
 	equipped = "fists"
 	off_hand = ""
@@ -2498,7 +2647,7 @@ func to_save() -> Dictionary:
 		"stash_scrap": stash_scrap, "money": money, "carry_cap": carry_cap,
 		"parts": parts, "traps": traps, "stash_parts": stash_parts, "stash_ammo": stash_ammo, "stash_traps": stash_traps, "has_pipe": has_pipe,
 		"char_name": char_name, "job": job, "traits": traits,
-		"weapons": weapons, "equipped": equipped, "mags": mags, "ammo": ammo,
+		"weapons": weapons, "equipped": equipped, "mags": mags, "ammo": ammo, "mods": mods, "gun_mods": gun_mods,
 		"armors": armors.keys(), "worn": worn, "off_hand": off_hand, "wounds": wounds, "hunger": hunger,
 		"fr_level": fr_level, "fr_xp": fr_xp, "skill_points": skill_points, "skills": skills.keys(),
 		"tree_level": tree_level, "tree_xp": tree_xp, "tree_points": tree_points,
@@ -2542,7 +2691,18 @@ func from_save(d: Dictionary) -> void:
 	if d.has("weapons"):
 		weapons = {}
 		for id: String in d["weapons"]:
-			weapons[id] = int(d["weapons"][id])
+			if Gear.WEAPONS.has(id):
+				weapons[id] = int(d["weapons"][id])
+		mods = {}
+		for id: String in d.get("mods", {}):
+			if Arsenal.MODS.has(id):
+				mods[id] = int(d["mods"][id])
+		gun_mods = {}
+		_tuned = {}
+		for id: String in d.get("gun_mods", {}):
+			for slot: String in d["gun_mods"][id]:
+				if weapons.has(id) and Arsenal.MODS.has(d["gun_mods"][id][slot]):
+					gun_mods.get_or_add(id, {})[slot] = String(d["gun_mods"][id][slot])
 		equipped = String(d.get("equipped", "fists"))
 		mags = {}
 		for id: String in d.get("mags", {}):

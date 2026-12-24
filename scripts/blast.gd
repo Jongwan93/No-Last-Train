@@ -1,6 +1,6 @@
 class_name Blast
 extends Node
-## 포탄 하나: 잠시 날아가다가 떨어져 터져요. 가까울수록 크게 다치고, 문과 바리케이드, 세워 둔 차도 부서져요.
+## 포탄이나 로켓탄 하나: 잠시 날아가다가 떨어져 터져요. 가까울수록 크게 다치고, 문과 바리케이드, 세워 둔 차도 부서져요.
 
 var _at := Vector2.ZERO
 var _r := 100.0
@@ -9,13 +9,13 @@ var _wait := 0.0
 var _world: WorldMap
 
 
-static func drop(from: Vehicle, at: Vector2, r: float, power: float, wait: float) -> void:
+static func drop(from: Node2D, at: Vector2, r: float, power: float, wait: float) -> void:
 	var b := Blast.new()
 	b._at = at
 	b._r = r
 	b._power = power
 	b._wait = wait
-	b._world = from.world
+	b._world = from.get("world")
 	from.get_parent().add_sibling(b)
 
 

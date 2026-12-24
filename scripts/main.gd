@@ -27,6 +27,7 @@ var trade_open := false
 var skills_open := false
 var skill_tab := 0                 # 기술 창에서 보고 있는 갈래
 var craft_open := false
+var gear_tab := 0                 # 장비 쪽에서 보고 있는 갈래 (Trader.TABS)
 var gear_page := false             # 상인 창에서 장비 쪽을 보고 있는지
 var base: BaseSim
 var shop: ShopSim
@@ -65,6 +66,7 @@ var vehicles: Node                # 탈것들 (지금 올라와 있는 구역의
 var _veh_used := {}               # 플레이어가 타거나 손댄 적 있는 탈것의 번호 (원래 자리에 다시 생기지 않게)
 var _veh_records := {}            # 탄 적 있는 탈것 중 먼 곳에 세워 둔 것들. 번호 → 상태
 var _dev_count := 0
+var _dev_gun := 0
 var books_open := false
 var dev_open := false
 var trunk_open := false
@@ -313,14 +315,14 @@ func _process(delta: float) -> void:
 		_close_trunk()
 	# 창이 떠 있어도 게임은 그대로예요. 창에서 쓰는 글쇠와 창 위에 있는 마우스만 플레이어가 안 받아요.
 	player.taken.assign([KEY_Q, KEY_C] if trade_open or trunk_open else [])
-	player.arrows_taken = trunk_open or skills_open
+	player.arrows_taken = trunk_open or skills_open or (trade_open and gear_page)
 	player.mouse_busy = get_viewport().gui_get_hovered_control() != null
 	if not trade_open:
 		gear_page = false
 	if diff_open:
 		hud.set_trade(Difficulty.menu_text())
 	elif trade_open and gear_page:
-		hud.set_trade(near_trader().gear_menu_text(player))
+		hud.set_trade(near_trader().gear_menu_text(player, gear_tab))
 	elif trade_open:
 		hud.set_trade(near_trader().menu_text(player, bounty.menu_lines(near_trader())))
 	elif trunk_open:
@@ -362,7 +364,7 @@ func _process(delta: float) -> void:
 	var beam := Vector2(player.look.x, player.look.y * 0.5)
 	var driving := player.vehicle != null and player.vehicle.kind != "bicycle"
 	torch.energy = cycle.darkness * (1.5 if driving else 1.25) if player.has_light() else 0.0
-	torch.texture_scale = (7.0 if driving else 5.0) * player.perk_f("lamp", 1.0)
+	torch.texture_scale = (7.0 if driving else 5.0) * player.perk_f("lamp", 1.0) * (1.3 if player.lamp_on_gun() else 1.0)
 	torch.position = lamp.position
 	if beam != Vector2.ZERO:
 		torch.rotation = lerp_angle(torch.rotation, beam.angle(), minf(1.0, delta * 14.0))
@@ -585,6 +587,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		trunk_page = posmod(trunk_page + (-1 if key == KEY_LEFT else 1), player.trunk_pages(trunk_of).size())
 		Sfx.play("ui")
 		return
+	if trade_open and gear_page and (key == KEY_LEFT or key == KEY_RIGHT):
+		gear_tab = posmod(gear_tab + (-1 if key == KEY_LEFT else 1), Trader.TABS.size())
+		Sfx.play("ui")
+		return
 	if skills_open and (key == KEY_LEFT or key == KEY_RIGHT):
 		var step := -1 if key == KEY_LEFT else 1
 		skill_tab = (skill_tab + step + Skills.ORDER.size() + 1) % (Skills.ORDER.size() + 1)
@@ -644,7 +650,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# 거래 창이 열려 있을 때의 숫자 키
 	if gear_page:
 		if n >= 0 and n <= 9:
-			hud.show_message(near_trader().buy_gear(player, (n + 9) % 10), 2.5)
+			hud.show_message(near_trader().buy_gear(player, (n + 9) % 10, gear_tab), 2.5)
 		return
 	if n == 0:
 		hud.show_message(near_trader().sell(player, "part"))
@@ -783,7 +789,7 @@ func _dev_menu_text() -> String:
 		"개발용 시험 메뉴   (게임을 만들면서 시험해 보는 용도예요. F4: 닫기)", "",
 		"  1   자전거 소환", "  2   오토바이 소환", "  3   자동차 소환 (누를 때마다 다른 차)",
 		"  4   보트 소환 (가까운 물 위에)", "  5   헬기 소환", "  6   경비행기 소환 (가까운 도로 위에)", "",
-		"  7   탈것 숙련도 전부 최고로", "  8   교본 전부 받기", "  9   연료통 5개 받기",
+		"  7   탈것 숙련도 전부 최고로, 교본 전부 받기", "  8   총 하나와 탄약, 맞는 부착물 받기 (누를 때마다 다음 총)", "  9   연료통 5개 받기",
 		"  0   부품 10개 받기",
 	])
 
@@ -823,12 +829,22 @@ func _dev_key(n: int) -> String:
 	if n == 7:
 		for skill: String in player.prof:
 			player.prof[skill] = Books.MAX_LEVEL
-		return "탈것 숙련도를 전부 최고로 올렸어요"
-	if n == 8:
 		for skill in Books.ORDER:
 			for lv in range(1, Books.MAX_LEVEL + 1):
 				player.add_item("book:%s%d" % [skill, lv], 1)
-		return "교본을 전부 받았어요 (K: 책)"
+		return "탈것 숙련도를 전부 최고로 올리고 교본을 받았어요"
+	if n == 8:
+		var guns := Arsenal.GUNS.keys()
+		var id: String = guns[_dev_gun % guns.size()]
+		_dev_gun += 1
+		player.give_weapon(id)
+		player.hold(id, false) if player.equipped != id else null
+		player.mags[id] = Gear.WEAPONS[id]["mag"]
+		player.add_item("ammo:" + Gear.WEAPONS[id]["ammo"], int(Gear.WEAPONS[id]["mag"]) * 3)
+		for mod: String in Arsenal.MODS:
+			if Arsenal.fits(id, mod) and player.get_item("mod:" + mod) == 0:
+				player.add_item("mod:" + mod, 1)
+		return "%s을(를) 들었어요 (%d / %d)" % [Gear.WEAPONS[id]["name"], (_dev_gun - 1) % guns.size() + 1, guns.size()]
 	if n == 9:
 		player.add_item("fuel", 5)
 		return "연료통 5개를 받았어요"
@@ -1048,6 +1064,11 @@ func _update_fx(delta: float) -> void:
 
 func _follow() -> void:
 	cam.position = world.iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H + 24)
+	# 조준경으로 겨누면 화면이 마우스 쪽으로 옮겨 가서 더 멀리 보여요 (크기는 그대로)
+	var ahead := player.look_ahead()
+	if ahead > 0.0:
+		var room := get_viewport_rect().size
+		cam.position += (get_viewport().get_mouse_position() - room * 0.5).clamp(room * -0.5, room * 0.5) / ZOOM * ahead
 
 
 ## 시작 지점에서 떨어진 거리 칸에 좀비를 흩어 놓아요. 멀수록 많아요.

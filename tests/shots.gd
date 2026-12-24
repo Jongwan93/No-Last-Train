@@ -371,3 +371,39 @@ func shot_ride2(m) -> void:
 	p.near_vehicle = v; p.use_vehicle(); p.prof["bike"] = 3
 	var e := InputEventKey.new(); e.physical_keycode = KEY_W; e.keycode = KEY_W; e.pressed = true; Input.parse_input_event(e)
 	await create_timer(0.9).timeout
+## 총: 소지품 창의 총 칸, 모든 총의 옆모습, 손에 든 모습, 저격, 로켓
+func arm(m, id: String, mods: Array) -> void:
+	var p = m.player; p.give_weapon(id); p.equipped = id; p.off_hand = ""; p.mags[id] = Gear.WEAPONS[id]["mag"]; p.ammo[Gear.WEAPONS[id]["ammo"]] = 40
+	for mod in mods: p.add_item("mod:" + mod, 1); p.attach(mod)
+func shot_gunbag(m) -> void:
+	dress(m); m.player.health = 100.0; m.player.wounds = {}; m.body_open = false
+	for id in ["ak47", "m870", "python", "m24", "rpg7"]: m.player.give_weapon(id)
+	arm(m, "m4", ["reddot", "suppressor", "vgrip", "extmag", "laser", "tacstock"]); m.player.add_item("mod:scope8", 1); m.player.add_item("mod:bipod", 1); m.bag_open = true
+class Rack extends Control:
+	func _draw() -> void:
+		draw_rect(Rect2(0, 0, 1920, 1080), Color("1b1d21")); var i := 0
+		for id in Arsenal.GUNS:
+			var at := Vector2(12 + (i % 9) * 212, 10 + (i / 9) * 128); i += 1
+			Arsenal.draw(self, id, Rect2(at + Vector2(4, 24), Vector2(196, 84))); draw_string(UiPanel.font(), at + Vector2(6, 16), Gear.WEAPONS[id]["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
+func shot_rack(m) -> void:
+	var r := Rack.new(); r.size = Vector2(1920, 1080); m.hud.add_child(r); await create_timer(0.3).timeout
+func shot_held(m) -> void:
+	var p = m.player; p.set_process(false); p.aiming = false; var i := 0; var v = m.view
+	for c in m.hud.get_children(): if c is Rack: c.free()
+	m.close_menus(); m.zombies.process_mode = Node.PROCESS_MODE_DISABLED
+	var sheet := Image.create(1200, 1000, false, Image.FORMAT_RGBA8)
+	for id in ["pistol", "mp5", "m4", "ak47", "rifle", "m870", "m249", "m24", "rpg7", "bazooka", "m79", "shotgun"]:
+		p.equipped = id; p.weapons[id] = 0
+		for k in 2:
+			p.look = [Vector2(1, 1), Vector2(1, 0)][k]; p.aiming = k == 1; await create_timer(0.05).timeout; await RenderingServer.frame_post_draw
+			var im: Image = root.get_texture().get_image(); im.convert(Image.FORMAT_RGBA8)
+			sheet.blit_rect(im, Rect2i(im.get_width() / 2 - 75, im.get_height() / 2 - 85, 150, 160), Vector2i((i % 4) * 300 + k * 150, (i / 4) * 320))
+		i += 1
+	sheet.save_png(OS.get_cmdline_user_args()[0] + "/held_all.png"); p.aiming = false
+func shot_snipe(m) -> void:
+	var p = m.player; arm(m, "m24", ["scope8", "bipod"]); p.set_process(false); p.aiming = true; p.aim_time = 3.0; p.look = Vector2(1, 0.3)
+	Input.warp_mouse(Vector2(1700, 700)); await create_timer(1.0).timeout
+func shot_rocket(m) -> void:
+	var p = m.player; p.set_process(false); arm(m, "rpg7", []); p.aiming = true; p.aim_time = 3.0; p._aim_far = 420.0; p.look = Vector2(1, 1); p._act_cooldown = 0.0
+	for i in 5: m.make_zombie_at(p.position + Vector2(400 + i * 14, (i - 2) * 30))
+	p.attack(Vector2.RIGHT); await create_timer(0.02).timeout

@@ -16,6 +16,18 @@ const ARMS := {
 	"w:rifle": {"price": 360, "arms": 18.0}, "ammo:9mm": {"price": 42, "arms": 3.0},
 }
 const AMMO_LOT := 6
+
+
+## 그 무기의 가게 값과, 팔 때 도시에 풀리는 정도. 표에 없는 총은 상인이 파는 값에서 셈해요. 무기가 아니면 빈 표
+static func arm(item: String) -> Dictionary:
+	if ARMS.has(item):
+		return ARMS[item]
+	if item.begins_with("w:") and Arsenal.GUNS.has(item.substr(2)):
+		var price := Arsenal.price(item.substr(2))
+		return {"price": roundi(price * 0.7), "arms": clampf(price / 28.0, 8.0, 40.0)}
+	return {}
+
+
 const ARMS_FADE := 2.0                           # 풀린 무기가 하루에 줄어드는 양
 const PRICE_NAMES: Array[String] = ["싸게", "보통", "비싸게"]
 const PRICE_MULT: Array[float] = [0.8, 1.0, 1.3]
@@ -72,7 +84,7 @@ func stock_count(f: Dictionary) -> int:
 
 
 func price_of(f: Dictionary, item: String) -> int:
-	return roundi((RETAIL[item] if RETAIL.has(item) else ARMS[item]["price"]) * PRICE_MULT[f["price"]])
+	return roundi((RETAIL[item] if RETAIL.has(item) else arm(item)["price"]) * PRICE_MULT[f["price"]])
 
 
 static func label(item: String) -> String:
@@ -91,7 +103,7 @@ static func take_back(f: Dictionary, p: Player, closing: bool = false) -> void:
 				p.weapons[item.substr(2)] = f.get("wear", {}).get(item, 0)
 				n -= 1
 			if closing:
-				p.money += n * int(ARMS[item]["price"]) / 2
+				p.money += n * int(arm(item)["price"]) / 2
 				n = 0
 			f["stock"][item] = n
 			continue
@@ -102,7 +114,7 @@ static func take_back(f: Dictionary, p: Player, closing: bool = false) -> void:
 ## 지금 가게에 내놓을 수 있는 무기: 손에 들지 않은 것 중 첫 번째
 func spare_weapon() -> String:
 	for id: String in player.weapons:
-		if id != player.equipped and ARMS.has("w:" + id):
+		if id != player.equipped and id != player.off_hand and not arm("w:" + id).is_empty():
 			return "w:" + id
 	return ""
 
@@ -180,8 +192,8 @@ func _sell(f: Dictionary) -> Dictionary:
 		bought[item] = bought.get(item, 0) + 1
 		total += price_of(f, item)
 		# 파는 물건이 도시를 바꿔요: 무기는 약탈자에게, 붕대는 생존자 거점에.
-		if ARMS.has(item):
-			arms = minf(100.0, arms + ARMS[item]["arms"])
+		if not arm(item).is_empty():
+			arms = minf(100.0, arms + arm(item)["arms"])
 		elif item == "bandage":
 			healed += 1
 	f["till"] += total
@@ -242,10 +254,7 @@ func handle_key(n: int, shop: Vector2i) -> String:
 		var left: int = player.weapons[id]
 		worn[item] = mini(left, worn.get(item, left)) if f["stock"].get(item, 0) > 0 else left
 		f["stock"][item] = f["stock"].get(item, 0) + 1
-		var shots: int = player.mags.get(id, 0)
-		if shots > 0:
-			player.add_item("ammo:" + Gear.WEAPONS[id]["ammo"], shots)
-		player.mags.erase(id)
+		player.unload(id)
 		player.weapons.erase(id)
 		return "%s을(를) 진열했어요" % label(item)
 	if n == 8:

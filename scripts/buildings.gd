@@ -774,4 +774,4 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 				items["w:hatchet"] = 1
 		"firstaid":
 			items["bandage"] = rng.randi_range(2, 4)
-	return items
+	return Arsenal.add_loot(items, rng, kind)

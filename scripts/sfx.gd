@@ -20,9 +20,9 @@ var _last := {}
 var _rng := RandomNumberGenerator.new()
 
 
-static func play(sound: String, pos: Variant = null, db: float = 0.0) -> void:
+static func play(sound: String, pos: Variant = null, db: float = 0.0, pitch: float = 1.0) -> void:
 	if _inst != null and is_instance_valid(_inst) and not muted:
-		_inst._play(sound, pos, db)
+		_inst._play(sound, pos, db, pitch)
 
 
 ## 발전기처럼 계속 나는 소리의 크기를 정해요. 거리(dist)가 멀면 꺼져요.
@@ -49,7 +49,7 @@ func _exit_tree() -> void:
 		_inst = null
 
 
-func _play(sound: String, pos: Variant, db: float) -> void:
+func _play(sound: String, pos: Variant, db: float, pitch: float) -> void:
 	if not _streams.has(sound):
 		return
 	# 같은 소리가 한순간에 겹쳐 터지지 않게 해요.
@@ -66,7 +66,7 @@ func _play(sound: String, pos: Variant, db: float) -> void:
 	_next = (_next + 1) % _players.size()
 	p.stream = _streams[sound]
 	p.volume_db = db
-	p.pitch_scale = _rng.randf_range(0.92, 1.08)
+	p.pitch_scale = _rng.randf_range(0.92, 1.08) * pitch
 	p.play()
 
 
@@ -210,6 +210,8 @@ func _build() -> void:
 	_streams["gunshot"] = _stream(_mix(_noise(0.22, 3.0, 0.75), _tone(0.16, 190.0, 50.0, 2.0), 0.9), 0.85)
 	_streams["shotgun"] = _stream(_mix(_noise(0.4, 2.2, 0.5), _tone(0.3, 120.0, 35.0, 1.6), 1.0), 0.9)
 	_streams["rifle"] = _stream(_mix(_noise(0.3, 2.6, 0.85), _tone(0.22, 240.0, 45.0, 1.8), 0.9), 0.9)
+	_streams["quiet"] = _stream(_mix(_noise(0.09, 3.0, 0.4), _tone(0.05, 900.0, 300.0, 3.0), 0.5), 0.35)
+	_streams["launch"] = _stream(_mix(_noise(0.7, 1.6, 0.3), _tone(0.3, 150.0, 60.0, 1.5), 0.8), 0.9)
 	_streams["cannon"] = _stream(_mix(_noise(0.7, 1.4, 0.35), _tone(0.6, 95.0, 24.0, 1.2), 1.1), 1.0)
 	_streams["boom"] = _stream(_mix(_noise(1.3, 1.0, 0.25), _tone(1.0, 70.0, 20.0, 1.0), 1.0), 1.0)
 	_streams["reload"] = _stream(_join(_mix(_tone(0.04, 700.0, 500.0, 3.0), _noise(0.03, 4.0, 0.9), 1.0), _noise(0.05, 3.0, 0.6)), 0.4)

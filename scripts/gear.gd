@@ -6,18 +6,23 @@ extends RefCounted
 ## 근접 무기: damage 피해, cooldown 다시 휘두를 수 있을 때까지(초), stamina 드는 스태미나,
 ##   reach 닿는 거리, noise 맞혔을 때 소리, durability 몇 번 맞히면 부서지는지 (0 = 안 부서짐).
 ##   모두 앞쪽에서 닿는 적을 한꺼번에 때려요
-## 총: range 사거리, mag 탄창, ammo 쓰는 탄약, pellets 한 번에 나가는 탄 수, spread 퍼지는 각도(라디안),
-##   pierce 한 발이 꿰뚫는 수, reload 재장전 시간(초)
-const WEAPONS := {
+## 총은 arsenal.gd의 표에 있고, WEAPONS에 합쳐져요
+const MELEE := {
 	"fists": {"name": "맨손", "gun": false, "damage": 12.0, "cooldown": 0.4, "stamina": 6.0, "reach": 36.0, "noise": 40.0, "durability": 0, "weight": 0.0},
 	"knife": {"name": "식칼", "gun": false, "damage": 28.0, "cooldown": 0.3, "stamina": 6.0, "reach": 38.0, "noise": 60.0, "durability": 80, "weight": 0.3},
 	"club": {"name": "나무 몽둥이", "gun": false, "damage": 34.0, "cooldown": 0.45, "stamina": 9.0, "reach": 46.0, "noise": 120.0, "durability": 60, "weight": 1.2},
 	"pipe": {"name": "쇠파이프", "gun": false, "damage": 50.0, "cooldown": 0.5, "stamina": 10.0, "reach": 48.0, "noise": 130.0, "durability": 120, "weight": 1.8},
 	"hatchet": {"name": "손도끼", "gun": false, "damage": 65.0, "cooldown": 0.6, "stamina": 13.0, "reach": 44.0, "noise": 120.0, "durability": 100, "weight": 1.1},
-	"pistol": {"name": "권총", "gun": true, "durability": 0, "damage": 70.0, "cooldown": 0.45, "range": 430.0, "noise": 520.0, "mag": 12, "ammo": "9mm", "pellets": 1, "spread": 0.03, "pierce": 1, "reload": 1.4, "weight": 1.0},
-	"shotgun": {"name": "산탄총", "gun": true, "durability": 0, "damage": 42.0, "cooldown": 1.0, "range": 250.0, "noise": 700.0, "mag": 2, "ammo": "shell", "pellets": 6, "spread": 0.22, "pierce": 1, "reload": 2.2, "weight": 3.2},
-	"rifle": {"name": "소총", "gun": true, "durability": 0, "damage": 140.0, "cooldown": 1.2, "range": 640.0, "noise": 820.0, "mag": 5, "ammo": "rifle", "pellets": 1, "spread": 0.01, "pierce": 2, "reload": 2.4, "weight": 3.8},
 }
+
+## 모든 무기: 근접 무기와 총
+static var WEAPONS: Dictionary = _all_weapons()
+
+static func _all_weapons() -> Dictionary:
+	var out := MELEE.duplicate(true)
+	out.merge(Arsenal.build())
+	return out
+
 
 ## 몸에 걸치는 칸. 소지품 창에 이 순서로 나와요 (무기를 드는 두 손은 player.gd의 equipped와 off_hand).
 const SLOTS := {
@@ -58,10 +63,7 @@ const ARMORS := {
 const WORN_WEIGHT := 0.4          # 입고 있는 것은 이만큼만 무겁게 느껴져요
 const START_CLOTHES: Array[String] = ["jeans", "sneakers"]
 ## 두 손으로 들어야 하는 무기 (왼손이 비어 있어야 해요)
-const TWO_HANDED: Array[String] = ["shotgun", "rifle"]
-
-const AMMO_NAMES := {"9mm": "9mm 탄", "shell": "산탄", "rifle": "소총탄"}
-const AMMO_WEIGHT := 0.02
+static var TWO_HANDED: Array = WEAPONS.keys().filter(func(id: String) -> bool: return WEAPONS[id].get("hands", 1) == 2)
 
 ## 상인이 파는 장비. rep = 그 거점에서 필요한 평판. 상인 창에서 Q로 열고 번호로 사요 (열 번째는 0번).
 const CATALOG: Array[Dictionary] = [
@@ -85,7 +87,7 @@ static func rank(id: String) -> float:
 
 
 static func is_gear(item: String) -> bool:
-	return item.begins_with("w:") or item.begins_with("a:") or item.begins_with("ammo:")
+	return item.begins_with("w:") or item.begins_with("a:") or item.begins_with("ammo:") or item.begins_with("mod:")
 
 
 ## 한 종류를 하나씩만 가질 수 있는 물건인지 (무기와 방어구)
@@ -100,7 +102,9 @@ static func weight_of(item: String) -> float:
 	if item.begins_with("a:"):
 		return ARMORS[item.substr(2)]["weight"]
 	if item.begins_with("ammo:"):
-		return AMMO_WEIGHT
+		return Arsenal.AMMO[item.substr(5)]["weight"]
+	if item.begins_with("mod:"):
+		return Arsenal.MODS[item.substr(4)]["weight"]
 	if item.begins_with("book:"):
 		return Player.ITEM_WEIGHT["manual"]
 	return Player.ITEM_WEIGHT[item]
@@ -113,7 +117,9 @@ static func label(item: String) -> String:
 	if item.begins_with("a:"):
 		return ARMORS[item.substr(2)]["name"]
 	if item.begins_with("ammo:"):
-		return AMMO_NAMES[item.substr(5)]
+		return Arsenal.AMMO[item.substr(5)]["name"]
+	if item.begins_with("mod:"):
+		return Arsenal.MODS[item.substr(4)]["name"]
 	if item.begins_with("book:"):
 		return Books.title(item.substr(5))
 	return Player.ITEM_NAME.get(item, item)

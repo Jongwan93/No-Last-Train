@@ -21,6 +21,7 @@ const STAINS_MAX := 160
 var _corpses: Array[Dictionary] = [] # 쓰러진 좀비 (잠시 뒤 사라져요)
 var _booms: Array[Dictionary] = []   # 터지는 중인 것들
 var _scorch: Array[Array] = []       # 그을린 자리 [어디, 반지름]
+var _rockets: Array[Dictionary] = [] # 날아가는 로켓과 유탄
 var _tracers: Array[Dictionary] = [] # 총알이 지나간 자국
 
 const CORPSE_TIME := 25.0
@@ -36,6 +37,7 @@ var _open := -1   # 지금 플레이어가 들어가 있는 건물 번호 (지�
 var lift_open := Vector2i(-1, -1)  # 문이 열려 있는 승강기 (lift.gd가 정해요)
 var _looks := {}                   # 들어가 있는 층의 칸 → 생김새 (Interiors.LOOKS의 이름)
 var _looks_of := Vector2i(-1, -1)  # 그것이 어느 건물의 몇 층인지
+var _soft: GradientTexture2D       # 불과 연기를 그리는 부드러운 동그라미
 var _glows: Array[Array] = []      # 그 층에서 조명이 있는 방들
 const WALL_STUB := 16.0   # 안을 들여다볼 때 남기는 벽 높이
 
@@ -133,6 +135,12 @@ func tracer(from: Vector2, to: Vector2, lift: float) -> void:
 	_tracers.append({"a": _iso(from) - up, "b": _iso(to) - Vector2(0, 26.0), "age": 0.0})
 
 
+## 날아가는 로켓이나 유탄. arc = 높이 솟았다 떨어지는지
+func rocket(from: Vector2, to: Vector2, secs: float, lift: float, arc: bool) -> void:
+	_rockets.append({"a": from, "b": to, "age": 0.0, "secs": maxf(0.05, secs), "up": lift * WorldMap.LOW_H + 34.0, "arc": arc})
+	muzzle(from + (to - from).normalized() * 40.0, lift * WorldMap.LOW_H + 34.0)
+
+
 ## 포구의 불꽃. high = 땅에서의 높이(픽셀)
 func muzzle(at: Vector2, high: float) -> void:
 	_booms.append({"pos": at, "r": 34.0, "age": 0.55, "high": high})
@@ -200,6 +208,9 @@ func _process(delta: float) -> void:
 			b["pos"].y = b["floor"]
 			b["vel"] = Vector2.ZERO
 	_bits = _bits.filter(func(b: Dictionary) -> bool: return b["age"] < 1.2)
+	for r in _rockets:
+		r["age"] += delta
+	_rockets = _rockets.filter(func(r: Dictionary) -> bool: return r["age"] < r["secs"] + 0.7)
 	for t in _tracers:
 		t["age"] += delta
 	_tracers = _tracers.filter(func(t: Dictionary) -> bool: return t["age"] < 0.09)
@@ -936,7 +947,8 @@ func _draw_booms() -> void:
 		var r: float = b["r"]
 		var k: float = b["age"] / BOOM_TIME
 		if k < 0.12:
-			draw_circle(at, r * 1.5 * (1.0 - k * 4.0), Color(1.0, 0.95, 0.75, 0.75))
+			# 번쩍임: 가장자리로 갈수록 옅어져요
+			_puff(at, r * 2.4 * (1.0 - k * 3.0), Color(1.0, 0.93, 0.72, 0.9))
 		# 저마다 다른 쪽으로 부푸는 덩어리들: 불에서 연기로 식어요
 		for i in 14:
 			var h := Region._hash(i * 7 + int(b["pos"].x), i * 13) % 1000 / 1000.0
@@ -946,7 +958,23 @@ func _draw_booms() -> void:
 			var hot := clampf(1.0 - k * (2.4 + h), 0.0, 1.0)
 			var col := Color(0.2, 0.19, 0.18).lerp(Color(1.0, 0.55 + 0.3 * hot, 0.15), hot)
 			col.a = clampf(1.0 - k, 0.0, 1.0) * (0.55 + 0.35 * hot)
-			draw_circle(puff, size, col)
+			_puff(puff, size * 1.5, col)
+
+
+## 가장자리가 부드럽게 사라지는 둥근 덩어리 (불, 연기, 번쩍임)
+func _puff(at: Vector2, r: float, col: Color) -> void:
+	if _soft == null:
+		var fade := Gradient.new()
+		fade.offsets = PackedFloat32Array([0.0, 0.45, 0.75, 1.0])
+		fade.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.8), Color(1, 1, 1, 0.3), Color(1, 1, 1, 0)])
+		_soft = GradientTexture2D.new()
+		_soft.gradient = fade
+		_soft.fill = GradientTexture2D.FILL_RADIAL
+		_soft.fill_from = Vector2(0.5, 0.5)
+		_soft.fill_to = Vector2(1.0, 0.5)
+		_soft.width = 128
+		_soft.height = 128
+	draw_texture_rect(_soft, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
 
 
 func _draw_scorch() -> void:
@@ -974,9 +1002,32 @@ func _draw_reticle() -> void:
 	draw_circle(at, 2.5, col)
 
 
+## 로켓의 머리와 뒤로 남는 연기
+func _draw_rockets() -> void:
+	for r in _rockets:
+		var flown: float = r["secs"]
+		var spot := func(age: float) -> Vector2:
+			var k := clampf(age / flown, 0.0, 1.0)
+			var hop: float = sin(k * PI) * 60.0 if r["arc"] else 0.0
+			return _iso((r["a"] as Vector2).lerp(r["b"], k)) - Vector2(0, lerpf(r["up"], 14.0, k) + hop)
+		for i in 14:
+			var ago := i * 0.04
+			var at: float = r["age"] - ago
+			if at < 0.0 or at > flown or (r["arc"] and i % 2 == 1):
+				continue
+			draw_circle(spot.call(at), 3.0 + ago * 16.0, Color(0.8, 0.79, 0.76, 0.42 * (1.0 - ago / 0.56)))
+		if r["age"] < flown:
+			var head: Vector2 = spot.call(r["age"])
+			var tail: Vector2 = spot.call(maxf(0.0, r["age"] - 0.02))
+			draw_line(tail, head, Color("2f3326"), 5.0)
+			if not r["arc"]:
+				draw_circle(tail, 5.0, Color(1.0, 0.75, 0.3, 0.9))
+
+
 func _draw_bits() -> void:
 	_draw_booms()
 	_draw_reticle()
+	_draw_rockets()
 	for t in _tracers:
 		var k: float = 1.0 - t["age"] / 0.09
 		draw_line(t["a"], t["b"], Color(1.0, 0.92, 0.6, 0.8 * k), 2.0)
@@ -3106,6 +3157,32 @@ func _vehicle_art(car: Vehicle, ground: Vector2, up: float, col: Color) -> void:
 		_m.line(tip - sweep, tip + sweep, Color(0.1, 0.1, 0.12, 0.8), 3.0)
 
 
+## 조준선: 근접 무기는 닿는 거리까지. 총은 탄이 퍼질 수 있는 폭을 두 줄로 보여 줘요 (반동이 쌓이면 벌어져요)
+func _draw_aim() -> void:
+	var up := Vector2(0, player.lift * WorldMap.LOW_H + 26)
+	var from := _iso(player.position) - up
+	var dir := player._aim_dir()
+	var id := player._attack_hand()
+	if not Gear.WEAPONS[id]["gun"]:
+		var to := _iso(player.position + dir * float(Gear.WEAPONS[id]["reach"])) - up
+		_m.line(from.lerp(to, 0.25), to, Color(1, 1, 1, 0.22), 2.0)
+		return
+	var w := player.gun(id)
+	var far: float = minf(w["range"], lerpf(380.0, 1100.0, w["lead"]))
+	var open := player.gun_spread(w)
+	for side: float in [-1.0, 1.0]:
+		var to := _iso(player.position + dir.rotated(player.drift + open * side) * far) - up
+		_m.line(from.lerp(to, 0.2), to, Color(1, 1, 1, 0.17), 1.6)
+	if w["laser"]:
+		var spot := player._bullet_end(dir.rotated(player.drift), w["range"])
+		var hit := player._on_line(dir.rotated(player.drift), player.position.distance_to(spot))
+		if not hit.is_empty():
+			spot = hit[0].position
+		var to := _iso(spot) - Vector2(0, 26)
+		_m.line(from, to, Color(1.0, 0.15, 0.1, 0.4), 1.2)
+		_m.poly(_ellipse(to, 3.0, 3.0), Color(1.0, 0.25, 0.2, 0.9))
+
+
 func _draw_player() -> void:
 	if player.away or (player.vehicle != null and not player.dead):
 		return   # 타고 있을 때는 탈것과 함께 그려요
@@ -3117,13 +3194,7 @@ func _draw_player() -> void:
 	elif pose == "" and player.gun_in_hand() != "" and player.aiming:
 		pose = "aim"
 	if player.aiming and not player.dead:
-		# 조준선: 근접 무기는 닿는 거리까지, 총은 조금 더 멀리 보여 줘요.
-		var gear: Dictionary = Gear.WEAPONS[player._attack_hand()]
-		var reach: float = minf(gear["range"], 380.0) if gear["gun"] else gear["reach"]
-		var from := _iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H + 26)
-		var to := _iso(player.position + player._aim_dir() * reach) - Vector2(0, player.lift * WorldMap.LOW_H + 26)
-		_m.line(from.lerp(to, 0.25), to, Color(1, 1, 1, 0.22), 2.0)
-		_m.circle(to, 4.0, Color(1, 0.9, 0.6, 0.55))
+		_draw_aim()
 	if Art.ready():
 		_player_art(player.position, player.lift, player.look, pose, 1.0 - player.swing_t / 0.22, player.moving)
 	else:
@@ -3260,7 +3331,7 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 		who.append("hat")
 	var hand: String = player.equipped
 	if hand != "fists":
-		who.append("w_" + hand)
+		who.append("w_" + String(Gear.WEAPONS[hand].get("held", hand)))
 	if hand in Gear.TWO_HANDED:
 		pose = {"": "long", "aim": "aiml"}.get(pose, pose)
 	elif pose == "" and hand != "fists":

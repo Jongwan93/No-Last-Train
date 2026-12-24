@@ -908,7 +908,7 @@ static func roll_items(rng: RandomNumberGenerator, level: int, far: float) -> Di
 			pool = [["w:pistol", 1], ["w:shotgun", 1], ["a:vest", 1], ["ammo:9mm", 10], ["ammo:shell", 5], ["ammo:rifle", 4], ["w:rifle", 1], ["a:riot", 1]]
 		var pick: Array = pool[rng.randi_range(0, pool.size() - 1)]
 		items[pick[0]] = pick[1]
-	return items
+	return Arsenal.add_loot(items, rng, "crate%d" % level)
 
 
 ## 건물에 붙은 칸은 인도로 쳐요. 그리기만 달라져요.

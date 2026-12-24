@@ -30,6 +30,10 @@ var defense := 0.0                # 0~100. 부품을 팔수록 올라요
 var haggle := 0.0                 # 장사꾼 직업의 흥정 보너스 (main.gd가 정해요)
 var population := 0.0             # 0~100. 음식과 붕대를 팔수록 올라요
 
+## 장비 쪽의 갈래. 총과 부착물은 거점마다, 날마다 다른 것이 들어와요
+const TABS: Array[String] = ["장비", "총", "탄약", "부착물"]
+var stock_day := 0                # 총과 부착물이 몇 번 바뀌었는지
+
 var _rng := RandomNumberGenerator.new()
 
 
@@ -128,24 +132,52 @@ func hire(p: Player, world: WorldMap) -> String:
 	return "%s이(가) 내 거점으로 갔어요. 침상에서 일을 맡기세요" % who
 
 
-func gear_price(index: int) -> int:
-	return maxi(1, roundi(Gear.CATALOG[index]["price"] * (1.0 - reputation * REP_PRICE - haggle)))
+## 장비 쪽에서 파는 것들: [{"item", "count", "price", "rep"}]
+func catalog(tab: int = 0) -> Array:
+	if tab == 0:
+		return Gear.CATALOG
+	var out: Array = []
+	if tab == 2:
+		for id: String in Arsenal.AMMO:
+			if not id in ["9mm", "shell", "rifle"]:      # 이 셋은 첫 갈래에 있어요
+				var a: Dictionary = Arsenal.AMMO[id]
+				out.append({"item": "ammo:" + id, "count": a["lot"], "price": a["price"], "rep": 0 if id == "38" else (75 if id in ["338", "50", "40mm", "rocket"] else 30)})
+		return out
+	var pick := RandomNumberGenerator.new()
+	pick.seed = hash([cell, stock_day, tab])
+	var ids: Array = Arsenal.GUNS.keys() if tab == 1 else Arsenal.MODS.keys()
+	var left := 8
+	while left > 0 and not ids.is_empty():
+		var id: String = ids.pop_at(pick.randi_range(0, ids.size() - 1))
+		# 센 총일수록 드물게 들어와요
+		if tab == 1 and pick.randi_range(0, 99) < Arsenal.rep(id) - 10:
+			continue
+		left -= 1
+		if tab == 1:
+			out.append({"item": "w:" + id, "count": 1, "price": Arsenal.price(id), "rep": Arsenal.rep(id)})
+		else:
+			out.append({"item": "mod:" + id, "count": 1, "price": Arsenal.MODS[id]["price"], "rep": 20})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["price"] < b["price"])
+	return out
+
+
+func gear_price(index: int, tab: int = 0) -> int:
+	return maxi(1, roundi(catalog(tab)[index]["price"] * (1.0 - reputation * REP_PRICE - haggle)))
 
 
 ## 장비 창에서 번호를 눌렀을 때
-func buy_gear(p: Player, index: int) -> String:
-	if index < 0 or index >= Gear.CATALOG.size():
+func buy_gear(p: Player, index: int, tab: int = 0) -> String:
+	var all := catalog(tab)
+	if index < 0 or index >= all.size():
 		return ""
-	var g: Dictionary = Gear.CATALOG[index]
+	var g: Dictionary = all[index]
 	var name := Gear.label(g["item"])
 	if reputation < g["rep"]:
 		return "이 거점의 평판이 %d는 돼야 팔아요 (지금 %d)" % [g["rep"], int(reputation)]
 	var item: String = g["item"]
-	if item.begins_with("w:") and p.weapons.has(item.substr(2)):
+	if Gear.is_single(item) and p.get_item(item) > 0:
 		return "%s은(는) 이미 있어요" % name
-	if item.begins_with("a:") and p.armors.has(item.substr(2)):
-		return "%s은(는) 이미 있어요" % name
-	var price := gear_price(index)
+	var price := gear_price(index, tab)
 	if p.money < price:
 		return "돈이 모자라요 (%d원 필요)" % price
 	p.money -= price
@@ -153,22 +185,33 @@ func buy_gear(p: Player, index: int) -> String:
 	return "%s을(를) 샀어요" % name
 
 
-func gear_menu_text(p: Player) -> String:
+func gear_menu_text(p: Player, tab: int = 0) -> String:
 	var lines: Array[String] = [
-		"%s · 장비      가진 돈 %d원      평판 %d" % [place_name, p.money, int(reputation)], "",
+		"%s · %s      가진 돈 %d원      평판 %d" % [place_name, TABS[tab], p.money, int(reputation)],
+		"◀      %s      ▶" % "  ".join(range(TABS.size()).map(func(i: int) -> String: return "[%s]" % TABS[i] if i == tab else TABS[i])), "",
 	]
-	for i in Gear.CATALOG.size():
-		var g: Dictionary = Gear.CATALOG[i]
-		var name := Gear.label(g["item"])
+	var all := catalog(tab)
+	for i in all.size():
+		var g: Dictionary = all[i]
+		var item: String = g["item"]
+		var name := Gear.label(item)
 		if g["count"] > 1:
 			name += " %d발" % g["count"]
+		if tab == 1:
+			var w: Dictionary = Gear.WEAPONS[item.substr(2)]
+			name = "%s   (%s, %s)" % [name, Arsenal.KINDS[w["kind"]]["label"], Arsenal.AMMO[w["ammo"]]["name"]]
+		elif tab == 3:
+			name = "%s   (%s)" % [name, Arsenal.MODS[item.substr(4)]["note"]]
 		var note := ""
 		if reputation < g["rep"]:
 			note = "   (평판 %d 필요)" % g["rep"]
-		lines.append("  %d   %s   -%d원%s" % [(i + 1) % 10, name, gear_price(i), note])
+		lines.append("  %d   %s   -%d원%s" % [(i + 1) % 10, name, gear_price(i, tab), note])
 	lines.append("")
+	if tab in [1, 3]:
+		lines.append("아침마다 들어오는 물건이 달라요")
 	lines.append("지금 든 것: %s" % p.weapon_text())
-	lines.append("방어구: %s" % p.armor_text())
+	if tab == 0:
+		lines.append("방어구: %s" % p.armor_text())
 	lines.append("")
 	lines.append("Q: 물건 사고팔기로 돌아가기      E: 닫기")
 	return "\n".join(lines)
@@ -176,6 +219,7 @@ func gear_menu_text(p: Player) -> String:
 
 ## 아침마다: 값이 원래대로 절반쯤 돌아오고 새 의뢰가 나와요.
 func on_new_day() -> void:
+	stock_day += 1
 	for item: String in sell_mult:
 		sell_mult[item] = lerpf(sell_mult[item], 1.0, 0.5)
 	for item: String in buy_mult:
@@ -233,7 +277,7 @@ func menu_text(p: Player, bounty: String = "") -> String:
 
 func to_save() -> Dictionary:
 	return {"sell_mult": sell_mult, "buy_mult": buy_mult, "contract": contract,
-		"reputation": reputation, "defense": defense, "population": population}
+		"reputation": reputation, "defense": defense, "population": population, "stock_day": stock_day}
 
 
 func from_save(d: Dictionary) -> void:
@@ -244,5 +288,6 @@ func from_save(d: Dictionary) -> void:
 	reputation = float(d.get("reputation", reputation))
 	defense = float(d.get("defense", 0.0))
 	population = float(d.get("population", 0.0))
+	stock_day = int(d.get("stock_day", 0))
 	var c: Dictionary = d["contract"]
 	contract = {"item": String(c["item"]), "count": int(c["count"]), "reward": int(c["reward"]), "done": bool(c["done"])}

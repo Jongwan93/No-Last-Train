@@ -9,9 +9,10 @@ const COLUMN_R: Array[String] = ["back", "wrist", "hands", "legs", "shin", "feet
 const SLOT := Vector2(116, 44)
 const SLOT_Y := 38.0
 const SLOT_GAP := 49.0
-const LIST := Rect2(372, 66, 344, 314)
+const LIST := Rect2(372, 66, 344, 264)
+const GUN := Rect2(372, 336, 344, 74)      # 손에 든 총과 거기 단 것들
 const ROW := 24.0
-const GROUPS := {"w": "무기", "a": "옷과 방어구", "x": "쓸 것", "m": "재료", "b": "책"}
+const GROUPS := {"w": "무기", "a": "옷과 방어구", "x": "쓸 것", "m": "재료", "b": "책", "g": "탄약", "p": "부착물"}
 
 var _scroll := 0.0
 var _rows: Array = []             # [item, 이름, 개수, 무게] 또는 [묶음 이름]
@@ -21,7 +22,7 @@ var _buttons: Array = []          # [Rect2, Callable, 글]
 func _ready() -> void:
 	id = "bag"
 	home = Vector2(24, 60)
-	size = Vector2(728, 412)
+	size = Vector2(728, 440)
 	visible = false
 
 
@@ -37,8 +38,9 @@ func rows() -> Array:
 		if not found.is_empty():
 			out.append([GROUPS[group]])
 			out.append_array(found)
-	add.call("w", Gear.WEAPONS.keys().filter(func(id: String) -> bool: return id != "fists").map(func(id: String) -> String: return "w:" + id) \
-		+ Gear.AMMO_NAMES.keys().map(func(id: String) -> String: return "ammo:" + id))
+	add.call("w", Gear.WEAPONS.keys().filter(func(id: String) -> bool: return id != "fists").map(func(id: String) -> String: return "w:" + id))
+	add.call("g", Arsenal.AMMO.keys().map(func(id: String) -> String: return "ammo:" + id))
+	add.call("p", Arsenal.MODS.keys().map(func(id: String) -> String: return "mod:" + id))
 	add.call("a", Gear.ARMORS.keys().map(func(id: String) -> String: return "a:" + id))
 	add.call("x", ["food", "bandage", "trap", "fuel"])
 	add.call("m", ["plank", "scrap", "part"])
@@ -55,6 +57,9 @@ func _actions(item: String) -> Array:
 			out.append(["왼손", func() -> void: player.hold(id, true)])
 	elif item.begins_with("a:"):
 		out.append(["걸치기", func() -> void: player.wear(id)])
+	elif item.begins_with("mod:"):
+		if Arsenal.fits(player.gun_in_hand(), item.substr(4)):
+			out.append(["달기", func() -> void: player.attach(item.substr(4))])
 	elif item == "food":
 		out.append(["먹기", func() -> void: player.eat_food()])
 	elif item == "bandage":
@@ -140,9 +145,11 @@ func _draw() -> void:
 		var over := r.has_point(mouse)
 		box(r, Color(1, 1, 1, 0.1 if over else 0.035), 4)
 		_chip(r.position + Vector2(12, r.size.y * 0.5), row[0])
+		if row[0].begins_with("w:") and Arsenal.GUNS.has(row[0].substr(2)) and not over:
+			Arsenal.draw(self, row[0].substr(2), Rect2(r.position + Vector2(146, 2), Vector2(56, r.size.y - 4)), player.gun_mods.get(row[0].substr(2), {}))
 		text(r.position + Vector2(25, 16), row[1] + ("  ×%d" % row[2] if row[2] > 1 else ""), 13)
 		if not over:
-			text(r.position + Vector2(190, 16), _note(row[0]), 12, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 82.0)
+			text(r.position + Vector2(200, 16), _note(row[0]), 12, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 78.0)
 			text(r.position + Vector2(276, 16), "%.1f kg" % row[3], 12, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 56.0)
 			continue
 		var acts := _actions(row[0])
@@ -150,7 +157,31 @@ func _draw() -> void:
 		for k in range(acts.size() - 1, -1, -1):
 			x -= 48.0
 			_button(Rect2(x, r.position.y + 2, 46, r.size.y - 4), acts[k][0], acts[k][1], mouse)
+	_draw_gun(mouse)
 	_draw_tip(mouse)
+
+
+## 손에 든 총: 옆모습과 부착물 자리. 단 것을 누르면 떼어요
+func _draw_gun(mouse: Vector2) -> void:
+	var id := player.gun_in_hand()
+	if id == "":
+		return
+	var on: Dictionary = player.gun_mods.get(id, {})
+	box(GUN, Color(1, 1, 1, 0.045), 5, LINE)
+	text(GUN.position + Vector2(8, 15), Gear.WEAPONS[id]["name"], 12, Color("d8c9a4"))
+	Arsenal.draw(self, id, Rect2(GUN.position + Vector2(6, 20), Vector2(138, 50)), on)
+	var i := 0
+	for slot: String in Arsenal.SLOTS:
+		var r := Rect2(GUN.position + Vector2(150 + (i % 2) * 96, 5 + (i / 2) * 22), Vector2(93, 20))
+		i += 1
+		var able := Arsenal.MODS.keys().any(func(m: String) -> bool: return Arsenal.MODS[m]["slot"] == slot and Arsenal.fits(id, m))
+		if on.has(slot):
+			box(r, Color("5a6a4a") if r.has_point(mouse) else Color("3a4234"), 4)
+			text(r.position + Vector2(6, 14), "떼기" if r.has_point(mouse) else Arsenal.MODS[on[slot]]["name"], 11, INK, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 8)
+			_buttons.append([r, func() -> void: player.detach(id, slot), "떼기"])
+		else:
+			box(r, Color(1, 1, 1, 0.03), 4, LINE)
+			text(r.position + Vector2(6, 14), Arsenal.SLOTS[slot] if able else "—", 11, Color(1, 1, 1, 0.3 if able else 0.13))
 
 
 func _button(r: Rect2, label: String, act: Callable, mouse: Vector2) -> void:
@@ -184,7 +215,7 @@ func _note(item: String) -> String:
 	var id := item.substr(2)
 	var w: Dictionary = Gear.WEAPONS[id]
 	if w["gun"]:
-		return "%d / %d발" % [player.mags.get(id, 0), w["mag"]]
+		return "%d / %d발" % [player.mags.get(id, 0), player.gun(id)["mag"]]
 	if w["durability"] <= 0:
 		return ""
 	var k: float = float(player.weapons.get(id, 0)) / w["durability"]
@@ -197,6 +228,8 @@ func _chip(c: Vector2, item: String) -> void:
 		col = Color(String(Gear.ARMORS[item.substr(2)]["color"]))
 	elif item.begins_with("w:"):
 		col = Color("7f8790") if Gear.WEAPONS[item.substr(2)]["gun"] else Color("8a6238")
+	elif item.begins_with("mod:"):
+		col = Color("5f86a8")
 	else:
 		col = {"food": Color("b0793a"), "bandage": Color("e4e0d4"), "plank": Color("b5814a"), "scrap": Color("7d848a"), "part": Color("9aa8b0"),
 			"trap": Color("5a5f66"), "fuel": Color("b0413a")}.get(item, Color("4f6fa0") if item.begins_with("book:") else Color("c9a23b"))
@@ -237,8 +270,14 @@ static func describe(item: String) -> String:
 	if item.begins_with("w:"):
 		var w: Dictionary = Gear.WEAPONS[item.substr(2)]
 		if w["gun"]:
-			return "%s   ·   %s을(를) 써요. 소리가 아주 커요" % [w["name"], Gear.AMMO_NAMES[w["ammo"]]]
-		return "%s   ·   %s" % [w["name"], "한 손 무기. 양손에 하나씩 들면 번갈아 휘둘러요"]
+			var kick := "반동 거의 없음" if w["recoil"] < 0.03 else ("반동 약함" if w["recoil"] < 0.06 else ("반동 있음" if w["recoil"] < 0.11 else ("반동 큼" if w["recoil"] < 0.2 else "반동 아주 큼")))
+			var how := "누르고 있으면 이어서 나가요" if w["auto"] else ("맞은 자리에서 터져요. 가까이 쏘면 나도 다쳐요" if w["blast"] > 0.0 else "한 발씩 나가요")
+			return "%s   ·   %s   ·   %s   ·   %s   ·   %s" % [w["name"], Arsenal.KINDS[w["kind"]]["label"], Arsenal.AMMO[w["ammo"]]["name"], kick, how]
+		return "%s   ·   %s" % [w["name"], "한 손 무기. 앞에 있는 적을 한꺼번에 때려요. 양손에 하나씩 들면 번갈아 휘둘러요"]
+	if item.begins_with("mod:"):
+		var m: Dictionary = Arsenal.MODS[item.substr(4)]
+		var names: Array = m["kinds"].map(func(k: String) -> String: return Arsenal.KINDS[k]["label"])
+		return "%s   ·   %s   ·   %s" % [m["name"], m["note"], ", ".join(names)]
 	return ""
 
 

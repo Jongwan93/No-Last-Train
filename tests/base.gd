@@ -585,6 +585,63 @@ func brawl(m) -> void:
 		var lost: Array = zs.map(func(z): return snappedf((100.0 - z.health) / Gear.WEAPONS[id]["damage"], 0.01))
 		ok(lost == [1.0, 1.0, 1.0], "%s cleaves %s" % [id, lost])
 		for z in zs: z.free()
+## 총: 표가 맞는지, 모든 총이 나가는지, 반동과 연발과 부착물, 로켓
+func arsenal(m) -> void:
+	var p = m.player; var w = m.world; m.set_process(false); p.set_process(false)
+	p.position = w.center_of(yard(m, 9, 9) + Vector2i(1, 4)); p.level = 0; p.lift = 0.0; w.set_view_level(0)
+	for z in m.zombies.get_children(): z.free()
+	var bad: Array = []; var seen := {}
+	for id in Arsenal.GUNS:
+		var g: Array = Arsenal.GUNS[id]; var s: Dictionary = Gear.WEAPONS[id]
+		if g.size() != 13 or not Arsenal.KINDS.has(g[1]) or not Arsenal.AMMO.has(g[2]) or not Art.ready() or not Art._people.has("w_" + s["held"]): bad.append(id)
+		seen[[g[3], g[4], g[7], g[8]]] = true
+	ok(bad.is_empty() and Arsenal.GUNS.size() >= 65 and seen.size() == Arsenal.GUNS.size(), "%d guns, each its own damage, rate, recoil, range %s" % [Arsenal.GUNS.size(), bad])
+	for kind in ["pistol", "smg", "ar", "shotgun", "mg", "sniper", "launcher"]: ok(Arsenal.GUNS.values().any(func(g): return g[1] == kind), kind)
+	var found := {}
+	for place in Arsenal.WHERE: for id in Arsenal.WHERE[place]: found[id] = true; if not Arsenal.GUNS.has(id): bad.append(id)
+	ok(bad.is_empty() and Arsenal.GUNS.keys().all(func(id): return found.has(id)), "every gun lies somewhere: %s" % [Arsenal.GUNS.keys().filter(func(id): return not found.has(id))])
+	p.aiming = true; p.aim_time = 2.0; p._aim_far = 400.0
+	for id in Arsenal.GUNS:
+		p.weapons = {id: 0}; p.equipped = id; p.off_hand = ""; p.mags = {id: 3}; p._act_cooldown = 0.0; p.kick = 0.0; p.drift = 0.0; p.reload_t = 0.0
+		p.attack(Vector2.RIGHT)
+		if p.mags[id] != 2 or p.kick <= 0.0: bad.append(id)
+	ok(bad.is_empty(), "all fire and kick %s" % [bad]); await wait(1.0); p.health = p.max_health(); p.wounds = {}
+	# 반동: 이어 쏘면 벌어지고, 부착물을 달면 덜해요
+	p.weapons = {"m4": 0}; p.equipped = "m4"; p.mags = {"m4": 30}; p.mods = {"compensator": 1, "vgrip": 1, "extmag": 1, "suppressor": 1, "scope4": 1, "choke": 1}
+	var burst := func() -> float:
+		p.kick = 0.0; p.drift = 0.0
+		for i in 8: p._act_cooldown = 0.0; p.mags["m4"] = 30; p.attack(Vector2.RIGHT)
+		return p.kick
+	p.kick = 0.0; var calm: float = p.gun_spread(p.gun("m4")); var bare: float = burst.call(); ok(p.gun_spread(p.gun("m4")) > calm * 5.0, "a burst opens up: %.3f to %.3f" % [calm, p.gun_spread(p.gun("m4"))])
+	p.attach("compensator"); p.attach("vgrip"); var held: float = burst.call(); ok(held < bare * 0.62, "grip and compensator tame it: %.2f, was %.2f" % [held, bare])
+	p.attach("extmag"); ok(p.gun("m4")["mag"] == 45 and p.mods == {"suppressor": 1, "scope4": 1, "choke": 1}, "bigger magazine"); p.attach("choke"); ok(p.mods.has("choke"), "a choke does not fit a rifle")
+	p.attach("suppressor"); ok(p.gun("m4")["noise"] < 300.0 and p.mods.has("compensator"), "suppressor takes the compensator's place"); p.attach("scope4"); ok(p.look_ahead() > 0.3, "scope looks ahead")
+	p.mags["m4"] = 45; p.ammo = {}; p.detach("m4", "mag"); ok(p.mags["m4"] == 30 and p.ammo["556"] == 15, "spare rounds come back")
+	ok(SaveGame.write(m), "save"); p.gun_mods = {}; p.mods = {}; p._tuned = {}; ok(SaveGame.read(m) and p.gun_mods["m4"].size() == 3 and p.mods.has("extmag") and p.gun("m4")["quiet"], "attachments saved")
+	p.set_process(false); p.drop_item("w:m4", 1); ok(not p.weapons.has("m4") and p.gun_mods.is_empty() and p.mods.has("scope4"), "dropping a gun keeps the attachments")
+	# 연발은 누르고 있으면 이어 나가고, 권총은 한 발씩
+	p.position = w.center_of(yard(m, 9, 9) + Vector2i(1, 4)); p.aiming = false
+	for id in ["mp5", "pistol"]:
+		p.weapons = {id: 0}; p.equipped = id; p.mags = {id: 12}; p._act_cooldown = 0.0; p.reload_t = 0.0; p._trigger = true; Input.action_press("ui_accept")
+		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; Input.parse_input_event(e); await process_frame
+		p._trigger = true
+		for i in 8: p._act_cooldown = 0.0; p._hold_trigger()
+		var left: int = p.mags[id]; ok(left <= 4 if id == "mp5" else left >= 11, "%s has %d of 12 left" % [id, left]); e = e.duplicate(); e.pressed = false; Input.parse_input_event(e); await process_frame
+	# 로켓은 무리를 한꺼번에, 가까이서 쏘면 나도 다쳐요
+	p.health = p.max_health(); p.wounds = {}; var zs: Array = []
+	for i in 5: var z = m.make_zombie_at(p.position + Vector2(230 + i * 12, (i - 2) * 25)); z.set_process(false); zs.append(z)
+	p.weapons = {"rpg7": 0}; p.equipped = "rpg7"; p.mags = {"rpg7": 1}; p._act_cooldown = 0.0; p.kick = 0.0; p.drift = 0.0; p.aiming = true; p.aim_time = 3.0; p._aim_far = 260.0; p.attack(Vector2.RIGHT)
+	await wait(0.6); ok(zs.all(func(z): return not is_instance_valid(z) or z.health <= 0.0) and p.health == p.max_health(), "one rocket, five down, I am fine")
+	p.mags = {"rpg7": 1}; p._act_cooldown = 0.0; p.kick = 0.0; p._aim_far = 50.0; p.attack(Vector2.RIGHT); await wait(0.4); ok(p.health < p.max_health() * 0.7, "too close: %d" % p.health)
+	# 뒤지는 난수를 건드리지 않아요 (옛 저장의 가구 자리가 그대로예요)
+	var rng := RandomNumberGenerator.new(); rng.seed = 4; var st := rng.state; var lot := {}
+	for k in ["guns", "arms", "crate2", "desk"]: Arsenal.add_loot({}, rng, k); ok(rng.state == st, "loot leaves the dice alone: " + k)
+	for i in 6000: for it in Buildings.roll(rng, "arms", 0.7): lot[it] = lot.get(it, 0) + 1
+	ok(lot.keys().filter(func(i): return i.begins_with("w:")).size() >= 38 and lot.keys().filter(func(i): return i.begins_with("mod:")).size() == Arsenal.MODS.size(), "armories: %d kinds of guns" % lot.keys().filter(func(i): return i.begins_with("w:")).size())
+	# 상인
+	var t = m.trader; t.reputation = 100.0; p.money = 99999; p.weapons = {}
+	for tab in 4: print(t.gear_menu_text(p, tab)); ok(t.catalog(tab).size() >= 6 and t.catalog(tab).size() <= 10, "tab %d sells %d" % [tab, t.catalog(tab).size()])
+	print(t.buy_gear(p, 0, 1)); ok(p.weapons.size() == 1, "bought a gun"); var was: Array = t.catalog(1).map(func(g): return g["item"]); t.on_new_day(); ok(t.catalog(1).map(func(g): return g["item"]) != was, "new stock in the morning")
 ## 보조창: 떠 있어도 시간이 흐르고, 싸우고, 걸을 수 있어요. 창 위의 클릭만 창이 가져가요
 func click(at: Vector2, down := true, button := MOUSE_BUTTON_LEFT) -> void:
 	var e := InputEventMouseButton.new(); e.position = at; e.global_position = at; e.button_index = button; e.pressed = down; root.push_input(e, true)
