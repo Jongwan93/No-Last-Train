@@ -17,6 +17,11 @@ const GERM_TIME := 900.0          # 더러운 상처가 다 곪는 시간
 const ANTI_TIME := 1800.0         # 항생제가 듣는 시간
 const DULL_TIME := 900.0          # 진통제가 듣는 시간
 const SHIELD_TIME := 3600.0       # 예방약이 듣는 시간
+const THIRST_TIME := 6400.0       # 목이 안 마른 상태에서 바싹 마를 때까지 (초)
+const BELLY_TIME := 1500.0        # 배탈이 가는 시간
+const GLOOM_TIME := 26000.0       # 가만두면 마음이 바닥까지 가라앉는 시간
+const DIRT_TIME := 24000.0        # 안 씻으면 아주 더러워지는 시간
+const SOBER_TIME := 1300.0        # 만취에서 깨는 시간
 
 ## 잘라 낼 수 있는 곳 → 같이 없어지는 곳
 const CUTS := {
@@ -34,6 +39,14 @@ var beaten := 0                   # 병을 이겨 낸 횟수. 이겨 낸 사람�
 var shield := 0.0                 # 예방약이 남은 시간
 var anti := 0.0                   # 항생제가 남은 시간
 var dull := 0.0                   # 진통제가 남은 시간
+var thirst := 12.0                # 0 = 안 마름, 100 = 바싹 마름
+var belly := 0.0                  # 배탈이 남은 시간
+var gloom := 10.0                 # 가라앉은 마음 0 ~ 100. 혼자 오래 지내고, 젖고 굶고, 볕을 못 보면 쌓여요
+var stress := 0.0                 # 놀라고 쫓긴 정도 0 ~ 100. 손이 떨려요
+var dirt := 10.0                  # 더러운 정도 0 ~ 100
+var drunk := 0.0                  # 취한 정도 0 ~ 100
+var _scan := 0.0
+var _chased := 0
 var missing := {}                 # 잘라 낸 곳 → "" 또는 단 것 ("hook", "peg")
 var cutting := ""                 # 지금 자르는 곳
 var _cut_t := 0.0
@@ -52,6 +65,12 @@ func reset() -> void:
 	dull = 0.0
 	missing = {}
 	cutting = ""
+	thirst = 12.0
+	belly = 0.0
+	gloom = 10.0
+	stress = 0.0
+	dirt = 10.0
+	drunk = 0.0
 
 
 # ---------------------------------------------------------------- 물리고 다치기
@@ -60,7 +79,7 @@ func reset() -> void:
 func on_wound(w: Dictionary, by: String) -> void:
 	if w["kind"] == "bruise":
 		return
-	if not w.has("germ") and randf() < (0.35 if by == "zombie" else 0.18):
+	if not w.has("germ") and randf() < (0.35 if by == "zombie" else 0.18) * (1.7 if dirt > 65.0 else 1.0):
 		w["germ"] = 1.0
 	if by != "zombie" or Difficulty.infect_pct <= 0:
 		return
@@ -81,7 +100,7 @@ func bite(w: Dictionary, sick: bool) -> void:
 ## 몸을 얼마나 잘 돌보고 있는지 (0 ~ 1쯤). 면역이 이만큼 빨리 자라요
 func care() -> float:
 	var k := 0.1
-	if p.hunger < 40.0:
+	if p.hunger < 40.0 and thirst < 60.0:
 		k += 0.2
 	if p.tired < 50.0:
 		k += 0.15
@@ -99,7 +118,7 @@ func update(delta: float) -> float:
 	shield = maxf(0.0, shield - delta)
 	anti = maxf(0.0, anti - delta)
 	dull = maxf(0.0, dull - delta)
-	var lost := 0.0
+	var lost := _daily(delta)
 	for part: String in p.wounds:
 		var w: Dictionary = p.wounds[part]
 		if not w.has("germ"):
@@ -116,7 +135,7 @@ func update(delta: float) -> float:
 			w["sev"] = maxf(w["sev"], minf(60.0, w["germ"] * 0.45))
 		if w["germ"] > 60.0:
 			lost += 0.02 * delta
-	if p.health < 10.0:
+	if p.health < 10.0 and thirst < 99.0:
 		lost = 0.0
 	if infected:
 		antibody = minf(100.0, antibody + 100.0 / BODY_TIME * care() * delta)
@@ -155,6 +174,82 @@ func work(delta: float) -> void:
 
 func cut_progress() -> float:
 	return clampf(_cut_t / _cut_need, 0.0, 1.0) if cutting != "" else 0.0
+
+
+# ---------------------------------------------------------------- 목마름과 마음
+
+## 목마름, 배탈, 마음, 때. 1초마다 빠지는 체력을 돌려줘요
+func _daily(delta: float) -> float:
+	belly = maxf(0.0, belly - delta)
+	drunk = maxf(0.0, drunk - 100.0 / SOBER_TIME * delta)
+	var hot := 1.35 if p.world.season == 1 and not p.sheltered() else 1.0
+	thirst = minf(100.0, thirst + 100.0 / THIRST_TIME * (0.5 if p.asleep else 1.0) * (1.5 if p.sprinting else 1.0) * (1.6 if belly > 0.0 else 1.0) * hot * p.world.heat * delta)
+	# 때는 날마다 끼고, 비를 맞으면 조금 씻겨요.
+	dirt = clampf(dirt + 100.0 / DIRT_TIME * delta - (p.world.rain * 0.06 * delta if not p.sheltered() and not p.world.snowing() else 0.0), 0.0, 100.0)
+	# 마음은 천천히 가라앉아요. 곁에 누가 있거나 볕 좋은 날에는 덜해요.
+	var sink := 1.0 + (0.6 if p.hunger > 70.0 or thirst > 70.0 else 0.0) + (0.4 if p.wet > 50.0 else 0.0) + (0.4 if dirt > 70.0 else 0.0) + (0.5 if infected and virus > 30.0 else 0.0)
+	if _friends():
+		sink -= 1.3
+	if p.asleep:
+		sink = -0.6
+	gloom = clampf(gloom + 100.0 / GLOOM_TIME * sink * p.perk_f("gloom", 1.0) * delta, 0.0, 100.0)
+	# 쫓기면 손이 떨리고, 안전한 데서 숨을 고르면 가라앉아요.
+	_scan -= delta
+	if _scan <= 0.0:
+		_scan = 0.4 * p.world.rush
+		_chased = 0
+		for z: Zombie in p.get_tree().get_nodes_in_group("zombies"):
+			if z.state == Zombie.State.CHASE and z.position.distance_squared_to(p.position) < 90000.0:
+				_chased += 1
+	if _chased > 0:
+		stress = minf(100.0, stress + (3.0 + 2.2 * _chased) * p.perk_f("panic", 1.0) * (0.5 if drunk > 25.0 else 1.0) * delta)
+	else:
+		stress = maxf(0.0, stress - (5.0 if p.in_safe_zone else 2.2) * delta)
+	return 0.05 * delta if thirst >= 99.0 and p.health > 4.0 else 0.0
+
+
+func _friends() -> bool:
+	for group in ["residents", "customers"]:
+		for n: Node2D in p.get_tree().get_nodes_in_group(group):
+			if n.position.distance_squared_to(p.position) < 160000.0:
+				return true
+	return p.near_pet != null
+
+
+## 기운이 나는 일 (v가 음수면 울적해져요)
+func cheer(v: float) -> void:
+	gloom = clampf(gloom - v, 0.0, 100.0)
+
+
+## 술: 마음은 풀리지만 손이 흔들려요. 진통제처럼 아픈 것도 잠깐 잊어요
+func drink(v: float) -> void:
+	drunk = minf(100.0, drunk + v)
+	stress = maxf(0.0, stress - v)
+	dull = maxf(dull, 200.0)
+
+
+func upset() -> void:
+	belly = BELLY_TIME
+	p.message.emit("배 속이 꾸르륵거려요. 뭔가 잘못 먹었나 봐요")
+
+
+## 물 두 병쯤으로 몸을 씻어요. 비누가 있으면 말끔해져요
+func wash() -> String:
+	var soap: bool = p.stuff.get("soap", 0) > 0
+	if soap and randf() < 0.3:
+		p.add_item("soap", -1)
+	dirt = 0.0 if soap else maxf(0.0, dirt - 55.0)
+	for id: String in p.wounds:
+		if p.wounds[id].get("germ", 0.0) < 15.0 and soap:
+			p.wounds[id].erase("germ")
+	cheer(8.0 if soap else 4.0)
+	Sfx.play("splash", p.position, -4.0)
+	return "비누로 말끔히 씻었어요. 사람이 된 것 같아요" if soap else "물로 대충 씻었어요"
+
+
+## 겨눈 총구가 더 흔들리는 정도 (1 = 그대로)
+func shake_of() -> float:
+	return 1.0 + 0.5 * clampf((stress - 25.0) / 75.0, 0.0, 1.0) + 0.7 * drunk / 100.0
 
 
 # ---------------------------------------------------------------- 자르기
@@ -326,10 +421,23 @@ func festering() -> float:
 
 ## 스태미나가 도는 정도 (1 = 멀쩡함)
 func vigor() -> float:
-	return 1.0 - (0.45 * virus / 100.0 if infected else 0.0) - 0.15 * clampf((festering() - 40.0) / 60.0, 0.0, 1.0)
+	var dry := clampf((thirst - 60.0) / 40.0, 0.0, 1.0)
+	return (1.0 - 0.35 * dry) * (0.75 if belly > 0.0 else 1.0) * (0.85 if gloom > 75.0 else 1.0) - (0.45 * virus / 100.0 if infected else 0.0) - 0.15 * clampf((festering() - 40.0) / 60.0, 0.0, 1.0)
 
 
 func moods(out: Array) -> void:
+	if thirst > 45.0:
+		out.append(["thirst", 1 if thirst < 70.0 else (2 if thirst < 90.0 else 3), "목이 말라요" if thirst < 70.0 else ("목이 타요" if thirst < 90.0 else "입안이 바싹 말라서 어지러워요")])
+	if belly > 0.0:
+		out.append(["belly", 2, "배탈이 났어요"])
+	if stress > 35.0:
+		out.append(["panic", 1 if stress < 60.0 else (2 if stress < 85.0 else 3), "가슴이 두근거려요" if stress < 60.0 else ("손이 떨려요" if stress < 85.0 else "머릿속이 하얘요")])
+	if gloom > 50.0:
+		out.append(["gloom", 1 if gloom < 75.0 else 2, "마음이 가라앉아요" if gloom < 75.0 else "아무것도 하고 싶지 않아요"])
+	if drunk > 25.0:
+		out.append(["drunk", 1 if drunk < 60.0 else 2, "알딸딸해요" if drunk < 60.0 else "세상이 빙빙 돌아요"])
+	if dirt > 75.0:
+		out.append(["dirt", 1, "온몸이 끈적거리고 냄새가 나요"])
 	var g := festering()
 	if g > 30.0:
 		out.append(["germ", 1 if g < 60.0 else 2, "상처가 욱신거려요" if g < 60.0 else "상처가 곪아서 열이 나요"])
@@ -340,7 +448,8 @@ func moods(out: Array) -> void:
 
 func to_save() -> Dictionary:
 	return {"infected": infected, "virus": virus, "antibody": antibody, "beaten": beaten,
-		"shield": shield, "anti": anti, "dull": dull, "missing": missing}
+		"shield": shield, "anti": anti, "dull": dull, "missing": missing,
+		"thirst": thirst, "belly": belly, "gloom": gloom, "stress": stress, "dirt": dirt, "drunk": drunk}
 
 
 func from_save(d: Dictionary) -> void:
@@ -352,6 +461,12 @@ func from_save(d: Dictionary) -> void:
 	shield = float(d.get("shield", 0.0))
 	anti = float(d.get("anti", 0.0))
 	dull = float(d.get("dull", 0.0))
+	thirst = float(d.get("thirst", 12.0))
+	belly = float(d.get("belly", 0.0))
+	gloom = float(d.get("gloom", 10.0))
+	stress = float(d.get("stress", 0.0))
+	dirt = float(d.get("dirt", 10.0))
+	drunk = float(d.get("drunk", 0.0))
 	for part: String in d.get("missing", {}):
 		if Body.PARTS.has(part):
 			missing[part] = String(d["missing"][part])

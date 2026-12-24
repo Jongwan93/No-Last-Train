@@ -12,7 +12,7 @@ const SLOT_GAP := 49.0
 const LIST := Rect2(372, 66, 344, 264)
 const GUN := Rect2(372, 336, 344, 74)      # 손에 든 총과 거기 단 것들
 const ROW := 24.0
-const GROUPS := {"w": "무기", "a": "옷과 방어구", "x": "쓸 것", "t": "약", "o": "연장과 잡동사니", "m": "재료", "b": "책", "g": "탄약", "p": "부착물"}
+const GROUPS := {"w": "무기", "a": "옷과 방어구", "x": "쓸 것", "d": "먹을 것과 마실 것", "t": "약", "o": "연장과 잡동사니", "m": "재료", "b": "책", "g": "탄약", "p": "부착물"}
 
 var _scroll := 0.0
 var _rows: Array = []             # [item, 이름, 개수, 무게] 또는 [묶음 이름]
@@ -43,7 +43,7 @@ func rows() -> Array:
 	add.call("p", Arsenal.MODS.keys().map(func(id: String) -> String: return "mod:" + id))
 	add.call("a", Gear.ARMORS.keys().map(func(id: String) -> String: return "a:" + id))
 	add.call("x", ["food", "bandage", "trap", "fuel", "feed"])
-	for group: String in ["t", "o"]:
+	for group: String in ["d", "t", "o"]:
 		add.call(group, Items.LIST.keys().filter(func(id: String) -> bool: return Items.LIST[id]["group"] == group))
 	add.call("m", ["plank", "scrap", "part", "wool"])
 	add.call("b", player.manual_ids().map(func(id: String) -> String: return "book:" + id))
@@ -214,6 +214,8 @@ func _draw_slot(id: String, mouse: Vector2) -> void:
 
 ## 물건의 상태를 짧은 말로
 func _note(item: String) -> String:
+	if player.home != null and Items.LIST.has(item) and Items.LIST[item].has("keep"):
+		return Homestead.fresh_word(player.home.freshness(item, player.born.get(item, player.world.now)))
 	if not item.begins_with("w:"):
 		return ""
 	var id := item.substr(2)

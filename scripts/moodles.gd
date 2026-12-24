@@ -68,6 +68,28 @@ func _icon(id: String, c: Vector2) -> void:
 				var at := c + Vector2(-8 + k * 8, 3 if k == 1 else -4)
 				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -9), at + Vector2(3.6, 1), at + Vector2(-3.6, 1)]), w)
 				draw_circle(at + Vector2(0, 2.4), 3.9, w)
+		"thirst":
+			# 반쯤 빈 컵
+			draw_polyline(PackedVector2Array([c + Vector2(-8, -11), c + Vector2(-6, 11), c + Vector2(6, 11), c + Vector2(8, -11)]), w, 2.6)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-6.6, 5), c + Vector2(6.6, 5), c + Vector2(5.6, 10), c + Vector2(-5.6, 10)]), w)
+		"belly":
+			for k in 3:
+				draw_arc(c + Vector2(0, 1), 3.0 + k * 4.0, k * 1.7, k * 1.7 + 4.4, 14, w, 2.3)
+		"panic":
+			# 뛰는 심장
+			draw_polyline(PackedVector2Array([c + Vector2(-14, 1), c + Vector2(-7, 1), c + Vector2(-3, -11), c + Vector2(2, 11), c + Vector2(6, -3), c + Vector2(9, 1), c + Vector2(14, 1)]), w, 2.6)
+		"gloom":
+			# 비구름
+			for at: Vector2 in [Vector2(-6, -3), Vector2(0, -7), Vector2(6, -3)]:
+				draw_circle(c + at, 5.4, w)
+			for k in 3:
+				draw_line(c + Vector2(-7 + k * 7, 5), c + Vector2(-9 + k * 7, 12), w, 2.0)
+		"drunk":
+			draw_rect(Rect2(c + Vector2(-5, -3), Vector2(10, 15)), w)
+			draw_rect(Rect2(c + Vector2(-2, -13), Vector2(4, 11)), w)
+		"dirt":
+			for k in 3:
+				draw_polyline(PackedVector2Array([c + Vector2(-8 + k * 8, 11), c + Vector2(-11 + k * 8, 4), c + Vector2(-6 + k * 8, -3), c + Vector2(-9 + k * 8, -11)]), w, 2.2)
 		"germ":
 			# 곪은 상처: 붉게 부은 자리에서 번지는 줄
 			draw_circle(c, 5.5, w)

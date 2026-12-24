@@ -113,7 +113,10 @@ func chase_speed() -> float:
 
 func _on_noise(pos: Vector2, radius: float) -> void:
 	if state == State.CHASE:
-		return
+		# 놓치고 두리번거리는 놈은 다른 데서 난 큰 소리에 속아요.
+		if _lost < 0.8 or radius < 300.0 or position.distance_to(pos) > radius:
+			return
+		state = State.INVESTIGATE
 	if position.distance_to(pos) <= radius * lerpf(1.0, NIGHT_HEARING, world.darkness):
 		alert(pos)
 

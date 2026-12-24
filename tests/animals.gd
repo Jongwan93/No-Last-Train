@@ -206,7 +206,7 @@ func barn(m) -> void:
 	ok(hen.rec["ready"] == 1 and cow.rec["ready"] == 1 and ewe.rec["ready"] == 0, "egg and milk by morning")
 	ok(absf(k["feed"] - (20.0 - 0.25 - 2.0 - 1.0 - 1.5)) < 0.01, "they ate: %.2f left" % k["feed"])
 	ok(pig.meat == fat + 1, "the pig fattens")
-	p.food = 0; print(m.ranch.collect(hen), " / ", m.ranch.collect(cow)); ok(p.food == 3 and hen.rec["ready"] == 0, "gathered: food %d" % p.food)
+	p.stuff = {}; print(m.ranch.collect(hen), " / ", m.ranch.collect(cow)); ok(p.stuff.get("egg", 0) == 1 and p.stuff.get("milk", 0) == 2 and hen.rec["ready"] == 0, "gathered: %s" % p.stuff)
 	k["feed"] = 24.0
 	for i in 3: dawn(m)
 	p.weapons = {"club": 60}; ok(m.ranch.collect(ewe).contains("날붙이") and p.wool == 0, "shearing needs a blade")

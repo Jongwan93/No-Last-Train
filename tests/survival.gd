@@ -6,6 +6,8 @@ func quiet(m) -> void:
 	m.set_process(true)
 func wound(kind := "cut") -> Dictionary:
 	return {"kind": kind, "sev": 24.0, "bleed": 0.2, "band": false}
+func ask_text(m, a) -> String:
+	m.open_ask(a); return a.text()
 func infection(m) -> void:
 	quiet(m); await wait(0.1)
 	var p = m.player; var v = p.vit; p.set_process(false)
@@ -78,7 +80,7 @@ func germs(m) -> void:
 		var got: Dictionary = Buildings.roll(rng, "medicine", 0.8)
 		for id in got: found[id] = found.get(id, 0) + 1
 	print(found); ok(found.get("disinfect", 0) > 100 and found.get("cure", 0) > 1 and found.get("cure", 0) < 40, "medicine cabinets hold medicine")
-	var t = m.traders.values()[0]; var all: Array = t.catalog(5); ok(all.size() == 9 or all.size() == Items.LIST.values().filter(func(x): return x.has("price")).size(), "sold in settlements: %d" % all.size())
+	var t = m.traders.values()[0]; var all: Array = t.catalog(5); ok(all.size() == 10 or all.size() == Items.LIST.values().filter(func(x): return x.has("price")).size(), "sold in settlements: %d" % all.size())
 	t.reputation = 100.0; p.money = 500; print(t.buy_gear(p, 0, 5)); ok(p.stuff.has(all[0]["item"]), "bought"); print(t.gear_menu_text(p, 5))
 	m.bag_open = true; m.body_open = true; await wait(0.2); ok(m.hud.bag.rows().any(func(r: Array) -> bool: return r[0] == all[0]["item"]), "in the bag")
 	ok(p.craft_pages() >= 2 and p.craft_menu_text(1).contains("의수"), "second page at the bench")
@@ -151,3 +153,75 @@ func cars(m) -> void:
 		l.hotwire(shut); p._chore["need"] = 0.05; await wait(0.15)
 	ok(shut.keyed, "hotwired"); var r: Dictionary = shut.to_record(); ok(r["keyed"], "stays that way")
 	var old = Vehicle.new(); old.from_record({"id": "o", "kind": "car", "x": 0, "y": 0, "dir": 0, "fuel": 1, "hp": 1, "meter": 2.0, "trip": 1.0}); ok(old.keyed, "cars from old saves still start"); old.free()
+func lures(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var o := yard(m, 14, 6); p.position = w.center_of(o + Vector2i(1, 2)); p.in_safe_zone = false; await wait(0.2); quiet(m)
+	var z = m.make_zombie_at(w.center_of(o + Vector2i(13, 2))); z.look = Vector2(1, 0); await wait(0.1)
+	p.set_process(false); w.darkness = 0.0; z.state = 0; z.target = z.position; z._wait = 99.0
+	for id in ["alarmclock", "firecracker", "noisemaker", "glassbottle", "airhorn"]: p.add_item(id, 2)
+	print(Items.use(p, "firecracker")); ok(p.throwing == "firecracker", "in hand")
+	var goal: Vector2 = w.center_of(o + Vector2i(7, 4)); m.lures.throw("firecracker", goal); ok(p.stuff["firecracker"] == 1 and m.lures.live.size() == 1, "thrown")
+	ok(m.lures.live[0]["at"].distance_to(goal) < 4.0 or m.lures.live[0]["at"].distance_to(p.position) <= 361.0, "lands where aimed, within reach")
+	await wait(0.9); ok(z.state == 0, "nothing yet"); await wait(1.8); ok(z.state == 1 and z.target.distance_to(m.lures.live[0]["at"]) < 5.0, "then it calls them over")
+	await wait(5.6); ok(m.lures.live.is_empty(), "burnt out")
+	z.state = 2; z._lost = 0.0; z._on_noise(goal, 680.0); ok(z.state == 2, "one that sees me is not fooled"); z._lost = 1.5; z._on_noise(goal, 680.0); ok(z.state == 1, "one that lost me is")
+	z.state = 0; m.lures.throw("glassbottle", goal); await wait(0.8); ok(z.state != 0 and m.lures.live.is_empty(), "a breaking bottle turns heads")
+	z.state = 0; m.lures.honk(); ok(z.state == 1, "the horn too")
+	m.lures.throw("alarmclock", goal); m.lures.live[0]["wait"] = 0.0; await wait(0.8); ok(m.lures.live.size() == 1, "clock rings"); m.lures.live[0]["bash"] = 20.0; z.queue_free(); await wait(1.4); ok(m.lures.live.is_empty(), "trampled")
+	p.set_process(true); ok(p.craft_menu_text(1).contains("소음기"), "can be made")
+func water(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var h = m.home; var o := yard(m, 9, 5); p.position = w.center_of(o + Vector2i(2, 2)); await wait(0.2); p.set_process(false)
+	p.vit.thirst = 0.0; var t := 0.0
+	while p.vit.thirst < 70.0: p.vit.update(5.0); t += 5.0
+	ok(t > 3000.0 and t < 8000.0, "thirst takes about half a day: %d s" % t)
+	p.stuff = {"water": 2}; print(Items.use(p, "water")); ok(p.vit.thirst < 35.0 and p.stuff.get("bottle", 0) == 1, "water helps, the bottle stays")
+	p.vit.thirst = 80.0; p.hunger = 10.0; p.eat_food(); ok(p.vit.thirst < 45.0 and not p.stuff.has("water"), "G drinks when thirsty")
+	p.vit.thirst = 100.0; p.health = 50.0; for i in 100: p.vit.update(1.0)
+	var hp: float = p.vit.update(1.0); ok(hp > 0.0, "parched costs health")
+	# 빗물통
+	var cell := o + Vector2i(3, 2); w.place_facility(cell, "V"); p.near_kind = "V"; p.near_cell = cell; var f: Dictionary = w.facilities[cell]
+	ok(h.water_near() == "V" and ask_text(m, h.water_ask()).contains("비었어요"), "empty barrel"); f["at"] = maxf(1.0, w.now); w.now += 7200.0 * 6.0; print("rained in ", h.barrel(f)); ok(f["water"] > 1.0, "rain fills it while away")
+	f["water"] = 10.0; p.stuff = {"bottle": 3}; var a = h.water_ask(); m.open_ask(a); print(a.text()); print(a.pressed(2, false)); ok(p.stuff.get("rawwater", 0) == 3 and f["water"] < 7.6, "bottled")
+	p.vit.dirt = 90.0; print(a.pressed(3, false)); ok(p.vit.dirt < 40.0, "washed"); var bad := 0
+	for i in 300: p.vit.belly = 0.0; p.stuff["rawwater"] = 2; Items.use(p, "rawwater"); bad += int(p.vit.belly > 0.0)
+	ok(bad > 60 and bad < 135, "raw water sometimes makes me ill: %d of 300" % bad)
+	# 수도
+	var wet := 0; var n := 0
+	for c in w.furniture:
+		if Homestead.TAPS.has(w.furniture[c]["type"]) and Homestead.TAPS[w.furniture[c]["type"]][1] > 0: n += 1; wet += int(h.tap_left(c) > 0)
+	print("taps %d of %d" % [wet, n]); ok(n < 20 or (wet > n * 0.2 and wet < n * 0.65), "some taps still run")
+	p.set_process(true)
+func food(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var h = m.home; var o := yard(m, 9, 5); p.position = w.center_of(o + Vector2i(2, 2)); await wait(0.2)
+	p.stuff = {}; p.add_item("meat", 2); w.now += 6000.0; p.add_item("meat", 2); ok(absf(w.now - p.born["meat"] - 3000.0) < 40.0, "age averages: %d" % (w.now - p.born["meat"]))
+	print(m.hud.bag._note("meat")); w.now += 9000.0; h._process(3.0); ok(p.stuff.get("rotten", 0) == 4 and not p.stuff.has("meat"), "goes off")
+	p.hunger = 80.0; p.food = 0; p.stuff = {"can": 1, "omelet": 1}; p.born = {"omelet": w.now - 4000.0}; p.vit.thirst = 0.0; p.eat_food(); ok(not p.stuff.has("omelet") and p.stuff.has("can") and p.hunger < 60.0, "G eats what spoils first")
+	var cell := o + Vector2i(3, 2); w.place_facility(cell, "C"); p.near_kind = "C"; p.near_cell = cell; p.planks = 1; p.stuff = {"meat": 1}; p.vit.reset()
+	var a = h.cook_ask(cell); m.open_ask(a); print(a.text()); ok(a.pressed(2, false) == "불이 있어야 해요", "needs a fire"); a.pressed(9, false); ok(w.facilities[cell]["heat"] == 4, "wood in"); a.pressed(2, false); await wait(0.1); p._chore["need"] = 0.2; await wait(0.5)
+	ok(p.stuff.get("roast", 0) == 1 and not p.stuff.has("meat") and w.facilities[cell]["heat"] == 3, "roasted: %s" % p.stuff)
+	p.stuff = {"burner": 1, "butane": 1, "ramen": 1, "water": 1}; print(Items.use(p, "burner")); await wait(0.1); ok(m.ask != null and m.ask.text().contains("버너"), "burner anywhere"); m.ask.pressed(5, false); await wait(0.1); p._chore["need"] = 0.2; await wait(0.5); ok(p.stuff.get("hotramen", 0) == 1 and p.gas == 3 and not p.stuff.has("butane"), "ramen")
+	p.stuff["hotramen"] = 1; w.season = 0
+	w.place_facility(cell + Vector2i(1, 0), "Y"); var d = Homestead.DryAsk.new(h, cell + Vector2i(1, 0)); m.open_ask(d); p.stuff = {"meat": 2, "veg": 3}; print(d.pressed(1, false), d.pressed(4, false)); print(d.text()); ok(d.jobs().size() == 2 and p.stuff.is_empty(), "hung up"); print(d.pressed(9, false)); w.now += 6000.0; print(d.pressed(9, false)); ok(p.stuff.get("jerky", 0) == 2 and d.jobs().size() == 1, "jerky in a day")
+	# 낚시
+	p.stuff = {"rod": 1}; ok(h.fish() == "물가에서만 할 수 있어요", "no fishing on land"); w.set_tile(p.near_cell + Vector2i(-2, 0), "~")
+	h._cast(); var got := 0
+	for i in 30:
+		if p._chore.is_empty(): h._cast(); p.stuff["rod"] = 1
+		p._chore["need"] = 0.01; await wait(0.05)
+	print(p.stuff); ok(p.stuff.get("fish", 0) > 5, "fish bite")
+func storage(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var h = m.home; var o := yard(m, 9, 5); p.position = w.center_of(o + Vector2i(2, 2)); p.in_safe_zone = true; await wait(0.2); p.set_process(false); w.season = 0
+	var n := o + Vector2i(3, 2); var e := o + Vector2i(4, 2); w.place_facility(n, "N"); w.place_facility(e, "E")
+	p.near_kind = "N"; p.near_cell = n; p.chest = Homestead.Chest.new(h, n); var v = p.trunk_vehicle(); ok(v != null and v.label() == "보관함", "opens"); p.stuff = {"milk": 2}; p.born = {"milk": w.now - 5000.0}; p.scrap = 9
+	print(p.trunk_menu_text(v, false, 0)); var items: Array = []
+	for pg in p.trunk_pages(v): items.append_array(pg if pg is Array else pg.get("items", []))
+	h.move_age(v, "milk", 2, false); v.add_cargo("milk", 2); p.add_item("milk", -2); ok(absf(w.now - v.wear["born:milk"] - 5000.0) < 10.0, "ages go in with it")
+	h.move_age(v, "milk", 2, true); p.incoming = p.incoming; v.add_cargo("milk", -2); p.add_item("milk", 2); p.incoming = NAN; ok(absf(w.now - p.born["milk"] - 5000.0) < 10.0, "and come out")
+	# 냉장고
+	for c in [n, e]: w.facilities[c]["items"]["fish"] = 1; w.facilities[c]["wear"]["born:fish"] = int(w.now)
+	w.facilities[e]["powered"] = true
+	for i in 40: w.now += 200.0; h._tick = 198.0; h._process(2.0)
+	var a = Homestead.Chest.new(h, n); var b = Homestead.Chest.new(h, e); ok(a.cargo.has("rotten") and b.cargo.has("fish"), "the fridge keeps fish: %s %s" % [a.cargo, b.cargo])
+	p.near_cell = n; p.near_kind = "N"; p.dismantle(); ok(w.facilities.has(n), "not while full")
+	ok(SaveGame.write(m), "save"); w.facilities[e]["items"].clear(); ok(SaveGame.read(m), "load"); ok(w.facilities.get(e, {}).get("items", {}).get("fish", 0) == 1, "contents saved: %s" % [w.facilities.get(e, {})])
+	print(p.build_menu_text(0)); print(p.build_menu_text(1)); ok(p.build_pages() == 2, "two pages of things to build"); m.trader.reputation = 50.0; p.stuff = {"jerky": 2}; var cash: int = p.money; print(m.trader.gear_menu_text(p, 6)); print(m.trader.buy_gear(p, 0, 6)); ok(p.money > cash and p.stuff["jerky"] == 1, "sold some")
+	p.set_process(true)

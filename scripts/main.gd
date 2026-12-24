@@ -55,6 +55,9 @@ var raiders: Node
 var wildlife: Wildlife            # 짐승들
 var locks: Locks                  # 잠긴 문과 차, 경보기
 var lock_panel: LockPanel
+var home: Homestead               # 물, 요리, 보관함
+var build_page := 0
+var lures: Lures                  # 던져서 소리로 꾀어내는 것들
 var ask: Ask = null               # 옆에 있는 것에 할 일을 고르는 창 (ask.gd)
 var ranch: Ranch                  # 내가 기르는 짐승들
 var pet_of: Animal = null         # 돌보기 창을 띄운 짐승
@@ -82,7 +85,7 @@ var trunk_open := false
 var trunk_taking := false          # 짐칸 창에서 꺼내는 중인지 (아니면 싣는 중)
 var trunk_page := 0
 var craft_page := 0
-var trunk_of: Vehicle = null       # 짐칸을 열어 둔 탈것
+var trunk_of: Object = null        # 짐칸을 열어 둔 탈것
 var _ztick := 0.0
 var _zactive := {}                # 좀비를 풀어 둔 구역들
 var _zpop := {}                   # 구역 → [남은 좀비 수, 그걸 센 날] (멀어져서 거둔 구역)
@@ -218,6 +221,18 @@ func _ready() -> void:
 	locks.on = not skip_intro and not test_map
 	add_child(locks)
 	player.locks = locks
+	home = Homestead.new()
+	home.main = self
+	home.world = world
+	home.player = player
+	add_child(home)
+	player.home = home
+	lures = Lures.new()
+	lures.world = world
+	lures.player = player
+	add_child(lures)
+	player.lures = lures
+	view.under.append(lures)
 	wildlife = Wildlife.new()
 	wildlife.world = world
 	wildlife.player = player
@@ -377,6 +392,8 @@ func _process(delta: float) -> void:
 		note_open = false
 	if build_open and player.vehicle != null:
 		build_open = false
+	if not build_open or build_page >= player.build_pages():
+		build_page = 0
 	hud.bag.visible = bag_open
 	hud.body.visible = body_open
 	# 탈것에서 멀어지거나 차가 움직이면 짐칸 창이 닫혀요.
@@ -384,7 +401,7 @@ func _process(delta: float) -> void:
 		_close_trunk()
 	# 창이 떠 있어도 게임은 그대로예요. 창에서 쓰는 글쇠와 창 위에 있는 마우스만 플레이어가 안 받아요.
 	player.taken.assign([KEY_Q, KEY_C, KEY_V] if trade_open or trunk_open or diff_open or ask != null else [])
-	player.arrows_taken = ask != null or trunk_open or skills_open or craft_open or (trade_open and gear_page)
+	player.arrows_taken = build_open or ask != null or trunk_open or skills_open or craft_open or (trade_open and gear_page)
 	player.mouse_busy = get_viewport().gui_get_hovered_control() != null
 	if not trade_open:
 		gear_page = false
@@ -409,7 +426,7 @@ func _process(delta: float) -> void:
 	elif books_open:
 		hud.set_trade(player.book_menu_text())
 	elif build_open:
-		hud.set_trade(player.build_menu_text())
+		hud.set_trade(player.build_menu_text(build_page))
 	elif note_open:
 		hud.set_trade(_notebook_text())
 	elif dev_open:
@@ -610,6 +627,8 @@ func _unhandled_input(event: InputEvent) -> void:
 						pass
 					elif player.bed_first():
 						_lie_down(player.near_bed)
+					elif player.near_door.x < 0 and player.level == 0 and home.water_near() != "":
+						open_ask(home.water_ask())
 					else:
 						player.use_door()
 				"T":
@@ -632,6 +651,19 @@ func _unhandled_input(event: InputEvent) -> void:
 					hud.show_message(player.load_turret(), 2.5)
 				"K":
 					hud.show_message(player.fill_trough(), 2.5)
+				"C":
+					open_ask(home.cook_ask(player.near_cell))
+				"V":
+					open_ask(home.water_ask())
+				"Y":
+					open_ask(Homestead.DryAsk.new(home, player.near_cell))
+				"N", "E":
+					close_text()
+					player.chest = Homestead.Chest.new(home, player.near_cell)
+					trunk_of = player.chest
+					trunk_open = true
+					trunk_taking = false
+					trunk_page = 0
 		return
 	if key == KEY_Q and trade_open:
 		gear_page = not gear_page
@@ -731,9 +763,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				hud.show_message(said, 3.0)
 		return
 	if build_open:
-		if n >= 0 and n <= 9 and (n + 9) % 10 < player.build_list().size():
+		if key == KEY_LEFT or key == KEY_RIGHT:
+			build_page = posmod(build_page + (-1 if key == KEY_LEFT else 1), player.build_pages())
 			Sfx.play("ui")
-			player.pick_build((n + 9) % 10)
+			return
+		if n >= 0 and n <= 9 and build_page * 10 + (n + 9) % 10 < player.build_list().size():
+			Sfx.play("ui")
+			player.pick_build(build_page * 10 + (n + 9) % 10)
 			build_open = false
 		return
 	if n >= 0 and n <= 9 and (diff_open or skills_open or bed_open or shop_open or craft_open or trade_open or books_open or dev_open or trunk_open):
@@ -889,6 +925,7 @@ func can_save() -> bool:
 func _close_trunk() -> void:
 	trunk_open = false
 	trunk_of = null
+	player.chest = null
 
 
 ## 새로 올라온 구역의 탈것을 세워요: 원래 거기 있던 것(아직 안 탄 것)과, 내가 타다가 거기 세워 둔 것.

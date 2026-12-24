@@ -22,8 +22,8 @@ const FARM := {
 }
 ## 거두는 것: item 물건, n 하나에 몇 개
 const GIVES := {
-	"egg": {"name": "달걀", "item": "food", "n": 1, "hint": "달걀 꺼내기"},
-	"milk": {"name": "우유", "item": "food", "n": 2, "hint": "젖 짜기"},
+	"egg": {"name": "달걀", "item": "egg", "n": 1, "hint": "달걀 꺼내기"},
+	"milk": {"name": "우유", "item": "milk", "n": 2, "hint": "젖 짜기"},
 	"wool": {"name": "양털", "item": "wool", "n": 2, "hint": "털 깎기"},
 }
 const DOG_NAMES: Array[String] = ["누렁이", "초코", "보리", "콩이", "바둑이", "두부", "호두", "감자", "뭉치", "복실이", "만두", "깜이"]
@@ -417,6 +417,11 @@ func feed(a: Animal) -> String:
 	var dog := a.kind == "dog"
 	var item := "feed" if not dog and player.feeds > 0 else "food"
 	if player.get_item(item) <= 0:
+		for other: String in (["meat", "fish", "roast", "smoked", "jerky", "driedfish"] if dog else (["rotten", "veg", "fruit"] if a.kind == "pig" else ["veg", "fruit"])):
+			if player.get_item(other) > 0:
+				item = other
+				break
+	if player.get_item(item) <= 0:
 		return "나눠 줄 음식이 없어요" if dog else "줄 사료나 음식이 없어요"
 	if a.fed > 0.0:
 		return ""
@@ -492,7 +497,7 @@ func collect(a: Animal) -> String:
 	a.refresh()
 	Sfx.play("pickup")
 	if g["name"] == "우유":
-		return "우유를 짰어요 (음식 %d)" % n
+		return "우유를 %d병 짰어요" % n
 	return "%s %d개를 얻었어요" % [g["name"], n]
 
 

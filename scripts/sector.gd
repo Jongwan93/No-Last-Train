@@ -993,6 +993,9 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 			"S": fac[cell] = {"type": "S", "stock": _items(f["stock"]), "wear": _items(f.get("wear", {})), "till": int(f["till"]), "price": int(f["price"])}
 			"D": fac[cell] = {"type": "D", "resident": String(f["resident"]), "role": int(f["role"]), "hungry": bool(f["hungry"])}
 			"K": fac[cell] = {"type": "K", "feed": float(f["feed"])}
+			_:
+				if Homestead.BLANK.has(String(f["type"])):
+					fac[cell] = Homestead.parse(f)
 	var traps := {}
 	for t: Array in d["traps"]:
 		traps[Vector2i(int(t[0]), int(t[1]))] = int(t[2])

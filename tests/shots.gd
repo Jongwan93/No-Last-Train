@@ -511,3 +511,19 @@ func shot_herd(m) -> void:
 func shot_market(m) -> void:
 	m.player.position = m.world.center_of(m.trader.cell + Vector2i(0, 1)); m.player.set_process(false); m.player.near_trader = true; m.player.near_kind = "T"; m.player.near_cell = m.trader.cell
 	m.player.wool = 3; m.trade_open = true; m.gear_page = true; m.gear_tab = 4; await create_timer(0.6).timeout
+## 살림: 화덕, 빗물통, 보관함, 냉장고, 건조대와 요리 창
+func shot_living(m) -> void:
+	var w = m.world; var c: Vector2i = w.cell_of(m.player.position)
+	for r in range(2, 30):
+		var o := c + Vector2i(r, 3); var good := true
+		for y in 5:
+			for x in 8: good = good and w.is_open(o + Vector2i(x, y))
+		if good: c = o; break
+	m.player.position = w.center_of(c + Vector2i(3, 3)); m.cycle.darkness = 0.0; m.cycle.set_process(false); w.darkness = 0.0
+	var i := 0
+	for t in ["C", "V", "N", "E", "Y"]: w.place_facility(c + Vector2i(i, 1), t); i += 1
+	w.facilities[c + Vector2i(0, 1)]["heat"] = 3; w.facilities[c + Vector2i(1, 1)]["water"] = 20.0; w.facilities[c + Vector2i(3, 1)]["powered"] = true
+	w.facilities[c + Vector2i(4, 1)]["jobs"] = [["jerky", 2, 9e9], ["driedfruit", 2, 9e9], ["driedfish", 2, 9e9]]
+	m.player.stuff = {"meat": 2, "rawwater": 2, "veg": 1, "water": 1}; m.player.planks = 3; m.player.vit.thirst = 80.0; m.player.vit.gloom = 80.0; m.player.vit.stress = 60.0; m.player.vit.dirt = 90.0
+	m.player.near_kind = "C"; m.player.near_cell = c + Vector2i(0, 1); w.redraw_all() if w.has_method("redraw_all") else null
+	await create_timer(0.4).timeout; m.cam.reset_smoothing(); m.open_ask(m.home.cook_ask(c + Vector2i(0, 1)))

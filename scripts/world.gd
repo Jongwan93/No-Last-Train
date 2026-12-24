@@ -135,6 +135,7 @@ var player_zone := -1         # 플레이어가 지금 들어가 있는 안전 �
 var _sectors := {}            # 구역 좌표 → Sector (지금 올라와 있는 구역)
 ## 다녀온 사이에 시간이 흐른, 아직 정산 안 한 구역 → 떠난 시각 (base_sim.gd가 정산하고 지워요)
 var pending_left := {}
+var heat := 1.0               # 폭염이면 더 커요. 목이 그만큼 빨리 말라요 (events.gd)
 var now := 0.0                # 게임이 시작된 뒤 흐른 시간(초). day_cycle.gd가 갱신해요
 var _snaps := {}              # 구역 좌표 → 기억해 둔 내용 (바뀐 채로 치워졌고 아직 파일에 안 적은 구역)
 var _on_disk := {}            # 파일로 저장돼 있는 구역들 (user://world/x_y.json)
@@ -1059,6 +1060,11 @@ func place_facility(cell: Vector2i, type: String) -> bool:
 		"S": facilities[cell] = {"type": "S", "stock": {}, "wear": {}, "till": 0, "price": 1}
 		"D": facilities[cell] = {"type": "D", "resident": "", "role": 0, "hungry": false}
 		"K": facilities[cell] = {"type": "K", "feed": 0.0}
+		_:
+			if Homestead.BLANK.has(type):
+				facilities[cell] = Homestead.BLANK[type].duplicate(true)
+				if type == "V":
+					facilities[cell]["at"] = maxf(1.0, now)
 	_rezone(cell)
 	changed.emit()
 	return true

@@ -16,22 +16,61 @@ const LIST := {
 	"thermometer": {"name": "체온계", "weight": 0.05, "color": "e0e4e8", "group": "t", "use": "재기", "price": 12, "rep": 0, "note": "열이 있는지 재요"},
 	"saw": {"name": "뼈톱", "weight": 0.6, "color": "a8b0b8", "group": "o", "price": 40, "rep": 10, "note": "병원에서 쓰던 톱. 이걸 쓸 일이 없기를"},
 	"pick": {"name": "철사 따개", "weight": 0.02, "color": "aab4bc", "group": "o", "price": 9, "rep": 0, "note": "자물쇠를 조용히 열 때 써요. 서툴면 부러져요"},
+	# 물과 음식 (homestead.gd). eat = [배고픔, 목마름, 기분]이 가시는 정도, keep = 이만큼(초) 지나면 상해요, risk = 탈이 날 확률, left = 먹고 남는 것
+	"water": {"name": "생수", "weight": 0.5, "color": "8fc4e8", "group": "d", "use": "마시기", "eat": [0, 40, 0], "left": "bottle", "price": 7, "rep": 0, "say": "물을 마셨어요", "note": "마셔도 되는 물"},
+	"rawwater": {"name": "받은 물", "weight": 0.5, "color": "9ab0a8", "group": "d", "use": "마시기", "eat": [0, 38, -1], "risk": 0.32, "left": "bottle", "say": "물을 마셨어요. 흙내가 나요", "note": "빗물이나 강물. 끓여 마시는 게 좋아요"},
+	"bottle": {"name": "빈 병", "weight": 0.05, "color": "c8dce4", "group": "d", "note": "물을 담을 수 있어요"},
+	"juice": {"name": "캔 음료", "weight": 0.35, "color": "e08a3a", "group": "d", "use": "마시기", "eat": [6, 26, 3], "price": 6, "rep": 0, "say": "단맛이 돌아요", "note": "미지근하지만 달아요"},
+	"can": {"name": "통조림", "weight": 0.4, "color": "b8a060", "group": "d", "use": "먹기", "eat": [26, 0, 1], "price": 9, "rep": 0, "note": "언제 먹어도 괜찮아요"},
+	"ramen": {"name": "라면", "weight": 0.12, "color": "d85a3a", "group": "d", "use": "먹기", "eat": [16, -8, 1], "price": 6, "rep": 0, "say": "생라면을 부숴 먹었어요. 목이 말라요", "note": "끓이면 훨씬 든든해요"},
+	"hotramen": {"name": "끓인 라면", "weight": 0.6, "color": "e0482a", "group": "d", "use": "먹기", "eat": [40, 14, 12], "keep": 3600.0, "say": "뜨끈한 국물이 온몸에 퍼져요", "note": "식기 전에 드세요"},
+	"meat": {"name": "생고기", "weight": 0.5, "color": "c2453a", "group": "d", "use": "먹기", "eat": [18, 0, -6], "risk": 0.5, "keep": 9000.0, "price": 10, "rep": 0, "note": "익혀 먹어야 해요. 하루 남짓이면 상해요"},
+	"fish": {"name": "생선", "weight": 0.4, "color": "8a9ab0", "group": "d", "use": "먹기", "eat": [14, 2, -4], "risk": 0.35, "keep": 7000.0, "price": 9, "rep": 0, "note": "금세 상해요"},
+	"egg": {"name": "달걀", "weight": 0.06, "color": "f0dcc0", "group": "d", "use": "먹기", "eat": [9, 0, -1], "risk": 0.08, "keep": 50000.0, "price": 5, "rep": 0, "note": "일주일은 가요"},
+	"milk": {"name": "우유", "weight": 0.4, "color": "f4f4ee", "group": "d", "use": "마시기", "eat": [16, 24, 2], "keep": 9500.0, "price": 9, "rep": 0, "say": "우유를 마셨어요", "note": "하루가 지나면 시큼해져요"},
+	"veg": {"name": "채소", "weight": 0.3, "color": "6aa84a", "group": "d", "use": "먹기", "eat": [14, 6, 1], "keep": 28000.0, "price": 6, "rep": 0, "note": "국을 끓이거나 김치를 담가요"},
+	"fruit": {"name": "과일", "weight": 0.3, "color": "d86a7a", "group": "d", "use": "먹기", "eat": [13, 12, 5], "keep": 26000.0, "price": 8, "rep": 0, "note": "달고 물이 많아요"},
+	"roast": {"name": "구운 고기", "weight": 0.4, "color": "8a5230", "group": "d", "use": "먹기", "eat": [36, 0, 9], "keep": 14000.0, "say": "육즙이 흘러요. 이게 얼마 만이에요", "note": "이틀쯤은 가요"},
+	"roastfish": {"name": "구운 생선", "weight": 0.35, "color": "a08050", "group": "d", "use": "먹기", "eat": [30, 0, 7], "keep": 12000.0, "note": "하루 남짓 가요"},
+	"soup": {"name": "뜨끈한 국", "weight": 0.6, "color": "b86a3a", "group": "d", "use": "먹기", "eat": [38, 24, 14], "keep": 12000.0, "say": "속이 확 풀려요", "note": "배도 부르고 목도 축여요"},
+	"omelet": {"name": "달걀부침", "weight": 0.15, "color": "f0c040", "group": "d", "use": "먹기", "eat": [24, 0, 7], "keep": 9000.0, "note": "고소해요"},
+	"stirfry": {"name": "통조림 볶음", "weight": 0.4, "color": "c07a40", "group": "d", "use": "먹기", "eat": [30, 2, 8], "keep": 12000.0, "note": "통조림도 볶으면 요리예요"},
+	"smoked": {"name": "훈제 고기", "weight": 0.35, "color": "6a3a24", "group": "d", "use": "먹기", "eat": [32, -4, 6], "keep": 90000.0, "note": "열흘 넘게 가요"},
+	"jerky": {"name": "육포", "weight": 0.15, "color": "5a2c20", "group": "d", "use": "먹기", "eat": [26, -6, 3], "price": 14, "rep": 10, "note": "가볍고 안 상해요"},
+	"driedfish": {"name": "말린 생선", "weight": 0.15, "color": "9a8a70", "group": "d", "use": "먹기", "eat": [22, -6, 1], "note": "가볍고 안 상해요"},
+	"driedfruit": {"name": "말린 과일", "weight": 0.1, "color": "9a4a30", "group": "d", "use": "먹기", "eat": [15, -2, 5], "note": "달고 안 상해요"},
+	"kimchi": {"name": "김치", "weight": 0.3, "color": "c8341e", "group": "d", "use": "먹기", "eat": [16, 2, 8], "keep": 160000.0, "price": 10, "rep": 5, "say": "아삭하고 매콤해요. 집 생각이 나요", "note": "오래 두고 먹어요"},
+	"fruitwine": {"name": "과일주", "weight": 0.5, "color": "8a2a4a", "group": "d", "use": "마시기", "eat": [2, 8, 14], "drunk": 26.0, "left": "bottle", "price": 26, "rep": 10, "say": "달큰하게 취기가 올라요", "note": "마음은 풀리지만 손이 흔들려요"},
+	"soju": {"name": "소주", "weight": 0.4, "color": "7ab88a", "group": "d", "use": "마시기", "eat": [0, 4, 12], "drunk": 34.0, "left": "glassbottle", "price": 12, "rep": 0, "say": "캬, 목이 뜨거워요", "note": "마음은 풀리지만 손이 흔들려요. 상처를 씻는 데도 써요"},
+	"rotten": {"name": "상한 음식", "weight": 0.4, "color": "5a6a3a", "group": "d", "note": "못 먹어요. 돼지 먹이나 낚시 미끼로는 써요"},
+	"burner": {"name": "휴대용 버너", "weight": 1.6, "color": "3a5a8a", "group": "o", "use": "켜기", "price": 35, "rep": 0, "note": "부탄가스를 꽂으면 어디서든 요리해요"},
+	"butane": {"name": "부탄가스", "weight": 0.3, "color": "d8c840", "group": "o", "price": 10, "rep": 0, "note": "버너에 꽂아요. 한 통으로 네 번쯤 요리해요"},
+	"rod": {"name": "낚싯대", "weight": 0.6, "color": "8a7a5a", "group": "o", "use": "낚시", "price": 25, "rep": 0, "note": "물가에서 써요. 상한 음식을 미끼로 쓰면 잘 물어요"},
+	"soap": {"name": "비누", "weight": 0.1, "color": "f0d8e0", "group": "o", "price": 6, "rep": 0, "note": "물가에서 씻을 때 써요"},
+	# 소리 (lures.gd)
+	"alarmclock": {"name": "자명종", "weight": 0.3, "color": "d8473c", "group": "o", "use": "던지기", "price": 16, "rep": 0, "note": "태엽을 감아 던지면 몇 초 뒤에 한참 울려요"},
+	"firecracker": {"name": "폭죽", "weight": 0.1, "color": "c23b2a", "group": "o", "use": "던지기", "price": 12, "rep": 0, "note": "불을 붙여 던지면 요란하게 터져요. 멀리 있는 좀비까지 불러요"},
+	"noisemaker": {"name": "깡통 소음기", "weight": 0.8, "color": "8f8a5a", "group": "o", "use": "던지기", "note": "깡통과 태엽으로 만든 것. 1분 넘게 덜그럭거려요"},
+	"glassbottle": {"name": "빈 유리병", "weight": 0.3, "color": "5f8a6a", "group": "o", "use": "던지기", "note": "던져서 깨뜨리면 소리 난 쪽을 돌아봐요"},
+	"airhorn": {"name": "에어혼", "weight": 0.3, "color": "e0b040", "group": "o", "use": "울리기", "price": 22, "rep": 0, "note": "그 자리에서 귀가 찢어지게 울려요. 몰려오게 만들 때만 쓰세요"},
 	"hook": {"name": "갈고리 의수", "weight": 0.7, "color": "9098a0", "group": "o", "use": "달기", "note": "잃은 손 자리에 묶어요. 두 손으로 드는 무기를 다시 받칠 수 있어요"},
 	"peg": {"name": "나무 의족", "weight": 1.0, "color": "a07848", "group": "o", "use": "달기", "note": "잃은 발 자리에 묶어요. 절뚝거리지만 뛸 수는 있어요"},
 }
 
 ## 뒤지는 곳마다 더 나오는 것들: [물건, 나올 비율, 가장 많이 몇 개]. far = 멀고 위험한 곳에서만 나오는 것들
 const LOOT := {
-	"medicine": [["disinfect", 0.32, 2], ["painkiller", 0.32, 2], ["antibiotic", 0.12, 1], ["booster", 0.07, 1], ["shield", 0.05, 1], ["thermometer", 0.08, 1], ["saw", 0.03, 1]],
-	"kitchen": [["painkiller", 0.03, 1]],
+	"medicine": [["soap", 0.12, 1], ["disinfect", 0.32, 2], ["painkiller", 0.32, 2], ["antibiotic", 0.12, 1], ["booster", 0.07, 1], ["shield", 0.05, 1], ["thermometer", 0.08, 1], ["saw", 0.03, 1]],
+	"kitchen": [["painkiller", 0.03, 1], ["glassbottle", 0.14, 2], ["can", 0.14, 2], ["ramen", 0.14, 2], ["water", 0.16, 2], ["bottle", 0.15, 2], ["butane", 0.06, 2], ["burner", 0.025, 1], ["soju", 0.08, 1]],
+	"snack": [["glassbottle", 0.1, 2], ["juice", 0.32, 3], ["water", 0.3, 3], ["soju", 0.08, 2]],
+	"food": [["glassbottle", 0.08, 1], ["water", 0.2, 2], ["juice", 0.12, 2], ["kimchi", 0.07, 1], ["rotten", 0.24, 2]],
 	"desk": [["painkiller", 0.05, 1], ["pick", 0.05, 2]],
 	"parts": [["pick", 0.12, 3], ["w:crowbar", 0.09, 1]],
 	"planks": [["w:crowbar", 0.05, 1]],
 	"fire": [["w:crowbar", 0.15, 1]],
 	"guns": [["pick", 0.08, 3]],
-	"clothes": [],
-	"locker": [["disinfect", 0.06, 1], ["painkiller", 0.06, 1]],
-	"goods": [["disinfect", 0.05, 1], ["painkiller", 0.06, 1]],
+	"clothes": [["alarmclock", 0.08, 1]],
+	"locker": [["water", 0.09, 1], ["juice", 0.07, 1], ["soap", 0.05, 1], ["disinfect", 0.06, 1], ["painkiller", 0.06, 1]],
+	"goods": [["can", 0.13, 2], ["ramen", 0.14, 3], ["water", 0.13, 2], ["butane", 0.07, 2], ["burner", 0.03, 1], ["rod", 0.025, 1], ["soap", 0.07, 2], ["disinfect", 0.05, 1], ["painkiller", 0.06, 1], ["firecracker", 0.09, 3], ["alarmclock", 0.05, 1], ["airhorn", 0.03, 1]],
 	"arms": [["booster", 0.05, 1], ["shield", 0.05, 1], ["antibiotic", 0.05, 1]],
 }
 const LOOT_FAR := {
@@ -62,6 +101,11 @@ static func _put(items: Dictionary, own: RandomNumberGenerator, table: Array) ->
 const SHELF_MORE := {"w:crowbar": [60, 5]}   # 표 밖의 것 중 같이 파는 것: [값, 평판]
 
 
+## 거점에서 내 물건을 넘길 때 받는 값 (파는 값의 4할. 안 파는 것은 아주 싸요)
+static func worth(id: String) -> int:
+	return maxi(1, roundi(LIST[id].get("price", 4) * 0.4))
+
+
 ## 거점에서 그날 파는 것들 (아침마다 달라요)
 static func shelf(seed_of: int, count: int) -> Array:
 	var pick := RandomNumberGenerator.new()
@@ -80,6 +124,19 @@ static func shelf(seed_of: int, count: int) -> Array:
 static func use(p: Player, id: String) -> String:
 	if p.stuff.get(id, 0) <= 0:
 		return "%s 없어요" % ko(LIST[id]["name"], "이가")
+	if LIST[id].has("eat"):
+		return p.home.eat(id) if p.home != null else ""
+	match LIST[id]["use"]:
+		"켜기":
+			p.home.main.open_ask(p.home.cook_ask(Vector2i(-1, -1)))
+			return ""
+		"낚시":
+			return p.home.fish()
+		"던지기":
+			p.throwing = "" if p.throwing == id else id
+			return "던질 곳을 왼쪽 클릭하세요. X를 누르면 도로 넣어요" if p.throwing != "" else "도로 넣었어요"
+		"울리기":
+			return p.lures.honk() if p.lures != null else ""
 	return p.vit.use(id)
 
 

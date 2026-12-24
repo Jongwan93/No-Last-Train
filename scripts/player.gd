@@ -95,6 +95,11 @@ const BUILDABLES: Array[Dictionary] = [
 	{"id": "D", "name": "침상", "cost": {"plank": 3}, "zone": true, "desc": "주민 한 명이 살 자리 (안전 구역 안)"},
 	{"id": "S", "name": "가판대", "cost": {"plank": 4, "part": 2}, "zone": false, "desc": "손님에게 물건을 팔아요 (안전 구역의 출입구 자리)"},
 	{"id": "K", "name": "먹이통", "cost": {"plank": 2}, "zone": true, "desc": "사료를 부어 두면 같은 구역의 짐승들이 아침마다 먹어요 (안전 구역 안)"},
+	{"id": "C", "name": "화덕", "cost": {"scrap": 3, "plank": 1}, "zone": true, "desc": "판자를 때서 물을 끓이고 요리해요 (안전 구역 안)"},
+	{"id": "V", "name": "빗물통", "cost": {"plank": 3, "scrap": 1}, "zone": true, "desc": "비가 올 때마다 물이 차요 (안전 구역 안)"},
+	{"id": "N", "name": "보관함", "cost": {"plank": 4}, "zone": true, "desc": "무엇이든 넣어 두는 큰 상자 (안전 구역 안)"},
+	{"id": "E", "name": "냉장고", "cost": {"part": 4, "scrap": 4}, "zone": true, "desc": "전기가 있으면 음식이 훨씬 천천히 상해요 (안전 구역 안)"},
+	{"id": "Y", "name": "건조대와 장독", "cost": {"plank": 3}, "zone": true, "desc": "고기와 과일을 말리고 김치와 술을 담가요 (안전 구역 안)"},
 ]
 # 옥상에서 지을 수 있는 것들
 const ROOF_BUILDABLES: Array[Dictionary] = [
@@ -112,6 +117,8 @@ const RECIPES: Array[Dictionary] = [
 	{"id": "a:ironshin", "name": "철판 정강이갑옷", "cost": {"scrap": 3, "part": 1}, "desc": "정강이를 단단히 가려 줘요. 걸을 때 철컥거려요"},
 	{"id": "a:fleece", "name": "양털 외투", "cost": {"wool": 4}, "desc": "가슴과 팔을 가려 줘요. 겨울에 덜 지쳐요"},
 	{"id": "pick", "name": "철사 따개 3개", "make": 3, "cost": {"part": 1}, "desc": "자물쇠를 조용히 열어요. 서툴면 부러져요"},
+	{"id": "rod", "name": "낚싯대", "cost": {"plank": 1, "part": 1}, "desc": "물가에서 물고기를 낚아요"},
+	{"id": "noisemaker", "name": "깡통 소음기", "cost": {"scrap": 1, "part": 1}, "desc": "던져 두면 1분 넘게 덜그럭거리며 좀비를 불러요"},
 	{"id": "hook", "name": "갈고리 의수", "cost": {"part": 2, "scrap": 1}, "desc": "잃은 손 자리에 달아요"},
 	{"id": "peg", "name": "나무 의족", "cost": {"plank": 1, "part": 1}, "desc": "잃은 발 자리에 달아요"},
 ]
@@ -167,6 +174,13 @@ var lying := Vector2.ZERO         # 누워 있는 자리의 가운데 (그리기
 var near_bed := Vector2i(-1, -1)  # 바로 옆의 누울 자리 (없으면 -1)
 var wet := 0.0                    # 옷이 젖은 정도. 0 = 보송보송, 100 = 흠뻑
 var locks: Locks = null            # 잠긴 문과 차 (main.gd가 넣어요)
+var home: Homestead = null        # 물, 요리, 보관함 (main.gd가 넣어요)
+var born := {}                    # 상하는 음식 → 생긴 때의 평균
+var incoming := NAN               # 지금 받는 음식이 생긴 때 (비었으면 방금)
+var gas := 0                      # 버너에 꽂은 가스로 할 수 있는 요리 수
+var lures: Lures = null           # 소리 나는 물건들 (main.gd가 넣어요)
+var throwing := ""                # 던지려고 손에 든 것
+var _horn := 0.0
 var _chore := {}                  # 가만히 서서 하는 일: {"t", "need", "done", "hp", "at", "sound"}
 var vit := Vitals.new()           # 감염과 면역, 곪은 상처, 잘라 낸 팔다리 (vitals.gd)
 var stuff := {}                   # 약, 연장 같은 자잘한 물건: 이름 → 개수 (items.gd)
@@ -201,6 +215,7 @@ var _rise := 0.0                  # 계단을 밟아서 지금 층 바닥보다 
 var _fall := 0.0                  # 떨어져서 다칠 정도
 var _saved_floor := 0
 var near_lift := false           # 승강기 문 앞에 서 있는지
+var chest: Homestead.Chest = null # 열어 둔 보관함이나 냉장고
 var near_kind := ""               # 바로 옆에 있는 것: "T" 상인, "W" 작업대, "G" 발전기, "P" 텃밭, "S" 가판대
 var near_cell := Vector2i.ZERO
 var near_door := Vector2i(-1, -1)        # 바로 옆의 문 칸 (없으면 -1)
@@ -363,6 +378,10 @@ func _process(delta: float) -> void:
 				"S": hint = "E: 가게 관리   X: 철거"
 				"D": hint = "E: 침상과 주민   X: 철거"
 				"K": hint = _trough_hint()
+				"C": hint = "E: 요리하기   X: 철거"
+				"V": hint = "E: 물 쓰기   X: 철거"
+				"N", "E": hint = "E: 열기   X: 철거"
+				"Y": hint = "E: 말리고 삭히기   X: 철거"
 				"":
 					if near_pet != null:
 						hint = get_tree().get_first_node_in_group("ranch").touch_hint(near_pet)
@@ -398,7 +417,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	# 오른쪽 버튼을 누르고 있으면 조준, 왼쪽 클릭으로 공격, 조준 중 Space로 밀치기
 	if event is InputEventMouseButton and event.pressed and not dead:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			if building and not aiming:
+			if throwing != "" and lures != null:
+				var left := get_item(throwing) - 1
+				lures.throw(throwing, world.from_iso(get_global_mouse_position()))
+				_act_cooldown = 0.5
+				if left <= 0:
+					throwing = ""
+			elif building and not aiming:
 				try_build()
 			else:
 				_trigger = true
@@ -415,7 +440,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.physical_keycode == KEY_Q and not dead:
 			stash()
 		elif event.physical_keycode == KEY_X and not dead:
-			if building:
+			if throwing != "":
+				throwing = ""
+			elif building:
 				building = false
 			else:
 				dismantle()
@@ -460,6 +487,7 @@ func _drive(delta: float) -> void:
 			var said := v.fire(to)
 			if said != "":
 				message.emit(said)
+	_honk(delta, v)
 	position = v.position
 	flying = v.air or v.alt > 0.02
 	lift = v.height()
@@ -488,6 +516,16 @@ func _drive(delta: float) -> void:
 			hint = "Space: 이륙%s   E: 내리기   C: 연료 넣기" % ("  (도로를 따라 속도를 낸 뒤)" if v.kind == "plane" else "") + "   L: 짐칸"
 	else:
 		hint = "W: 앞으로   S: 브레이크 / 후진   A, D: 핸들   E: 내리기" + ("   C: 연료 넣기" if st["tank"] > 0.0 else "") + "   L: 짐칸"
+
+
+## 차에서 F를 누르고 있으면 경적이 울려요. 온 동네가 다 들어요
+func _honk(delta: float, v: Vehicle) -> void:
+	_horn -= delta
+	if _horn > 0.0 or v.stats()["skill"] not in ["drive", "bike"] or v.broken() or not Input.is_physical_key_pressed(KEY_F):
+		return
+	_horn = 0.42
+	Sfx.play("horn", v.position, 4.0, 1.25 if v.stats()["skill"] == "bike" else (0.7 if v.stats()["ram"] > 1.5 else 1.0))
+	world.make_noise(v.position, 1000.0)
 
 
 func _vehicle_hint(v: Vehicle) -> String:
@@ -632,9 +670,11 @@ func _repair(delta: float) -> void:
 # ---------------------------------------------------------------- 짐칸 (L키)
 
 ## 지금 짐칸을 열 수 있는 탈것: 타고 있는 것이나 옆에 있는 것. 떠 있거나 달리는 중에는 못 열어요.
-func trunk_vehicle() -> Vehicle:
+func trunk_vehicle() -> Object:
 	if dead or _busy:
 		return null
+	if chest != null:
+		return chest if chest.near() else null
 	if vehicle != null:
 		return null if vehicle.air or vehicle.alt > 0.05 or absf(vehicle.speed) > 20.0 else vehicle
 	if near_vehicle != null and locks != null and locks.car_locked(near_vehicle):
@@ -643,7 +683,7 @@ func trunk_vehicle() -> Vehicle:
 
 
 ## 짐칸 창의 쪽들. 첫 쪽은 재료, 그다음은 나나 짐칸이 가진 장비와 교본 (한 쪽에 아홉 개씩)
-func trunk_pages(v: Vehicle) -> Array:
+func trunk_pages(v: Object) -> Array:
 	var gear: Array = []
 	for id: String in Gear.WEAPONS:
 		gear.append("w:" + id)
@@ -671,7 +711,7 @@ func trunk_pages(v: Vehicle) -> Array:
 
 
 ## 무기와 방어구를 짐칸으로 옮기거나 꺼내요. 무기의 내구도는 그대로 남고, 총에 든 탄은 빼서 내가 가져요.
-func _move_single(v: Vehicle, item: String, taking: bool) -> void:
+func _move_single(v: Object, item: String, taking: bool) -> void:
 	var id := item.substr(2)
 	if taking:
 		var left: int = v.wear.get(item, 0)
@@ -691,7 +731,7 @@ func _move_single(v: Vehicle, item: String, taking: bool) -> void:
 
 ## 짐칸 창에서 번호를 눌렀을 때. taking = 꺼내는 중인지, all = 그 물건을 전부 옮길지. 0번은 그 쪽의 모든 물건.
 ## 전부 실을 때 손에 든 무기와 입은 방어구는 남겨요.
-func trunk_key(v: Vehicle, n: int, taking: bool, all: bool, page: int = 0) -> String:
+func trunk_key(v: Object, n: int, taking: bool, all: bool, page: int = 0) -> String:
 	var pages := trunk_pages(v)
 	var items: Array = pages[clampi(page, 0, pages.size() - 1)]
 	if n > items.size():
@@ -718,8 +758,11 @@ func trunk_key(v: Vehicle, n: int, taking: bool, all: bool, page: int = 0) -> St
 			_move_single(v, item, taking)
 			moved.append(Gear.label(item))
 			continue
+		if home != null:
+			home.move_age(v, item, count, taking)
 		v.add_cargo(item, -count if taking else count)
 		add_item(item, count if taking else -count)
+		incoming = NAN
 		moved.append("%s %d" % [Gear.label(item), count])
 	if moved.is_empty():
 		if full:
@@ -728,12 +771,12 @@ func trunk_key(v: Vehicle, n: int, taking: bool, all: bool, page: int = 0) -> St
 	return "%s: %s%s" % ["꺼냈어요" if taking else "실었어요", ", ".join(moved), "   (짐칸이 꽉 차서 나머지는 못 실었어요)" if full else ""]
 
 
-func trunk_menu_text(v: Vehicle, taking: bool, page: int = 0) -> String:
+func trunk_menu_text(v: Object, taking: bool, page: int = 0) -> String:
 	var pages := trunk_pages(v)
 	page = clampi(page, 0, pages.size() - 1)
 	var items: Array = pages[page]
 	var lines: Array[String] = [
-		"%s 짐칸   %.1f / %d kg      내 짐   %.1f / %d kg" % [v.label(), v.cargo_weight(), int(v.trunk_cap()), carried_weight(), int(carry_max())],
+		"%s   %.1f / %d kg      내 짐   %.1f / %d kg" % [v.label() + (" 짐칸" if v is Vehicle else ""), v.cargo_weight(), int(v.trunk_cap()), carried_weight(), int(carry_max())],
 		"◀      %s   (%d / %d쪽)      ▶" % ["재료" if page == 0 else "장비와 교본", page + 1, pages.size()],
 		"", "[ 꺼내기 ]" if taking else "[ 싣기 ]",
 	]
@@ -1529,6 +1572,10 @@ func unload(id: String) -> void:
 
 ## 지금 쏘면 얼마나 빗나갈 수 있는지 (라디안)
 func gun_spread(w: Dictionary) -> float:
+	return _gun_spread(w) * vit.shake_of()
+
+
+func _gun_spread(w: Dictionary) -> float:
 	var calm := lerpf(1.0, 0.45 * float(w["aimed"]), clampf(aim_time / (0.6 * float(w["aim_t"])), 0.0, 1.0)) if aiming else 1.8 * float(w["hip"])
 	var walk: float = w["sway"] if moving else 1.0
 	return (w["spread"] * calm * walk + kick) * perk_f("gun_spread", 1.0) * (1.0 + arm_pain())
@@ -1968,11 +2015,17 @@ func pick_build(index: int) -> void:
 
 
 ## B키로 여는 짓기 창
-func build_menu_text() -> String:
-	var lines: Array[String] = ["짓기", ""]
+func build_pages() -> int:
+	return ceili(build_list().size() / 10.0)
+
+
+func build_menu_text(page: int = 0) -> String:
 	var list := build_list()
-	for i in list.size():
-		var b := list[i]
+	var lines: Array[String] = ["짓기", ""]
+	if list.size() > 10:
+		lines.insert(1, "◀      지을 것   (%d / %d쪽)      ▶" % [page + 1, build_pages()])
+	for i in mini(10, list.size() - page * 10):
+		var b := list[page * 10 + i]
 		lines.append("  %d   %s   ← %s%s" % [(i + 1) % 10, b["name"], cost_text(b["cost"]), "" if _has_cost(b["cost"]) else "   (재료 모자람)"])
 		lines.append("        %s" % b["desc"])
 	lines.append("")
@@ -2118,6 +2171,10 @@ func dismantle() -> void:
 		money += f["till"]
 	elif id == "K":
 		feeds += int(f["feed"])
+	elif Homestead.HOLDS.has(id):
+		if not f["items"].is_empty():
+			message.emit("먼저 안에 든 것을 비워야 해요")
+			return
 	world.remove_facility(near_cell)
 	for b in BUILDABLES:
 		if b["id"] == id:
@@ -2215,7 +2272,7 @@ func _look_around() -> void:
 			near_bed = cell + dir
 	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 		var t := world.tile_at(cell + dir)
-		if t == "T" or t == "W" or t == "G" or t == "P" or t == "S" or t == "D" or t == "A" or t == "L" or t == "K":
+		if t == "T" or t == "W" or t == "G" or t == "P" or t == "S" or t == "D" or t == "A" or t == "L" or t == "K" or Homestead.BLANK.has(t):
 			near_kind = t
 			near_cell = cell + dir
 			near_trader = t == "T"
@@ -2238,7 +2295,7 @@ func craft(index: int) -> String:
 		"trap": traps += 1
 		_: add_item(r["id"], r.get("make", 1))
 	gain_tree_xp("engineer", 6.0)
-	return "%s을(를) 만들었어요" % r["name"]
+	return "%s 만들었어요" % Items.ko(r["name"], "을를")
 
 
 ## 작업대 창의 한 쪽에 여덟 개씩 (글쇠 1~7과 0)
@@ -2322,11 +2379,11 @@ func harvest() -> String:
 		return "아직 열린 게 없어요. 아침마다 하나씩 열려요"
 	var n: int = f["ready"] + int(perk_f("garden_bonus", 0.0))
 	f["ready"] = 0
-	food += n
+	add_item("fruit" if world.season == 2 else "veg", n)
 	if get_tree().get_first_node_in_group("ranch").count() > 0:
 		feeds += 1
-		return "음식 %d개를 수확했어요. 줄기와 잎은 사료로 묶었어요" % n
-	return "음식 %d개를 수확했어요" % n
+		return "먹을 것 %d개를 수확했어요. 줄기와 잎은 사료로 묶었어요" % n
+	return "%s %d개를 수확했어요" % ["과일" if world.season == 2 else "채소", n]
 
 
 ## E키: 가진 사료를 먹이통에 부어요
@@ -2436,9 +2493,13 @@ func add_item(item: String, n: int) -> void:
 		"trap": traps += n
 		_:
 			if Items.LIST.has(item):
+				if n > 0 and Items.LIST[item].has("keep"):
+					var had: int = stuff.get(item, 0)
+					born[item] = (float(born.get(item, world.now)) * had + (world.now if is_nan(incoming) else incoming) * n) / (had + n)
 				stuff[item] = stuff.get(item, 0) + n
 				if stuff[item] <= 0:
 					stuff.erase(item)
+					born.erase(item)
 
 
 func _gear_weight() -> float:
@@ -2499,8 +2560,10 @@ func _search(delta: float) -> void:
 	items = items.duplicate()
 	var wear_left := {}               # 버렸던 무기를 다시 주우면 닳은 만큼 그대로예요
 	for name: String in items.keys():
-		if name == "drop" or name.begins_with("wear:"):
-			if name != "drop":
+		if name == "drop" or name.begins_with("wear:") or name.begins_with("born:"):
+			if name.begins_with("born:"):
+				wear_left[name] = items[name]
+			elif name != "drop":
 				wear_left[name.substr(5)] = items[name]
 			items.erase(name)
 	var parts: Array[String] = []
@@ -2519,7 +2582,9 @@ func _search(delta: float) -> void:
 				bandages += 1
 				parts.append("%s → 찢어서 붕대 1" % Gear.label(name))
 			continue
+		incoming = float(wear_left["born:" + name]) if wear_left.has("born:" + name) else NAN
 		add_item(name, n)
+		incoming = NAN
 		if wear_left.has(name.substr(2)):
 			weapons[name.substr(2)] = wear_left[name.substr(2)]
 		parts.append(Gear.label(name) if n == 1 else "%s %d" % [Gear.label(name), n])
@@ -2551,7 +2616,7 @@ func _butcher(delta: float) -> void:
 func carve(a: Animal) -> void:
 	var blade := weapons.has("knife") or weapons.has("hatchet")
 	var n := a.butcher(blade)
-	food += n
+	add_item("meat", n)
 	world.make_noise(position, NOISE_SEARCH * 0.6)
 	Sfx.play("pickup")
 	message.emit("고기 %d개를 얻었어요%s" % [n, "" if blade or n <= 1 else ". 날붙이가 있었으면 더 건졌을 거예요"])
@@ -2657,7 +2722,7 @@ func _update_body(delta: float) -> void:
 		health -= lost
 		if health <= 0.0:
 			_die()
-	elif hunger < 70.0 and health < health_cap():
+	elif hunger < 70.0 and vit.thirst < 80.0 and health < health_cap():
 		health = minf(health_cap(), health + NATURAL_REGEN * delta)
 
 
@@ -2703,12 +2768,16 @@ func drop_item(item: String, n: int) -> void:
 	elif item.begins_with("a:"):
 		_lose_armor(item.substr(2))
 	else:
+		if born.has(item):
+			pile["born:" + item] = int(born[item])
 		add_item(item, -n)
 	world.drop_loot(world.cell_of(position), level, pile)
 	Sfx.play("land", null, -8.0)
 
 
 func eat_food() -> void:
+	if home != null and home.snack():
+		return
 	if food <= 0:
 		message.emit("음식이 없어요")
 		return
@@ -2810,6 +2879,8 @@ func become(new_name: String, pos: Vector2) -> void:
 	feeds = 0
 	wool = 0
 	stuff = {}
+	born = {}
+	gas = 0
 	vit.reset()
 	manuals = {}
 	reading = ""
@@ -2827,6 +2898,7 @@ func become(new_name: String, pos: Vector2) -> void:
 	pose = ""
 	_busy = false
 	_chore = {}
+	throwing = ""
 	dead = false
 	job = "none"
 	traits = []
@@ -2951,7 +3023,7 @@ func to_save() -> Dictionary:
 		"fr_level": fr_level, "fr_xp": fr_xp, "skill_points": skill_points, "skills": skills.keys(),
 		"tree_level": tree_level, "tree_xp": tree_xp, "tree_points": tree_points,
 		"light_on": light_on, "fuel": fuel, "feeds": feeds, "wool": wool, "manuals": manuals, "prof": prof, "reading": reading, "read_done": read_done,
-		"riding": vehicle.id if vehicle != null else "", "stuff": stuff, "vit": vit.to_save(),
+		"riding": vehicle.id if vehicle != null else "", "stuff": stuff, "born": born, "gas": gas, "vit": vit.to_save(),
 	}
 
 
@@ -3034,6 +3106,10 @@ func from_save(d: Dictionary) -> void:
 	for id: String in d.get("stuff", {}):
 		if Items.LIST.has(id):
 			stuff[id] = int(d["stuff"][id])
+	born = {}
+	for id: String in d.get("born", {}):
+		born[id] = float(d["born"][id])
+	gas = int(d.get("gas", 0))
 	hunger = float(d.get("hunger", 15.0))
 	wet = float(d.get("wet", 0.0))
 	tired = float(d.get("tired", 20.0))

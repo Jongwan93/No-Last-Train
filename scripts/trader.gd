@@ -31,7 +31,7 @@ var haggle := 0.0                 # 장사꾼 직업의 흥정 보너스 (main.g
 var population := 0.0             # 0~100. 음식과 붕대를 팔수록 올라요
 
 ## 장비 쪽의 갈래. 총과 부착물은 거점마다, 날마다 다른 것이 들어와요
-const TABS: Array[String] = ["장비", "총", "탄약", "부착물", "가축", "약과 연장"]
+const TABS: Array[String] = ["장비", "총", "탄약", "부착물", "가축", "생필품", "내 물건 넘기기"]
 var stock_day := 0                # 총과 부착물이 몇 번 바뀌었는지
 
 var _rng := RandomNumberGenerator.new()
@@ -154,7 +154,9 @@ func catalog(tab: int = 0) -> Array:
 			out.append({"item": "pet:" + kind, "count": 1, "price": Ranch.FARM[kind]["price"], "rep": Ranch.FARM[kind]["rep"]})
 		return out
 	if tab == 5:
-		return Items.shelf(hash([cell, stock_day, "shelf"]), 9)
+		return Items.shelf(hash([cell, stock_day, "shelf"]), 10)
+	if tab == 6:
+		return []
 	var ids: Array = Arsenal.GUNS.keys() if tab == 1 else Arsenal.MODS.keys()
 	var left := 8
 	while left > 0 and not ids.is_empty():
@@ -177,6 +179,8 @@ func gear_price(index: int, tab: int = 0) -> int:
 
 ## 장비 창에서 번호를 눌렀을 때
 func buy_gear(p: Player, index: int, tab: int = 0) -> String:
+	if tab == 6:
+		return _take_stuff(p, index)
 	var all := catalog(tab)
 	if index < 0 or index >= all.size():
 		return ""
@@ -195,7 +199,29 @@ func buy_gear(p: Player, index: int, tab: int = 0) -> String:
 		p.get_tree().call_group("ranch", "arrive", item.substr(4))
 		return "%s을(를) 넘겨받았어요. 이제 따라와요" % name
 	p.add_item(item, g["count"])
-	return "%s을(를) 샀어요" % name
+	return "%s 샀어요" % Items.ko(name, "을를")
+
+
+## 내 자잘한 물건 가운데 넘길 수 있는 것 (열 가지까지)
+func _stuff_of(p: Player) -> Array:
+	return p.stuff.keys().filter(func(id: String) -> bool: return id != "rotten").slice(0, 10)
+
+
+func stuff_price(id: String) -> int:
+	return maxi(1, roundi(Items.worth(id) * (1.0 + reputation * REP_PRICE + haggle)))
+
+
+func _take_stuff(p: Player, index: int) -> String:
+	var ids := _stuff_of(p)
+	if index < 0 or index >= ids.size():
+		return ""
+	var id: String = ids[index]
+	var price := stuff_price(id)
+	p.add_item(id, -1)
+	p.money += price
+	if Items.LIST[id].has("eat"):
+		population = minf(100.0, population + 0.5)
+	return "%s 넘기고 %d원을 받았어요" % [Items.ko(Items.LIST[id]["name"], "을를"), price]
 
 
 func gear_menu_text(p: Player, tab: int = 0) -> String:
@@ -204,6 +230,12 @@ func gear_menu_text(p: Player, tab: int = 0) -> String:
 		"◀      %s      ▶" % "  ".join(range(TABS.size()).map(func(i: int) -> String: return "[%s]" % TABS[i] if i == tab else TABS[i])), "",
 	]
 	var all := catalog(tab)
+	if tab == 6:
+		var ids := _stuff_of(p)
+		for i in ids.size():
+			lines.append("  %d   %s   +%d원      (가진 것 %d)" % [(i + 1) % 10, Items.LIST[ids[i]]["name"], stuff_price(ids[i]), p.stuff[ids[i]]])
+		if ids.is_empty():
+			lines.append("넘길 만한 잔물건이 없어요")
 	for i in all.size():
 		var g: Dictionary = all[i]
 		var item: String = g["item"]

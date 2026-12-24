@@ -22,6 +22,7 @@ const STAINS_MAX := 160
 const BED_TOP := 0.22                  # 침대 위에 누웠을 때의 높이 (1층 높이를 1로 쳐서)
 const GROUND_WET := ".,:~"            # 빗방울이 튀는 칸
 var _corpses: Array[Dictionary] = [] # 쓰러진 좀비 (잠시 뒤 사라져요)
+var under: Array = []                # 바닥에 놓인 것을 그리는 것들 (draw_on을 가진 노드. main.gd가 넣어요)
 var _booms: Array[Dictionary] = []   # 터지는 중인 것들
 var _scorch: Array[Array] = []       # 그을린 자리 [어디, 반지름]
 var _rockets: Array[Dictionary] = [] # 날아가는 로켓과 유탄
@@ -450,6 +451,8 @@ func _draw_storey() -> void:
 	_flush()
 	_draw_stains()
 	_draw_corpses()
+	for u: Node in under:
+		u.draw_on(self)
 	_flush()
 	_draw_shade()
 	_draw_build_cursor()
@@ -534,6 +537,8 @@ func _draw_layer() -> void:
 	_draw_scorch()
 	_draw_stains()
 	_draw_corpses()
+	for u: Node in under:
+		u.draw_on(self)
 	_flush()
 	_draw_drops()
 	if world.floors.now == 0:
@@ -792,7 +797,7 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 		return
 	if t == "T":
 		_draw_trader(cell)
-	elif t == "W" or t == "G" or t == "P" or t == "S" or t == "D" or t == "A" or t == "L" or t == "K":
+	elif t == "W" or t == "G" or t == "P" or t == "S" or t == "D" or t == "A" or t == "L" or t == "K" or Homestead.BLANK.has(t):
 		_draw_facility(cell, t)
 	elif world.loot.has(Vector3i(x, cell.y, 0)):
 		var from := _m.cols.size()
@@ -2801,6 +2806,41 @@ func _draw_facility(cell: Vector2i, t: String) -> void:
 					_m.sprite(lay[1], top, Color.WHITE)
 			else:
 				_draw_box(cx, cy, 0.4, 12.0, Color("8a6238") if left < 0.5 else Color("c2a04e"))
+		"C":
+			_draw_box(cx, cy, 0.36, 17.0, Color("7c706a"))
+			_draw_box(cx, cy, 0.2, 21.0, Color("3a3634"))
+			if int(f.get("heat", 0)) > 0:
+				for i in 4:
+					var k := fmod(_time * 1.3 + i * 0.25, 1.0)
+					_m.circle(top + Vector2(sin(i * 2.1 + _time * 5.0) * 4.0, -22 - k * 13.0), 4.2 * (1.0 - k), Color(1.0, 0.72 - 0.4 * k, 0.2, 0.85 * (1.0 - k)))
+		"V":
+			var full: float = float(f.get("water", 0.0)) / Homestead.BARREL
+			_m.poly(_ellipse(top + Vector2(0, 1), 17.0, 8.0), Color(0, 0, 0, 0.35))
+			for i in 6:
+				_m.poly(_ellipse(top - Vector2(0, i * 5.0), 14.0, 7.0), Color("3f6a8a").darkened(0.35 - i * 0.05))
+			_m.poly(_ellipse(top - Vector2(0, 27), 14.0, 7.0), Color("2c4a62"))
+			_m.poly(_ellipse(top - Vector2(0, 26), 11.5, 5.6), Color("7ab0cc") if full > 0.05 else Color("20303c"))
+		"N":
+			_draw_box(cx, cy, 0.4, 20.0, Color("8a6238"))
+			_m.line(_iso_t(cx - 0.4, cy + 0.4) - Vector2(0, 14), _iso_t(cx + 0.4, cy + 0.4) - Vector2(0, 14), Color("4a3420"), 1.6)
+			_m.rect(Rect2(_iso_t(cx, cy + 0.4) - Vector2(2, 16), Vector2(4, 5)), Color("c9b060"))
+		"E":
+			_draw_box(cx, cy, 0.34, 46.0, Color("dfe3e4"))
+			_m.line(_iso_t(cx - 0.34, cy + 0.34) - Vector2(0, 30), _iso_t(cx + 0.34, cy + 0.34) - Vector2(0, 30), Color("8a9094"), 1.4)
+			_m.circle(_iso_t(cx + 0.2, cy + 0.34) - Vector2(0, 38), 1.5, Color("6fdc6f") if f.get("powered", false) else Color("5a3a36"))
+		"Y":
+			var a := _iso_t(cx - 0.4, cy - 0.1)
+			var b := _iso_t(cx + 0.4, cy - 0.1)
+			for q: Vector2 in [a, b]:
+				_m.line(q, q - Vector2(0, 40), Color("7d5a3a"), 3.0)
+			_m.line(a - Vector2(0, 39), b - Vector2(0, 39), Color("8a6a48"), 2.4)
+			var hung: Array = f.get("jobs", [])
+			for i in hung.size():
+				var at := a.lerp(b, (i + 0.7) / (Homestead.STACK + 0.4)) - Vector2(0, 38)
+				_m.line(at, at + Vector2(0, 13), Color("8a3a2a") if hung[i][0] in ["jerky", "driedfish"] else Color("c87a3a"), 4.0)
+			var jar := _iso_t(cx, cy + 0.22)
+			_m.poly(_ellipse(jar - Vector2(0, 7), 9.0, 9.0), Color("5a3226"))
+			_m.poly(_ellipse(jar - Vector2(0, 14), 7.0, 3.4), Color("7a4a36"))
 		"D":
 			if art:
 				_prop_art("s_D/0", top, Color.WHITE, Color("7f9a78") if f.get("resident", "") != "" else Color("85888c"))

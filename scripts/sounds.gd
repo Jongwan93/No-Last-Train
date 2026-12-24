@@ -15,4 +15,22 @@ static func build(s: Sfx) -> void:
 	s.add("pry", s._stream(s._tone(0.34, 170.0, 260.0, 0.8, 0.25, 1), 0.28))
 	s.add("wire", s._stream(s._noise(0.07, 2.0, 0.95), 0.2))
 	s.add("glass", s._stream(s._mix(s._noise(0.4, 2.6, 0.95), s._tone(0.3, 3100.0, 2300.0, 2.5, 0.3), 0.5), 0.55))
+	# 먹고 마시고 요리하기
+	var gulp := s._tone(0.09, 210.0, 330.0, 1.4)
+	s.add("gulp", s._stream(s._join(s._join(gulp, s._noise(0.06, 2.0, 0.05)), gulp), 0.4))
+	var bite := s._noise(0.07, 2.4, 0.5)
+	s.add("chew", s._stream(s._join(s._join(bite, s._noise(0.08, 1.0, 0.02)), bite), 0.3))
+	s.add("sizzle", s._stream(s._noise(0.9, 0.5, 0.95), 0.12))
+	s.add("crackle", s._stream(s._join(s._noise(0.05, 4.0, 0.8), s._join(s._noise(0.09, 1.0, 0.03), s._noise(0.05, 4.0, 0.9))), 0.4))
+	s.add("splash", s._stream(s._mix(s._noise(0.4, 1.8, 0.4), s._tone(0.2, 420.0, 180.0, 2.0), 0.3), 0.35))
+	# 꾀어내는 소리
+	var trill := s._tone(0.045, 2300.0, 2250.0, 0.6)
+	var ring := trill
+	for i in 8:
+		ring = s._join(ring, trill if i % 2 == 0 else s._tone(0.045, 1900.0, 1880.0, 0.6))
+	s.add("ring", s._stream(ring, 0.34))
+	s.add("crack", s._stream(s._mix(s._noise(0.07, 3.5, 0.95), s._tone(0.05, 300.0, 90.0, 3.0), 0.6), 0.6))
+	s.add("clang", s._stream(s._join(s._tone(0.12, 640.0, 610.0, 2.2, 0.25), s._tone(0.16, 480.0, 470.0, 2.0, 0.3)), 0.4))
+	s.add("airhorn", s._stream(s._mix(s._tone(0.7, 440.0, 436.0, 0.15, 0.04, 1), s._tone(0.7, 554.0, 550.0, 0.15, 0.04, 1), 0.8), 0.6))
+	s.add("horn", s._stream(s._mix(s._tone(0.4, 392.0, 392.0, 0.12, 0.02, 1), s._tone(0.4, 494.0, 494.0, 0.12, 0.02, 1), 0.8), 0.5))
 	s.add("siren", s._stream(s._join(s._tone(0.28, 960.0, 960.0, 0.15, 0.0, 1), s._tone(0.28, 720.0, 720.0, 0.15, 0.0, 1)), 0.4))
