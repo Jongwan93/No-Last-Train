@@ -444,3 +444,77 @@ func all() -> Dictionary:
 	_w(-0.09, 0.09, 0.05, 0.22, 0.4, "2b2d30", M, 0.01, 1)
 	keep.call("bicycle", 1.75, 0.6, 1.1)
 	return d
+
+
+# ---------------------------------------------------------------- 부서진 차들
+
+## 어떻게 부서졌는지. burnt 다 탔음, crash 앞이 찌그러짐, half 뒤나 옆이 반쯤 날아감, flip 뒤집힘, side 옆으로 누움, strip 바퀴와 문을 뜯어감
+const WRECKS := {
+	"burnt": ["car", "compact", "suv", "van", "pickup", "truck", "bus"], "crash": ["car", "compact", "suv", "van", "taxi", "police"], "half": ["car", "suv"],
+	"flip": ["car", "suv"], "side": ["van", "compact"], "strip": ["car", "compact"],
+}
+
+
+## 이름 → all()과 같은 것 + "harm": prop.gdshader에 넘길 값
+func wrecks() -> Dictionary:
+	var whole := all()
+	var out := {}
+	for how: String in WRECKS:
+		for id: String in WRECKS[how]:
+			var v: Dictionary = whole[id]
+			var parts: Array = v["parts"].duplicate(true)
+			var hl: float = v["l"] * 0.5
+			var hw: float = v["w"] * 0.5 - 0.08
+			var h: float = v["h"] / 39.192
+			var harm := {"bare": 1.0}
+			var salt := absi(hash(id + how)) % 2
+			match how:
+				"burnt":
+					harm["burn"] = 1.0
+					harm["roll"] = Vector4(0.0, -0.07, 0.022 if salt == 0 else -0.02, 0.07)
+					harm["roofk"] = Vector2(h * 0.62, 1.22)
+					# 타이어는 다 타서 휠만 남았어요
+					parts = parts.filter(func(p: Array) -> bool: return p[6] != TIRE and p[7] != X)
+				"crash":
+					harm["crush"] = Vector4(hl * 0.42, 2.1 if salt == 0 else 1.35, 1.3 if salt == 0 else 2.2, 0.09)
+					harm["roll"] = Vector4(0.0, -0.015, 0.03, 0.05)
+					parts = parts.filter(func(p: Array) -> bool: return p[7] != X)
+					parts.append(_door(hl * 0.18, hw if salt == 0 else -hw, 0.75, h, v))
+				"half":
+					harm["crushb"] = Vector4(hl * 0.12, 2.7 if salt == 0 else 1.5, 1.6 if salt == 0 else 2.8, 0.12)
+					harm["crush"] = Vector4(hl * 0.6, 1.4, 1.5, 0.05)
+					harm["roofk"] = Vector2(h * 0.58, 1.5)
+					harm["roll"] = Vector4(0.0, -0.03, -0.03, 0.09)
+					parts = parts.filter(func(p: Array) -> bool: return p[7] != X)
+				"flip":
+					harm["roll"] = Vector4(PI - 0.07, h * 0.86, 0.02, 0.05)
+					harm["roofk"] = Vector2(h * 0.6, 1.45)
+					parts.append([-hl * 0.7, -hw * 0.75, hl * 0.72, hw * 0.75, 5.0, 9.0, "232527", M, 0.02])
+					parts.append([-hl * 0.75, -0.05, hl * 0.6, 0.05, 2.5, 6.0, "4a3f38", M, 0.02])
+					parts.append([hl * 0.3, -hw * 0.5, hl * 0.72, hw * 0.4, 2.5, 8.0, "37393b", M, 0.03])
+				"side":
+					harm["roll"] = Vector4(PI * 0.5 - 0.1, hw + 0.02, 0.0, 0.05)
+					harm["crush"] = Vector4(hl * 0.6, 1.5, 1.3, 0.04)
+					parts.append([-hl * 0.8, -hw * 0.8, hl * 0.75, hw * 0.8, 5.0, 9.0, "232527", M, 0.02])
+					parts.append([-hl * 0.8, -0.05, hl * 0.6, 0.05, 2.0, 6.0, "4a3f38", M, 0.02])
+				"strip":
+					harm["roll"] = Vector4(0.0, 0.0, 0.0, 0.025)
+					# 바퀴 자리에 벽돌을 괴고, 보닛을 떼어 가서 빈 속이 보여요
+					parts = parts.filter(func(p: Array) -> bool: return p[6] != TIRE and p[6] != RIM and p[7] != X)
+					for x: float in [-0.58, 0.58]:
+						for y: float in [-0.7, 0.7]:
+							parts.append([x * hl - 0.1, y * hw - 0.08, x * hl + 0.1, y * hw + 0.08, 0.0, 8.0, "9a5a42", O, 0.005])
+					parts.append([hl * 0.46, -hw * 0.68, hl * 0.86, hw * 0.68, h * 19.0, h * 24.4, "161719", O, 0.01])
+					parts.append([hl * 0.52, -hw * 0.4, hl * 0.8, hw * 0.3, h * 20.0, h * 25.4, "4a4d50", M, 0.03])
+					for side: float in [-1.0, 1.0]:
+						parts.append(_door(hl * 0.18, hw * side, 1.0, h, v))
+			out[how + "_" + id] = {"parts": parts, "l": v["l"], "w": v["w"] + (0.5 if how in ["crash", "strip"] else 0.0), "h": v["h"], "harm": harm}
+	return out
+
+
+## 앞쪽 경첩으로 활짝 열린 문. x = 경첩, y = 차의 옆면
+func _door(x: float, y: float, open: float, h: float, _v: Dictionary) -> Array:
+	var long := 0.56
+	var s := signf(y)
+	var mid := Vector2(x, y) + Vector2(-cos(open), s * sin(open)) * long * 0.5
+	return [mid.x - long * 0.5, mid.y - 0.025, mid.x + long * 0.5, mid.y + 0.025, 7.0, h * 25.0, "c6c6c6", P, 0.02, 0, 0.0, 0.0, 0.0, -open * s]

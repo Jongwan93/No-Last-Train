@@ -19,17 +19,30 @@ const RIDES := {
 	"cyc": {"seat": [-0.17, 1.04], "hands": [0.36, 0.23, 1.05], "feet": [0.0, 0.1, 0.3], "lean": 0.62},
 	"horse": {"seat": [-0.06, 1.58], "hands": [0.3, 0.09, 1.72], "feet": [0.12, 0.3, 0.82], "lean": 0.12},
 }
-const ZOMBIE := {"idle": 4, "shamble": 8, "reach": 8, "lunge": 6, "climb": 4, "down": 1}
+const ZOMBIE := {"idle": 4, "shamble": 8, "reach": 8, "lunge": 6, "down": 1}
 const HAND := {"bidle": 4, "bwalk": 8, "brun": 8}
 const LONG := {"gidle": 4, "gwalk": 8, "grun": 8, "aiml": 1}
 ## 구울 것. only = 이 재질들만 남기는 덧그림 (무기, 모자)
 const LOOKS := {
 	"human": {"anims": HUMAN},
 	"humanp": {"anims": HUMAN, "pack": true},
-	"zombie": {"anims": ZOMBIE, "zombie": true, "blood": Vector4(1.0, 1, 2, 0)},
-	"zombie2": {"anims": ZOMBIE, "zombie": true, "long": true, "blood": Vector4(0.9, 1, 6, 0)},
-	"crawler": {"anims": ZOMBIE, "zombie": true, "thin": 0.8, "hunch": 0.38, "blood": Vector4(0.8, 1, 9, 0)},
-	"brute": {"anims": ZOMBIE, "zombie": true, "thin": 1.42, "bulk": 1.32, "blood": Vector4(1.1, 1, 12, 0)},
+	# 좀비. 몸의 생김새: legs/arms = 길이, neck, head = 크기, wide = 어깨너비, fat = 배, thick = 다리 굵기, big = 오른팔 굵기,
+	# claw = 손톱 길이, gape = 벌어진 턱, noarm = 왼팔이 없음, bare = 윗도리가 없음, half = 허리 아래가 없음, hump = 등의 혹
+	# gore = [벌어진 입, 드러난 갈비뼈, 눈(0 허연 눈, 1 눈이 없음, 2 불그스름한 눈), 불에 탄 정도]
+	"zombie": {"anims": ZOMBIE, "zombie": true, "thin": 0.86, "gape": 0.8, "head": 1.06, "arms": 1.08, "claw": 0.05, "torn": 0.5, "blood": Vector4(1.1, 1, 2, 0), "gore": Vector4(0.8, 0, 0, 0)},
+	"zombie2": {"anims": ZOMBIE, "zombie": true, "thin": 0.8, "long": true, "gape": 0.9, "head": 1.05, "arms": 1.06, "neck": 1.25, "claw": 0.06, "torn": 0.55, "blood": Vector4(1.0, 1, 6, 0), "gore": Vector4(0.9, 0, 0, 0)},
+	"zfat": {"anims": ZOMBIE, "zombie": true, "thin": 1.28, "fat": 1.0, "thick": 1.4, "wide": 1.12, "gape": 0.6, "head": 1.04, "torn": 0.4, "stoop": -0.12, "blood": Vector4(1.0, 1, 16, 0), "gore": Vector4(0.7, 0, 0, 0)},
+	"ztall": {"anims": ZOMBIE, "zombie": true, "thin": 0.72, "legs": 1.3, "arms": 1.52, "neck": 1.9, "head": 1.0, "gape": 1.3, "claw": 0.1, "torn": 0.75, "stoop": 0.12, "blood": Vector4(1.0, 1, 21, 0), "gore": Vector4(1.2, 0.6, 0, 0)},
+	"zarm": {"anims": ZOMBIE, "zombie": true, "thin": 0.84, "noarm": true, "gape": 1.0, "head": 1.05, "arms": 1.1, "claw": 0.06, "torn": 0.6, "blood": Vector4(1.35, 1, 27, 0), "gore": Vector4(1.0, 1.0, 0, 0)},
+	"zburn": {"anims": ZOMBIE, "zombie": true, "thin": 0.78, "bald": true, "gape": 1.1, "head": 1.0, "claw": 0.07, "torn": 0.9, "arms": 1.05, "stoop": 0.06, "blood": Vector4(0.6, 1, 33, 0), "gore": Vector4(1.0, 0.7, 2, 1.0)},
+	"zsold": {"anims": ZOMBIE, "zombie": true, "thin": 0.95, "helmet": true, "vest": true, "gape": 0.8, "claw": 0.04, "torn": 0.3, "blood": Vector4(1.0, 1, 38, 0), "gore": Vector4(0.9, 0, 0, 0)},
+	"zhalf": {"anims": ZOMBIE, "zombie": true, "thin": 0.84, "half": true, "gape": 1.0, "head": 1.08, "arms": 1.12, "claw": 0.07, "torn": 0.7, "long": true, "blood": Vector4(1.4, 1, 43, 0), "gore": Vector4(1.0, 0, 0, 0)},
+	"zblind": {"anims": ZOMBIE, "zombie": true, "thin": 0.7, "bald": true, "gape": 2.0, "neck": 1.9, "head": 1.16, "arms": 1.22, "claw": 0.12, "torn": 0.95, "legs": 1.04, "stoop": 0.16, "blood": Vector4(1.0, 1, 48, 0), "gore": Vector4(2.0, 0.9, 1, 0)},
+	"crawler": {"anims": ZOMBIE, "zombie": true, "thin": 0.7, "hunch": 0.5, "gape": 1.0, "arms": 1.42, "legs": 0.94, "neck": 1.3, "claw": 0.15, "torn": 0.85, "bald": true, "blood": Vector4(0.9, 1, 9, 0), "gore": Vector4(1.1, 0.4, 2, 0)},
+	"brute": {"anims": ZOMBIE, "zombie": true, "cell": Vector2i(136, 152), "foot": Vector2(68, 122), "thin": 1.36, "fat": 0.45, "thick": 1.45, "wide": 1.42, "big": 1.75, "arms": 1.18, "head": 0.86, "neck": 0.8, "gape": 1.0, "claw": 0.05, "torn": 0.6, "stoop": 0.12, "bulk": 1.36,
+		"blood": Vector4(1.1, 1, 12, 0), "gore": Vector4(1.0, 0, 0, 0)},
+	"zhulk": {"anims": ZOMBIE, "zombie": true, "cell": Vector2i(192, 208), "foot": Vector2(96, 164), "thin": 1.6, "thick": 1.75, "wide": 1.75, "big": 2.1, "arms": 1.34, "legs": 0.94, "head": 0.74, "neck": 0.55, "gape": 1.2, "claw": 0.015, "hump": 1.0, "bare": true, "bald": true, "stoop": 0.24, "bulk": 1.9,
+		"blood": Vector4(1.1, 1, 55, 0), "gore": Vector4(1.2, 0, 2, 0)},
 	"hat": {"anims": HUMAN, "hat": true, "only": true},
 	"w_club": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6}, "weapon": "club", "only": true},
 	"w_pipe": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6}, "weapon": "pipe", "only": true},
@@ -67,6 +80,9 @@ const GUNS := {
 
 var _prims: Array = []
 var _f := Vector3.FORWARD
+var _chest := Vector3.ZERO          # 가슴의 자리와 방향 (드러난 갈비뼈와 턱 아래로 흐른 피)
+var _chest_up := Vector3.UP
+var _chest_front := Vector3.FORWARD
 
 
 func _initialize() -> void:
@@ -96,6 +112,14 @@ func _initialize() -> void:
 			continue
 		var look: Dictionary = LOOKS[who]
 		var anims: Dictionary = look["anims"]
+		var cell: Vector2i = look.get("cell", CELL)
+		var foot: Vector2 = look.get("foot", Vector2(48, 90))
+		view.size = cell * 8 * SS
+		for j in rects.size():
+			rects[j].size = cell * SS
+			rects[j].position = Vector2(j % 8 * cell.x, j / 8 * cell.y) * SS
+			rects[j].material.set_shader_parameter("cell", Vector2(cell))
+			rects[j].material.set_shader_parameter("foot", foot)
 		for anim: String in anims:
 			if not some.is_empty() and not some.has(anim):
 				continue
@@ -111,7 +135,9 @@ func _initialize() -> void:
 			for k in 2:
 				await process_frame
 			await RenderingServer.frame_post_draw
-			view.get_texture().get_image().save_png("%s/%s-%s-%d.png" % [out, who, anim, n])
+			# 좀비는 칸 크기와 발 자리를 이름에 적어요 (animals.py가 둘째 장에 모아요)
+			view.get_texture().get_image().save_png("%s/%s-%s-%d.png" % [out, who, anim, n] if not look.get("zombie", false) else
+				"%s/%s-%s-8-%d-%d-%d-%d-%d-z.png" % [out, who, anim, n, cell.x, cell.y, foot.x, foot.y])
 		print(who)
 	quit()
 
@@ -132,7 +158,9 @@ func _send(mat: ShaderMaterial, look: Dictionary) -> void:
 		var e: Array = TINT.get(i, ["808080", 0])
 		var c := Color(String(e[0]))
 		t.append(Vector4(c.r, c.g, c.b, e[1]))
-	for pair: Array in [["count", a.size()], ["pa", a], ["pb", b], ["pm", m], ["ps", s], ["tint", t], ["blood", look.get("blood", Vector4.ZERO)], ["bulk", look.get("bulk", 1.0)]]:
+	for pair: Array in [["count", a.size()], ["pa", a], ["pb", b], ["pm", m], ["ps", s], ["tint", t], ["blood", look.get("blood", Vector4.ZERO)], ["bulk", look.get("bulk", 1.0)],
+			["gore", look.get("gore", Vector4.ZERO)], ["torn", look.get("torn", 0.0)], ["head_k", look.get("head", 1.0)], ["jaw", float(look.get("gape", 0.0)) * 0.034],
+			["chest", _chest], ["chest_up", _chest_up], ["chest_front", _chest_front]]:
 		mat.set_shader_parameter(pair[0], pair[1])
 
 
@@ -228,7 +256,28 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 			al = [1.4 + 0.14 * sin(ph), 0.12, 0.3]; ar = [1.2 - 0.16 * sin(ph), 0.18, 0.55]; head = Vector3(-0.15, 0.18, 0)
 	if zombie and kind == "idle":
 		lean = 0.22; twist = 0.18; al = [0.35, 0.14, 0.4]; ar = [0.05 + 0.03 * sin(ph), 0.1, 0.12]; head = Vector3(0.2, 0.34, 0); bob -= 0.03
-	lean += look.get("hunch", 0.0)
+	lean += look.get("hunch", 0.0) + look.get("stoop", 0.0)
+	var legs: float = look.get("legs", 1.0)
+	var reach: float = look.get("arms", 1.0)
+	var thick: float = look.get("thick", 1.0)
+	var wide: float = look.get("wide", 1.0)
+	var skull: float = look.get("head", 1.0)
+	var claw: float = look.get("claw", 0.0)
+	var half: bool = look.get("half", false)
+	var bare_top: int = 1 if look.get("bare", false) else 0
+	if thick > 1.0: spread *= 1.0 + (thick - 1.0) * 0.8
+	if zombie:
+		# 고개가 한쪽으로 꺾여 있어요
+		head.y += 0.16
+	if half:
+		# 두 팔로 번갈아 바닥을 짚어 몸을 끌어요
+		lean = 1.28 + 0.05 * sin(ph); bob = -0.76; twist = 0.22 * cos(ph); head = Vector3(-0.1, 0.15 * sin(ph), 0)
+		al = [2.55 + 0.45 * cos(ph), 0.3, 0.25 + 0.3 * sin(ph)]; ar = [2.55 - 0.45 * cos(ph), 0.3, 0.25 - 0.3 * sin(ph)]
+		if kind == "lunge":
+			var k := sin(minf(t * 1.3, 1.0) * PI)
+			lean = 1.1 - 0.25 * k; al = [2.0 + 0.5 * k, 0.15, 0.3]; ar = [2.2 + 0.5 * k, 0.2, 0.4 - 0.4 * k]
+		elif kind == "idle":
+			lean = 1.42; al = [2.6, 0.5, 0.5]; ar = [2.2, 0.6, 0.9]; twist = 0.1; head = Vector3(0.0, 0.3 + 0.05 * sin(ph), 0)
 	if not ride.is_empty():
 		lean = ride["lean"]
 		bob = ride["seat"][1] - 0.9
@@ -263,7 +312,7 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	if bat and kind in ["idle", "walk"]:
 		ar = [ar[0] * 0.4 + 0.15, 0.2, 0.55]
 
-	var hip_h := 0.9 + bob
+	var hip_h := 0.9 * legs + bob
 	var pel := UP * hip_h + f * (lean * -0.08)
 	if kind == "climb": pel += f * -0.06
 	if not ride.is_empty(): pel = UP * hip_h + f * float(ride["seat"][0])
@@ -275,33 +324,65 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 
 	# 다리
 	var side := -1.0
-	for leg: Array in [fl, fr]:
+	for leg: Array in [fl, fr] if not half else []:
 		var hip := pel + s * side * spread
 		var ankle: Vector3 = f * (leg[0] - lean * 0.05) + s * side * (spread + 0.015) + UP * (0.085 + leg[1])
-		var knee := _knee(hip, ankle, 0.42, 0.42, f + s * side * 0.12)
+		if legs != 1.0: ankle += f * leg[0] * (legs - 1.0)
+		var knee := _knee(hip, ankle, 0.42 * legs, 0.42 * legs, f + s * side * 0.12)
 		var bare := zombie and side > 0.0
-		_bone(hip, 0.088, knee, 0.064, 2, 0.05, side + 2.0)
+		var tk := thick * (0.86 if zombie and thick <= 1.0 else 1.0)
+		_bone(hip, 0.088 * tk, knee, 0.064 * tk, 2, 0.05, side + 2.0)
 		if bare:
 			# 찢어진 바지 아래 드러난 정강이
-			_bone(knee, 0.064, knee.lerp(ankle, 0.35), 0.062, 2, 0.03, 4.0)
-			_bone(knee.lerp(ankle, 0.3), 0.044, ankle, 0.033, 1, 0.02, 5.0)
+			_bone(knee, 0.064 * tk, knee.lerp(ankle, 0.35), 0.062 * tk, 2, 0.03, 4.0)
+			_bone(knee.lerp(ankle, 0.3), 0.044 * thick, ankle, 0.033 * thick, 1, 0.02, 5.0)
 		else:
-			_bone(knee, 0.063, ankle + UP * 0.02, 0.056, 2, 0.04, side + 5.0)
+			_bone(knee, 0.063 * tk, ankle + UP * 0.02, 0.056 * tk, 2, 0.04, side + 5.0)
 		var toe := (f * cos(leg[2]) + UP * sin(leg[2])).normalized()
 		_bone(ankle + UP * 0.03, 0.05, ankle - UP * 0.03, 0.052, 3, 0.03)
 		_bone(ankle - UP * 0.038 - toe * 0.03, 0.045, ankle - UP * 0.042 + toe * 0.13, 0.038, 3, 0.04)
 		side = 1.0
-	_bone(pel - s * 0.06, 0.105, pel + s * 0.06, 0.105, 2, 0.06, 0.0)
+	if half:
+		# 끊긴 허리에서 쏟아진 것들
+		_bone(pel - st * 0.07, 0.085, pel + st * 0.07, 0.085, 9, 0.05, 20.0)
+		var drag := 0.03 * sin(ph)
+		_bone(pel - f * 0.05 + UP * -0.05, 0.05, pel - f * 0.2 + s * (0.05 + drag) - UP * 0.09, 0.036, 9, 0.04, 20.0)
+		_bone(pel - f * 0.2 + s * (0.05 + drag) - UP * 0.09, 0.034, pel - f * 0.4 - s * (0.03 + drag) - UP * 0.1, 0.024, 9, 0.03, 20.0)
+		_bone(pel - f * 0.06 - s * 0.06 - UP * 0.07, 0.036, pel - f * 0.3 - s * 0.13 - UP * 0.1, 0.022, 9, 0.03, 20.0)
+		_bone(pel, 0.022, pel - ut * 0.13, 0.017, 8, 0.01, 22.0)      # 등뼈
+	else:
+		_bone(pel - s * 0.06 * wide, 0.105 * lerpf(1.0, thick, 0.6), pel + s * 0.06 * wide, 0.105 * lerpf(1.0, thick, 0.6), 2, 0.06, 0.0)
 
 	# 몸통
 	var thin: float = look.get("thin", 0.93 if zombie else 1.0)
-	_bone(pel + ut * 0.09 - s * 0.075, 0.108 * thin, pel + ut * 0.09 + s * 0.075, 0.108 * thin, 0, 0.09, 1.0, 0.9)
-	_bone(pel + ut * 0.24 - st * 0.07, 0.112 * thin, pel + ut * 0.24 + st * 0.07, 0.112 * thin, 0, 0.09, 1.0, 0.9, fc)
-	_bone(pel + ut * 0.38 - st * 0.09, 0.122 * thin, pel + ut * 0.38 + st * 0.09, 0.122 * thin, 0, 0.09, 1.0, 0.88, fc)
-	_bone(pel + ut * (sh_y - 0.015) - st * 0.15, 0.062, pel + ut * (sh_y - 0.015) + st * 0.15, 0.062, 0, 0.07, 1.0)
+	_chest = pel + ut * 0.3
+	_chest_up = ut
+	_chest_front = fc
+	var waist := lerpf(1.0, wide, 0.4)
+	_bone(pel + ut * 0.09 - s * 0.075 * waist, 0.108 * thin, pel + ut * 0.09 + s * 0.075 * waist, 0.108 * thin, bare_top, 0.09, 1.0, 0.9)
+	_bone(pel + ut * 0.24 - st * 0.07 * waist, 0.112 * thin, pel + ut * 0.24 + st * 0.07 * waist, 0.112 * thin, bare_top, 0.09, 1.0, 0.9, fc)
+	_bone(pel + ut * 0.38 - st * 0.09 * wide, 0.122 * thin, pel + ut * 0.38 + st * 0.09 * wide, 0.122 * thin, bare_top, 0.09, 1.0, 0.88, fc)
+	var trap := 0.062 * (1.0 if thin < 1.2 else thin * 1.05)
+	_bone(pel + ut * (sh_y - 0.015) - st * 0.15 * wide, trap, pel + ut * (sh_y - 0.015) + st * 0.15 * wide, trap, bare_top, 0.07, 1.0)
+	var fat: float = look.get("fat", 0.0)
+	if fat > 0.0:
+		# 부푼 배. 옷이 다 못 덮어서 아랫배가 나와요
+		_bone(pel + ut * 0.21 + fc * 0.09 * fat - st * 0.05, 0.12 + 0.07 * fat, pel + ut * 0.21 + fc * 0.09 * fat + st * 0.05, 0.12 + 0.07 * fat, 0, 0.1, 1.0)
+		_bone(pel + ut * 0.1 + fc * 0.135 * fat - st * 0.05, 0.06 + 0.075 * fat, pel + ut * 0.1 + fc * 0.135 * fat + st * 0.05, 0.06 + 0.075 * fat, 1, 0.05, 8.0)
+	if look.get("hump", 0.0) > 0.0:
+		_bone(pel + ut * 0.44 - fc * 0.09 - st * 0.1, 0.17, pel + ut * 0.4 - fc * 0.1 + st * 0.14, 0.2, 1, 0.12, 1.0)
+		for k: Array in [[0.5, -0.24, -0.06, 0.055], [0.34, -0.27, 0.12, 0.07], [0.58, -0.12, 0.22, 0.06], [0.2, -0.2, -0.1, 0.045], [0.5, 0.05, 0.3, 0.05]]:
+			_bone(pel + ut * k[0] + fc * k[1] + st * k[2], k[3], pel + ut * (k[0] + 0.02) + fc * k[1] + st * k[2], k[3], 1, 0.05, 21.0)
+	if look.get("vest", false):
+		_bone(pel + ut * 0.2 - st * 0.07, 0.132, pel + ut * 0.2 + st * 0.07, 0.132, 9, 0.08, 23.0, 0.95, fc)
+		_bone(pel + ut * 0.38 - st * 0.08, 0.14, pel + ut * 0.38 + st * 0.08, 0.14, 9, 0.08, 23.0, 0.92, fc)
+		for k: float in [-0.08, 0.0, 0.08]:
+			_bone(pel + ut * 0.16 + fc * 0.135 + st * k, 0.036, pel + ut * 0.22 + fc * 0.135 + st * k, 0.036, 9, 0.01, 23.0)
 	var neck := pel + ut * (sh_y + 0.03)
 	var hd := (ut + UP * 0.8 + f * head.x + s * head.y).normalized()
-	_bone(neck, 0.052, neck + hd * 0.09, 0.047, 1, 0.02)
+	if half: hd = (ut * 0.75 + UP * 0.8 + s * head.y).normalized()
+	var nl := (float(look.get("neck", 1.0)) - 1.0) * 0.1
+	_bone(neck, 0.052 if thin < 1.2 else 0.075, neck + hd * (0.09 + nl), 0.047 if thin < 1.2 else 0.065, 1, 0.02)
 	if not zombie:
 		# 두건 달린 겉옷의 깃과 안에 입은 티셔츠
 		_bone(neck - fc * 0.075 - st * 0.06 + ut * 0.02, 0.048, neck - fc * 0.075 + st * 0.06 + ut * 0.02, 0.048, 0, 0.05, 2.0)
@@ -310,11 +391,21 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		_bone(neck + fc * 0.06 - ut * 0.035, 0.05, neck + fc * 0.09 - ut * 0.09, 0.03, 1, 0.02)
 
 	# 머리
-	var hc := neck + hd * 0.185 + f * 0.012
+	var hc := neck + hd * (0.1 + 0.085 * skull + nl) + f * 0.012
 	var hf := (f - hd * f.dot(hd)).normalized()
-	_bone(hc - hd * 0.05 + hf * 0.018, 0.066, hc + hd * 0.035, 0.086, 1, 0.03, 9.0, 0.0, hf)
-	_bone(hc + hd * 0.052 - hf * 0.022, 0.092, hc + hd * 0.045 - hf * 0.03, 0.09, 4, 0.03, 0.0)
-	_bone(hc - hd * 0.02 - hf * 0.05, 0.072, hc + hd * 0.05 - hf * 0.04, 0.086, 4, 0.03, 0.0)
+	var jaw: float = float(look.get("gape", 0.0)) * 0.034
+	if zombie and not half:
+		# 고개를 꺾은 채 앞으로 내밀어요
+		hc += f * 0.035
+	_bone(hc - hd * (0.05 * skull + jaw) + hf * (0.018 + jaw * 0.35), (0.066 - jaw * 0.3) * skull, hc + hd * 0.035 * skull, 0.086 * skull, 1, 0.03, 9.0, 0.0, hf)
+	if not look.get("bald", false):
+		_bone(hc + hd * 0.052 * skull - hf * 0.022, 0.092 * skull, hc + hd * 0.045 * skull - hf * 0.03, 0.09 * skull, 4, 0.03, 0.0)
+		_bone(hc - hd * 0.02 - hf * 0.05, 0.072 * skull, hc + hd * 0.05 * skull - hf * 0.04, 0.086 * skull, 4, 0.03, 0.0)
+	else:
+		_bone(hc + hd * 0.05 * skull - hf * 0.03, 0.088 * skull, hc + hd * 0.04 * skull - hf * 0.035, 0.088 * skull, 1, 0.03, 10.0)
+	if look.get("helmet", false):
+		_bone(hc + hd * 0.062 - hf * 0.012 - s * 0.006, 0.106, hc + hd * 0.062 - hf * 0.012 + s * 0.006, 0.106, 10, 0.02)
+		_bone(hc + hd * 0.03 - hf * 0.03 - s * 0.03, 0.092, hc + hd * 0.03 - hf * 0.03 + s * 0.03, 0.092, 10, 0.03)
 	if look.get("long", false):
 		# 긴 머리
 		_bone(hc - hf * 0.055, 0.08, hc - hd * 0.2 - hf * 0.07, 0.062, 4, 0.05, 0.0)
@@ -340,13 +431,28 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	var grip := Vector3.ZERO
 	var grip_dir := Vector3.ZERO
 	for arm: Array in [al, ar]:
-		var sh := pel + ut * (sh_y - 0.03) + st * side * 0.185
+		var sh := pel + ut * (sh_y - 0.03) + st * side * 0.185 * wide
+		var ak := thin * (float(look.get("big", 1.0)) if side > 0.0 else lerpf(1.0, float(look.get("big", 1.0)), 0.25))
+		var gone: bool = look.get("noarm", false) and side < 0.0
 		var a1: float = arm[0]
 		var a2: float = arm[0] + arm[2]
 		var d1: Vector3 = (-ut * cos(a1) + fc * sin(a1) + st * side * arm[1]).normalized()
 		var d2: Vector3 = (-ut * cos(a2) + fc * sin(a2) + st * side * (arm[1] * 0.3)).normalized()
-		var el := sh + d1 * 0.28
-		var wr := el + d2 * 0.235
+		var el := sh + d1 * 0.28 * reach
+		var wr := el + d2 * 0.235 * reach
+		if zombie and kind != "down":
+			# 손이 땅을 뚫지 않게
+			wr.y = maxf(wr.y, 0.1 if not half else 0.05)
+			el.y = maxf(el.y, 0.07)
+			d2 = (wr - el).normalized()
+		if gone:
+			# 어깨 아래에서 뜯겨 나간 팔
+			var stub := sh + d1 * 0.13
+			_bone(sh, 0.062 * thin, sh + d1 * 0.09, 0.056 * thin, 0, 0.04, 10.0)
+			_bone(sh + d1 * 0.08, 0.05, stub, 0.036, 9, 0.02, 20.0)
+			_bone(stub, 0.016, stub + d1 * 0.06, 0.012, 8, 0.01, 22.0)
+			side = 1.0
+			continue
 		if long:
 			wr = gun_at + gun_dir * (0.3 if side < 0.0 else -0.02) - UP * 0.02
 			el = _knee(sh, wr, 0.28, 0.26, (-UP + s * side * 0.7).normalized())
@@ -358,13 +464,21 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 			el = _knee(sh, wr, 0.28, 0.26, (-UP * 0.8 + s * side * 0.8).normalized())
 			d2 = (wr - el).normalized()
 			wr -= d2 * 0.05
-		_bone(sh, 0.062 * thin, el, 0.05 * thin, 0, 0.04, side + 11.0)
-		if zombie and side < 0.0:
-			_bone(el, 0.05, el + d2 * 0.05, 0.05, 0, 0.03, 12.0)
-			_bone(el, 0.038, wr, 0.03, 1, 0.02, 13.0)
+		_bone(sh, 0.062 * ak, el, 0.05 * ak, bare_top, 0.04, side + 11.0)
+		if zombie and (side < 0.0 or bare_top == 1):
+			_bone(el, 0.05 * ak, el + d2 * 0.05, 0.05 * ak, bare_top, 0.03, 12.0)
+			_bone(el, 0.038 * maxf(ak, 0.9), wr, 0.03 * maxf(ak, 0.9), 1, 0.02, 13.0)
 		else:
-			_bone(el, 0.05 * thin, wr, 0.042 * thin, 0, 0.03, side + 14.0)
-		_bone(wr + d2 * 0.03, 0.036, wr + d2 * 0.085, 0.029, 1, 0.02, 7.0)
+			_bone(el, 0.05 * ak, wr, 0.042 * ak, 0, 0.03, side + 14.0)
+		var fist := maxf(1.0, lerpf(1.0, ak, 0.7))
+		_bone(wr + d2 * 0.03, 0.036 * fist, wr + d2 * 0.085 * fist, 0.029 * fist, 1, 0.02, 7.0)
+		if claw > 0.0:
+			# 벌린 손가락과 길게 자란 손톱
+			var palm := wr + d2 * 0.085 * fist
+			var over := st * side
+			for k: float in [-1.0, 0.0, 1.0]:
+				var tip := (d2 + over * k * 0.55 - UP * 0.25).normalized()
+				_bone(palm + over * k * 0.018 * fist, 0.013 * fist, palm + over * k * 0.018 * fist + tip * (0.03 + claw) * fist, 0.006 * fist, 1, 0.005, 7.0)
 		grip = wr + d2 * 0.06
 		grip_dir = d2
 		side = 1.0
@@ -414,7 +528,10 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		for k: float in [-1.0, 1.0]:
 			_bone(pel + ut * 0.5 + st * k * 0.105 + fc * 0.03, 0.028, pel + ut * 0.3 + st * k * 0.12 + fc * 0.095, 0.02, 5, 0.01, 3.0)
 
+	if kind == "down" and half:
+		return
 	if kind == "down":
+		_chest_front = Vector3.ZERO      # 엎드려 있어서 가슴이 안 보여요
 		_lay(f, s)
 
 

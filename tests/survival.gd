@@ -276,6 +276,39 @@ func radio(m) -> void:
 	m.cycle.day = 70; r.dial = 1; ok(r.lines(1).is_empty(), "stations fall silent"); r.power = 0.05; await wait(0.3); ok(not r.on, "battery runs out")
 	var z = m.make_zombie_at(p.position + Vector2(80, 0)); z.set_process(false); r.on = true; r.power = 100.0; r.say(); ok(z.state != 0, "they hear it"); z.queue_free()
 	print(Radio.garble("하나 둘 셋 넷 다섯 여섯 일곱 여덟", 0.5))
+## 새로 생긴 놈들: 부푼 놈, 군인, 반쪽, 거인
+func undead(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var o := yard(m, 13, 9); p.position = w.center_of(o + Vector2i(2, 4)); await wait(0.3); quiet(m); p.set_process(false); m.corpses.list.clear(); w.darkness = 0.0
+	for k in Zombie.KINDS:
+		var own: Array = m.view._zombie_tint(k, 12); Art.ready()
+		for pose in ["shamble", "reach", "lunge", "down"]:
+			for moving in [true, false]:
+				var f := Art.frame(own[0], Vector2(1, 0.3), 1.0, moving, true, pose, 0.5, 1.0); ok(not Art.layers(own[0], f[0], f[1]).is_empty(), "%s %s has a picture" % [k, pose])
+	var seen := {}; for i in 40: seen[m.view._zombie_tint("walker", i)[0]] = 1
+	ok(seen.size() == 5, "five kinds of bodies: %s" % [seen.keys()])
+	# 부푼 놈은 터져요
+	var z = m.make_zombie_at(p.position + Vector2(30, 0), "fat"); z.set_process(false); p.vit.rot = 0.0; z.hurt(9999.0, p.position); ok(p.vit.rot > 10.0, "it bursts over me"); await wait(0.1); ok(m.corpses.list.size() == 1 and m.corpses.list[0]["salt"] == z.salt if is_instance_valid(z) else m.corpses.list.size() == 1, "the body keeps its look")
+	z = m.make_zombie_at(p.position + Vector2(200, 0), "fat"); z.set_process(false); p.vit.rot = 0.0; z.hurt(9999.0, p.position); ok(p.vit.rot == 0.0, "not from afar")
+	# 군인은 잘 안 죽어요
+	z = m.make_zombie_at(p.position + Vector2(60, 0), "soldier"); z.set_process(false); z.hurt(100.0, p.position); ok(z.health > 70.0, "a vest still works"); z.queue_free()
+	# 시체인 척
+	z = m.make_zombie_at(p.position + Vector2(190, 0), "half"); await wait(0.6); ok(z.lurking() and z.position.distance_to(p.position) > 185.0, "lies still"); z.position = p.position + Vector2(100, 0); await wait(0.8)
+	ok(not z.lurking() and z.position.distance_to(p.position) < 95.0, "then it crawls: %.0f" % z.position.distance_to(p.position)); z.queue_free(); await wait(0.05); p.health = 100.0; p.wounds = {}
+	# 거인
+	z = m.make_zombie_at(p.position + Vector2(240, 0), "giant"); z._rush_cool = 0.0; await wait(0.4); ok(z.roar_t >= 0.0, "it roars first"); var was: float = z.position.distance_to(p.position); ok(was > 200.0, "standing still")
+	p.position += Vector2(0, 150); var hp: float = p.health; z.stun = 0.0; z.roar_t = 1.0; await wait(0.1); ok(z.rush_t > 0.0, "then it charges"); p.position += Vector2(0, -150); await wait(1.4); ok(p.health == hp, "step aside and it misses"); z.queue_free(); await wait(0.05)
+	z = m.make_zombie_at(p.position + Vector2(120, 0), "giant"); z.rush_t = 1.2; z._rush_way = Vector2.LEFT; z.state = 2; await wait(0.6); ok(p.health < hp - 15.0, "a hit is terrible: %.0f" % p.health); z.queue_free(); await wait(0.05); p.health = 100.0; p.dead = false; p.wounds = {}
+	# 바리케이드를 뚫고, 벽에는 부딪혀요
+	var wall: Vector2i = w.cell_of(p.position) + Vector2i(5, 0); ok(w.place_barricade(wall) if w.has_method("place_barricade") else true, "a barricade"); z = m.make_zombie_at(w.center_of(wall + Vector2i(3, 0)), "giant"); z.rush_t = 1.2; z._rush_way = Vector2.LEFT; z._rush_cool = 9.0; await wait(0.9); ok(w.tile_at(wall) != "B", "barricades do not stop it"); z.push(p.position, 14.0, 0.4); z.queue_free()
+	z = m.make_zombie_at(p.position + Vector2(60, 0), "giant"); z.set_process(false); z.hurt(100.0, p.position); ok(z.health == 1400.0 and z.stun < 0.05, "barely notices"); z.queue_free()
+	# 어디에 사는지
+	w.test_map = false; m.cycle.day = 2; var n := 0; var late := 0
+	for y in Region.SH: for x in Region.SW: n += int(m._giant_in(Vector2i(x, y)))
+	m.cycle.day = 9; for y in Region.SH: for x in Region.SW: late += int(m._giant_in(Vector2i(x, y)))
+	print("giants ", late); ok(n == 0 and late > 20 and late < 1500, "giants come later, and rarely")
+	var rng := RandomNumberGenerator.new(); var kinds := {}; for i in 1500: var k: String = m._day_kind(rng, w.start_cell); kinds[k] = kinds.get(k, 0) + 1
+	print(kinds); ok(kinds.get("fat", 0) > 50 and kinds.get("half", 0) > 40 and kinds["walker"] > 1000, "mixed crowds")
+	p.set_process(true)
 func bodies(m) -> void:
 	quiet(m); var w = m.world; var p = m.player; var cs = m.corpses; var o := yard(m, 9, 7); p.position = w.center_of(o + Vector2i(4, 3)); await wait(0.3); quiet(m); cs.list.clear()
 	var z = m.make_zombie_at(p.position + Vector2(30, 0)); await wait(0.1); z.hurt(500.0, p.position); await wait(0.4); ok(cs.list.size() == 1 and not cs.near.is_empty(), "it stays where it fell")

@@ -23,6 +23,9 @@ static func build(s: Sfx) -> void:
 	s.add("sizzle", s._stream(s._noise(0.9, 0.5, 0.95), 0.12))
 	s.add("crackle", s._stream(s._join(s._noise(0.05, 4.0, 0.8), s._join(s._noise(0.09, 1.0, 0.03), s._noise(0.05, 4.0, 0.9))), 0.4))
 	s.add("splash", s._stream(s._mix(s._noise(0.4, 1.8, 0.4), s._tone(0.2, 420.0, 180.0, 2.0), 0.3), 0.35))
+	# 거인: 땅이 울리는 발걸음과 고함
+	s.add("stomp", s._stream(s._mix(s._tone(0.42, 62.0, 27.0, 1.5, 0.06), s._noise(0.3, 2.2, 0.09), 1.6), 0.95))
+	s.add("roar", s._stream(s._mix(s._groan(1.7, 74.0, 41.0), s._mix(s._groan(1.7, 113.0, 58.0), s._whoosh(1.6, 0.35), 0.7), 0.9), 0.62))
 	# 불, 소화기, 눈먼 놈의 혀 차는 소리
 	s.add("whoosh", s._stream(s._mix(s._noise(0.7, 1.5, 0.2), s._tone(0.4, 130.0, 60.0, 1.5, 0.5), 0.6), 0.9))
 	s.add("spray", s._stream(s._noise(0.8, 0.6, 0.9), 0.3))

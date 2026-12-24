@@ -6,6 +6,10 @@ extends Node2D
 ##   climber 기는 놈. 빠르고 약해요. 계단을 훨씬 빨리 오르고, 위층과 옥상의 사람도 멀리서 알아봐요.
 ##   listener 눈먼 놈. 나타난 지 한참 지난 뒤에야 보여요. 못 보는 대신 아주 작은 소리도 듣고 달려와요. 혀 차는 소리를 내요.
 ##   brute   덩치. 느리고 튼튼해요. 울타리와 바리케이드를 부수고 들어와요.
+##   fat     부푼 놈. 느려요. 쓰러지면서 터지는데, 곁에 있으면 뒤집어써요.
+##   soldier 군복을 입은 채 변한 놈. 방탄조끼와 철모 때문에 잘 안 쓰러져요.
+##   half    허리 아래가 없는 놈. 시체처럼 엎드려 있다가 다가가면 기어 와요.
+##   giant   거인. 아주 드물어요. 걸을 때마다 땅이 울려요. 소리를 지르고 나면 곧장 달려와서 앞에 있는 것을 다 부숴요. 벽에 부딪히면 한동안 못 일어나요.
 ## 위층이나 옥상에 있는 사람은 계단으로 쫓아와요 (floors.gd).
 
 enum State { WANDER, INVESTIGATE, CHASE }
@@ -16,6 +20,10 @@ const KINDS := {
 	"climber": {"speed": 196.0, "health": 60.0, "damage": 9.0, "bash": 8.0, "size": 0.9, "push": 1.2},
 	"listener": {"speed": 205.0, "health": 130.0, "damage": 22.0, "bash": 18.0, "size": 1.0, "push": 0.9},
 	"brute": {"speed": 100.0, "health": 260.0, "damage": 25.0, "bash": 40.0, "size": 1.35, "push": 0.3},
+	"fat": {"speed": 128.0, "health": 210.0, "damage": 14.0, "bash": 22.0, "size": 1.12, "push": 0.45},
+	"soldier": {"speed": 160.0, "health": 130.0, "damage": 14.0, "bash": 16.0, "size": 1.0, "push": 0.8, "armor": 0.55},
+	"half": {"speed": 58.0, "health": 55.0, "damage": 11.0, "bash": 4.0, "size": 0.9, "push": 1.0},
+	"giant": {"speed": 118.0, "health": 1500.0, "damage": 46.0, "bash": 150.0, "size": 2.1, "push": 0.03},
 }
 
 const RADIUS := 10.0
@@ -32,6 +40,10 @@ const ATTACK_COOLDOWN := 1.1
 const BASH_INTERVAL := 0.9          # 바리케이드를 치는 간격
 const BASH_NOISE := 170.0           # 치는 소리가 다른 좀비를 불러요
 const NO_CELL := Vector2i(-1, -1)
+const LURK := 135.0                 # 엎드린 놈이 고개를 드는 거리
+const ROAR := 1.05                  # 거인이 소리를 지르고 달려들기까지
+const RUSH := 1.25                  # 거인이 달려드는 시간
+const RUSH_SPEED := 395.0
 const ACTIVE_RANGE := 1700.0        # 플레이어에게서 이보다 멀면 가만히 있어요 (큰 지도에서 계산을 아끼려고)
 const NIGHT_SIGHT := 0.7            # 밤에는 어두워서 덜 멀리 봐요
 const LIGHT_SIGHT := 0.95           # 밤에 손전등이나 전조등을 켜면 더 멀리서 들켜요
@@ -54,6 +66,9 @@ var attack_t := -1.0                # 0 이상이면 공격 동작 중
 var bashing := false                # 바리케이드나 울타리를 치는 중
 var max_health := 100.0
 var health := 100.0
+var salt := 0                       # 생김새를 고르는 숫자
+var roar_t := -1.0                  # 0 이상이면 거인이 소리를 지르는 중
+var rush_t := 0.0                   # 거인이 달려드는 남은 시간
 var stun := 0.0                     # 맞거나 밀려서 비틀거리는 남은 시간
 var hurt_flash := 0.0
 
@@ -81,6 +96,9 @@ var _climb_to := Vector2.ZERO
 var _climb_level := 0
 var _groan := 5.0
 var _rush := 0.0                    # 눈먼 놈이 소리를 듣고 달려가는 남은 시간
+var _rush_way := Vector2.ZERO
+var _rush_cool := 3.0
+var _foot := 0                      # 거인의 발걸음 (발이 땅에 닿을 때마다 울려요)
 var _people_check := 0.0
 var _people_cool := 0.0
 var _prey: Node2D = null
@@ -91,6 +109,7 @@ static var _grid_world: WorldMap = null
 
 func _ready() -> void:
 	_rng.randomize()
+	salt = _rng.randi() % 9973
 	_stats = KINDS[kind]
 	max_health = _stats["health"]
 	health = max_health
@@ -103,6 +122,21 @@ func _ready() -> void:
 
 func size() -> float:
 	return _stats["size"]
+
+
+## 팔이 닿는 거리
+func arm() -> float:
+	return ATTACK_RANGE * (1.0 if kind != "giant" else 1.75)
+
+
+## 울타리와 바리케이드를 부수는 놈인지
+func heavy() -> bool:
+	return kind == "brute" or kind == "giant"
+
+
+## 엎드려서 시체인 척하고 있는지
+func lurking() -> bool:
+	return kind == "half" and state == State.WANDER
 
 
 ## 사람을 쫓을 때의 속도
@@ -158,6 +192,10 @@ func _process(delta: float) -> void:
 		return
 
 	var dist := position.distance_to(player.position)
+	if lurking() and (dist > LURK or player.away or player.level != level or not world.sight_clear(position, player.position)):
+		return
+	if kind == "giant" and _giant(delta, dist):
+		return
 	# 가까이 있는 좀비는 가끔 신음해요.
 	_groan -= delta
 	if _groan <= 0.0:
@@ -165,8 +203,10 @@ func _process(delta: float) -> void:
 		if kind == "listener":
 			_groan *= 0.45
 			Sfx.play("click", position, -2.0)
+		elif kind == "giant":
+			Sfx.play("groan", position, 4.0, 0.5)
 		else:
-			Sfx.play("groan", position, -4.0)
+			Sfx.play("groan", position, -4.0, {"brute": 0.72, "fat": 0.8, "half": 1.2}.get(kind, 1.0))
 	# 같은 높이에 있어야 때릴 수 있어요.
 	var same_level := player.level == level and absf(player.lift - lift) < 0.3
 	var sees := _can_see(dist)
@@ -186,19 +226,20 @@ func _process(delta: float) -> void:
 	if attack_t >= 0.0:
 		attack_t += delta
 		if attack_t >= ATTACK_WINDUP:
-			if dist < ATTACK_RANGE + 10.0 and same_level and world.reach_clear(position, player.position, level):
+			if dist < arm() + 10.0 and same_level and world.reach_clear(position, player.position, level):
 				player.hurt(_stats["damage"], "", false, "zombie")
 			attack_t = -1.0
 			_cooldown = ATTACK_COOLDOWN
 		return
 	_cooldown -= delta
-	if state == State.CHASE and sees and same_level and dist < ATTACK_RANGE and _cooldown <= 0.0 \
+	if state == State.CHASE and sees and same_level and dist < arm() and _cooldown <= 0.0 \
 			and world.reach_clear(position, player.position, level):
 		attack_t = 0.0
 		_face(player.position - position)
 		return
 
-	if not _to_stairs(delta):
+	# 거인은 계단을 못 올라가요
+	if kind == "giant" or kind == "half" or not _to_stairs(delta):
 		if level > 0:
 			_on_roof(delta, dist, same_level)
 		else:
@@ -245,7 +286,7 @@ func _on_ground(delta: float, dist: float, same_level: bool) -> void:
 					_blocked = world.tile_at(door) == "d"
 					return
 			# 덩치: 길이 막히면 옆의 울타리나 바리케이드를 부숴요.
-			if kind == "brute" and _blocked and player.level == 0:
+			if heavy() and _blocked and player.level == 0:
 				var wall := _adjacent_with(func(c: Vector2i) -> bool:
 					return world.tile_at(c) == "B" or world.parked.has(c) or world.can_break_fence(c))
 				if wall != NO_CELL:
@@ -258,7 +299,7 @@ func _on_ground(delta: float, dist: float, same_level: bool) -> void:
 			if _siege != NO_CELL:
 				_do_siege(delta)
 			# 같은 높이의 사람에게는 팔 닿는 거리까지만 다가가요.
-			elif not same_level or dist > ATTACK_RANGE - 5.0:
+			elif not same_level or dist > arm() - 5.0:
 				_walk(delta, speed, target, true)
 			else:
 				_face(player.position - position)
@@ -365,12 +406,17 @@ func _adjacent_with(test: Callable) -> Vector2i:
 
 ## 몽둥이에 맞았을 때. 잠깐 비틀거리고 살짝 밀려나요. 체력이 다하면 쓰러져요.
 func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> void:
-	health -= amount
+	health -= amount * float(_stats.get("armor", 1.0))
 	hurt_flash = 0.2
 	get_tree().call_group("fx_view", "burst", position, lift, Color("7a1f1f"), 7)
 	if health <= 0.0:
 		Sfx.play("zdie", position)
-		get_tree().call_group("fx_view", "corpse", position, look, kind)
+		get_tree().call_group("fx_view", "corpse", position, look, kind, salt)
+		if kind == "fat":
+			_burst()
+		elif kind == "giant":
+			Sfx.play("stomp", position, 6.0, 0.7)
+			get_tree().call_group("fx_shake", "shake", 9.0)
 		get_tree().call_group("bounty", "on_kill", position)
 		get_tree().call_group("player", "on_zombie_down", position)
 		get_tree().call_group("forts", "on_kill", position)
@@ -383,6 +429,86 @@ func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> voi
 	state = State.CHASE
 	target = player.position
 	_lost = 0.0
+
+
+## 부푼 몸이 터져요. 곁에 있으면 뒤집어써서 속이 뒤집혀요
+func _burst() -> void:
+	Sfx.play("splash", position, 2.0, 0.6)
+	world.make_noise(position, 240.0)
+	for i in 5:
+		get_tree().call_group("fx_view", "stain", position + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(10.0, 52.0), _rng.randf_range(8.0, 17.0))
+	get_tree().call_group("fx_view", "burst", position, lift, Color("5c5a24"), 26)
+	get_tree().call_group("fx_view", "burst", position, lift, Color("6a1c1c"), 20)
+	if player.position.distance_to(position) < 62.0 and player.level == level and player.vehicle == null:
+		player.vit.stink(8, 34.0)
+		player.vit.dirt = minf(100.0, player.vit.dirt + 45.0)
+
+
+## 거인의 일: 발걸음, 소리 지르기, 달려들기. 여기서 다 했으면 true
+func _giant(delta: float, dist: float) -> bool:
+	var step := int(anim_phase / PI)
+	if step != _foot:
+		_foot = step
+		Sfx.play("stomp", position, 3.0)
+		if dist < 420.0:
+			get_tree().call_group("fx_shake", "shake", lerpf(4.5, 0.6, dist / 420.0))
+	_rush_cool -= delta
+	if roar_t >= 0.0:
+		roar_t += delta
+		_face(player.position - position)
+		if roar_t >= ROAR:
+			roar_t = -1.0
+			rush_t = RUSH
+			_rush_way = (player.position - position).normalized()
+		return true
+	if rush_t > 0.0:
+		_charge(delta)
+		return true
+	if state == State.CHASE and _rush_cool <= 0.0 and level == 0 and player.level == 0 and dist > 110.0 and dist < 340.0 \
+			and world.sight_clear(position, player.position):
+		roar_t = 0.0
+		attack_t = -1.0
+		_rush_cool = _rng.randf_range(7.0, 11.0)
+		Sfx.play("roar", position, 5.0)
+		world.make_noise(position, 620.0)
+		get_tree().call_group("fx_shake", "shake", 5.0)
+		return true
+	return false
+
+
+## 곧장 달려요. 방향을 못 바꿔서 옆으로 비키면 지나쳐요
+func _charge(delta: float) -> void:
+	rush_t -= delta
+	moving = true
+	anim_phase += delta * RUSH_SPEED * 0.045
+	_face(_rush_way)
+	var next := position + _rush_way * RUSH_SPEED * delta
+	if player.level == level and player.position.distance_to(next) < 36.0 and absf(player.lift - lift) < 0.3:
+		if player.vehicle != null:
+			player.vehicle.damage(170.0)      # 차째로 들이받아요
+		player.hurt(_stats["damage"] * (1.2 if player.vehicle == null else 0.5), "", true, "zombie")
+		get_tree().call_group("fx_shake", "shake", 10.0)
+		rush_t = 0.0
+		_cooldown = 1.6
+		return
+	# 앞에 선 다른 놈들도 치여요
+	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
+		if z != self and z.level == level and z.position.distance_squared_to(next) < 900.0:
+			z.push(position, 46.0, 1.0)
+	if world.can_stand(next, RADIUS, level):
+		position = next
+		return
+	var cell := world.cell_of(position + _rush_way * 34.0)
+	Sfx.play("break", position, 4.0, 0.7)
+	get_tree().call_group("fx_shake", "shake", 9.0)
+	world.make_noise(position, 500.0)
+	if world.can_bash(cell) or world.can_break_fence(cell):
+		world.damage_barrier(cell, 420.0)      # 부수고 그대로 지나가요
+		rush_t -= 0.25
+		if world.can_stand(next, RADIUS, level):
+			return
+	rush_t = 0.0
+	stun = 2.6                              # 단단한 벽에 부딪혀서 비틀거려요
 
 
 ## from_pos 반대쪽으로 밀려나고 seconds 동안 비틀거려요. 덩치는 거의 안 밀려요.
@@ -428,6 +554,9 @@ func _start_wander() -> void:
 	_door_tried = false
 	_repath = 0.0
 	_wait = _rng.randf_range(1.0, 3.5)
+	if kind == "half":
+		target = position
+		return
 	var cell := world.cell_of(position)
 	for i in 12:
 		var c := cell + Vector2i(_rng.randi_range(-5, 5), _rng.randi_range(-5, 5))

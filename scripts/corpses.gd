@@ -20,8 +20,8 @@ var dragging := {}
 var _tick := 0.0
 
 
-func add(pos: Vector2, look: Vector2, kind: String, floor_at: int) -> void:
-	list.append({"pos": pos, "look": look, "kind": kind, "floor": floor_at, "at": world.now, "searched": false, "opened": false})
+func add(pos: Vector2, look: Vector2, kind: String, floor_at: int, salt := -1) -> void:
+	list.append({"pos": pos, "look": look, "kind": kind, "floor": floor_at, "at": world.now, "searched": false, "opened": false, "salt": salt if salt >= 0 else int(absf(pos.x * 3.0 + pos.y)) % 9973})
 	if list.size() > MAX:
 		list.pop_front()
 
@@ -88,6 +88,8 @@ func pockets(c: Dictionary) -> String:
 			["soju", 0.03], ["juice", 0.04], ["tape", 0.02], ["alarmclock", 0.015], ["lighter", 0.05]]:
 		if randf() < e[1] * (2.5 if man else 1.0) and (e[0] in Player.ITEM_NAME or e[0].begins_with("ammo:") or Items.LIST.has(e[0])):
 			got[e[0]] = randi_range(2, 7) if e[0].begins_with("ammo:") else 1
+	if c["kind"] == "soldier" and randf() < 0.6:
+		got["ammo:556" if randf() < 0.7 else "ammo:9mm"] = randi_range(5, 18)
 	var cash := randi_range(1, 14) if randf() < 0.3 else 0
 	player.money += cash
 	var out: Array[String] = []
@@ -173,11 +175,11 @@ class BodyAsk extends Ask:
 
 func to_save() -> Array:
 	return list.map(func(c: Dictionary) -> Array:
-		return [roundi(c["pos"].x), roundi(c["pos"].y), snappedf(c["look"].angle(), 0.01), c["kind"], c["floor"], int(c["at"]), int(c["searched"]), int(c["opened"])])
+		return [roundi(c["pos"].x), roundi(c["pos"].y), snappedf(c["look"].angle(), 0.01), c["kind"], c["floor"], int(c["at"]), int(c["searched"]), int(c["opened"]), c["salt"]])
 
 
 func from_save(a: Array) -> void:
 	near = {}
 	dragging = {}
 	list = a.map(func(c: Array) -> Dictionary:
-		return {"pos": Vector2(float(c[0]), float(c[1])), "look": Vector2.from_angle(float(c[2])), "kind": String(c[3]), "floor": int(c[4]), "at": float(c[5]), "searched": int(c[6]) > 0, "opened": int(c[7]) > 0})
+		return {"pos": Vector2(float(c[0]), float(c[1])), "look": Vector2.from_angle(float(c[2])), "kind": String(c[3]), "floor": int(c[4]), "at": float(c[5]), "searched": int(c[6]) > 0, "opened": int(c[7]) > 0, "salt": int(c[8]) if c.size() > 8 else int(absf(float(c[0]) * 3.0 + float(c[1]))) % 9973})

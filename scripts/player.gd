@@ -1722,6 +1722,8 @@ func _on_line(d: Vector2, reach: float) -> Array:
 		var along := to.dot(d)
 		# level < 0 = 같은 건물의 다른 층에 있어요. 작은 짐승은 맞히기 어려워요
 		var wide := 15.0 if not z is Animal else clampf(float(z.info()["body"]), 5.0, 15.0)
+		if z is Zombie:
+			wide *= maxf(1.0, z.size())
 		if along > 0.0 and along <= reach + 12.0 and absf(to.cross(d)) <= wide and z.get("level") >= 0:
 			found.append([along, z])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])

@@ -1697,6 +1697,11 @@ func _spawn_raid(base_count: int, note: String) -> void:
 		if rng.randf() * 100.0 < special:
 			kind = "brute" if cycle.day >= 2 and rng.randf() < 0.33 else "climber"
 		_make_zombie(cell, kind).alert(player.position)
+	# 열흘이 지나면 큰 무리에 거인이 섞여 오기도 해요
+	if not world.test_map and count >= 8 and Era.late(cycle.day) >= 10 and rng.randf() < 0.22:
+		var cell := _cell_around_player(rng, view_reach() + 120.0, view_reach() + 420.0)
+		if cell.x >= 0:
+			_make_zombie(cell, "giant").alert(player.position)
 
 
 ## 아침이 되면 멀리 있는 좀비부터 흩어져서 평소 수로 돌아가고, 먼 곳의 빈 상자 일부가 다시 채워져요.
@@ -1796,12 +1801,29 @@ func _activate(key: Vector2i) -> void:
 	_add_zombies(key, n)
 	# 마을과 대피소, 막힌 집에는 처음부터 있던 놈들이 있어요. 남겨 두고 떠났으면 그 자리에 그대로 있어요.
 	var nest: Array = _nests.get(key, world.foes_of(key))
+	if not _nests.has(key) and _giant_in(key):
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		var lair := world.random_open_in(key, rng, true)
+		if lair.x >= 0 and world.center_of(lair).distance_to(player.position) > view_reach():
+			_make_zombie(lair, "giant").set_meta("nest", key)
 	_nests[key] = []
 	for f: Array in nest:
 		var at := Vector2i(int(f[0]), int(f[1]))
 		if randf() > 0.35 + Difficulty.zombie_count / 110.0 or not world.walkable(at, 0):
 			continue
 		_make_zombie(at, String(f[2])).set_meta("nest", key)
+
+
+## 엿새가 지나면 가끔 거인이 사는 동네가 있어요. 쓰러뜨리면 다시 안 나와요
+const GIANT_DAY := 6
+
+func _giant_in(key: Vector2i) -> bool:
+	if world.test_map or cycle == null or Era.late(cycle.day) < GIANT_DAY or Difficulty.special_pct <= 0:
+		return false
+	if world.plan.kind_at(key) == Region.WILD or world.wards.has(key) or world.tier_of(key * Region.S + Vector2i(32, 32)) < 0.3:
+		return false
+	return posmod(hash([world.seed, key.x, key.y, "giant"]), 9) == 0
 
 
 ## 이 구역에 처음부터 있던 좀비를 하나 더해요. 아직 안 풀어 둔 구역이면 풀 때 같이 나와요
@@ -1863,7 +1885,15 @@ func _rebalance(full: bool) -> void:
 const LISTEN_DAY := 8
 
 func _day_kind(rng: RandomNumberGenerator, cell: Vector2i) -> String:
-	return _late_kind(rng, _base_kind(rng, cell))
+	var kind := _late_kind(rng, _base_kind(rng, cell))
+	if kind != "walker" or world.test_map:
+		return kind
+	# 보통 놈들 사이에도 몸이 부푼 놈, 허리 아래가 없는 놈, 군복을 입은 놈이 섞여 있어요
+	var site: String = world.plan.sites.get(world.sector_key(cell), "")
+	if world.plan.places.get(world.sector_key(cell), "") == "military" or site in ["fort_post", "fort_army"]:
+		return "soldier" if rng.randf() < 0.6 else kind
+	var r := rng.randf()
+	return "fat" if r < 0.07 else ("half" if r < 0.13 else ("soldier" if r < 0.15 else kind))
 
 
 func _base_kind(rng: RandomNumberGenerator, cell: Vector2i) -> String:

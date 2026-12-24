@@ -285,6 +285,24 @@ func shot_cast(m) -> void:
 	for i in 2:
 		var q = Customer.new(); q.world = m.world; q.shop_sim = m.shop; q.shop_cell = c; q.position = m.world.center_of(c + Vector2i(-1 + i, 4 - i)); m.customers.add_child(q); q.set_process(false); q.look = Vector2(0, 1)
 	m.cam.reset_smoothing()
+## 좀비들의 몸
+func undead(m, at: Vector2, step := 1.0) -> void:
+	var i := 0
+	for e in [["walker", 0], ["walker", 1], ["walker", 3], ["walker", 4], ["walker", 12], ["fat", 3], ["soldier", 2], ["half", 5], ["listener", 1], ["climber", 4], ["brute", 7], ["giant", 0]]:
+		var z = m.make_zombie_at(at); z.kind = e[0]; z.salt = e[1]; z.set_process(false); z.state = 2; z.moving = true; z.anim_phase = i * 1.3
+		var u: float = (i % 6 - 2.5) * 62.0 * step; var v: float = (i / 6 - 0.5) * 150.0 * step
+		z.position = at + Vector2(u + v, -u + v) * 0.72; z.look = [Vector2(-0.6, 1), Vector2(0, 1), Vector2(0.8, 1)][i % 3]; i += 1
+func shot_zoo(m) -> void:
+	var t = load("res://tests/base.gd").new(); var c: Vector2i = t.yard(m, 11, 11); t.free(); m.player.position = m.world.center_of(c + Vector2i(5, 5)); m.player.set_process(false); m.view.sight.on = false
+	for z in m.zombies.get_children(): z.queue_free()
+	await create_timer(0.6).timeout
+	for z in m.zombies.get_children(): z.queue_free()
+	undead(m, m.player.position + Vector2(20, 20)); m.player.position -= Vector2(300, 300) * 0.0; m.cam.zoom = Vector2.ONE * 2.0; m.cam.reset_smoothing()
+func shot_giant(m) -> void:
+	await go(m, "nightlife", Vector2i(32, 32)); m.view.sight.on = false; m.player.set_process(false); var p = m.player.position
+	for z in m.zombies.get_children(): z.queue_free()
+	var g = m.make_zombie_at(p + Vector2(10, 150), "giant"); g.salt = 0; g.look = Vector2(0.9, 0.5); g.roar_t = 0.4; g.set_process(false)
+	for i in 9: var z = m.make_zombie_at(p + Vector2(-70 - i * 34, 95 + (i * 71) % 120), ["walker", "walker", "soldier", "fat", "half"][i % 5]); z.set_process(false); z.state = 2; z.moving = true; z.anim_phase = i; z.look = Vector2(1, 0.5)
 ## 탈것 여섯 가지
 func shot_cars(m) -> void:
 	await go(m, "airport", Vector2i(32, 48)); m.player.position += Vector2(0, 90)

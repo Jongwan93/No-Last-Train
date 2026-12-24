@@ -65,6 +65,7 @@ def cut(rgb, a, foot, r):
         return None
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
     im = np.dstack([np.clip(rgb[y0:y1, x0:x1], 0, 255).astype(np.uint8), a8[y0:y1, x0:x1]])
+    im[im[..., 3] == 0] = 0      # 안 보이는 점의 색은 버려요 (파일이 작아져요. 가장자리는 게임이 불러올 때 채워요)
     return im, foot[0] * r - x0, foot[1] * r - y0, r
 
 

@@ -183,10 +183,10 @@ func explode(at: Vector2, r: float) -> void:
 
 
 ## 쓰러진 좀비를 그 자리에 남겨요.
-func corpse(pos: Vector2, look: Vector2, kind: String) -> void:
-	_stain(pos, randf_range(13.0, 19.0))
+func corpse(pos: Vector2, look: Vector2, kind: String, salt := -1) -> void:
+	_stain(pos, randf_range(13.0, 19.0) * (2.0 if kind == "giant" else 1.0))
 	if bodies != null:
-		bodies.add(pos, look, kind, _floor_of(pos))
+		bodies.add(pos, look, kind, _floor_of(pos), salt)
 
 
 ## 소화기의 흰 가루
@@ -1319,7 +1319,7 @@ func _draw_corpses() -> void:
 		var rot := clampf((old - 3000.0) / 26000.0, 0.0, 0.62)
 		modulate_corpse = fade
 		if Art.ready():
-			var salt := int(absf(c["pos"].x * 3.0 + c["pos"].y)) % 9973
+			var salt: int = c["salt"]
 			var own := _zombie_tint(c["kind"], salt)
 			if c["kind"] == "person":
 				own = ["human", Art.tints(Color("5f7f9f"), Color("d0a486"), Color("5a5248"), Color("2b2a2a"), HAIR[salt % HAIR.size()])]
@@ -3802,24 +3802,36 @@ const RAGS: Array[Array] = [
 const HAIR: Array[Color] = [Color("2a221c"), Color("3d2f22"), Color("55452f"), Color("5e5c58"), Color("1d1b1b"), Color("4a3020")]
 
 
+## 보통 좀비의 몸: 마른 몸, 머리 긴 몸, 길쭉한 몸, 팔이 뜯긴 몸, 불에 탄 몸
+const BODIES: Array[String] = ["zombie", "zombie2", "zombie", "ztall", "zarm", "zombie2", "zombie", "zombie2", "zarm", "ztall", "zombie", "zombie2", "zburn"]
+
+
 ## 좀비의 [그림 이름, 재질 색들]. salt = 한 놈마다 다른 숫자
 static func _zombie_tint(kind: String, salt: int) -> Array:
 	var rag: Array = RAGS[salt % RAGS.size()]
-	var skin := Color("a3ad8c").lerp(Color("b5a994"), float(salt / 7 % 5) * 0.2)
+	var skin := Color("8b967a").lerp(Color("a3958a"), float(salt / 7 % 5) * 0.2)
 	match kind:
+		"fat":
+			return ["zfat", Art.tints(rag[0].lightened(0.06), skin.lerp(Color("8f9478"), 0.6), rag[1], Color("35302a"), HAIR[salt / 3 % HAIR.size()])]
+		"half":
+			return ["zhalf", Art.tints(rag[0], skin, rag[1], Color("35302a"), HAIR[salt / 3 % HAIR.size()])]
+		"soldier":
+			return ["zsold", Art.tints(Color("5f6349"), skin, Color("55583f"), Color("2f2a22"), HAIR[0], Color("555b3e"), Color("575d42"))]
+		"giant":
+			return ["zhulk", Art.tints(Color("5a5048"), Color("9a8a7c"), Color("3d3c40"), Color("2a2622"), HAIR[0])]
 		"listener":
 			# 눈먼 놈: 핏기 없이 허옇고, 옷도 거의 삭았어요
-			return ["zombie2", Art.tints(Color("6b6660"), Color("e4ded6"), Color("4a4642"), Color("d8cfc6"), Color("cfc8bf"))]
+			return ["zblind", Art.tints(Color("6b6660"), Color("e4ded6"), Color("4a4642"), Color("d8cfc6"), Color("cfc8bf"))]
 		"climber":
 			return ["crawler", Art.tints(rag[0].darkened(0.3), Color("93889c"), rag[1].darkened(0.25), Color("2a2622"), Color("1f1c1f"))]
 		"brute":
 			return ["brute", Art.tints(rag[0].lerp(Color("6e3a30"), 0.5), Color("a58c78"), rag[1], Color("2a2622"), HAIR[salt % HAIR.size()])]
-	return ["zombie" if salt % 5 < 3 else "zombie2", Art.tints(rag[0], skin, rag[1], Color("35302a"), HAIR[salt / 3 % HAIR.size()])]
+	return [BODIES[salt % BODIES.size()], Art.tints(rag[0], skin, rag[1], Color("35302a"), HAIR[salt / 3 % HAIR.size()])]
 
 
 func _draw_zombie(z: Zombie) -> void:
 	var pose := "shamble"
-	if z.attack_t >= 0.0 or z.bashing:
+	if z.attack_t >= 0.0 or z.bashing or z.roar_t >= 0.0:
 		pose = "lunge"
 	elif z.state == Zombie.State.CHASE or z.kind == "listener":
 		pose = "reach"
@@ -3830,9 +3842,13 @@ func _draw_zombie(z: Zombie) -> void:
 		pal = BRUTE_LOOK
 	if Art.ready():
 		var t := clampf(z.attack_t / Zombie.ATTACK_WINDUP, 0.0, 1.0) if z.attack_t >= 0.0 else fposmod(_time * 1.6, 1.0)
+		if z.roar_t >= 0.0:
+			t = 0.35 + 0.06 * sin(_time * 34.0)      # 두 팔을 벌리고 소리를 질러요
+		if z.lurking() and z.state == Zombie.State.WANDER:
+			pose = "down"
 		var own: Array = z.get_meta("look", [])
 		if own.is_empty():
-			own = _zombie_tint(z.kind, int(z.get_instance_id() / 64 % 9973))
+			own = _zombie_tint(z.kind, z.salt)
 			z.set_meta("look", own)
 		_person_art([own[0]], own[1], z.position, z.lift, z.look, z.anim_phase, z.moving, true, pose, t, z.hurt_flash / 0.2)
 		return
@@ -4001,7 +4017,7 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 	var surface := world.lift_of(world.roof_of(world.cell_of(pos))) * WorldMap.LOW_H if lift > 0.5 else 0.0
 	var height := lift * WorldMap.LOW_H
 	if not pose in ["down", "sit", "ride", "scoot", "cycle", "horse"]:
-		var shrink := clampf(1.0 - maxf(0.0, height - surface) / 160.0, 0.5, 1.0) * (1.35 if who[0] == "brute" else 1.0)
+		var shrink := clampf(1.0 - maxf(0.0, height - surface) / 160.0, 0.5, 1.0) * float({"brute": 1.45, "zfat": 1.2, "zhulk": 2.5}.get(who[0], 1.0))
 		_m.poly(_ellipse(ground - Vector2(-3, surface), 13.0 * shrink, 6.0 * shrink), Color(0, 0, 0, 0.38 * alpha))
 	var at := ground - Vector2(0, height)
 	var hurt := clampf(flash, 0.0, 1.0) * 0.6

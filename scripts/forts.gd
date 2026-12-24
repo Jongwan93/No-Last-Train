@@ -410,12 +410,18 @@ func _ruin(key: Vector2i) -> void:
 		var c := Traces.spot(p, rng.randi_range(1, int(p["deep"]) - 8), rng.randi_range(5, int(p["wide"]) + 2))
 		if not world.walkable(c, 0):
 			continue
+		# 군인들이 지키던 곳에서는 군복을 입은 놈들이 일어나요
+		var who := "walker"
+		if rng.randf() < (0.8 if big else (0.65 if p["kind"] == "army" else 0.0)):
+			who = "soldier"
+		elif rng.randf() < 0.12:
+			who = "half"
 		if main._zactive.has(key):
-			main._make_zombie(c, "walker").set_meta("nest", key)
+			main._make_zombie(c, who).set_meta("nest", key)
 			if not main._nests.has(key):
 				main._nests[key] = []
 		else:
-			kinds.append([c.x, c.y, "walker"])
+			kinds.append([c.x, c.y, who])
 	if not main._zactive.has(key):
 		main._nests[key] = kinds
 

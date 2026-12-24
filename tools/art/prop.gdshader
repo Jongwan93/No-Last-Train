@@ -11,6 +11,14 @@ uniform vec2 cell = vec2(80.0, 96.0);
 uniform vec2 foot = vec2(40.0, 72.0);
 uniform float dirt = 1.0;
 uniform float glossy = 0.0;  // 탈것이 하늘을 얼마나 비추는지
+// 부서진 탈것: 앞뒤가 찌그러지고, 지붕이 내려앉고, 뒤집히고, 타요
+uniform float yaw = 0.0;               // 차가 향한 쪽
+uniform vec4 crush = vec4(0.0);        // 앞: x = 어디부터, y = 왼쪽이 눌린 배수, z = 오른쪽, w = 솟은 높이 (배수가 0이면 멀쩡해요)
+uniform vec4 crushb = vec4(0.0);       // 뒤
+uniform vec4 roll = vec4(0.0);         // x = 옆으로 구른 각도, y = 들린 높이, z = 앞뒤 기울기, w = 우그러진 정도
+uniform vec2 roofk = vec2(9.0, 1.0);   // 이 높이부터 위가 이만큼 눌려요
+uniform float burn = 0.0;
+uniform float bare = 0.0;              // 유리가 다 깨졌어요
 uniform float reach = 2.5;   // 그림자가 얼마나 멀리 지는지 (칸)
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -37,10 +45,31 @@ float one(vec3 p, int i) {
 	vec2 e = k == 1 ? vec2(length(q.xz) - h.x, abs(q.y) - h.y) : (k == 2 ? vec2(length(q.xy) - h.x, abs(q.z) - h.z) : vec2(length(q.yz) - h.y, abs(q.x) - h.x));
 	e += r; return min(max(e.x, e.y), 0.0) + length(max(e, 0.0)) - r;
 }
+bool bent() { return crush.y > 0.0 || crushb.y > 0.0 || roll.x != 0.0 || roll.w > 0.0 || roofk.y > 1.0; }
+vec3 bend(vec3 p) {
+	if (!bent() && roll.y == 0.0 && roll.z == 0.0) return p;
+	float s = sin(yaw); float c = cos(yaw);
+	vec3 q = vec3(c * p.x + s * p.y, -s * p.x + c * p.y, p.z - roll.y);
+	float a = sin(roll.x); float b = cos(roll.x); q.yz = vec2(b * q.y + a * q.z, -a * q.y + b * q.z);
+	q.z -= roll.z * q.x;
+	if (roll.w > 0.0) q += (vec3(noise(q * 4.5 + 3.0), noise(q * 4.5 + 17.0), noise(q * 4.5 + 31.0)) - 0.5) * roll.w;
+	if (roofk.y > 1.0 && q.z > roofk.x) q.z = roofk.x + (q.z - roofk.x) * roofk.y * (1.0 + 0.5 * q.y);
+	float wrink = noise(vec3(q.x * 9.0, q.y * 5.0, q.z * 7.0) + 5.0) - 0.5;
+	if (crush.y > 0.0 && q.x > crush.x) {
+		float e = q.x - crush.x; float k = mix(crush.y, crush.z, smoothstep(-0.55, 0.55, q.y));
+		q.z -= crush.w * smoothstep(0.0, 0.5, e) * smoothstep(0.15, 0.45, q.z) * (k - 1.0); q.x = crush.x + e * k + wrink * 0.22 * min(e * 5.0, 1.0); q.y += wrink * 0.12;
+	}
+	if (crushb.y > 0.0 && q.x < -crushb.x) {
+		float e = -q.x - crushb.x; float k = mix(crushb.y, crushb.z, smoothstep(-0.55, 0.55, q.y));
+		q.z -= crushb.w * smoothstep(0.0, 0.5, e) * smoothstep(0.15, 0.45, q.z) * (k - 1.0); q.x = -crushb.x - e * k + wrink * 0.22 * min(e * 5.0, 1.0); q.y += wrink * 0.12;
+	}
+	return vec3(c * q.x - s * q.y, s * q.x + c * q.y, q.z);
+}
 float map(vec3 p, out int who) {
 	float d = 1e3; who = 0;
+	p = bend(p);
 	for (int i = 0; i < count; i++) { float x = one(p, i); if (x < d) { d = x; who = i; } }
-	return d;
+	return bent() ? d * 0.5 : d;
 }
 float mapd(vec3 p) { int w; return map(p, w); }
 
@@ -53,7 +82,7 @@ void fragment() {
 	vec3 ro = turn(vec3(px.x, 0.0, 0.0) - vec3(0.0, 0.8660254, -0.5) * px.y) - rd * 6.0;
 	vec3 L = normalize(turn(vec3(-0.62, 0.85, 0.5)));
 	float t = 0.0; bool hit = false; int who = 0;
-	for (int i = 0; i < 110; i++) {
+	for (int i = 0; i < (bent() ? 260 : 110); i++) {
 		float d = map(ro + rd * t, who);
 		if (d < 0.001) { hit = true; break; }
 		t += d * 0.9; if (t > 12.0) break;
@@ -68,7 +97,7 @@ void fragment() {
 		float dark = 1.0 - min(clamp(m, 0.0, 1.0), near);
 		COLOR = dark > 0.3 ? vec4(vec3(dark), 15.0 / 16.0) : vec4(0.0);
 	} else {
-		vec3 p = ro + rd * t; vec3 q = into(p, who); int m = int(c2[who].y);
+		vec3 p = ro + rd * t; vec3 q = into(bend(p), who); int m = int(c2[who].y);
 		bool coat = m == 6 || m == 9;      // 게임에서 색을 곱하는 곳 (6 칠한 쇠, 9 천)
 		if (m == 9) m = 3;
 		vec2 e = vec2(0.003, -0.003);
@@ -97,6 +126,26 @@ void fragment() {
 		} else if (m == 5) { col *= 0.55 + 0.9 * noise(q * 30.0 + sd); }
 		else col *= 0.9 + 0.2 * noise(q * 14.0 + sd);
 		if (glossy > 0.0 && m == 10) col *= 0.86;
+		if (bare > 0.0 && m == 4) {
+			// 깨진 창: 안이 시커멓고, 가장자리에만 조각이 남았어요
+			float shard = step(0.63, noise(q * 13.0 + sd));
+			col = mix(vec3(0.028, 0.026, 0.026), vec3(0.42, 0.5, 0.52), shard * (1.0 - burn)); shine = shard * (1.0 - burn); m = 8;
+		}
+		if (bent() && burn == 0.0 && (m == 6 || m == 10)) {
+			// 우그러진 데는 칠이 벗겨져서 맨 쇠와 녹이 보여요
+			float hurt = noise(p * 6.0 + 2.0) * 0.6 + noise(p * 19.0) * 0.4;
+			if (hurt > 0.6) { col = mix(vec3(0.33, 0.31, 0.29), vec3(0.32, 0.17, 0.09), noise(p * 11.0)); m = 2; shine = 0.1; }
+		}
+		if (burn > 0.0) {
+			// 다 탄 차: 그을음과 녹, 위쪽엔 허연 재
+			float a = noise(p * 3.6 + 1.0) * 0.65 + noise(p * 12.0) * 0.35;
+			vec3 soot = vec3(0.085, 0.078, 0.074) * (0.7 + 0.6 * noise(p * 20.0));
+			vec3 rust = mix(vec3(0.34, 0.165, 0.085), vec3(0.45, 0.27, 0.16), noise(p * 9.0 + 7.0));
+			bool void_in = c2[who].y == 4.0;
+			vec3 done = mix(soot, rust, smoothstep(0.4, 0.62, a));
+			done = mix(done, vec3(0.47, 0.44, 0.41), 0.75 * smoothstep(0.5, 0.9, n.z) * smoothstep(0.52, 0.7, noise(p * 5.5 + 13.0)));
+			col = void_in ? vec3(0.02) : mix(col, done, burn); shine = 0.0; m = 2;
+		}
 		if (m != 7) col *= mix(1.0, 0.62 + 0.56 * noise(p * 5.0 + 9.0), 0.55 * dirt);
 		float sh = 1.0; float st = 0.02;
 		for (int i = 0; i < 24; i++) { float d = mapd(p + n * 0.006 + L * st); sh = min(sh, 10.0 * d / st); st += clamp(d, 0.012, 0.1); if (d < 0.0008 || st > 1.6) break; }

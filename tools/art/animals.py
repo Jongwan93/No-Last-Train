@@ -10,19 +10,20 @@ from PIL import Image
 from shrink import CH, CW, FX, FY, GAIN, R, cut, layers, load, polish, prop, stacked
 
 
-def frames(path, dirs, n, cw, ch, foot, own):
+def frames(path, dirs, n, cw, ch, foot, own, R=R):
     """그림 하나를 방향과 장마다, 재질마다 오려요"""
     rgb, mat = load(path)
     mat = np.where(np.isin(mat, own), 9, mat)
     mat = np.where(mat == 11, -1, mat)
     lay = layers(rgb, mat, sorted(GAIN), R)
     polish(lay, 0.8)
+    fine = 5 if len(own) == 3 else 1      # 좀비는 장수가 많아서 색을 조금 거칠게 해요 (파일이 훨씬 작아져요)
     out, w, h = {}, round(cw * R), round(ch * R)
     for k, (col, a) in stacked(lay).items():
         for d in range(dirs):
             for i in range(n):
                 box = np.s_[d * h:(d + 1) * h, i * w:(i + 1) * w]
-                one = cut(col[box] * GAIN[k], a[box], foot, R)
+                one = cut(np.round(col[box] * GAIN[k] / fine) * fine, a[box], foot, R)
                 if one:
                     out[d, i, k] = one
     return out
@@ -31,6 +32,12 @@ def frames(path, dirs, n, cw, ch, foot, own):
 def beast(path):
     who, anim, dirs, n, cw, ch, fx, fy = os.path.basename(path)[:-4].split("-")
     return who, anim, int(dirs), int(n), frames(path, int(dirs), int(n), int(cw), int(ch), (int(fx), int(fy)), range(2, 9))
+
+
+def ghoul(path):
+    """좀비 (bake_people.gd). 옷과 살은 게임에서 색을 곱하니까 재질마다 따로 둬요"""
+    who, anim, dirs, n, cw, ch, fx, fy, _ = os.path.basename(path)[:-4].split("-")
+    return who, anim, 8, int(n), frames(path, 8, int(n), int(cw), int(ch), (int(fx), int(fy)), (6, 7, 8), 1.2 if int(cw) > 150 else R)
 
 
 def trough(path):
@@ -51,6 +58,7 @@ if __name__ == "__main__":
     all_of = glob.glob(raw + "/*.png")
     with Pool(6) as pool:
         got = pool.map(beast, sorted(p for p in all_of if os.path.basename(p).count("-") == 7)) + \
+            pool.map(ghoul, sorted(p for p in all_of if p.endswith("-z.png"))) + \
             pool.map(rider, sorted(p for p in all_of if p.endswith("-horse-4.png"))) + \
             pool.map(trough, sorted(p for p in all_of if os.path.basename(p).startswith("s_K")))
         things = {}
@@ -61,7 +69,7 @@ if __name__ == "__main__":
     pieces = [(who, anim, d, i, k, one) for who, anim, _, _, f in got for (d, i, k), one in f.items()]
     pieces += [("@", name, 0, 0, 0, one) for name, one in things.items()]
     pieces.sort(key=lambda p: -p[5][0].shape[0])
-    WIDE, GAP = 4096, 3
+    WIDE, GAP = 8192, 3
     x = y = tall = 0
     spots, same = [], {}
     for p in pieces:
@@ -85,7 +93,7 @@ if __name__ == "__main__":
         if who == "@":
             book["@"][anim] = [px, py, w, h, round(float(one[1]), 2), round(float(one[2]), 2), one[3]]
             continue
-        book[who][anim][d * count[who, anim] + i].append([int(k), px, py, w, h, round(float(one[1]), 2), round(float(one[2]), 2), R])
+        book[who][anim][d * count[who, anim] + i].append([int(k), px, py, w, h, round(float(one[1]), 2), round(float(one[2]), 2), one[3]])
     for who, anims in book.items():
         for f in anims.values() if who != "@" else []:
             for one in f:

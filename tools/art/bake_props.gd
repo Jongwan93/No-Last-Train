@@ -20,6 +20,8 @@ var _view: SubViewport
 var _rects: Array[ColorRect] = []
 var _shader := Shader.new()
 var _out := ""
+var _harm := {}                    # 지금 굽는 차가 어떻게 부서졌는지 (prop.gdshader의 값들)
+const HARM := {"crush": Vector4.ZERO, "crushb": Vector4.ZERO, "roll": Vector4.ZERO, "roofk": Vector2(9.0, 1.0), "burn": 0.0, "bare": 0.0}
 
 
 func _initialize() -> void:
@@ -66,11 +68,25 @@ func _initialize() -> void:
 				continue
 			# 어느 쪽을 봐도 들어가는 칸의 크기. 그림자는 오른쪽 위로 져요
 			var v: Dictionary = all[id]
+			if v.has("wreck"):
+				continue
 			var r := Vector2(v["l"], v["w"]).length() * 0.5 * 45.2548
 			var shade: float = v["h"] if v["shadow"] else 0.0
 			var foot := Vector2i(ceili(r) + 6, ceili(r * 0.5 + maxf(v["h"], shade * 0.6)) + 8)
 			var cell := Vector2i(ceili((r * 2.0 + 12.0 + shade * 0.8) / 20.0) * 20, ceili((foot.y + r * 0.5 + 8.0) / 20.0) * 20)
 			await _sheet("v_" + id, v["parts"], 32, cell, foot, 1, v["shadow"])
+	if part == "wreck":
+		# 부서진 차들. 열여섯 방향이면 충분해요. animals.py가 둘째 장에 모아요
+		var all: Dictionary = load(get_script().resource_path.get_base_dir() + "/vehicles.gd").new().wrecks()
+		for id: String in all:
+			if args.size() > 2 and not args[2].split(",").has(id):
+				continue
+			var v: Dictionary = all[id]
+			var r := Vector2(v["l"], v["w"]).length() * 0.5 * 45.2548
+			var foot := Vector2i(ceili(r) + 8, ceili(r * 0.5 + v["h"]) + 10)
+			_harm = v["harm"]
+			await _sheet("w_" + id, v["parts"], 16, Vector2i(ceili((r * 2.0 + 16.0 + v["h"] * 0.8) / 20.0) * 20, ceili((foot.y + r * 0.5 + 10.0) / 20.0) * 20), foot, 1, true)
+			_harm = {}
 	quit()
 
 
@@ -97,8 +113,11 @@ func _sheet(id: String, parts: Array, n: int, cell: Vector2i, foot: Vector2i, wa
 			r.size = cell * SS
 			r.position = Vector2(k * cell.x, 0) * SS
 			_send(r.material, parts, i, n, way)
-			var veh := id.begins_with("v_")
-			for pair: Array in [["cell", Vector2(cell)], ["foot", Vector2(foot)], ["dirt", 0.1 if veh else 0.35], ["glossy", 1.0 if veh else 0.0],
+			var veh := id.begins_with("v_") or id.begins_with("w_")
+			r.material.set_shader_parameter("yaw", TAU * i / n)
+			for key: String in HARM:
+				r.material.set_shader_parameter(key, _harm.get(key, HARM[key]))
+			for pair: Array in [["cell", Vector2(cell)], ["foot", Vector2(foot)], ["dirt", (0.1 if _harm.is_empty() else 0.75) if veh else 0.35], ["glossy", (1.0 if _harm.is_empty() else 0.35) if veh else 0.0],
 					["reach", 0.45 if id.begins_with("f_") else (0.9 if id.begins_with("s_") or id.begins_with("j_") else (3.2 if shadow else 0.0))]]:
 				r.material.set_shader_parameter(pair[0], pair[1])
 		for k in 2:
@@ -123,7 +142,7 @@ func _send(mat: ShaderMaterial, parts: Array, i: int, n: int, way: int) -> void:
 		var ang := 0.0
 		if way == 1:
 			mid = mid.rotated(turn)
-			ang = turn
+			ang = turn + (p[13] if p.size() > 13 else 0.0)
 		else:
 			match i:
 				1: mid = Vector2(-mid.y, mid.x); ang = PI * 0.5

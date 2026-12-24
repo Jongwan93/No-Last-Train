@@ -14,6 +14,13 @@ uniform float ppm = 35.0;           // 1미터가 몇 픽셀인지 (최종 그�
 uniform vec2 cell = vec2(96.0, 112.0);
 uniform vec2 foot = vec2(48.0, 90.0);
 uniform vec4 patchy = vec4(0.0);    // 짐승의 얼룩: x = 얼룩이 시작되는 정도(0이면 없음), yz = 몸이 향한 쪽, w = 씨앗
+uniform vec4 gore = vec4(0.0);       // 벌어진 입, 드러난 갈비뼈, 눈 (0 허연 눈, 1 없음, 2 붉은 눈), 불에 탄 정도
+uniform float torn = 0.0;           // 옷이 찢어진 정도
+uniform float head_k = 1.0;         // 머리의 크기
+uniform float jaw = 0.0;            // 턱이 내려온 길이 (미터)
+uniform vec3 chest = vec3(0.0, -50.0, 0.0);
+uniform vec3 chest_up = vec3(0.0, 1.0, 0.0);
+uniform vec3 chest_front = vec3(0.0, 0.0, 1.0);
 uniform float dust = 0.35;          // 흙먼지가 묻는 높이 (미터)
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -88,8 +95,17 @@ void fragment() {
 			vec3 o = vec3(dot(p.xz, patchy.yz), p.y, dot(p.xz, vec2(-patchy.z, patchy.y)));
 			if (noise(o * 3.4 + patchy.w) > patchy.x) mat = 1;
 		}
-		vec3 col = tint[mat].rgb; float rough = tint[mat].a;
+		int kind = int(pm[who].z);
 		vec3 qn = q + seed;
+		bool dead = gore.x > 0.0;
+		vec3 cp = p - chest; float cx = dot(cp, cross(chest_up, chest_front)); float cy = dot(cp, chest_up); float cz = dot(cp, chest_front);
+		if (dead && torn > 0.0 && (mat == 0 || mat == 2)) {
+			// 찢어진 옷 사이로 살이 보여요
+			float hole = noise(qn * vec3(11.0, 7.0, 11.0) + 9.0) * 0.7 + noise(qn * 26.0) * 0.3;
+			if (hole > 0.86 - torn * (mat == 0 ? 0.3 : 0.18)) mat = 1;
+		}
+		if (dead && mat == 4 && noise(qn * 17.0 + 4.0) > 0.72) mat = 1;      // 뭉텅뭉텅 빠진 머리카락
+		vec3 col = tint[mat].rgb; float rough = tint[mat].a;
 		// 옷 주름: 재질이 천이면 면을 울퉁불퉁하게
 		if (rough > 0.5) {
 			vec3 w = qn * vec3(9.0, 17.0, 9.0); float h0 = noise(w); float g = 0.05;
@@ -98,8 +114,39 @@ void fragment() {
 			col *= 0.82 + 0.36 * noise(qn * 13.0);
 			col *= 0.9 + 0.2 * noise(qn * 45.0);
 		} else col *= 0.93 + 0.14 * noise(qn * 30.0);
-		int kind = int(pm[who].z);
-		if (mat == 1 && kind == 9) {
+		bool wet = false;
+		if (dead && mat == 1 && kind != 9) {
+			// 비치는 핏줄과 멍
+			float vein = abs(noise(qn * 15.0) - 0.5);
+			col *= mix(0.74, 1.0, smoothstep(0.0, 0.09, vein));
+			col = mix(col, col * vec3(0.62, 0.5, 0.62), smoothstep(0.55, 0.75, noise(qn * 7.0 + 5.0)));
+			if (kind == 21) col = mix(col, vec3(0.5, 0.2, 0.16), 0.6);      // 곪은 혹
+			if (kind == 8) col = mix(col, vec3(0.42, 0.44, 0.33), 0.35);
+		}
+		if (mat == 9 && kind == 20) { col = vec3(0.2, 0.035, 0.03) * (0.7 + 0.7 * noise(p * 40.0)); wet = true; }
+		if (mat == 8 && kind == 22) col = vec3(0.66, 0.6, 0.47);
+		if (dead && mat == 1 && kind == 9) {
+			// 좀비의 얼굴: 움푹 꺼진 눈, 뜯긴 뺨, 크게 벌어진 입과 이빨
+			vec3 f = q / head_k; f.y -= jaw / head_k; float front = smoothstep(0.0, 0.035, f.z);
+			col *= 0.8;
+			col *= 1.0 - 0.45 * front * smoothstep(0.03, 0.05, abs(f.x)) * smoothstep(0.03, 0.0, abs(f.y + 0.0));   // 꺼진 볼
+			vec2 ep = vec2(abs(f.x) - 0.034, (f.y - 0.05) * 1.05);
+			if (gore.z != 1.0) {
+				float socket = smoothstep(0.034, 0.02, length(ep)) * front;
+				col = mix(col, vec3(0.045, 0.02, 0.022), 0.95 * socket);
+				if (length(ep) < 0.0135 && front > 0.5) { col = gore.z == 2.0 ? vec3(1.0, 0.42, 0.2) : vec3(1.0, 0.98, 0.8); wet = true; }
+			} else col = mix(col, col * 0.55, smoothstep(0.03, 0.01, length(ep)) * front * 0.8);
+			float drop = jaw / head_k;
+			vec2 mp = vec2(f.x / (0.031 + 0.007 * gore.x), (f.y + 0.018 + drop * 0.55) / (0.02 + drop * 0.62));
+			float ml = length(mp);
+			float blot = smoothstep(1.9, 1.0, ml) * front * step(0.35, noise(qn * 34.0) + 0.25 * (1.9 - ml));
+			col = mix(col, vec3(0.24, 0.03, 0.025), 0.9 * blot);
+			if (ml < 1.0 && front > 0.4) {
+				col = vec3(0.05, 0.008, 0.01);
+				if (abs(mp.y) > 0.56 && fract(f.x * 78.0) > 0.28) col = vec3(0.72, 0.66, 0.48);
+				wet = true;
+			}
+		} else if (mat == 1 && kind == 9) {
 			// 얼굴: 눈가의 그늘, 코, 입
 			vec3 f = q; float front = smoothstep(0.02, 0.06, f.z);
 			float eye = smoothstep(0.026, 0.012, length(vec2(abs(f.x) - 0.033, (f.y - 0.052) * 1.3)));
@@ -110,11 +157,32 @@ void fragment() {
 		if (blood.x > 0.0) {
 			// 핏자국과 때
 			float s1 = noise(qn * 8.0 + 3.1) * 0.65 + noise(qn * 21.0) * 0.35;
-			float chest = (mat == 0 && kind == 1) ? 0.13 * smoothstep(-0.02, 0.06, n.z * 0.5 + 0.2) : 0.0;
+			float chest_b = (mat == 0 && kind == 1) ? 0.13 * smoothstep(-0.02, 0.06, n.z * 0.5 + 0.2) : 0.0;
 			float hands = (kind == 7) ? 0.24 : 0.0;
-			float b = smoothstep(0.70, 0.76, s1 + chest * blood.x + hands);
-			col *= 0.72 + 0.45 * noise(qn * 6.0);
-			if (b > 0.5) { col = vec3(0.21, 0.035, 0.03) * (0.8 + 0.4 * noise(qn * 30.0)); mat = 9; }
+			float b = smoothstep(0.70, 0.76, s1 + chest_b * blood.x + hands);
+			if (dead && (mat == 0 || mat == 9 || mat == 1) && cz > 0.0 && kind != 9 && kind != 7) {
+				// 입에서 가슴으로 흘러내린 피
+				float bib = smoothstep(0.13, 0.03, abs(cx + 0.02 * sin(cy * 40.0))) * smoothstep(-0.2, 0.12, cy);
+				b = max(b, step(0.62, bib * 0.75 + noise(vec3(cx * 40.0, cy * 9.0, seed)) * 0.45));
+			}
+			if (!wet) col *= 0.72 + 0.45 * noise(qn * 6.0);
+			if (b > 0.5 && !wet) { col = vec3(0.17, 0.026, 0.022) * (0.7 + 0.6 * noise(qn * 30.0)); mat = 9; }
+			if (gore.y > 0.0 && cz > 0.02 && kind != 7 && kind != 9 && (mat == 0 || mat == 1 || mat == 9)) {
+				// 뜯겨 나간 살 사이로 드러난 갈비뼈
+				float hole = length(vec2((cx - 0.045) / 0.095, (cy - 0.02) / 0.15)) + 0.5 * noise(vec3(cx, cy, seed) * 24.0) - 0.25;
+				if (hole < gore.y) {
+					float rib = smoothstep(0.25, 0.5, abs(fract((cy + cx * 0.5) * 21.0) - 0.5) * 2.0);
+					col = mix(vec3(0.13, 0.015, 0.018), vec3(0.7, 0.62, 0.46), rib * smoothstep(gore.y, gore.y - 0.25, hole)); mat = 9; wet = true;
+				}
+			}
+			if (gore.w > 0.0 && !wet) {
+				// 불에 탄 몸: 새까맣게 그을리고, 갈라진 틈이 붉어요
+				float crack = smoothstep(0.045, 0.0, abs(noise(qn * 12.0 + 2.0) - 0.5));
+				col = mix(vec3(0.075, 0.066, 0.062) * (0.6 + 0.9 * noise(qn * 22.0)), vec3(0.5, 0.12, 0.07), crack * 0.85);
+				col = mix(col, vec3(0.3, 0.12, 0.09), smoothstep(0.7, 0.8, noise(p * 13.0 + 8.0)) * 0.7);
+				mat = 9;
+			}
+			if (wet && mat != 9) mat = 9;
 		}
 		// 바짓단과 신발의 흙먼지
 		col = mix(col, col * vec3(0.66, 0.58, 0.48), 0.8 * smoothstep(dust, 0.0, p.y) * noise(p * 14.0 + 3.0));
