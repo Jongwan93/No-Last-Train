@@ -75,17 +75,23 @@ Sooner or later you have to sleep. Shut the door, lie down and hours slip by, un
 
 Rain drowns your footsteps, and thunder can cover a gunshot. It also soaks your clothes and leaves you short of breath. Keep an ear out: when the crickets and birds stop, something is close.
 
+A bite may carry something worse than the wound. There is no meter for it: watch for the fever, rest, eat well, and hope. If you catch it early, there is a harder way out.
+
 ### Line 4 · Home and Shop
 
 <img src="docs/images/base.jpg" alt="A lit base with a workbench, a market stall and a solar panel" width="100%">
 
 Block every way in, and the place is yours. Set up a workbench, a garden and a generator, take in residents, and open a stall for customers. Do well, and raiders will hear about it. If you die, your base stays, and one of your residents carries on.
 
+Water comes from taps while they last, then from rain barrels and rivers, and it has to be boiled. Raw food spoils. Cook it, smoke it, dry it or bury it in a jar. Put a tape on when the quiet gets to you, but keep it low.
+
 ### Line 5 · Weapons
 
 <img src="docs/images/guns.jpg" alt="Side views of some of the guns" width="100%">
 
 73 guns, from pistols to sniper rifles and rocket launchers, plus 14 attachments. Recoil, fire rate, range, weight and ammo differ from gun to gun. Melee weapons cut through everyone standing in front of you.
+
+When a fight isn't worth it, throw an alarm clock the other way. Bottles and firecrackers work too. Fire works on everything, including the house you're standing in.
 
 ### Line 6 · Vehicles
 
@@ -100,7 +106,7 @@ Block every way in, and the place is yours. Set up a workbench, a garden and a g
   </tr>
 </table>
 
-26 vehicles to drive, from bicycles, sedans and buses to fire engines, boats and helicopters. Fuel them, fix them with spare parts, and pack your life into the trunk.
+26 vehicles to drive, from bicycles, sedans and buses to fire engines, boats and helicopters. Fuel them, fix them with spare parts, and pack your life into the trunk. Engines, tires and batteries wear out separately. Bolt on steel plates, tow a trailer, strip a wreck, or fit out a camper and live on the road.
 
 ### Line 7 · Animals
 
@@ -109,6 +115,25 @@ Block every way in, and the place is yours. Set up a workbench, a garden and a g
 Pigeons burst into the air when something moves below them. Stray dogs hunt in packs at night, and deer and boar roam the woods.
 
 Some animals were left behind, and a little food goes a long way. Win over chickens, cows, pigs, sheep and horses, lead them into a fenced yard and keep the trough full. They give eggs, milk and wool, and they have young. They also make noise, and the dead are listening. A dog will growl before you see what's coming. A horse needs no fuel and can clear a fence.
+
+### Line 8 · Other People
+
+Some of the people you meet will come with you. They fight, carry things and need feeding, and they leave if you don't look after them. A battery radio picks up storm warnings, supply drops, a late-night host who is still on the air, and distress calls that may not be what they seem. What you hear is really happening somewhere on the map.
+
+### Line 9 · Then and Later
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/firstnight.jpg" alt="Street lamps and lit windows on the first night"></td>
+    <td width="50%"><img src="docs/images/overgrown.jpg" alt="Streets and walls covered in grass and ivy"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>The first night, with the power still on</sub></td>
+    <td align="center"><sub>Years later</sub></td>
+  </tr>
+</table>
+
+Begin on the day the last train ran, eleven days after, or ten years on. Start early and the lights are still on, but not for long. Start late and the shelves are bare, the cars have rusted and the city belongs to the grass.
 
 ## 🩸 Survival Notices
 
@@ -141,7 +166,9 @@ All in-game text is currently in Korean, and the game has only been tested on Wi
 | Hold right mouse, then left click | Aim, then attack |
 | `R` / `Z` | Reload / switch weapon |
 | Hold `F` | Search containers and furniture |
-| `E` | Use doors, vehicles, traders and workbenches; lie down on a bed or sofa |
+| `E` | Use doors, vehicles, traders and workbenches; lie down; search a body; pick a lock; talk to someone |
+| `X` near or inside a vehicle | Look it over / live in it |
+| `F` while driving | Horn |
 | `E` / `X` near an animal | Feed a stray, collect eggs, milk or wool, or mount a horse / look after it |
 | `I` / `H` | Inventory / body condition |
 | `B` | Build |
@@ -158,6 +185,10 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Title screen and opening
 - [x] Weather, ambient sound and sleep
 - [x] Wildlife, livestock, dogs and horses
+- [x] Infection, locked doors, fire, food and water
+- [x] Radio, world events and companions
+- [x] Vehicle parts, trailers and life in a camper
+- [x] Three starting dates and a city that grows over
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

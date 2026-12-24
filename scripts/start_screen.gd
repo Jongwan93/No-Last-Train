@@ -368,14 +368,15 @@ func _draw_settings() -> void:
 
 func _draw_help() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.035, 0.045, 0.82))
-	var y := size.y * 0.5 - 400.0
+	var y := size.y * 0.5 - 480.0
 	text(Vector2(118, y), "조작 안내", 40, Color("efe8d8"))
 	y += 44.0
-	for row: String in Hud.HELP.split("\n"):
+	for raw: String in Hud.HELP.split("\n"):
+		var row := raw.strip_edges()
 		var head := row.begins_with("[")
-		y += 10.0 if head else 0.0
+		y += 8.0 if head else 0.0
 		text(Vector2(122, y + 18), row.trim_prefix("[ ").trim_suffix(" ]") if head else row, 16, GOLD if head else SOFT)
-		y += 26.0
+		y += 24.0
 	_button(Rect2(122, y + 20, 130, 44), "뒤로", false, open.bind("title"))
 
 
