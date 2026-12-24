@@ -249,6 +249,8 @@ func hurt(amount: float, from_pos: Vector2 = Vector2.INF, _alert: bool = true) -
 	if from_pos.is_finite():
 		push(from_pos, 12.0, 0.3)
 	if camp.is_finite():
+		if not from_pos.is_finite():
+			return               # 좀비나 짐승에게 물린 거예요. 멀리 있는 나에게 화낼 일이 아니에요
 		# 한 명을 건드리면 곁에 있던 놈들도 같이 덤벼요.
 		for r: Raider in get_tree().get_nodes_in_group("raiders"):
 			if r.camp == camp and r.position.distance_to(position) < 400.0:

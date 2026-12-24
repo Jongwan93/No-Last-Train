@@ -497,11 +497,13 @@ func _line_up() -> Array[Dictionary]:
 					and (not up or world.floors.has(world.cell_of(n.position)) == _within):
 				actors.append({"depth": 1e12 if n is Animal and high > 1.0 else _depth(n.position, high) - (0.4 if n is Animal and n.dead() else 0.0), "node": n})
 	if vehicles != null and not _within:
+		var around := _view.grow(220.0)
 		for car: Vehicle in vehicles.get_children():
-			if _view.grow(220.0).has_point(_iso(car.position) - Vector2(0, car.height() * WorldMap.LOW_H)):
+			if around.has_point(_iso(car.position) if car.alt <= 0.0 and car.level == 0 else _iso(car.position) - Vector2(0, car.height() * WorldMap.LOW_H)):
 				var strips := _strips(car)
+				var skin := _strip_skin(car) if not strips.is_empty() else []
 				for i in strips.size():
-					actors.append({"depth": strips[i][2], "node": car, "strip": strips[i], "first": i == 0, "last": i == strips.size() - 1})
+					actors.append({"depth": strips[i][2], "node": car, "skin": skin, "strip": strips[i], "first": i == 0, "last": i == strips.size() - 1})
 				if strips.is_empty():
 					# 떠 있는 것은 건물에 가려지지 않게 맨 나중에 그려요.
 					actors.append({"depth": 1e12 if car.alt > 0.3 else _depth(car.position, 0.0) + (2.5 if car.level > 0 else 0.01), "node": car})
@@ -538,6 +540,8 @@ func _draw_layer() -> void:
 	_draw_traps()
 	_flush()
 	_draw_scorch()
+	if world.floors.now == 0:
+		_draw_aftermath()
 	_draw_stains()
 	_draw_corpses()
 	for u: Node in under:
@@ -830,7 +834,7 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 		_draw_crate(cell, 0, 1.0)
 		if not _see_all() and not sight.cell_seen(cell):
 			_dim_from(from, 0.5 - 0.3 * _dusk())
-	elif not sec.things.is_empty() and sec.things.has(cell) and world.floors.now == 0:
+	elif not sec.things.is_empty() and sec.things.has(cell) and world.floors.now == 0 and not SCENES.has(sec.things[cell]["id"]):
 		var from := _m.cols.size()
 		_draw_thing(cell, sec.things[cell], 0.0, 1.0)
 		if not _see_all() and not sight.cell_seen(cell):
@@ -842,10 +846,12 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 var _marks := {}                  # 대각선 → 벽에 붙은 것의 조각들 [앞 칸, 면, 그림, 왼쪽 끝에서의 거리, 바닥에서의 높이, 배율, 그림의 가로 일부, 색]
 var _tops := {}                   # 옥상의 칸 → 거기 놓인 것. 크게 쓴 글씨는 걸친 칸마다 조각으로 나눠요
 var _marks_rev := -1
+var _parts := {}                  # 구역 → 거기서 모은 것 (_gather_part)
+const SCENES := {"dead": true, "smear": true, "scorch": true, "glass": true, "steps": true, "oil": true, "skid": true}
 const SMALL := {"arrow": 0.62, "arrowback": 0.62, "cross": 0.72, "help": 0.95}
 
 
-## 올라와 있는 구역들에서 벽과 옥상에 있는 것을 모아 둬요. 글씨는 칸마다 잘라서, 그 앞에 선 사람이 바르게 가리게 해요.
+## 올라와 있는 구역들에서 벽과 옥상에 있는 것을 모아 둬요. 바뀐 구역만 다시 살펴봐요.
 func _gather_marks() -> void:
 	if _marks_rev == world.things_rev:
 		return
@@ -853,36 +859,66 @@ func _gather_marks() -> void:
 	_marks.clear()
 	_tops.clear()
 	if not Art.ready():
+		_parts.clear()
 		return
+	for key: Vector2i in _parts.keys():
+		if not world.is_loaded(key):
+			_parts.erase(key)
 	for key: Vector2i in world.loaded_keys():
-		var s := world._sector_at(key * 64)
-		for cell: Vector2i in s.tops:
-			var t: Dictionary = s.tops[cell]
-			if t["id"] != "paint":
-				_tops[cell] = t
+		var rev: int = world.things_at.get(key, 0)
+		if not _parts.has(key) or _parts[key]["rev"] != rev:
+			_parts[key] = _gather_part(world._sector_at(key * 64), rev)
+		var part: Dictionary = _parts[key]
+		_tops.merge(part["tops"])
+		for d: int in part["marks"]:
+			if _marks.has(d):
+				_marks[d].append_array(part["marks"][d])
+			else:
+				_marks[d] = part["marks"][d].duplicate()
+
+
+## 구역 하나에 남은 것들. 글씨는 칸마다 잘라서, 그 앞에 선 사람이 바르게 가리게 해요.
+## spots = 16×16칸 → {"flat", "dead"}: 밖에 있는 사고와 죽음의 자리, inside = 집 안에 있는 것 [칸, 자국인지 시신인지, 내용]
+func _gather_part(s: Sector, rev: int) -> Dictionary:
+	var marks := {}
+	var tops := {}
+	var spots := {}
+	var inside := []
+	for cell: Vector2i in s.tops:
+		var t: Dictionary = s.tops[cell]
+		if t["id"] != "paint":
+			tops[cell] = t
+			continue
+		for y in int(t["h"]):
+			for x in int(t["w"]):
+				tops[cell + Vector2i(x, y)] = {"id": "paint", "word": t["word"], "x": x, "y": y, "w": t["w"], "h": t["h"]}
+	for cell: Vector2i in s.things:
+		var t: Dictionary = s.things[cell]
+		var fallen := Aftermath.dead_in(t)
+		if not fallen.is_empty() or SCENES.has(t["id"]):
+			var one := [cell, not fallen.is_empty(), t if fallen.is_empty() else fallen]
+			if s.roof_of(cell) > 0:
+				inside.append(one)
+			else:
+				spots.get_or_add(Vector2i(cell.x >> 4, cell.y >> 4), []).append(one)
+		if not Traces.THINGS[t["id"]].has("wall"):
+			continue
+		var name := "t_" + String(t["word"]) if t["id"] == "word" else "%s%d" % [t["id"], int(t.get("n", 0))]
+		var k: float = SMALL.get(t.get("word", ""), 1.0)
+		var size: Vector2 = Art.at(name)[2] * k
+		var wide := int(t["wide"])
+		var side := int(t["side"])
+		var start := (wide * 32.0 - size.x) * 0.5
+		var col: Color = Color(Aftermath.BLOOD, 0.93) if Aftermath.GORE.has(t.get("word", "")) else Color(Traces.SPRAY[int(t["tint"])], 0.88) if t["id"] == "word" else Color(0.86, 0.85, 0.82)
+		for i in wide:
+			var lo := maxf(start, i * 32.0)
+			var hi := minf(start + size.x, (i + 1) * 32.0)
+			if hi - lo < 0.5:
 				continue
-			for y in int(t["h"]):
-				for x in int(t["w"]):
-					_tops[cell + Vector2i(x, y)] = {"id": "paint", "word": t["word"], "x": x, "y": y, "w": t["w"], "h": t["h"]}
-		for cell: Vector2i in s.things:
-			var t: Dictionary = s.things[cell]
-			if not Traces.THINGS[t["id"]].has("wall"):
-				continue
-			var name := "t_" + String(t["word"]) if t["id"] == "word" else "%s%d" % [t["id"], int(t.get("n", 0))]
-			var k: float = SMALL.get(t.get("word", ""), 1.0)
-			var size: Vector2 = Art.at(name)[2] * k
-			var wide := int(t["wide"])
-			var side := int(t["side"])
-			var start := (wide * 32.0 - size.x) * 0.5
-			var col: Color = Color(Traces.SPRAY[int(t["tint"])], 0.88) if t["id"] == "word" else Color(0.86, 0.85, 0.82)
-			for i in wide:
-				var lo := maxf(start, i * 32.0)
-				var hi := minf(start + size.x, (i + 1) * 32.0)
-				if hi - lo < 0.5:
-					continue
-				# 남쪽 벽은 x가 커지는 쪽이, 동쪽 벽은 y가 작아지는 쪽이 오른쪽이에요.
-				var c := cell + (Vector2i(i - wide / 2, 0) if side == 0 else Vector2i(0, wide - 1 - i - wide / 2))
-				_marks.get_or_add(c.x + c.y, []).append([c, side, name, lo - i * 32.0, float(t.get("z", 32)) - size.y * 0.5, k, (lo - start) / size.x, (hi - start) / size.x, col])
+			# 남쪽 벽은 x가 커지는 쪽이, 동쪽 벽은 y가 작아지는 쪽이 오른쪽이에요.
+			var c := cell + (Vector2i(i - wide / 2, 0) if side == 0 else Vector2i(0, wide - 1 - i - wide / 2))
+			marks.get_or_add(c.x + c.y, []).append([c, side, name, lo - i * 32.0, float(t.get("z", 32)) - size.y * 0.5, k, (lo - start) / size.x, (hi - start) / size.x, col])
+	return {"rev": rev, "marks": marks, "tops": tops, "spots": spots, "inside": inside, "made": {}}
 
 
 func _draw_marks(d: int) -> void:
@@ -923,6 +959,7 @@ func _draw_flat(key: Vector2i) -> void:
 			var at := _iso_t(x + 0.5, y + 0.5).round()
 			match String(t["id"]):
 				"note": _draw_note(cell, Vector2.ZERO, 1.0)
+				"dead", "smear", "scorch", "glass", "steps", "oil", "skid": pass      # _draw_aftermath
 				"blood": _m.sprite(Art.at("blood%d" % (int(t.get("n", 0)) % 4)), at, Color(1, 1, 1, 0.8))
 				_:
 					var e := Art.at(t["id"])
@@ -932,6 +969,85 @@ func _draw_flat(key: Vector2i) -> void:
 					var l: float = e[2].x if flip else 0.0
 					var r: float = 0.0 if flip else e[2].x
 					_m.quad(e, PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]), PackedVector2Array([Vector2(l, 0), Vector2(r, 0), Vector2(r, e[2].y), Vector2(l, e[2].y)]), Color(1, 1, 1, 0.92))
+
+
+## 사고와 죽음의 자리: 그을음, 유리 조각, 핏자국, 시신. 커서 땅 덩어리 사이에 걸치니까 땅 위에 따로 그려요.
+## 움직이지 않는 것들이라 16×16칸씩 모양을 만들어 두고 옮겨 붙이기만 해요
+func _draw_aftermath() -> void:
+	_gather_marks()
+	_m = _batch
+	var o := Vector2(_ox, _oy)
+	var around := _view.grow(90.0)
+	var bodies: Array[Mesh2] = []
+	for key: Vector2i in _parts:
+		var part: Dictionary = _parts[key]
+		for spot: Vector2i in part["spots"]:
+			var mid := _iso_t(spot.x * 16 + 8, spot.y * 16 + 8)
+			if not around.intersects(Rect2(mid - Vector2(512, 256), Vector2(1024, 512))):
+				continue
+			if not part["made"].has(spot):
+				part["made"][spot] = _make_spot(part["spots"][spot], o)
+			for i in 2:
+				var made: Mesh2 = part["made"][spot][i]
+				if made.pts.is_empty():
+					continue
+				made.rebase(o)
+				if i == 1:
+					bodies.append(made)
+				else:
+					_join(made)
+					_batch.cols.append_array(made.cols)
+	for made in bodies:
+		_join(made)
+		_batch.cols.append_array(made.cols)
+	if _open >= 0:
+		for dead: bool in [false, true]:
+			for key: Vector2i in _parts:
+				for one: Array in _parts[key]["inside"]:
+					if one[1] == dead and world.building_at(one[0]) == _open:
+						_draw_scene(one)
+	_flush()
+
+
+func _make_spot(all: Array, o: Vector2) -> Array:
+	var out := [Mesh2.new(), Mesh2.new()]
+	for one: Array in all:
+		_m = out[int(one[1])]
+		_draw_scene(one)
+	for made: Mesh2 in out:
+		made.pad()
+		made.base = o
+	_m = _batch
+	return out
+
+
+## 자국이나 시신 하나. one = [칸, 시신인지, 내용]
+func _draw_scene(one: Array) -> void:
+	var at := _iso(world.center_of(one[0]))
+	var t: Dictionary = one[2]
+	if one[1]:
+		_draw_fallen(t, at, 1.0, 0.25)
+		return
+	var kinds: int = Traces.THINGS[t["id"]].get("of", 0)
+	var art := Art.at(t["id"] if kinds == 0 else "%s%d" % [t["id"], int(t.get("n", 0)) % kinds])
+	var a: Vector2 = at - art[3]
+	var b: Vector2 = a + art[2]
+	var flip := int(t.get("rot", 0)) == 1
+	var l: float = art[2].x if flip else 0.0
+	var r: float = 0.0 if flip else art[2].x
+	_m.quad(art, PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]), PackedVector2Array([Vector2(l, 0), Vector2(r, 0), Vector2(r, art[2].y), Vector2(l, art[2].y)]), Color(1, 1, 1, 0.92))
+
+
+## 시신 하나. rot = 흙빛으로 변한 정도
+func _draw_fallen(d: Dictionary, at: Vector2, alpha: float, rot: float) -> void:
+	if int(d.get("n", -1)) >= 0:
+		_m.sprite(Art.at("pool%d" % (int(d["n"]) % 4)), at, Color(1, 1, 1, 0.9 * alpha))
+	var own: Array = Aftermath.look_of(d["who"], int(d["salt"]), HAIR) if Aftermath.PEOPLE.has(d["who"]) else _zombie_tint(d["who"], int(d["salt"]))
+	var way := posmod(roundi(float(d["look"]) / (PI / 4.0)), 8)
+	for lay: Array in Art.layers(own[0], d["pose"], way):
+		var c: Color = own[1][lay[0]].lerp(Color("3d3a2c"), rot)
+		c.a = alpha
+		_m.sprite(lay[1], at, c)
 
 
 func _draw_note(cell: Vector2i, up: Vector2, alpha: float) -> void:
@@ -1319,6 +1435,9 @@ func _draw_corpses() -> void:
 		var rot := clampf((old - 3000.0) / 26000.0, 0.0, 0.62)
 		modulate_corpse = fade
 		if Art.ready():
+			if c.has("pose"):
+				_draw_fallen({"who": c["kind"], "salt": c["salt"], "pose": c["pose"], "look": c["look"].angle(), "n": c.get("n", -1)}, _iso(c["pos"]), fade, maxf(0.25, rot))
+				continue
 			var salt: int = c["salt"]
 			var own := _zombie_tint(c["kind"], salt)
 			if c["kind"] == "person":
@@ -1572,6 +1691,8 @@ func swap_art() -> void:
 	_blocks.clear()
 	_slices.clear()
 	_props.clear()
+	_parts.clear()
+	_marks_rev = -1
 	for key: Vector2i in _chunks:
 		_chunks[key].queue_free()
 	_chunks.clear()
@@ -3428,10 +3549,12 @@ func _dim_from(from: int, k: float) -> void:
 func _draw_actor(node: Node2D, how := {}) -> void:
 	var from := _m.cols.size()
 	if how.has("strip"):
-		_vehicle_strip(node, how["strip"], how["first"], how["last"])
+		_vehicle_strip(node, how["skin"], how["strip"], how["first"], how["last"])
+		if how["skin"][2]:
+			_dim_from(from, 0.5 - 0.3 * _dusk())
 	else:
 		_draw_actor_full(node)
-	if node is Vehicle and node.rider == null and not sight.sees(node.position, true):
+	if node is Vehicle and not how.has("strip") and node.rider == null and not sight.sees(node.position, true):
 		_dim_from(from, 0.5 - 0.3 * _dusk())
 	# 시야에서 벗어나는 중이면 서서히 사라져요.
 	var k: float = node.get_meta("seen", 1.0)
@@ -3507,7 +3630,7 @@ func _quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color) -> void:
 func _car_color(car: Vehicle) -> Color:
 	var all: Array = OWN_COLORS.get(car.kind, CAR_COLORS)
 	var col: Color = all[car.tint % all.size()]
-	return col.lerp(Color("4a3a30"), 0.6) if car.broken() else col
+	return col.lerp(Color("4a3a30"), 0.6 if car.fate == "" else 0.16) if car.broken() else col
 
 
 ## 말과 안장, 그 위에 앉은 나
@@ -3668,27 +3791,39 @@ func _draw_vehicle(car: Vehicle) -> void:
 const SEATS := {"motorcycle": "ride", "scooter": "scoot", "bicycle": "cycle"}
 
 func _vehicle_id(car: Vehicle, angle: float, more := "") -> String:
+	if car.fate != "" and car.broken() and more == "":
+		var ruin := "w_%s_%s/%d" % [car.fate, car.kind, posmod(roundi(angle / TAU * 16.0), 16)]
+		if Art.has(ruin):
+			return ruin
 	var n := 16 if car.kind in ["helicopter", "plane"] else 32
 	return "v_%s%s/%d" % [car.kind, more, posmod(roundi(angle / TAU * n), n)]
 
 
-## 긴 차의 한 조각. 가장 뒤 조각에서 그림자를, 마지막 조각에서 포탑을 그려요
-func _vehicle_strip(car: Vehicle, strip: Array, first: bool, last: bool) -> void:
+## 조각으로 나눠 그릴 차의 [그림자, 겹쳐 그릴 [그림, 색]들, 안 보여서 어두운지]. 차마다 한 번만 찾아요
+func _strip_skin(car: Vehicle) -> Array:
 	var id := _vehicle_id(car, car.heading.angle())
+	var lays := []
+	if Art.has(id):
+		lays.append([Art.at(id), Color(0.5, 0.45, 0.41) if car.broken() and car.fate == "" else Color.WHITE])
+	if Art.has(id + "p"):
+		lays.append([Art.at(id + "p"), _faded(_car_color(car), 0.06, 1.12)])
+	return [Art.at(id + "s") if Art.has(id + "s") else [], lays, car.rider == null and not sight.sees(car.position, true)]
+
+
+## 긴 차의 한 조각. 가장 뒤 조각에서 그림자를, 마지막 조각에서 포탑을 그려요
+func _vehicle_strip(car: Vehicle, skin: Array, strip: Array, first: bool, last: bool) -> void:
 	var at := _iso(car.position)
-	var own := Color(0.5, 0.45, 0.41) if car.broken() else Color.WHITE
-	if first and Art.has(id + "s"):
-		_m.sprite(Art.at(id + "s"), at, Color.BLACK)
-	for layer: Array in [[id, own], [id + "p", _faded(_car_color(car), 0.06, 1.12)]]:
-		if Art.has(layer[0]):
-			var e: Array = Art.at(layer[0])
-			var x0 := clampf((strip[0] + e[3].x) / e[2].x, 0.0, 1.0)
-			var x1 := clampf((strip[1] + e[3].x) / e[2].x, 0.0, 1.0)
-			if x1 > x0:
-				_m.strip(e, at - Vector2(e[3].x, 0), layer[1], x0, x1)
+	if first and not skin[0].is_empty():
+		_m.sprite(skin[0], at, Color.BLACK)
+	for layer: Array in skin[1]:
+		var e: Array = layer[0]
+		var x0 := clampf((strip[0] + e[3].x) / e[2].x, 0.0, 1.0)
+		var x1 := clampf((strip[1] + e[3].x) / e[2].x, 0.0, 1.0)
+		if x1 > x0:
+			_m.strip(e, at - Vector2(e[3].x, 0), layer[1], x0, x1)
 	if last and car.stats().has("gun"):
 		var mount := car.position + car.heading * float(car.stats()["mount"]) * WorldMap.TILE
-		_prop_art(_vehicle_id(car, car.aim, "_gun"), _iso(mount), own)
+		_prop_art(_vehicle_id(car, car.aim, "_gun"), _iso(mount), skin[1][0][1])
 	if last:
 		_plates(car)
 
@@ -3697,7 +3832,7 @@ func _vehicle_strip(car: Vehicle, strip: Array, first: bool, last: bool) -> void
 func _vehicle_art(car: Vehicle, ground: Vector2, up: float, col: Color) -> void:
 	var id := _vehicle_id(car, car.heading.angle())
 	var own := Color.WHITE
-	if car.broken():
+	if car.broken() and car.fate == "":
 		own = Color(0.5, 0.45, 0.41)
 	elif not car.used and _seen_growth > 0.4:
 		own = Color(0.74, 0.66, 0.58)

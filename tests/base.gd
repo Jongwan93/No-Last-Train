@@ -376,6 +376,7 @@ func camp(m) -> void:
 		for z in m.zombies.get_children(): z.queue_free()
 		await wait(0.5)
 	ok(gang.all(func(r): return r.position.distance_to(r.camp) < 260.0), "they stay by the fire %s" % [gang.map(func(r): return [int(r.position.distance_to(r.camp)), r.state, int(r.position.distance_to(p.position))])])
+	gang[0].hurt(1.0); ok(gang.all(func(r): return r._angry <= 0.0), "a zombie's bite is not my fault")
 	gang[0].hurt(9999.0, p.position); await wait(0.1); ok(b.active["have"] == 1, "kill counts")
 	gang[1].hurt(5.0, p.position); ok(gang[1]._angry > 0.0, "hit one, wake them")
 	ok(SaveGame.write(m), "save"); ok(SaveGame.read(m), "load"); await wait(0.9)

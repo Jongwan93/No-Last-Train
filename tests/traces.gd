@@ -177,3 +177,44 @@ func sites(m) -> void:
 	for v in m.vehicles.get_children(): if v.id == id: ok(v.cargo == left, "what I took is gone")
 	k = await at_site(m, "shelter", Vector2i(1, 1))
 	ok(m.world._sectors[k].foes.size() >= 14, "the shelter is full (%d)" % m.world._sectors[k].foes.size())
+## 사고 난 차, 시신, 핏자국
+func aftermath(m) -> void:
+	var w = m.world; var p = m.player; var pl = w.plan; Art.ready()
+	for how in Aftermath.WRECKS:
+		for id in Aftermath.WRECKS[how]:
+			var all := true
+			for i in 16: all = all and Art.has("w_%s_%s/%d" % [how, id, i])
+			ok(all, "%s %s is drawn" % [how, id])
+	for id in ["smear0", "smear1", "scorch0", "scorch1", "glass0", "glass1", "steps", "oil", "skid", "pool3", "t_gush", "t_hands", "t_slid"]: ok(Art.has(id), id)
+	var hairs: Array[Color] = [Color.BLACK]
+	for who in ["fallen", "fsoldier", "fburnt"]:
+		for salt in [1, 12]:
+			for pose in Aftermath.POSES: ok(not Art.layers(Aftermath.look_of(who, salt, hairs)[0], pose, 3).is_empty(), "%s %s" % [who, pose])
+	var fates := {}; var dead := {}; var town := 0; var cars := 0; var blocked := 0; var same := true; var where: Vector2i
+	for i in range(0, pl.kind.size(), 11):
+		var key := Vector2i(i % Region.SW, i / Region.SW)
+		if not pl.kind[i] in [Region.RES, Region.COM, Region.DOWN] or town > 60: continue
+		town += 1; var s := Sector.generate(pl, key)
+		if town % 12 == 0: var t := Sector.generate(pl, key); same = same and str(t.vehicles) == str(s.vehicles) and str(t.things) == str(s.things)
+		for v in s.vehicles:
+			var f: String = v.get("fate", "")
+			if f == "": continue
+			cars += 1; fates[f] = fates.get(f, 0) + 1
+			if v["hp"] > 0.0 or not Aftermath.WRECKS[f].has(v["kind"]): blocked += 1
+		for c in s.things:
+			var d := Aftermath.dead_in(s.things[c])
+			if not d.is_empty(): dead[d["who"]] = dead.get(d["who"], 0) + 1; where = c if d["who"] == "fallen" and d["pose"] == "back" and s.roof_of(c) == 0 else where
+	print(town, " ", fates, dead); ok(fates.size() == 6 and cars > town * 3, "all sorts of wrecks: %.1f a block" % [float(cars) / town]); ok(blocked == 0, "every wreck has a picture and no life"); ok(same, "the same city every time")
+	ok(dead.get("fallen", 0) > town * 4 and dead.get("fsoldier", 0) > 0 and dead.get("walker", 0) > 0 and dead.get("fburnt", 0) > 0, "the dead are everywhere")
+	# 다가가면 뒤질 수 있는 시체가 돼요
+	p.position = w.center_of(where + Vector2i(3, 0)); await wait(1.6); p.set_process(false); m.corpses.list.clear(); ok(w.thing_at(where).get("id", "") == "dead", "lying there"); p.position = w.center_of(where); await wait(0.5)
+	ok(w.thing_at(where).get("id", "") != "dead" and m.corpses.list.size() >= 1 and not m.corpses.near.is_empty(), "now I can touch it"); var c: Dictionary = m.corpses.near; ok(c["pose"] == "back" and c["kind"] == "fallen" and c["pos"] == w.center_of(where), "same body, same place")
+	p.in_safe_zone = true; ok(SaveGame.write(m), "save"); m.corpses.list.clear(); ok(SaveGame.read(m), "load"); await wait(0.3); var back: Array = m.corpses.list.filter(func(x): return x["pos"] == w.center_of(where)); ok(back.size() == 1 and back[0]["pose"] == "back" and back[0]["salt"] == c["salt"], "remembered")
+	# 부서진 차는 길을 막고, 못 부수고, 뼈대만 남은 것은 못 고쳐요
+	p.set_process(false); p.position = w.center_of(w.start_cell); await wait(1.6); var y := yard(m, 9, 5); var v = m._make_vehicle({"id": "t1", "kind": "car", "x": w.center_of(y + Vector2i(4, 2)).x, "y": w.center_of(y + Vector2i(4, 2)).y, "dir": 0.0, "fuel": 1.0, "hp": 0.0, "fate": "burnt"}); await wait(0.1)
+	ok(v.gone() and not v.can_repair() and w.parked.has(y + Vector2i(4, 2)) and not w.can_bash(y + Vector2i(4, 2)), "a burnt car is a wall"); w.damage_barrier(y + Vector2i(4, 2), 100.0); ok(w.parked.has(y + Vector2i(4, 2)), "and stays one")
+	v.fate = "crash"; ok(v.can_repair(), "a crashed one can be fixed"); v.repair(); ok(v.fate == "" and not v.broken(), "good as new"); var r: Dictionary = v.to_record(); ok(r["fate"] == "", "record"); v.queue_free()
+	Era.id = "first"; var n := 0
+	for i in range(0, pl.kind.size(), 23):
+		if pl.kind[i] == Region.COM and n < 9999: for q in Sector.generate(pl, Vector2i(i % Region.SW, i / Region.SW)).vehicles: n += int(q.get("fate", "") != "")
+	Era.id = "now"; print("first day wrecks ", n)

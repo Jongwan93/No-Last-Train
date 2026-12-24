@@ -20,6 +20,7 @@ const RIDES := {
 	"horse": {"seat": [-0.06, 1.58], "hands": [0.3, 0.09, 1.72], "feet": [0.12, 0.3, 0.82], "lean": 0.12},
 }
 const ZOMBIE := {"idle": 4, "shamble": 8, "reach": 8, "lunge": 6, "down": 1}
+const FALLEN := {"down": 1, "back": 1, "curl": 1, "slump": 1}
 const HAND := {"bidle": 4, "bwalk": 8, "brun": 8}
 const LONG := {"gidle": 4, "gwalk": 8, "grun": 8, "aiml": 1}
 ## 구울 것. only = 이 재질들만 남기는 덧그림 (무기, 모자)
@@ -43,6 +44,11 @@ const LOOKS := {
 		"blood": Vector4(1.1, 1, 12, 0), "gore": Vector4(1.0, 0, 0, 0)},
 	"zhulk": {"anims": ZOMBIE, "zombie": true, "cell": Vector2i(192, 208), "foot": Vector2(96, 164), "thin": 1.6, "thick": 1.75, "wide": 1.75, "big": 2.1, "arms": 1.34, "legs": 0.94, "head": 0.74, "neck": 0.55, "gape": 1.2, "claw": 0.015, "hump": 1.0, "bare": true, "bald": true, "stoop": 0.24, "bulk": 1.9,
 		"blood": Vector4(1.1, 1, 55, 0), "gore": Vector4(1.2, 0, 2, 0)},
+	# 돌아가신 분들. 엎드림, 바로 누움, 모로 웅크림, 벽에 기대앉음
+	"victim": {"anims": FALLEN, "zombie": true, "thin": 1.0, "gape": 0.35, "torn": 0.3, "blood": Vector4(1.3, 1, 61, 0), "gore": Vector4(0.45, 0.8, 0, 0)},
+	"victim2": {"anims": FALLEN, "zombie": true, "thin": 0.9, "long": true, "gape": 0.35, "torn": 0.3, "blood": Vector4(1.4, 1, 67, 0), "gore": Vector4(0.45, 0.0, 0, 0)},
+	"vsold": {"anims": FALLEN, "zombie": true, "helmet": true, "vest": true, "gape": 0.3, "torn": 0.15, "blood": Vector4(1.1, 1, 71, 0), "gore": Vector4(0.4, 0.0, 0, 0)},
+	"vburn": {"anims": FALLEN, "zombie": true, "thin": 0.82, "bald": true, "gape": 0.9, "torn": 0.9, "blood": Vector4(0.6, 1, 33, 0), "gore": Vector4(0.9, 0.7, 0, 1.0)},
 	"hat": {"anims": HUMAN, "hat": true, "only": true},
 	"w_club": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6}, "weapon": "club", "only": true},
 	"w_pipe": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6}, "weapon": "pipe", "only": true},
@@ -254,6 +260,13 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 			fl = _step(t, 0.27, 0.1); fr = _step(t + 0.5, 0.2, 0.04)
 			lean = 0.34 + 0.05 * sin(ph); bob = -0.07 + 0.03 * cos(ph * 2.0); twist = 0.16 * cos(ph)
 			al = [1.4 + 0.14 * sin(ph), 0.12, 0.3]; ar = [1.2 - 0.16 * sin(ph), 0.18, 0.55]; head = Vector3(-0.15, 0.18, 0)
+	match kind if FALLEN.has(kind) else "":
+		"back":
+			lean = 0.0; al = [0.5, 1.1, 0.3]; ar = [2.4, 0.7, 0.5]; fl = [0.22, 0.2, 0.0]; fr = [-0.08, 0.0, 0.0]; twist = 0.2; head = Vector3(0.0, 0.5, 0)
+		"curl":
+			lean = 0.5; bob = -0.12; al = [0.9, 0.1, 1.5]; ar = [0.7, 0.1, 1.7]; fl = [0.38, 0.42, 0.0]; fr = [0.26, 0.34, 0.0]; head = Vector3(0.7, 0.0, 0)
+		"slump":
+			lean = -0.2; bob = -0.79; al = [0.35, 0.3, 0.25]; ar = [0.2, 0.42, 0.5]; fl = [0.76, 0.0, 0.5]; fr = [0.68, 0.03, 0.4]; spread = 0.13; head = Vector3(1.1, 0.35, 0)
 	if zombie and kind == "idle":
 		lean = 0.22; twist = 0.18; al = [0.35, 0.14, 0.4]; ar = [0.05 + 0.03 * sin(ph), 0.1, 0.12]; head = Vector3(0.2, 0.34, 0); bob -= 0.03
 	lean += look.get("hunch", 0.0) + look.get("stoop", 0.0)
@@ -266,7 +279,7 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	var half: bool = look.get("half", false)
 	var bare_top: int = 1 if look.get("bare", false) else 0
 	if thick > 1.0: spread *= 1.0 + (thick - 1.0) * 0.8
-	if zombie:
+	if zombie and not FALLEN.has(kind):
 		# 고개가 한쪽으로 꺾여 있어요
 		head.y += 0.16
 	if half:
@@ -440,7 +453,7 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		var d2: Vector3 = (-ut * cos(a2) + fc * sin(a2) + st * side * (arm[1] * 0.3)).normalized()
 		var el := sh + d1 * 0.28 * reach
 		var wr := el + d2 * 0.235 * reach
-		if zombie and kind != "down":
+		if zombie and not kind in ["down", "back", "curl"]:
 			# 손이 땅을 뚫지 않게
 			wr.y = maxf(wr.y, 0.1 if not half else 0.05)
 			el.y = maxf(el.y, 0.07)
@@ -530,9 +543,28 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 
 	if kind == "down" and half:
 		return
+	if kind == "back" or kind == "curl":
+		_drop(f, s, kind == "back")
 	if kind == "down":
 		_chest_front = Vector3.ZERO      # 엎드려 있어서 가슴이 안 보여요
 		_lay(f, s)
+
+
+## 서 있는 몸을 바로 눕히거나 (back) 모로 눕혀요
+func _drop(f: Vector3, s: Vector3, back: bool) -> void:
+	var lay := func(v: Vector3, at: bool) -> Vector3:
+		var h := v.y - (0.9 if at else 0.0)
+		var up := v.dot(f) if back else v.dot(s)
+		var sd := v.dot(s) if back else v.dot(f)
+		if back and at and h < -0.1: sd *= 1.0 + absf(h) * 0.9
+		return f * h * 0.98 + s * sd * (1.0 if back else -1.0) + UP * ((0.13 if back else 0.2) * float(at) + up * 0.8)
+	for p: Array in _prims:
+		p[0] = lay.call(p[0], true)
+		p[2] = lay.call(p[2], true)
+		p[8] = lay.call(p[8], false).normalized()
+	_chest = lay.call(_chest, true)
+	_chest_up = lay.call(_chest_up, false).normalized()
+	_chest_front = lay.call(_chest_front, false).normalized()
 
 
 ## 서 있는 몸을 바닥에 눕혀요 (앞으로 엎어진 모습).

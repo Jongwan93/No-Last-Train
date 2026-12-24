@@ -92,8 +92,8 @@ void fragment() {
 	else if (!hit || (t > ground && reach > 0.0)) {
 		// 바닥에 진 그림자
 		vec3 g = ro + rd * ground; float s = 0.02; float m = 1.0;
-		for (int i = 0; i < 26; i++) { float h = mapd(g + L * s); m = min(m, 7.0 * h / s); s += clamp(h, 0.02, 0.15); if (h < 0.001 || s > reach) break; }
-		float near = clamp(mapd(g) * 9.0, 0.0, 1.0);
+		for (int i = 0; i < 26; i++) { float h = mapd(g + L * s) * (bent() ? 2.0 : 1.0); m = min(m, 7.0 * h / s); s += clamp(h, 0.02, 0.15); if (h < 0.001 || s > reach) break; }
+		float near = clamp(mapd(g) * (bent() ? 18.0 : 9.0), 0.0, 1.0);
 		float dark = 1.0 - min(clamp(m, 0.0, 1.0), near);
 		COLOR = dark > 0.3 ? vec4(vec3(dark), 15.0 / 16.0) : vec4(0.0);
 	} else {
@@ -128,30 +128,37 @@ void fragment() {
 		if (glossy > 0.0 && m == 10) col *= 0.86;
 		if (bare > 0.0 && m == 4) {
 			// 깨진 창: 안이 시커멓고, 가장자리에만 조각이 남았어요
-			float shard = step(0.63, noise(q * 13.0 + sd));
-			col = mix(vec3(0.028, 0.026, 0.026), vec3(0.42, 0.5, 0.52), shard * (1.0 - burn)); shine = shard * (1.0 - burn); m = 8;
+			float shard = step(0.8, noise(q * 15.0 + sd));
+			if (bare < 0.8) {
+				// 거미줄처럼 금 간 유리
+				float web = smoothstep(0.05, 0.0, abs(noise(q * 11.0 + sd) - 0.5)) + smoothstep(0.04, 0.0, abs(noise(q * 23.0 + sd) - 0.5)) * 0.6;
+				col = mix(vec3(0.1, 0.13, 0.15), vec3(0.62, 0.68, 0.7), clamp(web, 0.0, 1.0)); shine = 0.4; m = 8;
+				if (noise(q * 5.0 + sd) > 0.6) { col = vec3(0.03); shine = 0.0; }
+			} else { col = mix(vec3(0.028, 0.026, 0.026), vec3(0.42, 0.5, 0.52), shard * (1.0 - burn)); shine = shard * (1.0 - burn); m = 8; }
 		}
 		if (bent() && burn == 0.0 && (m == 6 || m == 10)) {
 			// 우그러진 데는 칠이 벗겨져서 맨 쇠와 녹이 보여요
-			float hurt = noise(p * 6.0 + 2.0) * 0.6 + noise(p * 19.0) * 0.4;
-			if (hurt > 0.6) { col = mix(vec3(0.33, 0.31, 0.29), vec3(0.32, 0.17, 0.09), noise(p * 11.0)); m = 2; shine = 0.1; }
+			vec3 b = bend(p); float along = dot(b.xy, vec2(cos(yaw), sin(yaw)));
+			float near_hit = max(crush.y > 0.0 ? smoothstep(crush.x - 0.1, crush.x + 0.5, along) : 0.0, crushb.y > 0.0 ? smoothstep(crushb.x - 0.1, crushb.x + 0.5, -along) : 0.0);
+			float hurt = noise(p * 9.0 + 2.0) * 0.5 + noise(p * 27.0) * 0.5;
+			if (hurt > 0.73 - 0.17 * near_hit) { col = mix(vec3(0.33, 0.31, 0.29), vec3(0.32, 0.17, 0.09), noise(p * 11.0)); m = 2; shine = 0.1; }
 		}
 		if (burn > 0.0) {
 			// 다 탄 차: 그을음과 녹, 위쪽엔 허연 재
-			float a = noise(p * 3.6 + 1.0) * 0.65 + noise(p * 12.0) * 0.35;
+			float a = noise(p * 3.2 + 1.0) * 0.45 + noise(p * 9.0) * 0.3 + noise(p * 31.0) * 0.25;
 			vec3 soot = vec3(0.085, 0.078, 0.074) * (0.7 + 0.6 * noise(p * 20.0));
-			vec3 rust = mix(vec3(0.34, 0.165, 0.085), vec3(0.45, 0.27, 0.16), noise(p * 9.0 + 7.0));
+			vec3 rust = mix(vec3(0.235, 0.125, 0.075), vec3(0.34, 0.225, 0.155), noise(p * 14.0 + 7.0));
 			bool void_in = c2[who].y == 4.0;
-			vec3 done = mix(soot, rust, smoothstep(0.4, 0.62, a));
-			done = mix(done, vec3(0.47, 0.44, 0.41), 0.75 * smoothstep(0.5, 0.9, n.z) * smoothstep(0.52, 0.7, noise(p * 5.5 + 13.0)));
+			vec3 done = mix(soot, rust, smoothstep(0.42, 0.66, a));
+			done = mix(done, vec3(0.33, 0.31, 0.29), 0.6 * smoothstep(0.5, 0.9, n.z) * smoothstep(0.52, 0.7, noise(p * 5.5 + 13.0)));
 			col = void_in ? vec3(0.02) : mix(col, done, burn); shine = 0.0; m = 2;
 		}
 		if (m != 7) col *= mix(1.0, 0.62 + 0.56 * noise(p * 5.0 + 9.0), 0.55 * dirt);
 		float sh = 1.0; float st = 0.02;
-		for (int i = 0; i < 24; i++) { float d = mapd(p + n * 0.006 + L * st); sh = min(sh, 10.0 * d / st); st += clamp(d, 0.012, 0.1); if (d < 0.0008 || st > 1.6) break; }
+		for (int i = 0; i < 24; i++) { float d = mapd(p + n * 0.006 + L * st) * (bent() ? 1.8 : 1.0); sh = min(sh, 10.0 * d / st); st += clamp(d, 0.012, 0.1); if (d < 0.0008 || st > 1.6) break; }
 		sh = clamp(sh, 0.0, 1.0);
 		float ao = 0.0; float sc = 1.0;
-		for (int i = 1; i < 5; i++) { float d = 0.02 + 0.035 * float(i); vec3 g = p + n * d; ao += (d - min(mapd(g), g.z + 0.02)) * sc; sc *= 0.7; }
+		for (int i = 1; i < 5; i++) { float d = 0.02 + 0.035 * float(i); vec3 g = p + n * d; ao += (d - min(mapd(g) * (bent() ? 1.9 : 1.0), g.z + 0.02)) * sc; sc *= 0.7; }
 		ao = clamp(1.0 - 2.4 * ao, 0.22, 1.0);
 		vec3 lit = vec3(1.18, 1.12, 1.0) * max(dot(n, L), 0.0) * sh + vec3(0.38, 0.41, 0.47) * ao * (0.7 + 0.3 * n.z);
 		float spec = pow(max(dot(n, normalize(L - rd)), 0.0), 40.0) * shine * sh;

@@ -165,6 +165,7 @@ var _zone_rev := 0            # 안전 구역이 생기거나 없어질 때마�
 var _spilled := false         # 방금 올린 구역 때문에 이웃 구역에 걸친 안전 구역이 생겼는지
 var _settlements := {}        # 상인이 있는 안전 구역 번호들
 var things_rev := 0           # 사람들이 남긴 것(Sector.things)이 바뀔 때마다 올라가요
+var things_at := {}           # 구역 → 마지막으로 바뀐 때의 things_rev
 var _tops_block := {}         # 옥상에서 길을 막는 것이 있는 칸
 var _claimed := {}            # 내 바리케이드나 시설이 있는 안전 구역 번호들
 
@@ -204,6 +205,7 @@ func _reset() -> void:
 			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed, _tops_block, wards, soft_wards]:
 		d.clear()
 	things_rev += 1
+	things_at.clear()
 	ziplines.clear()
 	bridges.clear()
 	floors.reset()
@@ -408,7 +410,7 @@ func _install(s: Sector) -> void:
 		buildings[s.bid_base + i] = s.buildings[i]
 	furniture.merge(s.furniture, true)
 	loot.merge(s.loot, true)
-	things_rev += 1
+	things_moved(Vector2i(s.ox, s.oy))
 	for c: Vector2i in s.tops:
 		if Traces.THINGS[s.tops[c]["id"]].get("solid", false):
 			_tops_block[c] = true
@@ -458,6 +460,7 @@ func _evict(key: Vector2i) -> void:
 	for k: Vector3i in s.loot:
 		loot.erase(k)
 	things_rev += 1
+	things_at.erase(key)
 	for c: Vector2i in s.tops:
 		_tops_block.erase(c)
 	for i in s.buildings.size():
@@ -1006,16 +1009,23 @@ func place_barricade(cell: Vector2i) -> bool:
 
 ## 큰 탈것이 이 칸들에 세워졌어요. 새 안전 구역이 생겼으면 true
 func park(v: Vehicle, cells: Array[Vector2i]) -> bool:
-	for c in cells:
-		parked[c] = v
 	_forget_paths()
 	var made := false
 	var rev := _zone_rev
+	# 버려진 차는 수백 대예요. 옆으로 돌아갈 수 있는 자리면 갇힌 곳이 생길 수 없으니 따져 보지 않아요.
+	var tight: Array[Vector2i] = []
 	for c in cells:
+		parked[c] = v
+		if v.used or _pinches(c):
+			tight.append(c)
+	for c in tight:
 		made = _rezone(c) or made
 	# 그 자리에 서 있던 사람과 좀비는 끼지 않게 옆으로 비켜나요.
+	var far := pow(v.reach_of() + TILE * 2.0, 2.0)
 	for group in ["player", "zombies", "residents", "customers"]:
 		for n: Node2D in get_tree().get_nodes_in_group(group):
+			if n.position.distance_squared_to(v.position) > far:
+				continue
 			if (n is Player and (n.vehicle != null or n.is_busy())) or ((n is Player or n is Zombie) and n.level != 0):
 				continue
 			for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
@@ -1025,6 +1035,34 @@ func park(v: Vehicle, cells: Array[Vector2i]) -> bool:
 	if _zone_rev != rev:
 		changed.emit()   # 땅 색은 안전 구역이 달라졌을 때만 바뀌어요
 	return made
+
+
+## 이 칸이 막히면 둘레의 길이 둘로 나뉘는지, 또는 안전 구역에 닿아 있는지
+func _pinches(cell: Vector2i) -> bool:
+	if floors.has(cell) or _zone_of.has(cell):
+		return true
+	var parts := 0
+	var side := false            # 지금 이어지고 있는 길이 이 칸과 맞닿았는지
+	var first := false           # 첫 칸에서 시작한 길은 마지막 칸과 이어져요
+	var open := false
+	for i in 8:
+		var c := cell + RING[i]
+		if _zone_of.has(c):
+			return true
+		open = walkable(c, 0)
+		if open:
+			side = side or i % 2 == 0
+			first = first or i == 0
+		if side and not open:
+			parts += 1
+		if not open:
+			side = false
+	if side and not first:
+		parts += 1
+	return parts > 1
+
+
+const RING: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
 
 
 ## 탈것이 떠났거나 망가져서 더는 막지 않아요.
@@ -1059,7 +1097,7 @@ func _free_spot(pos: Vector2) -> Vector2:
 
 ## 좀비가 두드려 뚫을 수 있는 칸인지: 바리케이드, 닫힌 문, 길을 막은 차
 func can_bash(cell: Vector2i) -> bool:
-	return "Bd".contains(tile_at(cell)) or parked.has(cell)
+	return "Bd".contains(tile_at(cell)) or (parked.has(cell) and not parked[cell].broken())
 
 
 func remove_barricade(cell: Vector2i) -> bool:
@@ -1162,12 +1200,18 @@ func take_thing(cell: Vector2i) -> Dictionary:
 			continue
 		_sector_at(c).things.erase(c)
 		touch(c)
+		things_moved(c)
 		if tile_at(c) == "J":
 			set_tile(c, t.get("under", "."))
 			_rezone(c)
-	things_rev += 1
 	changed.emit()
 	return was
+
+
+## 이 칸에 남아 있던 것이 달라졌다고 알려요
+func things_moved(cell: Vector2i) -> void:
+	things_rev += 1
+	things_at[sector_key(cell)] = things_rev
 
 
 ## 하나를 새로 놓아요. 놓았으면 true
@@ -1181,7 +1225,7 @@ func put_thing(cell: Vector2i, one: Dictionary) -> bool:
 		_rezone(cell)
 	s.things[cell] = one
 	touch(cell)
-	things_rev += 1
+	things_moved(cell)
 	changed.emit()
 	return true
 
@@ -1347,6 +1391,8 @@ func can_break_fence(cell: Vector2i) -> bool:
 func damage_barrier(cell: Vector2i, amount: float) -> void:
 	if parked.has(cell):
 		var v: Vehicle = parked[cell]
+		if v.broken():
+			return              # 벌써 고철이에요
 		v.used = true
 		v.damage(amount * 0.5)
 		if v.broken():

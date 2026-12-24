@@ -268,9 +268,18 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		s._shore_boat(rng)   # 세워 둘 차는 배치에 이미 들어 있어요
 	else:
 		s._park(rng, flags)
+	Aftermath.streets(s, flags)
 	if traced:
 		Traces.sprinkle(s, own, site)
+		if site == "" or not whole:
+			own.seed = hash([p_key, plan.seed, "deaths"])
+			Aftermath.deaths(s, own)
 	return s
+
+
+## 이 칸만의 숫자
+func salt_of(cell: Vector2i) -> int:
+	return absi(hash([key, cell]))
 
 
 # ---------------------------------------------------------------- 탈것
@@ -1031,7 +1040,7 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 	s.stamp_solid()
 	for v: Dictionary in d.get("vehicles", []):
 		s.vehicles.append({"id": String(v["id"]), "kind": String(v["kind"]), "x": float(v["x"]), "y": float(v["y"]), "dir": float(v["dir"]),
-			"fuel": float(v["fuel"]), "hp": float(v["hp"]), "air": false, "tint": int(v["tint"]), "shells": int(v.get("shells", 0)), "cargo": _items(v.get("cargo", {}))})
+			"fuel": float(v["fuel"]), "hp": float(v["hp"]), "air": false, "tint": int(v["tint"]), "shells": int(v.get("shells", 0)), "cargo": _items(v.get("cargo", {})), "fate": String(v.get("fate", ""))})
 	for b: Dictionary in d["buildings"]:
 		s.add_building(Rect2i(int(b["x"]), int(b["y"]), int(b["w"]), int(b["h"])), String(b["type"]), int(b["roof"]), bool(b.get("st", false)))
 		var rooms := {}

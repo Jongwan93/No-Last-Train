@@ -104,6 +104,7 @@ var cargo := {}                  # 짐칸에 실은 물건: 이름 → 개수
 var rider: Player = null
 var spin := 0.0                  # 프로펠러 회전 (그리기용)
 var tint := 0                    # 색 (그리기용)
+var fate := ""                   # 어떻게 부서졌는지 (aftermath.gd의 WRECKS). 빈 글자 = 그냥 망가졌거나 멀쩡해요
 var shells := 0                  # 남은 포탄
 var meter := -1.0                # 지금까지 달린 거리(km). 처음 볼 때 차마다 다르게 정해요
 var trip := 0.0                  # 내가 타고 달린 거리(km)
@@ -129,6 +130,8 @@ var _sound_t := 0.0
 var _dry_told := false
 var _need_told := false
 var _parked: Array[Vector2i] = []   # 지금 막고 있는 칸들
+var _rest := 0                      # 가만히 서 있으면서 쉬어도 되는 남은 프레임
+var _was := []
 
 
 func _ready() -> void:
@@ -145,7 +148,7 @@ func _exit_tree() -> void:
 ## 세워 두면 길을 막고, 타거나 망가지면 풀어요. 바뀐 게 없으면 아무 일도 안 해요. 새 안전 구역이 생겼으면 true
 func update_parking() -> bool:
 	var cells: Array[Vector2i] = []
-	if rider == null and not air and level == 0 and not broken() and blocks() and (towed_by == null or not is_instance_valid(towed_by) or towed_by.rider == null):
+	if rider == null and not air and level == 0 and (not broken() or fate != "") and blocks() and (towed_by == null or not is_instance_valid(towed_by) or towed_by.rider == null):
 		var reach := reach_of() * 0.8
 		var steps := ceili(reach / 24.0)
 		for i in steps * 2 + 1:
@@ -224,6 +227,11 @@ func broken() -> bool:
 	return hp <= 0.0
 
 
+## 뼈대만 남아서 다시는 못 달리는지
+func gone() -> bool:
+	return broken() and Aftermath.GONE.has(fate)
+
+
 func fuel_pct() -> int:
 	var tank: float = KINDS[kind]["tank"]
 	return 100 if tank <= 0.0 else roundi(fuel / tank * 100.0)
@@ -292,6 +300,8 @@ func _snagged(move: Vector2) -> bool:
 
 
 func _process(delta: float) -> void:
+	if _resting():
+		return
 	if tow != null and not is_instance_valid(tow):
 		tow = null
 	if towed_by != null and not is_instance_valid(towed_by):
@@ -313,6 +323,19 @@ func _process(delta: float) -> void:
 		_rise_over(delta)
 	if rider != null and (air or absf(speed) > 10.0):
 		spin += delta * (26.0 if air else 10.0)
+
+
+## 거리에는 버려진 차가 수백 대라서, 아무 일도 없는 차는 스무 프레임에 한 번만 살펴요
+func _resting() -> bool:
+	if rider != null or air or alt > 0.0 or reload > 0.0 or tow_id != "" or tow != null or towed_by != null or kind == "horse":
+		_rest = 0
+		return false
+	_rest -= 1
+	if _rest > 0 and position == _was[0] and heading == _was[1] and hp == _was[2] and fate == _was[3]:
+		return true
+	_rest = randi_range(15, 25)
+	_was = [position, heading, hp, fate]
+	return false
 
 
 ## 이 자리에 이 방향으로 설 수 있는지: 땅 위 탈것은 맨땅, 보트는 물, 땅에 있는 비행기는 포장된 길.
@@ -744,7 +767,7 @@ func hp_pct() -> int:
 
 
 func can_repair() -> bool:
-	return hp < float(KINDS[kind]["hp"])
+	return hp < float(KINDS[kind]["hp"]) and not gone()
 
 
 ## 다음 수리 한 번에 드는 부품 수
@@ -755,6 +778,7 @@ func repair_cost() -> int:
 ## 한 번 고쳐요. 부품은 부르는 쪽(player.gd)에서 내요.
 func repair() -> void:
 	hp = minf(KINDS[kind]["hp"], hp + REPAIR_HP)
+	fate = ""
 	used = true
 
 
@@ -791,7 +815,7 @@ func to_record() -> Dictionary:
 	return {"id": id, "kind": kind, "x": position.x, "y": position.y, "dir": heading.angle(),
 		"fuel": fuel, "hp": hp, "air": air, "tint": tint, "cargo": cargo.duplicate(), "wear": wear.duplicate(), "level": level,
 		"shells": shells, "meter": meter, "trip": trip, "keyed": keyed, "looked": looked,
-		"cond": cond.duplicate(), "plate": plate, "fitted": fitted, "water": water, "curtain": curtain, "stripped": stripped, "tow": tow_id}
+		"cond": cond.duplicate(), "plate": plate, "fitted": fitted, "water": water, "curtain": curtain, "stripped": stripped, "tow": tow_id, "fate": fate}
 
 
 func from_record(d: Dictionary) -> void:
@@ -819,6 +843,7 @@ func from_record(d: Dictionary) -> void:
 	water = float(d.get("water", 0.0))
 	curtain = bool(d.get("curtain", false))
 	stripped = int(d.get("stripped", 0))
+	fate = String(d.get("fate", ""))
 	tow_id = String(d.get("tow", ""))
 	cargo = {}
 	for item: String in d.get("cargo", {}):

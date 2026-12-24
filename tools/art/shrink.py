@@ -102,7 +102,7 @@ def person(raw, who):
 def prop(path):
     name, n, cw, ch, fx, fy = os.path.basename(path)[:-4].split("-")
     n, cw, ch, foot = int(n), int(cw), int(ch), (int(fx), int(fy))
-    r = 2 if name[0] != "v" else (1.5 if cw <= 140 else (1.25 if cw <= 240 else 1))      # 큰 차는 조금 작게
+    r = 2 if name[0] not in "vw" else (1.5 if cw <= 140 else (1.25 if cw <= 240 else 1))      # 큰 차는 조금 작게
     rgb, mat = load(path)
     dark = small((mat == 14).astype(np.float32), round(mat.shape[1] / SS), round(mat.shape[0] / SS))
     mat = np.where((mat >= 0) & (mat != 6) & (mat != 14), 0, mat)
@@ -115,7 +115,7 @@ def prop(path):
             if k == 6:
                 col = np.repeat(col.mean(-1, keepdims=True), 3, 2)
             box = np.s_[i // 8 * H:(i // 8 + 1) * H, i % 8 * W:(i % 8 + 1) * W]
-            one = cut(col[box] * 1.06, a[box], foot, r)
+            one = cut(np.round(col[box] * 1.06 / 5) * 5 if name[0] == "w" else col[box] * 1.06, a[box], foot, r)
             if one:
                 out[f"{name}/{i}" + ("p" if k == 6 else "")] = one
         if name not in ("v_helicopter", "v_plane"):

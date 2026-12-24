@@ -303,6 +303,31 @@ func shot_giant(m) -> void:
 	for z in m.zombies.get_children(): z.queue_free()
 	var g = m.make_zombie_at(p + Vector2(10, 150), "giant"); g.salt = 0; g.look = Vector2(0.9, 0.5); g.roar_t = 0.4; g.set_process(false)
 	for i in 9: var z = m.make_zombie_at(p + Vector2(-70 - i * 34, 95 + (i * 71) % 120), ["walker", "walker", "soldier", "fat", "half"][i % 5]); z.set_process(false); z.state = 2; z.moving = true; z.anim_phase = i; z.look = Vector2(1, 0.5)
+## 사고 난 차와 시신이 많은 거리
+func ruin(m, kinds: Array, skip := 0, zoom := 1.0) -> void:
+	var pl = m.world.plan; var best := Vector2.ZERO; var most := 0
+	for i in range(pl.kind.size()):
+		var key := Vector2i(i % Region.SW, i / Region.SW)
+		if not pl.kind[i] in kinds or pl.places.has(key) or pl.sites.has(key): continue
+		skip -= 1
+		if skip >= 0: continue
+		if skip < -24: break
+		var s := Sector.generate(pl, key)
+		for v in s.vehicles:
+			if v.get("fate", "") == "": continue
+			var at := Vector2(v["x"], v["y"]); var n := 0
+			for o in s.vehicles: n += 3 * int(o.get("fate", "") != "" and Vector2(o["x"], o["y"]).distance_to(at) < 420.0)
+			for c in s.things: n += int(not Aftermath.dead_in(s.things[c]).is_empty() and s.roof_of(c) == 0 and m.world.center_of(c).distance_to(at) < 420.0)
+			if n > most: most = n; best = at
+	m.player.position = best + Vector2(70, 70); await create_timer(1.4).timeout
+	for z in m.zombies.get_children():
+		if z.position.distance_to(m.player.position) < 260.0: z.queue_free()
+	m.player.set_process(false); m.player.health = 100.0; m.cam.zoom *= zoom; m._follow(); m.cam.reset_smoothing()
+func shot_ruin_down(m) -> void: await ruin(m, [Region.DOWN])
+func shot_ruin_com(m) -> void: await ruin(m, [Region.COM], 30)
+func shot_ruin_res(m) -> void: await ruin(m, [Region.RES], 60)
+func shot_ruin_near(m) -> void: await ruin(m, [Region.COM], 90, 1.7)
+func shot_ruin_night(m) -> void: m.cycle.clock = 5000.0; await ruin(m, [Region.DOWN], 30)
 ## 탈것 여섯 가지
 func shot_cars(m) -> void:
 	await go(m, "airport", Vector2i(32, 48)); m.player.position += Vector2(0, 90)

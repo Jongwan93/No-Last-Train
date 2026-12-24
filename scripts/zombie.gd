@@ -288,7 +288,7 @@ func _on_ground(delta: float, dist: float, same_level: bool) -> void:
 			# 덩치: 길이 막히면 옆의 울타리나 바리케이드를 부숴요.
 			if heavy() and _blocked and player.level == 0:
 				var wall := _adjacent_with(func(c: Vector2i) -> bool:
-					return world.tile_at(c) == "B" or world.parked.has(c) or world.can_break_fence(c))
+					return world.tile_at(c) == "B" or (world.parked.has(c) and world.can_bash(c)) or world.can_break_fence(c))
 				if wall != NO_CELL:
 					_bash_at(delta, wall)
 					# 부서져서 길이 났는지 다시 확인해요.

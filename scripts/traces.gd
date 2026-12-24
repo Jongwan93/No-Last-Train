@@ -57,6 +57,8 @@ const THINGS := {
 	"patch": {"name": "텃밭", "solid": true, "give": {}, "art": "s_P/0"}, "laundry": {"name": "빨랫줄", "solid": true, "turn": true, "give": {"plank": 1}},
 	"part": {"solid": true},                       # 두 칸짜리의 나머지 칸 ("of" = 본체의 칸)
 	"cone": {"name": "고깔"}, "cross": {"name": "무덤"}, "shrine": {"name": "추모 자리"}, "pot": {"name": "냄비"}, "offer": {"name": "상자"},
+	"dead": {"flat": true}, "smear": {"flat": true, "of": 2}, "scorch": {"flat": true, "of": 2}, "glass": {"flat": true, "of": 2},
+	"steps": {"flat": true}, "oil": {"flat": true}, "skid": {"flat": true},       # 사고와 죽음의 자리 (aftermath.gd). "of" = 그림이 몇 가지인지
 	"shells": {"flat": true}, "drag": {"flat": true}, "blood": {"flat": true}, "note": {"name": "쪽지", "flat": true},
 	"paint": {"flat": true},                       # 바닥에 크게 쓴 글씨 ("word", "w", "h" = 칸 수)
 	"word": {"wall": true}, "paper": {"wall": true, "name": "벽보"}, "nailed": {"wall": true},

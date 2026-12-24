@@ -34,6 +34,8 @@ func _process(delta: float) -> void:
 		return
 	_tick = 0.25
 	near = {}
+	if player.level == 0 and world.floors.now == 0:
+		_wake_old()
 	var best := REACH
 	var here := world.floors.now if player.level == 0 else -9
 	var bad := 0
@@ -52,6 +54,29 @@ func _process(delta: float) -> void:
 		if d < STINK and old > ROTTEN:
 			bad += 1
 	player.vit.stink(bad, 0.25 * world.rush)
+
+
+## 처음부터 누워 있던 시신에 다가가면, 뒤지고 옮기고 묻을 수 있는 시체가 돼요
+func _wake_old() -> void:
+	var c := world.cell_of(player.position)
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			var at := c + Vector2i(x, y)
+			var t := world.thing_at(at)
+			var d := Aftermath.dead_in(t)
+			if d.is_empty():
+				continue
+			d = d.duplicate()
+			if t.has("dead"):
+				t.erase("dead")
+				world.touch(at)
+				world.things_moved(at)
+				world.changed.emit()
+			else:
+				world.take_thing(at)
+			var man: bool = Aftermath.PEOPLE.has(d["who"])
+			list.append({"pos": world.center_of(at), "look": Vector2.from_angle(float(d["look"])), "kind": d["who"], "floor": 0, "at": world.now - 9000.0 - int(d["salt"]) * 0.8,
+				"searched": int(d["salt"]) % 9 < (4 if man else 6), "opened": false, "salt": int(d["salt"]), "pose": d["pose"], "n": int(d["n"])})
 
 
 ## 끌고 갈 때: 내 뒤를 따라와요
@@ -83,12 +108,12 @@ func touch() -> bool:
 func pockets(c: Dictionary) -> String:
 	c["searched"] = true
 	var got := {}
-	var man: bool = c["kind"] in ["person", "raider"]
+	var man: bool = Aftermath.PEOPLE.has(c["kind"])
 	for e: Array in [["battery", 0.05], ["water", 0.07], ["can", 0.05], ["painkiller", 0.05], ["bandage", 0.09], ["ammo:9mm", 0.1], ["pick", 0.03], ["firecracker", 0.02],
 			["soju", 0.03], ["juice", 0.04], ["tape", 0.02], ["alarmclock", 0.015], ["lighter", 0.05]]:
 		if randf() < e[1] * (2.5 if man else 1.0) and (e[0] in Player.ITEM_NAME or e[0].begins_with("ammo:") or Items.LIST.has(e[0])):
 			got[e[0]] = randi_range(2, 7) if e[0].begins_with("ammo:") else 1
-	if c["kind"] == "soldier" and randf() < 0.6:
+	if c["kind"] in ["soldier", "fsoldier"] and randf() < 0.6:
 		got["ammo:556" if randf() < 0.7 else "ammo:9mm"] = randi_range(5, 18)
 	var cash := randi_range(1, 14) if randf() < 0.3 else 0
 	player.money += cash
@@ -123,7 +148,7 @@ class BodyAsk extends Ask:
 		c = body
 
 	func dead_one() -> bool:
-		return not c["kind"] in ["person", "raider"]
+		return not Aftermath.PEOPLE.has(c["kind"])
 
 	func acts() -> Array:
 		var out := []
@@ -175,11 +200,15 @@ class BodyAsk extends Ask:
 
 func to_save() -> Array:
 	return list.map(func(c: Dictionary) -> Array:
-		return [roundi(c["pos"].x), roundi(c["pos"].y), snappedf(c["look"].angle(), 0.01), c["kind"], c["floor"], int(c["at"]), int(c["searched"]), int(c["opened"]), c["salt"]])
+		return [roundi(c["pos"].x), roundi(c["pos"].y), snappedf(c["look"].angle(), 0.01), c["kind"], c["floor"], int(c["at"]), int(c["searched"]), int(c["opened"]), c["salt"], c.get("pose", ""), c.get("n", -1)])
 
 
 func from_save(a: Array) -> void:
 	near = {}
 	dragging = {}
 	list = a.map(func(c: Array) -> Dictionary:
-		return {"pos": Vector2(float(c[0]), float(c[1])), "look": Vector2.from_angle(float(c[2])), "kind": String(c[3]), "floor": int(c[4]), "at": float(c[5]), "searched": int(c[6]) > 0, "opened": int(c[7]) > 0, "salt": int(c[8]) if c.size() > 8 else int(absf(float(c[0]) * 3.0 + float(c[1]))) % 9973})
+		var one := {"pos": Vector2(float(c[0]), float(c[1])), "look": Vector2.from_angle(float(c[2])), "kind": String(c[3]), "floor": int(c[4]), "at": float(c[5]), "searched": int(c[6]) > 0, "opened": int(c[7]) > 0, "salt": int(c[8]) if c.size() > 8 else int(absf(float(c[0]) * 3.0 + float(c[1]))) % 9973}
+		if c.size() > 9 and String(c[9]) != "":
+			one["pose"] = String(c[9])
+			one["n"] = int(c[10])
+		return one)

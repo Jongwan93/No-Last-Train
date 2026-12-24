@@ -566,6 +566,8 @@ func _honk(delta: float, v: Vehicle) -> void:
 
 
 func _vehicle_hint(v: Vehicle) -> String:
+	if v.gone():
+		return "%s   L: 짐칸   X: 살펴보기" % {"burnt": "다 타 버린 %s", "half": "반파된 %s", "flip": "뒤집힌 %s", "side": "옆으로 누운 %s"}[v.fate] % v.label()
 	if v.broken():
 		return "망가진 %s   L: 짐칸   X: 살펴보기   %s" % [v.label(), _repair_hint(v)]
 	var text := "E: %s 타기" % v.label() if v.kind != "trailer" else v.label()
@@ -595,6 +597,9 @@ func use_vehicle() -> bool:
 		return false
 	if near_vehicle.kind == "trailer":
 		message.emit("차 뒤에 달아서 끄는 거예요. 짐은 실을 수 있어요")
+		return true
+	if near_vehicle.gone():
+		message.emit({"burnt": "다 타서 뼈대만 남았어요", "half": "반이 날아갔어요. 다시 달릴 일은 없겠어요", "flip": "뒤집혔어요. 안에 아무도 없길 바라요", "side": "옆으로 누웠어요. 혼자서는 못 일으켜요"}[near_vehicle.fate])
 		return true
 	if near_vehicle.broken():
 		message.emit("망가졌어요. 부품이 있으면 고칠 수 있을 것 같아요")
@@ -2300,6 +2305,8 @@ func _look_around() -> void:
 	near_note = Vector2i(-1, -1)
 	var reach := 80.0
 	for v: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+		if absf(v.position.x - position.x) > 300.0 or absf(v.position.y - position.y) > 300.0:
+			continue
 		# 보트는 물 위에 떠 있어서 조금 멀어도 탈 수 있어요.
 		var d := v.gap_to(position) - (48.0 if v.kind == "boat" else 0.0)
 		if d < reach and v.rider == null and v.level == level and world.floors.now == 0:

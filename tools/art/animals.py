@@ -62,7 +62,7 @@ if __name__ == "__main__":
             pool.map(rider, sorted(p for p in all_of if p.endswith("-horse-4.png"))) + \
             pool.map(trough, sorted(p for p in all_of if os.path.basename(p).startswith("s_K")))
         things = {}
-        for one in pool.map(prop, sorted(p for p in all_of if os.path.basename(p).startswith("j_"))):
+        for one in pool.map(prop, sorted(p for p in all_of if os.path.basename(p)[:2] in ("j_", "w_"))):
             things.update(one)
     import writing
     things.update(writing.all_of())
