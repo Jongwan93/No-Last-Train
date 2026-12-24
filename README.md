@@ -120,7 +120,26 @@ Some animals were left behind, and a little food goes a long way. Win over chick
 
 Some of the people you meet will come with you. They fight, carry things and need feeding, and they leave if you don't look after them. A battery radio picks up storm warnings, supply drops, a late-night host who is still on the air, and distress calls that may not be what they seem. What you hear is really happening somewhere on the map.
 
-### Line 9 · Then and Later
+### Line 9 · What They Left Behind
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/fort.jpg" alt="A side street closed off with furniture, guarded by the people who live there"></td>
+    <td width="50%"><img src="docs/images/breached.jpg" alt="A barricaded street that has been broken open, with the dead standing inside"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>This street is still holding</sub></td>
+    <td align="center"><sub>This one didn't</sub></td>
+  </tr>
+</table>
+
+People tried to hold on here. They dragged sofas and fridges into the gaps between houses, blocked the road at both ends and lived in the street between. Most of those streets are broken now. There are checkpoints, traffic jams that never moved, shelters locked from the outside, and notes that lead from one place to the next.
+
+Some streets still hold, and the people inside don't want you there. Come too close and they will shoot. Leave food in the box by the gate, clear the road, bring in someone who's hurt, and one day the gate may open. Without help, a street can fall. Its radio message keeps playing either way.
+
+Look for smoke by day and a glow at night. If someone knocks on a window three times, there may still be time.
+
+### Line 10 · Then and Later
 
 <table>
   <tr>
@@ -189,6 +208,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Radio, world events and companions
 - [x] Vehicle parts, trailers and life in a camper
 - [x] Three starting dates and a city that grows over
+- [x] Barricaded streets, survivor groups that can thrive or fall, and traces to follow
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 
