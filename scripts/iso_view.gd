@@ -33,6 +33,10 @@ var _ox := 0.0     # 그리기 기준점 (화면 좌표)
 var _oy := 0.0
 var _open := -1   # 지금 플레이어가 들어가 있는 건물 번호 (지붕을 걷어내고 안을 보여줘요)
 
+var lift_open := Vector2i(-1, -1)  # 문이 열려 있는 승강기 (lift.gd가 정해요)
+var _looks := {}                   # 들어가 있는 층의 칸 → 생김새 (Interiors.LOOKS의 이름)
+var _looks_of := Vector2i(-1, -1)  # 그것이 어느 건물의 몇 층인지
+var _glows: Array[Array] = []      # 그 층에서 조명이 있는 방들
 const WALL_STUB := 16.0   # 안을 들여다볼 때 남기는 벽 높이
 
 ## 가구 그림. 조각 하나 = [u0, v0, u1, v1, z0, z1, 색]
@@ -377,6 +381,7 @@ func _draw_storey() -> void:
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
 			_ground_cell(x, y)
+	_draw_glow()
 	_draw_traps()
 	_flush()
 	_draw_stains()
@@ -458,6 +463,8 @@ func _strips(car: Vehicle) -> Array:
 ## 지도 전체를 뒤에서 앞으로 그려요.
 func _draw_layer() -> void:
 	_m = _batch
+	if world.floors.now == 0:
+		_draw_glow()
 	_draw_traps()
 	_flush()
 	_draw_scorch()
@@ -1342,7 +1349,7 @@ func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 		"t", "R", "k", "l", "x":
 			look = world.season
 		"w":
-			look = _open
+			look = (_open * 64 + world.floors.now) * 2 + int(cell == lift_open)
 		"^", "v":
 			look = 1
 		"u":
@@ -1353,7 +1360,7 @@ func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 		"B":
 			look = _rev * 4096 + int(world.barricade_hp.get(cell, WorldMap.BARRICADE_HP))
 		"d", "o":
-			look = _rev * 2 + int(world.broken_doors.has(cell))
+			look = (_rev * 2 + int(world.broken_doors.has(cell))) * 64 + world.floors.now
 		_:
 			look = _rev
 	look = look * 128 + t.unicode_at(0)
@@ -1553,6 +1560,56 @@ func _ground_cell(x: int, y: int) -> bool:
 	return true
 
 
+## 들어가 있는 건물에서 이 칸의 생김새 (방마다 바닥과 벽이 달라요). 따로 없으면 빈 사전
+func _look_at(cell: Vector2i) -> Dictionary:
+	var at := Vector2i(_open, world.floors.now)
+	if _looks_of != at:
+		_looks_of = at
+		_looks = Interiors.looks(world.buildings[_open], at.y)
+		_glows = Interiors.glowing(world.buildings[_open], at.y)
+	return Interiors.LOOKS.get(_looks.get(cell, ""), {})
+
+
+## 지금 들어가 있는 층에서 조명이 있는 방들
+func glow_rooms() -> Array[Array]:
+	return _glows if _looks_of.x >= 0 and _looks_of == Vector2i(maxi(_open, world.floors.bid), world.floors.now) else ([] as Array[Array])
+
+
+## 방 조명이 바닥에 번진 빛. 노래방에서는 색색의 빛이 돌아다녀요.
+func _draw_glow() -> void:
+	if _open < 0:
+		return
+	_look_at(Vector2i.ZERO)
+	var strong := 0.2 + 0.2 * world.darkness
+	for e in _glows:
+		var r: Rect2i = e[0]
+		var cols: Array = e[1]["glow"]
+		var mid := Vector2(r.position) + Vector2(r.size) * 0.5
+		if e[1].has("party"):
+			for i in cols.size():
+				var a := _time * (0.7 + 0.13 * i) + i * 2.4 + r.position.x
+				var at := mid + Vector2(sin(a) * (r.size.x * 0.5 - 0.4), cos(a * 1.31 + i) * (r.size.y * 0.5 - 0.4))
+				_pool(at, 0.95, Color(Color(String(cols[(i + int(_time * 0.8)) % cols.size()])), strong + 0.28))
+			_pool(mid, minf(r.size.x, r.size.y) * 0.75, Color(Color(String(cols[int(_time * 0.8) % cols.size()])), strong * 0.8))
+			continue
+		var nx := maxi(1, roundi(r.size.x / 4.0))
+		var ny := maxi(1, roundi(r.size.y / 4.0))
+		for i in nx * ny:
+			var at := Vector2(r.position) + Vector2((i % nx + 0.5) * r.size.x / nx, (i / nx + 0.5) * r.size.y / ny)
+			_pool(at, 1.9, Color(Color(String(cols[(i % nx + i / nx) % cols.size()])), strong))
+
+
+## 가운데가 밝고 가장자리로 사라지는 동그란 빛. at = 칸 좌표, r = 칸 수
+func _pool(at: Vector2, r: float, col: Color) -> void:
+	var c := _iso_t(at.x, at.y)
+	var p := PackedVector2Array([c])
+	var q := PackedColorArray([col])
+	for i in 19:
+		p.append(c + Vector2.from_angle(TAU * i / 18.0) * Vector2(r * 45.0, r * 22.5))
+		q.append(Color(col, 0.0))
+	_m.poly_c(p, q)
+
+
 ## 새 그림으로 땅 한 칸
 func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: bool, inside: bool, h: int) -> void:
 	var tint := Color.WHITE
@@ -1565,8 +1622,13 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 		return
 	if inside:
 		var type: String = world.buildings[_open]["type"]
-		kind = Art.FLOORS.get(type, "floor_tile")
-		tint = Color(Buildings.TYPES[type]["floor"]).lerp(Color("d8d4cc"), 0.45)
+		var look := _look_at(Vector2i(x, y))
+		if look.is_empty():
+			kind = Art.FLOORS.get(type, "floor_tile")
+			tint = Color(Buildings.TYPES[type]["floor"]).lerp(Color("d8d4cc"), 0.45)
+		else:
+			kind = look["floor"]
+			tint = Color(String(look["tint"]))
 	elif tile == "," or tile == "t" or tile == "R":
 		kind = "grass"
 		if world.season == 2:
@@ -2304,7 +2366,11 @@ func _draw_wall_stub(cell: Vector2i) -> void:
 func _wall_art(cell: Vector2i, col: Color) -> void:
 	var b: Dictionary = world.buildings[_open]
 	var paper := _faded(col, 0.3, 1.0).lerp(Color("ece8e0"), 0.6)
-	var cap := paper.darkened(0.5)
+	# 방마다 벽이 달라요. 보이는 면은 남쪽과 동쪽 방의 것이에요.
+	var faces: Array[Dictionary] = [_look_at(cell + Vector2i.DOWN), _look_at(cell + Vector2i.RIGHT)]
+	var own := faces[0] if not faces[0].is_empty() else (faces[1] if not faces[1].is_empty() else _look_at(cell))
+	var cap := paper.darkened(0.5) if own.is_empty() else Color(String(own["cap"]))
+	var lift := Interiors.lift_of(b)
 	var north: bool = cell.y == b["y"] and cell.x > b["x"]
 	var west: bool = cell.x == b["x"] and cell.y > b["y"]
 	var tall: bool = north or west or (cell.x == b["x"] and cell.y == b["y"])
@@ -2317,27 +2383,43 @@ func _wall_art(cell: Vector2i, col: Color) -> void:
 	for right: bool in [false, true]:
 		var beside := cell + (Vector2i(1, 0) if right else Vector2i(0, 1))
 		var other := world.tile_at(beside)
+		if beside.x >= int(b["x"]) + int(b["w"]) or beside.y >= int(b["y"]) + int(b["h"]):
+			other = "."   # 맞붙은 옆 건물의 벽은 이 건물의 벽을 가리지 않아요
 		var same_tall: bool = tall and other == "w" and (north and right or west and not right)
 		if same_tall or (other == "w" and not tall):
 			continue
 		var e := Art.at("inner_%d" % (Region._hash(cell.x, cell.y) & 3))
 		var slope := -0.5 if right else 0.5
 		var foot := q[2] if right else q[3]
-		var tint := paper.darkened(0.3) if right else paper
-		if tall:
+		var look := faces[int(right)]
+		var salt := Region._hash(cell.x * 3 + 1, cell.y * 5 + 2)
+		var tint := (paper if look.is_empty() else Color.WHITE).darkened(0.24 if right else 0.0)
+		if not look.is_empty():
+			e = Art.at("in_%s_%d" % [look["wall"], [0, 1, 0, 2, 1, 3, 0, 2][salt & 7]])
+		if tall and cell == lift:
+			_m.face(Art.at("lift_open" if cell == lift_open else "lift_shut"), foot, slope, 0.0, 0.0, tint if Interiors.lift_works(b) else tint.darkened(0.35))
+		elif tall:
 			_m.face(e, foot, slope, 0.0, 0.0, tint)
 			# 바깥에서 막힌 창문이 가끔 있어요.
-			if other == "f" and Region._hash(cell.x + 5, cell.y) % 3 == 0:
+			if look.is_empty() and other == "f" and Region._hash(cell.x + 5, cell.y) % 3 == 0:
 				_m.face(Art.at("inwin_%d" % [0, 1, 2, 5][Region._hash(cell.x, cell.y + 9) & 3]), foot, slope, 7.0, 24.0, Color.WHITE.darkened(0.2 if right else 0.0))
 		else:
 			var a := q[2] if right else q[3]
 			var c := q[1] if right else q[2]
+			if not look.is_empty():
+				tint = Color(String(look["paint"])).darkened(0.22 if right else 0.0)
 			_m.grain(Art.at("rust"), a + up, c + up, c, a, tint.darkened(0.12), cell.x * 5 + cell.y)
 	_m.poly(PackedVector2Array([q[0] + up, q[1] + up, q[2] + up, q[3] + up]), cap)
 	for i in 4:
 		var dir: Vector2i = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][i]
 		if world.tile_at(cell + dir) != "w":
-			_m.line(q[i] + up, q[(i + 1) % 4] + up, paper.darkened(0.15), 2.0)
+			var near := _look_at(cell + dir)
+			if near.has("trim"):
+				# 벽 위에 두른 빛줄
+				_m.line(q[i] + up, q[(i + 1) % 4] + up, Color(Color(String(near["trim"])), 0.3), 5.0)
+				_m.line(q[i] + up, q[(i + 1) % 4] + up, Color(String(near["trim"])).lightened(0.25), 1.8)
+			else:
+				_m.line(q[i] + up, q[(i + 1) % 4] + up, paper.darkened(0.15) if own.is_empty() else cap.lightened(0.25), 2.0)
 
 
 ## 들어가 있는 건물의 문. 닫힌 문은 문짝이 서 있고, 열린 문은 문틀만 있어요.
@@ -2347,7 +2429,14 @@ func _draw_door(cell: Vector2i, closed: bool) -> void:
 	# 양옆이 벽이면 문이 가로(x)로 놓인 거예요.
 	var along_x := not world.walkable(cell + Vector2i.LEFT, 0) and not world.walkable(cell + Vector2i.RIGHT, 0)
 	var frame := Color("4a3824")
-	var leaf := Color("9a6a3a") if not world.broken_doors.has(cell) else Color("5a4630")
+	var leaf := Color("9a6a3a")
+	if _open >= 0 and Art.ready():
+		var look := _look_at(cell + (Vector2i.DOWN if along_x else Vector2i.RIGHT))
+		if not look.is_empty():
+			frame = Color(String(look["cap"]))
+			leaf = Color(String(look.get("trim", look["paint"]))).lerp(Color("6a5a4a"), 0.45)
+	if world.broken_doors.has(cell):
+		leaf = leaf.lerp(Color("4a3a2a"), 0.6)
 	if along_x:
 		_slab(x, y + 0.3, x + 0.12, y + 0.7, 0.0, 40.0, frame)
 		if closed:

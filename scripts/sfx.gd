@@ -200,6 +200,8 @@ func _build() -> void:
 	_streams["pickup"] = _stream(_join(_tone(0.06, 660.0, 660.0, 1.0), _tone(0.1, 990.0, 990.0, 2.0)), 0.25)
 	_streams["coin"] = _stream(_join(_tone(0.05, 1250.0, 1250.0, 1.0), _tone(0.16, 1660.0, 1660.0, 2.5)), 0.22)
 	_streams["bell"] = _stream(_mix(_tone(0.5, 880.0, 880.0, 2.5), _tone(0.5, 1320.0, 1320.0, 3.5), 0.5), 0.25)
+	_streams["ding"] = _stream(_join(_tone(0.35, 1318.0, 1318.0, 3.0), _tone(0.7, 1046.0, 1046.0, 3.2)), 0.3)
+	_streams["liftdoor"] = _stream(_mix(_noise(0.7, 0.8, 0.06), _tone(0.7, 90.0, 74.0, 1.0), 0.5), 0.3)
 	_streams["ui"] = _stream(_tone(0.04, 520.0, 520.0, 1.5), 0.2)
 	_streams["levelup"] = _stream(_join(_join(_tone(0.09, 523.0, 523.0, 1.0), _tone(0.09, 659.0, 659.0, 1.0)),
 		_tone(0.25, 784.0, 784.0, 2.0)), 0.28)

@@ -308,13 +308,13 @@ func _climbing(z: Zombie) -> bool:
 	return false
 
 
-## 플레이어가 계단을 떠날 때: 바로 뒤에서 쫓아오던 좀비들이 잠시 뒤 따라와요.
-func pull(from: Vector2, level: int) -> void:
+## 플레이어가 계단을 떠날 때: 바로 뒤에서 쫓아오던 좀비들이 잠시 뒤 따라와요. more = 더 걸리는 시간 (승강기를 놓치고 계단으로 올 때)
+func pull(from: Vector2, level: int, more := 0.0) -> void:
 	for z: Zombie in world.get_tree().get_nodes_in_group("zombies"):
 		if z.level == level and z.visible and z.state == Zombie.State.CHASE:
 			var d := z.position.distance_to(from)
 			if d < 420.0:
-				climb(z, 0.8 + d / z.chase_speed())
+				climb(z, 0.8 + more + d / z.chase_speed())
 
 
 ## 이 좀비가 계단에 들어섰어요. seconds 뒤에 플레이어가 있는 층에 나타나요.

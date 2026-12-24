@@ -570,6 +570,53 @@ func stairs(m) -> void:
 	ok(take(p, w, Buildings.stair_up(b, 0)) and shape(w, b) == first and w.furniture[got]["searched"], "upstairs kept while far")
 	# 위층에서 갑자기 옮겨지면 (다시 태어날 때) 땅 층으로 돌아와요
 	p.position = w.center_of(w.start_cell); fl.tick(0.1, p); ok(fl.now == 0 and shape(w, b) == ground, "teleport restores ground")
+## 승강기: 부르고, 타고, 층을 고르면 그 층에 내려요. 쫓아오던 좀비는 계단으로 따라와요
+func lift(m) -> void:
+	var p = m.player; var w = m.world; var fl = w.floors; var l = m.lift
+	# 상가를 찾아가요
+	var pl = w.plan; var found := false
+	for i in range(pl.kind.size()):
+		var key := Vector2i(i % Region.SW, i / Region.SW)
+		if found or pl.kind[i] != Region.COM: continue
+		for b in Sector.generate(pl, key).buildings:
+			if b["type"] == "mall" and Interiors.lift_of(b).x >= 0 and not found:
+				found = true; p.position = w.center_of(Interiors.lift_front(b))
+	ok(found, "a mall with a lift"); await wait(1.0)
+	for z in m.zombies.get_children(): z.queue_free()
+	await wait(0.1)
+	var id: int = w.building_at(w.cell_of(p.position)); var b = w.buildings[id]; var front := Interiors.lift_front(b); var top: int = b["roof"]
+	ok(w.tile_at(front) == "f" and w.tile_at(Interiors.lift_of(b)) == "w" and p.near_lift, "standing at the lift door")
+	hold(KEY_E, true); hold(KEY_E, false); await wait(0.1)
+	ok(l._state == "coming" and not l.inside, "called"); l._left = 0.0; await wait(0.1)
+	ok(l._state == "here" and m.view.lift_open == Interiors.lift_of(b), "door open")
+	hold(KEY_E, true); hold(KEY_E, false); await wait(0.1); ok(l.inside and l.visible and l.size.x > 1000.0, "inside")
+	m.close_menus(); ok(not l.inside, "can step out"); l.press()
+	var z = m.make_zombie_at(p.position + Vector2(130, 0)); z.state = Zombie.State.CHASE; z.alert(p.position)
+	var ground := shape(w, b)
+	l.choose(top - 1); ok(paused and l._state == "ride", "riding"); l._left = 0.0; await wait(0.15)
+	ok(not paused and fl.now == top - 1 and w.cell_of(p.position) == front and p.level == 0 and p.can_stand_here(), "top floor by lift")
+	ok(shape(w, b) != ground and l._state == "here", "different floor, door open")
+	ok(fl._climbing(z), "the chaser takes the stairs")
+	l.press(); l.choose(0); l._left = 0.0; await wait(0.15); ok(fl.now == 0 and shape(w, b) == ground, "back on the ground")
+	# 문 앞이 막힌 층에서는 내릴 수 없어요
+	l.press(); l.choose(1); l._left = 0.0; await wait(0.15);
+	ok(fl.now == 1, "second floor"); var under: String = w.tile_at(front); w.set_tile(front, "u") if w.has_method("set_tile") else w._sector_at(front).set_tile(front, "u")
+	p.position = w.center_of(front + (front - Interiors.lift_of(b))); fl.go(id, 0); p.position = w.center_of(front); await wait(0.1)
+	l._reset(); l._bid = id; l._state = "here"; l._left = 5.0; l.press(); l.choose(1); l._left = 0.0; await wait(0.15)
+	ok(fl.now == 0 and w.cell_of(p.position) == front and under == "f", "blocked door sends you back")
+	# 모든 층에서 승강기 앞이 비어 있는지, 고장 난 승강기도 있는지
+	var bad := 0; var broken := 0; var all := 0
+	for n in 40:
+		var rng := RandomNumberGenerator.new(); rng.seed = n; var s := Sector.new(Vector2i(40, 40)); s.fill_rect(Rect2i(s.ox, s.oy, 64, 64), ".")
+		var type: String = Interiors.LIFTS.keys()[n % Interiors.LIFTS.size()]
+		var r := Rect2i(s.ox + 6 + n % 9, s.oy + 7, 11 + n % 5 * 2, 11 + n % 3 * 4); Buildings.build(s, rng, r, type, 6)
+		var e: Dictionary = s.buildings[0]
+		if Interiors.lift_of(e).x < 0: bad += 1; continue
+		all += 1; broken += int(not Interiors.lift_works(e))
+		for k in 6:
+			if k > 0: s.furniture.clear(); Buildings.plan_floor(s, rng, e, k)
+			if s.tile_at(Interiors.lift_front(e)) != "f" or s.tile_at(Interiors.lift_of(e)) != "w" or not Buildings._all_reachable(s, r): bad += 1
+	ok(bad == 0 and broken > 0 and broken < all, "lift doors clear on every floor (%d bad, %d of %d out of order)" % [bad, broken, all])
 ## 좀비가 계단으로 쫓아오고, 계단 앞을 막으면 안전해요
 func stairchase(m) -> void:
 	var p = m.player; var w = m.world; var fl = w.floors

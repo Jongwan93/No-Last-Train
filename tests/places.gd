@@ -27,18 +27,28 @@ func plans() -> void:
 		ok(near.has("school") and near.has("police") and near.has("fire"), "start town has %s" % [near.keys()])
 	# 표에 빠진 것이 없는지
 	for t in Buildings.TYPES:
-		for r in Buildings.TYPES[t]["rooms"] + Buildings.TYPES[t].get("upper", []) + Buildings.TYPES[t].get("suite", []): if not Buildings.ROOMS.has(r): ok(false, "room " + r)
+		for r in Buildings.TYPES[t]["rooms"] + Buildings.TYPES[t].get("upper", []) + Buildings.TYPES[t].get("suite", []): if not (Buildings.ROOMS.has(r) or Interiors.FIT.has(r)): ok(false, "room " + r)
 	for r in Buildings.ROOMS:
 		for f in Buildings.ROOMS[r]: if not Buildings.FURNITURE.has(f): ok(false, "furniture " + f)
-	for f in Buildings.FURNITURE: if not IsoView.FURN_ART.has(f): ok(false, "art " + f)
+	for f in Buildings.FURNITURE: if not (Art.has("f_%s/0" % f) if Art.ready() else IsoView.FURN_ART.has(f)): ok(false, "art " + f)
+	for t in Interiors.PLANS:
+		for pl in Interiors.PLANS[t]:
+			for r in [pl["hall"]] + pl["rooms"]: if not (Interiors.FIT.has(r) or Buildings.ROOMS.has(r)) or not Interiors.ROOM_LOOK.has(r): ok(false, "plan room " + r)
+	for r in Interiors.FIT:
+		for op in Interiors.FIT[r]:
+			for a in op.slice(1):
+				for f in (a if a is Array else [a]):
+					if f is String and not f in ["N", "E", "S", "W"] and not Buildings.FURNITURE.has(f): ok(false, "fit furniture " + f)
+	for l in Interiors.ROOM_LOOK.values() + Interiors.BASE_LOOK.values(): if not Interiors.LOOKS.has(l): ok(false, "look " + l)
+	for l in Interiors.LOOKS.values(): if Art.ready() and not (Art.has(l["floor"]) and Art.has("in_%s_0" % l["wall"])): ok(false, "look art " + l["wall"])
 	for t in Buildings.TENANTS:
 		if t != "clinic" and not Buildings.TYPES.has(t): ok(false, "tenant " + t)
-		for r in Buildings.TENANTS[t]: if not Buildings.ROOMS.has(r): ok(false, "tenant room " + r)
+		for r in Buildings.TENANTS[t]: if not (Buildings.ROOMS.has(r) or Interiors.FIT.has(r)): ok(false, "tenant room " + r)
 	ok(true, "tables checked")
 ## 업종마다 제 건물이 정말로 지어지는지, 안에 그 업종다운 물건이 있는지
 func shops() -> void:
-	const MARK := {"hospital": "medbed", "school": "schooldesk", "bookstore": "bookshelf", "convenience": "cooler", "academy": "schooldesk", "restaurant": "table",
-		"department": "clothesrack", "mall": "register", "karaoke": "karaoke", "pcbang": "pc", "bar": "bar", "hostess": "karaoke", "motel": "hotelbed", "hotel": "hotelbed", "cafe": "coffeebar"}
+	const MARK := {"hospital": "curtainbed", "school": "schooldesk", "bookstore": "bookisland", "convenience": "gondola", "academy": "schooldesk", "restaurant": "dinetable",
+		"department": "bagshelf", "mall": "register", "karaoke": "singscreen", "pcbang": "gamepc", "bar": "beerbar", "hostess": "vipsofa", "motel": "hotelbed", "hotel": "hotelbed", "cafe": "coffeebar"}
 	# 도시마다 상업 구역 몇 곳에서 종류를 세어 봐요.
 	var p := Region.new(777); var seen := {}; var looked := 0
 	for key in p.places:

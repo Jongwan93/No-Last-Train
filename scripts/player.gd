@@ -173,6 +173,7 @@ var _stair_done := false          # 이 계단으로 벌써 층을 바꿨는지 
 var _rise := 0.0                  # 계단을 밟아서 지금 층 바닥보다 얼마나 높은지
 var _fall := 0.0                  # 떨어져서 다칠 정도
 var _saved_floor := 0
+var near_lift := false           # 승강기 문 앞에 서 있는지
 var near_kind := ""               # 바로 옆에 있는 것: "T" 상인, "W" 작업대, "G" 발전기, "P" 텃밭, "S" 가판대
 var near_cell := Vector2i.ZERO
 var near_door := Vector2i(-1, -1)        # 바로 옆의 문 칸 (없으면 -1)
@@ -1875,6 +1876,7 @@ func use_door() -> bool:
 ## 주변 네 칸에서 상인이나 시설을 찾아요. 바라보는 쪽이 먼저예요.
 func _look_around() -> void:
 	near_kind = ""
+	near_lift = false
 	near_trader = false
 	near_door = Vector2i(-1, -1)
 	near_furniture = Vector2i(-1, -1)
@@ -1889,6 +1891,8 @@ func _look_around() -> void:
 	var cell := world.cell_of(position)
 	if level != 0:
 		return
+	var b := world.building_at(cell)
+	near_lift = b >= 0 and Interiors.lift_front(world.buildings[b]) == cell
 	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 		var t := world.tile_at(cell + dir)
 		if near_door.x < 0 and (t == "d" or t == "o"):

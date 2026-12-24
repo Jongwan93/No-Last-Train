@@ -972,6 +972,10 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 			"fuel": float(v["fuel"]), "hp": float(v["hp"]), "air": false, "tint": int(v["tint"])})
 	for b: Dictionary in d["buildings"]:
 		s.add_building(Rect2i(int(b["x"]), int(b["y"]), int(b["w"]), int(b["h"])), String(b["type"]), int(b["roof"]), bool(b.get("st", false)))
+		var rooms := {}
+		for k: String in b.get("rooms", {}):
+			rooms[k] = b["rooms"][k].map(func(r: Array) -> Array: return [int(r[0]), int(r[1]), int(r[2]), int(r[3]), String(r[4])])
+		s.buildings[s.buildings.size() - 1]["rooms"] = rooms
 	for f: Array in d["furniture"]:
 		s.furniture[Vector2i(int(f[0]), int(f[1]))] = {"type": String(f[2]), "rot": int(f[3]), "searched": bool(f[4]), "items": _items(f[5])}
 	for c: Array in d["loot"]:

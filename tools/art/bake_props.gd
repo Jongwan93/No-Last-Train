@@ -33,6 +33,7 @@ func _initialize() -> void:
 	root.add_child(_view)
 	if part in ["", "furn"]:
 		var all := _furniture()
+		all.merge(load(get_script().resource_path.get_base_dir() + "/interior_props.gd").new().all())
 		for id: String in all:
 			if args.size() > 2 and not args[2].split(",").has(id):
 				continue

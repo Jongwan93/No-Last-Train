@@ -33,6 +33,8 @@ var shop: ShopSim
 var bounty: Bounty
 var pause: PauseMenu
 var goals: Goals
+var lift: Lift                    # 승강기
+var room_lamps: Array[PointLight2D] = []   # 노래방이나 술집처럼 조명이 있는 방의 빛
 var home_lamps: Array[PointLight2D] = []   # 내 거점의 등불 (가까운 시설 몇 개만)
 var fire_lamp: PointLight2D       # 야영지 모닥불 빛
 var customers: Node
@@ -194,6 +196,11 @@ func _ready() -> void:
 	add_child(hud)
 	hud.setup_minimap(world)
 	hud.setup(player, cycle)
+	lift = Lift.new()
+	lift.world = world
+	lift.player = player
+	lift.view = view
+	hud.add_child(lift)
 	pause = PauseMenu.new()
 	pause.main = self
 	pause.hud = hud
@@ -295,7 +302,7 @@ func _process(delta: float) -> void:
 	# 탈것에서 멀어지거나 차가 움직이면 짐칸 창이 닫혀요.
 	if trunk_open and player.trunk_vehicle() != trunk_of:
 		_close_trunk()
-	player.menu_open = bag_open or body_open or build_open or trunk_open or trade_open or craft_open or shop_open or bed_open or skills_open or diff_open or books_open or dev_open
+	player.menu_open = bag_open or body_open or build_open or trunk_open or trade_open or craft_open or shop_open or bed_open or skills_open or diff_open or books_open or dev_open or lift.inside
 	if not trade_open:
 		gear_page = false
 	if diff_open:
@@ -349,9 +356,40 @@ func _process(delta: float) -> void:
 		torch.rotation = lerp_angle(torch.rotation, beam.angle(), minf(1.0, delta * 14.0))
 	mood.refresh(cam, world.fog, cycle.darkness)
 	_update_home_lamps()
+	_update_room_lamps()
 
 
 const HOME_LAMPS := 5
+const ROOM_LAMPS := 6
+
+## 들어가 있는 층에서 조명이 있는 방들은 밤에도 제 빛깔로 밝아요. 노래방은 색이 계속 바뀌어요.
+func _update_room_lamps() -> void:
+	var near: Array[Array] = []
+	if cycle.darkness > 0.05:
+		for e: Array in view.glow_rooms():
+			var r: Rect2i = e[0]
+			# 넓은 홀에는 등을 두 개 달아요.
+			var long := maxi(r.size.x, r.size.y)
+			for i in 2 if long >= 9 else 1:
+				var at := Vector2(r.position) + Vector2(r.size) * 0.5
+				if long >= 9:
+					at += (Vector2.RIGHT if r.size.x >= r.size.y else Vector2.DOWN) * long * (0.25 if i == 1 else -0.25)
+				near.append([(at * WorldMap.TILE).distance_squared_to(player.position), at, mini(r.size.x, r.size.y), e[1], i])
+		near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i in ROOM_LAMPS:
+		var l := room_lamps[i]
+		l.enabled = i < near.size()
+		if not l.enabled:
+			continue
+		var cols: Array = near[i][3]["glow"]
+		var t: float = Time.get_ticks_msec() / 1000.0 * 0.8 + near[i][1].x
+		var col := Color(String(cols[int(near[i][4]) % cols.size()]))
+		if near[i][3].has("party"):
+			col = Color(String(cols[int(t) % cols.size()])).lerp(Color(String(cols[(int(t) + 1) % cols.size()])), smoothstep(0.6, 1.0, fposmod(t, 1.0)))
+		l.color = col.lightened(0.25)
+		l.position = world.iso(near[i][1] * WorldMap.TILE) - Vector2(0, 14)
+		l.texture_scale = clampf(float(near[i][2]) * 0.42, 1.0, 2.6)
+		l.energy = cycle.darkness * 0.95
 
 ## 밤이면 내 거점의 작업대, 침대, 가판대 옆에 따뜻한 불이 켜져요. 전기가 없으면 촛불이라 작고 흔들려요.
 func _update_home_lamps() -> void:
@@ -453,7 +491,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			match player.near_kind if player.vehicle == null else "":
 				"":
-					if not player.use_vehicle():
+					if player.near_lift:
+						lift.press()
+					elif not player.use_vehicle():
 						player.use_door()
 				"T":
 					trade_open = true
@@ -629,6 +669,7 @@ func close_menus() -> bool:
 	dev_open = false
 	diff_open = false
 	_close_trunk()
+	any = lift.step_out() or any
 	return hud.close_world_map() or any
 
 
@@ -1042,6 +1083,12 @@ func _setup_night_look() -> void:
 	fire_lamp.color = Color(1.0, 0.6, 0.3)
 	fire_lamp.enabled = false
 	add_child(fire_lamp)
+	for i in ROOM_LAMPS:
+		var l := PointLight2D.new()
+		l.texture = tex
+		l.enabled = false
+		room_lamps.append(l)
+		add_child(l)
 	for i in HOME_LAMPS:
 		var l := PointLight2D.new()
 		l.texture = tex

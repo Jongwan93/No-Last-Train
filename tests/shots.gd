@@ -9,7 +9,7 @@ func _initialize() -> void:
 	await create_timer(0.5).timeout
 	for i in range(1, args.size()):
 		# at_종류 = 그 건물 앞길, in_종류 = 땅 층 안, up_종류 = 2층 안
-		if args[i].substr(0, 3) in ["at_", "in_", "up_"]: await visit(m, args[i].substr(3), args[i].substr(0, 2))
+		if args[i].substr(0, 3) in ["at_", "in_", "up_", "ni_"]: await visit(m, args[i].substr(3), args[i].substr(0, 2))
 		else: await call("shot_" + args[i], m)
 		await create_timer(0.45).timeout
 		await RenderingServer.frame_post_draw
@@ -53,6 +53,7 @@ func visit(m, type: String, how: String) -> void:
 				m.world.floors.go(home, 1); m.player.position = m.world.center_of(m.world.floors.landing(stair, 0)); m.player.floor_changed.emit()
 			await create_timer(0.1).timeout
 			m.player.health = 100.0; m.cam.reset_smoothing()
+			if how == "ni": m.cycle.darkness = 1.0; m.cycle.set_process(false); m.world.darkness = 1.0; m.player.light_on = false; await create_timer(0.5).timeout
 			return
 	print("SCRIPT 없음: ", type)
 ## 그 종류의 건물 안, 가장 가까운 바닥
@@ -65,6 +66,14 @@ func inside(m, id: String, type: String) -> void:
 					if m.world.tile_at(Vector2i(x, y)) == "f":
 						m.player.position = m.world.center_of(Vector2i(x, y)); m.cam.reset_smoothing()
 						return
+## 상가 승강기: 문이 열린 모습과 안에서 본 모습
+func shot_lift(m) -> void:
+	await visit(m, "mall", "in")
+	var id: int = m.world.building_at(m.world.cell_of(m.player.position))
+	m.player.position = m.world.center_of(Interiors.lift_front(m.world.buildings[id])); await create_timer(0.1).timeout
+	m.lift.press(); m.lift._left = 0.05; await create_timer(0.3).timeout; m.cam.reset_smoothing()
+func shot_liftin(m) -> void:
+	m.lift.press(); await create_timer(0.1).timeout; m.lift.choose(2); m.lift._left += 30.0; m.lift._doors = 0.5
 func shot_start(m) -> void:
 	m.player.position = m.world.center_of(m.world.start_cell); m.cam.reset_smoothing()
 func shot_complex(m) -> void: await go(m, "complex", Vector2i(50, 22))

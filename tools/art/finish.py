@@ -24,13 +24,14 @@ def fresh(cache, sources):
 packed = OUT + "/.shrunk.pickle"
 work = subprocess.Popen([sys.executable, os.path.join(HERE, "shrink.py"), RAW, PROPS, packed])
 
-# ------------------------------------------------------------ 건물 바깥벽, 문, 간판 (facades.py)
-cache = PROPS + "/facades.pickle"
-if not fresh(cache, [HERE + "/facades.py"]):
-    subprocess.run([sys.executable, HERE + "/facades.py", "--pack", cache], check=True)
-for name, im in pickle.load(open(cache, "rb")).items():
-    sprites[name] = (im, 0, 0, 2)
-    solid.add(name)
+# ------------------------------------------------------------ 건물 바깥벽, 문, 간판 (facades.py), 방 안쪽 벽과 승강기 (interiors.py)
+for tool, needs in {"facades": ["facades"], "interiors": ["interiors", "facades"]}.items():
+    cache = PROPS + f"/{tool}.pickle"
+    if not fresh(cache, [f"{HERE}/{n}.py" for n in needs]):
+        subprocess.run([sys.executable, f"{HERE}/{tool}.py", "--pack", cache], check=True)
+    for name, im in pickle.load(open(cache, "rb")).items():
+        sprites[name] = (im, 0, 0, 2)
+        solid.add(name)
 
 
 # ------------------------------------------------------------ 무늬 재료
@@ -150,6 +151,42 @@ lay_ground("floor_tile", paint(tile, (24, 24, 26), (255, 253, 249)))
 bare = 0.78 + (fbm(N, N, 150) - 0.5) * 0.24 + fine * 0.2
 bare *= 1 - 0.22 * ((yy % 256 < 2) | (xx % 256 < 2)) - 0.2 * cracks(N, 2, 1.0, 130)
 lay_ground("floor_bare", paint(bare, (24, 24, 26), (255, 253, 249)))
+# 업종마다 다른 바닥 (scripts/interiors.gd의 LOOKS): 융단, 호텔 무늬 융단, 대리석, 병원 장판, 바둑판, 작은 타일, 노래방 네온, 피씨방의 번들거리는 검은 타일
+r3 = np.random.default_rng(303)
+pile = nd.gaussian_filter(r3.random((N, N)), 0.7, mode="wrap") - 0.5
+carpet = 0.8 + pile * 0.7 + (fbm(N, N, 130) - 0.5) * 0.1 + 0.03 * ((xx // 64 + yy // 64) % 2)
+lay_ground("floor_carpet", paint(carpet, (20, 20, 22), (255, 252, 248)))
+u, v = xx % 64 - 31.5, yy % 64 - 31.5
+dia = np.abs(u) + np.abs(v)
+ring = np.hypot(u, v)
+motif = 0.62 + pile * 0.4 + 0.3 * ((dia > 27) & (dia < 31)) + 0.26 * (ring < 6) + 0.2 * ((ring > 11) & (ring < 14)) - 0.1 * (dia > 34)
+lay_ground("floor_pattern", paint(motif, (14, 10, 12), (255, 244, 220)))
+vein = np.abs(fbm(N, N, 210) - 0.5)
+vein2 = np.abs(fbm(N, N, 120) - 0.5)
+marble = 0.94 - 0.2 * np.exp(-vein * 60) - 0.09 * np.exp(-vein2 * 70) + (r3.random(64)[(yy // 128) * 4 + xx // 128] - 0.5) * 0.05
+marble *= 1 - 0.16 * ((yy % 128 < 2) | (xx % 128 < 2))
+lay_ground("floor_marble", paint(marble, (30, 28, 28), (255, 253, 249)))
+vinyl = 0.9 + (fbm(N, N, 170) - 0.5) * 0.05 + (r3.random((N, N)) > 0.985) * -0.1 - 0.06 * (xx % 256 < 2)
+lay_ground("floor_vinyl", paint(nd.gaussian_filter(vinyl, 0.6, mode="wrap"), (24, 26, 28), (255, 255, 252)))
+check = np.where((xx // 64 + yy // 64) % 2 == 0, 0.95, 0.42) + fine * 0.08 + (fbm(N, N, 120) - 0.5) * 0.08
+check *= 1 - 0.14 * ((yy % 64 < 2) | (xx % 64 < 2))
+lay_ground("floor_checker", paint(check, (20, 18, 18), (255, 250, 242)))
+little = 0.86 + (r3.random(1024)[(yy // 32) % 16 * 16 + (xx // 32) % 16] - 0.5) * 0.1 + fine * 0.08 + (fbm(N, N, 130) - 0.5) * 0.08
+little *= 1 - 0.3 * ((yy % 32 < 2) | (xx % 32 < 2))
+lay_ground("floor_small", paint(little, (26, 26, 28), (255, 253, 249)))
+hues = np.array([(58, 26, 104), (30, 34, 112), (104, 24, 92), (24, 62, 116), (72, 22, 110)], np.float32)
+neon = hues[r3.integers(0, 5, 64)][(yy // 64) * 8 + xx // 64]
+shine = np.clip(1 - np.maximum(np.abs(u), np.abs(v)) / 40, 0, 1)[..., None]
+neon = neon * (0.75 + 0.7 * shine) + 14 * (fbm(N, N, 90)[..., None] - 0.5)
+seam = np.maximum(np.abs(u), np.abs(v)) > 30.2
+neon = np.where(seam[..., None], np.where(((xx // 64 * 3 + yy // 64) % 4 < 2)[..., None], np.array((255, 74, 190)), np.array((64, 190, 255))) * 0.8, neon)
+spark = r3.random((N, N)) > 0.9985
+neon = neon + nd.gaussian_filter(spark.astype(np.float32), 1.0, mode="wrap")[..., None] * 700
+lay_ground("floor_neon", neon)
+gloss = 0.66 + (fbm(N, N, 200) - 0.5) * 0.5 + fine * 0.05
+gloss *= 1 - 0.3 * ((yy % 128 < 2) | (xx % 128 < 2))
+lay_ground("floor_gloss", paint(gloss, (22, 22, 26), (255, 255, 255)))
+
 roof = 0.8 + (fbm(N, N, 150) - 0.5) * 0.18 + fine * 0.3
 roof *= 1 - 0.12 * (xx % 128 < 3) + 0.05 * (xx % 128 == 3)
 roof *= 1 - 0.1 * np.clip(fbm(N, N, 70) * 4 - 2.4, 0, 1)

@@ -1,0 +1,488 @@
+class_name Interiors
+extends RefCounted
+## 업종마다 다른 건물 안: 방을 나누는 모양(PLANS), 방의 바닥과 벽과 조명(LOOKS), 가구를 줄 세우는 법(FIT).
+## 새 업종을 꾸미려면 PLANS에 한 줄, 방마다 ROOM_LOOK과 FIT에 한 줄씩 더하면 돼요.
+## 벽 그림은 tools/art/interiors.py, 가구 그림은 tools/art/interior_props.gd에 있어요.
+
+## 평면. shape:
+##   "spine"  계단과 승강기가 있는 복도에서 통로가 뻗고, 통로 양옆에 방이 늘어서요 (노래방, 학원, 병원)
+##   "open"   넓은 홀 하나에, 끝 쪽만 주방이나 창고 (피씨방, 식당, 마트). core = 홀 앞에 공용 복도를 둬요 (상가의 위층)
+## hall = 홀이나 통로에 놓을 것, rooms = 나머지 방들, bw·bd = 방 하나의 알맞은 폭과 깊이
+const PLANS := {
+	"karaoke": [{"shape": "spine", "bw": 4, "bd": 3, "hall": "karalobby", "rooms": ["booth", "booth", "party", "booth"]}],
+	"hostess": [{"shape": "spine", "bw": 5, "bd": 4, "hall": "viplobby", "rooms": ["viproom"]}],
+	"pcbang": [{"shape": "open", "hall": "pcroom", "rooms": ["storage", "bath"]}],
+	"bar": [{"shape": "open", "hall": "pubroom", "rooms": ["cookroom", "bath"]}],
+	"convenience": [{"shape": "open", "hall": "convroom", "rooms": ["storage"]}],
+	"bookstore": [{"shape": "open", "hall": "bookhall", "rooms": ["storage"]}],
+	"cafe": [{"shape": "open", "hall": "cafehall", "rooms": ["cookroom", "bath"]}],
+	"restaurant": [{"shape": "open", "hall": "eatroom", "rooms": ["cookroom", "bath"]}],
+	"chinese": [{"shape": "open", "hall": "chinaroom", "rooms": ["cookroom", "bath"]}],
+	"bbq": [{"shape": "open", "hall": "grillroom", "rooms": ["cookroom", "bath"]}],
+	"grocer": [{"shape": "open", "hall": "market", "rooms": ["storage"]}],
+	"shop": [{"shape": "open", "hall": "shop", "rooms": ["storage"]}, {"shape": "open", "hall": "fashion", "rooms": ["storage"]}],
+	"academy": [{"shape": "spine", "bw": 6, "bd": 6, "hall": "waitlobby", "rooms": ["classroom", "classroom", "staffroom"]}],
+	"school": [{"shape": "spine", "bw": 7, "bd": 6, "hall": "schoolhall", "rooms": ["classroom", "classroom", "staffroom", "classroom", "infirmary", "bath"]}],
+	"mall": [{"shape": "spine", "bw": 6, "bd": 6, "hall": "malllobby", "rooms": ["convroom", "cafehall", "fashion", "pharmacy", "eatroom", "bookhall"]}],
+	"clinic": [{"shape": "spine", "bw": 5, "bd": 4, "hall": "waiting", "rooms": ["clinic", "pharmacy", "clinic", "staffroom"]}],
+	"department": [{"shape": "open", "hall": "deptfirst", "rooms": ["storage", "bath"]}, {"shape": "open", "hall": "fashion", "rooms": ["storage", "bath"]},
+		{"shape": "open", "hall": "bagroom", "rooms": ["storage", "bath"]}, {"shape": "open", "hall": "foodcourt", "rooms": ["cookroom", "bath"]}],
+	"hotel": [{"shape": "open", "hall": "hotellobby", "rooms": ["staffroom", "cookroom"]}],
+	"motel": [{"shape": "open", "hall": "motellobby", "rooms": ["staffroom", "storage"]}],
+	"hospital": [{"shape": "spine", "bw": 6, "bd": 5, "hall": "waiting", "rooms": ["clinic", "pharmacy", "scanroom", "clinic", "ward", "bath"]},
+		{"shape": "spine", "bw": 6, "bd": 6, "hall": "nurse", "rooms": ["ward", "ward", "surgery", "ward", "clinic", "bath"]}],
+	"office": [{"shape": "spine", "bw": 7, "bd": 5, "hall": "officelobby", "rooms": ["cubiclehall", "meeting", "cubiclehall", "staffroom", "bath"]},
+		{"shape": "open", "core": true, "hall": "cubiclehall", "rooms": ["meeting", "bath"]}],
+	"police": [{"shape": "spine", "bw": 6, "bd": 5, "hall": "policelobby", "rooms": ["cubiclehall", "armsroom", "cells", "cubiclehall", "armsroom"]}],
+}
+
+## 아래 몇 층만 가게인지. 그 위는 사무실이나 살림집이에요 (Buildings.TYPES의 upper)
+const SHOP_FLOORS := {"shop": 1, "convenience": 1, "grocer": 1, "restaurant": 2, "chinese": 2, "bbq": 2, "bar": 2, "pcbang": 2, "cafe": 3, "hotel": 1, "motel": 1}
+
+## 승강기가 있는 건물 → 몇 층부터
+const LIFTS := {"mall": 2, "department": 2, "hospital": 2, "hotel": 3, "motel": 4, "office": 4, "academy": 5, "apt_cement": 5, "apt_korea": 5, "karaoke": 5, "pcbang": 5}
+## 비상 전기가 있어서 늘 움직이는 곳. 나머지는 셋에 하나가 멈춰 있어요
+const LIFT_SURE: Array[String] = ["mall", "department", "hospital", "hotel"]
+
+## 방의 생김새. floor = 바닥 무늬, tint = 바닥색, wall = 벽 그림, paint = 벽의 색, cap = 벽 윗면의 색
+## trim = 낮은 벽 위에 두른 빛줄, glow = 바닥에 번지는 조명 색들, party = 조명이 돌아다녀요
+const LOOKS := {
+	"karaoke": {"floor": "floor_neon", "tint": "ffffff", "wall": "karaoke", "paint": "3a2a78", "cap": "17102e", "trim": "ff3ac0", "glow": ["ff2ab8", "2ac8ff", "ffd02a", "8a4aff", "4aff8a"], "party": true},
+	"karahall": {"floor": "floor_gloss", "tint": "5a4a86", "wall": "karaoke", "paint": "2c2058", "cap": "17102e", "trim": "2ad0ff", "glow": ["8a3aff", "2ac8ff"]},
+	"vip": {"floor": "floor_pattern", "tint": "8a2f4a", "wall": "vip", "paint": "4a1a3c", "cap": "1c0a16", "trim": "d2a545", "glow": ["ff4ab0", "ffb04a"]},
+	"pc": {"floor": "floor_carpet", "tint": "3c4452", "wall": "pcroom", "paint": "2a2f38", "cap": "121418", "trim": "22b8ff", "glow": ["1f9aff", "7a3aff"]},
+	"pub": {"floor": "floor_wood", "tint": "7a5438", "wall": "pub", "paint": "5a3a26", "cap": "20140c", "glow": ["ffa63a"]},
+	"cafe": {"floor": "floor_wood", "tint": "d8b088", "wall": "cafe", "paint": "b8866a", "cap": "4a3526", "glow": ["ffc880"]},
+	"conv": {"floor": "floor_marble", "tint": "f4f6f6", "wall": "conv", "paint": "eef0ef", "cap": "7a3fb0"},
+	"market": {"floor": "floor_tile", "tint": "e2e6d6", "wall": "conv", "paint": "e6ecdc", "cap": "2f6e42"},
+	"book": {"floor": "floor_wood", "tint": "b88a5c", "wall": "book", "paint": "7a5636", "cap": "33261a", "glow": ["ffd8a0"]},
+	"eat": {"floor": "floor_small", "tint": "e8d0a8", "wall": "eat", "paint": "e4cfa4", "cap": "5a3c24"},
+	"grill": {"floor": "floor_small", "tint": "8a7c6e", "wall": "grill", "paint": "6a4c38", "cap": "2a1c14", "glow": ["ff7a2a"]},
+	"china": {"floor": "floor_checker", "tint": "c86a54", "wall": "china", "paint": "a02a20", "cap": "4a120e", "trim": "e0b04a", "glow": ["ff5a2a"]},
+	"class": {"floor": "floor_wood", "tint": "d8bc90", "wall": "classroom", "paint": "d8dcc0", "cap": "6a6450"},
+	"hosp": {"floor": "floor_vinyl", "tint": "cfe4e0", "wall": "hosp", "paint": "e4f0ee", "cap": "6a9a98"},
+	"dept": {"floor": "floor_marble", "tint": "f0e4d0", "wall": "dept", "paint": "eee6d6", "cap": "8a7450", "trim": "e8c884"},
+	"hotel": {"floor": "floor_pattern", "tint": "a8443c", "wall": "hotel", "paint": "c8b48e", "cap": "4a2e1e", "glow": ["ffc070"]},
+	"hotellobby": {"floor": "floor_marble", "tint": "e8d8b8", "wall": "lobby", "paint": "d8cdb8", "cap": "6a5438", "trim": "d2a545", "glow": ["ffd090"]},
+	"motel": {"floor": "floor_pattern", "tint": "7a4a7c", "wall": "motel", "paint": "8a6a94", "cap": "33223a", "trim": "ff7ac0", "glow": ["ff6ab8"]},
+	"lobby": {"floor": "floor_marble", "tint": "dcd8d0", "wall": "lobby", "paint": "d6cfc2", "cap": "55504a"},
+	"office": {"floor": "floor_carpet", "tint": "9aa4ae", "wall": "office", "paint": "d2d6d8", "cap": "5a6268"},
+	"bath": {"floor": "floor_small", "tint": "b8d4dc", "wall": "bath", "paint": "c0dae0", "cap": "4a7080"},
+	"kitchen": {"floor": "floor_small", "tint": "d0d4d0", "wall": "kitchen", "paint": "e2e6e2", "cap": "6a7274"},
+	"store": {"floor": "floor_bare", "tint": "a8a69e", "wall": "store", "paint": "a6a69e", "cap": "4a4a46"},
+	"shop": {"floor": "floor_tile", "tint": "e4dccc", "wall": "shop", "paint": "ece6da", "cap": "5a564e"},
+}
+
+## 방 종류 → 생김새
+const ROOM_LOOK := {
+	"booth": "karaoke", "party": "karaoke", "karalobby": "karahall", "viproom": "vip", "viplobby": "vip", "pcroom": "pc", "pubroom": "pub", "cafehall": "cafe",
+	"convroom": "conv", "market": "market", "bookhall": "book", "eatroom": "eat", "foodcourt": "eat", "grillroom": "grill", "chinaroom": "china", "classroom": "class", "schoolhall": "class", "waitlobby": "class",
+	"waiting": "hosp", "nurse": "hosp", "ward": "hosp", "clinic": "hosp", "pharmacy": "hosp", "scanroom": "hosp", "surgery": "hosp", "infirmary": "hosp",
+	"deptfirst": "dept", "bagroom": "dept", "fashion": "shop", "shop": "shop", "gallery": "dept", "hotellobby": "hotellobby", "motellobby": "motel",
+	"hotelroom": "hotel", "hotellounge": "hotel", "motelroom": "motel", "motellounge": "motel", "suitebath": "bath", "bath": "bath", "cookroom": "kitchen",
+	"storage": "store", "armsroom": "store", "cells": "store", "malllobby": "lobby", "officelobby": "lobby", "policelobby": "lobby",
+	"cubiclehall": "office", "meeting": "office", "staffroom": "office", "office": "office",
+}
+## 건물 종류 → 복도와 문간의 생김새 (없으면 예전처럼 건물 색으로)
+const BASE_LOOK := {
+	"karaoke": "karahall", "hostess": "vip", "pcbang": "pc", "bar": "pub", "cafe": "cafe", "convenience": "conv", "grocer": "market", "bookstore": "book", "restaurant": "eat",
+	"bbq": "grill", "chinese": "china", "academy": "class", "school": "class", "hospital": "hosp", "mall": "lobby", "department": "dept", "hotel": "hotel", "motel": "motel",
+	"office": "office", "police": "lobby", "shop": "shop", "warehouse": "store", "depot": "store", "factory": "store", "garage": "store", "museum": "dept", "terminal": "lobby",
+}
+
+## 가구 놓는 차례. 자리가 없거나 문을 막으면 알아서 건너뛰어요.
+##   ["line", 벽 "N"|"W"|"S"|"E", [가구...], 몇 개까지 (0 = 끝까지)]   벽을 따라 이어 놓기
+##   ["mid", 벽, 가구]                       벽 한가운데 하나
+##   ["door", 가구, 몇 개]                   문 가까이 (계산대)
+##   ["center", 가구]                        방 한가운데 하나
+##   ["grid", [가구...], 가로 칸, 세로 칸, 벽에서 띄울 칸, 방향]   바둑판으로
+##   ["pairs", 가구]                         등을 맞댄 두 줄씩, 사이에 통로 (피씨방, 사무실)
+##   ["set", 왼쪽, 가운데, 오른쪽, 가로 칸, 세로 칸]   탁자를 사이에 두고 마주 보는 자리 (로비, 카페)
+##   ["rows", [가구...], 줄 사이]            길게 이은 줄, 사이에 통로 (마트 진열대)
+const FIT := {
+	"booth": [["mid", "N", "singscreen"], ["line", "W", ["neonsofa"], 0], ["center", "songtable"], ["line", "S", ["neonsofa"], 0]],
+	"party": [["mid", "N", "singscreen"], ["line", "W", ["neonsofa"], 0], ["line", "S", ["neonsofa"], 0], ["grid", ["songtable"], 2, 2, 1, 0]],
+	"karalobby": [["door", "snackbar", 2], ["line", "W", ["drinkmachine", "neonsofa", "neonsofa"], 3], ["mid", "E", "plant"]],
+	"viproom": [["mid", "N", "singscreen"], ["line", "W", ["vipsofa"], 0], ["line", "S", ["vipsofa"], 0], ["mid", "E", "bar"], ["grid", ["viptable"], 2, 2, 1, 0]],
+	"viplobby": [["door", "reception", 2], ["line", "W", ["plant", "vipsofa", "vipsofa", "bar"], 4], ["set", "vipsofa", "viptable", "vipsofa", 5, 3]],
+	"pcroom": [["door", "snackbar", 3], ["line", "N", ["drinkmachine", "cooler", "opencase"], 3], ["pairs", "gamepc"], ["line", "S", ["gamepc"], 0], ["line", "W", ["gamepc"], 0]],
+	"pubroom": [["line", "N", ["bar"], 5], ["line", "W", ["beerbar"], 4], ["door", "register", 1], ["grid", ["dinetable"], 2, 2, 2, 0], ["line", "S", ["vipsofa", "plant"], 4]],
+	"cafehall": [["line", "N", ["coffeebar", "coffeebar", "opencase", "register"], 4], ["line", "W", ["loungesofa", "plant"], 5], ["grid", ["cafetable"], 2, 2, 2, 0], ["mid", "S", "bookshelf"], ["mid", "E", "plant"]],
+	"convroom": [["door", "register", 2], ["line", "N", ["opencase"], 0], ["line", "W", ["cooler", "cooler", "cooler", "drinkmachine"], 5], ["rows", ["gondola"], 2], ["line", "S", ["icebox", "magazines", "icebox"], 3], ["mid", "E", "coffeebar"]],
+	"market": [["door", "register", 2], ["line", "N", ["opencase"], 0], ["line", "W", ["cooler", "icebox"], 6], ["rows", ["gondola"], 2], ["line", "E", ["crates", "shelf"], 4]],
+	"shop": [["door", "register", 1], ["line", "N", ["shelf"], 0], ["line", "W", ["shelf", "shelf", "cooler"], 6], ["rows", ["gondola"], 3], ["mid", "E", "plant"]],
+	"bookhall": [["door", "register", 1], ["line", "N", ["bookshelf"], 0], ["line", "W", ["bookshelf"], 0], ["rows", ["bookisland", "bookisland", "bookshelf"], 2], ["line", "S", ["magazines", "bench"], 5]],
+	"eatroom": [["door", "register", 1], ["line", "N", ["cooler", "drinkmachine", "plant"], 3], ["grid", ["dinetable"], 2, 2, 1, 0]],
+	"foodcourt": [["line", "N", ["snackbar", "coffeebar", "register", "opencase", "cookline", "register"], 0], ["grid", ["dinetable"], 2, 2, 2, 0], ["line", "W", ["plant", "drinkmachine", "bench"], 6]],
+	"chinaroom": [["door", "register", 1], ["line", "N", ["plant", "bar", "cooler"], 3], ["grid", ["roundtable"], 2, 2, 1, 0]],
+	"grillroom": [["door", "register", 1], ["line", "N", ["cooler", "drinkmachine"], 2], ["grid", ["bbqtable"], 2, 2, 1, 0]],
+	"storage": [["line", "N", ["rack"], 0], ["line", "W", ["rack", "crates"], 5], ["rows", ["rack", "crates"], 3], ["line", "S", ["crates"], 2]],
+	"cookroom": [["line", "N", ["cookline"], 3], ["line", "W", ["fridge", "cookline", "sink", "counter"], 0], ["line", "E", ["counter", "fridge"], 3], ["center", "counter"]],
+	"classroom": [["mid", "N", "blackboard"], ["grid", ["schooldesk"], 1, 2, 0, 0, 3], ["line", "W", ["lectern"], 1], ["line", "S", ["locker", "bookshelf"], 3]],
+	"schoolhall": [["line", "W", ["locker"], 6], ["line", "E", ["locker", "locker", "bench"], 6], ["mid", "S", "drinkmachine"]],
+	"waitlobby": [["door", "reception", 2], ["line", "W", ["loungesofa", "bookshelf", "drinkmachine", "plant"], 5]],
+	"waiting": [["door", "reception", 2], ["line", "W", ["drinkmachine", "plant"], 2], ["grid", ["bench"], 1, 2, 1, 0]],
+	"nurse": [["line", "W", ["reception", "reception", "medcart", "cabinet"], 4], ["mid", "S", "plant"], ["line", "E", ["bench"], 2]],
+	"ward": [["line", "N", ["curtainbed", "medcart"], 0], ["line", "S", ["curtainbed", "medcart"], 0], ["mid", "W", "tv"], ["mid", "E", "sink"], ["pairs", "curtainbed"]],
+	"clinic": [["line", "N", ["desk", "firstaid", "cabinet"], 3], ["line", "W", ["curtainbed", "medcart"], 2], ["mid", "S", "bench"], ["mid", "E", "sink"], ["grid", ["medbed", "medcart"], 3, 3, 3, 0]],
+	"scanroom": [["mid", "N", "scanner"], ["line", "W", ["cabinet", "desk"], 2], ["mid", "E", "medcart"], ["line", "S", ["bench", "plant"], 3], ["center", "medbed"]],
+	"surgery": [["center", "medbed"], ["line", "N", ["firstaid", "medcart", "sink", "firstaid"], 4], ["line", "W", ["medcart", "scanner"], 2], ["mid", "S", "cabinet"]],
+	"infirmary": [["line", "N", ["curtainbed"], 3], ["line", "W", ["firstaid", "desk"], 2], ["mid", "E", "sink"]],
+	"pharmacy": [["door", "register", 1], ["line", "N", ["firstaid"], 0], ["line", "W", ["firstaid", "cooler"], 4], ["rows", ["gondola"], 3], ["mid", "S", "bench"]],
+	"fashion": [["door", "register", 1], ["line", "N", ["clothesrack", "clothesrack", "mannequin"], 0], ["line", "W", ["fitting", "fitting", "bagshelf", "clothesrack"], 6], ["grid", ["clothesrack", "mannequin", "clothesrack"], 2, 2, 2, 0], ["mid", "S", "plant"]],
+	"deptfirst": [["line", "N", ["bagshelf"], 0], ["line", "W", ["bagshelf", "bagshelf", "plant"], 0], ["grid", ["cosmetics", "cosmetics", "display"], 2, 3, 2, 0], ["line", "S", ["mannequin", "plant"], 6], ["door", "reception", 1]],
+	"bagroom": [["door", "register", 1], ["line", "N", ["bagshelf", "bagshelf", "mannequin"], 0], ["line", "W", ["bagshelf", "loungesofa"], 0], ["grid", ["display", "mannequin", "display", "bagshelf", "display"], 3, 2, 2, 0]],
+	"hotellobby": [["door", "luggage", 1], ["line", "N", ["reception", "reception", "reception", "plant"], 4], ["line", "W", ["plant", "bench"], 4], ["set", "loungesofa", "cafetable", "loungesofa", 5, 3], ["line", "S", ["plant", "bookshelf"], 3]],
+	"motellobby": [["door", "reception", 2], ["line", "W", ["drinkmachine", "vipsofa", "vipsofa", "plant"], 4], ["mid", "E", "icebox"], ["set", "vipsofa", "cafetable", "vipsofa", 5, 4]],
+	"hotelroom": [["mid", "N", "hotelbed"], ["mid", "W", "wardrobe"], ["mid", "S", "tv"], ["mid", "E", "plant"]],
+	"hotellounge": [["mid", "N", "tv"], ["line", "W", ["loungesofa", "loungesofa"], 2], ["center", "cafetable"], ["line", "S", ["desk", "fridge", "plant"], 3], ["mid", "E", "luggage"]],
+	"motelroom": [["mid", "N", "hotelbed"], ["mid", "W", "wardrobe"], ["mid", "S", "tv"]],
+	"motellounge": [["line", "N", ["gamepc", "gamepc"], 2], ["line", "W", ["vipsofa", "fridge"], 2], ["center", "songtable"], ["mid", "S", "tv"]],
+	"suitebath": [["mid", "N", "bathtub"], ["line", "W", ["toilet", "sink"], 2], ["line", "S", ["toilet", "sink"], 2]],
+	"malllobby": [["line", "W", ["plant", "bench", "drinkmachine"], 4], ["line", "E", ["bench", "plant"], 3]],
+	"officelobby": [["door", "reception", 2], ["line", "W", ["loungesofa", "plant", "drinkmachine"], 4], ["mid", "E", "plant"]],
+	"policelobby": [["door", "reception", 2], ["line", "W", ["bench", "bench", "cabinet"], 3]],
+	"cubiclehall": [["line", "N", ["cabinet", "cabinet", "plant", "bookshelf"], 0], ["pairs", "cubicle"], ["line", "W", ["drinkmachine", "plant", "cabinet"], 3], ["line", "S", ["cubicle"], 0]],
+	"meeting": [["mid", "N", "tv"], ["rows", ["table"], 3], ["mid", "W", "bookshelf"], ["mid", "E", "plant"]],
+	"staffroom": [["line", "N", ["cubicle"], 0], ["line", "W", ["cabinet", "locker"], 3], ["mid", "S", "loungesofa"], ["mid", "E", "drinkmachine"]],
+}
+
+const ROT := {"N": 0, "E": 1, "S": 2, "W": 3}
+const NEAR: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+
+
+# ---------------------------------------------------------------- 평면
+
+## 건물 b의 k층을 나누는 법. 따로 정하지 않은 건물이면 빈 사전
+static func plan_of(b: Dictionary, k: int) -> Dictionary:
+	var type: String = b["type"]
+	if type == "mall" and k > 0:
+		var p: Dictionary = PLANS[Buildings.tenant(b, k)][0].duplicate()
+		p["core"] = true
+		return p
+	if not PLANS.has(type) or k >= int(SHOP_FLOORS.get(type, 99)):
+		return {}
+	var all: Array = PLANS[type]
+	if type == "shop":
+		return all[Region._hash(int(b["x"]), int(b["y"])) / 3 % 2]
+	if type == "department":
+		return all[0] if k == 0 else (all[3] if k == int(b["roof"]) - 1 and k > 1 else all[1 + k % 2])
+	return all[mini(k, all.size() - 1)]
+
+
+## 긴 쪽이 세로인 건물은 복도가 서쪽 벽을 따라 나요.
+static func turned(size: Vector2i) -> bool:
+	return size.y > size.x
+
+
+## room 안을 plan대로 나눠요. out에 [네모, 방 종류]를 담고, 문 자리는 gaps에 적어요. 너무 좁아서 못 나누면 false
+static func split(w: Sector, rng: RandomNumberGenerator, room: Rect2i, plan: Dictionary, k: int, out: Array[Array], gaps: Dictionary) -> bool:
+	var turn := turned(room.size)
+	var long := room.size.y if turn else room.size.x
+	var deep := room.size.x if turn else room.size.y
+	if plan["shape"] == "spine" and long >= 9 and deep >= 7:
+		_spine(w, rng, room, turn, long, deep, plan, k, out, gaps)
+		return true
+	if long < 5 or deep < 4:
+		return false
+	_open(w, rng, room, turn, long, deep, plan, out, gaps)
+	return true
+
+
+static func _at(room: Rect2i, turn: bool, u: int, v: int) -> Vector2i:
+	return room.position + (Vector2i(v, u) if turn else Vector2i(u, v))
+
+
+static func _rect(room: Rect2i, turn: bool, u: int, v: int, du: int, dv: int) -> Rect2i:
+	return Rect2i(_at(room, turn, u, v), Vector2i(dv, du) if turn else Vector2i(du, dv))
+
+
+## 벽 한 칸을 문으로 바꿔요. free면 문짝 없이 트인 문간이에요.
+static func _door(w: Sector, rng: RandomNumberGenerator, c: Vector2i, gaps: Dictionary, free := false) -> void:
+	w.set_tile(c, "f" if free else ("d" if rng.randf() < 0.55 else "o"))
+	gaps[c] = true
+
+
+static func _open(w: Sector, rng: RandomNumberGenerator, room: Rect2i, turn: bool, long: int, deep: int, plan: Dictionary, out: Array[Array], gaps: Dictionary) -> void:
+	var v0 := 0
+	if plan.get("core", false) and deep >= 8:
+		# 승강기와 계단이 있는 공용 복도에서 가게 문으로 들어가요.
+		v0 = 3
+		for u in long:
+			w.set_tile(_at(room, turn, u, 2), "w")
+		out.append([_rect(room, turn, 0, 0, long, 2), "corridor"])
+		_door(w, rng, _at(room, turn, mini(5, long / 2), 2), gaps, true)
+		if long >= 14:
+			_door(w, rng, _at(room, turn, mini(6, long / 2 + 1), 2), gaps, true)
+	var back := 0
+	var rooms: Array = plan["rooms"]
+	if long >= 8 and (deep - v0) >= 4:
+		back = clampi(long / 4, 2, 5)
+		var u := long - back - 1
+		for v in range(v0, deep):
+			w.set_tile(_at(room, turn, u, v), "w")
+		var parts := mini(rooms.size(), 2 if deep - v0 >= 8 else 1)
+		var from := v0
+		for i in parts:
+			# 뒤쪽 첫 방이 더 넓어요.
+			var to := deep if i == parts - 1 else v0 + int((deep - v0) * 0.62)
+			if i < parts - 1:
+				for q in back:
+					w.set_tile(_at(room, turn, u + 1 + q, to), "w")
+			_door(w, rng, _at(room, turn, u, from + (to - from) / 2), gaps)
+			out.append([_rect(room, turn, u + 1, from, back, to - from), rooms[i]])
+			from = to + 1
+		back += 1
+	out.push_front([_rect(room, turn, 0, v0, long - back, deep - v0), plan["hall"]])
+
+
+static func _spine(w: Sector, rng: RandomNumberGenerator, room: Rect2i, turn: bool, long: int, deep: int, plan: Dictionary, k: int, out: Array[Array], gaps: Dictionary) -> void:
+	out.append([_rect(room, turn, 0, 0, long, 2), "corridor"])
+	for u in long:
+		w.set_tile(_at(room, turn, u, 2), "w")
+	var bw: int = plan["bw"]
+	var bd: int = plan["bd"]
+	var kinds: Array = plan["rooms"]
+	var n := 0          # 지금까지 만든 방 수
+	var units := maxi(1, roundi(float(long + 1) / (bw * 2 + 5)))
+	var u0 := 0
+	for i in units:
+		var u1 := (long + 1) * (i + 1) / units - 1      # 이 묶음이 끝나는 줄 (옆 묶음과의 벽)
+		if i < units - 1:
+			for v in range(3, deep):
+				w.set_tile(_at(room, turn, u1, v), "w")
+		var span := u1 - u0
+		# 가운데 통로. 땅 층의 첫 통로는 손님을 맞는 곳이라 넓어요.
+		var aisle := clampi(span - 2 - 2 * maxi(3, mini(bw, (span - 4) / 2)), 1, 4 if k == 0 and i == units / 2 else 2)
+		var both := span >= 9
+		var left := (span - 2 - aisle) / 2 if both else span - 1 - mini(2, span / 4)
+		if not both:
+			aisle = span - left - 1
+		var a0 := u0 + left + 1
+		for q in aisle:
+			w.set_tile(_at(room, turn, a0 + q, 2), "f")
+			gaps[_at(room, turn, a0 + q, 2)] = true
+		for v in range(3, deep):
+			w.set_tile(_at(room, turn, a0 - 1, v), "w")
+			if both:
+				w.set_tile(_at(room, turn, a0 + aisle, v), "w")
+		out.append([_rect(room, turn, a0, 3, aisle, deep - 3), plan["hall"]])
+		for side in 2 if both else 1:
+			var from_u := u0 if side == 0 else a0 + aisle + 1
+			var width := left if side == 0 else u1 - from_u
+			if width < 2:
+				continue
+			var count := maxi(1, roundi(float(deep - 2) / (bd + 1) - 0.15))
+			var v0 := 3
+			for j in count:
+				var v1 := 3 + (deep - 2) * (j + 1) / count - 1
+				if j < count - 1:
+					for q in width:
+						w.set_tile(_at(room, turn, from_u + q, v1), "w")
+				var door := _at(room, turn, a0 - 1 if side == 0 else a0 + aisle, clampi(v1 - 1, v0, deep - 1))
+				_door(w, rng, door, gaps)
+				var kind: String = kinds[n % kinds.size()]
+				if kind == "bath" and width * (v1 - v0) > 24:
+					kind = kinds[0]          # 화장실이 운동장만 하면 이상해요
+				out.append([_rect(room, turn, from_u, v0, width, v1 - v0), kind])
+				n += 1
+				v0 = v1 + 1
+		u0 = u1 + 1
+
+
+# ---------------------------------------------------------------- 승강기
+
+## 승강기 문이 달린 벽 칸. 없으면 (-1, -1)
+static func lift_of(b: Dictionary) -> Vector2i:
+	if not b.get("st", false) or int(b["roof"]) < int(LIFTS.get(b["type"], 999)):
+		return Vector2i(-1, -1)
+	var turn := turned(Vector2i(b["w"], b["h"]))
+	if maxi(b["w"], b["h"]) < 9:
+		return Vector2i(-1, -1)
+	return Vector2i(b["x"], int(b["y"]) + 5) if turn else Vector2i(int(b["x"]) + 5, b["y"])
+
+
+## 승강기 앞에 서는 칸
+static func lift_front(b: Dictionary) -> Vector2i:
+	var c := lift_of(b)
+	return c if c.x < 0 else c + (Vector2i.RIGHT if turned(Vector2i(b["w"], b["h"])) else Vector2i.DOWN)
+
+
+static func lift_works(b: Dictionary) -> bool:
+	return b["type"] in LIFT_SURE or Region._hash(int(b["x"]) + 3, int(b["y"]) * 5) % 3 != 0
+
+
+# ---------------------------------------------------------------- 가구
+
+## 방 하나를 꾸며요. 놓는 법이 없는 방이면 false
+static func fit(w: Sector, rng: RandomNumberGenerator, building: Rect2i, room: Rect2i, kind: String, gaps: Dictionary) -> bool:
+	if kind == "corridor":
+		var along := _side(w, room, "S" if room.size.x > room.size.y else "E")
+		for i in range(1, along.size(), 6):
+			_try(w, rng, building, gaps, along[i], "plant" if i % 12 == 1 else "bench", 2 if room.size.x > room.size.y else 1)
+		return true
+	if not FIT.has(kind):
+		return false
+	for op: Array in FIT[kind]:
+		match op[0]:
+			"line": _line(w, rng, building, room, gaps, op[1], op[2], op[3])
+			"mid": _mid(w, rng, building, room, gaps, op[1], op[2])
+			"door": _by_door(w, rng, building, room, gaps, op[1], op[2])
+			"center":
+				if mini(room.size.x, room.size.y) >= 3:
+					_try(w, rng, building, gaps, room.position + room.size / 2, op[1], 0)
+			"grid": _grid(w, rng, building, room, gaps, op[1], op[2], op[3], op[4], op[5], op[6] if op.size() > 6 else op[4])
+			"set": _sets(w, rng, building, room, gaps, op[1], op[2], op[3], op[4], op[5])
+			"pairs": _pairs(w, rng, building, room, gaps, op[1])
+			"rows": _rows(w, rng, building, room, gaps, op[1], op[2])
+	# 물건 넣는 가구가 많아져도 나오는 물건은 그만큼 늘지 않게, 나머지는 벌써 누가 털어 갔어요.
+	var full: Array[Vector2i] = []
+	for y in range(room.position.y, room.end.y):
+		for x in range(room.position.x, room.end.x):
+			var f: Dictionary = w.furniture.get(Vector2i(x, y), {})
+			if not f.is_empty() and not f["items"].is_empty():
+				full.append(Vector2i(x, y))
+	var keep := 6 + room.get_area() / 7
+	while full.size() > keep:
+		var i := rng.randi_range(0, full.size() - 1)
+		w.furniture[full[i]]["items"] = {}
+		full.remove_at(i)
+	return true
+
+
+static func _try(w: Sector, rng: RandomNumberGenerator, building: Rect2i, gaps: Dictionary, c: Vector2i, id: String, rot: int) -> bool:
+	if w.tile_at(c) != "f" or gaps.has(c):
+		return false
+	for d in NEAR:
+		if gaps.has(c + d):
+			return false
+	return Buildings._place(w, rng, building, c, id, rot)
+
+
+## 벽을 따라 늘어선 칸들. 벽이 아니라 트인 곳이면 빼요.
+static func _side(w: Sector, room: Rect2i, wall: String) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var dir: Vector2i = {"N": Vector2i.UP, "S": Vector2i.DOWN, "W": Vector2i.LEFT, "E": Vector2i.RIGHT}[wall]
+	for i in room.size.x if dir.x == 0 else room.size.y:
+		var c := Vector2i(room.position.x + i, room.position.y if wall == "N" else room.end.y - 1) if dir.x == 0 \
+			else Vector2i(room.position.x if wall == "W" else room.end.x - 1, room.position.y + i)
+		if w.tile_at(c + dir) == "w":
+			out.append(c)
+	return out
+
+
+static func _line(w: Sector, rng: RandomNumberGenerator, building: Rect2i, room: Rect2i, gaps: Dictionary, wall: String, ids: Array, most: int) -> void:
+	var n := 0
+	for c in _side(w, room, wall):
+		if most > 0 and n >= most:
+			return
+		if _try(w, rng, building, gaps, c, ids[n % ids.size()], ROT[wall]):
+			n += 1
+
+
+static func _mid(w: Sector, rng: RandomNumberGenerator, building: Rect2i, room: Rect2i, gaps: Dictionary, wall: String, id: String) -> void:
+	var all := _side(w, room, wall)
+	# 가운데에서 가까운 칸부터 놓아 봐요.
+	for i in all.size():
+		var j := all.size() / 2 + (i + 1) / 2 * (1 if i % 2 == 0 else -1)
+		if j >= 0 and j < all.size() and _try(w, rng, building, gaps, all[j], id, ROT[wall]):
+			return
+
+
+static func _by_door(w: Sector, rng: RandomNumberGenerator, building: Rect2i, room: Rect2i, gaps: Dictionary, id: String, count: int) -> void:
+	# 바깥문이 있으면 그 옆, 없으면 방문 옆
+	var doors: Array[Vector2i] = []
+	for c: Vector2i in gaps:
+		var edge := c.x == building.position.x or c.y == building.position.y or c.x == building.end.x - 1 or c.y == building.end.y - 1
+		if room.grow(1).has_point(c) and w.tile_at(c) in ["d", "o", "f"]:
+			if edge:
+				doors.push_front(c)
+			else:
+				doors.append(c)
+	var best: Array[Array] = []
+	for wall: String in ["W", "N", "E", "S"]:
+		for c in _side(w, room, wall):
+			var near := 99.0
+			for i in doors.size():
+				near = minf(near, absf(Vector2(c - doors[i]).length() - 2.6) + (0.0 if i == 0 else 3.0))
+			best.append([near + (0.0 if wall in ["W", "N"] else 1.5), c, wall])
+	best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[0] != b[0] else a[1] < b[1])
+	for e in best:
+		if _try(w, rng, building, gaps, e[1], id, ROT[e[2]]):
+			# 같은 벽을 따라 이어서 놓아요.
+			var step := Vector2i.RIGHT if e[2] in ["N", "S"] else Vector2i.DOWN
+			var n := 1
+			for d: int in [1, -1, 2, -2]:
+				if n < count and w.tile_at(e[1] + step * d) == "f" and _try(w, rng, building, gaps, e[1] + step * d, id, ROT[e[2]]):
+					n += 1
+			return
+
+
+static func _grid(w: Sector, rng: RandomNumberGenerator, building: Rect2i, room: Rect2i, gaps: Dictionary, ids: Array, dx: int, dy: int, margin: int, rot: int, top: int) -> void:
+	var n := 0
+	# 좁은 방에서는 벽 쪽 여유를 줄여요.
+	var mx := margin if room.size.x > margin * 2 + 1 else 0
+	var my := top if room.size.y > top + 2 else mini(1, room.size.y - 1)
+	for y in range(room.position.y + my, room.end.y - mini(margin, 1), dy):
+		for x in range(room.position.x + mx, room.end.x - mini(margin, 1), dx):
+			if dx == 1 and (x - room.position.x - mx) % 3 == 2:
+				continue          # 붙은 자리 사이의 통로
+			if _try(w, rng, building, gaps, Vector2i(x, y), ids[n % ids.size()], rot):
+				n += 1
+
+
+static func _sets(w: Sector, rng: RandomNumberGenerator, building: Rect2i, room: Rect2i, gaps: Dictionary, left: String, mid: String, right: String, dx: int, dy: int) -> void:
+	for y in range(room.position.y + 2, room.end.y - 1, dy):
+		for x in range(room.position.x + 2, room.end.x - 3, dx):
+			_try(w, rng, building, gaps, Vector2i(x, y), left, 3)
+			_try(w, rng, building, gaps, Vector2i(x + 1, y), mid, 0)
+			_try(w, rng, building, gaps, Vector2i(x + 2, y), right, 1)
+
+
+static func _pairs(w: Sector, rng: RandomNumberGenerator, building: Rect2i, room: Rect2i, gaps: Dictionary, id: String) -> void:
+	for y in range(room.position.y + 2, room.end.y - 3, 4):
+		for x in range(room.position.x + 2, room.end.x - 1):
+			if (x - room.position.x) % 8 == 0:
+				continue
+			_try(w, rng, building, gaps, Vector2i(x, y), id, 2)
+			_try(w, rng, building, gaps, Vector2i(x, y + 1), id, 0)
+
+
+static func _rows(w: Sector, rng: RandomNumberGenerator, building: Rect2i, room: Rect2i, gaps: Dictionary, ids: Array, step: int) -> void:
+	var line := 0
+	for y in range(room.position.y + 2, room.end.y - 2, step):
+		for x in range(room.position.x + 2, room.end.x - 2):
+			if (x - room.position.x) % 7 == 0:
+				continue
+			_try(w, rng, building, gaps, Vector2i(x, y), ids[line % ids.size()], 0)
+		line += 1
+
+
+# ---------------------------------------------------------------- 그릴 때 쓰는 것
+
+## 건물 b의 k층에서 조명이 있는 방들: [네모, 생김새]
+static func glowing(b: Dictionary, k: int) -> Array[Array]:
+	var out: Array[Array] = []
+	for r: Array in b.get("rooms", {}).get(str(k), []):
+		var look: Dictionary = LOOKS.get(ROOM_LOOK.get(r[4], ""), {})
+		if look.has("glow"):
+			out.append([Rect2i(r[0], r[1], r[2], r[3]), look])
+	return out
+
+
+## 건물 b의 k층에서 칸 → 생김새 이름. 따로 꾸미지 않은 칸은 없어요
+static func looks(b: Dictionary, k: int) -> Dictionary:
+	var out := {}
+	var plain: String = BASE_LOOK.get(b["type"], "")
+	if plain != "":
+		for y in range(b["y"], int(b["y"]) + int(b["h"])):
+			for x in range(b["x"], int(b["x"]) + int(b["w"])):
+				out[Vector2i(x, y)] = plain
+	for r: Array in b.get("rooms", {}).get(str(k), []):
+		var look: String = ROOM_LOOK.get(r[4], plain)
+		if look == "":
+			continue
+		for y in range(r[1], int(r[1]) + int(r[3])):
+			for x in range(r[0], int(r[0]) + int(r[2])):
+				out[Vector2i(x, y)] = look
+	return out
