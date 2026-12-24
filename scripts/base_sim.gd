@@ -75,7 +75,7 @@ func _process(delta: float) -> void:
 			generators.append(cell)
 	for cell: Vector2i in world.facilities:
 		var f: Dictionary = world.facilities[cell]
-		if not f["type"] in ["W", "A", "E"]:
+		if not f["type"] in ["W", "A", "E", "J"]:
 			continue
 		f["powered"] = false
 		for g in generators:
@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 		if f["type"] == "A":
 			_turret(cell, f, real)
 			continue
-		if f["type"] == "E":
+		if f["type"] in ["E", "J"]:
 			continue                   # 냉장고는 homestead.gd가 돌봐요
 		# 창고에 재료가 있을 때만 돌아가요.
 		var m: Dictionary = MAKES[f["make"]]

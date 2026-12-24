@@ -11,6 +11,7 @@ const BLANK := {
 	"V": {"type": "V", "water": 0.0, "at": 0.0},                    # 빗물통. at = 마지막으로 셈한 때
 	"N": {"type": "N", "items": {}, "wear": {}},                    # 보관함
 	"E": {"type": "E", "items": {}, "wear": {}, "powered": false},  # 냉장고
+	"J": {"type": "J", "items": {}, "powered": false},              # 전축 (music.gd). items = 꽂아 둔 음반
 	"Y": {"type": "Y", "jobs": []},                                 # 건조대와 장독. jobs = [[만들 것, 수, 다 되는 때]]
 }
 const HOLDS := {"N": 120.0, "E": 45.0}          # 들어가는 무게 (kg)
@@ -384,6 +385,7 @@ class CookAsk extends Ask:
 						player.add_item("butane", -1)
 						player.gas = 4
 					player.gas -= 1
+				player.habits.add("cook")
 				for id: String in c["make"]:
 					player.add_item(id, c["make"][id])
 				player.message.emit("다 됐어요. 김이 모락모락 나요"), "sizzle")

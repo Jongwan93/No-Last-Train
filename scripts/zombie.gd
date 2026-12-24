@@ -370,6 +370,7 @@ func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> voi
 		Sfx.play("zdie", position)
 		get_tree().call_group("fx_view", "corpse", position, look, kind)
 		get_tree().call_group("bounty", "on_kill", position)
+		get_tree().call_group("player", "on_zombie_down", position)
 		queue_free()
 		return
 	push(from_pos, 14.0, 0.35)

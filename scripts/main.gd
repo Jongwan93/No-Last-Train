@@ -58,6 +58,8 @@ var lock_panel: LockPanel
 var events: WorldEvents           # 헬기, 보급품, 떠도는 무리
 var radio: Radio
 var corpses: Corpses
+var music: Music
+var company: Company
 var fire: Fire
 var home: Homestead               # 물, 요리, 보관함
 var build_page := 0
@@ -237,6 +239,19 @@ func _ready() -> void:
 	add_child(lures)
 	player.lures = lures
 	view.under.append(lures)
+	music = Music.new()
+	music.main = self
+	music.world = world
+	music.player = player
+	add_child(music)
+	player.music = music
+	company = Company.new()
+	company.main = self
+	company.world = world
+	company.player = player
+	add_child(company)
+	player.company = company
+	cycle.day_started.connect(company.on_day)
 	corpses = Corpses.new()
 	corpses.main = self
 	corpses.world = world
@@ -668,6 +683,8 @@ func _unhandled_input(event: InputEvent) -> void:
 						pass
 					elif player.bed_first():
 						_lie_down(player.near_bed)
+					elif player.near_door.x < 0 and player.vehicle == null and company.touch():
+						pass
 					elif player.near_door.x < 0 and player.level == 0 and home.water_near() != "":
 						open_ask(home.water_ask())
 					elif (player.near_door.x < 0 or world.broken_doors.has(player.near_door)) and player.vehicle == null and corpses.touch():
@@ -698,6 +715,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					open_ask(home.cook_ask(player.near_cell))
 				"V":
 					open_ask(home.water_ask())
+				"J":
+					open_ask(Music.RecordAsk.new(music, player.near_cell))
 				"Y":
 					open_ask(Homestead.DryAsk.new(home, player.near_cell))
 				"N", "E":
@@ -1378,7 +1397,7 @@ func shake(amount: float) -> void:
 func _update_fx(delta: float) -> void:
 	sfx.listener = player.position
 	for t: Trader in traders.values():
-		t.haggle = player.perk_f("haggle", 0.0)
+		t.haggle = player.perk_f("haggle", 0.0) - (0.1 if player.vit.dirt > 75.0 else 0.0)   # 냄새나는 손님은 바가지를 써요
 	_shake = maxf(0.0, _shake - delta * 30.0)
 	cam.offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * _shake
 	# 돈이 들어오거나 나가면 동전 소리
@@ -1728,6 +1747,8 @@ const ROLE_NAMES: Array[String] = ["쉬기", "경비", "가게 보기"]
 func _sync_residents() -> void:
 	var have := {}
 	for r: Resident in residents.get_children():
+		if r is Friend:
+			continue
 		have[r.bed] = true
 	for bed in world.occupied_beds():
 		if have.has(bed):
@@ -1747,6 +1768,10 @@ func _bed_menu_text(bed: Vector2i) -> String:
 		lines.append("비어 있어요.")
 		lines.append("")
 		lines.append("  1   누워서 자기")
+		if player.stuff.get("journal", 0) > 0 or company.diary.get("by", "") == player.char_name:
+			lines.append("  2   배운 것을 적어 두기")
+		if company.can_read():
+			lines.append("  3   %s의 일지 읽기" % company.diary["by"])
 		lines.append("")
 		lines.append("내 가게의 평판이 %d 이상이면, 물건을 사 간 손님이" % int(ShopSim.RECRUIT_REP))
 		lines.append("가끔 거점에 눌러앉아 주민이 돼요. (지금 평판 %d)" % int(shop.reputation))
@@ -1758,6 +1783,7 @@ func _bed_menu_text(bed: Vector2i) -> String:
 		lines.append("  1   쉬기")
 		lines.append("  2   경비: 거점 근처의 좀비를 울타리 너머로 창으로 찔러요")
 		lines.append("  3   가게 보기: 창고의 부품을 진열대에 채워요")
+		lines.append("  4   같이 나가자고 하기")
 		lines.append("  9   내보내기")
 		lines.append("")
 		lines.append("주민은 아침마다 텃밭 열매를 하나씩 먹어요.")
@@ -1775,10 +1801,17 @@ func _bed_key(n: int, bed: Vector2i) -> String:
 		if n == 1:
 			bed_open = false
 			return sleep.lie_down(bed)
+		if n == 2:
+			return company.write()
+		if n == 3:
+			return company.read()
 		return ""
 	if n >= 1 and n <= 3:
 		f["role"] = n - 1
 		return "%s에게 '%s'을(를) 맡겼어요" % [f["resident"], ROLE_NAMES[n - 1]]
+	if n == 4:
+		bed_open = false
+		return company.take_out(bed)
 	if n == 9:
 		var who: String = f["resident"]
 		world.set_resident(bed, "")
@@ -1793,18 +1826,24 @@ func _on_player_died() -> void:
 	# 병에 걸린 채 죽으면 그 몸이 일어나요.
 	if player.vit.infected and player.level == 0:
 		make_zombie_at(player.position, "walker")
-	var beds := world.occupied_beds()
-	if beds.is_empty():
+	# 같이 다니던 사람이 있으면 그 사람이 뒤를 이어요.
+	var mates: Array = company.mates()
+	var beds: Array = world.occupied_beds() if mates.is_empty() else []
+	if beds.is_empty() and mates.is_empty():
 		# 거점이 멀어서 지도에서 치워져 있어도, 거기 사는 주민이 뒤를 이어요.
 		beds = world.remote_beds()
 		if not beds.is_empty():
 			world.focus(world.center_of(beds[0]))
 	var heir := world.random_name()
 	var spot := world.center_of(world.start_cell)
-	if beds.is_empty():
+	if not mates.is_empty():
+		heir = mates[0].who
+		spot = mates[0].position
+		hud.show_message("%s 쓰러졌어요. 곁에 있던 %s 뒤를 이어요" % [Items.ko(player.char_name, "이가"), Items.ko(heir, "이가")], 3.5)
+	elif beds.is_empty():
 		hud.show_message("%s이(가) 쓰러졌어요. 새 생존자 %s이(가) 도시에 들어와요" % [player.char_name, heir], 3.5)
 	else:
-		var bed := beds[0]
+		var bed: Vector2i = beds[0]
 		heir = world.facilities[bed]["resident"]
 		spot = world.center_of(bed)
 		for dir: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP]:
@@ -1816,8 +1855,15 @@ func _on_player_died() -> void:
 	if not beds.is_empty():
 		world.set_resident(beds[0], "")
 	player.become(heir, spot)
+	if not mates.is_empty() and is_instance_valid(mates[0]):
+		var f: Friend = mates[0]
+		for item: String in f.cargo:
+			player.add_item(item, f.cargo[item])
+		f.give_back()
+		company.gone(f)
+		f.queue_free()
 	world.focus(player.position)
-	if beds.is_empty() and not test_map and not skip_intro:
+	if beds.is_empty() and mates.is_empty() and not test_map and not skip_intro:
 		# 새 생존자는 직업을 새로 골라요.
 		pick_heir(heir)
 	else:

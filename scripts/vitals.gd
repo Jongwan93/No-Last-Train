@@ -46,6 +46,7 @@ var gloom := 10.0                 # 가라앉은 마음 0 ~ 100. 혼자 오래 �
 var stress := 0.0                 # 놀라고 쫓긴 정도 0 ~ 100. 손이 떨려요
 var dirt := 10.0                  # 더러운 정도 0 ~ 100
 var guts := 0.0                   # 몸에 바른 좀비의 속 0 ~ 100. 비에 씻기고 마르면 소용없어져요
+var skill := 0                    # 악기를 켠 횟수
 var loud := 0.0                   # 방금 때리거나 쏴서 들통난 시간
 var rot := 0.0                    # 시체 썩는 냄새에 시달린 정도
 var air := 0.0                    # 나쁜 공기를 마신 정도
@@ -221,6 +222,15 @@ func _daily(delta: float) -> float:
 	if p.asleep:
 		sink = -0.6
 	gloom = clampf(gloom + 100.0 / GLOOM_TIME * sink * p.perk_f("gloom", 1.0) * delta, 0.0, 100.0)
+	if p.sprinting:
+		p.habits.add("sprint", delta)
+	if stress > 80.0:
+		p.habits.add("fear", delta)
+	if gloom > 80.0:
+		p.habits.add("sad", delta)
+	elif gloom < 18.0:
+		p.habits.add("glad", delta)
+	p.habits.add("dry", delta)
 	# 쫓기면 손이 떨리고, 안전한 데서 숨을 고르면 가라앉아요.
 	_scan -= delta
 	if _scan <= 0.0:
@@ -305,14 +315,35 @@ func cheer(v: float) -> void:
 	gloom = clampf(gloom - v, 0.0, 100.0)
 
 
+## 음악을 듣거나 켤 때
+func soothe(delta: float, k: float) -> void:
+	k *= p.perk_f("music", 1.0)
+	gloom = maxf(0.0, gloom - 0.016 * k * delta)
+	stress = maxf(0.0, stress - 0.25 * k * delta)
+
+
+## 향초를 켜고 숨을 고르기
+func meditate() -> String:
+	if _chased > 0:
+		return "지금은 그럴 때가 아니에요"
+	p.begin_chore(16.0, func() -> void:
+		p.add_item("candle", -1)
+		stress = 0.0
+		cheer(14.0)
+		p.message.emit("숨소리만 남았어요. 머릿속이 맑아졌어요"), "")
+	return "눈을 감고 숨을 세요"
+
+
 ## 술: 마음은 풀리지만 손이 흔들려요. 진통제처럼 아픈 것도 잠깐 잊어요
 func drink(v: float) -> void:
+	p.habits.add("drink")
 	drunk = minf(100.0, drunk + v)
 	stress = maxf(0.0, stress - v)
 	dull = maxf(dull, 200.0)
 
 
 func upset() -> void:
+	p.habits.add("belly")
 	belly = BELLY_TIME
 	p.message.emit("배 속이 꾸르륵거려요. 뭔가 잘못 먹었나 봐요")
 

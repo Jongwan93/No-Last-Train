@@ -552,3 +552,11 @@ func shot_blaze(m) -> void:
 			if w.tile_at(c) in ["f", "u", "F", ",", "t", "d"] and (x * 7 + y * 3) % 3 == 0 and n < 60 and y < 2: m.fire.ignite(c, 1.1); n += 1
 	for i in 5: m.fire.burnt[Vector3i(w.cell_of(p).x - 2 + i, w.cell_of(p).y + 3, 0)] = true
 	m.cam.reset_smoothing()
+## 둘이 같이 다니기: 동료 셋과 전축
+func shot_mates(m) -> void:
+	var w = m.world; m.cycle.set_process(false); m.cycle.darkness = 0.1; w.darkness = 0.1; var p: Vector2 = m.player.position; var c: Vector2i = w.cell_of(p)
+	for z in m.zombies.get_children(): z.queue_free()
+	for i in 3:
+		var f = m.company.meet(p + Vector2(-90 + i * 90, 70), i == 2); f.weapon = ["club", "", ""][i]; f.look = Vector2(1, 0.5 - i * 0.6); f.set_process(false)
+	w.place_facility(c + Vector2i(1, -1), "J"); w.facilities[c + Vector2i(1, -1)]["powered"] = true if w.facilities.has(c + Vector2i(1, -1)) else false
+	m.player.set_process(false); await create_timer(0.3).timeout; m.open_ask(Company.TalkAsk.new(m.company, m.company.all()[0])); m.cam.reset_smoothing()

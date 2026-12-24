@@ -47,6 +47,20 @@ const LIST := {
 	"butane": {"name": "부탄가스", "weight": 0.3, "color": "d8c840", "group": "o", "price": 10, "rep": 0, "note": "버너에 꽂아요. 한 통으로 네 번쯤 요리해요"},
 	"rod": {"name": "낚싯대", "weight": 0.6, "color": "8a7a5a", "group": "o", "use": "낚시", "price": 25, "rep": 0, "note": "물가에서 써요. 상한 음식을 미끼로 쓰면 잘 물어요"},
 	"soap": {"name": "비누", "weight": 0.1, "color": "f0d8e0", "group": "o", "price": 6, "rep": 0, "note": "물가에서 씻을 때 써요"},
+	# 마음 (music.gd, company.gd)
+	"boombox": {"name": "카세트", "weight": 1.8, "color": "4a4e58", "group": "o", "use": "틀기", "price": 40, "rep": 0, "note": "건전지로 돌아가요. 틀어 둔 채 두고 가면 좀비가 모여요"},
+	"tape_a": {"name": "테이프 '막차'", "weight": 0.05, "color": "c8a050", "group": "o", "use": "틀기", "price": 12, "rep": 0, "note": "카세트나 차에서 들어요"},
+	"tape_b": {"name": "테이프 '빗소리 블루스'", "weight": 0.05, "color": "5a7aa0", "group": "o", "use": "틀기", "price": 12, "rep": 0, "note": "카세트나 차에서 들어요"},
+	"tape_c": {"name": "테이프 '여름밤'", "weight": 0.05, "color": "7aa86a", "group": "o", "use": "틀기", "price": 12, "rep": 0, "note": "카세트나 차에서 들어요"},
+	"tape_d": {"name": "테이프 '골목길'", "weight": 0.05, "color": "a86a7a", "group": "o", "use": "틀기", "price": 12, "rep": 0, "note": "카세트나 차에서 들어요"},
+	"lp_a": {"name": "LP '막차'", "weight": 0.2, "color": "c8a050", "group": "o", "price": 20, "rep": 5, "note": "전축에 걸어요"},
+	"lp_b": {"name": "LP '빗소리 블루스'", "weight": 0.2, "color": "5a7aa0", "group": "o", "price": 20, "rep": 5, "note": "전축에 걸어요"},
+	"lp_c": {"name": "LP '여름밤'", "weight": 0.2, "color": "7aa86a", "group": "o", "price": 20, "rep": 5, "note": "전축에 걸어요"},
+	"lp_d": {"name": "LP '골목길'", "weight": 0.2, "color": "a86a7a", "group": "o", "price": 20, "rep": 5, "note": "전축에 걸어요"},
+	"guitar": {"name": "통기타", "weight": 2.0, "color": "b07a3a", "group": "o", "use": "연주", "price": 45, "rep": 0, "note": "줄이 하나 끊어졌지만 켤 만해요"},
+	"harmonica": {"name": "하모니카", "weight": 0.1, "color": "b8c0c8", "group": "o", "use": "연주", "price": 15, "rep": 0, "note": "기타보다 조용해요"},
+	"candle": {"name": "향초", "weight": 0.2, "color": "e8d8b0", "group": "o", "use": "피우기", "price": 9, "rep": 0, "note": "켜 놓고 숨을 고르면 마음이 가라앉아요"},
+	"journal": {"name": "빈 공책", "weight": 0.2, "color": "8a6a4a", "group": "o", "price": 8, "rep": 0, "note": "거점의 침상 맡에서 배운 것을 적어 둘 수 있어요"},
 	# 불과 공기 (fire.gd, world.gd의 foul)
 	"lighter": {"name": "라이터", "weight": 0.05, "color": "d8503a", "group": "o", "price": 6, "rep": 0, "note": "불을 붙여요"},
 	"molotov": {"name": "화염병", "weight": 0.5, "color": "d87a2a", "group": "o", "use": "던지기", "price": 30, "rep": 20, "note": "깨진 자리에서 불이 번져요. 집 안에서는 절대로"},
@@ -71,14 +85,16 @@ const LOOT := {
 	"kitchen": [["lighter", 0.07, 1], ["extinguisher", 0.03, 1], ["painkiller", 0.03, 1], ["glassbottle", 0.14, 2], ["can", 0.14, 2], ["ramen", 0.14, 2], ["water", 0.16, 2], ["bottle", 0.15, 2], ["butane", 0.06, 2], ["burner", 0.025, 1], ["soju", 0.08, 1]],
 	"snack": [["glassbottle", 0.1, 2], ["juice", 0.32, 3], ["water", 0.3, 3], ["soju", 0.08, 2]],
 	"food": [["glassbottle", 0.08, 1], ["water", 0.2, 2], ["juice", 0.12, 2], ["kimchi", 0.07, 1], ["rotten", 0.24, 2]],
-	"desk": [["lighter", 0.06, 1], ["painkiller", 0.05, 1], ["pick", 0.05, 2]],
+	"desk": [["journal", 0.06, 1], ["tape_a", 0.012, 1], ["tape_c", 0.012, 1], ["lighter", 0.06, 1], ["painkiller", 0.05, 1], ["pick", 0.05, 2]],
 	"parts": [["pick", 0.12, 3], ["w:crowbar", 0.09, 1]],
 	"planks": [["w:crowbar", 0.05, 1]],
 	"fire": [["w:crowbar", 0.15, 1], ["extinguisher", 0.35, 1], ["filter", 0.2, 2]],
 	"guns": [["pick", 0.08, 3]],
-	"clothes": [["alarmclock", 0.08, 1]],
+	"clothes": [["alarmclock", 0.08, 1], ["harmonica", 0.02, 1], ["guitar", 0.02, 1], ["boombox", 0.02, 1]],
+	"books": [["journal", 0.1, 1], ["tape_a", 0.025, 1], ["tape_b", 0.025, 1], ["tape_c", 0.025, 1], ["tape_d", 0.025, 1], ["lp_a", 0.018, 1], ["lp_b", 0.018, 1], ["lp_c", 0.018, 1], ["lp_d", 0.018, 1]],
+	"drinks": [["soju", 0.3, 2], ["glassbottle", 0.3, 3]],
 	"locker": [["lighter", 0.05, 1], ["filter", 0.02, 1], ["radio", 0.03, 1], ["battery", 0.05, 2], ["water", 0.09, 1], ["juice", 0.07, 1], ["soap", 0.05, 1], ["disinfect", 0.06, 1], ["painkiller", 0.06, 1]],
-	"goods": [["lighter", 0.08, 2], ["extinguisher", 0.02, 1], ["radio", 0.03, 1], ["battery", 0.08, 2], ["can", 0.13, 2], ["ramen", 0.14, 3], ["water", 0.13, 2], ["butane", 0.07, 2], ["burner", 0.03, 1], ["rod", 0.025, 1], ["soap", 0.07, 2], ["disinfect", 0.05, 1], ["painkiller", 0.06, 1], ["firecracker", 0.09, 3], ["alarmclock", 0.05, 1], ["airhorn", 0.03, 1]],
+	"goods": [["candle", 0.05, 2], ["boombox", 0.015, 1], ["tape_b", 0.012, 1], ["tape_d", 0.012, 1], ["lighter", 0.08, 2], ["extinguisher", 0.02, 1], ["radio", 0.03, 1], ["battery", 0.08, 2], ["can", 0.13, 2], ["ramen", 0.14, 3], ["water", 0.13, 2], ["butane", 0.07, 2], ["burner", 0.03, 1], ["rod", 0.025, 1], ["soap", 0.07, 2], ["disinfect", 0.05, 1], ["painkiller", 0.06, 1], ["firecracker", 0.09, 3], ["alarmclock", 0.05, 1], ["airhorn", 0.03, 1]],
 	"arms": [["filter", 0.15, 2], ["booster", 0.05, 1], ["shield", 0.05, 1], ["antibiotic", 0.05, 1]],
 }
 const LOOT_FAR := {
@@ -148,6 +164,15 @@ static func use(p: Player, id: String) -> String:
 		"던지기":
 			p.throwing = "" if p.throwing == id else id
 			return "던질 곳을 왼쪽 클릭하세요. X를 누르면 도로 넣어요" if p.throwing != "" else "도로 넣었어요"
+		"틀기":
+			if p.stuff.get("boombox", 0) <= 0 and (p.vehicle == null or not p.vehicle.stats()["cover"]):
+				return "카세트나 차가 있어야 들어요"
+			p.music.main.open_ask(Music.TapeAsk.new(p.music))
+			return ""
+		"연주":
+			return p.music.strum(id)
+		"피우기":
+			return p.vit.meditate()
 		"뿌리기":
 			var n := p.fire.spray(p.position, p._aim_dir())
 			if randf() < 0.22:

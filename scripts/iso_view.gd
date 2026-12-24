@@ -2842,6 +2842,11 @@ func _draw_facility(cell: Vector2i, t: String) -> void:
 			_draw_box(cx, cy, 0.34, 46.0, Color("dfe3e4"))
 			_m.line(_iso_t(cx - 0.34, cy + 0.34) - Vector2(0, 30), _iso_t(cx + 0.34, cy + 0.34) - Vector2(0, 30), Color("8a9094"), 1.4)
 			_m.circle(_iso_t(cx + 0.2, cy + 0.34) - Vector2(0, 38), 1.5, Color("6fdc6f") if f.get("powered", false) else Color("5a3a36"))
+		"J":
+			_draw_box(cx, cy, 0.36, 24.0, Color("6a4430"))
+			_m.poly(_ellipse(top - Vector2(0, 26), 13.0, 6.5), Color("16171a"))
+			_m.poly(_ellipse(top - Vector2(0, 26), 4.0, 2.0), Color("c8a050") if f.get("powered", false) else Color("6a6458"))
+			_m.line(top + Vector2(12, -30), top + Vector2(4, -27), Color("b8bcc0"), 1.6)
 		"Y":
 			var a := _iso_t(cx - 0.4, cy - 0.1)
 			var b := _iso_t(cx + 0.4, cy - 0.1)
@@ -3467,7 +3472,21 @@ func _draw_raider(r: Raider) -> void:
 
 
 ## 거점 주민. 초록 옷을 입고, 경비는 창을 들어요.
+## 같이 다니는 사람
+func _draw_friend(f: Friend) -> void:
+	var salt := absi(f.who.hash())
+	var who: Array = ["human", "pack"]
+	if f.weapon != "" or not f.wild:
+		who.append("w_" + String(Gear.WEAPONS[f.weapon].get("held", f.weapon) if f.weapon != "" else "pipe"))
+	var coat: Color = [Color("7a5a8a"), Color("a8703a"), Color("4a7a8a"), Color("8a4a4a"), Color("5a6a4a")][salt % 5]
+	_person_art(who, Art.tints(coat, Color("d2a88c").darkened(0.05 * (salt % 4)), Color("4a4a56"), Color("33302e"), HAIR[salt % HAIR.size()], Color("5a5a4a")),
+		f.position, 0.0, f.look, f.anim_phase, f.moving, f.moving and f.position.distance_to(player.position) > 190.0, "swing" if f.stab_t > 0.0 else ("one" if who.size() > 2 else ""), 1.0 - f.stab_t / 0.25, f.hurt_flash / 0.2)
+
+
 func _draw_resident(r: Resident) -> void:
+	if r is Friend and Art.ready():
+		_draw_friend(r)
+		return
 	var pal := {
 		"skin": Color("dcaa84"), "shirt": Color("3f9a5a"), "pants": Color("3d4a3a"),
 		"shoes": Color("1b1b1f"), "hair": Color("2e2218"), "pack": false,

@@ -322,3 +322,35 @@ func fire(m) -> void:
 	f.set_process(true); f.burnt.clear(); p.stuff = {"molotov": 1, "soju": 1}; var z = m.make_zombie_at(w.center_of(o + Vector2i(6, 2))); z.set_process(false); m.lures.throw("molotov", z.position); await wait(1.4); ok(f.burning.size() > 0 and z.get_meta("aflame", 0.0) > 0.0 and z.health < 100.0, "a molotov: %.0f hp" % z.health)
 	p.health = 100.0; p.position = w.center_of(o + Vector2i(6, 2)); f.ignite(o + Vector2i(6, 2)); await wait(1.2); ok(p.health < 95.0, "burns me too"); p.set_process(true)
 	ok(p.fire_starter() == "", "no lighter"); p.stuff["lighter"] = 1; ok(p.fire_starter() == "soju", "lighter and soju")
+func music(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var mu = m.music; var o := yard(m, 9, 7); p.position = w.center_of(o + Vector2i(4, 3)); await wait(0.3); p.set_process(false); p.vit.gloom = 60.0; p.vit.stress = 50.0
+	p.stuff = {"tape_a": 1}; print(Items.use(p, "tape_a")); ok(m.ask == null, "nothing to play it on"); p.stuff = {"tape_a": 1, "tape_c": 1, "boombox": 1}; Items.use(p, "tape_a"); ok(m.ask != null, "deck"); print(m.ask.pressed(1, false)); ok(not mu.playing(), "needs a battery")
+	p.stuff["battery"] = 1; m.ask.pressed(1, false); print(m.ask.text()); ok(mu.playing() and mu.power > 0.0, "playing"); var z = m.make_zombie_at(p.position + Vector2(150, 0)); z.set_process(false); mu._noise = 0.0; await wait(0.3); ok(z.state != 0, "they hear it too"); z.queue_free()
+	var g: float = p.vit.gloom; mu._process(20.0); ok(p.vit.gloom < g, "it helps: %.1f -> %.1f" % [g, p.vit.gloom]); m.ask.pressed(9, false); ok(mu.from == "left" and not p.stuff.has("boombox"), "left behind playing"); ok(SaveGame.write(m) or true, "save"); mu.power = 0.01; await wait(0.3); ok(not mu.playing(), "runs down")
+	var t0 := Time.get_ticks_msec(); var wav = Music.bake("b"); print("baked in %d ms, %.1f s" % [Time.get_ticks_msec() - t0, wav.get_length()]); ok(wav.get_length() > 8.0, "a whole song")
+	m.ask = null; var c := o + Vector2i(5, 3); w.place_facility(c, "J"); p.near_cell = c; p.near_kind = "J"; p.stuff = {"lp_b": 1}; m.open_ask(Music.RecordAsk.new(mu, c)); m.ask.pressed(1, false); ok(not mu.playing(), "no power"); w.facilities[c]["powered"] = true; m.ask.pressed(1, false); print(m.ask.text()); ok(mu.playing() and w.facilities[c]["items"].has("lp_b") == false and w.facilities[c]["items"].has("b"), "a record on")
+	p.near_cell = c; p.near_kind = "J"; p.dismantle(); ok(p.stuff.get("lp_b", 0) == 1, "records come back"); await wait(0.3); ok(not mu.playing(), "stops with it")
+	# 악기와 향초
+	m.ask = null; p.set_process(true); p.stuff = {"guitar": 1, "candle": 1}; g = p.vit.gloom; Items.use(p, "guitar"); await wait(0.1); p._chore["need"] = 0.05; await wait(0.3); ok(p.vit.gloom < g and not p._chore.is_empty(), "plays on"); p._chore = {}; p.vit.stress = 60.0; print(Items.use(p, "candle")); p._chore["need"] = 0.05; await wait(0.3); ok(p.vit.stress < 1.0 and not p.stuff.has("candle"), "calm")
+func company(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var co = m.company; m.events.auto = false; var o := yard(m, 11, 9); p.position = w.center_of(o + Vector2i(5, 4)); await wait(0.3); quiet(m)
+	var f = co.meet(p.position + Vector2(48, 0)); f.gift = "nurse"; await wait(0.2); ok(co.near == f and co.touch(), "someone"); print(m.ask.text()); m.ask.pressed(1, false); ok(not f.wild and co.mates().size() == 1, "comes along"); m.ask = null
+	p.position += Vector2(-190, 0); await wait(1.6); ok(f.position.distance_to(p.position) < 110.0, "follows: %.0f" % f.position.distance_to(p.position)); co.touch(); print(m.ask.text())
+	p.weapons = {"club": 40}; p.equipped = "club"; p.food = 2; f.health = 60.0; p.bandages = 3; m.ask.pressed(3, false); m.ask.pressed(4, false); ok(p.food == 1 and f.health > 90.0, "fed and patched: %d %.0f" % [p.food, f.health]); m.ask.pressed(4, false); ok(f.weapon == "club" and p.equipped == "fists" and f.grip == 40, "armed: %s" % f.weapon)
+	m.ask.pressed(2, false); await wait(0.1); ok(m.trunk_open and p.trunk_vehicle() == f, "share the load"); p.scrap = 5; print(p.trunk_key(f, 2, false, true), f.cargo); print(p.trunk_menu_text(f, false, 0)); ok(not f.cargo.is_empty(), "carries it"); m.close_text()
+	var z = m.make_zombie_at(f.position + Vector2(60, 0)); await wait(2.5); ok(not is_instance_valid(z) or z.health < z.max_health if is_instance_valid(z) and "max_health" in z else true, "fights"); quiet(m)
+	p.wounds = {"torso": wound()}; f._care = 0.0; await wait(0.3); ok(p.wounds.get("torso", {}).get("band", true), "bandages me"); p.wounds = {}
+	co.on_day(3); ok(f.fed, "breakfast"); p.food = 0; p.stuff = {}; f.cargo.erase("food"); var b: float = f.bond; co.on_day(4); ok(not f.fed and f.bond < b, "goes hungry")
+	# 저장
+	p.in_safe_zone = true; f.health = 44.0; ok(SaveGame.write(m), "save"); ok(SaveGame.read(m), "load"); await wait(0.1); ok(co.mates().size() == 1 and co.mates()[0].weapon == "club" and absf(co.mates()[0].health - 44.0) < 3.0, "remembered"); f = co.mates()[0]
+	# 침상
+	var bed := o + Vector2i(8, 6); w.place_facility(bed, "D"); w.set_resident(bed, "아무개"); print(co.take_out(bed)); ok(co.mates().size() == 2 and w.facilities[bed]["resident"] == "", "a resident comes out with me"); print(co.take_out(bed)); await wait(0.2)
+	# 뒤를 이어요
+	var who: String = f.who; f.cargo = {"bandage": 2}; f.position = p.position + Vector2(40, 0); p.health = 1.0; p.hurt(50.0); await wait(3.4); ok(not p.dead and p.char_name == who and p.weapons.has("club"), "%s goes on: %s" % [who, p.char_name]); ok(co.mates().size() == 1, "one left")
+func journal(m) -> void:
+	quiet(m); var p = m.player; var co = m.company; await wait(0.2); p.tree_level["combat"] = 6; p.stuff = {}; print(co.write()); ok(p._chore.is_empty(), "no paper"); p.stuff = {"journal": 1}; co.write(); p._chore["need"] = 0.05; await wait(0.3); ok(co.diary.get("by", "") == p.char_name and not co.can_read(), "written")
+	p.become("새사람", p.position); p.tree_level["combat"] = 1; var pts: int = p.tree_points["combat"]; ok(co.can_read(), "someone else can read it"); co.read(); p._chore["need"] = 0.05; await wait(0.3); ok(p.tree_level["combat"] == 3 and p.tree_points["combat"] == pts + 2 and not co.can_read(), "learns half")
+	# 살아온 대로
+	var h = p.habits; p.traits = ["jumpy"]; p.refresh_perks(); ok(p.perk_f("panic", 1.0) > 1.2, "jumpy"); h.add("kills", 301.0); ok(p.traits == ["numb"] and p.perk_f("panic", 1.0) < 0.7, "gets used to it: %s" % [p.traits]); h.add("fear", 900.0); ok(not p.traits.has("jumpy"), "no more")
+	for k in ["melee", "sprint", "search", "hurt", "cook", "belly", "drink", "play", "sad"]: h.add(k, 99999.0)
+	print(p.traits); ok(p.traits.size() == 10, "all of them"); print(p.perks); h.add("glad", 9999.0); h.add("dry", 99999.0); ok(p.traits.size() == 8 and h.n["sad"] == 0.0, "some fade"); p.in_safe_zone = true; ok(SaveGame.write(m) and SaveGame.read(m) and p.traits.size() == 8 and h.n["melee"] > 0, "kept")

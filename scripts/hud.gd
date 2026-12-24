@@ -289,7 +289,7 @@ func _minimap_step() -> void:
 					"F": col = Color("a0703c")
 					"B": col = Color("e8c88a")
 					"T": col = Color("f2c94c")
-					"W", "G", "P", "S", "D", "A", "L", "K", "C", "V", "N", "E", "Y", "Z": col = Color("ffffff")
+					"W", "G", "P", "S", "D", "A", "L", "K", "C", "V", "N", "E", "Y", "Z", "J": col = Color("ffffff")
 			if w.zone_of(cell) >= 0:
 				if w.is_settlement(cell):
 					col = Color("f2c94c")

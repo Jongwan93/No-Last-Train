@@ -99,6 +99,7 @@ const BUILDABLES: Array[Dictionary] = [
 	{"id": "V", "name": "빗물통", "cost": {"plank": 3, "scrap": 1}, "zone": true, "desc": "비가 올 때마다 물이 차요 (안전 구역 안)"},
 	{"id": "N", "name": "보관함", "cost": {"plank": 4}, "zone": true, "desc": "무엇이든 넣어 두는 큰 상자 (안전 구역 안)"},
 	{"id": "E", "name": "냉장고", "cost": {"part": 4, "scrap": 4}, "zone": true, "desc": "전기가 있으면 음식이 훨씬 천천히 상해요 (안전 구역 안)"},
+	{"id": "J", "name": "전축", "cost": {"part": 3, "plank": 2}, "zone": true, "desc": "전기로 돌아가요. 음반을 걸면 방 안이 달라져요 (안전 구역 안)"},
 	{"id": "Y", "name": "건조대와 장독", "cost": {"plank": 3}, "zone": true, "desc": "고기와 과일을 말리고 김치와 술을 담가요 (안전 구역 안)"},
 ]
 # 옥상에서 지을 수 있는 것들
@@ -180,6 +181,9 @@ var born := {}                    # 상하는 음식 → 생긴 때의 평균
 var incoming := NAN               # 지금 받는 음식이 생긴 때 (비었으면 방금)
 var gas := 0                      # 버너에 꽂은 가스로 할 수 있는 요리 수
 var radio: Radio = null
+var music: Music = null
+var company: Company = null
+var habits := Habits.new()        # 살아온 대로 붙는 특성
 var corpses: Corpses = null
 var fire: Fire = null
 var lures: Lures = null           # 소리 나는 물건들 (main.gd가 넣어요)
@@ -219,7 +223,7 @@ var _rise := 0.0                  # 계단을 밟아서 지금 층 바닥보다 
 var _fall := 0.0                  # 떨어져서 다칠 정도
 var _saved_floor := 0
 var near_lift := false           # 승강기 문 앞에 서 있는지
-var chest: Homestead.Chest = null # 열어 둔 보관함이나 냉장고
+var chest: Object = null # 열어 둔 보관함이나 냉장고
 var near_kind := ""               # 바로 옆에 있는 것: "T" 상인, "W" 작업대, "G" 발전기, "P" 텃밭, "S" 가판대
 var near_cell := Vector2i.ZERO
 var near_door := Vector2i(-1, -1)        # 바로 옆의 문 칸 (없으면 -1)
@@ -314,6 +318,7 @@ func drowsy() -> float:
 func _ready() -> void:
 	add_to_group("player")
 	vit.p = self
+	habits.p = self
 	if armors.is_empty():
 		_dress()
 
@@ -386,6 +391,7 @@ func _process(delta: float) -> void:
 				"V": hint = "E: 물 쓰기   X: 철거"
 				"N", "E": hint = "E: 열기   X: 철거"
 				"Y": hint = "E: 말리고 삭히기   X: 철거"
+				"J": hint = "E: 음반 고르기   X: 철거"
 				"":
 					if near_pet != null:
 						hint = get_tree().get_first_node_in_group("ranch").touch_hint(near_pet)
@@ -1997,7 +2003,7 @@ func _pay(cost: Dictionary) -> void:
 func cost_text(cost: Dictionary) -> String:
 	var parts_list: Array[String] = []
 	for item: String in cost:
-		parts_list.append("%s %d" % [ITEM_NAME[item], cost[item]])
+		parts_list.append("%s %d" % [Gear.label(item), cost[item]])
 	return ", ".join(parts_list)
 
 
@@ -2182,6 +2188,9 @@ func dismantle() -> void:
 		if not f["items"].is_empty():
 			message.emit("먼저 안에 든 것을 비워야 해요")
 			return
+	elif id == "J":
+		for song: String in f["items"]:
+			add_item("lp_" + song, 1)
 	world.remove_facility(near_cell)
 	for b in BUILDABLES:
 		if b["id"] == id:
@@ -2554,6 +2563,7 @@ func _search(delta: float) -> void:
 	search_progress = 0.0
 	world.make_noise(position, NOISE_SEARCH * perk_f("search_noise", 1.0))
 	gain_tree_xp("stealth", 4.0)
+	habits.add("search")
 	get_tree().call_group.call_deferred("bounty", "on_search", position)   # 찾은 물건 안내보다 나중에 보이게
 	var items: Dictionary
 	if crate:
@@ -2694,6 +2704,15 @@ func sheltered() -> bool:
 	if vehicle != null:
 		return vehicle.stats()["cover"]
 	return level == 0 and world.is_indoor(world.cell_of(position))
+
+
+## 좀비가 쓰러졌을 때 (zombie.gd가 불러요)
+func on_zombie_down(at: Vector2) -> void:
+	var d := at.distance_to(position)
+	if d < 90.0:
+		habits.add("melee")
+	if d < 700.0:
+		habits.add("kills")
 
 
 ## 불을 붙일 수 있으면 태울 것의 이름, 아니면 ""
@@ -2914,6 +2933,7 @@ func become(new_name: String, pos: Vector2) -> void:
 	born = {}
 	gas = 0
 	vit.reset()
+	habits.n = {}
 	manuals = {}
 	reading = ""
 	read_done = {}
@@ -3002,6 +3022,7 @@ func hurt(amount: float, part: String = "", blunt: bool = false, by: String = ""
 		amount *= 1.4                  # 자다가 맞으면 막을 새가 없어요
 	var got := amount * (1.0 - block_at(part)) * perk_f("damage_taken", 1.0)
 	health = maxf(0.0, health - got)
+	habits.add("hurt", got)
 	# 옷과 방어구가 거의 다 막았으면 상처까지는 안 나요.
 	if got > 2.5:
 		var kind := Body.kind_of(got, blunt)
@@ -3055,7 +3076,7 @@ func to_save() -> Dictionary:
 		"fr_level": fr_level, "fr_xp": fr_xp, "skill_points": skill_points, "skills": skills.keys(),
 		"tree_level": tree_level, "tree_xp": tree_xp, "tree_points": tree_points,
 		"light_on": light_on, "fuel": fuel, "feeds": feeds, "wool": wool, "manuals": manuals, "prof": prof, "reading": reading, "read_done": read_done,
-		"riding": vehicle.id if vehicle != null else "", "stuff": stuff, "born": born, "gas": gas, "vit": vit.to_save(),
+		"riding": vehicle.id if vehicle != null else "", "stuff": stuff, "born": born, "gas": gas, "vit": vit.to_save(), "habits": habits.n,
 	}
 
 
@@ -3142,6 +3163,7 @@ func from_save(d: Dictionary) -> void:
 	for id: String in d.get("born", {}):
 		born[id] = float(d["born"][id])
 	gas = int(d.get("gas", 0))
+	habits.from_save(d.get("habits", {}))
 	hunger = float(d.get("hunger", 15.0))
 	wet = float(d.get("wet", 0.0))
 	tired = float(d.get("tired", 20.0))

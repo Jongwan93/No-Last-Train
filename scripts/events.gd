@@ -446,6 +446,8 @@ func stage(e: Dictionary) -> void:
 			elif roll < 0.75:
 				_body(pos + Vector2(-60, 10), "person")
 				_dead(pos, 3)
+			else:
+				main.company.meet(pos + Vector2(40, 60))
 		"call":
 			answer(e)
 
@@ -458,7 +460,8 @@ func answer(e: Dictionary) -> void:
 		_loot(pos, {"can": 1})
 	else:
 		_dead(pos, 4)
-		_loot(pos, {"water": 2, "can": 2, "bandage": 2, "battery": 1})
+		main.company.meet(pos + Vector2(40, 60))
+		_loot(pos, {"water": 1, "can": 2, "bandage": 2, "battery": 1})
 
 
 func _loot(at: Vector2, items: Dictionary) -> void:

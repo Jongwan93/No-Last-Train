@@ -33,6 +33,16 @@ static func build(s: Sfx) -> void:
 	for i in 6:
 		clicks = s._join(clicks, s._join(tock, hush.slice(0, int(hush.size() * (1.0 - i * 0.1)))))
 	s.add("click", s._stream(clicks, 0.5))
+	# 악기와 글씨
+	var strum := PackedFloat32Array()
+	for hz: float in [165.0, 247.0, 330.0, 415.0, 494.0, 330.0]:
+		strum = s._join(strum, s._mix(s._tone(0.17, hz, hz, 1.2), s._tone(0.17, hz * 2.0, hz * 2.0, 2.2), 0.4))
+	s.add("strum", s._stream(strum, 0.4))
+	var reed := PackedFloat32Array()
+	for hz: float in [523.0, 587.0, 659.0, 523.0]:
+		reed = s._join(reed, s._mix(s._tone(0.25, hz, hz * 1.005, 0.2, 0.03), s._tone(0.25, hz * 1.5, hz * 1.5, 0.2), 0.4))
+	s.add("harmonica", s._stream(reed, 0.26))
+	s.add("write", s._stream(s._join(s._noise(0.12, 0.8, 0.8), s._join(s._noise(0.06, 1.0, 0.02), s._noise(0.16, 0.8, 0.7))), 0.12))
 	# 라디오와 하늘
 	s.add("static", s._stream(s._noise(0.7, 0.4, 0.8), 0.22))
 	var thump := s._mix(s._tone(0.1, 88.0, 46.0, 1.6, 0.25), s._noise(0.1, 1.6, 0.22), 1.2)

@@ -35,6 +35,17 @@ const LIST := {
 	"trapper": {"name": "덫 놓기", "desc": "덫을 두 번 더 쓸 수 있어요", "perks": {"trap_uses": 2.0}},
 	"bouncer": {"name": "몸싸움", "desc": "밀치기 스태미나 절반, 밀리는 거리 +50%", "perks": {"shove_cost": 0.5, "shove_push": 1.5}},
 	"quick_learner": {"name": "빠른 습득", "desc": "프리러닝 경험치 +40%", "perks": {"xp": 1.4}},
+	# 살면서 붙는 것들 (habits.gd)
+	"hardened": {"name": "굳은살", "desc": "근접 피해 +8%", "perks": {"melee_damage": 1.08}},
+	"numb": {"name": "무덤덤", "desc": "쫓겨도 덜 떨려요", "perks": {"panic": 0.6}},
+	"lungs": {"name": "트인 숨", "desc": "달릴 때 스태미나 소모 -12%", "perks": {"sprint_drain": 0.88}},
+	"scavenger": {"name": "뒤지는 손", "desc": "뒤지는 시간 -20%", "perks": {"search_time": 0.8}},
+	"scarred": {"name": "흉터투성이", "desc": "받는 피해 -7%", "perks": {"damage_taken": 0.93}},
+	"iron_belly": {"name": "무쇠 위장", "desc": "배탈이 절반만 나요", "perks": {"belly": 0.5}},
+	"musician": {"name": "가락", "desc": "연주가 마음을 더 풀어 줘요", "perks": {"music": 1.6}},
+	"drinker": {"name": "술 생각", "desc": "마음이 더 빨리 가라앉아요", "perks": {"gloom": 1.25}},
+	"downcast": {"name": "의기소침", "desc": "마음이 더 빨리 가라앉아요", "perks": {"gloom": 1.3}},
+	"jumpy": {"name": "겁", "desc": "쫓기면 더 떨려요", "perks": {"panic": 1.35}},
 	"limber": {"name": "유연한 몸", "desc": "프리러닝 레벨 2와 기술 포인트 2로 시작", "perks": {}},
 }
 
