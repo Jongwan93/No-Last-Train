@@ -76,6 +76,7 @@ func _process(delta: float) -> void:
 	world.darkness = darkness
 	world.season = season()
 	world.growth = Era.growth(day)
+	Era.today = day
 	var mains := Era.mains(day, clock)
 	if world.mains and not mains:
 		mains_out.emit()

@@ -33,6 +33,7 @@ func flam(cell: Vector2i) -> float:
 		"f", "o": return 0.27 if _wooden(cell) else 0.025
 		"d": return 0.35
 		"B": return 0.5
+		"J": return 0.35 if Traces.THINGS[world.thing_at(world.thing_root(cell)).get("id", "wire")].get("give", {}).has("plank") else 0.0
 		"F": return 0.2 if world.can_break_fence(cell) else 0.0
 		"t": return 0.03 if world.season == 3 else (0.2 if dry else 0.08)
 		",": return (0.05 if dry else 0.012) * float(world.season != 3)
@@ -215,6 +216,8 @@ func _consume(cell: Vector2i, key: Vector3i) -> void:
 			if world.furniture.has(cell):
 				world.furniture[cell]["items"] = {}
 				world.furniture[cell]["searched"] = true
+		"J":
+			world.take_thing(cell)
 		"d", "B", "F":
 			world.damage_barrier(cell, 999.0)
 		_:

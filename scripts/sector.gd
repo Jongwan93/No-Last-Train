@@ -67,6 +67,9 @@ var zoned := false                # 아래 두 가지를 미리 찾아 뒀는지
 var shut: Array[Dictionary] = []  # 이 구역 안에서 완전히 닫힌 작은 땅들 = 안전 구역 {"cells", "walls", "trader", "mine"}
 var loose: Array[Vector2i] = []   # 이웃 구역과 이어진 작은 땅들의 칸 하나씩 (이웃까지 봐야 닫혔는지 알 수 있어요)
 var upper := {}                   # 올라가 본 위층들. Vector2i(건물 번호, 층) → 그 층의 칸과 물건 (floors.gd)
+var things := {}                  # 칸 → 사람들이 남긴 것 (traces.gd)
+var tops := {}                    # 칸 → 그 칸 건물의 옥상에 남긴 것
+var foes: Array = []              # 처음 다가갔을 때 여기 있는 좀비들 [x, y, 종류]
 var extra := {}                   # 기억해 둔 구역을 되살릴 때만: 시설, 덫, 바리케이드 같은 것들
 
 
@@ -214,13 +217,20 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	var core := plan.dense_at(p_key)
 	var whole: bool = s.place != "" and Places.LIST[s.place]["how"] == "layout"
 	var flags := plan.roads_at(p_key)
+	var traced := Era.traced()
+	var site: String = plan.sites.get(p_key, "") if traced else ""
+	var own := RandomNumberGenerator.new()      # 흔적은 난수를 따로 써서 건물 배치가 그대로예요
+	own.seed = rng.seed ^ 0x5a5a5a
 	if whole:
 		s._roads(flags if s.kind == Region.WILD else flags | 3)
 		Places.lay(s, rng, s.place)
 		s.built = true
 	elif s.kind == Region.WILD:
 		s._roads(flags)
-		if flags != 0 and rng.randf() < 0.28:
+		if site != "":
+			Traces.lay(s, own, site, flags)
+			s.built = true
+		elif flags != 0 and rng.randf() < 0.28:
 			s._roadside(rng, flags)
 	elif core > 0:
 		s._city(rng, plan.rank_at(p_key), core / 255.0)
@@ -241,6 +251,8 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		s._shore_boat(rng)   # 세워 둘 차는 배치에 이미 들어 있어요
 	else:
 		s._park(rng, flags)
+	if traced:
+		Traces.sprinkle(s, own, site)
 	return s
 
 
@@ -984,7 +996,7 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 	s.stamp_solid()
 	for v: Dictionary in d.get("vehicles", []):
 		s.vehicles.append({"id": String(v["id"]), "kind": String(v["kind"]), "x": float(v["x"]), "y": float(v["y"]), "dir": float(v["dir"]),
-			"fuel": float(v["fuel"]), "hp": float(v["hp"]), "air": false, "tint": int(v["tint"])})
+			"fuel": float(v["fuel"]), "hp": float(v["hp"]), "air": false, "tint": int(v["tint"]), "shells": int(v.get("shells", 0)), "cargo": _items(v.get("cargo", {}))})
 	for b: Dictionary in d["buildings"]:
 		s.add_building(Rect2i(int(b["x"]), int(b["y"]), int(b["w"]), int(b["h"])), String(b["type"]), int(b["roof"]), bool(b.get("st", false)))
 		var rooms := {}
@@ -995,6 +1007,11 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 		s.furniture[Vector2i(int(f[0]), int(f[1]))] = {"type": String(f[2]), "rot": int(f[3]), "searched": bool(f[4]), "items": _items(f[5])}
 	for c: Array in d["loot"]:
 		s.loot[Vector3i(int(c[0]), int(c[1]), int(c[2]))] = {"searched": bool(c[3]), "items": _items(c[4])}
+	for one: Dictionary in d.get("things", []):
+		s.things[Vector2i(int(one["x"]), int(one["y"]))] = one
+	for one: Dictionary in d.get("tops", []):
+		s.tops[Vector2i(int(one["x"]), int(one["y"]))] = one
+	s.foes = d.get("foes", [])
 	s.upper = Floors.unpack(d.get("upper", []))
 	var fac := {}
 	for f: Dictionary in d["facilities"]:

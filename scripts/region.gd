@@ -39,6 +39,7 @@ var towns: Array[Dictionary] = []
 var rank := PackedByteArray()      # 구역이 속한 도시의 등급 + 1 (0 = 야외)
 var dense := PackedByteArray()     # 1 = 넓은 대로와 틈 없는 건물의 도심식 구역 (sector.gd의 _city), 숫자가 클수록 도시 한가운데 (1~255)
 var places := {}                   # 구역 → 특별한 장소 (places.gd)
+var sites := {}                    # 구역 → 사람들이 남긴 큰 곳 (traces.gd의 SITES)
 var river := PackedVector2Array()  # 강의 중심선 (칸 좌표)
 var start_key := Vector2i.ZERO     # 시작 구역
 var start_cell := Vector2i.ZERO    # 시작 칸 (시작 구역을 만든 뒤 정확한 값으로 바뀌어요)
@@ -68,6 +69,7 @@ func _init(p_seed: int) -> void:
 	_mark_towns(rng)
 	_make_roads(rng)
 	places = Places.scatter(self)
+	sites = Traces.scatter(self)
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:
@@ -362,6 +364,8 @@ func rank_at(key: Vector2i) -> int:
 func density_at(key: Vector2i) -> float:
 	if places.has(key):
 		return Places.LIST[places[key]]["zombies"]
+	if sites.has(key) and Era.traced():
+		return Traces.SITES[sites[key]]["zombies"]
 	return DENSITY[kind_at(key)]
 
 
@@ -391,6 +395,8 @@ func place_name(key: Vector2i) -> String:
 	if k == WILD:
 		if spot != "":
 			return spot
+		if sites.has(key) and Era.traced():
+			return Traces.SITES[sites[key]]["name"]
 		return "도로" if roads_at(key) != 0 else "야외"
 	var t := town_at(key)
 	return "%s · %s" % [t.get("name", "?"), spot if spot != "" else KIND_NAMES[k]]

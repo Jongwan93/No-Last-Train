@@ -558,7 +558,7 @@ func shot_mates(m) -> void:
 	for z in m.zombies.get_children(): z.queue_free()
 	for i in 3:
 		var f = m.company.meet(p + Vector2(-90 + i * 90, 70), i == 2); f.weapon = ["club", "", ""][i]; f.look = Vector2(1, 0.5 - i * 0.6); f.set_process(false)
-	w.place_facility(c + Vector2i(1, -1), "J"); w.facilities[c + Vector2i(1, -1)]["powered"] = true if w.facilities.has(c + Vector2i(1, -1)) else false
+	w.place_facility(c + Vector2i(1, -1), "O"); w.facilities[c + Vector2i(1, -1)]["powered"] = true if w.facilities.has(c + Vector2i(1, -1)) else false
 	m.player.set_process(false); await create_timer(0.3).timeout; m.open_ask(Company.TalkAsk.new(m.company, m.company.all()[0])); m.cam.reset_smoothing()
 ## 칸을 차지하는 가방
 func shot_grid(m) -> void:
@@ -584,3 +584,41 @@ func shot_wild(m) -> void: Era.id = "later"; await create_timer(0.2).timeout; aw
 func shot_wildhome(m) -> void: Era.id = "later"; await create_timer(0.4).timeout; m.cam.reset_smoothing()
 func shot_wild3(m) -> void: await core(m, 1, Vector2i(6, 30), Vector2i(1, 1)); m.cycle.set_process(false); m.world.growth = 0.5; m.world.season = 1
 func shot_firstnight(m) -> void: Era.id = "first"; m.cycle.clock = 4200.0; m.cycle.is_night = true; await create_timer(0.3).timeout; await core(m, 1, Vector2i(6, 30), Vector2i(1, 1))
+## 사람들이 남긴 것 (traces.gd). 그 종류가 든 구역을 시작한 곳에서 가까운 것부터 찾아요
+func trace(m, id: String, off := Vector2i(0, 3)) -> void:
+	var pl = m.world.plan; var keys: Array = []
+	for i in range(pl.kind.size()): if pl.kind[i] != Region.WILD: keys.append(Vector2i(i % Region.SW, i / Region.SW))
+	keys.sort_custom(func(a, b): return Traces._cheb(a, pl.start_key) < Traces._cheb(b, pl.start_key))
+	for key in keys:
+		var s := Sector.generate(pl, key)
+		var all: Dictionary = s.tops if id == "paint" else s.things
+		for c in all:
+			var t: Dictionary = all[c]
+			if t["id"] != id and t.get("word", "") != id or (id == "paint" and s.roof_of(c) > 4): continue
+			if id == "paint": off = Vector2i(1, 2)
+			if id != "paint" and not s.is_open(c + off): continue
+			if t.get("under", "") == "f": continue
+			m.player.position = m.world.center_of(c + off)
+			await create_timer(0.8).timeout
+			m.player.level = s.roof_of(c) if id == "paint" else 0; m.player.lift = m.world.lift_of(m.player.level)
+			for z in m.zombies.get_children(): if z.position.distance_to(m.player.position) < 260.0: z.queue_free()
+			m.player.health = 100.0; await create_timer(0.3).timeout; m._follow(); m.cam.reset_smoothing(); return
+	print("SCRIPT 없음: ", id)
+func site(m, id: String, near: String, off := Vector2i(3, 3)) -> void:
+	var key: Vector2i = m.world.plan.sites.find_key(id)
+	for c in Sector.generate(m.world.plan, key).things:
+		if m.world.plan.sites[key] == id and Sector.generate(m.world.plan, key).things[c]["id"] == near:
+			m.player.position = m.world.center_of(c + off); break
+	await create_timer(1.0).timeout
+	m.player.health = 100.0; m._follow(); m.cam.reset_smoothing()
+func shot_tr_village(m) -> void: await site(m, "village", "barrel", Vector2i(1, 2))
+func shot_tr_check(m) -> void: await site(m, "check", "board", Vector2i(-1, 5))
+func shot_tr_jam(m) -> void: await site(m, "jam", "note", Vector2i(1, 0))
+func shot_tr_shelter(m) -> void: await site(m, "shelter", "board", Vector2i(2, 4))
+func shot_tr_alley(m) -> void: await trace(m, "heap_sofa")
+func shot_tr_alley2(m) -> void: await trace(m, "heap_boards", Vector2i(3, 0))
+func shot_tr_home(m) -> void: await trace(m, "nailed", Vector2i(1, 3))
+func shot_tr_words(m) -> void: await trace(m, "arrow", Vector2i(1, 3))
+func shot_tr_shrine(m) -> void: await trace(m, "shrine", Vector2i(1, 2))
+func shot_tr_fight(m) -> void: await trace(m, "drag", Vector2i(1, 2))
+func shot_tr_roof(m) -> void: await trace(m, "paint")

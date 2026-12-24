@@ -33,6 +33,8 @@ const START_PLANKS := 4
 const SEARCH_TIME := 1.3          # F를 누르고 있어야 하는 시간
 const TRUNK_ITEMS: Array[String] = ["plank", "food", "bandage", "scrap", "part", "trap", "fuel", "feed", "wool"]   # 짐칸 창의 1~9번 키
 const BUTCHER_TIME := 4.0         # 사슴만 한 짐승을 손질하는 시간
+const TEAR_TIME := 2.8             # 길을 막은 더미 하나를 뜯어내는 시간
+const NOISE_TEAR := 230.0
 const REPAIR_TIME := 2.0          # T를 누르고 있어야 하는 시간 (탈것 수리 한 번)
 const NOISE_DOOR := 70.0
 const NOISE_SEARCH := 110.0
@@ -101,7 +103,7 @@ const BUILDABLES: Array[Dictionary] = [
 	{"id": "V", "name": "빗물통", "cost": {"plank": 3, "scrap": 1}, "zone": true, "desc": "비가 올 때마다 물이 차요 (안전 구역 안)"},
 	{"id": "N", "name": "보관함", "cost": {"plank": 4}, "zone": true, "desc": "무엇이든 넣어 두는 큰 상자 (안전 구역 안)"},
 	{"id": "E", "name": "냉장고", "cost": {"part": 4, "scrap": 4}, "zone": true, "desc": "전기가 있으면 음식이 훨씬 천천히 상해요 (안전 구역 안)"},
-	{"id": "J", "name": "전축", "cost": {"part": 3, "plank": 2}, "zone": true, "desc": "전기로 돌아가요. 음반을 걸면 방 안이 달라져요 (안전 구역 안)"},
+	{"id": "O", "name": "전축", "cost": {"part": 3, "plank": 2}, "zone": true, "desc": "전기로 돌아가요. 음반을 걸면 방 안이 달라져요 (안전 구역 안)"},
 	{"id": "Y", "name": "건조대와 장독", "cost": {"plank": 3}, "zone": true, "desc": "고기와 과일을 말리고 김치와 술을 담가요 (안전 구역 안)"},
 ]
 # 옥상에서 지을 수 있는 것들
@@ -242,6 +244,7 @@ var near_door := Vector2i(-1, -1)        # 바로 옆의 문 칸 (없으면 -1)
 var near_vehicle: Vehicle = null         # 바로 옆의 탈것
 var near_animal: Animal = null           # 바로 옆의 짐승 (쓰러진 것)
 var near_pet: Animal = null              # 바로 옆의 내 짐승
+var near_note := Vector2i(-1, -1)      # 읽을 것이 있는 칸 (쪽지, 벽보, 팻말)
 var near_stray: Animal = null            # 먹이를 건넬 만한 데에 있는, 임자 없는 개나 가축
 
 # 탈것과 숙련도 (books.gd, vehicle.gd)
@@ -405,10 +408,12 @@ func _process(delta: float) -> void:
 				"N", "E": hint = "E: 열기   X: 철거"
 				"Y": hint = "E: 말리고 삭히기   X: 철거"
 				"Z": hint = "축전지 (%s)   X: 철거" % BaseSim.charge_word(world.facilities[near_cell])
-				"J": hint = "E: 음반 고르기   X: 철거"
+				"O": hint = "E: 음반 고르기   X: 철거"
 				"":
 					if near_pet != null:
 						hint = get_tree().get_first_node_in_group("ranch").touch_hint(near_pet)
+					elif near_note.x >= 0:
+						hint = "E: 읽기"
 					elif near_stray != null:
 						hint = "E: %s에게 먹이 주기" % near_stray.info()["name"]
 					elif near_vehicle != null:
@@ -417,6 +422,8 @@ func _process(delta: float) -> void:
 						hint = "E: 눕기"
 					elif near_door.x >= 0 and not world.broken_doors.has(near_door):
 						hint = "E: 문 닫기" if world.tile_at(near_door) == "o" else "E: 문 열기"
+		if near_note.x >= 0 and near_kind == "" and near_pet == null and not hint.begins_with("E"):
+			hint = "E: 읽기" + ("   " + hint if hint != "" else "")
 		_repair(delta)
 		_read(delta)
 		vit.work(delta)
@@ -1182,6 +1189,8 @@ func try_action() -> void:
 	_end_xp = a["xp"]
 	_fall = a.get("fall", 0.0)
 	pose = "climb" if a["kind"] in ["pipe", "zip"] else "air"
+	if a.get("sharp", false):
+		hurt(5.0, ["l_shin", "r_shin", "l_hand", "r_hand"].pick_random())   # 철조망은 그냥 못 넘어요
 	Sfx.play("whoosh")
 	# 동작하는 동안은 대상 쪽을 바라봐요 (지도 방향 → 화면 방향).
 	look = Vector2(facing.x - facing.y, facing.x + facing.y)
@@ -1201,7 +1210,7 @@ func _find_action() -> Dictionary:
 			return {"hint": "E: 문 열기"}
 		if world.is_indoor(cell) or t == "o":
 			return {}
-		if t == "F" or t == "B" or t == "S" or world.parked.has(front):
+		if t == "F" or t == "B" or t == "S" or (t == "J" and not world.thing_at(front)["id"] in ["tower", "lightpost", "barrel"]) or world.parked.has(front):
 			var beyond := front + facing
 			# 세워 둔 차는 길이만큼 (두세 칸) 넘어가요.
 			var extra := 0
@@ -1214,7 +1223,7 @@ func _find_action() -> Dictionary:
 					"kind": "vault", "target": world.center_of(beyond),
 					"cost": VAULT_COST * (0.6 if quick else 1.0), "time": (0.18 if quick else 0.28) + 0.12 * extra,
 					"end_level": 0, "arc": 0.6, "noise": 100.0 if quick else NOISE_VAULT, "xp": XP_VAULT,
-					"hint": "Space: 차 넘기" if world.parked.has(front) else "Space: 넘기",
+					"hint": "Space: 차 넘기" if world.parked.has(front) else "Space: 넘기", "sharp": t == "J" and world.thing_at(front)["id"] == "wire",
 				}
 		return {}
 
@@ -2200,7 +2209,7 @@ func dismantle() -> void:
 				add_item(item, ZIP_COST[item])
 			message.emit("짚라인을 걷었어요")
 		return
-	if near_kind == "" or near_kind == "T":
+	if near_kind == "" or near_kind == "T" or can_tear():
 		return
 	var id := near_kind
 	# 가판대를 철거하면 진열한 물건과 금고의 돈을 돌려받아요.
@@ -2214,7 +2223,7 @@ func dismantle() -> void:
 		if not f["items"].is_empty():
 			message.emit("먼저 안에 든 것을 비워야 해요")
 			return
-	elif id == "J":
+	elif id == "O":
 		for song: String in f["items"]:
 			add_item("lp_" + song, 1)
 	world.remove_facility(near_cell)
@@ -2276,6 +2285,7 @@ func _look_around() -> void:
 	near_animal = null
 	near_pet = null
 	near_stray = null
+	near_note = Vector2i(-1, -1)
 	var reach := 80.0
 	for v: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		# 보트는 물 위에 떠 있어서 조금 멀어도 탈 수 있어요.
@@ -2285,6 +2295,8 @@ func _look_around() -> void:
 			near_vehicle = v
 	var cell := world.cell_of(position)
 	if level != 0:
+		if world.top_at(cell).has("text"):
+			near_note = cell
 		return
 	var close := 46.0
 	var pet_gap := 34.0
@@ -2302,6 +2314,9 @@ func _look_around() -> void:
 		elif a.rec.is_empty() and gap < stray_gap and a.state != Animal.State.FLEE:
 			stray_gap = gap
 			near_stray = a
+	for c: Vector2i in [cell, cell + facing]:
+		if near_note.x < 0 and world.floors.now == 0 and world.thing_at(c).has("text"):
+			near_note = c
 	var b := world.building_at(cell)
 	near_lift = b >= 0 and Interiors.lift_front(world.buildings[b]) == cell
 	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
@@ -2565,7 +2580,50 @@ func load_ratio() -> float:
 
 
 ## 상자가 있는 칸에 서서 F를 누르고 있으면 뒤져요. 움직이면 취소돼요.
+## 앞에 뜯어낼 수 있는 더미가 있는지
+func can_tear() -> bool:
+	return level == 0 and vehicle == null and world.tile_at(world.cell_of(position) + facing) == "J"
+
+
+## 앞을 막은 더미를 X를 눌러서 뜯어내요. 시끄럽고 시간이 걸려요. 뜯는 중이면 true
+func _tear(delta: float) -> bool:
+	if not can_tear():
+		return false
+	var cell := world.cell_of(position) + facing
+	var t := world.thing_at(world.thing_root(cell))
+	if t.is_empty() or t.has("owner"):
+		return false
+	var info: Dictionary = Traces.THINGS[t["id"]]
+	if hint == "" or hint.begins_with("Space: 넘기") or hint.begins_with("E: 문"):
+		hint = (hint + "   " if hint.begins_with("Space") else "") + "X: %s 뜯어내기 (누르고 있기)" % info["name"]
+	if moving or building or not Input.is_physical_key_pressed(KEY_X):
+		return false
+	var was := search_progress
+	search_progress += delta / TEAR_TIME
+	if int(was * 3.0) != int(search_progress * 3.0):
+		world.make_noise(position, NOISE_TEAR)
+		Sfx.play("hammer", position, -4.0)
+	if search_progress < 1.0:
+		return true
+	search_progress = 0.0
+	world.take_thing(cell)
+	Sfx.play("break", position, -6.0)
+	stamina = maxf(0.0, stamina - 12.0)
+	gain_tree_xp("engineer", 4.0)
+	var parts: Array[String] = []
+	for item: String in info.get("give", {}):
+		var n: int = info["give"][item]
+		if item == "plank" and n > 1 and perk_f("refund", 0.0) <= 0.0 and randf() < 0.4:
+			n -= 1            # 낡은 것은 부러져요
+		add_item(item, n)
+		parts.append("%s %d" % [Gear.label(item), n])
+	message.emit("뜯어냈어요" + (": " + ", ".join(parts) if not parts.is_empty() else ""))
+	return true
+
+
 func _search(delta: float) -> void:
+	if _tear(delta):
+		return
 	var cell := world.cell_of(position)
 	var crate := world.has_loot(cell, level)
 	# 상자가 없으면 바로 옆의 가구를 뒤져요.

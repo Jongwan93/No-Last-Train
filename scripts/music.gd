@@ -257,7 +257,7 @@ class RecordAsk extends Ask:
 		return ""
 
 	func alive() -> bool:
-		return player.near_kind == "J" and player.near_cell == cell
+		return player.near_kind == "O" and player.near_cell == cell
 
 
 ## 악기를 손에 들고 켜요. 서툴러도 마음은 풀려요

@@ -19,6 +19,7 @@ const TAPS := 13                  # 물은 이날까지
 const FULL := 3650.0              # 다 덮이는 데 걸리는 날
 
 static var id := "now"
+static var today := 1             # 오늘이 며칠째인지 (day_cycle.gd가 갱신해요. 구역을 만드는 다른 스레드에서도 읽어요)
 
 ## 첫 며칠의 재난 문자: [날, 그날의 때(초), 글]
 const ALERTS: Array[Array] = [
@@ -55,6 +56,11 @@ static func age(day: int) -> int:
 ## 도시가 풀에 덮인 정도 0 ~ 1. 처음 몇 해에 빨리 자라요
 static func growth(day: int) -> float:
 	return clampf((sqrt(age(day) / FULL) - 0.05) / 0.93, 0.0, 1.0)
+
+
+## 살아남으려던 사람들의 흔적(traces.gd)이 생길 만큼 날이 지났는지. 첫날에는 아직 아무도 길을 막지 않았어요
+static func traced() -> bool:
+	return id != "first" or today >= 8
 
 
 static func mains(day: int, clock: float) -> bool:
