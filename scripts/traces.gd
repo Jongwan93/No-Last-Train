@@ -1,0 +1,806 @@
+class_name Traces
+extends RefCounted
+## 살아남으려던 사람들이 남긴 것: 길을 막은 가구 더미, 뚫린 마을, 검문소, 막힌 피난길, 대피소, 마지막 집, 옥상 천막, 벽 글씨, 싸운 자리.
+## region.gd가 지도를 만들 때 큰 곳(SITES)의 자리를 정하고(scatter), sector.gd가 구역을 만들 때 지어요(lay, sprinkle).
+## 다른 스레드에서 돌아가니까 여기서는 게임 화면이나 노드를 건드리면 안 돼요. 난수도 따로 써서 건물 배치는 그대로예요.
+##
+## 구역의 things: 땅의 칸 → {"id", "rot"(0 동서, 1 남북), ...}. tops는 같은 모양인데 그 칸 건물의 옥상에 놓인 것이에요.
+##   길을 막는 것은 그 칸의 글자가 "J"가 되고, 원래 바닥은 "under"에 적어요. "text"가 있으면 E로 읽어요.
+##   벽에 붙은 것은 벽 앞 땅의 칸에 적어요: "side" 0 = 남쪽 벽, 1 = 동쪽 벽. "wide" = 걸친 칸 수
+
+## name = 부르는 이름, solid = 길을 막음, give = 뜯으면 나오는 것, big = 두 칸 네모, turn = 방향이 두 가지인 그림
+const THINGS := {
+	"heap_sofa": {"name": "소파 더미", "solid": true, "turn": true, "give": {"plank": 2}},
+	"heap_desk": {"name": "책상 더미", "solid": true, "turn": true, "give": {"plank": 2, "scrap": 1}},
+	"heap_cart": {"name": "카트 더미", "solid": true, "turn": true, "give": {"scrap": 2}},
+	"heap_fridge": {"name": "냉장고와 잡동사니", "solid": true, "turn": true, "give": {"scrap": 2, "plank": 1}},
+	"heap_boards": {"name": "널빤지 벽", "solid": true, "turn": true, "give": {"plank": 3}},
+	"heap_metal": {"name": "함석 벽", "solid": true, "turn": true, "give": {"scrap": 2, "plank": 1}},
+	"sand": {"name": "모래주머니", "solid": true, "turn": true, "give": {}},
+	"block": {"name": "차단 막대", "solid": true, "turn": true, "give": {"plank": 1}},
+	"wire": {"name": "철조망", "solid": true, "turn": true, "give": {"scrap": 1}, "sharp": true},
+	"cot": {"name": "간이침대", "solid": true, "turn": true, "give": {"scrap": 1}},
+	"board": {"name": "팻말", "solid": true, "turn": true, "give": {"plank": 2}},
+	"table": {"name": "탁자", "solid": true, "turn": true, "give": {"plank": 1}},
+	"tent": {"name": "천막", "solid": true, "turn": true, "give": {"plank": 1}, "big": true},
+	"tower": {"name": "망루", "solid": true, "give": {"plank": 4}},
+	"barrel": {"name": "불통", "solid": true, "give": {"scrap": 1}},
+	"drum": {"name": "드럼통", "solid": true, "give": {"scrap": 1}},
+	"tires": {"name": "타이어 더미", "solid": true, "give": {}},
+	"lightpost": {"name": "조명등", "solid": true, "give": {"scrap": 1, "part": 1}},
+	"cage": {"name": "우리", "solid": true, "give": {"scrap": 2}},
+	"bucket": {"name": "빗물통", "solid": true, "give": {}},
+	"part": {"solid": true},                       # 두 칸짜리의 나머지 칸 ("of" = 본체의 칸)
+	"cone": {"name": "고깔"}, "cross": {"name": "무덤"}, "shrine": {"name": "추모 자리"}, "pot": {"name": "냄비"}, "offer": {"name": "상자"},
+	"shells": {"flat": true}, "drag": {"flat": true}, "blood": {"flat": true}, "note": {"name": "쪽지", "flat": true},
+	"paint": {"flat": true},                       # 바닥에 크게 쓴 글씨 ("word", "w", "h" = 칸 수)
+	"word": {"wall": true}, "paper": {"wall": true, "name": "벽보"}, "nailed": {"wall": true},
+}
+
+## 벽 글씨 → 걸치는 칸 수. 그림은 tools/art/writing.py가 만들어요
+const WORDS := {"alive": 3, "inside": 5, "nowater": 3, "nofood": 4, "dead": 5, "keepout": 4, "sorry": 4, "gone": 5, "dontopen": 3, "sick": 4, "over": 4,
+	"wait": 3, "look": 3, "help": 5, "sos": 3, "safe": 4, "liars": 5, "count": 4, "home": 3, "check": 3, "shelter": 3, "shoot": 5,
+	"arrow": 2, "arrowback": 2, "cross": 2, "tally": 4}
+const SPRAY: Array[Color] = [Color("a3211c"), Color("a3211c"), Color("16181a"), Color("e9e6dc"), Color("2b5f8c"), Color("c8741e")]
+
+## 큰 곳들. name = 지도에 뜨는 이름, zombies = 평소 떠도는 좀비의 밀도 (안에 있는 놈들은 따로 적어요)
+const SITES := {
+	"village": {"name": "버려진 마을", "zombies": 0.1},
+	"check": {"name": "검문소", "zombies": 0.15},
+	"jam": {"name": "막힌 피난길", "zombies": 0.25},
+	"shelter": {"name": "대피소"},
+}
+
+const HEAPS: Array[String] = ["heap_sofa", "heap_desk", "heap_cart", "heap_fridge", "heap_boards", "heap_metal"]
+const DIRS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+
+
+static func art_of(t: Dictionary) -> String:
+	return "j_%s%s/0" % [t["id"], str(int(t.get("rot", 0))) if THINGS[t["id"]].get("turn", false) else ""]
+
+
+# ---------------------------------------------------------------- 어디에 둘지 (지도를 만들 때 한 번)
+
+static func scatter(plan: Region) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = plan.seed + 54054
+	var out := {}
+	# 도시마다 둘레의 도로 구역을 가까운 것부터 살펴봐요.
+	for t in plan.towns:
+		var c := Vector2i(t["x"], t["y"])
+		var r: int = t["r"]
+		var grade: int = t["rank"]
+		var near: Array[Vector2i] = []
+		var mid: Array[Vector2i] = []
+		for sy in range(c.y - r - 9, c.y + r + 10):
+			for sx in range(c.x - r - 9, c.x + r + 10):
+				var key := Vector2i(sx, sy)
+				if not vacant(plan, out, key):
+					continue
+				var town := false
+				for d in DIRS:
+					town = town or plan.kind_at(key + d) != Region.WILD
+				(near if town else mid).append(key)
+		Places._shuffle(rng, near)
+		Places._shuffle(rng, mid)
+		var want := {"jam": [0, 1, 2, 4][grade], "check": [1, 2, 3, 5][grade], "village": [1, 2, 2, 3][grade]}
+		for key in near:
+			if want["jam"] > 0 and _apart(out, key, 2):
+				out[key] = "jam"
+				want["jam"] -= 1
+		for id: String in ["check", "village"]:
+			for key in mid:
+				if want[id] > 0 and not plan.is_wet(key) and _apart(out, key, 3):
+					out[key] = id
+					want[id] -= 1
+	# 학교와 병원 가운데 몇 곳은 대피소였어요.
+	for key: Vector2i in plan.places:
+		if plan.places[key] in ["school", "hospital"] and rng.randf() < 0.6 and _cheb(key, plan.start_key) > 1:
+			out[key] = "shelter"
+	return out
+
+
+## 아무것도 없는 야외 도로 구역인지. 시작한 곳 바로 옆은 비워 둬요.
+static func vacant(plan: Region, taken: Dictionary, key: Vector2i) -> bool:
+	return plan.has(key) and key.x > 0 and key.y > 0 and key.x < Region.SW - 1 and key.y < Region.SH - 1 and plan.kind_at(key) == Region.WILD \
+		and plan.roads_at(key) != 0 and not plan.places.has(key) and not taken.has(key) and _cheb(key, plan.start_key) > 2
+
+
+static func _cheb(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+
+
+static func _apart(taken: Dictionary, key: Vector2i, gap: int) -> bool:
+	for y in range(-gap, gap + 1):
+		for x in range(-gap, gap + 1):
+			if taken.has(key + Vector2i(x, y)):
+				return false
+	return true
+
+
+# ---------------------------------------------------------------- 놓기
+
+## 땅에 하나 놓아요. 길을 막는 것은 맨땅이나 방바닥에만, 문 앞은 비켜서. 놓았으면 true
+static func put(s: Sector, cell: Vector2i, id: String, rot := 0, more := {}) -> bool:
+	var info: Dictionary = THINGS[id]
+	var t := s.tile_at(cell)
+	if s.things.has(cell) or not ".,:f".contains(t) or t == "" or s.loot.has(Vector3i(cell.x, cell.y, 0)):
+		return false
+	if info.get("solid", false):
+		if s._vehicle_near(cell, 2.0) or Vector2(cell - s.start_cell).length() < 5.0:
+			return false
+		s.set_tile(cell, "J")
+	var one := {"id": id, "rot": rot}
+	if info.get("solid", false):
+		one["under"] = t
+	one.merge(more, true)
+	s.things[cell] = one
+	return true
+
+
+## 두 칸 네모를 차지하는 것 (천막). cell = 왼쪽 위
+static func put_big(s: Sector, cell: Vector2i, id: String, rot := 0) -> bool:
+	for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+		if not s.is_open(cell + d) or s.things.has(cell + d) or s._vehicle_near(cell + d, 2.0):
+			return false
+	var main := cell + Vector2i(1, 1)
+	put(s, main, id, rot)
+	for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1)]:
+		put(s, cell + d, "part", 0, {"of": [main.x, main.y]})
+	return true
+
+
+static func pile(s: Sector, cell: Vector2i, items: Dictionary, bag := true) -> bool:
+	var key := Vector3i(cell.x, cell.y, 0)
+	if s.loot.has(key) or s.things.has(cell) or not ".,:f".contains(s.tile_at(cell)):
+		return false
+	var got := items.duplicate()
+	if bag:
+		got["drop"] = 1        # 주우면 없어지는 가방
+	s.loot[key] = {"items": got, "searched": false}
+	return true
+
+
+static func foe(s: Sector, cell: Vector2i, kind := "walker") -> bool:
+	if not ".,:fo".contains(s.tile_at(cell)):
+		return false
+	s.foes.append([cell.x, cell.y, kind])
+	return true
+
+
+## 벽 앞의 칸들에 글씨나 벽보를 붙여요. cell = 가운데 칸
+static func on_wall(s: Sector, cell: Vector2i, side: int, id: String, wide: int, more := {}) -> bool:
+	var along := Vector2i(1, 0) if side == 0 else Vector2i(0, 1)
+	var from := cell - along * (wide / 2)
+	for i in wide:
+		var c := from + along * i
+		var wall := c - (Vector2i(0, 1) if side == 0 else Vector2i(1, 0))
+		if not s.has(c) or not s.has(wall) or not s.is_open(c) or s.things.has(c) or s.roof_of(wall) == 0 or not "w#".contains(s.tile_at(wall)):
+			return false
+	var one := {"id": id, "side": side, "wide": wide}
+	one.merge(more, true)
+	s.things[cell] = one
+	return true
+
+
+static func spray(s: Sector, rng: RandomNumberGenerator, cell: Vector2i, side: int, word: String, tint := -1) -> bool:
+	return on_wall(s, cell, side, "word", WORDS[word], {"word": word, "tint": tint if tint >= 0 else rng.randi_range(0, SPRAY.size() - 1), "z": rng.randi_range(24, 34)})
+
+
+## 이 구역에서 글씨를 쓸 만한 벽 앞의 칸들: [칸, 남쪽 벽(0)인지 동쪽 벽(1)인지]
+static func walls(s: Sector) -> Array[Array]:
+	var out: Array[Array] = []
+	for ly in range(1, Sector.S):
+		for lx in range(1, Sector.S):
+			if not Sector.OPEN.contains(s.tiles[ly * 64 + lx]) or s.roof[ly * 64 + lx] > 0:
+				continue
+			if s.roof[(ly - 1) * 64 + lx] > 0 and "w#".contains(s.tiles[(ly - 1) * 64 + lx]):
+				out.append([Vector2i(s.ox + lx, s.oy + ly), 0])
+			elif s.roof[ly * 64 + lx - 1] > 0 and "w#".contains(s.tiles[ly * 64 + lx - 1]):
+				out.append([Vector2i(s.ox + lx, s.oy + ly), 1])
+	return out
+
+
+static func _any(rng: RandomNumberGenerator, list: Array) -> Variant:
+	return list[rng.randi_range(0, list.size() - 1)]
+
+
+static func someone(rng: RandomNumberGenerator) -> String:
+	return _any(rng, WorldMap.NAMES)
+
+
+## 싸운 자리의 핏자국과 탄피
+static func mess(s: Sector, rng: RandomNumberGenerator, mid: Vector2i, wide: int, n: int, shots := true) -> void:
+	for i in n:
+		var c := mid + Vector2i(rng.randi_range(-wide, wide), rng.randi_range(-wide, wide))
+		if s.is_open(c) and not s.things.has(c):
+			put(s, c, "blood" if not shots or rng.randf() < 0.55 else "shells", rng.randi_range(0, 1), {"n": rng.randi_range(0, 3)})
+
+
+# ---------------------------------------------------------------- 큰 곳들 (야외 도로 구역 하나를 써요)
+
+static func lay(s: Sector, rng: RandomNumberGenerator, id: String, flags: int) -> void:
+	match id:
+		"village": _village(s, rng, flags)
+		"check": _check(s, rng, flags)
+		"jam": _jam(s, rng, flags)
+
+
+## 도로에서 옆으로 u칸, 도로를 따라 v칸 간 자리. 서쪽 도로는 남북으로, 북쪽 도로는 동서로 나 있어요
+static func _road(s: Sector, flags: int, u: int, v: int) -> Vector2i:
+	return Vector2i(s.ox + u, s.oy + v) if flags & 1 else Vector2i(s.ox + v, s.oy + u)
+
+
+static func _clear(s: Sector, r: Rect2i, t := ",") -> void:
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if s.has(Vector2i(x, y)) and "tR,".contains(s.tile_at(Vector2i(x, y))):
+				s.set_tile(Vector2i(x, y), t)
+
+
+## 단단히 둘러쌌지만 한쪽이 무너진 마을. 구멍을 메우면 거점이 돼요.
+static func _village(s: Sector, rng: RandomNumberGenerator, flags: int) -> void:
+	var size := Vector2i(rng.randi_range(13, 14), rng.randi_range(10, 11))
+	var at := _road(s, flags, 7, rng.randi_range(8, 40))
+	var r := Rect2i(at, size)
+	_clear(s, r.grow(3))
+	_ring(s, rng, r, ["heap_metal", "heap_boards", "heap_metal", "heap_boards", "heap_fridge", "heap_cart", "sand"])
+	_inside(s, rng, r, true)
+	# 무너진 쪽: 두세 칸이 비고, 둘레에 핏자국과 뜯긴 것들이 흩어져 있어요.
+	var hole := breach(s, rng, r)
+	mess(s, rng, hole, 3, 9)
+	put(s, hole + Vector2i(rng.randi_range(-2, 2), rng.randi_range(-2, 2)), "drag", rng.randi_range(0, 1))
+	for i in rng.randi_range(6, 10):
+		foe(s, r.position + Vector2i(rng.randi_range(1, size.x - 2), rng.randi_range(1, size.y - 2)), "walker" if rng.randf() < 0.85 else "brute")
+	for i in 3:
+		foe(s, hole + Vector2i(rng.randi_range(-4, 4), rng.randi_range(-4, 4)))
+
+
+## 네모를 두르는 벽
+static func _ring(s: Sector, rng: RandomNumberGenerator, r: Rect2i, kinds: Array) -> void:
+	for x in range(r.position.x, r.end.x):
+		for y: int in [r.position.y, r.end.y - 1]:
+			var corner := x == r.position.x or x == r.end.x - 1
+			put(s, Vector2i(x, y), _any(rng, ["drum", "tires"]) if corner else _any(rng, kinds), 0)
+	for y in range(r.position.y + 1, r.end.y - 1):
+		for x: int in [r.position.x, r.end.x - 1]:
+			put(s, Vector2i(x, y), _any(rng, kinds), 1)
+
+
+## 둘러싼 벽에 구멍을 내요. 구멍의 가운데 칸을 돌려줘요
+static func breach(s: Sector, rng: RandomNumberGenerator, r: Rect2i) -> Vector2i:
+	var wide := rng.randi_range(2, 3)
+	var side := rng.randi_range(0, 3)
+	var out: Vector2i
+	for i in wide:
+		var c: Vector2i
+		if side < 2:
+			c = Vector2i(r.position.x + r.size.x / 2 - 1 + i, r.position.y if side == 0 else r.end.y - 1)
+		else:
+			c = Vector2i(r.position.x if side == 2 else r.end.x - 1, r.position.y + r.size.y / 2 - 1 + i)
+		if s.things.has(c):
+			s.set_tile(c, s.things[c].get("under", ","))
+			s.things.erase(c)
+		if i == 1:
+			out = c
+	return out
+
+
+## 마을 안: 텃밭, 침상, 천막, 창고 노릇을 하던 탁자와 상자, 불통, 규칙을 적은 팻말
+static func _inside(s: Sector, rng: RandomNumberGenerator, r: Rect2i, ruined: bool) -> void:
+	var o := r.position
+	s.extra = {"facilities": {}, "traps": {}, "bhp": {}, "under": {}, "broken": {}, "left": -1.0}
+	for c: Vector2i in [o + Vector2i(2, 2), o + Vector2i(3, 2), o + Vector2i(2, 3)]:
+		_facility(s, c, {"type": "P", "ready": rng.randi_range(0, 2) if ruined else 1})
+	for c: Vector2i in [o + Vector2i(r.size.x - 3, r.size.y - 3), o + Vector2i(r.size.x - 3, r.size.y - 5)]:
+		_facility(s, c, {"type": "D", "resident": "", "role": 0, "hungry": false})
+	put_big(s, o + Vector2i(r.size.x - 4, 2), "tent", 0)
+	if rng.randf() < 0.6:
+		put_big(s, o + Vector2i(2, r.size.y - 4), "tent", 1)
+	put(s, o + Vector2i(r.size.x / 2, r.size.y / 2), "barrel")
+	put(s, o + Vector2i(r.size.x / 2 - 2, 1), "board", 0, {"text": _any(rng, RULES) % someone(rng), "word": "count"})
+	put(s, o + Vector2i(6, 2), "table", 0)
+	put(s, o + Vector2i(r.size.x - 5, r.size.y - 3), "cot", 0)
+	put(s, o + Vector2i(r.size.x / 2 + 1, r.size.y / 2 + 1), "pot")
+	var far := s.tier
+	pile(s, o + Vector2i(6, 3), {"food": rng.randi_range(3, 6), "plank": rng.randi_range(2, 5)}, false)
+	pile(s, o + Vector2i(7, 3), {"bandage": rng.randi_range(1, 3), "scrap": rng.randi_range(2, 4), "ammo:9mm": rng.randi_range(4, 10)}, false)
+	if rng.randf() < 0.5 + far * 0.4:
+		pile(s, o + Vector2i(7, 2), {"part": rng.randi_range(1, 3), "fuel": 1, _any(rng, ["w:hatchet", "w:pistol", "w:shotgun", "a:jacket"]): 1})
+
+
+static func _facility(s: Sector, c: Vector2i, f: Dictionary) -> void:
+	if not s.is_open(c) or s.things.has(c):
+		return
+	s.extra["facilities"][c] = f
+	s.extra["under"][c] = s.tile_at(c)
+	s.set_tile(c, f["type"])
+
+
+## 군경 검문소: 길을 엇갈려 막은 모래주머니, 철조망, 버려진 군용차. 총알이 있지만 좀비도 많아요.
+static func _check(s: Sector, rng: RandomNumberGenerator, flags: int) -> void:
+	var w := flags & 1
+	var across := 0 if w else 1        # 길을 가로지르는 줄
+	var beside := 1 - across
+	var v := rng.randi_range(22, 34)
+	var mid := _road(s, flags, 8, v)
+	_clear(s, Rect2i(mid - Vector2i(7, 9), Vector2i(17, 19)))
+	# 두 줄이 엇갈려서 차는 천천히 꺾어야 지나가요.
+	put(s, _road(s, flags, 2, v + 5), "sand", across)
+	for u in range(3, 13):
+		put(s, _road(s, flags, u, v + 5), "wire", across)
+	put(s, _road(s, flags, 0, v - 4), "block", across)
+	put(s, _road(s, flags, 1, v + 3), "cone")
+	put(s, _road(s, flags, 2, v - 3), "cone")
+	put(s, _road(s, flags, 1, v - 5), "cone")
+	# 기관총 자리
+	for i in 4:
+		put(s, _road(s, flags, 4 + i, v + 2), "sand", across)
+	put(s, _road(s, flags, 4, v + 1), "sand", beside)
+	put(s, _road(s, flags, 7, v + 1), "sand", beside)
+	put_big(s, _road(s, flags, 9, v - 2), "tent", across)
+	put_big(s, _road(s, flags, 9, v - 6), "tent", across)
+	put(s, _road(s, flags, 6, v - 2), "table", beside)
+	put(s, _road(s, flags, 12, v), "cot", beside)
+	put(s, _road(s, flags, 12, v - 2), "cot", beside)
+	put(s, _road(s, flags, 4, v - 4), "lightpost")
+	put(s, _road(s, flags, 13, v + 3), "tower" if rng.randf() < 0.6 else "lightpost")
+	put(s, _road(s, flags, 4, v - 2), "board", across, {"text": _any(rng, ORDERS), "word": "check"})
+	put(s, _road(s, flags, 8, v + 4), "drum")
+	put(s, _road(s, flags, 9, v + 4), "drum")
+	var way := PI * 0.5 if w else 0.0
+	s._add_vehicle(rng, _any(rng, ["armytruck", "jeep", "police"]), _road(s, flags, 6, v - 7), way, 0.6)
+	s._add_vehicle(rng, _any(rng, ["police", "ambulance", "jeep", "apc"]), _road(s, flags, 1, v + 9), way + 0.5, 0.7)
+	mess(s, rng, _road(s, flags, 3, v + 7), 4, 16)
+	mess(s, rng, _road(s, flags, 6, v), 3, 6)
+	put(s, _road(s, flags, 1, v), "drag", rng.randi_range(0, 1))
+	# 탄약 상자
+	pile(s, _road(s, flags, 5, v + 1), {"ammo:9mm": rng.randi_range(10, 24), "ammo:rifle": rng.randi_range(6, 14)}, false)
+	pile(s, _road(s, flags, 6, v - 1), {"bandage": rng.randi_range(2, 4), "food": rng.randi_range(1, 4), "ammo:shell": rng.randi_range(2, 8)}, false)
+	if rng.randf() < 0.35 + s.tier * 0.4:
+		pile(s, _road(s, flags, 8, v - 1), Arsenal.add_loot({_any(rng, ["w:rifle", "w:shotgun", "w:pistol", "a:vest", "a:helmet"]): 1}, rng, "crate2"))
+	for i in rng.randi_range(7, 11):
+		foe(s, _road(s, flags, rng.randi_range(0, 13), v + rng.randi_range(-7, 9)), "brute" if i < 2 else "walker")
+
+
+## 도시에서 나가는 길에 늘어선 차들. 기름이 떨어져 버리고 간 것이라 트렁크에 짐이 남아 있어요.
+static func _jam(s: Sector, rng: RandomNumberGenerator, flags: int) -> void:
+	var way := PI * 0.5 if flags & 1 else 0.0
+	var v := rng.randi_range(4, 7)
+	while v < 60:
+		for lane in 2:
+			if rng.randf() < 0.14:
+				continue
+			var c := _road(s, flags, lane * 2, v + rng.randi_range(-1, 1))
+			var was := s.vehicles.size()
+			var type: String = _any(rng, ["car", "car", "suv", "suv", "van", "compact", "pickup", "taxi", "camper", "bus" if lane == 0 else "car"])
+			s._add_vehicle(rng, type, c, way + (0.0 if rng.randf() < 0.75 else rng.randf_range(-0.22, 0.22)), 0.0, Vector2(-0.1 + lane * 0.2, 0.0) if flags & 1 else Vector2(0.0, -0.1 + lane * 0.2))
+			if s.vehicles.size() > was:
+				var car: Dictionary = s.vehicles[-1]
+				car["fuel"] = 0.0 if rng.randf() < 0.85 else 1.0
+				car["hp"] = float(car["hp"]) * 0.45
+				car["cargo"] = trunk(rng, s.tier)
+		v += rng.randi_range(5, 6)
+	# 문을 열어 둔 채 흩어진 짐과, 걸어서 떠난 사람들의 흔적
+	for i in rng.randi_range(4, 7):
+		var c := _road(s, flags, rng.randi_range(3, 6), rng.randi_range(6, 58))
+		if rng.randf() < 0.5:
+			pile(s, c, trunk(rng, s.tier))
+		else:
+			mess(s, rng, c, 1, 3)
+	put(s, _road(s, flags, 4, rng.randi_range(10, 50)), "cross", 0, {"text": "나무를 묶어 만든 십자가\n\n%s\n여기까지 같이 왔다." % someone(rng)})
+	put(s, _road(s, flags, 4, rng.randi_range(28, 34)), "note", 0, {"text": "차 앞 유리에 끼워 둔 쪽지\n\n%s에게.\n기름이 다 떨어져서 걷기로 했어.\n앞쪽은 군인들이 막았대. 숲을 돌아서 갈게.\n이 쪽지를 보면 차에서 기다리지 마." % someone(rng)})
+	for i in rng.randi_range(6, 10):
+		foe(s, _road(s, flags, rng.randi_range(3, 7), rng.randi_range(4, 60)))
+
+
+## 피난 가던 사람의 트렁크
+static func trunk(rng: RandomNumberGenerator, far: float) -> Dictionary:
+	var out := {}
+	if rng.randf() < 0.3:
+		return out
+	for i in rng.randi_range(1, 3):
+		var k: String = _any(rng, ["food", "food", "food", "bandage", "scrap", "plank", "fuel", "part", "wool", "ammo:9mm"])
+		out[k] = out.get(k, 0) + (rng.randi_range(3, 8) if k.begins_with("ammo") else rng.randi_range(1, 2))
+	if rng.randf() < 0.1 + far * 0.1:
+		out[_any(rng, ["w:club", "w:hatchet", "w:knife", "w:pistol", "a:jacket", "a:hikebag"])] = 1
+	return out
+
+
+# ---------------------------------------------------------------- 동네 곳곳의 작은 흔적 (건물이 다 선 뒤에)
+
+## 구역마다 몇 군데씩: 막은 골목, 마지막 집, 옥상 천막, 글씨와 화살표, 벽보와 추모 자리, 싸운 자리
+static func sprinkle(s: Sector, rng: RandomNumberGenerator, site: String) -> void:
+	if s.kind == Region.WILD:
+		if s.built and site == "" and rng.randf() < 0.4:
+			_last_home(s, rng)
+		return
+	if site == "shelter":
+		_shelter(s, rng)
+	var town := s.kind == Region.START or s.kind == Region.SETTLE
+	var busy := s.kind == Region.COM or s.kind == Region.DOWN
+	_alleys(s, rng, rng.randi_range(2, 4) if busy else rng.randi_range(1, 2))
+	if rng.randf() < (0.3 if town else 0.55):
+		_last_home(s, rng)
+	if rng.randf() < (0.4 if busy else 0.12):
+		_roof_camp(s, rng)
+	if rng.randf() < 0.3:
+		_trail(s, rng)
+	for i in rng.randi_range(1, 2):
+		_fight(s, rng)
+	if rng.randf() < 0.22:
+		_mourning(s, rng)
+	_writing(s, rng, rng.randi_range(3, 6))
+
+
+## 건물 사이의 좁은 길을 가로지르는 더미. 셋 중 둘은 벌써 한쪽이 뚫려 있어요.
+static func _alleys(s: Sector, rng: RandomNumberGenerator, want: int) -> void:
+	var spots: Array[Array] = []      # [첫 칸, 폭, 동서로 놓이는지]
+	for turn in 2:
+		var along := Vector2i(1, 0) if turn == 0 else Vector2i(0, 1)
+		var way := Vector2i(along.y, along.x)
+		for a in range(3, 61):
+			var run := 0
+			for b in range(3, 62):
+				var c := Vector2i(s.ox, s.oy) + along * b + way * a
+				if s.is_open(c) and s.is_open(c + way) and s.is_open(c - way) and s.is_open(c + way * 2) and s.is_open(c - way * 2):
+					run += 1
+					continue
+				if run >= 1 and run <= 5 and s.roof_of(c) > 0 and s.roof_of(c - along * (run + 1)) > 0 and "w#".contains(s.tile_at(c)) and "w#".contains(s.tile_at(c - along * (run + 1))):
+					spots.append([c - along * run, run, turn])
+				run = 0
+	var made: Array[Vector2i] = []
+	for i in 60:
+		if want <= 0 or spots.is_empty():
+			return
+		var e: Array = _any(rng, spots)
+		var at: Vector2i = e[0]
+		var close := false
+		for m in made:
+			close = close or (m - at).length() < 12.0
+		if close:
+			continue
+		made.append(at)
+		want -= 1
+		_block_way(s, rng, at, e[1], e[2])
+
+
+static func _block_way(s: Sector, rng: RandomNumberGenerator, at: Vector2i, wide: int, turn: int) -> void:
+	var along := Vector2i(1, 0) if turn == 0 else Vector2i(0, 1)
+	var hole := -1
+	if wide >= 4 or rng.randf() < 0.62:
+		hole = rng.randi_range(0, wide - 1)
+	for i in wide:
+		if i == hole or (wide >= 4 and i == hole + 1):
+			continue
+		put(s, at + along * i, _any(rng, HEAPS), turn)
+	if hole >= 0:
+		var c := at + along * hole
+		mess(s, rng, c, 2, 4, rng.randf() < 0.5)
+		if rng.randf() < 0.4:
+			pile(s, c + Vector2i(along.y, along.x) * (1 if rng.randf() < 0.5 else -1) * 2, {"plank": rng.randi_range(1, 3)})
+		if rng.randf() < 0.35:
+			foe(s, c)
+
+
+## 창문을 막고 버틴 집. 문 안쪽에 가구를 쌓아 뒀고, 집주인은 아직 안에 있어요.
+static func _last_home(s: Sector, rng: RandomNumberGenerator) -> void:
+	var homes: Array[Dictionary] = []
+	for b in s.buildings:
+		if b["type"] in ["house", "lodge", "shop", "convenience", "grocer", "cafe", "restaurant"] and int(b["w"]) * int(b["h"]) <= 150:
+			homes.append(b)
+	if homes.is_empty():
+		return
+	var b: Dictionary = _any(rng, homes)
+	var r := Buildings.rect_of(b)
+	var floor_cells: Array[Vector2i] = []
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var c := Vector2i(x, y)
+			var edge := x == r.position.x or y == r.position.y or x == r.end.x - 1 or y == r.end.y - 1
+			var t := s.tile_at(c)
+			if edge and "do".contains(t):
+				# 문은 닫혀 있고, 안쪽에 더미가 기대어 있어요 (이웃 건물과 이어진 뒷문은 그대로 둬요)
+				for d in DIRS:
+					if s.is_open(c - d) and r.has_point(c + d):
+						s.set_tile(c, "d")
+						if s.tile_at(c + d) == "f":
+							put(s, c + d, _any(rng, HEAPS), 0 if d.x == 0 else 1)
+			elif t == "f":
+				floor_cells.append(c)
+			elif edge and t == "w":
+				for side in 2:
+					# 창문이 그려지는 칸에만 (iso_view.gd의 _block_art와 같은 셈이에요)
+					var phase := x - r.position.x if side == 0 else r.end.y - 1 - y
+					if not b["type"] in ["house", "lodge"]:
+						phase = Region._hash(x, y) if side == 0 else Region._hash(y, x)
+					if phase & 1 == 0:
+						on_wall(s, c + (Vector2i(0, 1) if side == 0 else Vector2i(1, 0)), side, "nailed", 1, {"n": rng.randi_range(0, 2), "z": 40})
+	floor_cells = floor_cells.filter(func(c: Vector2i) -> bool: return s.tile_at(c) == "f")
+	if floor_cells.size() < 4:
+		return
+	Places._shuffle(rng, floor_cells)
+	var who := someone(rng)
+	foe(s, floor_cells[0])
+	put(s, floor_cells[1], "note", 0, {"text": _any(rng, DIARIES) % who})
+	pile(s, floor_cells[2], {"food": rng.randi_range(2, 5), "bandage": rng.randi_range(0, 2) + 1})
+	put(s, floor_cells[3], "blood", 0, {"n": rng.randi_range(0, 3)})
+	# 문 옆 벽의 글씨
+	for i in 12:
+		var c := Vector2i(rng.randi_range(r.position.x, r.end.x - 1), r.end.y) if rng.randf() < 0.5 else Vector2i(r.end.x, rng.randi_range(r.position.y, r.end.y - 1))
+		if spray(s, rng, c, 0 if c.y == r.end.y else 1, _any(rng, ["alive", "inside", "keepout", "dontopen", "count", "help"])):
+			break
+
+
+## 옥상의 천막, 빗물통, 바닥에 크게 쓴 글씨. 헬기는 오지 않았어요.
+static func _roof_camp(s: Sector, rng: RandomNumberGenerator) -> void:
+	var all: Array[Dictionary] = []
+	for b in s.buildings:
+		if b.get("st", false) and int(b["roof"]) >= 2 and int(b["roof"]) <= 7 and mini(b["w"], b["h"]) >= 7 and Buildings.stair_up(b, int(b["roof"]) - 1).x >= 0:
+			all.append(b)
+	if all.is_empty():
+		return
+	var b: Dictionary = _any(rng, all)
+	var r := Buildings.rect_of(b).grow(-1)
+	var used := {Buildings.stair_up(b, int(b["roof"]) - 1): true}
+	for d in DIRS:
+		used[Buildings.stair_up(b, int(b["roof"]) - 1) + d] = true
+	for k: Vector3i in s.loot:
+		used[Vector2i(k.x, k.y)] = true
+	var word: String = _any(rng, ["sos", "help", "sos", "alive"])
+	var size := Vector2i(5, 3) if word == "sos" else Vector2i(6, 2)
+	size = Vector2i(mini(size.x, r.size.x), size.y)
+	var o := r.end - size
+	for y in range(o.y, r.end.y):
+		for x in range(o.x, r.end.x):
+			if used.has(Vector2i(x, y)):
+				return
+			used[Vector2i(x, y)] = true
+	s.tops[o] = {"id": "paint", "word": word, "w": size.x, "h": size.y}
+	for e: Array in [["tent", Vector2i(3, 2)], ["bucket", Vector2i(4, 1)], ["bucket", Vector2i(4, 0)], ["pot", Vector2i(2, 3)], ["cot", Vector2i(5, 2)], ["heap_boards", Vector2i(0, 4)]]:
+		var c: Vector2i = r.position + e[1]
+		if used.has(c) or not r.has_point(c):
+			continue
+		if e[0] == "tent":
+			var free := true
+			for d: Vector2i in [Vector2i(-1, -1), Vector2i(-1, 0), Vector2i(0, -1)]:
+				free = free and not used.has(c + d) and r.has_point(c + d)
+			if not free:
+				continue
+			for d: Vector2i in [Vector2i(-1, -1), Vector2i(-1, 0), Vector2i(0, -1)]:
+				used[c + d] = true
+				s.tops[c + d] = {"id": "part", "of": [c.x, c.y]}
+		used[c] = true
+		s.tops[c] = {"id": e[0], "rot": 0}
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var c := Vector2i(x, y)
+			if not used.has(c) and not s.loot.has(Vector3i(x, y, b["roof"])):
+				s.loot[Vector3i(x, y, b["roof"])] = {"items": {"food": rng.randi_range(1, 3), "bandage": rng.randi_range(1, 2), "drop": 1}, "searched": false}
+				used[c] = true
+				for d in DIRS:
+					if not used.has(c + d) and r.has_point(c + d):
+						s.tops[c + d] = {"id": "note", "text": _any(rng, ROOF_NOTES) % someone(rng)}
+						return
+
+
+## 화살표를 따라가면 숨겨 둔 물자가 나와요. 가끔은 함정이에요.
+static func _trail(s: Sector, rng: RandomNumberGenerator) -> void:
+	var nooks: Array[Vector2i] = []
+	for ly in range(8, 60):
+		for lx in range(8, 60):
+			var c := Vector2i(s.ox + lx, s.oy + ly)
+			if s.is_open(c) and not s.things.has(c):
+				var shut := 0
+				for d in DIRS:
+					shut += int(not s.is_open(c + d))
+				if shut >= 2 and shut < 4 and s.roof_of(c + Vector2i.UP) + s.roof_of(c + Vector2i.LEFT) > 0:
+					nooks.append(c)
+	if nooks.is_empty():
+		return
+	var cache: Vector2i = _any(rng, nooks)
+	# 숨긴 자리에서부터 번져 나가서, 서른 칸쯤 떨어진 곳에서 시작해요.
+	var came := {cache: cache}
+	var far := {cache: 0}
+	var queue: Array[Vector2i] = [cache]
+	var ends: Array[Vector2i] = []
+	var head := 0
+	while head < queue.size():
+		var c := queue[head]
+		head += 1
+		if far[c] >= 28:
+			ends.append(c)
+			if far[c] >= 40:
+				continue
+		for d in DIRS:
+			if not came.has(c + d) and s.is_open(c + d):
+				came[c + d] = c
+				far[c + d] = far[c] + 1
+				queue.append(c + d)
+	if ends.is_empty():
+		return
+	var path: Array[Vector2i] = [_any(rng, ends)]
+	while path[-1] != cache:
+		path.append(came[path[-1]])
+	var tint := rng.randi_range(0, 3)
+	var made: Array[Vector2i] = []
+	var i := 0
+	while i < path.size() - 3:
+		var way := path[mini(i + 6, path.size() - 1)] - path[i]
+		var done := false
+		# 길에서 네 칸 안에 있는 벽에, 가는 쪽과 맞는 화살표를
+		for reach in 5:
+			if done:
+				break
+			if absi(way.x) >= absi(way.y):
+				done = spray(s, rng, path[i] - Vector2i(0, reach), 0, "arrow" if way.x > 0 else "arrowback", tint)
+			else:
+				done = spray(s, rng, path[i] - Vector2i(reach, 0), 1, "arrow" if way.y < 0 else "arrowback", tint)
+			if done:
+				made.append(path[i] - (Vector2i(0, reach) if absi(way.x) >= absi(way.y) else Vector2i(reach, 0)))
+		i += 7 if done else 2
+	if made.size() < 2:
+		for c in made:
+			s.things.erase(c)
+		return
+	if rng.randf() < 0.22:
+		# 따라온 사람을 노린 자리
+		pile(s, cache, {"plank": 1})
+		mess(s, rng, cache, 2, 5, false)
+		for k in 4:
+			foe(s, cache + DIRS[k])
+	else:
+		pile(s, cache, {"food": rng.randi_range(3, 6), "bandage": rng.randi_range(2, 4), "ammo:9mm": rng.randi_range(6, 14), _any(rng, ["part", "fuel", "scrap"]): rng.randi_range(1, 2)})
+
+
+static func _fight(s: Sector, rng: RandomNumberGenerator) -> void:
+	for i in 40:
+		var c := Vector2i(s.ox + rng.randi_range(4, 59), s.oy + rng.randi_range(4, 59))
+		if not s.is_open(c) or not s.is_open(c + Vector2i(2, 0)) or not s.is_open(c + Vector2i(0, 2)) or Vector2(c - s.start_cell).length() < 8.0:
+			continue
+		var shots := rng.randf() < 0.6
+		put(s, c, "drag", rng.randi_range(0, 1))
+		mess(s, rng, c, 2, rng.randi_range(4, 8), shots)
+		if rng.randf() < 0.6:
+			var got := {"bandage": 1} if rng.randf() < 0.5 else {"food": 1}
+			if shots:
+				got["ammo:9mm"] = rng.randi_range(2, 7)
+			if rng.randf() < 0.07 + s.tier * 0.1:
+				got[_any(rng, ["w:pistol", "w:pistol", "w:shotgun", "w:hatchet"])] = 1
+			pile(s, c + Vector2i(rng.randi_range(-3, 3), rng.randi_range(-3, 3)), got)
+		return
+
+
+## 촛불과 꽃, 사진. 둘레의 벽에는 사람을 찾는 벽보가 줄지어 붙어 있어요.
+static func _mourning(s: Sector, rng: RandomNumberGenerator) -> void:
+	var all := walls(s)
+	for i in 30:
+		if all.is_empty():
+			return
+		var e: Array = _any(rng, all)
+		var c: Vector2i = e[0]
+		var along := Vector2i(1, 0) if e[1] == 0 else Vector2i(0, 1)
+		var n := 0
+		for k in range(-3, 4):
+			if k != 0 and on_wall(s, c + along * k, e[1], "paper", 1, {"n": rng.randi_range(0, 2), "text": poster(rng), "z": rng.randi_range(22, 30)}):
+				n += 1
+		if n < 3:
+			continue
+		put(s, c, "shrine", 0, {"text": "촛불과 시든 꽃\n\n사진 여러 장이 비에 젖어 말려 있어요.\n그 가운데 하나에 적힌 글: \"%s, 보고 싶다.\"" % someone(rng)})
+		return
+
+
+static func poster(rng: RandomNumberGenerator) -> String:
+	var who := someone(rng)
+	return "찾습니다\n\n%s, %d살\n%s\n마지막으로 본 곳: %s\n%s" % [who, rng.randi_range(6, 71), _any(rng, WEARING), _any(rng, LAST_SEEN), _any(rng, PLEAS)]
+
+
+static func _writing(s: Sector, rng: RandomNumberGenerator, want: int) -> void:
+	var all := walls(s)
+	if all.is_empty():
+		return
+	for i in 80:
+		if want <= 0:
+			return
+		var e: Array = _any(rng, all)
+		var c: Vector2i = e[0]
+		var crowd := false
+		for near: Vector2i in s.things:
+			if s.things[near]["id"] == "word" and (near - c).length() < 9.0:
+				crowd = true
+		if crowd:
+			continue
+		if rng.randf() < 0.3:
+			if on_wall(s, c, e[1], "paper", 1, {"n": rng.randi_range(0, 2), "text": poster(rng), "z": rng.randi_range(22, 30)}):
+				want -= 1
+		elif rng.randf() < 0.12:
+			if on_wall(s, c, e[1], "paper", 1, {"n": 4, "text": _any(rng, ORDERS), "z": 26}):
+				want -= 1
+		elif spray(s, rng, c, e[1], _any(rng, ["nowater", "nofood", "dead", "keepout", "sorry", "gone", "dontopen", "sick", "over", "wait", "look", "safe", "liars", "home", "cross", "cross", "tally"])):
+			want -= 1
+
+
+## 학교 체육관이나 병원 마당의 대피소. 밖에서 문을 막아 잠갔고, 안에는 그때 그 사람들이 있어요.
+static func _shelter(s: Sector, rng: RandomNumberGenerator) -> void:
+	var o := Vector2i(s.ox, s.oy)
+	var school := s.place == "school"
+	# 마당의 천막 줄
+	var yard: Rect2i = Rect2i(o + Vector2i(31, 29), Vector2i(20, 18)) if school else Rect2i(o + Vector2i(24, 45), Vector2i(22, 13))
+	for y in range(yard.position.y, yard.end.y - 2, 5):
+		for x in range(yard.position.x, yard.end.x - 2, 5):
+			if rng.randf() < 0.75:
+				put_big(s, Vector2i(x, y), "tent", 0 if rng.randf() < 0.8 else 1)
+			else:
+				put(s, Vector2i(x, y), "cot", 0)
+				put(s, Vector2i(x, y + 2), "cot", 0)
+	put(s, yard.position + Vector2i(-2, 3), "board", 1, {"text": ORDERS[0], "word": "shelter"})
+	put(s, yard.position + Vector2i(-2, 6), "table", 1)
+	put(s, yard.position + Vector2i(-2, 8), "lightpost")
+	mess(s, rng, yard.get_center(), 8, 14, false)
+	for i in 6:
+		foe(s, yard.position + Vector2i(rng.randi_range(0, yard.size.x - 1), rng.randi_range(0, yard.size.y - 1)))
+	pile(s, yard.position + Vector2i(-2, 7), {"bandage": rng.randi_range(2, 5), "food": rng.randi_range(1, 3)}, false)
+	# 문을 막아 버린 곳
+	var hall := {}
+	for b in s.buildings:
+		if b["type"] == ("gym" if school else "hospital") and (hall.is_empty() or int(b["w"]) * int(b["h"]) < int(hall["w"]) * int(hall["h"])):
+			hall = b
+	if hall.is_empty():
+		return
+	var r := Buildings.rect_of(hall)
+	var inside: Array[Vector2i] = []
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var c := Vector2i(x, y)
+			var edge := x == r.position.x or y == r.position.y or x == r.end.x - 1 or y == r.end.y - 1
+			if edge and "do".contains(s.tile_at(c)):
+				s.set_tile(c, "d")
+				for d in DIRS:
+					if s.is_open(c + d) and not r.has_point(c + d):
+						put(s, c + d, _any(rng, HEAPS), 0 if d.x == 0 else 1)
+						# 문 바로 옆 벽의 경고
+						for k: int in [3, -3, 4, -4]:
+							if (d.y > 0 and spray(s, rng, c + d + Vector2i(k, 0), 0, "dead" if absi(k) == 3 else "dontopen", 0)) or (d.x > 0 and spray(s, rng, c + d + Vector2i(0, k), 1, "dontopen", 0)):
+								break
+			elif s.tile_at(c) == "f":
+				inside.append(c)
+	Places._shuffle(rng, inside)
+	var beds := 0
+	for c in inside:
+		if beds < 9 and Buildings._still_joined(s, c) and put(s, c, "cot", rng.randi_range(0, 1)):
+			beds += 1
+	inside = inside.filter(func(c: Vector2i) -> bool: return s.tile_at(c) == "f")
+	for i in mini(inside.size(), rng.randi_range(10, 14)):
+		foe(s, inside[i])
+	if inside.size() > 20:
+		pile(s, inside[15], {"food": rng.randi_range(6, 10), "bandage": rng.randi_range(4, 7)}, false)
+		pile(s, inside[16], Arsenal.add_loot({"ammo:9mm": rng.randi_range(8, 16), "fuel": 1, "part": 2}, rng, "crate1"), false)
+		put(s, inside[17], "note", 0, {"text": "출석부 뒷장에 쓴 글\n\n기침하던 사람들이 밤사이 일어났다.\n선생님들이 밖에서 문을 막기로 했다.\n안에 아직 스물세 명이 있다.\n우리도 안다. 막으라고 한 건 우리다.\n\n%s" % someone(rng)})
+
+
+# ---------------------------------------------------------------- 글
+
+const RULES: Array[String] = [
+	"마을 규칙\n\n하나. 해가 지면 문을 잠근다.\n둘. 물린 사람은 숨기지 않는다.\n셋. 먹을 것은 똑같이 나눈다.\n\n(그 아래 다른 글씨로) 둘째를 어긴 사람이 있다. %s",
+	"보초 순서\n\n월요일 %s\n화요일 (지워짐)\n수요일 (지워짐)\n목요일 (지워짐)\n\n맨 아래: 이제 잘 사람이 없다.",
+	"우리 마을\n\n처음 온 날 서른한 명.\n지금 열두 명.\n서쪽 벽이 약하다. 내일 꼭 고칠 것. %s",
+]
+const ORDERS: Array[String] = [
+	"대피 안내\n\n가까운 학교나 병원으로 모이십시오.\n짐은 한 사람에 하나만 허락됩니다.\n열이 있거나 물린 사람은 반드시 알리십시오.\n구조 헬기는 이틀 안에 도착합니다.",
+	"통행 금지\n\n이 앞은 군이 통제합니다.\n차에서 내리지 마십시오.\n검사를 거부하면 발포합니다.",
+	"검문 지침 (손으로 고침)\n\n통과: 열이 없는 사람\n격리: 열이 있는 사람\n\n(볼펜으로) 이제 구분하지 않는다. 아무도 통과시키지 말 것.",
+]
+const DIARIES: Array[String] = [
+	"%s의 일기\n\n1일째. 텔레비전에서 집에 있으라고 했다. 창문을 막았다.\n4일째. 윗집 발소리가 멈췄다. 물을 욕조에 받아 뒀다.\n9일째. 누가 문을 두드렸다. 열지 않았다. 아는 목소리였다.\n12일째. 팔이 가렵다. 긁힌 것뿐이다.",
+	"벽에서 뜯은 달력 뒷장\n\n통조림 여섯 개. 하루에 반 개씩.\n밖에 나간 아내가 사흘째 안 온다.\n돌아오면 문을 열어 줘야 하니까 여기 있을 거다.\n\n%s",
+	"공책 한 쪽\n\n이걸 읽는 사람에게. 나는 %s.\n냄비 밑에 먹을 것이 조금 있어요.\n나는 이제 못 먹으니까 가져가요.\n대신 나를 보면 망설이지 말아 줘요.",
+	"구겨진 종이\n\n아이는 옆방에 있다. 조용해졌다.\n문 앞에 소파를 밀어 놨다.\n나는 %s. 좋은 부모이고 싶었다.",
+	"영수증 뒷면\n\n가게 물건은 다 나눠 줬다. 착한 일을 하면 돌아올 줄 알았다.\n어제 그 사람들이 칼을 들고 다시 왔다.\n문을 막았다. 피가 안 멎는다. %s",
+]
+const ROOF_NOTES: Array[String] = [
+	"천으로 감싼 수첩\n\n헬기가 두 번 지나갔다. 둘 다 못 봤다.\n글씨를 더 크게 썼다.\n비가 와서 물은 넉넉하다. 먹을 것이 없다.\n옆 건물까지 널빤지를 걸쳐 보기로 했다.\n\n%s",
+	"젖은 종이\n\n계단은 막았다. 놈들은 문을 못 연다.\n여기서 보면 도시가 조용해서 예쁘다.\n아홉 밤을 셌다. %s",
+]
+const WEARING: Array[String] = ["회색 후드티, 왼손에 흉터", "노란 비옷", "빨간 배낭을 멤", "교복 차림", "안경, 검은 외투", "꽃무늬 원피스", "작업복, 턱수염", "파란 모자, 말이 느림"]
+const LAST_SEEN: Array[String] = ["버스 터미널", "시민 병원 앞", "초등학교 체육관", "강변 다리", "지하철역 3번 출구", "큰길 검문소", "시장 골목"]
+const PLEAS: Array[String] = ["보신 분은 이 벽에 적어 주세요.", "우리는 북쪽으로 갑니다. 꼭 따라와.", "집 열쇠는 늘 두던 곳에 있다.", "엄마가 기다린다.", "살아만 있어 줘."]

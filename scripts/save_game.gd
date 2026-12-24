@@ -37,6 +37,7 @@ static func write(main: Node) -> bool:
 		"vehicles": main.vehicles_to_save(),
 		"ranch": main.ranch.to_save(),
 		"zactive": main._zactive.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
+		"nests": main._nests.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y, main._nests[k]]),
 		"zpop": main._zpop.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y, main._zpop[k][0], main._zpop[k][1]]),
 	}
 	# 다른 이름으로 다 적은 다음에 바꿔치기해요. 적다가 꺼져도 앞의 저장이 남아요.
@@ -83,6 +84,9 @@ static func read(main: Node) -> bool:
 	main._zpop.clear()
 	for k: Array in data.get("zpop", []):
 		main._zpop[Vector2i(int(k[0]), int(k[1]))] = [int(k[2]), int(k[3])]
+	main._nests.clear()
+	for k: Array in data.get("nests", []):
+		main._nests[Vector2i(int(k[0]), int(k[1]))] = k[2]
 	main.shop.from_save(data.get("shop", {}))
 	main.bounty.from_save(data.get("bounty", {}))
 	main.goals.from_save(data.get("goals", []))

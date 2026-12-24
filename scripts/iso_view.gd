@@ -551,7 +551,10 @@ func _draw_layer() -> void:
 		last = maxi(last, t.end.x + t.end.y - 2)
 	var player_drawn := false
 	var next := 0
+	_gather_marks()
 	for d in range(_d0, last + 1):
+		if _marks.has(d):
+			_draw_marks(d)
 		while next < actors.size() and actors[next]["depth"] <= d + 1:
 			var node: Node2D = actors[next]["node"]
 			if node == player:
@@ -740,6 +743,17 @@ func _put_slice(id: int, b: Dictionary, d: int, x0: int, x1: int) -> void:
 		for x in range(x0, x1 + 1):
 			if world.loot.has(Vector3i(x, d - x, b["roof"])):
 				made.crates.append(Vector2i(x, d - x))
+	if made.tops_rev != world.things_rev:
+		made.tops_rev = world.things_rev
+		made.tops.clear()
+		for x in range(x0, x1 + 1):
+			if _tops.has(Vector2i(x, d - x)):
+				made.tops.append(Vector2i(x, d - x))
+	for cell in made.tops:
+		var from := _m.cols.size()
+		_draw_top(cell, b["roof"], 1.0)
+		if not bright:
+			_dim_from(from, k)
 	for cell in made.crates:
 		if world.loot.has(Vector3i(cell.x, cell.y, b["roof"])):
 			var from := _m.cols.size()
@@ -779,6 +793,11 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 				if x >= ob["x"] and cell.y >= ob["y"] and x < ob["x"] + ob["w"] + 5 and cell.y < ob["y"] + ob["h"] + 5:
 					alpha = 0.25
 			_put_block(cell, top, h, alpha)
+			if _tops.has(cell):
+				var at := _m.cols.size()
+				_draw_top(cell, top, alpha)
+				if not _see_all():
+					_dim_from(at, 1.0 - 0.7 * _dusk())
 			if world.loot.has(Vector3i(x, cell.y, top)):
 				var from := _m.cols.size()
 				_draw_crate(cell, top, alpha)
@@ -799,6 +818,178 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 		_draw_crate(cell, 0, 1.0)
 		if not _see_all() and not sight.cell_seen(cell):
 			_dim_from(from, 0.5 - 0.3 * _dusk())
+	elif not sec.things.is_empty() and sec.things.has(cell) and world.floors.now == 0:
+		var from := _m.cols.size()
+		_draw_thing(cell, sec.things[cell], 0.0, 1.0)
+		if not _see_all() and not sight.cell_seen(cell):
+			_dim_from(from, 0.5 - 0.3 * _dusk())
+
+
+# ---------------------------------------------------------------- 사람들이 남긴 것 (traces.gd)
+
+var _marks := {}                  # 대각선 → 벽에 붙은 것의 조각들 [앞 칸, 면, 그림, 왼쪽 끝에서의 거리, 바닥에서의 높이, 배율, 그림의 가로 일부, 색]
+var _tops := {}                   # 옥상의 칸 → 거기 놓인 것. 크게 쓴 글씨는 걸친 칸마다 조각으로 나눠요
+var _marks_rev := -1
+const SMALL := {"arrow": 0.62, "arrowback": 0.62, "cross": 0.72, "help": 0.95}
+
+
+## 올라와 있는 구역들에서 벽과 옥상에 있는 것을 모아 둬요. 글씨는 칸마다 잘라서, 그 앞에 선 사람이 바르게 가리게 해요.
+func _gather_marks() -> void:
+	if _marks_rev == world.things_rev:
+		return
+	_marks_rev = world.things_rev
+	_marks.clear()
+	_tops.clear()
+	if not Art.ready():
+		return
+	for key: Vector2i in world.loaded_keys():
+		var s := world._sector_at(key * 64)
+		for cell: Vector2i in s.tops:
+			var t: Dictionary = s.tops[cell]
+			if t["id"] != "paint":
+				_tops[cell] = t
+				continue
+			for y in int(t["h"]):
+				for x in int(t["w"]):
+					_tops[cell + Vector2i(x, y)] = {"id": "paint", "word": t["word"], "x": x, "y": y, "w": t["w"], "h": t["h"]}
+		for cell: Vector2i in s.things:
+			var t: Dictionary = s.things[cell]
+			if not Traces.THINGS[t["id"]].has("wall"):
+				continue
+			var name := "t_" + String(t["word"]) if t["id"] == "word" else "%s%d" % [t["id"], int(t.get("n", 0))]
+			var k: float = SMALL.get(t.get("word", ""), 1.0)
+			var size: Vector2 = Art.at(name)[2] * k
+			var wide := int(t["wide"])
+			var side := int(t["side"])
+			var start := (wide * 32.0 - size.x) * 0.5
+			var col: Color = Color(Traces.SPRAY[int(t["tint"])], 0.88) if t["id"] == "word" else Color(0.86, 0.85, 0.82)
+			for i in wide:
+				var lo := maxf(start, i * 32.0)
+				var hi := minf(start + size.x, (i + 1) * 32.0)
+				if hi - lo < 0.5:
+					continue
+				# 남쪽 벽은 x가 커지는 쪽이, 동쪽 벽은 y가 작아지는 쪽이 오른쪽이에요.
+				var c := cell + (Vector2i(i - wide / 2, 0) if side == 0 else Vector2i(0, wide - 1 - i - wide / 2))
+				_marks.get_or_add(c.x + c.y, []).append([c, side, name, lo - i * 32.0, float(t.get("z", 32)) - size.y * 0.5, k, (lo - start) / size.x, (hi - start) / size.x, col])
+
+
+func _draw_marks(d: int) -> void:
+	var xr := _x_range(d)
+	for e: Array in _marks[d]:
+		var c: Vector2i = e[0]
+		if c.x < xr.x or c.x > xr.y:
+			continue
+		var id := world.building_at(c - (Vector2i(0, 1) if e[1] == 0 else Vector2i(1, 0)))
+		if id >= 0 and (id == _open or _cut.has(id) or (world.floors.now > 0 and id == world.floors.bid)):
+			continue
+		var from := _m.cols.size()
+		var art: Array = Art.at(e[2])
+		var slope := 0.5 if e[1] == 0 else -0.5
+		var a := (_iso_t(c.x, c.y) if e[1] == 0 else _iso_t(c.x, c.y + 1)) + Vector2(e[3], float(e[3]) * slope - float(e[4]))
+		var wide: float = art[2].x * float(e[5]) * (float(e[7]) - float(e[6]))
+		var up := Vector2(0, art[2].y * float(e[5]))
+		var b := a + Vector2(wide, wide * slope)
+		_m.quad(art, PackedVector2Array([a - up, b - up, b, a]), PackedVector2Array([Vector2(art[2].x * e[6], 0), Vector2(art[2].x * e[7], 0), Vector2(art[2].x * e[7], art[2].y), Vector2(art[2].x * e[6], art[2].y)]), e[8])
+		if not _see_all() and not sight.cell_seen(c):
+			_dim_from(from, 1.0 - 0.7 * _dusk())
+
+
+## 땅바닥에 붙은 것들: 탄피, 핏자국, 끌린 자국, 쪽지. 땅 덩어리를 만들 때 같이 그려 둬요.
+func _draw_flat(key: Vector2i) -> void:
+	var o := key * CHUNK
+	var sec := world._sector_at(o)
+	if sec == null or sec.things.is_empty() or not Art.ready():
+		return
+	for y in range(o.y, o.y + CHUNK):
+		for x in range(o.x, o.x + CHUNK):
+			var cell := Vector2i(x, y)
+			var t: Dictionary = sec.things.get(cell, {})
+			if t.is_empty() or not Traces.THINGS[t["id"]].has("flat"):
+				continue
+			if sec.roof_of(cell) > 0 and (_open < 0 or world.building_at(cell) != _open):
+				continue
+			var at := _iso_t(x + 0.5, y + 0.5).round()
+			match String(t["id"]):
+				"note": _draw_note(cell, Vector2.ZERO, 1.0)
+				"blood": _m.sprite(Art.at("blood%d" % (int(t.get("n", 0)) % 4)), at, Color(1, 1, 1, 0.8))
+				_:
+					var e := Art.at(t["id"])
+					var a: Vector2 = at - e[3]
+					var b: Vector2 = a + e[2]
+					var flip := int(t.get("rot", 0)) == 1
+					var l: float = e[2].x if flip else 0.0
+					var r: float = 0.0 if flip else e[2].x
+					_m.quad(e, PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]), PackedVector2Array([Vector2(l, 0), Vector2(r, 0), Vector2(r, e[2].y), Vector2(l, e[2].y)]), Color(1, 1, 1, 0.92))
+
+
+func _draw_note(cell: Vector2i, up: Vector2, alpha: float) -> void:
+	var e := Art.at("paper3")
+	_m.quad(e, PackedVector2Array([_iso_t(cell.x + 0.36, cell.y + 0.28) + up, _iso_t(cell.x + 0.64, cell.y + 0.34) + up, _iso_t(cell.x + 0.58, cell.y + 0.72) + up, _iso_t(cell.x + 0.3, cell.y + 0.66) + up]),
+		PackedVector2Array([Vector2.ZERO, Vector2(e[2].x, 0), e[2], Vector2(0, e[2].y)]), Color(0.95, 0.94, 0.9, alpha))
+
+
+## 옥상에 놓인 것
+func _draw_top(cell: Vector2i, roof: int, alpha: float) -> void:
+	var t: Dictionary = _tops[cell]
+	var h := WorldMap.height_of(roof)
+	if t["id"] == "note":
+		_draw_note(cell, Vector2(0, -h), alpha)
+	elif t["id"] == "paint":
+		var e := Art.at("t_" + String(t["word"]))
+		var step := Vector2(e[2].x / float(t["w"]), e[2].y / float(t["h"]))
+		var from := Vector2(step.x * int(t["x"]), step.y * int(t["y"]))
+		var up := Vector2(0, -h)
+		_m.quad(e, PackedVector2Array([_iso_t(cell.x, cell.y) + up, _iso_t(cell.x + 1, cell.y) + up, _iso_t(cell.x + 1, cell.y + 1) + up, _iso_t(cell.x, cell.y + 1) + up]),
+			PackedVector2Array([from, from + Vector2(step.x, 0), from + step, from + Vector2(0, step.y)]), Color(0.93, 0.92, 0.88, alpha))
+	else:
+		_draw_thing(cell, t, h, alpha)
+
+
+## 서 있는 것 하나. h = 놓인 바닥의 높이 (픽셀)
+func _draw_thing(cell: Vector2i, t: Dictionary, h: float, alpha: float) -> void:
+	if t.is_empty() or t["id"] == "part":
+		return
+	var info: Dictionary = Traces.THINGS[t["id"]]
+	if info.has("flat") or info.has("wall"):
+		return
+	var at := _iso_t(cell.x + 0.5, cell.y + 0.5) - Vector2(0, h)
+	if not Art.ready():
+		if info.get("solid", false):
+			_draw_box(cell.x + 0.5, cell.y + 0.5, 0.42, 24.0, Color("7a6448"))
+		return
+	var rot := int(t.get("rot", 0))
+	if t["id"] == "wire":
+		_draw_wire(cell, rot, false)
+	_prop_art(Traces.art_of(t), at, Color(1, 1, 1, alpha))
+	if t["id"] == "wire":
+		_draw_wire(cell, rot, true)
+	elif t["id"] == "board" and t.has("word"):
+		var e := Art.at("t_" + String(t["word"]))
+		var a := _iso_t(cell.x + 0.1, cell.y + 0.55) if rot == 0 else _iso_t(cell.x + 0.55, cell.y + 0.9)
+		var b := _iso_t(cell.x + 0.9, cell.y + 0.55) if rot == 0 else _iso_t(cell.x + 0.55, cell.y + 0.1)
+		var tall := minf(24.0, e[2].y * (b.x - a.x) / e[2].x)
+		var mid := Vector2(0, -h - 31.0)
+		var half := Vector2(0, tall * 0.5)
+		_m.quad(e, PackedVector2Array([a + mid - half, b + mid - half, b + mid + half, a + mid + half]), PackedVector2Array([Vector2.ZERO, Vector2(e[2].x, 0), e[2], Vector2(0, e[2].y)]), Color(0.12, 0.1, 0.09, 0.95))
+
+
+## 두 기둥 사이에 감긴 철조망. front = 앞쪽 절반
+func _draw_wire(cell: Vector2i, rot: int, front: bool) -> void:
+	var a := _iso_t(cell.x, cell.y + 0.5) if rot == 0 else _iso_t(cell.x + 0.5, cell.y)
+	var b := _iso_t(cell.x + 1, cell.y + 0.5) if rot == 0 else _iso_t(cell.x + 0.5, cell.y + 1)
+	var side := Vector2(-8, 4) if rot == 0 else Vector2(8, 4)       # 감긴 고리가 벌어지는 쪽
+	var col := Color("7e858a") if front else Color("565c61")
+	for i in 5:
+		var c := a.lerp(b, (i + 0.5) / 5.0) - Vector2(0, 12)
+		var was := Vector2.INF
+		for k in 8:
+			var ang := (PI * k / 7.0 - PI * 0.5) + (0.0 if front else PI)
+			var p := c + side * cos(ang) + Vector2((b.x - a.x) * 0.1 * sin(ang), 11.0 * sin(ang))
+			if was.is_finite():
+				_m.line(was, p, col, 1.1)
+			if k % 3 == 1:
+				_m.line(p - Vector2(1.6, 1.2), p + Vector2(1.6, 1.2), col.lightened(0.25), 1.0)
+			was = p
 
 
 ## 비스듬히 뻗은 벽은 시선이 듬성듬성 닿아서, 바로 앞의 바닥이 보이면 벽도 보이는 거예요.
@@ -1151,6 +1342,8 @@ class Mesh2:
 	var crates: Array[Vector2i] = [] # 옥상 상자가 있는 칸들 (건물 줄에서만 써요)
 	var crates_of := -1
 	var crates_rev := -1
+	var tops: Array[Vector2i] = []    # 옥상에 남긴 것이 있는 칸들
+	var tops_rev := -1
 
 	## 다른 모양의 일부를 뒤에 붙여요.
 	func take(m: Mesh2, from: int, to: int) -> void:
@@ -1338,7 +1531,7 @@ var _slices := {}                 # (건물 번호, 대각선) → 그 줄의 �
 var _seen_season := -1
 const BLOCK_BUDGET := 80          # 한 프레임에 다시 만드는 옛 건물 칸 수
 var _rev := 0                     # 지도의 모습이 바뀔 때마다 올라가요
-const PROPS := "tRwdouFB^vklx"       # 한 번 만들어 두고 쓰는 것들: 나무, 바위, 잘린 벽, 문, 가구, 울타리, 바리케이드, 계단
+const PROPS := "tRwdouFB^vklxJ"       # 한 번 만들어 두고 쓰는 것들: 나무, 바위, 잘린 벽, 문, 가구, 울타리, 바리케이드, 계단
 var _props := {}                  # 칸 → 만들어 둔 모양
 var _redo := 0                    # 이번 프레임에 더 다시 만들 수 있는 칸 수
 
@@ -1464,6 +1657,8 @@ func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 			look = String(f["type"]).hash() * 8 + int(f["rot"]) * 2 + int(f["searched"])
 		"B":
 			look = _rev * 4096 + int(world.barricade_hp.get(cell, WorldMap.BARRICADE_HP))
+		"J":
+			look = world.things_rev
 		"d", "o":
 			look = (_rev * 2 + int(world.broken_doors.has(cell))) * 64 + world.floors.now
 		_:
@@ -1485,6 +1680,7 @@ func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 			"d", "o": _draw_door(cell, t == "d")
 			"u": _draw_furniture(cell)
 			"^", "v": _draw_stairs(cell, t == "^")
+			"J": _draw_thing(cell, world.thing_at(cell), 0.0, 1.0)
 			_: _draw_fence(cell, t)
 		_m = _batch
 		_props[cell] = made
@@ -1577,6 +1773,7 @@ func _build_chunk(key: Vector2i) -> void:
 			_ground_cell(x, y)
 			if not ch.water and world.tile_at(Vector2i(x, y)) == "~":
 				ch.water = true
+	_draw_flat(key)
 	_ox = ox
 	_oy = oy
 	ch.dirty = false
@@ -1594,6 +1791,8 @@ func _ground_cell(x: int, y: int) -> bool:
 	var walk_b := walk_a
 	var crack := Color(0, 0, 0, 0.22)
 	var tile := world.tile_at(Vector2i(x, y))
+	if tile == "J":
+		tile = world.thing_at(Vector2i(x, y)).get("under", ".")
 	if tile == " ":
 		return false   # 아직 안 만들어진 먼 구역
 	var paved := world.is_sidewalk(x, y)
@@ -2643,7 +2842,7 @@ func _draw_fence(cell: Vector2i, t: String) -> void:
 	var barricade := t == "B"
 	var fh := 26.0 if barricade else 22.0
 	var wood := Color("d8b47c") if barricade else Color("b5814a")
-	var joins := "FB#H" if barricade else "FB"
+	var joins := "FBJ#H" if barricade else "FBJ"
 	if barricade:
 		# 부서질수록 어두워져요.
 		var hp: float = minf(1.0, world.barricade_hp.get(cell, WorldMap.BARRICADE_HP) / WorldMap.BARRICADE_HP)
@@ -2682,7 +2881,7 @@ func _fence_art(cell: Vector2i, c: Vector2) -> void:
 	var var_id := Region._hash(cell.x >> 4, cell.y >> 4) % 3      # 한 집의 담은 같은 모양이에요
 	# 그림은 한 칸 길이라서, 이어지는 쪽 절반씩만 그려요. [방향, 면, 그림의 앞쪽 절반인지]
 	for part: Array in [[Vector2i(0, -1), "r", false], [Vector2i(-1, 0), "l", true], [Vector2i(1, 0), "l", false], [Vector2i(0, 1), "r", true]]:
-		if not "FB".contains(world.tile_at(cell + part[0])):
+		if not "FBJ".contains(world.tile_at(cell + part[0])):
 			continue
 		var slope := 0.5 if part[1] == "l" else -0.5
 		var from := 0.0 if part[2] else 0.5

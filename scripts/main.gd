@@ -81,6 +81,9 @@ var trunk_page := 0
 var trunk_of: Vehicle = null       # 짐칸을 열어 둔 탈것
 var _ztick := 0.0
 var _zactive := {}                # 좀비를 풀어 둔 구역들
+var _nests := {}                  # 구역 → 처음부터 거기 있던 좀비 중 남은 것들 [x, y, 종류]
+var page := ""                    # 읽고 있는 쪽지나 벽보
+var page_at := Vector2.ZERO
 var _zpop := {}                   # 구역 → [남은 좀비 수, 그걸 센 날] (멀어져서 거둔 구역)
 
 var test_map := false             # 자동 시험에서만 true로 둬요
@@ -349,6 +352,8 @@ func _process(delta: float) -> void:
 		shop_open = false
 	if bed_open and (player.near_kind != "D" or player.dead):
 		bed_open = false
+	if page != "" and (player.dead or player.position.distance_to(page_at) > 70.0):
+		page = ""
 	if pet_of != null and (player.near_pet != pet_of or player.dead or not is_instance_valid(pet_of)):
 		pet_of = null
 	if player.dead:
@@ -381,6 +386,8 @@ func _process(delta: float) -> void:
 		hud.set_trade(player.trunk_menu_text(trunk_of, trunk_taking, trunk_page))
 	elif bed_open:
 		hud.set_trade(_bed_menu_text(player.near_cell))
+	elif page != "":
+		hud.set_trade(page)
 	elif pet_of != null:
 		hud.set_trade(ranch.menu_text(pet_of))
 	elif shop_open:
@@ -482,7 +489,7 @@ func _update_home_lamps() -> void:
 	var near: Array[Array] = []
 	if cycle.darkness > 0.05 and world.floors.now == 0:
 		for cell: Vector2i in world.facilities:
-			if not world.facilities[cell]["type"] in ["W", "D", "S"]:
+			if not world.facilities[cell]["type"] in ["W", "D", "S"] or not world.by_zone(cell):
 				continue
 			# 지붕에 덮여 안 보이는 방의 불빛은 새어 나오지 않아요.
 			if world.is_indoor(cell) and world.building_at(cell) != world.building_at(world.cell_of(player.position)):
@@ -582,6 +589,8 @@ func _unhandled_input(event: InputEvent) -> void:
 						_touch_pet()
 					elif player.near_lift:
 						lift.press()
+					elif player.near_note.x >= 0:
+						read_note()
 					elif player.near_stray != null and player.near_door.x < 0:
 						hud.show_message(ranch.feed(player.near_stray), 2.5)
 					elif player.use_vehicle():
@@ -796,10 +805,20 @@ func _touch_pet() -> void:
 	Sfx.play("ui")
 
 
+## 앞에 있는 쪽지나 벽보를 읽어요.
+func read_note() -> void:
+	var t := world.thing_at(player.near_note) if player.level == 0 else world.top_at(player.near_note)
+	close_text()
+	page = String(t.get("text", ""))
+	page_at = player.position
+	Sfx.play("page")
+
+
 ## 글로 된 창(거래, 기술, 수첩 등)을 닫아요. 이 창들은 한 번에 하나만 떠요. 닫은 게 있으면 true
 func close_text() -> bool:
-	var any := build_open or note_open or trade_open or craft_open or shop_open or bed_open or skills_open or books_open or dev_open or diff_open or trunk_open or pet_of != null
+	var any := build_open or note_open or trade_open or craft_open or shop_open or bed_open or skills_open or books_open or dev_open or diff_open or trunk_open or pet_of != null or page != ""
 	pet_of = null
+	page = ""
 	build_open = false
 	note_open = false
 	trade_open = false
@@ -1444,7 +1463,11 @@ func _stream_zombies() -> void:
 	for z: Zombie in zombies.get_children():
 		var key := world.sector_key(world.cell_of(z.position))
 		if far.has(key):
-			far[key] += 1
+			if z.has_meta("nest") and z.get_meta("nest") == key:
+				var c := world.cell_of(z.position)
+				_nests[key].append([c.x, c.y, z.kind])
+			else:
+				far[key] += 1
 		elif _zactive.has(key) or _cheb(key, pk) < 3:
 			continue
 		zombies.remove_child(z)
@@ -1463,6 +1486,14 @@ func _activate(key: Vector2i) -> void:
 		var day: int = cycle.day if cycle != null else 1
 		n = mini(target, int(_zpop[key][0]) + ceili(target * 0.3 * maxi(0, day - int(_zpop[key][1]))))
 	_add_zombies(key, n)
+	# 마을과 대피소, 막힌 집에는 처음부터 있던 놈들이 있어요. 남겨 두고 떠났으면 그 자리에 그대로 있어요.
+	var nest: Array = _nests.get(key, world.foes_of(key))
+	_nests[key] = []
+	for f: Array in nest:
+		var at := Vector2i(int(f[0]), int(f[1]))
+		if randf() > 0.35 + Difficulty.zombie_count / 110.0 or not world.walkable(at, 0):
+			continue
+		_make_zombie(at, String(f[2])).set_meta("nest", key)
 
 
 ## 이 구역의 아무 곳에나 좀비 n마리를 놓아요. 플레이어 눈앞, 생존자 거점, 시작 광장은 피해요.
@@ -1499,7 +1530,7 @@ func _rebalance(full: bool) -> void:
 			for z: Zombie in list:
 				if extra <= 0:
 					break
-				if z.state != Zombie.State.CHASE and z.position.distance_to(player.position) > 500.0:
+				if z.state != Zombie.State.CHASE and not z.has_meta("nest") and z.position.distance_to(player.position) > 500.0:
 					zombies.remove_child(z)
 					z.queue_free()
 					extra -= 1

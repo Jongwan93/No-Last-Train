@@ -1,5 +1,5 @@
 extends SceneTree
-## 가구, 탈것, 시설 그림을 구워요.  godot --path . -s <이 파일의 전체 경로> -- 저장할폴더 [furn | veh | site]
+## 가구, 탈것, 시설 그림을 구워요.  godot --path . -s <이 파일의 전체 경로> -- 저장할폴더 [furn | veh | site | trace]
 ## 조각 하나 = [u0, v0, u1, v1, z0, z1, 색, 재질, 둥글기, 모양, 앞뒤로 좁아짐, 앞으로 밀림, 좌우로 좁아짐]
 ##   u = 벽을 따라 가로(0~1), v = 벽에서 방 안쪽으로(0~1), z = 높이(픽셀. 사람 키가 52쯤)
 ##   재질: 1 나무, 2 쇠, 3 천, 4 유리, 5 풀, 6 칠(게임에서 색을 곱해요), 7 빛, 8 그 밖, 9 천 (게임에서 색을 곱해요), 10 정해진 색의 칠, 11 얼룩무늬
@@ -44,6 +44,15 @@ func _initialize() -> void:
 			if args.size() > 2 and not args[2].split(",").has(id):
 				continue
 			await _sheet("s_" + id, all[id], 1, Vector2i(88, 100), Vector2i(44, 76), 0)
+	if part in ["", "trace"]:
+		# 사람들이 남긴 것들. animals.py가 짐승 그림과 함께 모아요
+		var made: Object = load(get_script().resource_path.get_base_dir() + "/trace_props.gd").new()
+		var all: Dictionary = made.all()
+		for id: String in all:
+			if args.size() > 2 and not args[2].split(",").has(id):
+				continue
+			var size: Array = made.WIDE.get(id, [Vector2i(108, 120), Vector2i(54, 88)])
+			await _sheet("j_" + id, all[id], 1, size[0], size[1], 0)
 	if part in ["", "veh"]:
 		var one: String = args[2] if args.size() > 2 else ""      # 하나만 구울 때 그 이름
 		var others := _others()
@@ -90,7 +99,7 @@ func _sheet(id: String, parts: Array, n: int, cell: Vector2i, foot: Vector2i, wa
 			_send(r.material, parts, i, n, way)
 			var veh := id.begins_with("v_")
 			for pair: Array in [["cell", Vector2(cell)], ["foot", Vector2(foot)], ["dirt", 0.1 if veh else 0.35], ["glossy", 1.0 if veh else 0.0],
-					["reach", 0.45 if id.begins_with("f_") else (0.9 if id.begins_with("s_") else (3.2 if shadow else 0.0))]]:
+					["reach", 0.45 if id.begins_with("f_") else (0.9 if id.begins_with("s_") or id.begins_with("j_") else (3.2 if shadow else 0.0))]]:
 				r.material.set_shader_parameter(pair[0], pair[1])
 		for k in 2:
 			await process_frame

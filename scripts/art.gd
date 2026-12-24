@@ -32,6 +32,9 @@ static func ready() -> bool:
 				beasts = load("res://assets/art/animals.png")
 				_px2 = Vector2.ONE / beasts.get_size()
 				var more: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/animals.json"))
+				for id: String in more.get("@", {}):
+					_at[id] = _entry(more["@"][id], 0, true)      # 사람들이 남긴 것들 (traces.gd)
+				more.erase("@")
 				for who: String in more:
 					for anim: String in more[who]:
 						_people.get_or_add(who, {})[anim] = more[who][anim]

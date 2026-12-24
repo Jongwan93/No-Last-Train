@@ -52,7 +52,7 @@ func _go() -> void:
 	for dy in range(-far, far + 1):
 		for dx in range(-far, far + 1):
 			var c := here + Vector2i(dx, dy)
-			if Vector2(dx, dy).length() * WorldMap.TILE > _r or not _world.can_bash(c):
+			if Vector2(dx, dy).length() * WorldMap.TILE > _r or not (_world.can_bash(c) or _world.tile_at(c) == "J"):
 				continue
 			if _world.parked.has(c):
 				if done.has(_world.parked[c]):

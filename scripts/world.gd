@@ -47,7 +47,8 @@ const GROUND := ".,:fo"         # 지상에서 걸을 수 있는 칸: 포장길,
 const OPEN := ".,:"             # 그중 지붕 없는 맨땅 (짓거나 나타날 수 있는 곳)
 const FENCE_HP := 120.0        # 울타리 내구도 (덩치 좀비만 부술 수 있어요)
 const TRAP_USES := 3
-const NAMES: Array[String] = ["민준", "서연", "도윤", "하은", "지호", "수아", "태양", "유나", "건우", "지안", "현우", "소희", "준서", "나래", "성민", "보라"]
+const NAMES: Array[String] = ["민준", "서연", "도윤", "하은", "지호", "수아", "태양", "유나", "건우", "지안", "현우", "소희", "준서", "나래", "성민", "보라",
+	"영숙", "재훈", "미경", "동현", "은정", "상우", "혜린", "기태", "정아", "용수", "가람", "선영", "태호", "윤슬", "경민", "주희"]
 const TRAP_DAMAGE := 60.0
 const ZONE_MAX_CELLS := 120   # 이보다 넓으면 안전 구역으로 안 쳐요
 const MAP_SIZE := 96          # (자동 시험용 지도에서만) 시작 지점에서 먼 정도를 재는 기준
@@ -154,6 +155,8 @@ var _next_zone := 0
 var _zone_rev := 0            # 안전 구역이 생기거나 없어질 때마다 올라가요
 var _spilled := false         # 방금 올린 구역 때문에 이웃 구역에 걸친 안전 구역이 생겼는지
 var _settlements := {}        # 상인이 있는 안전 구역 번호들
+var things_rev := 0           # 사람들이 남긴 것(Sector.things)이 바뀔 때마다 올라가요
+var _tops_block := {}         # 옥상에서 길을 막는 것이 있는 칸
 var _claimed := {}            # 내 바리케이드나 시설이 있는 안전 구역 번호들
 
 
@@ -189,8 +192,9 @@ func new_world(p_seed: int) -> void:
 func _reset() -> void:
 	_wait_jobs()
 	for d: Dictionary in [barricade_hp, fence_hp, loot, facilities, buildings, furniture, door_hp, broken_doors, traps,
-			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed]:
+			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed, _tops_block]:
 		d.clear()
+	things_rev += 1
 	ziplines.clear()
 	bridges.clear()
 	floors.reset()
@@ -395,6 +399,10 @@ func _install(s: Sector) -> void:
 		buildings[s.bid_base + i] = s.buildings[i]
 	furniture.merge(s.furniture, true)
 	loot.merge(s.loot, true)
+	things_rev += 1
+	for c: Vector2i in s.tops:
+		if Traces.THINGS[s.tops[c]["id"]].get("solid", false):
+			_tops_block[c] = true
 	for c in s.traders:
 		trader_cells[c] = true
 	var beds := false
@@ -440,6 +448,9 @@ func _evict(key: Vector2i) -> void:
 		furniture.erase(c)
 	for k: Vector3i in s.loot:
 		loot.erase(k)
+	things_rev += 1
+	for c: Vector2i in s.tops:
+		_tops_block.erase(c)
 	for i in s.buildings.size():
 		buildings.erase(s.bid_base + i)
 	var beds := false
@@ -634,7 +645,7 @@ static func height_of(n: int) -> float:
 func walkable(cell: Vector2i, level: int) -> bool:
 	if level == 0:
 		return GROUND.contains(tile_at(cell)) and inside(cell) and not parked.has(cell)
-	return inside(cell) and (roof_of(cell) == level or bridges.has(Vector3i(cell.x, cell.y, level)))
+	return inside(cell) and (roof_of(cell) == level and not _tops_block.has(cell) or bridges.has(Vector3i(cell.x, cell.y, level)))
 
 
 ## 옥상 끝에서 그 방향으로 널빤지를 걸칠 칸들. 건너편에 같은 높이의 옥상이 없거나 너무 멀면 빈 목록
@@ -703,7 +714,7 @@ func iso(pos: Vector2) -> Vector2:
 
 ## 사람(약탈자)이 지나갈 수 있는 칸인지. 거리는 물론이고 울타리, 바리케이드, 가판대도 넘어서 지나가요.
 func passable_over(cell: Vector2i) -> bool:
-	return ".,:FBSfod".contains(tile_at(cell)) and inside(cell)
+	return ".,:FBSJfod".contains(tile_at(cell)) and inside(cell)
 
 
 func can_pass_over(pos: Vector2, radius: float) -> bool:
@@ -1078,11 +1089,73 @@ func remove_facility(cell: Vector2i) -> bool:
 	return true
 
 
-## 주민이 없는 침상 하나. 없으면 (-1, -1).
+## 이 칸에 사람들이 남긴 것. 없으면 빈 Dictionary
+func thing_at(cell: Vector2i) -> Dictionary:
+	var s := _sector_at(cell)
+	return s.things.get(cell, {}) if s != null else {}
+
+
+## 이 칸의 옥상에 남긴 것
+func top_at(cell: Vector2i) -> Dictionary:
+	var s := _sector_at(cell)
+	return s.tops.get(cell, {}) if s != null else {}
+
+
+## 두 칸짜리의 나머지 칸이면 본체가 있는 칸을 돌려줘요.
+func thing_root(cell: Vector2i) -> Vector2i:
+	var t := thing_at(cell)
+	return Vector2i(int(t["of"][0]), int(t["of"][1])) if t.has("of") else cell
+
+
+## 남긴 것을 치워요. 길을 막던 자리는 원래 바닥으로 돌아가요. 있던 것을 돌려줘요.
+func take_thing(cell: Vector2i) -> Dictionary:
+	var root := thing_root(cell)
+	var was := thing_at(root)
+	if was.is_empty():
+		return {}
+	var around: Array[Vector2i] = [root]
+	if Traces.THINGS[was["id"]].get("big", false):
+		around.append_array([root - Vector2i.ONE, root - Vector2i(1, 0), root - Vector2i(0, 1)])
+	for c in around:
+		var t := thing_at(c)
+		if t.is_empty():
+			continue
+		_sector_at(c).things.erase(c)
+		touch(c)
+		if tile_at(c) == "J":
+			set_tile(c, t.get("under", "."))
+			_rezone(c)
+	things_rev += 1
+	changed.emit()
+	return was
+
+
+## 하나를 새로 놓아요. 놓았으면 true
+func put_thing(cell: Vector2i, one: Dictionary) -> bool:
+	var s := _sector_at(cell)
+	if s == null or s.things.has(cell) or not walkable(cell, 0):
+		return false
+	if Traces.THINGS[one["id"]].get("solid", false):
+		one["under"] = tile_at(cell)
+		set_tile(cell, "J")
+		_rezone(cell)
+	s.things[cell] = one
+	touch(cell)
+	things_rev += 1
+	changed.emit()
+	return true
+
+
+## 이 구역에 처음부터 있던 좀비들
+func foes_of(key: Vector2i) -> Array:
+	return _sectors[key].foes if _sectors.has(key) else []
+
+
+## 주민이 없는 내 거점의 침상 하나. 없으면 (-1, -1). 버려진 마을의 침상은 둘레를 막기 전까지는 안 쳐요.
 func free_bed() -> Vector2i:
 	for cell: Vector2i in facilities:
 		var f: Dictionary = facilities[cell]
-		if f["type"] == "D" and f["resident"] == "":
+		if f["type"] == "D" and f["resident"] == "" and by_zone(cell):
 			return cell
 	return Vector2i(-1, -1)
 
@@ -1110,6 +1183,14 @@ func remote_beds() -> Array[Vector2i]:
 func is_base(cell: Vector2i) -> bool:
 	var z := zone_of(cell)
 	return z >= 0 and (_claimed.has(z) or _settlements.has(z))
+
+
+## 이 칸 바로 옆이 안전 구역인지 (시설은 안전 구역의 칸으로 안 쳐서, 옆을 봐야 해요)
+func by_zone(cell: Vector2i) -> bool:
+	for dir in DIRS:
+		if _zone_of.has(cell + dir):
+			return true
+	return false
 
 
 ## 침상에 주민을 들이거나(name) 내보내요(빈 문자열).
@@ -1209,6 +1290,8 @@ func door_toward(from: Vector2, goal: Vector2) -> Vector2i:
 
 ## 이 울타리를 덩치 좀비가 부술 수 있는지. 생존자 거점의 울타리는 못 부숴요.
 func can_break_fence(cell: Vector2i) -> bool:
+	if tile_at(cell) == "J":
+		return true
 	if tile_at(cell) != "F":
 		return false
 	for dir in DIRS:
@@ -1242,6 +1325,10 @@ func damage_barrier(cell: Vector2i, amount: float) -> void:
 		fence_hp[cell] = fence_hp.get(cell, FENCE_HP) - amount
 		if fence_hp[cell] <= 0.0:
 			fence_hp.erase(cell)
+			if tile_at(cell) == "J":
+				take_thing(cell)
+				fence_broken.emit(cell)
+				return
 			set_tile(cell, ".")
 			_rezone(cell)
 			changed.emit()
@@ -1522,7 +1609,11 @@ func _write_down(s: Sector) -> Dictionary:
 	for c: Vector2i in broken_doors:
 		if s.has(c):
 			broken.append([c.x, c.y])
-	return {"kind": s.kind, "tier": s.tier, "pave": Marshalls.raw_to_base64(s.paving.compress(FileAccess.COMPRESSION_DEFLATE)), "w": s.w, "h": s.h, "vehicles": s.vehicles.duplicate(true), "rows": rows, "buildings": s.buildings.duplicate(true), "furniture": furn,
+	for side: Dictionary in [s.things, s.tops]:
+		for c: Vector2i in side:
+			side[c]["x"] = c.x
+			side[c]["y"] = c.y
+	return {"kind": s.kind, "tier": s.tier, "things": s.things.values().duplicate(true), "tops": s.tops.values().duplicate(true), "foes": s.foes, "pave": Marshalls.raw_to_base64(s.paving.compress(FileAccess.COMPRESSION_DEFLATE)), "w": s.w, "h": s.h, "vehicles": s.vehicles.duplicate(true), "rows": rows, "buildings": s.buildings.duplicate(true), "furniture": furn,
 		"loot": crates, "facilities": fac, "traps": trap_list, "bhp": bhp, "under": under, "broken": broken,
 		"upper": Floors.pack(s.upper), "left": pending_left.get(s.key, now)}
 
