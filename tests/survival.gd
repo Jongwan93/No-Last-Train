@@ -225,3 +225,54 @@ func storage(m) -> void:
 	ok(SaveGame.write(m), "save"); w.facilities[e]["items"].clear(); ok(SaveGame.read(m), "load"); ok(w.facilities.get(e, {}).get("items", {}).get("fish", 0) == 1, "contents saved: %s" % [w.facilities.get(e, {})])
 	print(p.build_menu_text(0)); print(p.build_menu_text(1)); ok(p.build_pages() == 2, "two pages of things to build"); m.trader.reputation = 50.0; p.stuff = {"jerky": 2}; var cash: int = p.money; print(m.trader.gear_menu_text(p, 6)); print(m.trader.buy_gear(p, 0, 6)); ok(p.money > cash and p.stuff["jerky"] == 1, "sold some")
 	p.set_process(true)
+func happen(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var ev = m.events; ev.auto = false
+	var kinds := {}; var most := 0
+	for day in range(1, 200):
+		var plan: Array = WorldEvents.plan_of(day, 777); most = maxi(most, plan.size())
+		for e in plan: kinds[e[0]] = kinds.get(e[0], 0) + 1
+	print(kinds); ok(kinds.size() == 10 and kinds["rescue"] == 1 and WorldEvents.plan_of(1, 777).is_empty() and most <= 4, "every kind turns up sooner or later")
+	p.position = w.center_of(yard(m, 9, 9) + Vector2i(4, 4)); await wait(0.3); p.set_process(false)
+	# 보급품
+	var e: Dictionary = ev.plan("drop", w.now, 0.2); ok(not e.is_empty(), "a place for it"); await wait(0.7); ok(e["step"] == 1 and ev.air.size() == 1, "the plane is up")
+	for i in 400:
+		ev._fly(0.05); ev._fall(0.05)
+	ok(e["step"] == 3 and ev.air.is_empty() and ev.falling.is_empty(), "dropped and gone")
+	var c: Vector2i = w.cell_of(WorldEvents.spot(e)); var got: Dictionary = w.loot.get(Vector3i(c.x, c.y, 0), {}).get("items", {}); print(got); ok(got.get("bandage", 0) == 3 and got.get("shield", 0) == 1, "supplies on the ground")
+	# 추락
+	var before: int = m.vehicles.get_child_count(); e = ev.plan("crash", w.now, 0.5); ev.live.erase(e); ev.live.append(e); await wait(0.7)
+	for i in 400: ev._fly(0.05)
+	await wait(0.6); print(ev.air.size(), e, before, m.vehicles.get_child_count()); ok(ev.air.is_empty() and m.vehicles.get_children().any(func(v): return v.id.begins_with("crash")), "a wreck stays"); quiet(m)
+	# 무장 헬기: 밖에 있으면 맞고, 지붕 아래면 안 맞아요
+	p.health = 100.0; p.set_process(false); ev._launch("helicopter", p.position + Vector2(500, 0), p.position, "gun", e); var hit := false
+	for i in 50:
+		for a in ev.air: a["shoot"] = 0.0
+		ev._fly(0.1); await wait(0.05); hit = hit or p.health < 100.0; p.wounds = {}; p.health = 100.0
+	ok(hit, "in the open it hits me: %.0f" % p.health); await wait(0.6)
+	for a in ev.air: a["left"] = 0.01
+	for i in 200: ev._fly(0.05)
+	ok(ev.air.is_empty(), "and leaves"); p.health = 100.0
+	# 큰 무리
+	quiet(m); await wait(0.1); ok(ev.march(16), "a horde"); var first: Vector2 = ev.horde[0].position; ok(first.distance_to(p.position) > 1300.0, "from out of sight"); await wait(3.5)
+	var on: int = ev.horde.filter(func(z): return z.state == 1).size(); ok(on > 12, "%d of them walk together" % on); quiet(m); ev.horde.clear()
+	for k in ["shots", "wreck", "camp", "call"]: e = ev.plan(k, w.now - 500.0, 0.6); e["step"] = 2
+	await wait(1.2); ok(ev.live.filter(func(x): return x["kind"] in ["shots", "wreck", "camp", "call"] and x["step"] == 3).size() == 4, "traces are laid when I come near")
+	p.in_safe_zone = true; var n: int = ev.live.size(); ok(SaveGame.write(m), "save"); ev.live = []; ok(SaveGame.read(m) and ev.live.size() == n, "remembered: %d" % n); p.set_process(true)
+	# 날씨
+	var seen := {}
+	for day in range(1, 1200): var sp: String = Weather.spell_of(day, 777); seen[sp] = seen.get(sp, 0) + 1
+	print(seen); ok(seen.size() == 5 and seen[""] > 800, "strange weather now and then"); var t := 0
+	for day in range(1, 1200):
+		if Weather.spell_of(day, 777) == "typhoon": t = day; break
+	ok(Weather.rain_at((t - 1) * 7200.0 + 3000.0, 777) > 0.7 and Weather.wind_at((t - 1) * 7200.0 + 3000.0, 777, 1.0) > 0.9, "a typhoon on day %d" % t)
+func radio(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var r = m.radio; m.events.auto = false; p.stuff = {"radio": 1}; await wait(0.2)
+	print(Items.use(p, "radio")); ok(not r.on, "no battery"); p.add_item("battery", 1); m.ask = null; Items.use(p, "radio"); await wait(0.9); ok(r.on and m.ask != null, "on"); print(m.ask.text())
+	m.cycle.day = 6; m.events.plan("drop", w.now + 900.0, 0.4); m.events.plan("horde", w.now + 1900.0, 0.4); m.events.plan("call", w.now - 10.0, 0.7); m.events.plan("rescue", w.now + 1000.0, 0.4); m.events.plan("gunship", w.now + 1000.0, 0.4)
+	for i in 5: print(Radio.DIAL[i], r.lines(i).map(func(x): return x[0]))
+	ok(r.lines(0).size() >= 6 and r.lines(4).size() == 1, "news of the day"); ok(m.events.marks().is_empty(), "nothing known yet")
+	for i in 8: r.say()
+	ok(m.events.marks().size() >= 2, "what I heard goes on the map: %s" % [m.events.marks()]); m.ask.turned(-1); ok(r.dial == 4, "dial turns")
+	m.cycle.day = 70; r.dial = 1; ok(r.lines(1).is_empty(), "stations fall silent"); r.power = 0.05; await wait(0.3); ok(not r.on, "battery runs out")
+	var z = m.make_zombie_at(p.position + Vector2(80, 0)); z.set_process(false); r.on = true; r.power = 100.0; r.say(); ok(z.state != 0, "they hear it"); z.queue_free()
+	print(Radio.garble("하나 둘 셋 넷 다섯 여섯 일곱 여덟", 0.5))

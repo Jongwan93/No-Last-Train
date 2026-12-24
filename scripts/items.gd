@@ -47,6 +47,9 @@ const LIST := {
 	"butane": {"name": "부탄가스", "weight": 0.3, "color": "d8c840", "group": "o", "price": 10, "rep": 0, "note": "버너에 꽂아요. 한 통으로 네 번쯤 요리해요"},
 	"rod": {"name": "낚싯대", "weight": 0.6, "color": "8a7a5a", "group": "o", "use": "낚시", "price": 25, "rep": 0, "note": "물가에서 써요. 상한 음식을 미끼로 쓰면 잘 물어요"},
 	"soap": {"name": "비누", "weight": 0.1, "color": "f0d8e0", "group": "o", "price": 6, "rep": 0, "note": "물가에서 씻을 때 써요"},
+	# 라디오 (radio.gd)
+	"radio": {"name": "휴대용 라디오", "weight": 0.5, "color": "6a5a48", "group": "o", "use": "켜기", "price": 30, "rep": 0, "note": "건전지로 돌아가요. 아직 방송하는 데가 있을지도 몰라요"},
+	"battery": {"name": "건전지", "weight": 0.1, "color": "c89a3a", "group": "o", "price": 9, "rep": 0, "note": "라디오에 넣어요"},
 	# 소리 (lures.gd)
 	"alarmclock": {"name": "자명종", "weight": 0.3, "color": "d8473c", "group": "o", "use": "던지기", "price": 16, "rep": 0, "note": "태엽을 감아 던지면 몇 초 뒤에 한참 울려요"},
 	"firecracker": {"name": "폭죽", "weight": 0.1, "color": "c23b2a", "group": "o", "use": "던지기", "price": 12, "rep": 0, "note": "불을 붙여 던지면 요란하게 터져요. 멀리 있는 좀비까지 불러요"},
@@ -69,8 +72,8 @@ const LOOT := {
 	"fire": [["w:crowbar", 0.15, 1]],
 	"guns": [["pick", 0.08, 3]],
 	"clothes": [["alarmclock", 0.08, 1]],
-	"locker": [["water", 0.09, 1], ["juice", 0.07, 1], ["soap", 0.05, 1], ["disinfect", 0.06, 1], ["painkiller", 0.06, 1]],
-	"goods": [["can", 0.13, 2], ["ramen", 0.14, 3], ["water", 0.13, 2], ["butane", 0.07, 2], ["burner", 0.03, 1], ["rod", 0.025, 1], ["soap", 0.07, 2], ["disinfect", 0.05, 1], ["painkiller", 0.06, 1], ["firecracker", 0.09, 3], ["alarmclock", 0.05, 1], ["airhorn", 0.03, 1]],
+	"locker": [["radio", 0.03, 1], ["battery", 0.05, 2], ["water", 0.09, 1], ["juice", 0.07, 1], ["soap", 0.05, 1], ["disinfect", 0.06, 1], ["painkiller", 0.06, 1]],
+	"goods": [["radio", 0.03, 1], ["battery", 0.08, 2], ["can", 0.13, 2], ["ramen", 0.14, 3], ["water", 0.13, 2], ["butane", 0.07, 2], ["burner", 0.03, 1], ["rod", 0.025, 1], ["soap", 0.07, 2], ["disinfect", 0.05, 1], ["painkiller", 0.06, 1], ["firecracker", 0.09, 3], ["alarmclock", 0.05, 1], ["airhorn", 0.03, 1]],
 	"arms": [["booster", 0.05, 1], ["shield", 0.05, 1], ["antibiotic", 0.05, 1]],
 }
 const LOOT_FAR := {
@@ -127,6 +130,11 @@ static func use(p: Player, id: String) -> String:
 	if LIST[id].has("eat"):
 		return p.home.eat(id) if p.home != null else ""
 	match LIST[id]["use"]:
+		"켜기" when id == "radio":
+			p.radio.main.open_ask(Radio.RadioAsk.new(p.radio))
+			if not p.radio.on:
+				return p.radio.flip()
+			return ""
 		"켜기":
 			p.home.main.open_ask(p.home.cook_ask(Vector2i(-1, -1)))
 			return ""

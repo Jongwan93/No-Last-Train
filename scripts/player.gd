@@ -178,6 +178,7 @@ var home: Homestead = null        # 물, 요리, 보관함 (main.gd가 넣어요
 var born := {}                    # 상하는 음식 → 생긴 때의 평균
 var incoming := NAN               # 지금 받는 음식이 생긴 때 (비었으면 방금)
 var gas := 0                      # 버너에 꽂은 가스로 할 수 있는 요리 수
+var radio: Radio = null
 var lures: Lures = null           # 소리 나는 물건들 (main.gd가 넣어요)
 var throwing := ""                # 던지려고 손에 든 것
 var _horn := 0.0
@@ -976,7 +977,7 @@ func _move(delta: float) -> void:
 			regen *= 2.0
 		if hunger > 70.0:
 			regen *= 0.6 if hunger > 90.0 else 0.8
-		var cold: float = WorldMap.SEASON_REGEN[world.season]   # 겨울에는 쉽게 지쳐요
+		var cold: float = WorldMap.SEASON_REGEN[world.season] * (0.6 if world.spell in ["cold", "heat"] and not sheltered() else 1.0)   # 겨울에는 쉽게 지쳐요
 		var warm := (0.5 if worn.get("neck", "") == "scarf" else 0.0) + (0.5 if body_armor == "fleece" else 0.0)
 		regen *= lerpf(cold, 1.0, warm) * vit.vigor()
 		regen *= (1.0 - CHILL[world.season] * wet / 100.0) * (1.0 - 0.45 * drowsy())
@@ -2687,6 +2688,11 @@ func sheltered() -> bool:
 	if vehicle != null:
 		return vehicle.stats()["cover"]
 	return level == 0 and world.is_indoor(world.cell_of(position))
+
+
+## 입과 코를 가리는 것을 쓰고 있는지
+func masked() -> bool:
+	return worn.has("mask")
 
 
 func _update_wet(delta: float) -> void:

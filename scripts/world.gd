@@ -135,6 +135,7 @@ var player_zone := -1         # 플레이어가 지금 들어가 있는 안전 �
 var _sectors := {}            # 구역 좌표 → Sector (지금 올라와 있는 구역)
 ## 다녀온 사이에 시간이 흐른, 아직 정산 안 한 구역 → 떠난 시각 (base_sim.gd가 정산하고 지워요)
 var pending_left := {}
+var spell := ""              # 오늘의 이상한 날씨 (weather.gd의 spell_of)
 var heat := 1.0               # 폭염이면 더 커요. 목이 그만큼 빨리 말라요 (events.gd)
 var now := 0.0                # 게임이 시작된 뒤 흐른 시간(초). day_cycle.gd가 갱신해요
 var _snaps := {}              # 구역 좌표 → 기억해 둔 내용 (바뀐 채로 치워졌고 아직 파일에 안 적은 구역)
@@ -1446,7 +1447,7 @@ func drop_loot(cell: Vector2i, level: int, items: Dictionary) -> void:
 		loot[key] = {"items": {"drop": 1}, "searched": false}
 	var pile: Dictionary = loot[key]["items"].duplicate() if not loot[key]["searched"] else {}
 	for name: String in items:
-		pile[name] = items[name] if name.begins_with("wear:") else int(pile.get(name, 0)) + int(items[name])
+		pile[name] = items[name] if name.begins_with("wear:") or name.begins_with("born:") else int(pile.get(name, 0)) + int(items[name])
 	loot[key] = {"items": pile, "searched": false}
 	var s := _sector_at(cell)
 	if s != null:

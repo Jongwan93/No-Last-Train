@@ -55,6 +55,8 @@ var raiders: Node
 var wildlife: Wildlife            # 짐승들
 var locks: Locks                  # 잠긴 문과 차, 경보기
 var lock_panel: LockPanel
+var events: WorldEvents           # 헬기, 보급품, 떠도는 무리
+var radio: Radio
 var home: Homestead               # 물, 요리, 보관함
 var build_page := 0
 var lures: Lures                  # 던져서 소리로 꾀어내는 것들
@@ -233,6 +235,24 @@ func _ready() -> void:
 	add_child(lures)
 	player.lures = lures
 	view.under.append(lures)
+	events = WorldEvents.new()
+	events.main = self
+	events.world = world
+	events.player = player
+	events.cycle = cycle
+	events.auto = not skip_intro and not test_map
+	add_child(events)
+	cycle.day_started.connect(events.on_day)
+	view.under.append(events)
+	view.over.append(events)
+	radio = Radio.new()
+	radio.main = self
+	radio.world = world
+	radio.player = player
+	radio.events = events
+	add_child(radio)
+	events.radio = radio
+	player.radio = radio
 	wildlife = Wildlife.new()
 	wildlife.world = world
 	wildlife.player = player
@@ -365,6 +385,7 @@ func _process(delta: float) -> void:
 		fire_lamp.position = world.iso(view.fire_at) - Vector2(0, 12)
 		fire_lamp.energy = cycle.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
+	hud.signs = events.marks()
 	hud.refresh(player)
 	_update_settlements(delta)
 	if not _raid_checked and not cycle.is_night and cycle.clock >= _raid_time:

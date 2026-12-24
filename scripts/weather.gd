@@ -21,10 +21,33 @@ var _boom_far := 0.0              # 얼마나 먼 번개인지 (0 = 바로 위, 
 var _rumble := 0.0                # 천둥이 울리고 있는 시간
 
 
+## 그날의 이상한 날씨: "" 보통, "heat" 폭염, "cold" 한파, "typhoon" 태풍, "dust" 먼지바람. 계절마다 다르고 가끔만 와요
+static func spell_of(day: int, salt: int) -> String:
+	if day < 4:
+		return ""
+	var season := DayCycle.season_of(day)
+	# 폭염과 한파는 사흘씩 이어져요.
+	var long := absi(hash([day / 3, salt, "spell"])) % 100
+	var one := absi(hash([day, salt, "spell"])) % 100
+	match season:
+		0: return "dust" if one < 9 else ""
+		1: return "typhoon" if one < 6 else ("heat" if long < 30 else "")
+		2: return "typhoon" if one < 7 else ""
+	return "cold" if long < 26 else ""
+
+
+## 태풍이 부는 정도 (0~1). 아침 늦게 와서 밤에 지나가요
+static func storm_at(now: float, salt: int) -> float:
+	if spell_of(int(now / (HALF * 2.0)) + 1, salt) != "typhoon":
+		return 0.0
+	var into := fmod(now, HALF * 2.0)
+	return clampf(minf(into - 700.0, 6600.0 - into) / 500.0, 0.0, 1.0)
+
+
 ## 지금 내리는 정도 (0 = 안 옴, 1 = 퍼부음). now = 첫날 아침부터 흐른 시간(초)
 static func rain_at(now: float, salt: int) -> float:
 	var slot := floori(now / HALF)
-	return maxf(_spell(now, slot, salt), _spell(now, slot - 1, salt))
+	return maxf(maxf(_spell(now, slot, salt), _spell(now, slot - 1, salt)), storm_at(now, salt) * (0.9 + 0.1 * sin(now / 41.0)))
 
 
 static func _spell(now: float, slot: int, salt: int) -> float:
@@ -50,7 +73,7 @@ static func _spell(now: float, slot: int, salt: int) -> float:
 static func wind_at(now: float, salt: int, rain: float) -> float:
 	var t := now + float(salt % 5000)
 	var calm := 0.5 + 0.5 * sin(t / 613.0) * sin(t / 251.0 + 1.3)
-	return clampf(0.12 + 0.4 * calm + 0.45 * rain, 0.0, 1.0)
+	return clampf(0.12 + 0.4 * calm + 0.45 * rain + 0.5 * storm_at(now, salt) + (0.4 if spell_of(int(now / (HALF * 2.0)) + 1, salt) == "dust" else 0.0), 0.0, 1.0)
 
 
 ## 소리가 얼마나 묻히는지에 쓰는 시끄러움 (0~1): 비는 꽤, 눈은 조금, 천둥은 크게

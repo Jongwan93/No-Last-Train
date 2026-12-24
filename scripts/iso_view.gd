@@ -23,6 +23,7 @@ const BED_TOP := 0.22                  # 침대 위에 누웠을 때의 높이 (
 const GROUND_WET := ".,:~"            # 빗방울이 튀는 칸
 var _corpses: Array[Dictionary] = [] # 쓰러진 좀비 (잠시 뒤 사라져요)
 var under: Array = []                # 바닥에 놓인 것을 그리는 것들 (draw_on을 가진 노드. main.gd가 넣어요)
+var over: Array[Node] = []            # draw_over(self)를 가진 것들. 건물보다 나중에 그려요 (하늘에 뜬 것, 연기)
 var _booms: Array[Dictionary] = []   # 터지는 중인 것들
 var _scorch: Array[Array] = []       # 그을린 자리 [어디, 반지름]
 var _rockets: Array[Dictionary] = [] # 날아가는 로켓과 유탄
@@ -576,6 +577,10 @@ func _draw_layer() -> void:
 	_flush()
 	_draw_ziplines()
 	_draw_signs()
+	_m = _batch
+	for u: Node in over:
+		u.draw_over(self)
+	_flush()
 	if world.floors.now == 0:
 		_draw_bits()
 

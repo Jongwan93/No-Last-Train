@@ -527,3 +527,15 @@ func shot_living(m) -> void:
 	m.player.stuff = {"meat": 2, "rawwater": 2, "veg": 1, "water": 1}; m.player.planks = 3; m.player.vit.thirst = 80.0; m.player.vit.gloom = 80.0; m.player.vit.stress = 60.0; m.player.vit.dirt = 90.0
 	m.player.near_kind = "C"; m.player.near_cell = c + Vector2i(0, 1); w.redraw_all() if w.has_method("redraw_all") else null
 	await create_timer(0.4).timeout; m.cam.reset_smoothing(); m.open_ask(m.home.cook_ask(c + Vector2i(0, 1)))
+## 하늘에서 벌어지는 일: 떨어진 헬기, 낙하산, 천막, 라디오 창
+func shot_sky(m) -> void:
+	var w = m.world; var ev = m.events; m.cycle.set_process(false); m.cycle.darkness = 0.0; w.darkness = 0.0; w.now = 9000.0
+	var p: Vector2 = m.player.position
+	var add := func(kind: String, off: Vector2, roll: float) -> void:
+		ev.live.append({"kind": kind, "at": 8800.0, "until": 9e9, "x": p.x + off.x, "y": p.y + off.y, "roll": roll, "step": 2, "known": false})
+	add.call("crash", Vector2(-260, -420), 0.6); add.call("camp", Vector2(330, -60), 0.8); add.call("drop", Vector2(-420, 60), 0.9)
+	await create_timer(1.0).timeout
+	for r in m.raiders.get_children(): r.queue_free()
+	for z in m.zombies.get_children(): z.set_process(false)
+	ev.falling.append({"at": p + Vector2(40, 330), "left": 3.6, "ev": ev.live[2]}); ev._launch("helicopter", p + Vector2(200, -250), p + Vector2(3000, 200), "pass", ev.live[0])
+	m.player.stuff = {"radio": 1, "battery": 1}; Items.use(m.player, "radio"); m.cam.reset_smoothing()

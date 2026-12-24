@@ -75,7 +75,9 @@ func _process(delta: float) -> void:
 		darkness = (total - clock) / FADE
 	world.darkness = darkness
 	world.season = season()
-	world.fog = fog()
+	world.spell = Weather.spell_of(day, world.seed)
+	world.heat = 1.0 + (0.8 * (1.0 - 0.6 * darkness) if world.spell == "heat" else 0.0)
+	world.fog = maxf(fog(), 0.85 * (1.0 - 0.5 * darkness) if world.spell == "dust" else 0.0)
 	world.now = (day - 1) * (DAY_LEN + NIGHT_LEN) + clock
 	world.rain = Weather.rain_at(world.now, world.seed)
 	world.wind = Weather.wind_at(world.now, world.seed, world.rain)

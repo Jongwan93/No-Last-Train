@@ -51,9 +51,9 @@ func hunt(m) -> void:
 	ok(m.player.near_animal == deer, "carcass in reach")
 	m.player.weapons = {"club": 60}; m.player.food = 0
 	m.player.carve(deer)
-	ok(m.player.food == 3, "no blade, half the meat: %d" % m.player.food)
-	var doe = herd[1]; doe.hurt(500.0, m.player.position); m.player.weapons["knife"] = 50; m.player.food = 0
-	m.player.carve(doe); ok(m.player.food == 5, "with a knife all of it: %d" % m.player.food)
+	ok(m.player.stuff.get("meat", 0) == 3, "no blade, half the meat: %d" % m.player.stuff.get("meat", 0))
+	var doe = herd[1]; doe.hurt(500.0, m.player.position); m.player.weapons["knife"] = 50; m.player.stuff = {}
+	m.player.carve(doe); ok(m.player.stuff.get("meat", 0) == 5, "with a knife all of it: %d" % m.player.stuff.get("meat", 0))
 	await wait(0.8); ok(not is_instance_valid(doe) or doe.is_queued_for_deletion(), "stripped carcass is cleared")
 	# 덫에 걸려요
 	var g: Array = m.wildlife.release("gorani", at(m, o, 7, 5), 1)

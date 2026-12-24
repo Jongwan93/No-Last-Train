@@ -184,6 +184,16 @@ func _daily(delta: float) -> float:
 	drunk = maxf(0.0, drunk - 100.0 / SOBER_TIME * delta)
 	var hot := 1.35 if p.world.season == 1 and not p.sheltered() else 1.0
 	thirst = minf(100.0, thirst + 100.0 / THIRST_TIME * (0.5 if p.asleep else 1.0) * (1.5 if p.sprinting else 1.0) * (1.6 if belly > 0.0 else 1.0) * hot * p.world.heat * delta)
+	# 이상한 날씨: 폭염에는 땡볕에서, 한파에는 젖은 채로 밖에 있으면 몸이 상해요. 먼지바람에는 기침이 나요.
+	var out_hp := 0.0
+	if not p.sheltered() and p.level <= 0:
+		if p.world.spell == "heat" and p.world.darkness < 0.3 and thirst > 75.0:
+			out_hp = 0.05
+		elif p.world.spell == "cold" and p.wet > 35.0:
+			out_hp = 0.07
+		elif p.world.spell == "dust" and p.world.darkness < 0.5 and not p.masked() and randf() < delta / 22.0:
+			Sfx.play("cough", p.position, -5.0)
+			p.world.make_noise(p.position, 150.0)
 	# 때는 날마다 끼고, 비를 맞으면 조금 씻겨요.
 	dirt = clampf(dirt + 100.0 / DIRT_TIME * delta - (p.world.rain * 0.06 * delta if not p.sheltered() and not p.world.snowing() else 0.0), 0.0, 100.0)
 	# 마음은 천천히 가라앉아요. 곁에 누가 있거나 볕 좋은 날에는 덜해요.
@@ -205,7 +215,7 @@ func _daily(delta: float) -> float:
 		stress = minf(100.0, stress + (3.0 + 2.2 * _chased) * p.perk_f("panic", 1.0) * (0.5 if drunk > 25.0 else 1.0) * delta)
 	else:
 		stress = maxf(0.0, stress - (5.0 if p.in_safe_zone else 2.2) * delta)
-	return 0.05 * delta if thirst >= 99.0 and p.health > 4.0 else 0.0
+	return (0.05 if thirst >= 99.0 and p.health > 4.0 else 0.0) * delta + (out_hp * delta if p.health > 15.0 else 0.0)
 
 
 func _friends() -> bool:
@@ -428,6 +438,10 @@ func vigor() -> float:
 func moods(out: Array) -> void:
 	if thirst > 45.0:
 		out.append(["thirst", 1 if thirst < 70.0 else (2 if thirst < 90.0 else 3), "목이 말라요" if thirst < 70.0 else ("목이 타요" if thirst < 90.0 else "입안이 바싹 말라서 어지러워요")])
+	if p.world.spell == "heat" and p.world.darkness < 0.3 and not p.sheltered():
+		out.append(["thirst", 1 if thirst < 75.0 else 3, "햇볕이 살을 태워요. 그늘로 가야 해요"])
+	elif p.world.spell == "cold" and not p.sheltered():
+		out.append(["wet", 1 if p.wet < 35.0 else 3, "숨이 얼어붙어요" if p.wet < 35.0 else "젖은 옷이 얼어붙고 있어요"])
 	if belly > 0.0:
 		out.append(["belly", 2, "배탈이 났어요"])
 	if stress > 35.0:

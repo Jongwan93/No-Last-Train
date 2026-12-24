@@ -23,6 +23,14 @@ static func build(s: Sfx) -> void:
 	s.add("sizzle", s._stream(s._noise(0.9, 0.5, 0.95), 0.12))
 	s.add("crackle", s._stream(s._join(s._noise(0.05, 4.0, 0.8), s._join(s._noise(0.09, 1.0, 0.03), s._noise(0.05, 4.0, 0.9))), 0.4))
 	s.add("splash", s._stream(s._mix(s._noise(0.4, 1.8, 0.4), s._tone(0.2, 420.0, 180.0, 2.0), 0.3), 0.35))
+	# 라디오와 하늘
+	s.add("static", s._stream(s._noise(0.7, 0.4, 0.8), 0.22))
+	var thump := s._mix(s._tone(0.1, 88.0, 46.0, 1.6, 0.25), s._noise(0.1, 1.6, 0.22), 1.2)
+	var gap := PackedFloat32Array()
+	gap.resize(int(0.012 * Sfx.RATE))
+	var rotor := s._join(thump, gap)
+	s.add("rotor", s._stream(s._join(s._join(rotor, rotor), s._join(rotor, rotor)), 0.8))
+	s.add("drone", s._stream(s._mix(s._tone(1.0, 118.0, 116.0, 0.06, 0.12, 1), s._tone(1.0, 123.0, 121.0, 0.06, 0.05, 1), 0.8), 0.4))
 	# 꾀어내는 소리
 	var trill := s._tone(0.045, 2300.0, 2250.0, 0.6)
 	var ring := trill

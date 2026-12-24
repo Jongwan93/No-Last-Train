@@ -38,6 +38,8 @@ var _map_dirty := false
 var _map_row := -1                # 그리는 중인 줄 (-1 = 안 그리는 중)
 var _map_next := Vector2i.ZERO    # 그리는 중인 그림의 왼쪽 위 칸
 var _map_img: Image
+var signs: Array = []             # 전체 지도에 적을 곳들: [칸, 글] (events.gd)
+var _wm_signs: Array[Label] = []
 var job_at := Vector2(-1, -1)     # 그 의뢰로 가야 할 칸
 var _wm_job: Label
 var _wm_root: UiWindow
@@ -179,6 +181,17 @@ func refresh(player: Player) -> void:
 		_wm_me_label.position = here + Vector2(8, -10)
 		_wm_job.visible = job_at.x >= 0.0
 		_wm_job.position = _wm_point(job_at / Region.S) - Vector2(8, 13)
+		while _wm_signs.size() < signs.size():
+			var l := _make_label(Vector2.ZERO, Vector2(160, 22), 16)
+			l.modulate = Color("9fd6ff")
+			remove_child(l)
+			_wm_root.add_child(l)
+			_wm_signs.append(l)
+		for i in _wm_signs.size():
+			_wm_signs[i].visible = i < signs.size()
+			if i < signs.size():
+				_wm_signs[i].text = "◆ " + signs[i][1]
+				_wm_signs[i].position = _wm_point(signs[i][0] / Region.S) - Vector2(8, 12)
 	_hint.text = player.hint if Difficulty.show_hints and not player.dead else ""
 
 
