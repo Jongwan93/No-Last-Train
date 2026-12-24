@@ -38,6 +38,14 @@ const WALL_STUB := 16.0   # 안을 들여다볼 때 남기는 벽 높이
 ## 가구 그림. 조각 하나 = [u0, v0, u1, v1, z0, z1, 색]
 ## u = 벽을 따라 가로(0~1), v = 벽에서 방 안쪽으로(0~1), z = 높이(픽셀)
 const FURN_ART := {
+	"medbed": [[0.1, 0.02, 0.9, 0.06, 4, 28, "aeb6b8"], [0.1, 0.06, 0.9, 0.95, 8, 17, "dfe5e6"], [0.11, 0.4, 0.89, 0.94, 17, 19, "7fb0b8"]],
+	"medcart": [[0.2, 0.08, 0.8, 0.5, 2, 25, "d3dadb"], [0.26, 0.12, 0.54, 0.18, 27, 42, "23282c"]],
+	"reception": [[0.0, 0.3, 1.0, 0.54, 0, 27, "7a5a3c"], [0.0, 0.26, 1.0, 0.58, 27, 30, "d8d4ca"]],
+	"clothesrack": [[0.1, 0.14, 0.4, 0.42, 14, 42, "a83a3a"], [0.42, 0.14, 0.66, 0.42, 14, 42, "26303c"], [0.68, 0.14, 0.9, 0.42, 14, 42, "c08a3a"]],
+	"mannequin": [[0.4, 0.26, 0.6, 0.38, 0, 24, "2c3a52"], [0.36, 0.23, 0.64, 0.41, 24, 42, "b8452f"], [0.44, 0.26, 0.56, 0.38, 42, 54, "e6ddd0"]],
+	"coffeebar": [[0.0, 0.04, 1.0, 0.52, 0, 24, "c3a27c"], [0.08, 0.1, 0.48, 0.4, 24, 38, "b9bfc1"]],
+	"cooler": [[0.08, 0.0, 0.92, 0.46, 0, 54, "d9dddd"], [0.12, 0.46, 0.88, 0.48, 5, 46, "39505a"]],
+	"hotelbed": [[0.0, 0.0, 1.0, 0.07, 0, 36, "5a3a2a"], [0.03, 0.07, 0.97, 0.98, 0, 18, "f0ede6"], [0.03, 0.66, 0.97, 0.86, 18, 20, "8a2f3a"]],
 	"locker": [[0.1, 0.05, 0.48, 0.45, 0, 38, "5f7482"], [0.52, 0.05, 0.9, 0.45, 0, 38, "566a78"]],
 	"gunrack": [[0.08, 0.04, 0.92, 0.38, 0, 36, "3a3f4a"], [0.16, 0.38, 0.24, 0.42, 6, 30, "1c1d20"], [0.46, 0.38, 0.54, 0.42, 6, 30, "1c1d20"], [0.76, 0.38, 0.84, 0.42, 6, 30, "1c1d20"]],
 	"armyrack": [[0.05, 0.04, 0.95, 0.42, 0, 34, "4a5236"], [0.12, 0.42, 0.88, 0.48, 8, 14, "2b2f22"], [0.12, 0.42, 0.88, 0.48, 20, 26, "2b2f22"]],
@@ -742,13 +750,60 @@ func _put_ghost(id: int) -> void:
 		made.rev = world.season
 		made.base = Vector2(_ox, _oy)
 		_m = made
-		_draw_plinth(Buildings.rect_of(world.buildings[id]))
+		if Art.ready():
+			_draw_stump(world.buildings[id])
+		else:
+			_draw_plinth(Buildings.rect_of(world.buildings[id]))
 		_m = _batch
 		_ghosts[id] = made
 	else:
 		made.rebase(Vector2(_ox, _oy))
 	_join(made)
 	_batch.cols.append_array(made.cols)
+
+
+## 나를 가려서 무릎 높이로 잘라 그린 건물: 바깥벽 밑동과 어둑한 바닥이 보여요. 문 자리는 문턱이 밝아요.
+func _draw_stump(b: Dictionary) -> void:
+	const TALL := 20.0
+	var r := Buildings.rect_of(b)
+	var mat := Art.facade(b["type"], Region._hash(r.position.x, r.position.y))
+	var look: Dictionary = Buildings.TYPES[b["type"]]
+	var paint := _faded(look["wall"], 0.1, 1.08) if mat == "siding" else Color.WHITE
+	var ground := Color(look["floor"]).lerp(Color("d8d4cc"), 0.45).darkened(0.52)
+	var tex := Art.at(Art.FLOORS.get(b["type"], "floor_tile"))
+	var up := Vector2(0, -TALL)
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			_m.tiled(tex, PackedVector2Array([_iso_t(x, y), _iso_t(x + 1, y), _iso_t(x + 1, y + 1), _iso_t(x, y + 1)]), Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), ground)
+	# 안에서 보이는 뒤쪽 벽
+	var a := Rect2(r).grow(-0.22)
+	var out: Array[Vector2] = [_iso_t(r.position.x, r.position.y), _iso_t(r.end.x, r.position.y), _iso_t(r.end.x, r.end.y), _iso_t(r.position.x, r.end.y)]
+	var inn: Array[Vector2] = [_iso_t(a.position.x, a.position.y), _iso_t(a.end.x, a.position.y), _iso_t(a.end.x, a.end.y), _iso_t(a.position.x, a.end.y)]
+	var side := Color(look["wall"]).lerp(Color("b8b4aa"), 0.5).darkened(0.35)
+	_m.poly(PackedVector2Array([inn[0] + up, inn[1] + up, inn[1], inn[0]]), side)
+	_m.poly(PackedVector2Array([inn[3] + up, inn[0] + up, inn[0], inn[3]]), side.darkened(0.2))
+	# 바깥벽 밑동
+	for x in range(r.position.x, r.end.x):
+		_m.face(Art.at("fac_%s_g_0_%d" % [mat, x & 1]), _iso_t(x, r.end.y), 0.5, 0.0, 0.0, paint.darkened(0.12), 0.0, 1.0, TALL)
+	for y in range(r.position.y, r.end.y):
+		_m.face(Art.at("fac_%s_g_0_%d" % [mat, y & 1]), _iso_t(r.end.x, y + 1), -0.5, 0.0, 0.0, paint.darkened(0.38), 0.0, 1.0, TALL)
+	# 잘린 벽의 윗면
+	var rim := Color(look["wall"]).lerp(Color("b8b4aa"), 0.6).darkened(0.12)
+	for i in 4:
+		var j := (i + 1) % 4
+		_m.poly(PackedVector2Array([out[i] + up, out[j] + up, inn[j] + up, inn[i] + up]), rim)
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if not world.tile_at(Vector2i(x, y)) in ["d", "o"]:
+				continue
+			var gap := Rect2(x + 0.1, y, 0.8, 0.22)
+			if y == r.end.y - 1:
+				gap.position.y = y + 0.78
+			elif x == r.position.x or x == r.end.x - 1:
+				gap = Rect2(x if x == r.position.x else x + 0.78, y + 0.1, 0.22, 0.8)
+			elif y != r.position.y:
+				continue        # 안쪽 문은 보이지 않아요
+			_m.poly(PackedVector2Array([_iso_t(gap.position.x, gap.position.y) + up, _iso_t(gap.end.x, gap.position.y) + up, _iso_t(gap.end.x, gap.end.y) + up, _iso_t(gap.position.x, gap.end.y) + up]), Color("c9a052"))
 
 
 ## 잘라 낸 건물의 단면: 낮은 덩어리에 밝은 테두리를 두르고, 문 자리는 노랗게 알려 줘요.
@@ -1741,31 +1796,43 @@ func _storey_art(b: Dictionary, type: String, mat: String, right: bool, foot: Ve
 		var door := "home" if mat == "siding" else ("steel" if mat in ["metal", "plant", "military"] else "glass")
 		_m.face(Art.at("door_" + door + ("" if closed else "_open")), foot, slope, 6.0, 0.0, lit)
 	# 간판: 세 칸짜리라서 칸마다 3분의 1씩 그려요.
-	var kind := _sign_kind(type, mix, at / 4)
+	var many_shops := type == "mall"        # 가게가 여럿인 건물은 네 칸마다 하나씩 달아요
+	var kind := _sign_kind(b, mix, at / 4, k)
 	var many := Art.signs(kind)
 	if many == 0:
 		return
-	if k == 0:
-		var part := -1
-		if type == "shop":
-			if at / 4 * 4 + 3 <= span:
-				part = at % 4
-		else:
-			part = at - (span - 3) / 2
-		if part >= 0 and part < 3 and span >= 3:
-			var glow := Color(1, 1, 1, tint.a).darkened(0.12 if right else 0.0)
-			_m.face(Art.at("sign_%s_%d" % [kind, (mix + at / 4 + (1 if right else 0)) % many if type == "shop" else mix % many]), foot, slope, 0.0,
-				49.0 if Art.BANDED.has(mat) else 53.0, glow, part / 3.0, (part + 1) / 3.0)
-	elif k == 1 and not right and at == 0 and floors >= 3 and not type.begins_with("apt"):
+	var glow := Color(1, 1, 1, tint.a).darkened(0.12 if right else 0.0)
+	var which := mix % many
+	var part := -1
+	if many_shops and at / 4 * 4 + 3 <= span:
+		part = at % 4
+		which = (mix + at / 4 + k + (1 if right else 0)) % many
+	elif not many_shops:
+		part = at - (span - 3) / 2
+	if span >= 3 and part >= 0 and part < 3:
+		if k == 0:
+			_m.face(Art.at("sign_%s_%d" % [kind, which]), foot, slope, 0.0, 49.0 if Art.BANDED.has(mat) else 53.0, glow, part / 3.0, (part + 1) / 3.0)
+		elif many_shops and k < mini(floors, 6):
+			# 상가는 위층 가게들도 창 아래에 간판을 달아요.
+			_m.face(Art.at("sign_%s_%d" % [kind, which]), foot, slope, 0.0, z + 5.0, glow, part / 3.0, (part + 1) / 3.0)
+		elif k == floors - 1 and floors >= 3 and type in CROWNED:
+			_m.face(Art.at("sign_%s_%d" % [kind, which]), foot, slope, 0.0, z + 38.0, glow, part / 3.0, (part + 1) / 3.0)
+	if k >= 1 and not right and at == 0 and floors >= 2 and not type.begins_with("apt") and (k == 1 or (many_shops and k < mini(floors, 5))):
 		# 벽에서 튀어나온 세로 간판
-		_m.face(Art.at("blade_%s_%d" % [kind, mix % many]), foot + Vector2(-11, 7.5), -0.5, 0.0, z + 8.0, Color(1, 1, 1, tint.a))
+		_m.face(Art.at("blade_%s_%d" % [kind, which]), foot + Vector2(-11, 7.5), -0.5, 0.0, z + (0.0 if many_shops else 8.0), Color(1, 1, 1, tint.a))
 
 
-## 이 자리에 다는 간판의 종류. 가게가 여럿인 건물은 자리마다 달라요.
-func _sign_kind(type: String, mix: int, slot: int) -> String:
-	if type != "shop":
+## 꼭대기 층에도 큰 간판을 다는 건물
+const CROWNED: Array[String] = ["hotel", "motel", "hospital", "department"]
+const STREET_SHOPS: Array[String] = ["convenience", "cafe", "restaurant", "shop", "clinic"]
+
+
+## 이 자리에 다는 간판의 종류. 상가는 땅 층에 작은 가게들이 늘어서고, 위층은 층마다 가게가 하나예요.
+func _sign_kind(b: Dictionary, mix: int, slot: int, k: int) -> String:
+	var type: String = b["type"]
+	if type != "mall":
 		return type
-	return ["shop", "cafe", "shop", "restaurant", "convenience", "academy", "bookstore"][(mix / 7 + slot * 3) % 7]
+	return STREET_SHOPS[(mix / 7 + slot * 3) % STREET_SHOPS.size()] if k == 0 else Buildings.tenant(b, k)
 
 
 ## 기와를 얹은 뾰족지붕과 그 옆의 세모난 벽

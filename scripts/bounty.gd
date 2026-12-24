@@ -15,7 +15,7 @@ const FAIL_REP := 6.0
 const FIND_CHANCE := 0.3          # 뒤질 때마다 물건이 나올 확률
 const FIND_SURE := 6              # 이만큼 뒤지면 반드시 나와요
 const CAMP_SEEN := 1300.0         # 야영지에 이만큼 가까워지면 약탈자들이 나타나요
-const FETCH_PLACES := ["school", "police", "fire", "museum", "chinatown", "koreatown", "airport", "factory", "logistics", "port", "military"]
+const FETCH_PLACES := ["school", "police", "fire", "museum", "chinatown", "koreatown", "airport", "factory", "logistics", "port", "military", "hospital", "department", "hotel"]
 const THINGS: Array[String] = ["약 상자", "무전기 부품", "가족사진", "정수 필터", "지도 묶음", "씨앗 봉투", "공구 가방"]
 const ARROWS := "→↘↓↙←↖↑↗"
 

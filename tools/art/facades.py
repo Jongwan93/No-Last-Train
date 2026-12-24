@@ -1,6 +1,8 @@
 """건물 바깥벽 그림. 한 칸(가로 32) x 한 층(땅 층 72, 위층 54)짜리 조각을 재질마다 그려요.
 단위는 게임의 픽셀이고, Q배로 크게 그린 뒤 R배로 줄여요. 벽은 반듯한 네모로 저장하고 게임이 기울여서 입혀요.
 이름: fac_<모양>_<g 땅 층 | u 위층>_<창문 상태>   상태: 0 1 2 어두운 유리(블라인드, 커튼), 3 불빛, 4 깨짐, 5 판자"""
+from multiprocessing import Pool
+
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from scipy import ndimage as nd
@@ -488,7 +490,280 @@ def storefront(f, st, frame, top=0):
         f.speckle(0.1, 5, 3)
 
 
+# ------------------------------------------------------------ 업종마다 다른 가게 건물
+def text(f, x, y, s, size, col, a=1.0):
+    """벽이나 유리에 붙인 글자. (x, y) = 글자의 한가운데"""
+    im = Image.new("L", (f.w * Q, f.h * Q), 0)
+    ImageDraw.Draw(im).text((x * Q, y * Q), s, font=ImageFont.truetype(FONT, round(size * Q)), fill=255, anchor="mm")
+    m = np.asarray(im, np.float32)[..., None] / 255 * a
+    f.a[..., :3] = f.a[..., :3] * (1 - m) + rgb(col) * m
+
+
+def neon(f, x0, y0, x1, y1, col, wide=2.2):
+    """빛나는 관 하나와 둘레에 번진 빛"""
+    m = np.zeros(f.a.shape[:2], np.float32)
+    m[f.box(x0, y0, x1, y1)] = 1
+    g = np.clip(nd.gaussian_filter(m, wide * Q) * 2.2, 0, 0.75)[..., None]
+    f.a[..., :3] = f.a[..., :3] * (1 - g * 0.7) + rgb(col) * g * 0.8
+    f.rect(x0, y0, x1, y1, rgb(col) * 0.45 + 140)
+
+
+def slats(f, x0, y0, x1, y1, col, step=1.6):
+    """세로 나무살"""
+    f.rect(x0, y0, x1, y1, col)
+    r = np.random.default_rng(f.seed + 77)
+    for x in np.arange(x0, x1, step):
+        f.shade(x, y0, x + step, y1, 0.9 + 0.2 * r.random()); f.shade(x, y0, x + 0.35, y1, 0.55)
+
+
+def awning(f, y0, y1, a, b, step=4.0):
+    """줄무늬 차양과 그 아래 그늘"""
+    for i, x in enumerate(np.arange(0, W, step)):
+        f.rect(x, y0, x + step, y1, a if i % 2 == 0 else b)
+        f.poly([(x, y1), (x + step, y1), (x + step / 2, y1 + 1.8)], a if i % 2 == 0 else b)
+    f.shade(0, y0, W, y1, 1.08, 0.82)
+    f.shade(0, y1 + 1.8, W, y1 + 7, 0.55, 1.0)
+
+
+def conv(f, g, st):
+    """편의점: 하얀 판과 색 띠, 환한 통유리"""
+    concrete(f, "f3f4f4", (0, 16), (0,))
+    for y, col in ((2, "7a3fb0"), (5, "f08a24"), (8, "1f9a5a")):
+        f.rect(0, y, W, y + 2.4, col)
+    if g:
+        f.rect(0, 11, W, 24, "f7f8f8")
+        lit = 3 if st in (0, 1, 2, 3) else st
+        f.glass(0.8, 24, 31.2, 68, 0 if lit == 3 else lit, "6f8a90", f.seed + 9, 0.3)
+        if lit == 3:
+            f.rect(0.8, 24, 31.2, 68, "eef4ee", 0.62)
+            r = np.random.default_rng(f.seed + 3)
+            for row in (37, 46, 55, 64):
+                f.rect(2, row, 30, row + 0.8, "c9d0d2")
+                for x in np.arange(2.4, 29, 1.9):
+                    f.rect(x, row - 2.5 - r.random() * 4, x + 1.4, row, r.random(3) * 170 + 60)
+            f.shade(0.8, 24, 31.2, 68, 1.08, 0.78)
+        f.rect(0, 24, 0.9, 68, "d5dadb"); f.rect(15.7, 24, 16.4, 68, "d5dadb")
+        f.rect(0, 68, W, 72, "7a3fb0"); f.shade(0, 68, W, 72, 1.0, 0.75)
+    else:
+        f.window(4, 16, 28, 42, st, "cfd5d8", 0.8, (0.5,), (), "3d5560", 0.6)
+
+
+def cafe(f, g, st):
+    """카페: 하얀 회벽, 나무살, 검은 틀의 큰 창"""
+    f.rect(0, 0, W, f.h, "ece6da"); plain(f, 0.06)
+    if g:
+        slats(f, 0, 0, W, 24, "a87848")
+        f.shade(0, 23, W, 24, 0.5)
+        f.glass(1, 25, 31, 60, 3 if st == 3 else (0 if st in (1, 2) else st), "4a4a40", f.seed + 2, 0.4)
+        if st != 5:
+            f.frame(1, 25, 31, 60, "1d1f20", 0.9, (0.33, 0.66), (0.3,))
+            for x in (8, 23):                                 # 매달린 전구
+                f.rect(x - 0.1, 25, x + 0.1, 31, "1d1f20"); neon(f, x - 0.9, 31, x + 0.9, 32.8, "ffc46a", 1.6)
+        f.rect(0, 60, W, 72, "ece6da"); ground_line(f)
+        slats(f, 3, 62, 29, 69, "7a5230", 2.2)                # 화분 상자
+        r = np.random.default_rng(f.seed)
+        for x in np.arange(3, 28.5, 0.9):
+            h = 3 + r.random() * 4
+            f.poly([(x, 62), (x + 1.8, 62), (x + 0.9 + r.random() - 0.5, 62 - h)], ["4f7a3a", "6a9a4a", "3d6330"][r.integers(3)])
+    else:
+        f.window(5, 8, 27, 44, st, "1d1f20", 0.9, (0.5,), (0.33, 0.66), "3f4a46", 0.55)
+        slats(f, 0, 48, W, 52, "a87848")
+
+
+def bookshop(f, g, st):
+    """서점: 짙은 초록 나무 틀과 책이 꽂힌 진열창"""
+    f.bricks("d8cfc0", joint="efe9dc", vary=0.08); plain(f, 0.04)
+    if g:
+        f.rect(0, 0, W, 72, "1f4236"); plain(f, 0.05)
+        f.rect(0, 0, W, 1.6, "e0c58a"); f.rect(0, 23, W, 24, "e0c58a"); f.shade(0, 24, W, 27, 0.6, 1.0)
+        f.glass(3, 26, 29, 56, 3 if st == 3 else (0 if st in (1, 2) else st), "4a4434", f.seed + 4, 0.35)
+        if st not in (4, 5):
+            r = np.random.default_rng(f.seed + 8)
+            for row in (35, 45, 55):
+                x = 3.8
+                while x < 27.5:
+                    w, h = 0.8 + r.random() * 0.9, 5 + r.random() * 2.6
+                    col = ["a33a2c", "2f5a7a", "d2a53c", "4a6a42", "e6dcc4", "6a3f58"][r.integers(6)]
+                    f.rect(x, row - h, x + w, row, rgb(col) * (1.0 if st == 3 else 0.72)); f.shade(x, row - h, x + 0.25, row, 0.6)
+                    x += w
+                f.rect(3, row, 29, row + 0.9, "8a6238")
+        f.frame(3, 26, 29, 56.5, "2b5a49", 0.9, (0.5,))
+        for x in (4, 17):
+            f.rect(x, 59.5, x + 11, 68, "2b5a49"); f.shade(x, 59.5, x + 11, 60, 0.6); f.shade(x, 67.5, x + 11, 68, 1.4)
+        ground_line(f)
+    else:
+        f.window(6.5, 9, 25.5, 42, st, "1f4236", 1.0, (0.5,), (0.42,), "35474f", 0.6, "efe9dc", "efe9dc")
+
+
+def eatery(f, g, st):
+    """밥집: 주황 차양, 나무 격자창, 벽에 붙은 차림표"""
+    concrete(f, "d9c3a0", (0,), (0, 27)) if not g else f.rect(0, 0, W, 72, "8a5a34")
+    if g:
+        slats(f, 0, 0, W, 72, "8a5a34", 4)
+        f.rect(0, 8, W, 24, "3a2418")
+        f.window(2, 32, 30, 56, st, "4a2f1c", 0.9, (0.25, 0.5, 0.75), (0.5,), "5a4a34", 0.35)
+        awning(f, 24, 30, "e8702a", "f6ead2")
+        r = np.random.default_rng(f.seed)
+        for i, x in enumerate((3, 9.5, 16, 22.5)):
+            f.rect(x, 58, x + 5.5, 67, "f4ecd8"); f.rect(x + 0.6, 58.6, x + 4.9, 63, ["c2452a", "d98a2a", "7a4a2a", "b33a3a"][(i + f.seed) % 4])
+            for y in (64, 65.4):
+                f.rect(x + 0.8, y, x + 2.5 + r.random() * 2, y + 0.5, "6a5a4a")
+        ground_line(f)
+    else:
+        f.window(4, 10, 28, 38, st, "4a2f1c", 0.8, (0.5,), (), "3a4a50", 0.5)
+        f.rect(0, 44, W, 48, "8a5a34"); f.shade(0, 47.4, W, 48, 0.6)
+
+
+def chinahouse(f, g, st):
+    """중국집: 붉은 기둥, 금빛 격자창, 초록 기와 띠"""
+    f.rect(0, 0, W, f.h, "b0231c"); plain(f, 0.07)
+    for x in np.arange(0, W, 3.2):                            # 기와 처마
+        f.rect(x, 0, x + 3.2, 5, "2f6a50"); f.shade(x, 0, x + 1.6, 5, 0.65, 1.2, False); f.shade(x + 1.6, 0, x + 3.2, 5, 1.2, 0.65, False)
+    f.rect(0, 5, W, 6, "e8b840"); f.shade(0, 6, W, 9, 0.5, 1.0)
+    y0, y1 = (26, 60) if g else (11, 42)
+    f.glass(5, y0, 27, y1, st, "5a3a24", f.seed + 3, 0.3)
+    if st != 5:
+        f.frame(5, y0, 27, y1, "e0a838", 0.8, (0.5,), ())
+        for x in (8.5, 12, 20, 23.5):
+            f.rect(x - 0.25, y0, x + 0.25, y1, "c88f2c")
+        for y in np.arange(y0 + 4, y1 - 2, 5.5):
+            f.rect(5, y, 27, y + 0.5, "c88f2c")
+    for x in (0, 29):
+        f.rect(x, 6, x + 3, f.h, "8a1510"); f.shade(x, 6, x + 1.5, f.h, 0.7, 1.35, False); f.shade(x + 1.5, 6, x + 3, f.h, 1.35, 0.7, False)
+    if g:
+        f.rect(0, 62, W, 72, "8d8478"); f.shade(0, 62, W, 62.6, 1.3); ground_line(f)
+    if f.seed % 2 and st != 5:                                # 홍등
+        y = y0 + 2
+        neon(f, 14, y, 18, y + 5.5, "ff4a2a", 1.6); f.rect(14, y, 18, y + 5.5, "e0301c"); f.rect(14.4, y - 0.7, 17.6, y, "e8b840"); f.rect(14.4, y + 5.5, 17.6, y + 6.2, "e8b840")
+        for x in (15.2, 16.6):
+            f.shade(x, y, x + 0.3, y + 5.5, 0.72)
+
+
+def grillhouse(f, g, st):
+    """고깃집: 검게 그을린 나무와 은빛 연통"""
+    slats(f, 0, 0, W, f.h, "4a3a30", 3.2); plain(f, 0.08)
+    if g:
+        f.rect(0, 8, W, 24, "241a14"); f.shade(0, 23, W, 25, 0.5)
+        f.window(1.5, 27, 30.5, 62, st, "17110d", 1.0, (0.25, 0.5, 0.75), (), "6a4a2c", 0.3)
+        if st in (0, 1, 2, 3):
+            for x in (9, 23):                                 # 불판 위 연통과 불빛
+                f.rect(x - 0.7, 28, x + 0.7, 44, "a8adb0"); f.rect(x - 2.4, 44, x + 2.4, 46, "a8adb0"); neon(f, x - 2.2, 52, x + 2.2, 52.8, "ff7a2a", 1.8)
+        f.rect(0, 64, W, 72, "3a3532"); ground_line(f)
+    else:
+        f.window(5, 12, 21, 38, st, "17110d", 0.9, (0.5,), (), "3a4246", 0.45)
+        if f.seed % 2:
+            f.rect(24, 0, 29, f.h, "a9aeb1"); f.shade(24, 0, 26.5, f.h, 0.65, 1.2, False); f.shade(26.5, 0, 29, f.h, 1.2, 0.6, False)
+            for y in (9, 36):
+                f.shade(24, y, 29, y + 0.8, 0.6)
+
+
+def pub(f, g, st):
+    """술집: 어두운 벽돌, 노란 전구 줄, 맥주잔 네온"""
+    f.bricks("5a3a30", joint="8a7a6c", vary=0.22); plain(f, 0.07)
+    if g:
+        f.rect(0, 7, W, 24, "1a1512"); f.shade(0, 23, W, 24, 0.5)
+        f.window(2, 27, 30, 58, 3 if st in (0, 3) else st, "2a1c12", 1.1, (0.5,), (0.35,), "7a5226", 0.3)
+        slats(f, 0, 60, W, 72, "3a2416", 2.6); f.rect(0, 60, W, 61, "6a4426"); ground_line(f)
+        for i, x in enumerate(np.arange(2, 32, 5.6)):
+            neon(f, x, 25 + (i % 2) * 0.8, x + 1.2, 26.2 + (i % 2) * 0.8, "ffb84a", 1.0)
+    else:
+        f.window(8, 10, 24, 40, st, "1a1512", 0.9, (0.5,), (0.5,), "3a4246", 0.45, "8a7a6c")
+        if f.seed % 2:
+            for r in ((11, 17, 11.6, 31), (18.4, 17, 19, 31), (11, 30.4, 19, 31), (19, 20, 21.4, 20.6), (21, 20, 21.6, 27), (19, 26.6, 21.6, 27.2)):
+                neon(f, *r, "ffb02e", 0.9)
+            neon(f, 11, 15.6, 19, 17, "fff2d0", 0.9)
+
+
+def hostclub(f, g, st):
+    """단란주점: 창 없는 검은 대리석에 자주색과 금색 빛"""
+    concrete(f, "1b161f", (0, 16), (0, f.h / 2))
+    n = noise(f.h * Q, W * Q, 5 * Q, f.seed + 60)
+    f.a[..., :3] += (np.exp(-((n - 0.5) / 0.02) ** 2) * 42)[..., None]
+    if g:
+        f.rect(0, 24, 1.2, 72, "c9a24a"); f.rect(0, 66, W, 67, "c9a24a")
+        f.rect(8, 30, 24, 64, "120d16"); neon(f, 8, 30, 8.7, 64, "d03aff", 2.0); neon(f, 23.3, 30, 24, 64, "d03aff", 2.0); neon(f, 8, 30, 24, 30.7, "d03aff", 2.0)
+        if f.seed % 2:
+            text(f, 16, 42, "VIP", 6.4, "f0cf7a"); text(f, 16, 51, "ROOM", 4.6, "f0cf7a")
+        else:
+            f.poly([(16, 38), (20.5, 47), (16, 56), (11.5, 47)], "c9a24a"); f.poly([(16, 41), (19, 47), (16, 53), (13, 47)], "5a2f6a")
+        ground_line(f)
+    else:
+        neon(f, 0, 48.5, W, 49.3, "ff4aa8", 2.4)
+        for x in (5, 25.6):
+            f.rect(x, 0, x + 1.4, f.h, "c9a24a"); f.shade(x, 0, x + 0.5, f.h, 1.3)
+        if st in (3, 4):
+            f.window(10, 14, 22, 36, st, "c9a24a", 0.8, (), (), "4a2f5a", 0.3)
+
+
+def singroom(f, g, st):
+    """노래방: 남색 금속판에 비스듬한 네온"""
+    concrete(f, "2a2650", (0, 16), (0,))
+    for i, col in enumerate(("ff4ac8", "38d8ff", "ffd84a")):
+        x = 2 + i * 9 + (f.seed % 2) * 2
+        m = Image.new("L", (W * Q, f.h * Q), 0)
+        ImageDraw.Draw(m).line([(x * Q, (f.h - 3) * Q), ((x + 9) * Q, (26 if g else 3) * Q)], fill=255, width=round(0.9 * Q))
+        m = np.asarray(m, np.float32) / 255
+        a = np.clip(nd.gaussian_filter(m, 1.8 * Q) * 2.2, 0, 0.7)[..., None]
+        f.a[..., :3] = f.a[..., :3] * (1 - a * 0.6) + rgb(col) * a * 0.75
+        f.a[..., :3] = f.a[..., :3] * (1 - m[..., None]) + (rgb(col) * 0.5 + 120) * m[..., None]
+    if g:
+        f.rect(0, 7, W, 24, "14122a"); f.shade(0, 23, W, 24, 0.5)
+        f.window(9, 34, 23, 62, st, "c9ccd8", 0.8, (), (), "4a3a6a", 0.4)
+        ground_line(f)
+    elif st != 0:
+        f.window(9, 14, 23, 36, st, "c9ccd8", 0.8, (0.5,), (), "3a3560", 0.4)
+
+
+def pczone(f, g, st):
+    """피씨방: 검은 판에 푸른 빛줄, 필름을 붙인 창"""
+    concrete(f, "20252c", (0, 16), (0, 27))
+    y0, y1 = (28, 64) if g else (9, 42)
+    f.window(2, y0, 30, y1, st, "0d1013", 0.9, (0.5,), (), "1f3a4a", 0.4)
+    if st in (0, 1, 2, 3):
+        f.rect(2.9, y0 + 9, 29.1, y1 - 9, "0f2a3a", 0.85)
+        text(f, 16, (y0 + y1) / 2 - 1.5, ["24H", "PC", "GAME"][(f.seed + st) % 3], 8, "4ae0ff" if f.seed % 2 else "9dff5a")
+        f.rect(6, (y0 + y1) / 2 + 4.5, 26, (y0 + y1) / 2 + 5.2, "4ae0ff" if f.seed % 2 else "9dff5a", 0.8)
+    neon(f, 0, f.h - 4.4, W, f.h - 3.7, "2ac8ff", 2.0)
+    if g:
+        f.rect(0, 7, W, 24, "0d1013"); neon(f, 0, 25, W, 25.6, "9dff5a", 1.4)
+
+
+def tutor(f, g, st):
+    """학원: 층마다 넓은 창에 과목 이름을 크게 붙였어요"""
+    f.bricks("c9a184", bw=5, bh=1.7, vary=0.1, joint="ddd0c0"); plain(f, 0.04)
+    if g:
+        storefront(f, st, "f0c62a"); f.rect(0, 0, W, 5, "2a4a8a")
+        return
+    f.window(1, 7, 31, 38, st, "e6e8ea", 0.8, (0.5,), (), "3a4f5a", 0.6)
+    if st in (0, 1, 2, 3):
+        words = ["수학", "영어", "국어", "과학", "논술", "입시"]
+        k = (f.seed * 2 + st) % 6
+        f.rect(1.8, 24, 30.2, 37, ["1f5fae", "c2321f", "1f8a4a"][k % 3], 0.88)
+        text(f, 8.6, 30.2, words[k][0], 10, "ffffff"); text(f, 23.4, 30.2, words[k][1], 10, "ffffff")
+    f.rect(0, 43, W, 50, "f0c62a"); f.shade(0, 49.2, W, 50, 0.65)
+
+
+def greengrocer(f, g, st):
+    """식료품점: 초록 차양 아래 과일 상자"""
+    concrete(f, "dfe3d2", (0,), (0,))
+    if not g:
+        f.window(4, 10, 28, 38, st, "f0f2ea", 0.8, (0.5,), (), "3d5560", 0.6); f.rect(0, 45, W, 49, "2f8a48"); f.shade(0, 48.4, W, 49, 0.65)
+        return
+    storefront(f, st, "f0f2ea")
+    awning(f, 24, 31, "2f8a48", "f4f4ea")
+    r = np.random.default_rng(f.seed + 5)
+    for i, x in enumerate((1, 11.5, 22)):
+        f.rect(x, 58, x + 9.5, 70, "a87c46"); f.shade(x, 63, x + 9.5, 63.6, 0.6); f.shade(x, 69, x + 9.5, 70, 0.7)
+        col = ["d8362a", "f0902a", "6aa83a", "e8cf3a", "8a3f7a"][(i + f.seed * 2) % 5]
+        for k in range(16):
+            cx, cy = x + 1 + r.random() * 7.6, 55 + k / 16 * 3.4
+            f.poly([(cx + np.cos(a) * 1.15, cy + np.sin(a) * 1.15) for a in np.arange(0, 6.2, 0.6)], col)
+            f.rect(cx - 0.5, cy - 0.7, cx, cy - 0.3, "ffffff", 0.45)
+
+
 STYLES = {
+    "conv": conv, "cafe": cafe, "bookshop": bookshop, "eatery": eatery, "chinahouse": chinahouse, "grillhouse": grillhouse,
+    "pub": pub, "hostclub": hostclub, "singroom": singroom, "pczone": pczone, "tutor": tutor, "greengrocer": greengrocer,
     "glassblue": glassblue, "glassdark": glassdark, "glassgreen": glassgreen, "panel": panel, "concrete": concretewin,
     "brickred": brickface("9c4f3c", "cfc6b4"), "bricktan": brickface("bf9a72", "e0d7c4"), "brickdark": brickface("5e4238", "9a8f82", "8a8078"),
     "brickwhite": brickface("d9d5cb", "f0ede4", "c0bbb0"),
@@ -548,6 +823,7 @@ SIGNS = {
     "hotel": [("GRAND HOTEL", "1c1a17", "e8c98a"), ("호텔 센트럴", "2b2118", "f3dcae")],
     "hospital": [("중앙종합병원", "ffffff", "1b6fa8"), ("한빛병원", "ffffff", "1f8f6a")],
     "department": [("LUXE 백화점", "17181a", "e9cf95"), ("한성백화점", "f5f1e8", "7a1f2a")],
+    "clinic": [("밝은의원", "ffffff", "1f7ab8"), ("튼튼치과", "e8f6f4", "1a8a7a"), ("으뜸정형외과", "1f5fae", "ffffff"), ("온누리약국", "ffffff", "1f9a4a")],
     "mall": [("프라자빌딩", "2c3338", "ffffff"), ("타운스퀘어", "e9ecec", "20507a")],
     "school": [("푸른고등학교", "f4f1e6", "2f5f4a"), ("한빛중학교", "f4f1e6", "2a4a7a")], "gym": [("체육관", "e9ecec", "2a4a7a")],
     "police": [("경찰서", "1f3f80", "ffffff")], "firehouse": [("119 소방서", "c0281e", "ffffff")], "museum": [("시립박물관", "3a352c", "e8dcc0")],
@@ -602,16 +878,24 @@ def signs():
     return out
 
 
-def make():
-    """이름 -> 그림(R배). 창문 상태마다 무늬 씨앗을 달리해요"""
+def one_style(name):
+    """모양 하나의 그림 스물네 장. 창문 상태마다 무늬 씨앗을 달리해요"""
     out = {}
-    for name, draw in STYLES.items():
-        for row, h in (("g", GH), ("u", UH)):
-            for st in range(6):
-                for var in range(2):
-                    f = Face(W, h, seed=st * 2 + var + 1)
-                    draw(f, row == "g", st)
-                    out[f"fac_{name}_{row}_{st}_{var}"] = f.out()
+    for row, h in (("g", GH), ("u", UH)):
+        for st in range(6):
+            for var in range(2):
+                f = Face(W, h, seed=st * 2 + var + 1)
+                STYLES[name](f, row == "g", st)
+                out[f"fac_{name}_{row}_{st}_{var}"] = f.out()
+    return out
+
+
+def make():
+    """이름 -> 그림(R배). 모양마다 따로 그릴 수 있어서 넷씩 한꺼번에 그려요"""
+    out = {}
+    with Pool(4) as pool:
+        for part in pool.imap(one_style, STYLES):
+            out.update(part)
     for st in range(6):
         f = Face(18, 30, base="f1f0ec", seed=st + 1)
         f.window(1, 1, 17, 28, st, "e9ebeb", 0.8, (0.5,), (), "5d7f90", 0.7)
@@ -622,13 +906,17 @@ def make():
 
 
 if __name__ == "__main__":
-    import sys, time
+    import pickle, sys, time
+    if sys.argv[1] == "--pack":          # finish.py가 쓸 그림 묶음을 저장해요
+        pickle.dump(make(), open(sys.argv[2], "wb"))
+        sys.exit()
     t = time.time()
-    all_ = make()
+    names = sys.argv[2].split(",") if len(sys.argv) > 2 else list(STYLES)      # 고른 모양만 볼 수도 있어요
+    all_ = {**signs(), **{k: v for n in names for k, v in one_style(n).items()}}
     print(len(all_), "장", round(time.time() - t, 1), "초")
     # 한눈에 보기: 모양마다 3칸 x 4층
     rows = []
-    for name in STYLES:
+    for name in names:
         r = np.random.default_rng(len(name))
         cols = []
         for x in range(4):

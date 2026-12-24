@@ -7,7 +7,6 @@ import json, os, pickle, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
-import facades
 
 RAW, PROPS, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 rng = np.random.default_rng(7)
@@ -28,7 +27,7 @@ work = subprocess.Popen([sys.executable, os.path.join(HERE, "shrink.py"), RAW, P
 # ------------------------------------------------------------ 건물 바깥벽, 문, 간판 (facades.py)
 cache = PROPS + "/facades.pickle"
 if not fresh(cache, [HERE + "/facades.py"]):
-    pickle.dump(facades.make(), open(cache, "wb"))
+    subprocess.run([sys.executable, HERE + "/facades.py", "--pack", cache], check=True)
 for name, im in pickle.load(open(cache, "rb")).items():
     sprites[name] = (im, 0, 0, 2)
     solid.add(name)

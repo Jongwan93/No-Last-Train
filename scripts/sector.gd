@@ -16,26 +16,26 @@ const AVENUE := 6            # 도심 구역의 대로 폭 (인도는 따로 두
 enum { ASPHALT, WALK, STALL, YELLOW_Y, YELLOW_X, YELLOW_Y0, YELLOW_X0, DASH_Y, DASH_X, ZEBRA_Y, ZEBRA_X }
 
 ## 작은 마을의 가게 거리: 낮은 가게와 집뿐이에요
-const VILLAGE := {"yard": 0.06, "park": 0.1, "empty": 0.1, "high": 0.0, "tall": [2, 3], "low": [1, 2], "types": ["shop", "shop", "shop", "house", "house", "grocer", "garage", "bar"]}
+const VILLAGE := {"yard": 0.06, "park": 0.1, "empty": 0.1, "high": 0.0, "tall": [2, 3], "low": [1, 2], "types": ["shop", "shop", "house", "house", "house", "grocer", "garage", "bar", "restaurant", "convenience", "chinese", "cafe"]}
 
 ## 도심식 구역의 건물 구성: 도시 등급과 구역 종류마다. low = 보통 건물의 층수, tall = 높은 건물의 층수, high = 높은 건물 비율, alley = 건물 사이에 골목이 날 확률
 const CITY := {
-	"metro_down": {"low": [6, 10], "tall": [13, 26], "high": 0.62, "alley": 0.16, "types": ["office", "office", "office", "office", "shop", "apt_cement"]},
-	"metro_com": {"low": [3, 7], "tall": [8, 15], "high": 0.34, "alley": 0.25, "types": ["shop", "shop", "office", "office", "apt_brick", "pcbang", "karaoke", "bar", "apt_cement"]},
-	"metro_res": {"low": [4, 7], "tall": [9, 16], "high": 0.2, "alley": 0.3, "types": ["apt_brick", "apt_brick", "apt_brick", "apt_cement", "shop"]},
-	"big_down": {"low": [4, 7], "tall": [8, 16], "high": 0.55, "alley": 0.2, "types": ["office", "office", "office", "shop", "apt_cement"]},
-	"big_com": {"low": [2, 5], "tall": [6, 9], "high": 0.25, "alley": 0.3, "types": ["shop", "shop", "shop", "office", "apt_brick", "pcbang", "karaoke", "bar", "chinese", "bbq"]},
-	"big_res": {"low": [3, 5], "tall": [6, 10], "high": 0.18, "alley": 0.35, "types": ["apt_brick", "apt_brick", "apt_cement", "shop"]},
-	"mid_down": {"low": [3, 5], "tall": [6, 9], "high": 0.35, "alley": 0.4, "types": ["office", "office", "shop", "shop", "apt_cement"]},
-	"mid_com": {"low": [1, 4], "tall": [4, 6], "high": 0.15, "alley": 0.5, "types": ["shop", "shop", "shop", "shop", "office", "garage", "pcbang", "karaoke", "bar", "chinese", "bbq", "grocer"]},
+	"metro_down": {"low": [6, 10], "tall": [13, 26], "high": 0.62, "alley": 0.16, "types": ["office", "office", "office", "office", "office", "shop", "mall", "hotel", "apt_cement"]},
+	"metro_com": {"low": [3, 7], "tall": [8, 15], "high": 0.34, "alley": 0.25, "types": ["mall", "mall", "mall", "office", "office", "shop", "apt_brick", "apt_cement", "hotel", "motel", "academy", "pcbang", "karaoke", "bar", "hostess", "restaurant", "cafe", "bookstore", "convenience"]},
+	"metro_res": {"low": [4, 7], "tall": [9, 16], "high": 0.2, "alley": 0.3, "types": ["apt_brick", "apt_brick", "apt_brick", "apt_brick", "apt_cement", "apt_cement", "mall", "shop", "convenience", "academy", "cafe"]},
+	"big_down": {"low": [4, 7], "tall": [8, 16], "high": 0.55, "alley": 0.2, "types": ["office", "office", "office", "office", "mall", "shop", "hotel", "apt_cement"]},
+	"big_com": {"low": [2, 5], "tall": [6, 9], "high": 0.25, "alley": 0.3, "types": ["mall", "mall", "mall", "shop", "office", "apt_brick", "motel", "academy", "pcbang", "karaoke", "bar", "hostess", "chinese", "bbq", "restaurant", "cafe", "bookstore", "convenience"]},
+	"big_res": {"low": [3, 5], "tall": [6, 10], "high": 0.18, "alley": 0.35, "types": ["apt_brick", "apt_brick", "apt_brick", "apt_cement", "apt_cement", "mall", "convenience", "academy", "restaurant"]},
+	"mid_down": {"low": [3, 5], "tall": [6, 9], "high": 0.35, "alley": 0.4, "types": ["office", "office", "office", "mall", "mall", "shop", "hotel", "apt_cement"]},
+	"mid_com": {"low": [1, 4], "tall": [4, 6], "high": 0.15, "alley": 0.5, "types": ["mall", "mall", "shop", "shop", "office", "garage", "motel", "academy", "pcbang", "karaoke", "bar", "hostess", "chinese", "bbq", "grocer", "restaurant", "cafe", "bookstore", "convenience"]},
 }
 
 ## 구역 종류별 건물 구성. yard = 울타리 마당, park = 공원, empty = 빈터
 ## high = 유난히 높은 건물 비율, tall = 그 층수 [최소, 최대], whole = 구획을 쪼개지 않고 통째로 지어요
 const DISTRICTS := {
-	Region.RES: {"yard": 0.04, "park": 0.08, "empty": 0.04, "high": 0.0, "tall": [2, 3], "types": ["house", "house", "house", "house", "shop"]},
-	Region.COM: {"yard": 0.03, "park": 0.05, "empty": 0.04, "high": 0.12, "tall": [4, 7], "types": ["shop", "shop", "shop", "shop", "office", "office", "apt_brick", "garage", "pcbang", "karaoke", "bar"]},
-	Region.DOWN: {"yard": 0.0, "park": 0.06, "empty": 0.02, "high": 0.6, "tall": [6, 12], "types": ["office", "office", "office", "shop", "apt_cement"]},
+	Region.RES: {"yard": 0.04, "park": 0.08, "empty": 0.04, "high": 0.0, "tall": [2, 3], "types": ["house", "house", "house", "house", "house", "house", "house", "house", "shop", "convenience"]},
+	Region.COM: {"yard": 0.03, "park": 0.05, "empty": 0.04, "high": 0.12, "tall": [4, 7], "types": ["mall", "mall", "shop", "shop", "office", "apt_brick", "garage", "motel", "academy", "pcbang", "karaoke", "bar", "hostess", "restaurant", "cafe", "bookstore", "convenience"]},
+	Region.DOWN: {"yard": 0.0, "park": 0.06, "empty": 0.02, "high": 0.6, "tall": [6, 12], "types": ["office", "office", "office", "office", "mall", "shop", "hotel", "apt_cement"]},
 	Region.IND: {"yard": 0.16, "park": 0.0, "empty": 0.1, "high": 0.0, "tall": [2, 3], "types": ["warehouse", "warehouse", "warehouse", "warehouse", "office", "garage"]},
 }
 
@@ -504,7 +504,10 @@ func _city(rng: RandomNumberGenerator, grade: int, core: float) -> void:
 			continue
 		if feature:
 			feature = false
-			_lots(rng, b, d, Places.LIST[place]["type"])
+			if Places.LIST[place].get("wide", false):
+				_landmark(rng, b, d, Places.LIST[place]["type"])
+			else:
+				_lots(rng, b, d, Places.LIST[place]["type"])
 			continue
 		var roll := rng.randf()
 		if roll < 0.06:
@@ -551,6 +554,19 @@ func _avenues(xs: Array[Vector2i], ys: Array[Vector2i]) -> void:
 
 
 ## 구획 하나를 벽을 맞댄 건물들로 채워요. first = 가장 먼저 지을 특별한 건물 (없으면 빈 글자)
+## 구획 한쪽을 크게 차지하는 건물 (백화점, 큰 호텔)
+func _landmark(rng: RandomNumberGenerator, b: Rect2i, d: Dictionary, type: String) -> void:
+	var r := Rect2i(b.position, Vector2i(mini(b.size.x, 24), mini(b.size.y, 20)))
+	# 옆에 남은 땅은 보통 건물들이 서고, 너무 좁으면 광장으로 남겨 둬요.
+	fill_rect(r, "#")
+	var side := Rect2i(r.end.x + 2, b.position.y, b.end.x - r.end.x - 2, b.size.y)
+	var below := Rect2i(b.position.x, r.end.y + 2, r.size.x, b.end.y - r.end.y - 2)
+	for rest: Rect2i in [side, below]:
+		if mini(rest.size.x, rest.size.y) >= 6:
+			_lots(rng, rest, d, "")
+	Buildings.build(self, rng, r, type, 0)
+
+
 func _lots(rng: RandomNumberGenerator, b: Rect2i, d: Dictionary, first: String) -> void:
 	var lots: Array[Rect2i] = []
 	_cut_lots(rng, b, d.get("alley", 0.3), lots)
@@ -767,11 +783,11 @@ func _raise(rng: RandomNumberGenerator, r: Rect2i, d: Dictionary) -> void:
 		return        # 너무 좁으면 속이 찬 건물로 남겨 둬요
 	if type.begins_with("apt") and mini(r.size.x, r.size.y) < 9:
 		type = "office" if high else "shop"   # 아파트를 지을 만큼 넓지 않아요
-	if high and not (type in ["office", "shop", "pcbang", "karaoke", "chinese", "bbq"] or type.begins_with("apt")):
-		high = false   # 정비소나 창고는 높게 짓지 않아요
 	var floors := rng.randi_range(d["tall"][0], d["tall"][1]) if high else 0
-	if floors == 0 and d.has("low") and type != "garage":
+	if floors == 0 and d.has("low"):
 		floors = rng.randi_range(d["low"][0], d["low"][1])
+	# 편의점이나 정비소는 도심에서도 낮아요.
+	floors = mini(floors, Buildings.TYPES[type].get("most", 99))
 	Buildings.build(self, rng, r, type, floors)
 
 

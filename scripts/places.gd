@@ -13,6 +13,10 @@ const LIST := {
 	"police": {"name": "경찰서", "how": "feature", "type": "police", "zombies": 1.5, "count": [0, 1, 1, 2], "on": [Region.COM]},
 	"fire": {"name": "소방서", "how": "feature", "type": "firehouse", "zombies": 1.0, "count": [0, 1, 1, 2], "on": [Region.COM]},
 	"museum": {"name": "박물관", "how": "feature", "type": "museum", "zombies": 1.2, "count": [0, 0, 1, 1], "on": [Region.COM, Region.DOWN]},
+	"hospital": {"name": "병원", "how": "layout", "zombies": 1.8, "count": [0, 1, 2, 4], "on": [Region.RES, Region.COM]},
+	"department": {"name": "백화점", "how": "feature", "type": "department", "wide": true, "zombies": 1.6, "count": [0, 1, 1, 4], "on": [Region.COM, Region.DOWN]},
+	"hotel": {"name": "호텔", "how": "feature", "type": "hotel", "wide": true, "zombies": 1.3, "count": [0, 0, 1, 4], "on": [Region.COM, Region.DOWN]},
+	"nightlife": {"name": "유흥가", "how": "district", "zombies": 1.5, "count": [0, 1, 1, 3], "on": [Region.COM]},
 	"chinatown": {"name": "차이나타운", "how": "district", "zombies": 1.3, "count": [0, 0, 1, 2], "on": [Region.COM]},
 	"koreatown": {"name": "코리아타운", "how": "district", "zombies": 1.3, "count": [0, 0, 1, 2], "on": [Region.COM]},
 	"park": {"name": "공원", "how": "layout", "zombies": 0.5, "count": [0, 1, 2, 3], "on": [Region.RES]},
@@ -29,9 +33,10 @@ const LIST := {
 
 const DISTRICTS := {
 	# 도심식 구역이면 sector.gd의 _city가 층수를 따로 정해요.
-	"chinatown": {"yard": 0.0, "park": 0.02, "empty": 0.03, "high": 0.08, "tall": [3, 5], "types": ["chinese", "chinese", "grocer", "shop", "karaoke", "bar"]},
+	"chinatown": {"yard": 0.0, "park": 0.02, "empty": 0.03, "high": 0.08, "tall": [3, 5], "types": ["chinese", "chinese", "chinese", "grocer", "shop", "restaurant", "karaoke", "bar"]},
 	"flats": {"yard": 0.03, "park": 0.1, "empty": 0.03, "high": 0.0, "tall": [4, 6], "whole": true, "types": ["apt_brick", "apt_brick", "apt_cement", "apt_cement", "shop"]},
-	"koreatown": {"yard": 0.0, "park": 0.02, "empty": 0.03, "high": 0.12, "tall": [4, 6], "types": ["bbq", "bbq", "grocer", "pcbang", "karaoke", "bar"]},
+	"koreatown": {"yard": 0.0, "park": 0.02, "empty": 0.03, "high": 0.12, "tall": [4, 6], "types": ["bbq", "bbq", "bbq", "grocer", "pcbang", "karaoke", "bar", "mall", "cafe"]},
+	"nightlife": {"yard": 0.0, "park": 0.0, "empty": 0.03, "high": 0.2, "tall": [4, 7], "types": ["motel", "motel", "bar", "bar", "hostess", "hostess", "karaoke", "karaoke", "pcbang", "bbq", "convenience"]},
 }
 
 ## 구역 안 배치. 좌표는 구역 왼쪽 위에서 잰 칸이고, 도로(0~2)를 비워 4~61을 써요.
@@ -45,6 +50,15 @@ const LAYOUTS := {
 		["ground", 27, 25, 30, 30, ","], ["ground", 31, 29, 22, 22, ":"],
 		["trees", 8, 42, 14, 14, 0.12],
 		["v", "bicycle", 10, 22, 0.0, 0.0], ["v", "bicycle", 14, 22, 0.0, 0.0], ["v", "bus", 30, 22, 0.0, 0.3], ["v", "van", 45, 22, 0.0, 0.3], ["v", "compact", 51, 22, 0.0, 0.3],
+	],
+	# 본관과 병동, 응급실 앞에 구급차, 넓은 주차장
+	"hospital": [
+		["ground", 4, 4, 58, 58, "."],
+		["b", 7, 7, 34, 13, "hospital", 0], ["b", 45, 7, 14, 18, "hospital", 4], ["b", 7, 25, 13, 11, "hospital", 2],
+		["trees", 24, 24, 17, 5, 0.12], ["trees", 5, 40, 16, 20, 0.1], ["trees", 57, 30, 4, 30, 0.12],
+		["v", "ambulance", 23, 33, 1.57, 0.2], ["v", "ambulance", 27, 33, 1.57, 0.4], ["v", "ambulance", 43, 27, 0.0, 0.3], ["v", "police", 33, 33, 1.57, 0.3],
+		["v", "car", 26, 42, 1.57, 0.3], ["v", "suv", 30, 42, 1.57, 0.3], ["v", "compact", 34, 42, 1.57, 0.3], ["v", "taxi", 42, 42, 1.57, 0.3], ["v", "van", 46, 42, 1.57, 0.3],
+		["v", "car", 28, 52, 1.57, 0.3], ["v", "compact", 36, 52, 1.57, 0.3], ["v", "bus", 48, 52, 1.57, 0.4],
 	],
 	"complex": [
 		["ground", 4, 4, 58, 58, "."],

@@ -8,8 +8,10 @@ func _initialize() -> void:
 	m.skip_intro = true; m.map_seed = 777; root.add_child(m)
 	await create_timer(0.5).timeout
 	for i in range(1, args.size()):
-		await call("shot_" + args[i], m)
-		await create_timer(0.7).timeout
+		# at_종류 = 그 건물 앞길, in_종류 = 땅 층 안, up_종류 = 2층 안
+		if args[i].substr(0, 3) in ["at_", "in_", "up_"]: await visit(m, args[i].substr(3), args[i].substr(0, 2))
+		else: await call("shot_" + args[i], m)
+		await create_timer(0.45).timeout
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(args[0] + "/" + args[i] + ".png")
 	quit()
@@ -21,6 +23,38 @@ func go(m, id: String, at: Vector2i) -> void:
 	for z in m.zombies.get_children():
 		if z.position.distance_to(m.player.position) < 700.0 and z.get_index() % 3 != 0: z.queue_free()
 	m.player.health = 100.0; m.cam.reset_smoothing()
+## 그 종류의 건물을 찾아가요. 앞길이 트인 것부터 찾아요
+func visit(m, type: String, how: String) -> void:
+	var pl = m.world.plan
+	for i in range(pl.kind.size()):
+		var key := Vector2i(i % Region.SW, i / Region.SW)
+		if not pl.kind[i] in [Region.COM, Region.DOWN] and not pl.places.get(key, "") in ["hospital", "school"]: continue
+		var s := Sector.generate(pl, key)
+		for b in s.buildings:
+			if b["type"] != type or mini(b["w"], b["h"]) < 7: continue
+			var at := Vector2i(b["x"] + b["w"] + 1, b["y"] + b["h"] + 1)
+			if at.x > s.ox + 58 or at.y > s.oy + 58: continue
+			var free := true
+			for k in 4: free = free and s.is_open(at + Vector2i(k, 0)) and s.is_open(at + Vector2i(0, k))
+			if how == "at" and not free: continue
+			m.player.level = 0; m.player.lift = 0.0; m.player.position = m.world.center_of(at)
+			await create_timer(0.8).timeout
+			for z in m.zombies.get_children():
+				if z.position.distance_to(m.player.position) < 900.0: z.queue_free()
+			var home := -1
+			if how != "at":
+				for y in range(b["y"] + b["h"] / 2, b["y"] + b["h"]):
+					for x in range(b["x"] + b["w"] / 2, b["x"] + b["w"]):
+						if home < 0 and m.world.tile_at(Vector2i(x, y)) == "f":
+							m.player.position = m.world.center_of(Vector2i(x, y)); home = m.world.building_at(Vector2i(x, y))
+			if how == "up":
+				var stair: Vector2i = Buildings.stair_down(m.world.buildings[home], 1)
+				if stair.x < 0: continue
+				m.world.floors.go(home, 1); m.player.position = m.world.center_of(m.world.floors.landing(stair, 0)); m.player.floor_changed.emit()
+			await create_timer(0.1).timeout
+			m.player.health = 100.0; m.cam.reset_smoothing()
+			return
+	print("SCRIPT 없음: ", type)
 ## 그 종류의 건물 안, 가장 가까운 바닥
 func inside(m, id: String, type: String) -> void:
 	await go(m, id, Vector2i(30, 24))

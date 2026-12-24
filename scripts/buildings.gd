@@ -40,6 +40,14 @@ const FURNITURE := {
 	"grill": {"name": "불판 식탁", "loot": "kitchen"},
 	"bench": {"name": "긴 의자", "loot": ""},
 	"firstaid": {"name": "약장", "loot": "firstaid"},
+	"medbed": {"name": "병원 침대", "loot": ""},
+	"medcart": {"name": "의료 수레", "loot": "medicine"},
+	"reception": {"name": "접수대", "loot": "desk"},
+	"clothesrack": {"name": "옷걸이", "loot": "clothes"},
+	"mannequin": {"name": "마네킹", "loot": ""},
+	"coffeebar": {"name": "커피 바", "loot": "kitchen"},
+	"cooler": {"name": "음료 냉장고", "loot": "food"},
+	"hotelbed": {"name": "큰 침대", "loot": ""},
 }
 
 ## 방 종류 → 그 방에 놓는 가구 (앞에서부터 차례로, 자리가 되는 만큼)
@@ -74,41 +82,81 @@ const ROOMS := {
 	"market": ["register", "shelf", "fridge", "shelf", "shelf", "crates", "shelf"],
 	"lounge": ["bench", "bench", "register", "shelf", "bench", "tv"],
 	"hangarhall": ["toolbench", "rack", "pallet", "toolbench"],
+	"waiting": ["reception", "bench", "bench", "firstaid", "bench"],
+	"ward": ["medbed", "medcart", "medbed", "medbed", "sink", "medbed"],
+	"clinic": ["desk", "medcart", "medbed", "cabinet", "firstaid"],
+	"pharmacy": ["firstaid", "register", "firstaid", "medcart", "firstaid"],
+	"convroom": ["register", "cooler", "shelf", "cooler", "shelf", "shelf", "coffeebar"],
+	"bookhall": ["register", "bookshelf", "bookshelf", "bookshelf", "bench", "bookshelf"],
+	"cafehall": ["coffeebar", "register", "sofa", "table", "sofa", "table", "bookshelf"],
+	"eatroom": ["register", "table", "cooler", "table", "table"],
+	"pubroom": ["bar", "table", "cooler", "table", "bar", "table"],
+	"viproom": ["karaoke", "sofa", "table", "sofa", "bar"],
+	"fashion": ["register", "clothesrack", "mannequin", "clothesrack", "mannequin", "clothesrack"],
+	"lobby": ["reception", "sofa", "sofa", "reception", "bench", "table"],
+	"guestroom": ["hotelbed", "tv", "wardrobe", "desk", "sofa", "fridge"],
+	"smallroom": ["hotelbed", "tv", "wardrobe"],
+	"staffroom": ["desk", "cabinet", "desk", "locker"],
 }
 
 ## 넓은 방의 가운데에 한 칸씩 띄워 줄 맞춰 놓는 가구
 const ISLANDS := {
 	"classroom": "schooldesk", "pcroom": "pc", "gallery": "display", "loading": "pallet", "assembly": "machine",
 	"grillroom": "grill", "diner": "table", "armydepot": "crates", "lounge": "bench", "market": "shelf",
+	"waiting": "bench", "ward": "medbed", "convroom": "shelf", "bookhall": "bookshelf", "cafehall": "table", "eatroom": "table", "pubroom": "table", "fashion": "clothesrack",
 }
 
 ## 건물 종류. rooms = 방을 나눈 순서대로 붙는 방 종류. roof/wall/floor = 색
 ## floors = 몇 층짜리로 지을지 [최소, 최대] (없으면 1층), upper = 2층부터의 방 (없으면 rooms), pitched = 뾰족지붕 (옥상이 없어요)
-## plan "flats" = 복도 하나에 집들이 늘어선 아파트, skin = 바깥벽 무늬
+## plan "flats" = 복도 하나에 집들이 늘어선 아파트, "hall" = 땅 층은 보통 건물이고 위층만 복도에 방이 늘어서요 (호텔, 병원)
+## suite = 복도 건물의 방 종류 [아주 작은 방, 좁은 방, 넓은 방], most = 도심에서도 이보다 높게는 안 지어요, skin = 바깥벽 무늬
 const TYPES := {
 	"house": {"name": "주택", "bath": true, "rooms": ["living", "kitchen", "bedroom", "bedroom", "bedroom"], "upper": ["bedroom", "bedroom", "bedroom", "office"],
 		"floors": [1, 2], "pitched": true, "skin": "siding",
 		"roof": Color("8f6f5a"), "wall": Color("c9b8a0"), "floor": Color("8a6f52")},
-	"shop": {"name": "가게", "rooms": ["shop", "storage", "office"], "upper": ["office", "storage", "oneroom"], "floors": [1, 3], "skin": "shopfront",
+	"shop": {"name": "가게", "rooms": ["shop", "fashion", "storage", "office"], "upper": ["office", "storage", "oneroom"], "floors": [1, 3], "skin": "shopfront",
 		"roof": Color("5f7f8f"), "wall": Color("b9c2c8"), "floor": Color("9a9a92")},
 	"office": {"name": "사무실", "bath": true, "rooms": ["office", "office", "storage", "office"], "floors": [3, 5], "skin": "glass",
 		"roof": Color("7d848f"), "wall": Color("aab0b8"), "floor": Color("70757e")},
-	"warehouse": {"name": "창고", "rooms": ["storage", "storage", "office"],
+	"warehouse": {"name": "창고", "most": 2, "rooms": ["storage", "storage", "office"],
 		"roof": Color("6f7a6a"), "wall": Color("9aa392"), "floor": Color("6a6a64")},
 	# 여기부터는 places.gd의 장소들과 상가에 섞이는 가게. sign = 간판을 달아요. split = 방을 덜 나눠요 (클수록 넓은 방)
-	"garage": {"name": "정비소", "sign": true, "split": 2, "rooms": ["workshop", "office"],
+	"garage": {"name": "정비소", "sign": true, "most": 1, "split": 2, "rooms": ["workshop", "office"],
 		"roof": Color("6b6f78"), "wall": Color("b08a4a"), "floor": Color("5c5c5a")},
-	"pcbang": {"name": "피씨방", "sign": true, "split": 2, "rooms": ["pcroom", "storage"], "upper": ["office", "storage"], "floors": [1, 3],
+	"pcbang": {"name": "피씨방", "sign": true, "most": 7, "split": 2, "rooms": ["pcroom", "storage"], "upper": ["office", "storage"], "floors": [1, 3],
 		"roof": Color("3f4a66"), "wall": Color("5d6f9a"), "floor": Color("3c3f4a")},
-	"karaoke": {"name": "노래방", "sign": true, "rooms": ["singing", "singing", "singing", "barroom"], "floors": [1, 3],
+	"karaoke": {"name": "노래방", "sign": true, "most": 7, "rooms": ["singing", "singing", "singing", "barroom"], "floors": [1, 3],
 		"roof": Color("5a3f66"), "wall": Color("8a5f9a"), "floor": Color("4a3a4f")},
-	"bar": {"name": "단란주점", "sign": true, "split": 1, "rooms": ["barroom", "singing", "storage"], "floors": [1, 2],
-		"roof": Color("4a3038"), "wall": Color("7f4a55"), "floor": Color("4f3a34")},
-	"chinese": {"name": "중국집", "sign": true, "split": 2, "rooms": ["diner", "cookroom"], "upper": ["diner", "oneroom"], "floors": [1, 3],
+	"bar": {"name": "술집", "sign": true, "most": 4, "split": 1, "rooms": ["pubroom", "cookroom", "storage"], "upper": ["pubroom", "storage"], "floors": [1, 2],
+		"roof": Color("5a4038"), "wall": Color("7a5244"), "floor": Color("5a4334")},
+	"hostess": {"name": "단란주점", "sign": true, "most": 4, "rooms": ["barroom", "viproom", "viproom", "viproom", "storage"], "upper": ["viproom", "viproom", "viproom", "staffroom"], "floors": [1, 3],
+		"roof": Color("3a2838"), "wall": Color("4a3450"), "floor": Color("4a2f3c")},
+	"convenience": {"name": "편의점", "sign": true, "most": 2, "split": 2, "rooms": ["convroom", "storage"], "upper": ["storage", "oneroom"], "floors": [1, 1],
+		"roof": Color("8a9094"), "wall": Color("e4e8ea"), "floor": Color("b4b8b8")},
+	"bookstore": {"name": "서점", "sign": true, "most": 4, "split": 2, "rooms": ["bookhall", "storage"], "upper": ["bookhall", "cafehall"], "floors": [1, 3],
+		"roof": Color("3f5a4c"), "wall": Color("c4bca8"), "floor": Color("8a6a48")},
+	"cafe": {"name": "카페", "sign": true, "most": 4, "split": 2, "rooms": ["cafehall", "storage"], "upper": ["cafehall"], "floors": [1, 3],
+		"roof": Color("8a7a68"), "wall": Color("ddd6c8"), "floor": Color("9a7650")},
+	"restaurant": {"name": "음식점", "sign": true, "most": 4, "split": 2, "rooms": ["eatroom", "cookroom"], "upper": ["eatroom", "oneroom"], "floors": [1, 3],
+		"roof": Color("8a6a4a"), "wall": Color("c9b08a"), "floor": Color("8a6a50")},
+	"academy": {"name": "학원", "sign": true, "most": 7, "split": 1, "rooms": ["lobby", "classroom", "staffroom", "classroom"], "upper": ["classroom", "classroom", "staffroom", "classroom"], "floors": [3, 5],
+		"roof": Color("8a7a5a"), "wall": Color("c4a48a"), "floor": Color("a09078")},
+	# 층마다 다른 가게가 든 상가. 땅 층은 rooms, 위층은 TENANTS에서 골라요
+	"mall": {"name": "상가", "sign": true, "most": 10, "bath": true, "rooms": ["convroom", "cafehall", "eatroom", "fashion", "pharmacy", "storage"], "floors": [3, 6],
+		"roof": Color("7a7e80"), "wall": Color("b4b6b4"), "floor": Color("9c9c96")},
+	"department": {"name": "백화점", "sign": true, "most": 9, "split": 1, "bath": true, "rooms": ["fashion", "gallery", "market", "cafehall", "fashion"], "upper": ["fashion", "fashion", "eatroom", "gallery", "storage"], "floors": [6, 9],
+		"roof": Color("a09a8c"), "wall": Color("d8d2c4"), "floor": Color("c4bca8")},
+	"motel": {"name": "모텔", "sign": true, "most": 7, "plan": "hall", "suite": ["bath", "smallroom", "guestroom"], "rooms": ["lobby", "staffroom", "storage"], "upper": ["guestroom", "smallroom"], "bath": true, "floors": [3, 6],
+		"roof": Color("5a4a62"), "wall": Color("6a5a78"), "floor": Color("7a4a4a")},
+	"hotel": {"name": "호텔", "sign": true, "most": 24, "plan": "hall", "suite": ["bath", "smallroom", "guestroom"], "split": 1, "rooms": ["lobby", "eatroom", "cafehall", "staffroom"], "upper": ["guestroom", "smallroom"], "bath": true, "floors": [8, 16],
+		"roof": Color("8a7a62"), "wall": Color("cfc2a8"), "floor": Color("8a3f3a")},
+	"hospital": {"name": "병원", "sign": true, "most": 12, "plan": "hall", "suite": ["bath", "clinic", "ward"], "bath": true, "rooms": ["waiting", "pharmacy", "clinic", "ward", "clinic", "staffroom"], "upper": ["ward", "clinic"], "floors": [6, 9],
+		"roof": Color("8fa0a8"), "wall": Color("e2e8ea"), "floor": Color("b8c8c8")},
+	"chinese": {"name": "중국집", "sign": true, "most": 5, "split": 2, "rooms": ["diner", "cookroom"], "upper": ["diner", "oneroom"], "floors": [1, 3],
 		"roof": Color("8a2f2a"), "wall": Color("c9a24a"), "floor": Color("7a4a3a")},
-	"bbq": {"name": "고깃집", "sign": true, "split": 2, "rooms": ["grillroom", "cookroom"], "upper": ["grillroom", "oneroom"], "floors": [1, 3],
+	"bbq": {"name": "고깃집", "sign": true, "most": 5, "split": 2, "rooms": ["grillroom", "cookroom"], "upper": ["grillroom", "oneroom"], "floors": [1, 3],
 		"roof": Color("5f4436"), "wall": Color("b57a4a"), "floor": Color("6a5444")},
-	"grocer": {"name": "식료품점", "sign": true, "split": 1, "rooms": ["market", "storage"], "upper": ["storage", "oneroom"], "floors": [1, 2],
+	"grocer": {"name": "식료품점", "sign": true, "most": 3, "split": 1, "rooms": ["market", "storage"], "upper": ["storage", "oneroom"], "floors": [1, 2],
 		"roof": Color("4f7a55"), "wall": Color("a9b89a"), "floor": Color("8f8f84")},
 	"kiosk": {"name": "매점", "sign": true, "split": 2, "rooms": ["market", "storage"],
 		"roof": Color("7a8f5a"), "wall": Color("c2c2a0"), "floor": Color("8f8f84")},
@@ -149,6 +197,23 @@ const TYPES := {
 		"roof": Color("6f7f78"), "wall": Color("d8d2c0"), "floor": Color("a08458")},
 }
 
+## 상가의 위층에 들어오는 가게들. 간판과 안이 서로 맞아요
+const TENANTS := {
+	"karaoke": ["singing", "singing", "barroom"], "pcbang": ["pcroom", "storage"], "academy": ["classroom", "classroom", "staffroom"], "bar": ["pubroom", "storage"],
+	"restaurant": ["eatroom", "cookroom"], "clinic": ["waiting", "clinic", "clinic"], "cafe": ["cafehall"], "bookstore": ["bookhall", "storage"], "bbq": ["grillroom", "cookroom"], "hostess": ["viproom", "viproom", "barroom"],
+}
+
+
+## 상가 b의 k층(1층부터)에 든 가게
+static func tenant(b: Dictionary, k: int) -> String:
+	return TENANTS.keys()[(Region._hash(int(b["x"]), int(b["y"])) / 7 + k * 3) % TENANTS.size()]
+
+
+## 이 층이 복도 하나에 방이 늘어선 모양인지
+static func _has_hall(b: Dictionary, k: int) -> bool:
+	var plan: String = TYPES[b["type"]].get("plan", "")
+	return (plan == "flats" or (plan == "hall" and k > 0)) and mini(b["w"], b["h"]) >= 9
+
 
 ## r 자리에 건물 한 채를 지어요. floors = 층수 (0이면 건물 종류에 맞게 골라요)
 ## 2층부터는 여기서 만들지 않아요. 누가 계단을 올라갈 때 plan_floor로 그때 만들어요 (floors.gd).
@@ -172,7 +237,7 @@ static func stairs_of(r: Rect2i, type: String) -> Array[Vector2i]:
 	var room := r.grow(-1)
 	if room.size.x < 3 or room.size.y < 3:
 		return []
-	if TYPES[type].get("plan", "") == "flats" and room.size.y > room.size.x:
+	if TYPES[type].has("plan") and room.size.y > room.size.x:
 		return [room.position, room.position + Vector2i(0, 2)]   # 복도가 서쪽 벽을 따라 나요
 	return [room.position, room.position + Vector2i(2, 0)]
 
@@ -210,7 +275,7 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 	if b["st"]:
 		for c in stairs_of(r, type):
 			gaps[c] = true
-	var flats: bool = TYPES[type].get("plan", "") == "flats" and mini(r.size.x, r.size.y) >= 9
+	var flats := _has_hall(b, k)
 	if flats:
 		_split_flats(w, rng, r.grow(-1), rooms, gaps)
 	else:
@@ -226,12 +291,13 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 	# 큰 방부터 차례로 방 종류를 정해요. 화장실은 방이 셋 이상일 때 가장 작은 방이에요.
 	var kinds: Array = TYPES[type]["rooms"]
 	if k > 0:
-		kinds = TYPES[type].get("upper", kinds)
+		kinds = TENANTS[tenant(b, k)] if type == "mall" else TYPES[type].get("upper", kinds)
 	if flats:
-		# 아파트는 집마다 거실, 침실, (넓으면) 화장실이 차례로 있어요.
+		# 아파트는 집마다 거실, 침실, (넓으면) 화장실이 차례로 있어요. 호텔과 병원은 객실과 병실이 늘어서요.
+		var suite: Array = TYPES[type].get("suite", ["bath", "bedroom", "studio"])
 		for room in rooms:
 			var small := mini(room.size.x, room.size.y) <= 2 and room.get_area() <= 6
-			_furnish(w, rng, r, room, "bath" if small else ("bedroom" if mini(room.size.x, room.size.y) <= 3 else ("studio" if rng.randf() < 0.75 else "oneroom")), gaps)
+			_furnish(w, rng, r, room, suite[0] if small else (suite[1] if mini(room.size.x, room.size.y) <= 3 else (suite[2] if suite[2] != "studio" or rng.randf() < 0.75 else "oneroom")), gaps)
 		return
 	rooms.sort_custom(func(a: Rect2i, c: Rect2i) -> bool: return a.size.x * a.size.y > c.size.x * c.size.y)
 	var bath: bool = TYPES[type].get("bath", false) and rooms.size() >= 3

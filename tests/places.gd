@@ -9,6 +9,7 @@ func _initialize() -> void:
 	var part: String = OS.get_cmdline_user_args()[0]
 	if part == "plan": plans()
 	elif part == "game": await game()
+	elif part == "shops": shops()
 	else: build(int(part.trim_prefix("build")))
 	print("DONE FAILS ", fails)
 	quit(fails)
@@ -26,11 +27,49 @@ func plans() -> void:
 		ok(near.has("school") and near.has("police") and near.has("fire"), "start town has %s" % [near.keys()])
 	# 표에 빠진 것이 없는지
 	for t in Buildings.TYPES:
-		for r in Buildings.TYPES[t]["rooms"]: if not Buildings.ROOMS.has(r): ok(false, "room " + r)
+		for r in Buildings.TYPES[t]["rooms"] + Buildings.TYPES[t].get("upper", []) + Buildings.TYPES[t].get("suite", []): if not Buildings.ROOMS.has(r): ok(false, "room " + r)
 	for r in Buildings.ROOMS:
 		for f in Buildings.ROOMS[r]: if not Buildings.FURNITURE.has(f): ok(false, "furniture " + f)
 	for f in Buildings.FURNITURE: if not IsoView.FURN_ART.has(f): ok(false, "art " + f)
+	for t in Buildings.TENANTS:
+		if t != "clinic" and not Buildings.TYPES.has(t): ok(false, "tenant " + t)
+		for r in Buildings.TENANTS[t]: if not Buildings.ROOMS.has(r): ok(false, "tenant room " + r)
 	ok(true, "tables checked")
+## 업종마다 제 건물이 정말로 지어지는지, 안에 그 업종다운 물건이 있는지
+func shops() -> void:
+	const MARK := {"hospital": "medbed", "school": "schooldesk", "bookstore": "bookshelf", "convenience": "cooler", "academy": "schooldesk", "restaurant": "table",
+		"department": "clothesrack", "mall": "register", "karaoke": "karaoke", "pcbang": "pc", "bar": "bar", "hostess": "karaoke", "motel": "hotelbed", "hotel": "hotelbed", "cafe": "coffeebar"}
+	# 도시마다 상업 구역 몇 곳에서 종류를 세어 봐요.
+	var p := Region.new(777); var seen := {}; var looked := 0
+	for key in p.places:
+		if p.places[key] in ["hospital", "department", "hotel", "nightlife", "school"] and looked < 24:
+			looked += 1
+			for b in Sector.generate(p, key).buildings: seen[b["type"]] = seen.get(b["type"], 0) + 1
+	for i in range(p.kind.size()):
+		var key := Vector2i(i % Region.SW, i / Region.SW)
+		if looked >= 60: break
+		if p.kind[i] != Region.COM or p.places.has(key) or i % 7 != 0: continue
+		looked += 1
+		for b in Sector.generate(p, key).buildings: seen[b["type"]] = seen.get(b["type"], 0) + 1
+	print(seen)
+	var looks := {}
+	for t: String in MARK:
+		ok(seen.get(t, 0) > 0, "%s is built in towns (%d)" % [t, seen.get(t, 0)])
+		var look: String = Art.facade(t, 0); ok(not looks.has(look), "%s looks different (%s)" % [t, look]); looks[look] = true
+		if Art.ready(): ok(Art.signs(t) > 0, t + " has a sign")
+		# 혼자 세워 보고 1층과 2층에 그 물건이 있는지, 계단에서 모든 방에 갈 수 있는지 봐요.
+		var hits := 0; var bad := 0
+		for n in 8:
+			var rng := RandomNumberGenerator.new(); rng.seed = n * 31 + 7
+			var s := Sector.new(Vector2i(40, 40)); s.fill_rect(Rect2i(s.ox, s.oy, 64, 64), ".")
+			var r := Rect2i(s.ox + 10, s.oy + 10, 13 + n % 3 * 4, 11 + n % 2 * 4)
+			Buildings.build(s, rng, r, t, 3)
+			var b: Dictionary = s.buildings[0]
+			for k in 2:
+				if k == 1: s.furniture.clear(); Buildings.plan_floor(s, rng, b, 1)
+				if not Buildings._all_reachable(s, r): bad += 1
+				for f in s.furniture.values(): if f["type"] == MARK[t]: hits += 1
+		ok(hits >= 4 and bad == 0, "%s has %d %s, blocked %d" % [t, hits, MARK[t], bad])
 func build(half: int) -> void:
 	var p := Region.new(777); var seen := {}; var types := {}; var slow := 0
 	var ids: Array = Places.LIST.keys()
