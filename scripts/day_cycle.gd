@@ -44,6 +44,7 @@ func _on_noise(_pos: Vector2, radius: float) -> void:
 
 
 func _process(delta: float) -> void:
+	delta *= world.rush
 	clock += delta
 	heat = maxf(0.0, heat - HEAT_DECAY * delta)
 
@@ -76,6 +77,8 @@ func _process(delta: float) -> void:
 	world.season = season()
 	world.fog = fog()
 	world.now = (day - 1) * (DAY_LEN + NIGHT_LEN) + clock
+	world.rain = Weather.rain_at(world.now, world.seed)
+	world.wind = Weather.wind_at(world.now, world.seed, world.rain)
 
 
 ## 0 = 봄, 1 = 여름, 2 = 가을, 3 = 겨울

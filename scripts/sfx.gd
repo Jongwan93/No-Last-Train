@@ -6,6 +6,7 @@ extends Node
 
 const RATE := 22050
 const HEAR_RANGE := 760.0         # 이보다 먼 소리는 안 들려요
+const PANS: Array[float] = [-0.75, -0.4, 0.0, 0.4, 0.75]   # 소리가 나는 쪽 (왼쪽 ~ 오른쪽)
 
 static var _inst: Sfx = null
 static var muted := false
@@ -25,6 +26,12 @@ static func play(sound: String, pos: Variant = null, db: float = 0.0, pitch: flo
 		_inst._play(sound, pos, db, pitch)
 
 
+## 아주 먼 곳의 소리: 거리로 작아지지 않고, 나는 쪽만 좌우로 들려요 (크기는 db로 정해요).
+static func play_toward(sound: String, from: Vector2, db: float, pitch: float = 1.0) -> void:
+	if _inst != null and is_instance_valid(_inst) and not muted:
+		_inst._start(sound, db, pitch, _inst._side(from))
+
+
 ## 발전기처럼 계속 나는 소리의 크기를 정해요. 거리(dist)가 멀면 꺼져요.
 static func hum(dist: float) -> void:
 	if _inst != null and is_instance_valid(_inst):
@@ -34,6 +41,14 @@ static func hum(dist: float) -> void:
 func _ready() -> void:
 	_inst = self
 	_rng.seed = 20261216
+	for i in PANS.size():
+		if AudioServer.get_bus_index("pan%d" % i) < 0:
+			var at := AudioServer.bus_count
+			AudioServer.add_bus(at)
+			AudioServer.set_bus_name(at, "pan%d" % i)
+			var fx := AudioEffectPanner.new()
+			fx.pan = PANS[i]
+			AudioServer.add_bus_effect(at, fx)
 	for i in 14:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -62,10 +77,23 @@ func _play(sound: String, pos: Variant, db: float, pitch: float) -> void:
 		if d > HEAR_RANGE:
 			return
 		db -= d / HEAR_RANGE * 26.0
+	_start(sound, db, pitch, _side(pos) if pos != null else 2)
+
+
+## 이 자리가 화면에서 어느 쪽인지 (PANS의 번호)
+func _side(pos: Vector2) -> int:
+	var d := pos - listener
+	return clampi(roundi((d.x - d.y) / 260.0) + 2, 0, PANS.size() - 1)
+
+
+func _start(sound: String, db: float, pitch: float, side: int) -> void:
+	if not _streams.has(sound):
+		return
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
 	p.stream = _streams[sound]
 	p.volume_db = db
+	p.bus = "pan%d" % side
 	p.pitch_scale = _rng.randf_range(0.92, 1.08) * pitch
 	p.play()
 
@@ -161,14 +189,23 @@ func _join(a: PackedFloat32Array, b: PackedFloat32Array) -> PackedFloat32Array:
 	return out
 
 
+## 다른 곳에서 만든 소리를 이름을 붙여 넣어요 (ambience.gd).
+func add(sound: String, stream: AudioStreamWAV) -> void:
+	_streams[sound] = stream
+
+
 func _stream(samples: PackedFloat32Array, volume: float, loop: bool = false) -> AudioStreamWAV:
+	return pack(samples, volume, RATE, loop)
+
+
+static func pack(samples: PackedFloat32Array, volume: float, rate: int, loop: bool) -> AudioStreamWAV:
 	var data := PackedByteArray()
 	data.resize(samples.size() * 2)
 	for i in samples.size():
 		data.encode_s16(i * 2, clampi(int(samples[i] * volume * 32767.0), -32768, 32767))
 	var s := AudioStreamWAV.new()
 	s.format = AudioStreamWAV.FORMAT_16_BITS
-	s.mix_rate = RATE
+	s.mix_rate = rate
 	s.stereo = false
 	s.data = data
 	if loop:

@@ -647,7 +647,7 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 			if rng.randf() < 0.3:
 				items["bandage"] = 1
 			if rng.randf() < 0.45:
-				items["a:" + _pick(rng, ["scarf", "cargo", "gloves", "sneakers", "schoolbag", "glasses", "watch", "leatherpants", "hikebag", "jeans"], [5, 4, 3, 3, 3, 3, 4, 1, 1, 2])] = 1
+				items["a:" + _pick(rng, ["scarf", "cargo", "gloves", "sneakers", "schoolbag", "glasses", "watch", "leatherpants", "hikebag", "jeans", "raincoat"], [5, 4, 3, 3, 3, 3, 4, 1, 1, 2, 3])] = 1
 		"books":
 			# 책장: 기술 경험치를 주는 책이나, 탈것 교본이 나와요.
 			var r := rng.randf()

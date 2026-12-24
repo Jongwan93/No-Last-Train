@@ -396,7 +396,7 @@ func goals(m) -> void:
 	p.position = w.center_of(m.trader.cell + Vector2i(0, 1)); p.level = 0
 	for d in WorldMap.DIRS: if w.is_settlement(m.trader.cell + d): p.position = w.center_of(m.trader.cell + d)
 	await wait(0.7); ok(g.done.has("trader"), "trader found")
-	g.finish("shop"); ok(g.current().is_empty() and g.note() == "", "all done, line gone")
+	g.finish("sleep"); g.finish("shop"); ok(g.current().is_empty() and g.note() == "", "all done, line gone")
 	g.done = {}; Difficulty.show_goals = false; ok(g.note() == "", "can be hidden"); Difficulty.show_goals = true
 ## 몸 상태: 다치고, 피가 나고, 붕대를 감고, 배가 고파져요
 func body(m) -> void:
@@ -825,3 +825,128 @@ func bridge(m) -> void:
 		if b["roof"] == 1 and w.surface_of(e + Vector2i.LEFT) == 0:
 			p.position = w.center_of(e); p.level = 1; p.lift = 1.0; p.facing = Vector2i.LEFT; p.wounds = {}; p.health = 100.0; p.skills = {"pipe": true}
 			p.try_action(); finish(p); ok(p.level == 0 and p.health == 100.0, "down the pipe"); break
+## 날씨: 언제 오는지, 소리와 시야, 젖고 마르기, 배경 소리
+func weather(m) -> void:
+	var p = m.player; var w = m.world
+	var DAY := DayCycle.DAY_LEN + DayCycle.NIGHT_LEN
+	var wet := 0.0; var most := 0.0; var jump := 0.0; var last := 0.0
+	for i in 40000:   # 50일을 9초마다
+		var r := Weather.rain_at(i * 9.0, 777)
+		if r > 0.05: wet += 1.0
+		most = maxf(most, r); jump = maxf(jump, absf(r - last)); last = r
+	ok(wet / 40000.0 > 0.06 and wet / 40000.0 < 0.3, "rains %.1f%% of the time" % (wet / 400.0))
+	ok(most > 0.75 and most <= 1.0 and jump < 0.12, "from drizzle to storm %.2f, no jumps %.3f" % [most, jump])
+	var dry := true
+	for i in 360: dry = dry and Weather.rain_at(i * 10.0, i) == 0.0
+	ok(dry, "first day is dry")
+	p.set_process(false); m.cycle.set_process(false); m.weather.set_process(false)
+	for z in m.zombies.get_children(): z.queue_free()
+	await wait(0.1)
+	var c := yard(m, 12, 1); p.position = w.center_of(c); w.darkness = 0.0; w.fog = 0.0; w.season = 0
+	var z = m.make_zombie_at(w.center_of(c + Vector2i(4, 0))); z.set_process(false)   # 192 떨어진 곳
+	w.rain = 1.0; w.din = Weather.din_of(1.0, false, 0.0)
+	w.make_noise(p.position, 230.0); ok(z.state == Zombie.State.WANDER, "rain drowns my running")
+	w.make_noise(p.position, 700.0); ok(z.state == Zombie.State.INVESTIGATE, "but not a gunshot")
+	z.state = Zombie.State.WANDER; w.din = 0.0
+	w.make_noise(p.position, 230.0); ok(z.state == Zombie.State.INVESTIGATE, "dry: running is heard")
+	ok(Weather.din_of(1.0, true, 0.0) < 0.25 and Weather.din_of(0.8, false, 1.0) > 0.7, "snow is soft, thunder is loud")
+	z.position = p.position + Vector2(230, 0); ok(not z._can_see(230.0), "rain hides me")
+	w.rain = 0.0; ok(z._can_see(230.0), "clear: seen")
+	# 젖고 마르기
+	w.rain = 1.0; ok(not p.sheltered(), "outside")
+	for i in 200: p._update_wet(1.0)
+	ok(p.wet > 40.0 and p.moods().any(func(x): return x[0] == "wet"), "soaked %.0f" % p.wet)
+	var coat: float = p.wet; p.wet = 0.0; p.give_armor("raincoat"); p._put_on("body", "raincoat"); p.refresh_perks()
+	for i in 200: p._update_wet(1.0)
+	ok(p.wet < coat * 0.3, "raincoat keeps dry %.0f" % p.wet)
+	p.wet = 0.0; w.rain = 0.2
+	for i in 5000: p._update_wet(1.0)
+	ok(p.wet < 40.0, "drizzle only dampens %.0f" % p.wet)
+	var d: Dictionary = p.to_save(); p.wet = 0.0; p.from_save(d); ok(p.wet > 20.0, "wet saved")
+	m._wake_at_home(); ok(p.sheltered(), "home has a roof")
+	ok(m._roof_over_me().has_point(w.cell_of(p.position)), "no rain in my room")
+	w.rain = 1.0; var was: float = p.wet
+	for i in 100: p._update_wet(1.0)
+	ok(p.wet < was, "dries inside")
+	# 배경 소리
+	for i in 100:
+		if m.ambience._job < 0: break
+		await wait(0.1)
+	ok(m.ambience._job < 0 and Ambience._made.size() == 9, "sounds baked")
+	var a = m.ambience
+	ok(a.mix(false, false)["rain"] > a.mix(true, true)["rain"] * 3.0 and a.mix(true, true)["roof"] > 0.5, "rain outside, patter inside")
+	w.rain = 0.0; w.darkness = 1.0; w.season = 1; a._calm = 1.0; ok(a.mix(false, false)["bugs"] > 0.8, "summer night bugs")
+	p.position = w.center_of(c); w.din = 0.0; w.make_noise(p.position, 200.0); ok(a.mix(false, false)["bugs"] == 0.0, "noise hushes them")
+	for i in 14: m.make_zombie_at(p.position + Vector2(900 + i * 10, 0)).set_process(false)
+	a._listen(); ok(a._crowd > 0.2 and not a._voices.is_empty(), "crowd is heard %.2f" % a._crowd)
+	m.weather.strike(0.0); ok(m.weather.flash > 0.9, "lightning")
+	m.weather.set_process(true); await wait(0.8); ok(w.din > 0.5, "thunder covers noise %.2f" % w.din)
+## 시작 마을의 집에서 침대 옆에 서요. 돌려주는 값 = 침대 칸
+func _bedside(m) -> Vector2i:
+	m._wake_at_home(); m._follow(); m.set_process(false)
+	for z in m.zombies.get_children(): z.queue_free()
+	await wait(0.3)
+	for dir in WorldMap.DIRS:
+		var at: Vector2i = m.world.cell_of(m.player.position) + dir
+		if Sleep.BEDS.has(m.world.furniture.get(at, {}).get("type", "")): return at
+	return Vector2i(-1, -1)
+## 밤새 푹 자면: 시간, 몸, 거점의 기계
+func night(m) -> void:
+	var p = m.player; var w = m.world; var s = m.sleep
+	var bed: Vector2i = await _bedside(m)
+	p.tired = 88.0; p.hunger = 20.0
+	m.cycle.clock = DayCycle.DAY_LEN + 300.0; m.cycle.is_night = true; m.cycle._next_wave = DayCycle.DAY_LEN + 420.0; m.cycle.heat = 0.0
+	p.stash_scrap = 40; p.stash_parts = 0
+	var c := yard(m, 4, 1); w.place_facility(c, "W"); w.place_facility(c + Vector2i(2, 0), "G"); w.facilities[c + Vector2i(2, 0)]["on"] = true; w.facilities[c + Vector2i(2, 0)]["timer"] = 1e9
+	ok(s.lie_down(bed) == "" and p.asleep and not p.has_light(), "asleep, torch out")
+	ok(p.is_busy() and not m.can_save(), "no saving in bed")
+	# 발전기가 도니까 소음이 쌓여요. 운에 맡기지 않게 지워 가며 재요
+	var t0 := Time.get_ticks_msec(); var day: int = m.cycle.day
+	while p.asleep and Time.get_ticks_msec() - t0 < 32000:
+		m.cycle.heat = 0.0; await process_frame
+	var secs := (Time.get_ticks_msec() - t0) / 1000.0
+	ok(m.cycle.day == day + 1 and m.cycle.clock < 300.0 and not p.asleep and secs < 30.0, "slept till dawn in %.0fs" % secs)
+	ok(p.tired < 5.0 and p.hunger > 25.0 and p.hunger < 60.0 and w.rush == 1.0, "rested %.0f, hungry %.0f" % [p.tired, p.hunger])
+	ok(p.stash_parts > 10, "workbench ran all night: %d" % p.stash_parts)
+	ok(m.goals.done.has("sleep"), "goal done")
+## 잠: 졸음, 못 자는 때, 깨우는 것들
+func asleep(m) -> void:
+	var p = m.player; var w = m.world; var s = m.sleep
+	var bed: Vector2i = await _bedside(m)
+	ok(bed.x >= 0 and p.near_bed == bed, "bed next to me")
+	p.tired = 0.0; var full: float = p.max_stamina(); p.set_process(false)
+	for i in 3600: p._update_body(1.0)
+	ok(p.tired > 35.0 and p.tired < 55.0, "tired after a day %.0f" % p.tired)
+	for i in 3600: p._update_body(1.0)
+	ok(p.tired > 80.0 and p.max_stamina() < full * 0.9 and p.moods().any(func(x): return x[0] == "tired"), "worn out after a sleepless night %.0f" % p.tired)
+	p.hunger = 20.0; p.set_process(true)
+	# 못 자는 때
+	p.tired = 5.0; ok(s.lie_down(bed) != "" and not p.asleep, "not sleepy by day")
+	p.tired = 70.0; p.wounds = {"head": {"kind": "cut", "sev": 20.0, "bleed": 0.2, "band": false}}; ok(s.lie_down(bed) != "", "not while bleeding"); p.wounds = {}
+	var z = m.make_zombie_at(p.position + Vector2(400, 0)); z.set_process(false); z.state = Zombie.State.CHASE
+	ok(s.lie_down(bed) != "", "not while hunted"); z.queue_free(); await wait(0.05)
+	m.cycle.clock = DayCycle.DAY_LEN + 300.0; m.cycle.is_night = true; m.cycle._next_wave = 1e9
+	# 조용하면 지나가고 시끄러웠으면 찾아와요
+	ok(not s.passes_by(), "awake: raids come")
+	p.tired = 60.0; var hits := [0, 0]
+	for loud in 2:
+		m.cycle.heat = 100.0 * loud
+		for i in 200:
+			p.asleep = true
+			if not s.passes_by(): hits[loud] += 1
+	ok(hits[0] == 0 and hits[1] > 70 and hits[1] < 150, "quiet nights are safe: %s" % [hits])
+	p.asleep = false; m.cycle.heat = 0.0
+	# 깨우는 것들
+	ok(s.lie_down(bed) == "", "again"); await wait(1.0)
+	var c := yard(m, 4, 1); w.place_facility(c, "G"); w.make_noise(w.center_of(c), 5000.0); ok(p.asleep, "used to the generator")
+	w.make_noise(p.position + Vector2(150, 0), 170.0); ok(not p.asleep, "banging wakes me")
+	s.lie_down(bed); await wait(0.5); p.hurt(5.0, "chest"); await wait(0.1); ok(not p.asleep, "pain wakes me"); p.wounds = {}
+	s.lie_down(bed); z = m.make_zombie_at(p.position + Vector2(600, 0)); z.set_process(false); z.state = Zombie.State.INVESTIGATE; await wait(2.0)
+	ok(p.asleep and w.rush == 1.0, "time slows while something prowls")
+	z.position = p.position + Vector2(150, 0); await wait(0.1); ok(not p.asleep, "wakes when it is close")
+	# 문을 열어 두면 떠돌던 놈이 찾아와요
+	z.state = Zombie.State.WANDER; z.position = p.position + Vector2(900, 0)
+	for i in 400: s._hour = 0.0; s._prowl(1.0)
+	ok(z.state == Zombie.State.INVESTIGATE, "open door invites them")
+	p.tired = 97.0; var d: Dictionary = p.to_save(); p.tired = 0.0; p.from_save(d); ok(p.tired == 97.0, "saved")
+	s._nod = 0.0; await wait(0.4); ok(s.lids > 0.3, "eyelids droop %.2f" % s.lids)

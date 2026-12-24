@@ -40,6 +40,13 @@ const ITEM_NAME := {"plank": "판자", "food": "음식", "bandage": "붕대", "s
 const BANDAGE_HEAL := 12.0        # 붕대를 감으면 바로 돌아오는 체력. 피가 멎고 상처가 빨리 아무는 게 더 커요
 const HUNGER_TIME := 9000.0       # 배부른 상태에서 굶주릴 때까지 걸리는 시간(초). 하루가 7200초예요
 const FOOD_FILLS := 30.0          # 음식 하나로 가시는 배고픔
+const TIRE_TIME := 8200.0         # 개운한 상태에서 쓰러질 듯 졸릴 때까지 (초). 하루를 꼬박 새우면 거의 다 차요
+const DROWSY := 55.0              # 이보다 졸리면 숨이 덜 차오르고
+const SLEEPY := 90.0              # 이보다 졸리면 눈이 저절로 감겨요
+const SOAK_TIME := 400.0          # 퍼붓는 비를 그냥 맞으면 흠뻑 젖기까지 (초)
+const SNOW_SOAK := 0.35           # 눈은 비보다 덜 젖어요
+const DRY_TIME := 800.0           # 지붕 아래에서 흠뻑 젖은 옷이 마르기까지 (초). 한데서는 두 배 걸려요
+const CHILL: Array[float] = [0.3, 0.1, 0.3, 0.5]   # 흠뻑 젖었을 때 스태미나가 덜 차는 정도 (봄, 여름, 가을, 겨울)
 const NATURAL_REGEN := 0.12       # 피가 안 나고 배가 안 고프면 어디서든 조금씩 회복돼요 (1초마다)
 const FOOD_BOOST_TIME := 20.0     # 음식을 먹으면 이 시간 동안 스태미나가 2배로 회복돼요
 const ZONE_REGEN := 3.0           # 안전 구역 안에서 초당 체력 회복
@@ -146,6 +153,11 @@ var head_armor: String:
 # 몸 상태 (body.gd)
 var wounds := {}                  # 부위 → {"kind", "sev" 0~100, "bleed" 1초마다 빠지는 체력, "band" 붕대를 감았는지}
 var hunger := 15.0                # 0 = 배부름, 100 = 굶주림
+var tired := 10.0                 # 0 = 개운함, 100 = 쓰러질 듯 졸림. 자야 풀려요 (sleep.gd)
+var asleep := false               # 자는 중 (움직이거나 싸울 수 없어요)
+var lying := Vector2.ZERO         # 누워 있는 자리의 가운데 (그리기용)
+var near_bed := Vector2i(-1, -1)  # 바로 옆의 누울 자리 (없으면 -1)
+var wet := 0.0                    # 옷이 젖은 정도. 0 = 보송보송, 100 = 흠뻑
 var building := false             # 지을 것을 골라서 자리를 보는 중인지 (B로 고르고 왼쪽 클릭이나 E로 지어요)
 var reload_t := 0.0               # 재장전이 남은 시간
 var taken: Array[int] = []        # 열린 창이 쓰는 중이라 내가 안 받는 글쇠 (main.gd가 정해요)
@@ -257,7 +269,12 @@ var pose := ""                    # "" = 평소, "climb" = 매달려 오르기, 
 
 ## 지금 불빛을 내고 있는지: 손전등을 켰거나, 시동 걸린 탈것의 전조등
 func has_light() -> bool:
-	return light_on and not dead
+	return light_on and not dead and not asleep
+
+
+## 졸려서 몸이 무거운 정도 (0~1)
+func drowsy() -> float:
+	return clampf((tired - DROWSY) / (100.0 - DROWSY), 0.0, 1.0)
 
 
 func _ready() -> void:
@@ -288,9 +305,11 @@ func _process(delta: float) -> void:
 	_update_body(delta)
 	if dead:
 		return
-	if away:
+	if away or asleep:
 		aiming = false
 		moving = false
+		sprinting = false
+		building = false
 		hint = ""
 		return
 	if vehicle != null:
@@ -329,6 +348,8 @@ func _process(delta: float) -> void:
 				"":
 					if near_vehicle != null:
 						hint = _vehicle_hint(near_vehicle)
+					elif bed_first():
+						hint = "E: 눕기"
 					elif near_door.x >= 0 and not world.broken_doors.has(near_door):
 						hint = "E: 문 닫기" if world.tile_at(near_door) == "o" else "E: 문 열기"
 		_repair(delta)
@@ -336,7 +357,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if away or (event is InputEventKey and event.physical_keycode in taken):
+	if away or asleep or (event is InputEventKey and event.physical_keycode in taken):
 		return
 	if vehicle != null:
 		# 타고 있을 때는 Space(이륙과 착륙)와 C(연료 넣기)만 받아요. 내리기는 E예요.
@@ -872,6 +893,7 @@ func _move(delta: float) -> void:
 			regen *= 0.6 if hunger > 90.0 else 0.8
 		var cold: float = WorldMap.SEASON_REGEN[world.season]   # 겨울에는 쉽게 지쳐요
 		regen *= lerpf(cold, 1.0, 0.6) if worn.get("neck", "") == "scarf" else cold
+		regen *= (1.0 - CHILL[world.season] * wet / 100.0) * (1.0 - 0.45 * drowsy())
 		stamina = minf(max_stamina(), stamina + regen * delta)
 	if exhausted and stamina >= EXHAUST_RECOVER:
 		exhausted = false
@@ -1994,6 +2016,11 @@ func open_door(cell: Vector2i) -> void:
 		world.make_noise(position, NOISE_DOOR * perk_f("step_noise", 1.0))
 
 
+## E가 문보다 침대를 먼저 쓰는지: 침대를 바라보고 있거나, 옆에 문이 없을 때
+func bed_first() -> bool:
+	return near_bed.x >= 0 and level == 0 and (near_door.x < 0 or near_bed == world.cell_of(position) + facing)
+
+
 ## E키: 옆의 문을 열거나 닫아요. 문이 없으면 false
 func use_door() -> bool:
 	if near_door.x < 0 or level != 0:
@@ -2020,6 +2047,7 @@ func _look_around() -> void:
 	near_lift = false
 	near_trader = false
 	near_door = Vector2i(-1, -1)
+	near_bed = Vector2i(-1, -1)
 	near_furniture = Vector2i(-1, -1)
 	near_vehicle = null
 	var reach := 80.0
@@ -2040,6 +2068,8 @@ func _look_around() -> void:
 			near_door = cell + dir
 		if near_furniture.x < 0 and t == "u":
 			near_furniture = cell + dir
+		if near_bed.x < 0 and t == "u" and Sleep.BEDS.has(world.furniture.get(cell + dir, {}).get("type", "")):
+			near_bed = cell + dir
 	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 		var t := world.tile_at(cell + dir)
 		if t == "T" or t == "W" or t == "G" or t == "P" or t == "S" or t == "D" or t == "A" or t == "L":
@@ -2368,8 +2398,29 @@ func arm_pain() -> float:
 	return _pain(Body.ARMS)
 
 
+## 비를 안 맞는 곳에 있는지: 지붕 아래나, 지붕 있는 차 안
+func sheltered() -> bool:
+	if vehicle != null:
+		return vehicle.stats()["cover"]
+	return level == 0 and world.is_indoor(world.cell_of(position))
+
+
+func _update_wet(delta: float) -> void:
+	if not sheltered() and world.rain > 0.02:
+		# 가랑비에는 어느 정도까지만 젖어요.
+		var most := minf(100.0, world.rain * 160.0)
+		if wet < most:
+			wet = minf(most, wet + 100.0 / SOAK_TIME * world.rain * (SNOW_SOAK if world.snowing() else 1.0) * perk_f("soak", 1.0) * delta)
+	else:
+		wet = maxf(0.0, wet - 100.0 / DRY_TIME * (1.0 if sheltered() else 0.5) * delta)
+
+
 func _update_body(delta: float) -> void:
-	hunger = minf(100.0, hunger + 100.0 / HUNGER_TIME * delta)
+	delta *= world.rush                # 자는 동안에는 몸의 시간도 같이 빨리 흘러요
+	hunger = minf(100.0, hunger + 100.0 / HUNGER_TIME * (0.5 if asleep else 1.0) * delta)
+	if not asleep:
+		tired = minf(100.0, tired + 100.0 / TIRE_TIME * delta)
+	_update_wet(delta)
 	var lost := 0.0
 	var resting := 3.0 if in_safe_zone and not moving else 1.0
 	for id: String in wounds.keys():
@@ -2404,6 +2455,11 @@ func moods() -> Array:
 		out.append(["breath", 3 if exhausted else 1, "숨이 턱까지 찼어요" if exhausted else "숨이 차요"])
 	if hunger > 45.0:
 		out.append(["hunger", 1 if hunger < 70.0 else (2 if hunger < 90.0 else 3), "출출해요" if hunger < 70.0 else ("배고파요" if hunger < 90.0 else "굶주렸어요")])
+	if tired > DROWSY:
+		out.append(["tired", 1 if tired < 75.0 else (2 if tired < SLEEPY else 3), "졸려요" if tired < 75.0 else ("피곤해서 몸이 무거워요" if tired < SLEEPY else "눈이 저절로 감겨요")])
+	if wet > 30.0:
+		var icy: bool = world.season == 3
+		out.append(["wet", 1 if wet < 65.0 else (3 if icy else 2), "옷이 젖었어요" if wet < 65.0 else ("젖은 몸이 얼어붙을 것 같아요" if icy else "흠뻑 젖어서 으슬으슬해요")])
 	var load := load_ratio()
 	if load > 0.75:
 		out.append(["load", 1 if load <= 1.0 else (2 if load < 1.3 else 3), "짐이 묵직해요" if load <= 1.0 else "짐이 너무 무거워요"])
@@ -2483,7 +2539,7 @@ func max_health() -> float:
 
 
 func max_stamina() -> float:
-	return MAX_STAMINA + perk_f("stamina_add", 0.0)
+	return (MAX_STAMINA + perk_f("stamina_add", 0.0)) * (1.0 - 0.25 * drowsy())
 
 
 func job_name() -> String:
@@ -2572,6 +2628,9 @@ func become(new_name: String, pos: Vector2) -> void:
 	worn = {}
 	wounds = {}
 	hunger = 15.0
+	tired = 15.0
+	asleep = false
+	wet = 0.0
 	building = false
 	reload_t = 0.0
 	carry_cap = CARRY_CAP
@@ -2601,6 +2660,8 @@ func hurt(amount: float, part: String = "", blunt: bool = false) -> void:
 		return
 	if part == "":
 		part = Body.random_part()
+	if asleep:
+		amount *= 1.4                  # 자다가 맞으면 막을 새가 없어요
 	var got := amount * (1.0 - block_at(part)) * perk_f("damage_taken", 1.0)
 	health = maxf(0.0, health - got)
 	# 옷과 방어구가 거의 다 막았으면 상처까지는 안 나요.
@@ -2636,7 +2697,7 @@ func _die() -> void:
 
 ## 넘거나 오르는 동작 중인지 (이때는 저장을 미뤄요)
 func is_busy() -> bool:
-	return _busy or away
+	return _busy or away or asleep
 
 
 func to_save() -> Dictionary:
@@ -2648,7 +2709,7 @@ func to_save() -> Dictionary:
 		"parts": parts, "traps": traps, "stash_parts": stash_parts, "stash_ammo": stash_ammo, "stash_traps": stash_traps, "has_pipe": has_pipe,
 		"char_name": char_name, "job": job, "traits": traits,
 		"weapons": weapons, "equipped": equipped, "mags": mags, "ammo": ammo, "mods": mods, "gun_mods": gun_mods,
-		"armors": armors.keys(), "worn": worn, "off_hand": off_hand, "wounds": wounds, "hunger": hunger,
+		"armors": armors.keys(), "worn": worn, "off_hand": off_hand, "wounds": wounds, "hunger": hunger, "wet": wet, "tired": tired,
 		"fr_level": fr_level, "fr_xp": fr_xp, "skill_points": skill_points, "skills": skills.keys(),
 		"tree_level": tree_level, "tree_xp": tree_xp, "tree_points": tree_points,
 		"light_on": light_on, "fuel": fuel, "manuals": manuals, "prof": prof, "reading": reading, "read_done": read_done,
@@ -2729,6 +2790,9 @@ func from_save(d: Dictionary) -> void:
 		has_pipe = true   # 예전 저장
 	wounds = Body.from_save(d.get("wounds", {}))
 	hunger = float(d.get("hunger", 15.0))
+	wet = float(d.get("wet", 0.0))
+	tired = float(d.get("tired", 20.0))
+	asleep = false
 	char_name = String(d.get("char_name", char_name))
 	job = String(d.get("job", "none"))
 	traits = d.get("traits", Jobs.find(job)["traits"]).duplicate()

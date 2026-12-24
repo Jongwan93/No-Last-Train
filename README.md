@@ -69,6 +69,12 @@ There are 40 kinds of buildings, each with its own rooms, furniture and loot. Yo
 
 The noise you make by day doesn't fade away. It adds up. **The louder you live, the more of them come at night.** You can't see behind you or through walls, so trust only what your flashlight touches.
 
+Sooner or later you have to sleep. Shut the door, lie down and hours slip by, unless something outside has been listening. Quiet days make for quiet nights.
+
+<img src="docs/images/rain.jpg" alt="Heavy rain on a shopping street" width="100%">
+
+Rain drowns your footsteps, and thunder can cover a gunshot. It also soaks your clothes and leaves you short of breath. Keep an ear out: when the crickets and birds stop, something is close.
+
 ### Line 4 · Home and Shop
 
 <img src="docs/images/base.jpg" alt="A lit base with a workbench, a market stall and a solar panel" width="100%">
@@ -127,7 +133,7 @@ All in-game text is currently in Korean, and the game has only been tested on Wi
 | Hold right mouse, then left click | Aim, then attack |
 | `R` / `Z` | Reload / switch weapon |
 | Hold `F` | Search containers and furniture |
-| `E` | Use doors, vehicles, traders and workbenches |
+| `E` | Use doors, vehicles, traders and workbenches; lie down on a bed or sofa |
 | `I` / `H` | Inventory / body condition |
 | `B` | Build |
 | `J` / `M` / `N` | Notebook / local map / world map |
@@ -141,6 +147,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Bases, shopkeeping, residents and raiders
 - [x] Vehicles, guns and attachments
 - [x] Title screen and opening
+- [x] Weather, ambient sound and sleep
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

@@ -54,6 +54,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if player.dead:
 		return
+	var real := delta
+	delta *= world.rush        # 자는 동안에는 가공과 발전기가 그만큼 빨리 돌아요. 포탑은 좀비와 같은 빠르기예요
 	if not world.pending_left.is_empty():
 		_settle_ready()
 	_restock_shops(delta)
@@ -65,7 +67,7 @@ func _process(delta: float) -> void:
 			# 전기 기사는 발전기를 조용하게 돌려요.
 			var quiet := player.perk_f("gen_noise", 1.0)
 			cycle.heat = minf(100.0, cycle.heat + GEN_HEAT * quiet * delta)
-			f["timer"] -= delta
+			f["timer"] -= real
 			if f["timer"] <= 0.0:
 				f["timer"] = GEN_NOISE_EVERY
 				world.make_noise(world.center_of(cell), GEN_NOISE * quiet)
@@ -82,7 +84,7 @@ func _process(delta: float) -> void:
 		if not f["powered"]:
 			continue
 		if f["type"] == "A":
-			_turret(cell, f, delta)
+			_turret(cell, f, real)
 			continue
 		# 창고에 재료가 있을 때만 돌아가요.
 		var m: Dictionary = MAKES[f["make"]]

@@ -12,6 +12,9 @@ var night_tint: CanvasModulate
 var lamp: PointLight2D
 var torch: PointLight2D           # 손전등과 전조등
 var mood: Mood
+var weather: Weather              # 비, 눈, 천둥번개
+var sleep: Sleep                  # 잠자기
+var ambience: Ambience            # 배경 소리
 var trader: Trader                # 시작 지점에서 가장 가까운 거점의 상인
 var traders := {}                 # 상인이 있는 칸 → Trader
 var _cull := 0.0
@@ -130,7 +133,23 @@ func _ready() -> void:
 	add_child(cycle)
 	cycle.night_started.connect(_on_night)
 	cycle.day_started.connect(_on_day)
-	cycle.raid_wave.connect(func(count: int) -> void: _spawn_raid(count, "또 신음 소리가 가까워져요"))
+	cycle.raid_wave.connect(func(count: int) -> void:
+		if not sleep.passes_by():
+			_spawn_raid(count, "또 신음 소리가 가까워져요"))
+	weather = Weather.new()
+	weather.world = world
+	add_child(weather)
+	sleep = Sleep.new()
+	sleep.main = self
+	sleep.world = world
+	sleep.player = player
+	sleep.cycle = cycle
+	add_child(sleep)
+	ambience = Ambience.new()
+	ambience.world = world
+	ambience.player = player
+	ambience.sfx = sfx
+	add_child(ambience)
 	base = BaseSim.new()
 	base.world = world
 	base.player = player
@@ -368,7 +387,9 @@ func _process(delta: float) -> void:
 	# 밤이 깊을수록 화면이 푸르게 어두워지고, 캐릭터 주변만 손전등처럼 밝아요.
 	# 계절마다 낮의 빛깔이 조금 달라요.
 	var day_light: Color = [Color(1.0, 1.0, 1.0), Color(1.04, 1.01, 0.96), Color(1.04, 0.99, 0.93), Color(0.96, 0.99, 1.05)][cycle.season()]
-	night_tint.color = day_light.lerp(Color(0.13, 0.155, 0.25), cycle.darkness)
+	# 비나 눈이 오는 날은 하늘이 흐려서 어둑하고, 번개가 치면 온 동네가 잠깐 환해져요.
+	day_light *= Color.WHITE.lerp(Color(0.86, 0.9, 0.96) if world.snowing() else Color(0.68, 0.74, 0.82), world.rain)
+	night_tint.color = day_light.lerp(Color(0.13, 0.155, 0.25), cycle.darkness).lerp(Color(1.05, 1.12, 1.25), weather.flash * weather.flash * 0.85)
 	lamp.energy = cycle.darkness * 0.55
 	lamp.texture_scale = 2.6 * player.perk_f("lamp", 1.0)
 	lamp.position = world.iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H + 20)
@@ -381,8 +402,24 @@ func _process(delta: float) -> void:
 	if beam != Vector2.ZERO:
 		torch.rotation = lerp_angle(torch.rotation, beam.angle(), minf(1.0, delta * 14.0))
 	mood.refresh(cam, world.fog, cycle.darkness)
+	mood.fall(cam, world, _roof_over_me())
+	mood.eyes(sleep.lids)
 	_update_home_lamps()
 	_update_room_lamps()
+
+
+## 내가 들어가 있는 건물의 자리. 밖이나 옥상이면 빈 네모
+func _roof_over_me() -> Rect2i:
+	var cell := world.cell_of(player.position)
+	if player.level > 0 or not world.is_indoor(cell):
+		return Rect2i()
+	if world.floors.now > 0:
+		return world.floors.rect
+	var id := world.building_at(cell)
+	if id < 0 or not world.buildings.has(id):
+		return Rect2i(cell, Vector2i.ONE)
+	var b: Dictionary = world.buildings[id]
+	return Rect2i(b["x"], b["y"], b["w"], b["h"])
 
 
 const HOME_LAMPS := 5
@@ -446,7 +483,13 @@ func _update_home_lamps() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if player.asleep and event is InputEventMouseButton and event.pressed:
+		sleep.wake("")
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if player.asleep:
+		sleep.wake("")
 		return
 	var key: int = event.physical_keycode
 	if key == KEY_ESCAPE:
@@ -513,7 +556,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				"":
 					if player.near_lift:
 						lift.press()
-					elif not player.use_vehicle():
+					elif player.use_vehicle():
+						pass
+					elif player.bed_first():
+						_lie_down(player.near_bed)
+					else:
 						player.use_door()
 				"T":
 					close_text()
@@ -683,6 +730,12 @@ func _on_window_key(key: int, shift: bool) -> void:
 	e.pressed = true
 	e.shift_pressed = shift
 	_unhandled_input(e)
+
+
+func _lie_down(bed: Vector2i) -> void:
+	var why := sleep.lie_down(bed)
+	if why != "":
+		hud.show_message(why, 2.5)
 
 
 ## 글로 된 창(거래, 기술, 수첩 등)을 닫아요. 이 창들은 한 번에 하나만 떠요. 닫은 게 있으면 true
@@ -1110,6 +1163,7 @@ func spawn_raiders(count: int) -> void:
 		raiders.add_child(r)
 		placed += 1
 	if placed > 0:
+		sleep.wake("")
 		hud.show_message("거점 쪽에서 낯선 고함이 들려요!", 4.0)
 		Sfx.play("alert")
 
@@ -1233,6 +1287,8 @@ func _setup_night_look() -> void:
 
 ## 밤이 되면 화면 밖 멀리서 좀비가 나타나 플레이어가 있는 곳으로 몰려와요. 밤새 7분마다 또 와요.
 func _on_night(_day: int, raid: int) -> void:
+	if sleep.passes_by():
+		return
 	_spawn_raid(raid, "어둠 속에서 신음 소리가 다가와요")
 
 
@@ -1480,6 +1536,8 @@ func _bed_menu_text(bed: Vector2i) -> String:
 	if f["resident"] == "":
 		lines.append("비어 있어요.")
 		lines.append("")
+		lines.append("  1   누워서 자기")
+		lines.append("")
 		lines.append("내 가게의 평판이 %d 이상이면, 물건을 사 간 손님이" % int(ShopSim.RECRUIT_REP))
 		lines.append("가끔 거점에 눌러앉아 주민이 돼요. (지금 평판 %d)" % int(shop.reputation))
 	else:
@@ -1501,7 +1559,12 @@ func _bed_menu_text(bed: Vector2i) -> String:
 
 func _bed_key(n: int, bed: Vector2i) -> String:
 	var f: Dictionary = world.facilities.get(bed, {})
-	if f.get("type", "") != "D" or f["resident"] == "":
+	if f.get("type", "") != "D":
+		return ""
+	if f["resident"] == "":
+		if n == 1:
+			bed_open = false
+			return sleep.lie_down(bed)
 		return ""
 	if n >= 1 and n <= 3:
 		f["role"] = n - 1

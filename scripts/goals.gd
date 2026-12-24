@@ -11,6 +11,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "kill", "text": "좀비 한 마리 쓰러뜨리기"},
 	{"id": "trader", "text": "생존자 거점 찾아가기 (전체 지도의 노란 곳)"},
 	{"id": "bench", "text": "안전한 곳에 작업대 놓기"},
+	{"id": "sleep", "text": "문을 닫고 침대에서 눈 붙이기"},
 	{"id": "night", "text": "첫 밤 넘기기"},
 	{"id": "power", "text": "발전기나 태양광판으로 작업대 돌리기"},
 	{"id": "job", "text": "상인에게 일거리를 받아 끝내기"},

@@ -419,3 +419,20 @@ func shot_rocket(m) -> void:
 	var p = m.player; p.set_process(false); arm(m, "rpg7", []); p.aiming = true; p.aim_time = 3.0; p._aim_far = 420.0; p.look = Vector2(1, 1); p._act_cooldown = 0.0
 	for i in 5: m.make_zombie_at(p.position + Vector2(400 + i * 14, (i - 2) * 30))
 	p.attack(Vector2.RIGHT); await create_timer(0.02).timeout
+## 날씨: 비 오는 거리, 비 오는 밤, 집 안에서 보는 비, 눈
+func sky(m, rain: float, season: int, night := false) -> void:
+	m.cycle.set_process(false); m.cycle.darkness = 1.0 if night else 0.0
+	m.world.rain = rain; m.world.wind = 0.5; m.world.fog = 0.15; m.world.season = season; m.world.darkness = m.cycle.darkness
+	await create_timer(0.8).timeout
+func shot_rain(m) -> void: await go(m, "koreatown", Vector2i(32, 1)); await sky(m, 0.95, 0)
+func shot_drizzle(m) -> void: await shot_homes(m); await sky(m, 0.35, 0)
+func shot_rain_night(m) -> void: await go(m, "koreatown", Vector2i(32, 1)); await sky(m, 0.9, 0, true)
+func shot_bolt(m) -> void: await shot_rain_night(m); m.weather.set_process(false); m.weather.flash = 0.9
+func shot_rain_home(m) -> void: await shot_home(m); await sky(m, 0.95, 0)
+func shot_snow(m) -> void: await go(m, "koreatown", Vector2i(32, 1)); await sky(m, 0.9, 3)
+## 눕기, 잠든 화면, 졸음
+func shot_bed(m) -> void:
+	await shot_home(m); m.sleep.set_process(false); m.player.asleep = true
+	m.player.lying = m.world.center_of(m.player.near_bed); m.sleep.lids = 0.35
+func shot_asleep(m) -> void: await shot_bed(m); m.sleep.lids = 1.0; dress(m)
+func shot_drowsy(m) -> void: await shot_home(m); m.sleep.set_process(false); m.player.tired = 95.0; m.player.wet = 80.0; m.body_open = true; m.sleep.lids = 0.12

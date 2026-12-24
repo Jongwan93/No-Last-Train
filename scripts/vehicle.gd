@@ -354,13 +354,14 @@ func step(delta: float, gas: float, steer: float) -> void:
 			top *= st["rough"] * 0.75
 		back = top * 0.35
 
-	# 가속, 브레이크, 후진
+	# 가속, 브레이크, 후진. 젖거나 눈 쌓인 길에서는 잘 안 서고 덜 꺾여요.
 	var accel: float = st["accel"]
+	var slick := 1.0 - 0.4 * world.rain if st["medium"] != "air" and st["medium"] != "water" else 1.0
 	if gas > 0.0:
 		speed = move_toward(speed, maxf(top, min_speed), accel * delta * (2.2 if speed < 0.0 else 1.0))
 	elif gas < 0.0:
 		if speed > maxf(min_speed, 15.0):
-			speed = move_toward(speed, min_speed, accel * 2.4 * delta)   # 브레이크
+			speed = move_toward(speed, min_speed, accel * 2.4 * slick * delta)   # 브레이크
 		else:
 			speed = move_toward(speed, minf(-back, min_speed), accel * 0.7 * delta)   # 후진
 	else:
@@ -375,6 +376,8 @@ func step(delta: float, gas: float, steer: float) -> void:
 			grip = 1.0
 		elif kind == "bicycle":
 			grip = clampf(absf(speed) / 90.0, 0.0, 1.0)
+		if absf(speed) > 200.0:
+			grip *= lerpf(1.0, slick, 0.6)
 		var way := -1.0 if speed < 0.0 else 1.0
 		var turned := heading.rotated(steer * way * st["turn"] * grip * delta)
 		# 긴 차는 옆이 벽에 걸리면 그쪽으로 못 돌아요

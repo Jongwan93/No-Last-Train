@@ -14,10 +14,42 @@ uniform float bright = 1.3;           // 한낮을 얼마나 환하게 할지
 uniform float fade = 0.06;            // 색을 얼마나 뺄지
 uniform float vignette = 0.26;
 uniform float grain = 0.01;
+uniform float lids = 0.0;             // 눈꺼풀이 감긴 정도 (1이면 감음)
+uniform float rain = 0.0;             // 비나 눈이 내리는 정도
+uniform float snow = 0.0;             // 1이면 비 대신 눈
+uniform float slant = 0.1;            // 바람에 비스듬한 정도
+uniform vec2 room_at = vec2(0.0);     // 내가 들어가 있는 건물의 뒤쪽 모서리 (화면 왼쪽 위에서 잰 자리)
+uniform vec2 room = vec2(0.0);        // 그 건물의 칸 수. 0이면 밖이에요
+uniform vec2 tile = vec2(64.0, 32.0);
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float noise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// 이 자리가 내가 들어가 있는 건물 안인지 (안에는 비가 안 내려요)
+float inside(vec2 p) {
+	p = (p - room_at) / tile;
+	vec2 c = vec2(p.y + p.x, p.y - p.x);
+	vec2 e = min(c, room - c);
+	return smoothstep(-0.2, 0.2, min(e.x, e.y));
+}
+float streaks(vec2 p, float wide, float tall, float speed, float seed) {
+	p.x += p.y * slant;
+	float col = floor(p.x / wide);
+	float r = hash(vec2(col, seed));
+	float y = p.y / tall - TIME * speed * (0.85 + 0.3 * r) + r * 19.0;
+	float drop = hash(vec2(col + seed * 7.0, mod(floor(y), 211.0)));
+	float f = fract(y);
+	float x = abs(fract(p.x / wide) - 0.2 - 0.6 * drop) * wide;
+	return step(1.0 - rain * 0.62, drop) * smoothstep(1.0, 0.3, x) * smoothstep(0.35, 0.75, f) * smoothstep(1.0, 0.95, f);
+}
+float flakes(vec2 p, float cell, float speed, float seed) {
+	p.y -= TIME * speed;
+	p.x += sin(TIME * 0.6 + seed + p.y / 160.0) * 14.0 + TIME * slant * 90.0;
+	vec2 i = floor(p / cell);
+	float r = hash(mod(i, 397.0) + seed);
+	vec2 at = vec2(0.25) + 0.5 * vec2(hash(mod(i, 397.0) + seed + 3.7), r);
+	return step(1.0 - rain * 0.8, r) * smoothstep(1.0, 0.35, length((fract(p / cell) - at) * cell) / (cell * 0.07));
 }
 void fragment() {
 	vec3 c = texture(screen, SCREEN_UV).rgb;
@@ -33,9 +65,30 @@ void fragment() {
 		float a = clamp(fog * (0.25 + 0.75 * n) * mix(0.35, 1.15, away), 0.0, 0.92);
 		c = mix(c, mix(vec3(0.60, 0.62, 0.61), vec3(0.07, 0.09, 0.12), dark), a);
 	}
+	if (rain > 0.01) {
+		vec2 p = UV * span;
+		float wet = room.x > 0.0 ? 1.0 - max(inside(p), inside(p + vec2(0.0, 44.0))) : 1.0;
+		vec2 w = origin + p;
+		float lum = dot(c, vec3(0.333));
+		if (snow > 0.5) {
+			float s = flakes(w, 46.0, 70.0, 1.0) + flakes(w, 30.0, 48.0, 5.0) * 0.8 + flakes(w, 21.0, 34.0, 9.0) * 0.6;
+			c = mix(c, vec3(0.95, 0.97, 1.0), clamp(s, 0.0, 1.0) * wet * (0.18 + 0.72 * smoothstep(0.02, 0.4, lum)));
+		} else {
+			float s = streaks(w, 9.0, 150.0, 6.4, 1.0) + streaks(w, 6.0, 105.0, 6.0, 5.0) * 0.7 + streaks(w, 4.0, 74.0, 5.4, 9.0) * 0.45;
+			c += vec3(0.78, 0.86, 1.0) * s * wet * (0.035 + 0.24 * smoothstep(0.0, 0.5, lum));
+		}
+		c = mix(c, mix(vec3(0.52, 0.56, 0.6), vec3(0.05, 0.07, 0.1), dark), rain * 0.2 * wet);   // 멀리가 뿌예져요
+	}
 	float v = length((UV - 0.5) * vec2(1.15, 1.0));
 	c *= 1.0 - vignette * smoothstep(0.28, 0.85, v);
 	c += (hash(FRAGCOORD.xy + fract(TIME) * 911.0) - 0.5) * grain;
+	if (lids > 0.001) {
+		// 위아래에서 내려와 덮이고, 감은 뒤에도 빛이 아주 조금 비쳐요.
+		vec2 e = (UV - 0.5) * 2.0;
+		float gap = (1.0 - lids) * 1.5 * (1.0 - 0.35 * e.x * e.x);
+		c *= mix(1.0, 0.035, smoothstep(gap - 0.25 * lids, gap + 0.12, abs(e.y) + 0.02) );
+		c = mix(c, vec3(dot(c, vec3(0.333))) * vec3(0.8, 0.85, 1.0), lids * 0.6);
+	}
 	COLOR = vec4(c, 1.0);
 }
 "
@@ -64,6 +117,21 @@ func refresh(cam: Camera2D, fog: float, dark: float) -> void:
 	_mat.set_shader_parameter("span", span)
 	_mat.set_shader_parameter("fog", fog)
 	_mat.set_shader_parameter("dark", dark)
+
+
+## 눈꺼풀 (0 = 뜸, 1 = 감음)
+func eyes(shut: float) -> void:
+	_mat.set_shader_parameter("lids", shut)
+
+
+## 비와 눈. room = 내가 들어가 있는 건물의 자리 (밖이면 빈 네모)
+func fall(cam: Camera2D, world: WorldMap, room: Rect2i) -> void:
+	_mat.set_shader_parameter("rain", world.rain)
+	_mat.set_shader_parameter("snow", 1.0 if world.snowing() else 0.0)
+	_mat.set_shader_parameter("slant", 0.04 + 0.3 * world.wind)
+	_mat.set_shader_parameter("room", Vector2(room.size))
+	var at := cam.get_screen_center_position() - get_viewport().get_visible_rect().size / cam.zoom * 0.5
+	_mat.set_shader_parameter("room_at", world.iso(Vector2(room.position) * WorldMap.TILE) - at)
 
 
 ## 손전등 불빛 모양: 오른쪽을 향한 부채꼴

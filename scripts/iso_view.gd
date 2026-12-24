@@ -18,6 +18,8 @@ var _bits: Array[Dictionary] = []    # 튀는 피와 파편
 var _stains: Array[Dictionary] = []  # 싸움이 남긴 핏자국 (오래된 것부터 지워져요)
 var fire_at := Vector2.INF           # 약탈자 야영지의 모닥불 (main.gd가 정해요)
 const STAINS_MAX := 160
+const BED_TOP := 0.22                  # 침대 위에 누웠을 때의 높이 (1층 높이를 1로 쳐서)
+const GROUND_WET := ".,:~"            # 빗방울이 튀는 칸
 var _corpses: Array[Dictionary] = [] # 쓰러진 좀비 (잠시 뒤 사라져요)
 var _booms: Array[Dictionary] = []   # 터지는 중인 것들
 var _scorch: Array[Array] = []       # 그을린 자리 [어디, 반지름]
@@ -181,6 +183,31 @@ func _draw_stains() -> void:
 		var at := _iso(s["pos"])
 		if _view.has_point(at) and not _hidden(s["pos"], 0.0):
 			_blood(at, s["size"], s["seed"], 0.6)
+	_flush()
+
+
+## 비가 오면 땅에 빗방울이 튀어요. 자리와 때를 숫자로 정해서 따로 기억하지 않아요.
+func _draw_drops() -> void:
+	if world.rain < 0.04 or world.snowing():
+		return
+	_m = _batch
+	var n := int(260.0 * world.rain)
+	var bright := lerpf(0.75, 0.4, world.darkness)
+	for i in n:
+		var beat := _time * 2.6 + i * 0.37
+		var k := fposmod(beat, 1.0)
+		var h := Region._hash(i * 7 + 3, int(beat))
+		var at := _view.position + Vector2(float(h % 1021) / 1021.0, float((h >> 10) % 1013) / 1013.0) * _view.size
+		var cell := world.cell_of(world.from_iso(at + Vector2(_ox, _oy)))
+		if not GROUND_WET.contains(world.tile_at(cell)) or world.roof_of(cell) > 0:
+			continue
+		var r := 1.5 + 5.5 * k
+		var col := Color(0.8, 0.87, 0.95, bright * (1.0 - k))
+		var ring := _ellipse(at, r, r * 0.5)
+		ring.append(ring[0])
+		draw_polyline(ring, col, 1.0)
+		if k < 0.4:
+			_m.rect(Rect2(at.x - 0.6, at.y - 5.0 * (0.4 - k) * 2.5 - 2.0, 1.2, 3.0), col)
 	_flush()
 
 
@@ -428,7 +455,7 @@ func _line_up() -> Array[Dictionary]:
 	var up := world.floors.now > 0
 	var actors: Array[Dictionary] = []
 	if not up or _within:
-		actors.append({"depth": _depth(player.position, player.lift), "node": player})
+		actors.append({"depth": _depth(player.lying, 0.0) + 0.6 if player.asleep else _depth(player.position, player.lift), "node": player})
 	for group: Node in [zombies, residents, raiders, customers]:
 		for n: Node2D in group.get_children():
 			if not n.visible or n.get_meta("seen", 1.0) <= 0.02:
@@ -482,6 +509,7 @@ func _draw_layer() -> void:
 	_draw_stains()
 	_draw_corpses()
 	_flush()
+	_draw_drops()
 	if world.floors.now == 0:
 		_draw_shade()
 	_draw_camp()
@@ -3195,6 +3223,9 @@ func _draw_player() -> void:
 		pose = "aim"
 	if player.aiming and not player.dead:
 		_draw_aim()
+	if player.asleep and Art.ready():
+		_player_art(player.lying, BED_TOP, Vector2(1, -0.5), "down", 1.0, false)
+		return
 	if Art.ready():
 		_player_art(player.position, player.lift, player.look, pose, 1.0 - player.swing_t / 0.22, player.moving)
 	else:

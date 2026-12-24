@@ -34,6 +34,7 @@ const ACTIVE_RANGE := 1700.0        # 플레이어에게서 이보다 멀면 가
 const NIGHT_SIGHT := 0.7            # 밤에는 어두워서 덜 멀리 봐요
 const LIGHT_SIGHT := 0.95           # 밤에 손전등이나 전조등을 켜면 더 멀리서 들켜요
 const FOG_SIGHT := 0.6              # 안개가 자욱하면 이만큼만 봐요
+const RAIN_SIGHT := 0.7            # 비나 눈이 퍼부으면 이만큼만 봐요
 const NIGHT_HEARING := 1.3          # 대신 밤에는 소리에 더 예민해요
 const PEOPLE_SIGHT := 190.0         # 주민이나 손님을 알아보는 거리
 
@@ -385,7 +386,7 @@ func _can_see(dist: float) -> bool:
 		if kind == "climber":
 			return dist < SIGHT_RANGE
 		return dist < SIGHT_RANGE_ROOF
-	var sight := SIGHT_RANGE * lerpf(1.0, LIGHT_SIGHT if player.has_light() else NIGHT_SIGHT, world.darkness) * lerpf(1.0, FOG_SIGHT, world.fog) * player.perk_f("seen_range", 1.0)
+	var sight := SIGHT_RANGE * lerpf(1.0, LIGHT_SIGHT if player.has_light() else NIGHT_SIGHT, world.darkness) * lerpf(1.0, FOG_SIGHT, world.fog) * lerpf(1.0, RAIN_SIGHT, world.rain) * (0.6 if player.asleep else 1.0) * player.perk_f("seen_range", 1.0)
 	return not player.away and dist < sight and world.sight_clear(position, player.position)
 
 

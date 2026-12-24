@@ -57,6 +57,17 @@ func _icon(id: String, c: Vector2) -> void:
 				draw_line(c + Vector2(-10 + k * 4, -12), c + Vector2(-10 + k * 4, -4), w, 2.0)
 			draw_line(c + Vector2(7, 12), c + Vector2(7, -12), w, 3.0)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(7, -12), c + Vector2(12, -5), c + Vector2(12, 2), c + Vector2(7, 3)]), w)
+		"tired":
+			# 감긴 눈
+			draw_arc(c + Vector2(0, -5), 11.0, 0.35, PI - 0.35, 14, w, 3.0)
+			for k in 3:
+				var a := PI * (0.27 + 0.23 * k)
+				draw_line(c + Vector2(0, -5) + Vector2.from_angle(a) * 12.0, c + Vector2(0, -5) + Vector2.from_angle(a) * 17.0, w, 2.2)
+		"wet":
+			for k in 3:
+				var at := c + Vector2(-8 + k * 8, 3 if k == 1 else -4)
+				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -9), at + Vector2(3.6, 1), at + Vector2(-3.6, 1)]), w)
+				draw_circle(at + Vector2(0, 2.4), 3.9, w)
 		"load":
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-7, -5), c + Vector2(7, -5), c + Vector2(12, 11), c + Vector2(-12, 11)]), w)
 			draw_arc(c + Vector2(0, -7), 4.0, 0.0, TAU, 12, w, 2.5)

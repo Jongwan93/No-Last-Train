@@ -34,6 +34,7 @@ const SLOTS := {
 ## carry = 더 들 수 있는 무게(kg), perks = 입고 있는 동안의 효과 (특성과 같은 방식), rip = 찢어서 붕대로 쓸 수 있는지
 const ARMORS := {
 	"jacket": {"name": "가죽 재킷", "slot": "body", "block": 0.3, "covers": ["torso", "arms"], "weight": 2.0, "color": "5a4130", "rip": true},
+	"raincoat": {"name": "비옷", "slot": "body", "block": 0.08, "covers": ["torso", "arms"], "weight": 0.5, "color": "c9a43a", "perks": {"soak": 0.2}, "note": "비를 거의 안 맞아요"},
 	"vest": {"name": "방검복", "slot": "body", "block": 0.55, "covers": ["torso"], "weight": 4.0, "color": "2f3540"},
 	"riot": {"name": "진압 방호복", "slot": "body", "block": 0.65, "covers": ["torso", "arms"], "weight": 8.0, "color": "22252b"},
 	"helmet": {"name": "오토바이 헬멧", "slot": "head", "block": 0.6, "covers": ["head"], "weight": 1.2, "color": "b0413a"},

@@ -94,6 +94,10 @@ var width := 0
 var height := 0
 var darkness := 0.0           # 0 = 낮, 1 = 밤 (day_cycle.gd가 갱신해요)
 var fog := 0.0                # 0 = 맑음, 1 = 자욱함 (day_cycle.gd가 갱신해요)
+var rain := 0.0               # 0 = 안 옴, 1 = 퍼부음. 겨울에는 눈이에요 (day_cycle.gd가 갱신해요)
+var wind := 0.0               # 0 ~ 1 (day_cycle.gd가 갱신해요)
+var din := 0.0                # 비와 천둥이 다른 소리를 덮는 정도 (weather.gd가 갱신해요)
+var rush := 1.0               # 잠든 동안 시간이 흐르는 빠르기 (sleep.gd가 정해요. 좀비와 사람의 움직임은 그대로예요)
 var season := 0               # 0 봄, 1 여름, 2 가을, 3 겨울 (day_cycle.gd가 갱신해요)
 
 # 계절별 효과 (봄, 여름, 가을, 겨울 순서)
@@ -746,7 +750,17 @@ func next_step_over(from_pos: Vector2, target_pos: Vector2) -> Vector2:
 
 
 func make_noise(pos: Vector2, radius: float) -> void:
-	noise.emit(pos, radius)
+	noise.emit(pos, radius * muffle(radius))
+
+
+## 빗소리와 천둥에 묻히고 남는 정도. 발소리는 잘 묻히고, 총소리처럼 큰 소리는 덜 묻혀요.
+func muffle(radius: float) -> float:
+	return 1.0 - din * clampf(1.0 - (radius - 200.0) / 700.0, 0.3, 1.0)
+
+
+## 내리는 것이 비가 아니라 눈인지
+func snowing() -> bool:
+	return season == 3
 
 
 ## 두 지점 사이에 건물이 시야를 가리는지 확인해요. 울타리는 시야를 안 가려요.

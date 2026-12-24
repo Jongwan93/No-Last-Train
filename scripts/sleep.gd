@@ -1,0 +1,176 @@
+class_name Sleep
+extends Node
+## 잠자기. 침대나 소파, 빈 침상에 누우면 눈이 감기고 시간이 빨리 흘러요 (world.rush).
+## 빨리 흐르는 것은 시계와 날씨, 몸, 거점의 기계뿐이에요. 좀비는 제 빠르기로 움직여요.
+## 가까이에서 소리가 나거나 좀비가 다가오면 시간이 다시 천천히 흐르고, 코앞에 오면 깨요.
+## 밤에는 날이 밝을 때까지, 낮에는 피로가 풀릴 때까지 자요. 낮에 시끄럽게 굴었으면 밤손님이 찾아와서 깨워요.
+
+## 누울 수 있는 가구 → 잠이 편한 정도
+const BEDS := {"bed": 1.0, "hotelbed": 1.15, "medbed": 0.9, "curtainbed": 0.9, "sofa": 0.75, "neonsofa": 0.7, "vipsofa": 0.75, "loungesofa": 0.6}
+const COT := 0.85                 # 거점의 침상
+const REST_TIME := 2700.0         # 쓰러질 듯 졸린 사람이 개운해지기까지 자는 시간 (게임 안의 초. 밤 하나가 3600초)
+const RUSH := 230.0               # 푹 잠들었을 때 시간이 흐르는 빠르기 (밤새 자면 16초쯤)
+const CLOSE_TIME := 1.3           # 눈이 감기는 데 걸리는 시간
+const ENOUGH := 22.0              # 이보다 개운하면 낮에는 잠이 안 와요
+const NEAR := 210.0               # 깨어 있는 좀비가 이 안에 오면 깨요
+const STIR := 760.0               # 이 안에서 좀비가 뭔가를 쫓고 있으면 푹 잠들지 못해요
+const STIR_MAX := 25.0            # 그렇게 뒤척이다가 이만큼 지나면 깨요 (초)
+const FOUND := 0.55               # 소음이 가득 찼을 때 밤 무리 하나가 나를 찾아낼 확률
+const PROWL := 0.05               # 문이 열린 곳에서 자면, 둘레의 좀비 한 마리가 한 시간 안에 들어올 확률
+
+var main: Node
+var world: WorldMap
+var player: Player
+var cycle: DayCycle
+var lids := 0.0                   # 눈꺼풀이 감긴 정도 (0~1). mood.gd가 그려요
+
+var _soft := 1.0                  # 누운 자리가 편한 정도
+var _deep := 0.0                  # 잠든 지 얼마나 됐는지 (초)
+var _stir := 0.0
+var _hp := 0.0
+var _since := 0.0                 # 잠든 시각
+var _hour := 0.0                  # 문 열린 곳에서 다음에 운을 시험할 때까지 남은 시간
+var _nod := 12.0                  # 다음에 깜빡 졸 때까지
+var _nodding := 0.0
+
+
+func _ready() -> void:
+	world.noise.connect(_on_noise)
+
+
+## 누워요. 못 자면 그 까닭을 돌려줘요.
+func lie_down(bed: Vector2i) -> String:
+	if player.dead or player.asleep or player.is_busy() or player.vehicle != null:
+		return ""
+	if player.bleeding() > 0.02:
+		return "피가 나서 잘 수가 없어요"
+	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
+		var d := z.position.distance_to(player.position)
+		if z.state == Zombie.State.CHASE and d < STIR or d < NEAR and z.state != Zombie.State.WANDER:
+			return "가슴이 뛰어서 잠이 안 와요. 근처에 뭔가 있어요"
+	if player.hunger > 92.0:
+		return "배가 고파서 잠이 안 와요"
+	if player.tired < ENOUGH and not cycle.is_night:
+		return "아직 안 졸려요"
+	_soft = BEDS.get(world.furniture.get(bed, {}).get("type", ""), COT)
+	player.asleep = true
+	player.lying = world.center_of(bed)
+	player.building = false
+	player.reading = ""
+	_deep = 0.0
+	_stir = 0.0
+	_hp = player.health
+	_since = world.now
+	_hour = 360.0
+	main.close_menus()
+	Sfx.play("step", null, -10.0)
+	return ""
+
+
+## 일어나요. why = 화면에 띄울 말 (비우면 조용히)
+func wake(why: String) -> void:
+	if not player.asleep:
+		return
+	player.asleep = false
+	world.rush = 1.0
+	if world.now - _since > 300.0:
+		main.goals.finish("sleep")
+	if why != "":
+		main.hud.show_message(why, 3.0)
+
+
+## 밤 무리가 자고 있는 나를 못 찾고 지나가는지. 조용히 지낸 날일수록 그냥 지나가요. 찾아냈으면 깨요.
+func passes_by() -> bool:
+	if not player.asleep:
+		return false
+	if randf() >= cycle.heat / 100.0 * FOUND:
+		return true
+	wake("")
+	return false
+
+
+## 가까이에서 나는 소리에 깨요. 늘 돌아가는 발전기 소리에는 안 깨요.
+func _on_noise(pos: Vector2, radius: float) -> void:
+	if not player.asleep or _deep < 0.5 or pos.distance_to(player.position) > radius * 1.5:
+		return
+	if world.facilities.get(world.cell_of(pos), {}).get("type", "") == "G":
+		return
+	wake("무슨 소리에 잠이 깼어요")
+
+
+func _process(delta: float) -> void:
+	if not player.asleep:
+		world.rush = 1.0
+		lids = move_toward(lids, _drowse(delta), delta * (1.6 if lids > 0.5 else 3.0))
+		return
+	_deep += delta
+	lids = move_toward(lids, 1.0, delta / CLOSE_TIME)
+	if player.dead:
+		wake("")
+		return
+	if player.health < _hp - 0.5:
+		wake("아악!")
+		return
+	_hp = player.health
+	# 다가오는 좀비가 있으면 시간이 제 빠르기로 흘러요.
+	var stirred := false
+	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
+		if z.state == Zombie.State.WANDER:
+			continue
+		var d := z.position.distance_to(player.position)
+		if d < NEAR:
+			wake("코앞에서 신음 소리가 나요")
+			return
+		stirred = stirred or d < STIR
+	if stirred:
+		_stir += delta
+		world.rush = 1.0
+		if _stir > STIR_MAX:
+			wake("뒤척이다가 깼어요")
+		return
+	_stir = maxf(0.0, _stir - delta)
+	world.rush = 1.0 + (RUSH - 1.0) * smoothstep(CLOSE_TIME, CLOSE_TIME + 2.0, _deep)
+	if _deep < CLOSE_TIME:
+		return
+	var passed := delta * world.rush
+	player.tired = maxf(0.0, player.tired - 100.0 / REST_TIME * _soft * (0.7 if player.wet > 40.0 else 1.0) * passed)
+	if player.hunger > 97.0:
+		wake("배가 고파서 깼어요")
+		return
+	if not player.in_safe_zone:
+		_prowl(passed)
+	# 밤에는 날이 밝을 때까지, 낮에는 피로가 풀릴 때까지 자요.
+	if world.darkness < 0.5 and not cycle.is_night and (player.tired <= 0.0 or world.now - _since > 200.0 and cycle.clock < 200.0 and player.tired < 30.0):
+		wake("푹 잤어요" if player.tired < 5.0 else "날이 밝았어요")
+
+
+## 문을 안 닫고 자면 떠돌던 좀비가 들어와요.
+func _prowl(passed: float) -> void:
+	_hour -= passed
+	if _hour > 0.0:
+		return
+	_hour = 360.0
+	var close: Zombie = null
+	var n := 0
+	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
+		var d := z.position.distance_to(player.position)
+		if d < 1300.0:
+			n += 1
+			if close == null or d < close.position.distance_to(player.position):
+				close = z
+	if close != null and randf() > pow(1.0 - PROWL, n):
+		close.alert(player.position)
+
+
+## 너무 졸리면 깨어 있어도 가끔 눈이 스르르 감겨요. 돌려주는 값 = 감길 정도
+func _drowse(delta: float) -> float:
+	if player.tired < Player.SLEEPY or player.dead:
+		return 0.0
+	if _nodding > 0.0:
+		_nodding -= delta
+		return 0.8
+	_nod -= delta
+	if _nod <= 0.0:
+		_nod = randf_range(9.0, 22.0)
+		_nodding = 0.7
+	return 0.12
