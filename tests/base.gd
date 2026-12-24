@@ -570,6 +570,21 @@ func stairs(m) -> void:
 	ok(take(p, w, Buildings.stair_up(b, 0)) and shape(w, b) == first and w.furniture[got]["searched"], "upstairs kept while far")
 	# 위층에서 갑자기 옮겨지면 (다시 태어날 때) 땅 층으로 돌아와요
 	p.position = w.center_of(w.start_cell); fl.tick(0.1, p); ok(fl.now == 0 and shape(w, b) == ground, "teleport restores ground")
+## 한 번 휘두르면 가장 가까운 놈이 제대로, 옆의 한 놈은 절반만 맞아요. 칼은 한 마리만
+func brawl(m) -> void:
+	var p = m.player; var w = m.world
+	p.position = w.center_of(yard(m, 5, 5) + Vector2i(1, 2)); p.level = 0; await wait(0.2)
+	for z in m.zombies.get_children(): z.free()
+	m.set_process(false)
+	for id in ["club", "knife"]:
+		var zs := []
+		for i in 3:
+			var z = m.make_zombie_at(p.position + Vector2(22 + i * 6, (i - 1) * 9)); z.set_process(false); z.set_physics_process(false); z.state = Zombie.State.CHASE; zs.append(z)
+		p.weapons[id] = 50; p.equipped = id; p.off_hand = ""; p.stamina = 100.0; p._act_cooldown = 0.0
+		p.attack(Vector2.RIGHT)
+		var lost: Array = zs.map(func(z): return snappedf((100.0 - z.health) / Gear.WEAPONS[id]["damage"], 0.01))
+		ok(lost == ([1.0, 0.5, 0.0] if id == "club" else [1.0, 0.0, 0.0]), "%s hits %s" % [id, lost])
+		for z in zs: z.free()
 ## 승강기: 부르고, 타고, 층을 고르면 그 층에 내려요. 쫓아오던 좀비는 계단으로 따라와요
 func lift(m) -> void:
 	var p = m.player; var w = m.world; var fl = w.floors; var l = m.lift

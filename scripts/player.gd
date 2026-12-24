@@ -1227,8 +1227,12 @@ func attack(dir: Vector2) -> void:
 	_left_next = both and id != off_hand
 	Sfx.play("swing")
 	var hit := false
-	for z: Node2D in _zombies_in_front(dir, w["reach"]):
-		var dmg: float = w["damage"] * perk_f("melee_damage", 1.0) * weak
+	# 가장 가까운 놈이 제대로 맞고, 몽둥이나 도끼는 그 옆의 한 놈까지 스쳐요. 여럿에게 둘러싸이면 밀치고 빠져나가야 해요.
+	var near := _zombies_in_front(dir, w["reach"])
+	near.sort_custom(func(a: Node2D, b: Node2D) -> bool: return a.position.distance_squared_to(position) < b.position.distance_squared_to(position))
+	for i in mini(near.size(), w["hits"]):
+		var z: Node2D = near[i]
+		var dmg: float = w["damage"] * perk_f("melee_damage", 1.0) * weak * (1.0 if i == 0 else 0.5)
 		# 뒤치기: 나를 쫓고 있지 않은 좀비에게는 훨씬 세게 들어가요.
 		if z is Zombie and z.state != Zombie.State.CHASE:
 			dmg *= perk_f("backstab", 1.0)
