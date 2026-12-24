@@ -40,7 +40,11 @@ func yard(m, w: int, h: int) -> Vector2i:
 	return Vector2i(-1, -1)
 const FAR := Vector2(64 * 48 * 8, 0)
 func leave(m) -> void:
+	var old: Vector2i = m.world.sector_key(m.world.cell_of(m.player.position))
 	m.player.position += FAR; await wait(0.8)
+	for i in 80:   # 느린 컴퓨터에서도 정말 치워질 때까지 기다려요
+		if not m.world.is_loaded(old) and m.world._far.is_empty(): break
+		await wait(0.1)
 func back(m) -> void:
 	m.player.position -= FAR; await wait(1.5)
 ## 저장한 뒤 바뀐 가게 상태가 멀리 갔다 와도 남는지

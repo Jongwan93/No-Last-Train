@@ -350,7 +350,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_C and not dead:
 		refuel()
-	# 좀보이드처럼: 오른쪽 버튼을 누르고 있으면 조준, 왼쪽 클릭으로 공격, 조준 중 Space로 밀치기
+	# 오른쪽 버튼을 누르고 있으면 조준, 왼쪽 클릭으로 공격, 조준 중 Space로 밀치기
 	if event is InputEventMouseButton and event.pressed and not dead:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if building and not aiming:
@@ -399,7 +399,7 @@ func _input_dir() -> Vector2:
 
 ## 타고 있는 동안: 방향키로 몰고, 내 위치는 탈것을 따라가요.
 func _drive(delta: float) -> void:
-	# 좀보이드처럼: W 앞으로, S 브레이크와 후진, A / D 핸들
+	# W 앞으로, S 브레이크와 후진, A / D 핸들
 	var inp := _input_dir()
 	var v := vehicle
 	v.step(delta, -inp.y, inp.x)

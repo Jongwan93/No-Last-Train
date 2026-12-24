@@ -4,7 +4,7 @@ extends UiPanel
 ## mode: title 첫 화면, new 사람 만들기, set 설정, help 조작 안내, story 도입 글
 ## 저장된 이야기는 새 사람으로 정말 시작할 때만 지워요 (main.gd의 _ready가 next를 보고 지워요).
 
-const NAME := "남은 도시"         # 게임 이름. 여기만 바꾸면 돼요
+const NAME := "막차 끊김"         # 게임 이름. 여기만 바꾸면 돼요
 const GOLD := Color("d8c9a4")
 const SOFT := Color(0.9, 0.88, 0.82, 0.72)
 const NEAR := {"title": 1.75, "new": 2.3, "set": 1.75, "help": 1.75, "story": 1.05}   # 뒤에 보이는 동네를 얼마나 가까이 볼지
