@@ -8,6 +8,7 @@ const KINDS := {
 	"alarmclock": {"wait": 7.0, "long": 26.0, "noise": 430.0, "beat": 0.55, "sound": "ring", "color": "d8473c"},
 	"firecracker": {"wait": 1.8, "long": 5.5, "noise": 680.0, "beat": 0.16, "sound": "crack", "color": "c23b2a"},
 	"noisemaker": {"wait": 3.0, "long": 75.0, "noise": 520.0, "beat": 0.9, "sound": "clang", "color": "8f8a5a"},
+	"molotov": {"wait": 0.0, "long": 0.0, "noise": 420.0, "beat": 1.0, "sound": "glass", "color": "d87a2a"},
 	"glassbottle": {"wait": 0.0, "long": 0.0, "noise": 330.0, "beat": 1.0, "sound": "glass", "color": "5f8a6a"},
 }
 const REACH := 360.0              # 던질 수 있는 거리
@@ -75,6 +76,10 @@ func _process(delta: float) -> void:
 
 func _land(l: Dictionary) -> void:
 	var at: Vector2 = l["at"]
+	if l["kind"] == "molotov":
+		Sfx.play("glass", at)
+		player.fire.splash(at)
+		return
 	if l["kind"] != "glassbottle":
 		Sfx.play("land", at, -6.0)
 		world.make_noise(at, 70.0)
@@ -115,7 +120,7 @@ func draw_on(v: IsoView) -> void:
 			v._m.line(c + Vector2(-5, 0), c + Vector2(5, -2), col, 4.0)
 			if k >= 1.0 and l["wait"] <= 0.0 and randf() < 0.5:
 				v._m.circle(c + Vector2(randf_range(-9, 9), randf_range(-9, 3)), randf_range(2.0, 4.5), Color("ffe08a"))
-		elif l["kind"] == "glassbottle":
+		elif l["kind"] in ["glassbottle", "molotov"]:
 			v._m.line(c + Vector2(0, 3), c + Vector2(0, -7), col, 4.0)
 		else:
 			v._m.circle(c + Vector2(0, -3), 5.5, col.darkened(0.35))

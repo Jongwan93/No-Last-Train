@@ -47,6 +47,11 @@ const LIST := {
 	"butane": {"name": "부탄가스", "weight": 0.3, "color": "d8c840", "group": "o", "price": 10, "rep": 0, "note": "버너에 꽂아요. 한 통으로 네 번쯤 요리해요"},
 	"rod": {"name": "낚싯대", "weight": 0.6, "color": "8a7a5a", "group": "o", "use": "낚시", "price": 25, "rep": 0, "note": "물가에서 써요. 상한 음식을 미끼로 쓰면 잘 물어요"},
 	"soap": {"name": "비누", "weight": 0.1, "color": "f0d8e0", "group": "o", "price": 6, "rep": 0, "note": "물가에서 씻을 때 써요"},
+	# 불과 공기 (fire.gd, world.gd의 foul)
+	"lighter": {"name": "라이터", "weight": 0.05, "color": "d8503a", "group": "o", "price": 6, "rep": 0, "note": "불을 붙여요"},
+	"molotov": {"name": "화염병", "weight": 0.5, "color": "d87a2a", "group": "o", "use": "던지기", "price": 30, "rep": 20, "note": "깨진 자리에서 불이 번져요. 집 안에서는 절대로"},
+	"extinguisher": {"name": "소화기", "weight": 4.0, "color": "c83028", "group": "o", "use": "뿌리기", "price": 35, "rep": 0, "note": "앞쪽의 불을 꺼요. 너덧 번 쓰면 비어요"},
+	"filter": {"name": "정화통", "weight": 0.2, "color": "5a6a50", "group": "o", "use": "끼우기", "price": 28, "rep": 10, "note": "방독면에 끼워요. 십여 분은 버텨요"},
 	# 라디오 (radio.gd)
 	"radio": {"name": "휴대용 라디오", "weight": 0.5, "color": "6a5a48", "group": "o", "use": "켜기", "price": 30, "rep": 0, "note": "건전지로 돌아가요. 아직 방송하는 데가 있을지도 몰라요"},
 	"battery": {"name": "건전지", "weight": 0.1, "color": "c89a3a", "group": "o", "price": 9, "rep": 0, "note": "라디오에 넣어요"},
@@ -63,18 +68,18 @@ const LIST := {
 ## 뒤지는 곳마다 더 나오는 것들: [물건, 나올 비율, 가장 많이 몇 개]. far = 멀고 위험한 곳에서만 나오는 것들
 const LOOT := {
 	"medicine": [["soap", 0.12, 1], ["disinfect", 0.32, 2], ["painkiller", 0.32, 2], ["antibiotic", 0.12, 1], ["booster", 0.07, 1], ["shield", 0.05, 1], ["thermometer", 0.08, 1], ["saw", 0.03, 1]],
-	"kitchen": [["painkiller", 0.03, 1], ["glassbottle", 0.14, 2], ["can", 0.14, 2], ["ramen", 0.14, 2], ["water", 0.16, 2], ["bottle", 0.15, 2], ["butane", 0.06, 2], ["burner", 0.025, 1], ["soju", 0.08, 1]],
+	"kitchen": [["lighter", 0.07, 1], ["extinguisher", 0.03, 1], ["painkiller", 0.03, 1], ["glassbottle", 0.14, 2], ["can", 0.14, 2], ["ramen", 0.14, 2], ["water", 0.16, 2], ["bottle", 0.15, 2], ["butane", 0.06, 2], ["burner", 0.025, 1], ["soju", 0.08, 1]],
 	"snack": [["glassbottle", 0.1, 2], ["juice", 0.32, 3], ["water", 0.3, 3], ["soju", 0.08, 2]],
 	"food": [["glassbottle", 0.08, 1], ["water", 0.2, 2], ["juice", 0.12, 2], ["kimchi", 0.07, 1], ["rotten", 0.24, 2]],
-	"desk": [["painkiller", 0.05, 1], ["pick", 0.05, 2]],
+	"desk": [["lighter", 0.06, 1], ["painkiller", 0.05, 1], ["pick", 0.05, 2]],
 	"parts": [["pick", 0.12, 3], ["w:crowbar", 0.09, 1]],
 	"planks": [["w:crowbar", 0.05, 1]],
-	"fire": [["w:crowbar", 0.15, 1]],
+	"fire": [["w:crowbar", 0.15, 1], ["extinguisher", 0.35, 1], ["filter", 0.2, 2]],
 	"guns": [["pick", 0.08, 3]],
 	"clothes": [["alarmclock", 0.08, 1]],
-	"locker": [["radio", 0.03, 1], ["battery", 0.05, 2], ["water", 0.09, 1], ["juice", 0.07, 1], ["soap", 0.05, 1], ["disinfect", 0.06, 1], ["painkiller", 0.06, 1]],
-	"goods": [["radio", 0.03, 1], ["battery", 0.08, 2], ["can", 0.13, 2], ["ramen", 0.14, 3], ["water", 0.13, 2], ["butane", 0.07, 2], ["burner", 0.03, 1], ["rod", 0.025, 1], ["soap", 0.07, 2], ["disinfect", 0.05, 1], ["painkiller", 0.06, 1], ["firecracker", 0.09, 3], ["alarmclock", 0.05, 1], ["airhorn", 0.03, 1]],
-	"arms": [["booster", 0.05, 1], ["shield", 0.05, 1], ["antibiotic", 0.05, 1]],
+	"locker": [["lighter", 0.05, 1], ["filter", 0.02, 1], ["radio", 0.03, 1], ["battery", 0.05, 2], ["water", 0.09, 1], ["juice", 0.07, 1], ["soap", 0.05, 1], ["disinfect", 0.06, 1], ["painkiller", 0.06, 1]],
+	"goods": [["lighter", 0.08, 2], ["extinguisher", 0.02, 1], ["radio", 0.03, 1], ["battery", 0.08, 2], ["can", 0.13, 2], ["ramen", 0.14, 3], ["water", 0.13, 2], ["butane", 0.07, 2], ["burner", 0.03, 1], ["rod", 0.025, 1], ["soap", 0.07, 2], ["disinfect", 0.05, 1], ["painkiller", 0.06, 1], ["firecracker", 0.09, 3], ["alarmclock", 0.05, 1], ["airhorn", 0.03, 1]],
+	"arms": [["filter", 0.15, 2], ["booster", 0.05, 1], ["shield", 0.05, 1], ["antibiotic", 0.05, 1]],
 }
 const LOOT_FAR := {
 	"medicine": [["cure", 0.02, 1], ["antibiotic", 0.08, 1], ["booster", 0.05, 1]],
@@ -143,6 +148,12 @@ static func use(p: Player, id: String) -> String:
 		"던지기":
 			p.throwing = "" if p.throwing == id else id
 			return "던질 곳을 왼쪽 클릭하세요. X를 누르면 도로 넣어요" if p.throwing != "" else "도로 넣었어요"
+		"뿌리기":
+			var n := p.fire.spray(p.position, p._aim_dir())
+			if randf() < 0.22:
+				p.add_item(id, -1)
+				return "푸시식, 소화기가 비었어요"
+			return "불을 껐어요" if n > 0 else "흰 가루가 뿌옇게 날려요"
 		"울리기":
 			return p.lures.honk() if p.lures != null else ""
 	return p.vit.use(id)

@@ -21,6 +21,7 @@ const THIRST_TIME := 6400.0       # 목이 안 마른 상태에서 바싹 마를
 const BELLY_TIME := 1500.0        # 배탈이 가는 시간
 const GLOOM_TIME := 26000.0       # 가만두면 마음이 바닥까지 가라앉는 시간
 const DIRT_TIME := 24000.0        # 안 씻으면 아주 더러워지는 시간
+const FILTER_TIME := 700.0        # 정화통 하나로 버티는 시간
 const SOBER_TIME := 1300.0        # 만취에서 깨는 시간
 
 ## 잘라 낼 수 있는 곳 → 같이 없어지는 곳
@@ -44,6 +45,11 @@ var belly := 0.0                  # 배탈이 남은 시간
 var gloom := 10.0                 # 가라앉은 마음 0 ~ 100. 혼자 오래 지내고, 젖고 굶고, 볕을 못 보면 쌓여요
 var stress := 0.0                 # 놀라고 쫓긴 정도 0 ~ 100. 손이 떨려요
 var dirt := 10.0                  # 더러운 정도 0 ~ 100
+var guts := 0.0                   # 몸에 바른 좀비의 속 0 ~ 100. 비에 씻기고 마르면 소용없어져요
+var loud := 0.0                   # 방금 때리거나 쏴서 들통난 시간
+var rot := 0.0                    # 시체 썩는 냄새에 시달린 정도
+var air := 0.0                    # 나쁜 공기를 마신 정도
+var filter := 0.0                 # 방독면 정화통이 남은 시간
 var drunk := 0.0                  # 취한 정도 0 ~ 100
 var _scan := 0.0
 var _chased := 0
@@ -71,6 +77,11 @@ func reset() -> void:
 	stress = 0.0
 	dirt = 10.0
 	drunk = 0.0
+	guts = 0.0
+	loud = 0.0
+	rot = 0.0
+	air = 0.0
+	filter = 0.0
 
 
 # ---------------------------------------------------------------- 물리고 다치기
@@ -196,6 +207,13 @@ func _daily(delta: float) -> float:
 			p.world.make_noise(p.position, 150.0)
 	# 때는 날마다 끼고, 비를 맞으면 조금 씻겨요.
 	dirt = clampf(dirt + 100.0 / DIRT_TIME * delta - (p.world.rain * 0.06 * delta if not p.sheltered() and not p.world.snowing() else 0.0), 0.0, 100.0)
+	# 바른 것은 스무 분쯤이면 말라 떨어지고, 비를 맞으면 금방 씻겨요.
+	loud = maxf(0.0, loud - delta)
+	if guts > 0.0:
+		guts = maxf(0.0, guts - (100.0 / 1700.0 + (p.world.rain * 1.1 if not p.sheltered() and not p.world.snowing() else 0.0)) * delta)
+		if guts <= 0.0:
+			p.message.emit("몸에 바른 것이 다 씻겨 나갔어요")
+	_breathe(delta)
 	# 마음은 천천히 가라앉아요. 곁에 누가 있거나 볕 좋은 날에는 덜해요.
 	var sink := 1.0 + (0.6 if p.hunger > 70.0 or thirst > 70.0 else 0.0) + (0.4 if p.wet > 50.0 else 0.0) + (0.4 if dirt > 70.0 else 0.0) + (0.5 if infected and virus > 30.0 else 0.0)
 	if _friends():
@@ -216,6 +234,62 @@ func _daily(delta: float) -> float:
 	else:
 		stress = maxf(0.0, stress - (5.0 if p.in_safe_zone else 2.2) * delta)
 	return (0.05 if thirst >= 99.0 and p.health > 4.0 else 0.0) * delta + (out_hp * delta if p.health > 15.0 else 0.0)
+
+
+## 좀비 눈에 얼마나 띄는지 (1 = 그대로). 속을 바르고 천천히 움직이면 코앞에서야 들켜요
+func hidden() -> float:
+	if guts <= 0.0 or p.sprinting or loud > 0.0 or p.vehicle != null:
+		return 1.0
+	return lerpf(1.0, 0.13, minf(1.0, guts / 25.0))
+
+
+## 썩은 시체 n구가 가까이 있을 때
+func stink(n: int, delta: float) -> void:
+	var was := rot
+	if n >= 2 and not p.masked():
+		rot = minf(100.0, rot + minf(n, 8) * 0.085 * delta)
+	else:
+		rot = maxf(0.0, rot - 0.5 * delta)
+	if rot >= 100.0 and was < 100.0:
+		rot = 35.0
+		upset()
+		cheer(-4.0)
+
+
+## 연기
+func choke(v: float) -> void:
+	p.health = maxf(1.0, p.health - v)
+	p.stamina = maxf(0.0, p.stamina - v * 6.0)
+
+
+## 오염된 건물의 공기. 방독면에 정화통이 있어야 온전히 막아요
+func _breathe(delta: float) -> void:
+	if not p.world.foul_at(p.position) or p.vehicle != null or p.level != 0:
+		air = maxf(0.0, air - 1.2 * delta)
+		return
+	var let := 1.0
+	var mask: String = p.worn.get("mask", "")
+	if mask == "gasmask":
+		if filter > 0.0:
+			filter = maxf(0.0, filter - delta)
+			let = 0.0
+			if filter <= 0.0:
+				p.message.emit("숨쉬기가 뻑뻑해요. 정화통이 다 됐어요")
+		else:
+			let = 0.55
+	elif mask != "":
+		let = 0.6
+	var was := air
+	air = minf(100.0, air + 1.5 * let * delta)
+	if air >= 3.0 and was < 3.0:
+		p.message.emit("공기가 뿌옇고 매캐해요" if let > 0.0 else "")
+	if air > 25.0 and randf() < delta / 7.0:
+		Sfx.play("cough", p.position, -5.0)
+		p.world.make_noise(p.position, 170.0)
+	if air >= 100.0 and was < 100.0 and not infected and shield <= 0.0 and Difficulty.infect_pct > 0:
+		infected = true
+		virus = maxf(virus, 6.0)
+		p.message.emit("가슴이 타는 것 같아요. 이 공기를 너무 오래 마셨어요")
 
 
 func _friends() -> bool:
@@ -249,6 +323,7 @@ func wash() -> String:
 	if soap and randf() < 0.3:
 		p.add_item("soap", -1)
 	dirt = 0.0 if soap else maxf(0.0, dirt - 55.0)
+	guts = 0.0
 	for id: String in p.wounds:
 		if p.wounds[id].get("germ", 0.0) < 15.0 and soap:
 			p.wounds[id].erase("germ")
@@ -374,6 +449,10 @@ func use(id: String) -> String:
 			return attach(id)
 		"thermometer":
 			return _temperature()
+		"filter":
+			if p.worn.get("mask", "") != "gasmask":
+				return "방독면을 써야 끼울 수 있어요"
+			filter = FILTER_TIME
 		"antibiotic":
 			anti = ANTI_TIME
 		"painkiller":
@@ -394,7 +473,7 @@ func use(id: String) -> String:
 			return ""
 	p.add_item(id, -1)
 	Sfx.play("pickup")
-	return {"antibiotic": "항생제를 삼켰어요", "painkiller": "아픈 데가 멀어지는 것 같아요", "booster": "쓴 약을 삼켰어요",
+	return {"filter": "정화통을 돌려 끼웠어요. 숨소리가 크게 들려요", "antibiotic": "항생제를 삼켰어요", "painkiller": "아픈 데가 멀어지는 것 같아요", "booster": "쓴 약을 삼켰어요",
 		"shield": "예방약을 먹었어요", "cure": "주사기를 허벅지에 꽂았어요. 온몸이 불에 덴 듯 뜨거워요"}[id]
 
 
@@ -444,6 +523,12 @@ func moods(out: Array) -> void:
 		out.append(["wet", 1 if p.wet < 35.0 else 3, "숨이 얼어붙어요" if p.wet < 35.0 else "젖은 옷이 얼어붙고 있어요"])
 	if belly > 0.0:
 		out.append(["belly", 2, "배탈이 났어요"])
+	if guts > 0.0:
+		out.append(["guts", 1 if guts > 25.0 else 2, "죽은 자의 냄새가 나요" if guts > 25.0 else "바른 것이 거의 말라 떨어졌어요"])
+	if rot > 40.0:
+		out.append(["belly", 1 if rot < 75.0 else 2, "썩는 냄새에 속이 울렁거려요"])
+	if air > 20.0:
+		out.append(["fever", 1 if air < 60.0 else 3, "공기가 이상해요. 목이 따가워요" if air < 60.0 else "가슴이 조여 와요. 여기서 나가야 해요"])
 	if stress > 35.0:
 		out.append(["panic", 1 if stress < 60.0 else (2 if stress < 85.0 else 3), "가슴이 두근거려요" if stress < 60.0 else ("손이 떨려요" if stress < 85.0 else "머릿속이 하얘요")])
 	if gloom > 50.0:
@@ -463,7 +548,8 @@ func moods(out: Array) -> void:
 func to_save() -> Dictionary:
 	return {"infected": infected, "virus": virus, "antibody": antibody, "beaten": beaten,
 		"shield": shield, "anti": anti, "dull": dull, "missing": missing,
-		"thirst": thirst, "belly": belly, "gloom": gloom, "stress": stress, "dirt": dirt, "drunk": drunk}
+		"thirst": thirst, "belly": belly, "gloom": gloom, "stress": stress, "dirt": dirt, "drunk": drunk,
+		"guts": guts, "rot": rot, "air": air, "filter": filter}
 
 
 func from_save(d: Dictionary) -> void:
@@ -481,6 +567,10 @@ func from_save(d: Dictionary) -> void:
 	stress = float(d.get("stress", 0.0))
 	dirt = float(d.get("dirt", 10.0))
 	drunk = float(d.get("drunk", 0.0))
+	guts = float(d.get("guts", 0.0))
+	rot = float(d.get("rot", 0.0))
+	air = float(d.get("air", 0.0))
+	filter = float(d.get("filter", 0.0))
 	for part: String in d.get("missing", {}):
 		if Body.PARTS.has(part):
 			missing[part] = String(d["missing"][part])

@@ -276,3 +276,49 @@ func radio(m) -> void:
 	m.cycle.day = 70; r.dial = 1; ok(r.lines(1).is_empty(), "stations fall silent"); r.power = 0.05; await wait(0.3); ok(not r.on, "battery runs out")
 	var z = m.make_zombie_at(p.position + Vector2(80, 0)); z.set_process(false); r.on = true; r.power = 100.0; r.say(); ok(z.state != 0, "they hear it"); z.queue_free()
 	print(Radio.garble("하나 둘 셋 넷 다섯 여섯 일곱 여덟", 0.5))
+func bodies(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var cs = m.corpses; var o := yard(m, 9, 7); p.position = w.center_of(o + Vector2i(4, 3)); await wait(0.3); quiet(m); cs.list.clear()
+	var z = m.make_zombie_at(p.position + Vector2(30, 0)); await wait(0.1); z.hurt(500.0, p.position); await wait(0.4); ok(cs.list.size() == 1 and not cs.near.is_empty(), "it stays where it fell")
+	ok(cs.touch() and m.ask != null, "E on it"); print(m.ask.text()); m.ask.pressed(1, false); await wait(0.1); p._chore["need"] = 0.05; await wait(0.3); ok(cs.near["searched"], "pockets searched")
+	p.weapons = {"club": 60}; m.ask.pressed(2, false); ok(p.vit.guts == 0.0, "no blade"); p.weapons["knife"] = 50; m.ask.pressed(2, false); await wait(0.1); p._chore["need"] = 0.05; await wait(0.3); ok(p.vit.guts > 95.0, "smeared")
+	# 위장
+	p.set_process(false); w.darkness = 0.0; w.rain = 0.0; p.moving = true; p.sprinting = false; p.vit.loud = 0.0; z = m.make_zombie_at(p.position + Vector2(120, 0)); z.set_process(false)
+	ok(not z._can_see(120.0), "walks right past me"); p.sprinting = true; ok(z._can_see(120.0), "not if I run"); p.sprinting = false; p.attack(Vector2.RIGHT); ok(z._can_see(120.0), "nor if I fight"); p.vit.loud = 0.0; ok(z._can_see(25.0), "nor nose to nose")
+	m.cycle.set_process(false); w.rain = 1.0; for i in 60: p.vit._daily(2.0)
+	ok(p.vit.guts <= 0.0, "rain washes it off"); w.rain = 0.0; z.queue_free(); p.set_process(true)
+	# 끌고 가서 묻기
+	m.ask = null; await wait(0.3); cs.touch(); m.ask.pressed(1, false); await wait(0.1); ok(not cs.dragging.is_empty(), "dragging"); var c: Dictionary = cs.dragging; p.position += Vector2(90, 0); await wait(0.2); ok(c["pos"].distance_to(p.position) < 30.0, "comes along"); cs.touch(); ok(cs.dragging.is_empty(), "put down")
+	c["at"] = w.now - 9000.0; cs.add(p.position, Vector2(1, 0), "walker", 0); cs.list[-1]["at"] = w.now - 9000.0; cs._tick = 0.0; cs._process(0.0); for i in 6000: p.vit.stink(2, 0.25)
+	ok(p.vit.belly > 0.0, "the smell makes me sick"); p.in_safe_zone = true; ok(SaveGame.write(m), "save"); cs.list.clear(); ok(SaveGame.read(m) and cs.list.size() == 2, "bodies are remembered")
+	# 눈먼 놈
+	quiet(m); await wait(0.1); p.set_process(false); p.moving = false; z = m.make_zombie_at(p.position + Vector2(100, 0), "listener"); z.set_process(false); ok(not z._can_see(100.0) and not z._can_see(40.0), "it is blind"); p.moving = true; ok(z._can_see(40.0), "but not deaf")
+	z.position = p.position + Vector2(500, 0); w.make_noise(p.position, 270.0); ok(z.state == 1 and z._rush > 0.0, "hears twice as far and runs"); z.queue_free()
+	var rng := RandomNumberGenerator.new(); m.cycle.day = 5; var n := 0; for i in 500: n += int(m._late_kind(rng, "walker") == "listener")
+	ok(n == 0, "none in the first week"); m.cycle.day = 30; w.test_map = false; for i in 2000: n += int(m._late_kind(rng, "walker") == "listener")
+	print(n); ok(n > 60 and n < 240, "some later")
+	# 나쁜 공기
+	Difficulty.infect_pct = 150; var foul := 0; var all := 0
+	for x in 200: all += 1; foul += int(w.foul({"type": "hospital", "x": x * 7, "y": x}))
+	ok(foul > 90 and foul < 150, "some hospitals are foul: %d of %d" % [foul, all]); Difficulty.infect_pct = 100; p.set_process(true); m.cycle.set_process(true)
+func fire(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var f = m.fire; m.cycle.set_process(false); w.season = 2; w.rain = 0.0; w.wind = 0.3; var home := -1
+	for id in w.buildings:
+		var b: Dictionary = w.buildings[id]
+		if b["type"] == "house" and Vector2(b["x"], b["y"]).distance_to(Vector2(w.cell_of(p.position))) < 40 and home < 0: home = id
+	ok(home >= 0, "a wooden house"); var r: Rect2i = Buildings.rect_of(w.buildings[home]); var from := Vector2i(-1, -1); var cells := 0
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if w.tile_at(Vector2i(x, y)) in ["f", "u"]: cells += 1; from = Vector2i(x, y) if w.tile_at(Vector2i(x, y)) == "f" else from
+	p.set_process(false); f.set_process(false); p.position = w.center_of(from); ok(f.ignite(from), "lit"); var most := 0; var t := 0
+	while not f.burning.is_empty() and t < 900: f._beat = 0.0; f._process(0.01); most = maxi(most, f.burning.size()); t += 1; p.health = 100.0
+	var got := 0
+	for k in f.burnt: got += int(r.has_point(Vector2i(k.x, k.y)))
+	print("most %d, burnt %d of %d in %d s" % [most, got, cells, t / 2]); ok(got > cells * 0.6, "the house burns down"); ok(most <= Fire.MAX and t < 900, "and it ends")
+	# 비와 소화기
+	f.burnt.clear(); var o := yard(m, 9, 5); w.rain = 1.0; f.ignite(o + Vector2i(2, 2)); t = 0
+	while not f.burning.is_empty() and t < 99: f._beat = 0.0; f._process(0.01); t += 1
+	ok(t < 8, "rain kills it: %d" % t); w.rain = 0.0; f.ignite(o + Vector2i(4, 2)); f.ignite(o + Vector2i(3, 2)); p.position = w.center_of(o + Vector2i(1, 2)); ok(f.spray(p.position, Vector2(1, 0)) == 2 and f.burning.is_empty(), "extinguished")
+	# 화염병
+	f.set_process(true); f.burnt.clear(); p.stuff = {"molotov": 1, "soju": 1}; var z = m.make_zombie_at(w.center_of(o + Vector2i(6, 2))); z.set_process(false); m.lures.throw("molotov", z.position); await wait(1.4); ok(f.burning.size() > 0 and z.get_meta("aflame", 0.0) > 0.0 and z.health < 100.0, "a molotov: %.0f hp" % z.health)
+	p.health = 100.0; p.position = w.center_of(o + Vector2i(6, 2)); f.ignite(o + Vector2i(6, 2)); await wait(1.2); ok(p.health < 95.0, "burns me too"); p.set_process(true)
+	ok(p.fire_starter() == "", "no lighter"); p.stuff["lighter"] = 1; ok(p.fire_starter() == "soju", "lighter and soju")

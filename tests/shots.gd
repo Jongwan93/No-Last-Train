@@ -539,3 +539,16 @@ func shot_sky(m) -> void:
 	for z in m.zombies.get_children(): z.set_process(false)
 	ev.falling.append({"at": p + Vector2(40, 330), "left": 3.6, "ev": ev.live[2]}); ev._launch("helicopter", p + Vector2(200, -250), p + Vector2(3000, 200), "pass", ev.live[0])
 	m.player.stuff = {"radio": 1, "battery": 1}; Items.use(m.player, "radio"); m.cam.reset_smoothing()
+## 불타는 집과 시체들, 피를 뒤집어쓴 나, 눈먼 놈
+func shot_blaze(m) -> void:
+	var w = m.world; m.cycle.set_process(false); m.cycle.darkness = 0.75; w.darkness = 0.75; w.wind = 0.4; w.season = 2
+	var p: Vector2 = m.player.position; m.player.vit.guts = 90.0; m.player.set_process(false)
+	for i in 9: m.corpses.add(p + Vector2(-160 + i * 34, 90 + (i * 37) % 80), Vector2(1, i - 4), ["walker", "raider", "climber", "listener"][i % 4], 0); m.corpses.list[-1]["at"] = w.now - i * 4000.0
+	var z = m.make_zombie_at(p + Vector2(120, 40), "listener"); z.set_process(false); z.look = Vector2(-1, 0.4)
+	var n := 0
+	for y in range(-9, 10):
+		for x in range(-9, 10):
+			var c: Vector2i = w.cell_of(p) + Vector2i(x, y)
+			if w.tile_at(c) in ["f", "u", "F", ",", "t", "d"] and (x * 7 + y * 3) % 3 == 0 and n < 60 and y < 2: m.fire.ignite(c, 1.1); n += 1
+	for i in 5: m.fire.burnt[Vector3i(w.cell_of(p).x - 2 + i, w.cell_of(p).y + 3, 0)] = true
+	m.cam.reset_smoothing()

@@ -47,6 +47,8 @@ const GROUND := ".,:fo"         # 지상에서 걸을 수 있는 칸: 포장길,
 const OPEN := ".,:"             # 그중 지붕 없는 맨땅 (짓거나 나타날 수 있는 곳)
 const FENCE_HP := 120.0        # 울타리 내구도 (덩치 좀비만 부술 수 있어요)
 const TRAP_USES := 3
+const FOUL_FROM := 125          # 감염 위험(%)이 이만큼은 돼야 공기로도 옮아요
+const FOUL := {"hospital": 0.6, "factory": 0.2, "school": 0.18, "terminal": 0.4, "armory": 0.3, "department": 0.12}
 const NAMES: Array[String] = ["민준", "서연", "도윤", "하은", "지호", "수아", "태양", "유나", "건우", "지안", "현우", "소희", "준서", "나래", "성민", "보라"]
 const TRAP_DAMAGE := 60.0
 const ZONE_MAX_CELLS := 120   # 이보다 넓으면 안전 구역으로 안 쳐요
@@ -758,6 +760,21 @@ func make_noise(pos: Vector2, radius: float) -> void:
 ## 빗소리와 천둥에 묻히고 남는 정도. 발소리는 잘 묻히고, 총소리처럼 큰 소리는 덜 묻혀요.
 func muffle(radius: float) -> float:
 	return 1.0 - din * clampf(1.0 - (radius - 200.0) / 700.0, 0.3, 1.0)
+
+
+## 이 자리의 공기가 나쁜지: 병원과 실험실 같은 건물 가운데 몇 곳은 병균이 떠다녀요 (감염 위험을 높게 잡았을 때만)
+func foul_at(pos: Vector2) -> bool:
+	if Difficulty.infect_pct < FOUL_FROM or test_map:
+		return false
+	var b := building_at(cell_of(pos))
+	if b < 0 or not buildings.has(b) or not is_indoor(cell_of(pos)):
+		return false
+	return foul(buildings[b])
+
+
+func foul(b: Dictionary) -> bool:
+	var odds: float = FOUL.get(b["type"], 0.0)
+	return odds > 0.0 and (absi(hash([seed, b["x"], b["y"], "foul"])) % 1000) / 1000.0 < odds
 
 
 ## 내리는 것이 비가 아니라 눈인지

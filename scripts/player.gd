@@ -118,6 +118,7 @@ const RECIPES: Array[Dictionary] = [
 	{"id": "a:fleece", "name": "양털 외투", "cost": {"wool": 4}, "desc": "가슴과 팔을 가려 줘요. 겨울에 덜 지쳐요"},
 	{"id": "pick", "name": "철사 따개 3개", "make": 3, "cost": {"part": 1}, "desc": "자물쇠를 조용히 열어요. 서툴면 부러져요"},
 	{"id": "rod", "name": "낚싯대", "cost": {"plank": 1, "part": 1}, "desc": "물가에서 물고기를 낚아요"},
+	{"id": "molotov", "name": "화염병", "cost": {"soju": 1, "bandage": 1}, "desc": "던지면 확 타올라요. 불은 아무거나 가리지 않고 번져요"},
 	{"id": "noisemaker", "name": "깡통 소음기", "cost": {"scrap": 1, "part": 1}, "desc": "던져 두면 1분 넘게 덜그럭거리며 좀비를 불러요"},
 	{"id": "hook", "name": "갈고리 의수", "cost": {"part": 2, "scrap": 1}, "desc": "잃은 손 자리에 달아요"},
 	{"id": "peg", "name": "나무 의족", "cost": {"plank": 1, "part": 1}, "desc": "잃은 발 자리에 달아요"},
@@ -179,6 +180,8 @@ var born := {}                    # 상하는 음식 → 생긴 때의 평균
 var incoming := NAN               # 지금 받는 음식이 생긴 때 (비었으면 방금)
 var gas := 0                      # 버너에 꽂은 가스로 할 수 있는 요리 수
 var radio: Radio = null
+var corpses: Corpses = null
+var fire: Fire = null
 var lures: Lures = null           # 소리 나는 물건들 (main.gd가 넣어요)
 var throwing := ""                # 던지려고 손에 든 것
 var _horn := 0.0
@@ -916,6 +919,8 @@ func _move(delta: float) -> void:
 	var sprint_speed := SPRINT_SPEED * perk_f("sprint_speed", 1.0) * lerpf(1.0, 0.75, clampf((load - 0.5) / 0.5, 0.0, 1.0))
 	var speed := sprint_speed if sprinting else WALK_SPEED
 	speed *= 1.0 - 0.45 * legs
+	if corpses != null and not corpses.dragging.is_empty():
+		speed *= Corpses.DRAG_SPEED
 	if aiming:
 		speed *= AIM_WALK
 		building = false
@@ -1338,6 +1343,7 @@ func _start_swing(kind: String, dir: Vector2, cooldown: float) -> void:
 
 ## 왼쪽 클릭: 든 무기로 공격해요. 근접 무기는 휘두르고, 총은 쏴요.
 func attack(dir: Vector2) -> void:
+	vit.loud = 5.0                     # 좀비인 척하다가도 치거나 쏘면 들통나요
 	building = false
 	if not _can_fight() or vit.cutting != "":
 		return
@@ -2688,6 +2694,26 @@ func sheltered() -> bool:
 	if vehicle != null:
 		return vehicle.stats()["cover"]
 	return level == 0 and world.is_indoor(world.cell_of(position))
+
+
+## 불을 붙일 수 있으면 태울 것의 이름, 아니면 ""
+func fire_starter() -> String:
+	if stuff.get("lighter", 0) <= 0:
+		return ""
+	return "soju" if stuff.get("soju", 0) > 0 else ("fuel" if fuel > 0 else "")
+
+
+## 터진 자리에 불이 붙기도 해요
+func ignite_near(at: Vector2) -> void:
+	if fire != null and randf() < 0.5:
+		fire.splash(at)
+
+
+func burn_fuel() -> void:
+	var with := fire_starter()
+	if with != "":
+		add_item(with, -1)
+		Sfx.play("whoosh", position, -4.0)
 
 
 ## 입과 코를 가리는 것을 쓰고 있는지

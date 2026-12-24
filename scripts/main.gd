@@ -57,6 +57,8 @@ var locks: Locks                  # 잠긴 문과 차, 경보기
 var lock_panel: LockPanel
 var events: WorldEvents           # 헬기, 보급품, 떠도는 무리
 var radio: Radio
+var corpses: Corpses
+var fire: Fire
 var home: Homestead               # 물, 요리, 보관함
 var build_page := 0
 var lures: Lures                  # 던져서 소리로 꾀어내는 것들
@@ -235,6 +237,21 @@ func _ready() -> void:
 	add_child(lures)
 	player.lures = lures
 	view.under.append(lures)
+	corpses = Corpses.new()
+	corpses.main = self
+	corpses.world = world
+	corpses.player = player
+	add_child(corpses)
+	player.corpses = corpses
+	view.bodies = corpses
+	fire = Fire.new()
+	fire.main = self
+	fire.world = world
+	fire.player = player
+	add_child(fire)
+	player.fire = fire
+	view.under.append(fire)
+	view.over.append(fire)
 	events = WorldEvents.new()
 	events.main = self
 	events.world = world
@@ -636,6 +653,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if player.vehicle == null and (player.building or player.facing_barricade()):
 				player.try_build()
 				return
+			if not corpses.dragging.is_empty():
+				corpses.touch()
+				return
 			match player.near_kind if player.vehicle == null else "":
 				"":
 					if player.near_pet != null:
@@ -650,6 +670,8 @@ func _unhandled_input(event: InputEvent) -> void:
 						_lie_down(player.near_bed)
 					elif player.near_door.x < 0 and player.level == 0 and home.water_near() != "":
 						open_ask(home.water_ask())
+					elif (player.near_door.x < 0 or world.broken_doors.has(player.near_door)) and player.vehicle == null and corpses.touch():
+						pass
 					else:
 						player.use_door()
 				"T":
@@ -1625,13 +1647,26 @@ func _rebalance(full: bool) -> void:
 
 
 ## 평소 돌아다니는 좀비의 종류. 시작 지점 근처에는 특수 좀비가 없고, 멀수록 난이도 설정의 비율에 가까워져요.
+const LISTEN_DAY := 8
+
 func _day_kind(rng: RandomNumberGenerator, cell: Vector2i) -> String:
+	return _late_kind(rng, _base_kind(rng, cell))
+
+
+func _base_kind(rng: RandomNumberGenerator, cell: Vector2i) -> String:
 	if world.test_map:
 		return "walker"
 	var far := clampf((world.tier_of(cell) - 0.2) / 0.5, 0.0, 1.5)
 	if rng.randf() * 100.0 >= Difficulty.special_pct * far:
 		return "walker"
 	return "climber" if rng.randf() < 0.67 else "brute"
+
+
+## 눈먼 놈은 여드레째부터 나타나고, 날이 갈수록 늘어요
+func _late_kind(rng: RandomNumberGenerator, kind: String) -> String:
+	if world.test_map or kind != "walker" or cycle == null or cycle.day < LISTEN_DAY:
+		return kind
+	return "listener" if rng.randf() * 100.0 < Difficulty.special_pct * clampf(0.16 + (cycle.day - LISTEN_DAY) * 0.012, 0.0, 0.6) else kind
 
 
 ## 난이도 설정을 지금 도시에 바로 반영해요: 좀비 수를 맞추고, 뛰는 놈의 비율을 다시 나눠요.

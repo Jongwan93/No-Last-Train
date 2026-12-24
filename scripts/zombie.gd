@@ -4,6 +4,7 @@ extends Node2D
 ## 종류가 셋이에요 (kind):
 ##   walker  보통 좀비. 울타리를 못 넘어요.
 ##   climber 기는 놈. 빠르고 약해요. 계단을 훨씬 빨리 오르고, 위층과 옥상의 사람도 멀리서 알아봐요.
+##   listener 눈먼 놈. 나타난 지 한참 지난 뒤에야 보여요. 못 보는 대신 아주 작은 소리도 듣고 달려와요. 혀 차는 소리를 내요.
 ##   brute   덩치. 느리고 튼튼해요. 울타리와 바리케이드를 부수고 들어와요.
 ## 위층이나 옥상에 있는 사람은 계단으로 쫓아와요 (floors.gd).
 
@@ -13,6 +14,7 @@ enum State { WANDER, INVESTIGATE, CHASE }
 const KINDS := {
 	"walker": {"speed": 168.0, "health": 100.0, "damage": 12.0, "bash": 14.0, "size": 1.0, "push": 1.0},
 	"climber": {"speed": 196.0, "health": 60.0, "damage": 9.0, "bash": 8.0, "size": 0.9, "push": 1.2},
+	"listener": {"speed": 205.0, "health": 130.0, "damage": 22.0, "bash": 18.0, "size": 1.0, "push": 0.9},
 	"brute": {"speed": 100.0, "health": 260.0, "damage": 25.0, "bash": 40.0, "size": 1.35, "push": 0.3},
 }
 
@@ -78,6 +80,7 @@ var _climb_from := Vector2.ZERO
 var _climb_to := Vector2.ZERO
 var _climb_level := 0
 var _groan := 5.0
+var _rush := 0.0                    # 눈먼 놈이 소리를 듣고 달려가는 남은 시간
 var _people_check := 0.0
 var _people_cool := 0.0
 var _prey: Node2D = null
@@ -112,6 +115,15 @@ func chase_speed() -> float:
 
 
 func _on_noise(pos: Vector2, radius: float) -> void:
+	if kind == "listener":
+		# 남들보다 두 배 멀리서 듣고, 듣자마자 그 자리로 뛰어들어요.
+		if position.distance_to(pos) <= radius * 2.0:
+			_rush = 6.0
+			_lost = 0.0
+			if state == State.CHASE:
+				state = State.INVESTIGATE
+			alert(pos)
+		return
 	if state == State.CHASE:
 		# 놓치고 두리번거리는 놈은 다른 데서 난 큰 소리에 속아요.
 		if _lost < 0.8 or radius < 300.0 or position.distance_to(pos) > radius:
@@ -136,6 +148,7 @@ func _process(delta: float) -> void:
 	moving = false
 	bashing = false
 	hurt_flash = maxf(0.0, hurt_flash - delta)
+	_rush = maxf(0.0, _rush - delta)
 	if player.dead:
 		return
 	if position.distance_squared_to(player.position) > ACTIVE_RANGE * ACTIVE_RANGE:
@@ -149,7 +162,11 @@ func _process(delta: float) -> void:
 	_groan -= delta
 	if _groan <= 0.0:
 		_groan = _rng.randf_range(4.0, 11.0)
-		Sfx.play("groan", position, -4.0)
+		if kind == "listener":
+			_groan *= 0.45
+			Sfx.play("click", position, -2.0)
+		else:
+			Sfx.play("groan", position, -4.0)
 	# 같은 높이에 있어야 때릴 수 있어요.
 	var same_level := player.level == level and absf(player.lift - lift) < 0.3
 	var sees := _can_see(dist)
@@ -267,7 +284,7 @@ func _on_ground(delta: float, dist: float, same_level: bool) -> void:
 				if _wait > 1.8:
 					_start_wander()
 			if position.distance_to(target) >= 28.0:
-				_walk(delta, SPEED_INVESTIGATE, target, true)
+				_walk(delta, chase_speed() if _rush > 0.0 else SPEED_INVESTIGATE, target, true)
 		State.WANDER:
 			if _wait > 0.0:
 				_wait -= delta
@@ -380,6 +397,9 @@ func push(from_pos: Vector2, distance: float, seconds: float) -> void:
 
 
 func _can_see(dist: float) -> bool:
+	if kind == "listener":
+		# 숨소리가 들릴 만큼 가까워야 알아요. 가만히 서 있으면 코앞을 지나가기도 해요.
+		return level == player.level and not player.away and dist < (52.0 if player.moving or player.vehicle != null else 21.0) and world.sight_clear(position, player.position)
 	var player_up := player.level >= 1 or player.lift > 0.3
 	if level > 0:
 		# 지붕 위에서는 탁 트여서 잘 보여요.
@@ -390,6 +410,7 @@ func _can_see(dist: float) -> bool:
 			return dist < SIGHT_RANGE
 		return dist < SIGHT_RANGE_ROOF
 	var sight := SIGHT_RANGE * lerpf(1.0, LIGHT_SIGHT if player.has_light() else NIGHT_SIGHT, world.darkness) * lerpf(1.0, FOG_SIGHT, world.fog) * lerpf(1.0, RAIN_SIGHT, world.rain) * (0.6 if player.asleep else 1.0) * player.perk_f("seen_range", 1.0)
+	sight *= player.vit.hidden()
 	return not player.away and dist < sight and world.sight_clear(position, player.position)
 
 

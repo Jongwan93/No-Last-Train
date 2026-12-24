@@ -23,6 +23,16 @@ static func build(s: Sfx) -> void:
 	s.add("sizzle", s._stream(s._noise(0.9, 0.5, 0.95), 0.12))
 	s.add("crackle", s._stream(s._join(s._noise(0.05, 4.0, 0.8), s._join(s._noise(0.09, 1.0, 0.03), s._noise(0.05, 4.0, 0.9))), 0.4))
 	s.add("splash", s._stream(s._mix(s._noise(0.4, 1.8, 0.4), s._tone(0.2, 420.0, 180.0, 2.0), 0.3), 0.35))
+	# 불, 소화기, 눈먼 놈의 혀 차는 소리
+	s.add("whoosh", s._stream(s._mix(s._noise(0.7, 1.5, 0.2), s._tone(0.4, 130.0, 60.0, 1.5, 0.5), 0.6), 0.9))
+	s.add("spray", s._stream(s._noise(0.8, 0.6, 0.9), 0.3))
+	var tock := s._tone(0.016, 1250.0, 700.0, 2.5, 0.15)
+	var hush := PackedFloat32Array()
+	hush.resize(int(0.055 * Sfx.RATE))
+	var clicks := s._join(tock, hush)
+	for i in 6:
+		clicks = s._join(clicks, s._join(tock, hush.slice(0, int(hush.size() * (1.0 - i * 0.1)))))
+	s.add("click", s._stream(clicks, 0.5))
 	# 라디오와 하늘
 	s.add("static", s._stream(s._noise(0.7, 0.4, 0.8), 0.22))
 	var thump := s._mix(s._tone(0.1, 88.0, 46.0, 1.6, 0.25), s._noise(0.1, 1.6, 0.22), 1.2)

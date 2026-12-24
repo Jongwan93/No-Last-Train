@@ -26,7 +26,7 @@ const KINDS := {
 	"gunship": {"from": 7, "weight": 6, "stay": 0.0},
 }
 const NEAR := 1500.0              # 일이 벌어지는 자리는 이보다 멀고
-const FAR := 2700.0               # 이보다 가까워요
+const FAR := 2450.0               # 이보다 가까워요
 const STAGE := 2600.0             # 이만큼 다가가면 그 자리에 흔적을 차려요
 const FLY_SPEED := {"helicopter": 430.0, "plane": 760.0}
 const NOISE := {"helicopter": 1000.0, "plane": 700.0}
@@ -548,10 +548,21 @@ func draw_on(v: IsoView) -> void:
 
 static func flame(v: IsoView, at: Vector2, big: float) -> void:
 	v._m.poly(v._ellipse(at, 44.0 * big, 22.0 * big), Color(1.0, 0.55, 0.2, 0.09))
-	for i in 5:
-		var k := fmod(v._time * (1.1 + 0.13 * i) + i * 0.21, 1.0)
-		var p := at + Vector2(sin(i * 2.3 + v._time * 4.0) * 7.0 * big, -k * 26.0 * big)
-		v._m.circle(p, 7.5 * big * (1.0 - k), Color(1.0, 0.78 - 0.5 * k, 0.22, 0.85 * (1.0 - k * 0.7)))
+	# 혀처럼 날름거리는 불길 셋을 겹쳐 그려요. 자리마다 박자가 달라요.
+	var salt := fmod(absf(at.x * 0.37 + at.y * 0.91), 40.0)
+	for i in 3:
+		var t := v._time * (7.0 + i * 2.3) + salt + i * 1.7
+		var foot := at + Vector2((i - 1) * 9.0 * big + sin(salt + i) * 3.0, (i % 2) * 3.0)
+		var tall := (30.0 - absi(i - 1) * 10.0) * big * (0.8 + 0.25 * sin(t))
+		var lean := sin(t * 0.7) * 5.0 * big
+		for lay: Array in [[1.0, Color(0.93, 0.34, 0.1, 0.8)], [0.68, Color(1.0, 0.62, 0.15, 0.9)], [0.36, Color(1.0, 0.9, 0.55, 0.95)]]:
+			var w: float = 9.0 * big * lay[0]
+			var h: float = tall * lay[0]
+			v._m.poly(PackedVector2Array([foot + Vector2(-w * 0.55, 1), foot + Vector2(-w, -h * 0.28), foot + Vector2(-w * 0.45 + lean * 0.3, -h * 0.62), foot + Vector2(lean, -h),
+				foot + Vector2(w * 0.55 + lean * 0.3, -h * 0.55), foot + Vector2(w, -h * 0.22), foot + Vector2(w * 0.5, 1)]), lay[1])
+	for i in 2:
+		var k := fmod(v._time * 0.9 + salt + i * 0.5, 1.0)
+		v._m.circle(at + Vector2(sin(salt * 3.0 + i * 2.0 + k * 5.0) * 12.0 * big, -20.0 * big - k * 40.0 * big), 1.5, Color(1.0, 0.7, 0.3, 1.0 - k))
 
 
 func _tent(v: IsoView, at: Vector2, col: Color) -> void:

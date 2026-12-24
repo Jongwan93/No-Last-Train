@@ -21,7 +21,7 @@ var fire_at := Vector2.INF           # 약탈자 야영지의 모닥불 (main.gd
 const STAINS_MAX := 160
 const BED_TOP := 0.22                  # 침대 위에 누웠을 때의 높이 (1층 높이를 1로 쳐서)
 const GROUND_WET := ".,:~"            # 빗방울이 튀는 칸
-var _corpses: Array[Dictionary] = [] # 쓰러진 좀비 (잠시 뒤 사라져요)
+var bodies: Corpses               # 쓰러져 있는 것들 (corpses.gd)
 var under: Array = []                # 바닥에 놓인 것을 그리는 것들 (draw_on을 가진 노드. main.gd가 넣어요)
 var over: Array[Node] = []            # draw_over(self)를 가진 것들. 건물보다 나중에 그려요 (하늘에 뜬 것, 연기)
 var _booms: Array[Dictionary] = []   # 터지는 중인 것들
@@ -29,7 +29,6 @@ var _scorch: Array[Array] = []       # 그을린 자리 [어디, 반지름]
 var _rockets: Array[Dictionary] = [] # 날아가는 로켓과 유탄
 var _tracers: Array[Dictionary] = [] # 총알이 지나간 자국
 
-const CORPSE_TIME := 25.0
 var sight := Sight.new()             # 지금 보이는 곳 (벽 너머와 등 뒤는 안 보여요)
 var _sight_floor := 0                # 시야를 마지막으로 잰 층
 var _murk := 0.0                    # 안 보이는 곳을 어둡게 하는 정도 (켜고 끌 때 서서히)
@@ -138,7 +137,7 @@ void fragment() { if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0
 
 ## 쓰러져 있는 것들의 자리 (까마귀가 모여요)
 func fallen() -> Array:
-	return _corpses.map(func(c: Dictionary) -> Vector2: return c["pos"])
+	return bodies.list.map(func(c: Dictionary) -> Vector2: return c["pos"]) if bodies != null else []
 
 
 ## 핏자국을 남겨요
@@ -186,9 +185,15 @@ func explode(at: Vector2, r: float) -> void:
 ## 쓰러진 좀비를 그 자리에 남겨요.
 func corpse(pos: Vector2, look: Vector2, kind: String) -> void:
 	_stain(pos, randf_range(13.0, 19.0))
-	_corpses.append({"pos": pos, "look": look, "kind": kind, "age": 0.0, "floor": _floor_of(pos)})
-	if _corpses.size() > 40:
-		_corpses.pop_front()
+	if bodies != null:
+		bodies.add(pos, look, kind, _floor_of(pos))
+
+
+## 소화기의 흰 가루
+func puff(pos: Vector2, way: Vector2) -> void:
+	for i in 26:
+		var to := _iso(pos + way.rotated(randf_range(-0.6, 0.6)) * randf_range(40.0, 180.0)) - Vector2(0, 14)
+		_bits.append({"pos": to, "vel": Vector2(randf_range(-20, 20), randf_range(-40, -10)), "age": 0.0, "color": Color("eef0f2"), "floor": to.y + 14.0})
 
 
 func _stain(pos: Vector2, size: float) -> void:
@@ -271,9 +276,6 @@ func _process(delta: float) -> void:
 	for b in _booms:
 		b["age"] += delta
 	_booms = _booms.filter(func(b: Dictionary) -> bool: return b["age"] < BOOM_TIME)
-	for c in _corpses:
-		c["age"] += delta
-	_corpses = _corpses.filter(func(c: Dictionary) -> bool: return c["age"] < CORPSE_TIME)
 	_update_view_range()
 	_update_ground()
 	_update_sight(delta)
@@ -1103,7 +1105,9 @@ func _draw_bits() -> void:
 
 
 func _draw_corpses() -> void:
-	for c in _corpses:
+	if bodies == null:
+		return
+	for c: Dictionary in bodies.list:
 		if not _view.has_point(_iso(c["pos"])) or c["floor"] != _floor_of(c["pos"]) or (c["floor"] > 0) != _within:
 			continue
 		var pal: Dictionary = ZOMBIE_LOOK
@@ -1115,8 +1119,10 @@ func _draw_corpses() -> void:
 			pal = CLIMBER_LOOK
 		elif c["kind"] == "brute":
 			pal = BRUTE_LOOK
-		# 마지막 5초 동안 서서히 사라져요.
-		var fade := clampf((CORPSE_TIME - c["age"]) / 5.0, 0.0, 1.0)
+		# 오래되면 흙빛이 되고, 마지막에는 서서히 사라져요.
+		var old: float = world.now - c["at"]
+		var fade := clampf((Corpses.GONE - old) / 6000.0, 0.0, 1.0)
+		var rot := clampf((old - 3000.0) / 26000.0, 0.0, 0.62)
 		modulate_corpse = fade
 		if Art.ready():
 			var salt := int(absf(c["pos"].x * 3.0 + c["pos"].y)) % 9973
@@ -1125,7 +1131,10 @@ func _draw_corpses() -> void:
 				own = ["human", Art.tints(Color("5f7f9f"), Color("d0a486"), Color("5a5248"), Color("2b2a2a"), HAIR[salt % HAIR.size()])]
 			elif c["kind"] == "raider":
 				own = ["human", _raider_tint()]
-			_person_art([own[0]], own[1], c["pos"], 0.0, c["look"], 0.0, false, false, "down", 0.0, 0.0, fade)
+			var skin: PackedColorArray = own[1].duplicate()
+			for i in skin.size() if rot > 0.0 else 0:
+				skin[i] = skin[i].lerp(Color("3d3a2c"), rot)
+			_person_art([own[0]], skin, c["pos"], 0.0, c["look"], 0.0, false, false, "down", 0.0, 0.0, fade)
 			modulate_corpse = 1.0
 			continue
 		_m.poly(_ellipse(_iso(c["pos"]), 17.0, 8.0), Color(0.35, 0.05, 0.05, 0.45 * fade))
@@ -3375,6 +3384,9 @@ static func _zombie_tint(kind: String, salt: int) -> Array:
 	var rag: Array = RAGS[salt % RAGS.size()]
 	var skin := Color("a3ad8c").lerp(Color("b5a994"), float(salt / 7 % 5) * 0.2)
 	match kind:
+		"listener":
+			# 눈먼 놈: 핏기 없이 허옇고, 옷도 거의 삭았어요
+			return ["zombie2", Art.tints(Color("6b6660"), Color("e4ded6"), Color("4a4642"), Color("d8cfc6"), Color("cfc8bf"))]
 		"climber":
 			return ["crawler", Art.tints(rag[0].darkened(0.3), Color("93889c"), rag[1].darkened(0.25), Color("2a2622"), Color("1f1c1f"))]
 		"brute":
@@ -3386,7 +3398,7 @@ func _draw_zombie(z: Zombie) -> void:
 	var pose := "shamble"
 	if z.attack_t >= 0.0 or z.bashing:
 		pose = "lunge"
-	elif z.state == Zombie.State.CHASE:
+	elif z.state == Zombie.State.CHASE or z.kind == "listener":
 		pose = "reach"
 	var pal: Dictionary = ZOMBIE_LOOK
 	if z.kind == "climber":
@@ -3494,6 +3506,10 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 		if player.worn.has(pair[0]):
 			# 어두운 옷도 주름이 보이게 조금 밝혀요.
 			tint[pair[1]] = _faded(Color(String(Gear.ARMORS[player.worn[pair[0]]]["color"])).lightened(0.12), 0.12, 1.0)
+	if player.vit.guts > 5.0:
+		# 몸에 바른 것이 옷에 말라붙어 있어요.
+		for i in [0, 1, 2]:
+			tint[i] = tint[i].lerp(Color("5a1e1a"), 0.62 * minf(1.0, player.vit.guts / 45.0))
 	var who: Array[String] = ["human"]
 	if player.worn.has("back"):
 		who.append("pack")

@@ -1,0 +1,183 @@
+class_name Corpses
+extends Node
+## 남는 시체. 쓰러진 것은 사라지지 않고 그 자리에서 썩어요.
+## 뒤지고, 끌어 옮기고, 묻고, 태울 수 있어요. 좀비의 속을 몸에 바르면 좀비가 못 알아봐요 (비에 씻겨요).
+## 썩은 시체가 여럿 있는 데서 오래 지내면 속이 뒤집혀요.
+
+const MAX := 260                  # 이보다 많으면 오래된 것부터 흙이 돼요
+const GONE := 50000.0             # 저절로 사라지기까지 (이레쯤)
+const ROTTEN := 5400.0            # 이만큼 지나면 냄새가 나요
+const STINK := 190.0              # 냄새가 닿는 거리
+const REACH := 44.0
+const DRAG_SPEED := 0.5
+
+var main: Node
+var world: WorldMap
+var player: Player
+var list: Array = []              # {"pos", "look", "kind", "floor", "at", "searched", "opened"}
+var near := {}                    # 바로 옆의 시체
+var dragging := {}
+var _tick := 0.0
+
+
+func add(pos: Vector2, look: Vector2, kind: String, floor_at: int) -> void:
+	list.append({"pos": pos, "look": look, "kind": kind, "floor": floor_at, "at": world.now, "searched": false, "opened": false})
+	if list.size() > MAX:
+		list.pop_front()
+
+
+func _process(delta: float) -> void:
+	if not dragging.is_empty():
+		_drag()
+	_tick -= delta
+	if _tick > 0.0:
+		return
+	_tick = 0.25
+	near = {}
+	var best := REACH
+	var here := world.floors.now if player.level == 0 else -9
+	var bad := 0
+	for i in range(list.size() - 1, -1, -1):
+		var c: Dictionary = list[i]
+		var old: float = world.now - c["at"]
+		if old > GONE:
+			list.remove_at(i)
+			continue
+		if c["floor"] != here:
+			continue
+		var d: float = c["pos"].distance_to(player.position)
+		if d < best:
+			best = d
+			near = c
+		if d < STINK and old > ROTTEN:
+			bad += 1
+	player.vit.stink(bad, 0.25 * world.rush)
+
+
+## 끌고 갈 때: 내 뒤를 따라와요
+func _drag() -> void:
+	if player.dead or player.vehicle != null or player.level != 0 or player.sprinting or not list.has(dragging):
+		dragging = {}
+		return
+	var to: Vector2 = player.position - dragging["pos"]
+	if to.length() > 26.0:
+		dragging["pos"] = player.position - to.normalized() * 26.0
+		dragging["look"] = Vector2(-to.x + to.y, -to.x - to.y)
+		dragging["floor"] = world.floors.now
+		if randf() < 0.02:
+			get_tree().call_group("fx_view", "stain", dragging["pos"], randf_range(3.0, 7.0))
+
+
+## 시체 곁에서 E를 눌렀을 때
+func touch() -> bool:
+	if not dragging.is_empty():
+		dragging = {}
+		return true
+	if near.is_empty():
+		return false
+	main.open_ask(BodyAsk.new(self, near))
+	return true
+
+
+## 주머니에서 나온 것. 좀비가 되기 전에 살던 사람이 갖고 있던 것들이에요
+func pockets(c: Dictionary) -> String:
+	c["searched"] = true
+	var got := {}
+	var man: bool = c["kind"] in ["person", "raider"]
+	for e: Array in [["battery", 0.05], ["water", 0.07], ["can", 0.05], ["painkiller", 0.05], ["bandage", 0.09], ["ammo:9mm", 0.1], ["pick", 0.03], ["firecracker", 0.02],
+			["soju", 0.03], ["juice", 0.04], ["tape", 0.02], ["alarmclock", 0.015], ["lighter", 0.05]]:
+		if randf() < e[1] * (2.5 if man else 1.0) and (e[0] in Player.ITEM_NAME or e[0].begins_with("ammo:") or Items.LIST.has(e[0])):
+			got[e[0]] = randi_range(2, 7) if e[0].begins_with("ammo:") else 1
+	var cash := randi_range(1, 14) if randf() < 0.3 else 0
+	player.money += cash
+	var out: Array[String] = []
+	if cash > 0:
+		out.append("%d원" % cash)
+	for id: String in got:
+		player.add_item(id, got[id])
+		out.append(Gear.label(id) if got[id] == 1 else "%s %d" % [Gear.label(id), got[id]])
+	return "주머니에 아무것도 없어요" if out.is_empty() else "주머니에서 나왔어요: " + ", ".join(out)
+
+
+func smear(c: Dictionary) -> void:
+	c["opened"] = true
+	player.vit.guts = 100.0
+	player.vit.dirt = 100.0
+	player.vit.cheer(-9.0 * player.perk_f("gloom", 1.0))
+	get_tree().call_group("fx_view", "burst", player.position, player.lift, Color("6a1c1c"), 12)
+	player.message.emit("역겨운 것을 온몸에 발랐어요. 천천히 움직이면 저들은 나를 못 알아봐요")
+	# 열린 상처에 닿으면 곪아요.
+	for id: String in player.wounds:
+		if player.wounds[id]["kind"] != "bruise" and not player.wounds[id].has("germ") and randf() < 0.6:
+			player.wounds[id]["germ"] = 1.0
+
+
+class BodyAsk extends Ask:
+	var home: Corpses
+	var c: Dictionary
+
+	func _init(h: Corpses, body: Dictionary) -> void:
+		home = h
+		c = body
+
+	func dead_one() -> bool:
+		return not c["kind"] in ["person", "raider"]
+
+	func acts() -> Array:
+		var out := []
+		if not c["searched"]:
+			out.append(["주머니 뒤지기", func() -> void: player.begin_chore(2.4, func() -> void: player.message.emit(home.pockets(c)), "")])
+		out.append(["끌어 옮기기", func() -> void:
+			home.dragging = c
+			done = true
+			player.message.emit("두 발을 잡았어요. E를 누르면 내려놓아요")])
+		if dead_one() and not c["opened"]:
+			out.append(["속을 꺼내 몸에 바르기", func() -> void:
+				if not (player.weapons.has("knife") or player.weapons.has("hatchet")):
+					player.message.emit("날붙이가 있어야 해요")
+					return
+				player.begin_chore(6.0, func() -> void: home.smear(c), "splash")])
+		out.append(["묻기", func() -> void:
+			if world.tile_at(world.cell_of(c["pos"])) != "," and world.tile_at(world.cell_of(c["pos"])) != ":":
+				player.message.emit("흙이 있는 데로 옮겨야 해요")
+				return
+			player.begin_chore(9.0, func() -> void:
+				home.list.erase(c)
+				player.vit.cheer(5.0 if not dead_one() else 1.0)
+				player.message.emit("흙을 덮었어요"), "land")])
+		out.append(["태우기", func() -> void:
+			if player.fire_starter() == "":
+				player.message.emit("불을 붙일 것이 없어요 (라이터와 소주나 연료통)")
+				return
+			player.burn_fuel()
+			home.main.fire.ignite(world.cell_of(c["pos"]), 1.6)])
+		return out
+
+	func text() -> String:
+		var old: float = world.now - c["at"]
+		var state := "아직 따뜻해요" if old < 900.0 else ("뻣뻣해요" if old < Corpses.ROTTEN else ("썩는 냄새가 나요" if old < 22000.0 else "형체만 남았어요"))
+		var out: Array[String] = ["시체", "", "[ %s ]" % state]
+		out.append_array(Ask.list(acts()))
+		out.append_array(["", "E: 물러서기"])
+		return "\n".join(out)
+
+	func pressed(n: int, _shift: bool) -> String:
+		var all := acts()
+		if n >= 1 and n <= all.size():
+			all[n - 1][1].call()
+		return ""
+
+	func alive() -> bool:
+		return home.list.has(c) and c["pos"].distance_to(player.position) < Corpses.REACH + 14.0 and player.vehicle == null
+
+
+func to_save() -> Array:
+	return list.map(func(c: Dictionary) -> Array:
+		return [roundi(c["pos"].x), roundi(c["pos"].y), snappedf(c["look"].angle(), 0.01), c["kind"], c["floor"], int(c["at"]), int(c["searched"]), int(c["opened"])])
+
+
+func from_save(a: Array) -> void:
+	near = {}
+	dragging = {}
+	list = a.map(func(c: Array) -> Dictionary:
+		return {"pos": Vector2(float(c[0]), float(c[1])), "look": Vector2.from_angle(float(c[2])), "kind": String(c[3]), "floor": int(c[4]), "at": float(c[5]), "searched": int(c[6]) > 0, "opened": int(c[7]) > 0})

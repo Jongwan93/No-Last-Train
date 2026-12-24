@@ -68,6 +68,12 @@ func _icon(id: String, c: Vector2) -> void:
 				var at := c + Vector2(-8 + k * 8, 3 if k == 1 else -4)
 				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -9), at + Vector2(3.6, 1), at + Vector2(-3.6, 1)]), w)
 				draw_circle(at + Vector2(0, 2.4), 3.9, w)
+		"guts":
+			# 손바닥 자국
+			draw_circle(c + Vector2(0, 4), 6.0, w)
+			for k in 4:
+				draw_line(c + Vector2(-6 + k * 4, 1), c + Vector2(-9 + k * 6, -10 - (2 if k in [1, 2] else 0)), w, 2.8)
+			draw_line(c + Vector2(5, 5), c + Vector2(12, 0), w, 2.8)
 		"thirst":
 			# 반쯤 빈 컵
 			draw_polyline(PackedVector2Array([c + Vector2(-8, -11), c + Vector2(-6, 11), c + Vector2(6, 11), c + Vector2(8, -11)]), w, 2.6)
