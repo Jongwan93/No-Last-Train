@@ -59,6 +59,7 @@ func _process(delta: float) -> void:
 	if not world.pending_left.is_empty():
 		_settle_ready()
 	_restock_shops(delta)
+	_store(delta)
 	var generators: Array[Vector2i] = []
 	for cell: Vector2i in world.facilities:
 		var f: Dictionary = world.facilities[cell]
@@ -73,6 +74,11 @@ func _process(delta: float) -> void:
 				world.make_noise(world.center_of(cell), GEN_NOISE * quiet)
 		elif f["type"] == "L" and not cycle.is_night:
 			generators.append(cell)
+	# 축전지는 다른 전기가 안 닿는 시설에만 풀어요.
+	var banks: Array[Vector2i] = []
+	for cell: Vector2i in world.facilities:
+		if world.facilities[cell]["type"] == "Z" and world.facilities[cell]["charge"] > 0.0:
+			banks.append(cell)
 	for cell: Vector2i in world.facilities:
 		var f: Dictionary = world.facilities[cell]
 		if not f["type"] in ["W", "A", "E", "J"]:
@@ -81,6 +87,13 @@ func _process(delta: float) -> void:
 		for g in generators:
 			if Vector2(g - cell).length() <= POWER_RANGE + player.perk_f("power_range", 0.0):
 				f["powered"] = true
+		if not f["powered"]:
+			for b in banks:
+				if Vector2(b - cell).length() <= POWER_RANGE + player.perk_f("power_range", 0.0):
+					f["powered"] = true
+					world.facilities[b]["live"] = true
+					world.facilities[b]["charge"] = maxf(0.0, world.facilities[b]["charge"] - delta * USE.get(f["type"], 1.0))
+					break
 		if not f["powered"]:
 			continue
 		if f["type"] == "A":
@@ -97,6 +110,33 @@ func _process(delta: float) -> void:
 			f["progress"] = 0.0
 			_produce(f["make"], 1)
 			player.gain_tree_xp("engineer", 2.0)
+
+
+const BANK := 9000.0              # 축전지에 담기는 전기 (시설 하나가 쓰는 초)
+const USE := {"E": 0.5, "J": 0.4, "A": 0.6}   # 시설이 먹는 전기 (작업대 = 1)
+
+## 낮에 가까운 태양광판마다 전기를 모아요. 겨울과 궂은 날에는 덜 모여요.
+func _store(delta: float) -> void:
+	for cell: Vector2i in world.facilities:
+		var f: Dictionary = world.facilities[cell]
+		if f["type"] != "Z":
+			continue
+		f["live"] = false
+		if not cycle.is_night:
+			f["charge"] = minf(BANK, f["charge"] + delta * 1.5 * _panels(cell) * (1.0 - 0.7 * world.rain) * (0.6 if world.season == 3 else 1.0))
+
+
+func _panels(cell: Vector2i) -> int:
+	var n := 0
+	for c: Vector2i in world.facilities:
+		if world.facilities[c]["type"] == "L" and Vector2(c - cell).length() <= POWER_RANGE + player.perk_f("power_range", 0.0):
+			n += 1
+	return n
+
+
+static func charge_word(f: Dictionary) -> String:
+	var k: float = f["charge"] / BANK
+	return "텅 비었어요" if k <= 0.0 else ("조금 남았어요" if k < 0.3 else ("반쯤 찼어요" if k < 0.75 else "가득 찼어요"))
 
 
 static func make_text(id: String) -> String:
@@ -265,7 +305,7 @@ func _workers(cells: Array[Vector2i], role: int) -> int:
 func _has_power(cell: Vector2i, day: bool) -> bool:
 	for g: Vector2i in world.facilities:
 		var f: Dictionary = world.facilities[g]
-		if ((f["type"] == "G" and f["on"]) or (f["type"] == "L" and day)) and Vector2(g - cell).length() <= POWER_RANGE + player.perk_f("power_range", 0.0):
+		if ((f["type"] == "G" and f["on"]) or (f["type"] == "L" and day) or (f["type"] == "Z" and not day and _panels(g) > 0)) and Vector2(g - cell).length() <= POWER_RANGE + player.perk_f("power_range", 0.0):
 			return true
 	return false
 

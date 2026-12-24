@@ -2842,6 +2842,13 @@ func _draw_facility(cell: Vector2i, t: String) -> void:
 			_draw_box(cx, cy, 0.34, 46.0, Color("dfe3e4"))
 			_m.line(_iso_t(cx - 0.34, cy + 0.34) - Vector2(0, 30), _iso_t(cx + 0.34, cy + 0.34) - Vector2(0, 30), Color("8a9094"), 1.4)
 			_m.circle(_iso_t(cx + 0.2, cy + 0.34) - Vector2(0, 38), 1.5, Color("6fdc6f") if f.get("powered", false) else Color("5a3a36"))
+		"Z":
+			_draw_box(cx, cy, 0.4, 20.0, Color("4a5560"))
+			for k in 3:
+				var at := _iso_t(cx - 0.22 + k * 0.22, cy + 0.4) - Vector2(0, 11)
+				_m.line(at + Vector2(0, 5), at - Vector2(0, 5), Color("6fdc6f") if f.get("charge", 0.0) > BaseSim.BANK * (0.05 + k * 0.33) else Color("2a3036"), 2.6)
+			_m.line(top + Vector2(-9, -21), top + Vector2(-9, -26), Color("b0413a"), 3.0)
+			_m.line(top + Vector2(9, -21), top + Vector2(9, -26), Color("1c1d20"), 3.0)
 		"J":
 			_draw_box(cx, cy, 0.36, 24.0, Color("6a4430"))
 			_m.poly(_ellipse(top - Vector2(0, 26), 13.0, 6.5), Color("16171a"))

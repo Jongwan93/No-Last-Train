@@ -14,6 +14,11 @@ const MELEE := {
 	"pipe": {"name": "쇠파이프", "gun": false, "damage": 50.0, "cooldown": 0.5, "stamina": 10.0, "reach": 48.0, "noise": 130.0, "durability": 120, "weight": 1.8},
 	"crowbar": {"name": "쇠지렛대", "gun": false, "held": "pipe", "damage": 46.0, "cooldown": 0.52, "stamina": 10.0, "reach": 47.0, "noise": 130.0, "durability": 220, "weight": 2.0},
 	"hatchet": {"name": "손도끼", "gun": false, "damage": 65.0, "cooldown": 0.6, "stamina": 13.0, "reach": 44.0, "noise": 120.0, "durability": 100, "weight": 1.1},
+	# 고철로 지은 것들
+	"nailbat": {"name": "못 박은 몽둥이", "gun": false, "held": "club", "damage": 48.0, "cooldown": 0.47, "stamina": 9.5, "reach": 46.0, "noise": 130.0, "durability": 70, "weight": 1.5},
+	"spear": {"name": "식칼 창", "gun": false, "held": "pipe", "damage": 44.0, "cooldown": 0.55, "stamina": 9.0, "reach": 70.0, "noise": 70.0, "durability": 55, "weight": 1.4},
+	"scrapblade": {"name": "고철 칼", "gun": false, "held": "pipe", "damage": 58.0, "cooldown": 0.46, "stamina": 10.0, "reach": 48.0, "noise": 90.0, "durability": 90, "weight": 1.5},
+	"maul": {"name": "엔진 망치", "gun": false, "held": "hatchet", "damage": 96.0, "cooldown": 0.85, "stamina": 18.0, "reach": 50.0, "noise": 190.0, "durability": 140, "weight": 4.2},
 }
 
 ## 모든 무기: 근접 무기와 총
@@ -39,6 +44,11 @@ const ARMORS := {
 	"fleece": {"name": "양털 외투", "slot": "body", "block": 0.3, "covers": ["torso", "arms"], "weight": 1.6, "color": "d8cdb4", "note": "겨울에 덜 지쳐요"},
 	"vest": {"name": "방검복", "slot": "body", "block": 0.55, "covers": ["torso"], "weight": 4.0, "color": "2f3540"},
 	"riot": {"name": "진압 방호복", "slot": "body", "block": 0.65, "covers": ["torso", "arms"], "weight": 8.0, "color": "22252b"},
+	"tirevest": {"name": "타이어 갑옷", "slot": "body", "block": 0.45, "covers": ["torso", "arms"], "weight": 4.6, "color": "1f2023", "perks": {"sprint_drain": 1.1}, "note": "이빨이 안 들어가요. 뛰면 숨차요"},
+	"platevest": {"name": "표지판 흉갑", "slot": "body", "block": 0.62, "covers": ["torso"], "weight": 6.5, "color": "3f7a55", "perks": {"step_noise": 1.15}, "note": "걸을 때 덜컹거려요"},
+	"potlid": {"name": "용접 투구", "slot": "head", "block": 0.66, "covers": ["head", "neck"], "weight": 2.2, "color": "8a8f94", "perks": {"gun_spread": 1.15}, "note": "앞이 좁게 보여요"},
+	"chainneck": {"name": "사슬 목가리개", "slot": "neck", "block": 0.6, "covers": ["neck"], "weight": 0.9, "color": "9aa0a6"},
+	"tapeglove": {"name": "테이프 감은 장갑", "slot": "hands", "block": 0.6, "covers": ["hands"], "weight": 0.35, "color": "a8a49a"},
 	"helmet": {"name": "오토바이 헬멧", "slot": "head", "block": 0.6, "covers": ["head"], "weight": 1.2, "color": "b0413a"},
 	"hardhat": {"name": "안전모", "slot": "head", "block": 0.4, "covers": ["head"], "weight": 0.5, "color": "e0b840"},
 	"armyhelmet": {"name": "방탄모", "slot": "head", "block": 0.75, "covers": ["head"], "weight": 1.4, "color": "4a5236"},

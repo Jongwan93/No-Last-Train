@@ -11,6 +11,7 @@ const BLANK := {
 	"V": {"type": "V", "water": 0.0, "at": 0.0},                    # 빗물통. at = 마지막으로 셈한 때
 	"N": {"type": "N", "items": {}, "wear": {}},                    # 보관함
 	"E": {"type": "E", "items": {}, "wear": {}, "powered": false},  # 냉장고
+	"Z": {"type": "Z", "charge": 0.0, "live": false},              # 축전지. charge = 모아 둔 전기 (시설 하나가 쓰는 초)
 	"J": {"type": "J", "items": {}, "powered": false},              # 전축 (music.gd). items = 꽂아 둔 음반
 	"Y": {"type": "Y", "jobs": []},                                 # 건조대와 장독. jobs = [[만들 것, 수, 다 되는 때]]
 }

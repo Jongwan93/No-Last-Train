@@ -454,7 +454,7 @@ func bag(m) -> void:
 	p.become("다음", p.position); ok(p.armors.size() == 2 and p.wounds.is_empty() and not p.armors.has("watch"), "successor starts plain")
 	var seen := {}; var rng := RandomNumberGenerator.new(); rng.seed = 5
 	for i in 4000: for k in ["clothes", "desk", "locker", "guns", "arms", "fire", "tools"]: for it in Buildings.roll(rng, k, 0.5): seen[it] = seen.get(it, 0) + 1
-	for id in Gear.ARMORS: if not seen.has("a:" + id) and not id in ["ironpads", "ironshin", "fleece"]: ok(false, "never found: " + id)
+	for id in Gear.ARMORS: if not seen.has("a:" + id) and not id in ["ironpads", "ironshin", "fleece", "tirevest", "platevest", "potlid", "chainneck", "tapeglove"]: ok(false, "never found: " + id)
 	ok(seen.has("a:watch"), "watches: %d" % seen["a:watch"])
 ## 시야: 앞은 보이고, 등 뒤와 벽 너머는 안 보이고, 바로 옆은 느껴져요. 보이지 않게 된 좀비는 서서히 사라져요
 func sight(m) -> void:

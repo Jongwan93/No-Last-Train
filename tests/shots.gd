@@ -560,3 +560,8 @@ func shot_mates(m) -> void:
 		var f = m.company.meet(p + Vector2(-90 + i * 90, 70), i == 2); f.weapon = ["club", "", ""][i]; f.look = Vector2(1, 0.5 - i * 0.6); f.set_process(false)
 	w.place_facility(c + Vector2i(1, -1), "J"); w.facilities[c + Vector2i(1, -1)]["powered"] = true if w.facilities.has(c + Vector2i(1, -1)) else false
 	m.player.set_process(false); await create_timer(0.3).timeout; m.open_ask(Company.TalkAsk.new(m.company, m.company.all()[0])); m.cam.reset_smoothing()
+## 칸을 차지하는 가방
+func shot_grid(m) -> void:
+	dress(m); var p = m.player; p.worn["back"] = "schoolbag"; p.armors["schoolbag"] = true; p.weapons = {"maul": 80, "spear": 50, "shotgun": 0, "pistol": 0, "knife": 50, "club": 40}; p.equipped = "maul"; p.scrap = 3; p.planks = 5; p.food = 4; p.parts = 9; p.bandages = 6; p.ammo = {"9mm": 60, "shell": 12}
+	p.stuff = {"water": 4, "tape_a": 1, "lp_b": 1, "can": 3, "meat": 2, "guitar": 1, "candle": 2, "soju": 1, "radio": 1}; m.bag_open = true; await create_timer(0.3).timeout; m.hud.bag._pick = "can"
+	var c: Vector2i = m.world.cell_of(p.position); m.world.place_facility(c + Vector2i(2, 0), "Z"); m.world.facilities[c + Vector2i(2, 0)]["charge"] = 5000.0

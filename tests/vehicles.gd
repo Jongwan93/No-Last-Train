@@ -127,7 +127,8 @@ func trunk(m, p, car) -> void:
 	print(m.player.trunk_menu_text(car, false))
 	await tap(KEY_Q); ok(m.trunk_taking, "Q switches")
 	await tap(KEY_4); ok(p.scrap == 7 and car.cargo["scrap"] == 38, "take one")
-	await tap(KEY_0); ok(car.cargo.is_empty() and p.scrap == 45 and p.food == 3, "take all")
+	await tap(KEY_0); print(p.pack.spill, car.cargo); ok(car.cargo.has("scrap") and p.scrap + car.cargo["scrap"] == 45 and p.scrap > 7 and p.pack.spill == 0, "takes what the bag holds: %d" % p.scrap)
+	p.food += car.cargo.get("food", 0); car.cargo.clear(); p.scrap = 0; car.cargo["scrap"] = 5; await tap(KEY_0); ok(car.cargo.is_empty() and p.scrap == 5, "take all"); p.scrap = 45
 	await tap(KEY_9); await tap(KEY_1); ok(p.planks == 0 and car.cargo.is_empty(), "empty and unused keys do nothing")
 	await tap(KEY_TAB); ok(m.skills_open and not m.trunk_open, "Tab swaps menu")
 	await tap(KEY_TAB); await tap(KEY_L); await tap(KEY_E)

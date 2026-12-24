@@ -1,7 +1,7 @@
 class_name BagPanel
 extends UiWindow
 ## 소지품 창 (I). 왼쪽은 몸에 걸친 것, 오른쪽은 가방 속.
-## 가방 속 물건에 마우스를 올리면 할 수 있는 일(입기, 들기, 먹기, 버리기)이 단추로 나와요.
+## 가방은 칸으로 나뉘어 있고 물건마다 차지하는 모양이 달라요 (pack.gd). 물건을 누르면 할 수 있는 일이 아래에 단추로 나와요.
 
 ## 칸이 놓이는 자리 (왼쪽 두 줄, 가운데 몸 그림)
 const COLUMN_L: Array[String] = ["head", "eyes", "mask", "neck", "shoulder", "body", "right"]
@@ -9,13 +9,14 @@ const COLUMN_R: Array[String] = ["back", "wrist", "hands", "legs", "shin", "feet
 const SLOT := Vector2(116, 44)
 const SLOT_Y := 38.0
 const SLOT_GAP := 49.0
-const LIST := Rect2(372, 66, 344, 264)
+const LIST := Rect2(372, 66, 340, 238)
+const CELL := 34.0
+const ACTS := Rect2(372, 306, 344, 26)     # 고른 물건으로 할 수 있는 일
 const GUN := Rect2(372, 336, 344, 74)      # 손에 든 총과 거기 단 것들
-const ROW := 24.0
 const GROUPS := {"w": "무기", "a": "옷과 방어구", "x": "쓸 것", "d": "먹을 것과 마실 것", "t": "약", "o": "연장과 잡동사니", "m": "재료", "b": "책", "g": "탄약", "p": "부착물"}
 
 var _scroll := 0.0
-var _rows: Array = []             # [item, 이름, 개수, 무게] 또는 [묶음 이름]
+var _pick := ""                   # 누른 물건
 var _buttons: Array = []          # [Rect2, Callable, 글]
 
 
@@ -100,6 +101,14 @@ func clicked(event: InputEventMouseButton) -> void:
 		if b[0].has_point(event.position):
 			b[1].call()
 			return
+	if LIST.has_point(event.position):
+		var hit := _at(event.position)
+		if hit != "" and event.double_click:
+			var acts := _actions(hit)
+			if acts.size() > 1:
+				acts[0][1].call()
+		_pick = hit
+		return
 	# 걸친 것을 누르면 벗거나 내려놓아요.
 	for id: String in COLUMN_L + COLUMN_R:
 		if not _slot_rect(id).has_point(event.position):
@@ -132,37 +141,88 @@ func _draw() -> void:
 	var bar := Rect2(LIST.position + Vector2(0, -9), Vector2(LIST.size.x - 6, 4))
 	box(bar, Color(1, 1, 1, 0.08), 2)
 	box(Rect2(bar.position, Vector2(bar.size.x * clampf(load, 0.01, 1.0), 4)), Color("b3261e") if load > 1.0 else (Color("c9a23b") if load > 0.75 else Color("7f9a6a")), 2)
-	_rows = rows()
-	_scroll = clampf(_scroll, 0.0, maxf(0.0, _rows.size() * ROW - LIST.size.y))
-	if _rows.is_empty():
-		text(LIST.position + Vector2(0, 22), "비어 있어요", 13, DIM)
-	for i in _rows.size():
-		var y := LIST.position.y + i * ROW - _scroll
-		if y < LIST.position.y - 1.0 or y + ROW > LIST.end.y + 2.0:
-			continue
-		var row: Array = _rows[i]
-		if row.size() == 1:
-			text(Vector2(LIST.position.x, y + 17), row[0], 12, Color("b89a6a"))
-			draw_line(Vector2(LIST.position.x + 76, y + 13), Vector2(LIST.end.x - 6, y + 13), LINE, 1.0)
-			continue
-		var r := Rect2(LIST.position.x, y + 1, LIST.size.x - 6, ROW - 2)
-		var over := r.has_point(mouse)
-		box(r, Color(1, 1, 1, 0.1 if over else 0.035), 4)
-		_chip(r.position + Vector2(12, r.size.y * 0.5), row[0])
-		if row[0].begins_with("w:") and Arsenal.GUNS.has(row[0].substr(2)) and not over:
-			Arsenal.draw(self, row[0].substr(2), Rect2(r.position + Vector2(146, 2), Vector2(56, r.size.y - 4)), player.gun_mods.get(row[0].substr(2), {}))
-		text(r.position + Vector2(25, 16), row[1] + ("  ×%d" % row[2] if row[2] > 1 else ""), 13)
-		if not over:
-			text(r.position + Vector2(200, 16), _note(row[0]), 12, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 78.0)
-			text(r.position + Vector2(276, 16), "%.1f kg" % row[3], 12, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 56.0)
-			continue
-		var acts := _actions(row[0])
-		var x := r.end.x - 3.0
-		for k in range(acts.size() - 1, -1, -1):
-			x -= 48.0
-			_button(Rect2(x, r.position.y + 2, 46, r.size.y - 4), acts[k][0], acts[k][1], mouse)
+	_draw_grid(mouse)
 	_draw_gun(mouse)
 	_draw_tip(mouse)
+
+
+## 가방 칸. 가진 줄은 밝게, 삐져나온 것은 붉게
+func _draw_grid(mouse: Vector2) -> void:
+	var pack := player.pack
+	pack.refresh()
+	var have := pack.rows()
+	var all := maxi(have, pack.deep)
+	_scroll = clampf(_scroll, 0.0, maxf(0.0, all * CELL - LIST.size.y))
+	_scroll = snappedf(_scroll, CELL)
+	for y in range(int(_scroll / CELL), mini(all, int(_scroll / CELL) + 7)):
+		for x in Pack.WIDE:
+			box(Rect2(LIST.position + Vector2(x * CELL, y * CELL - _scroll) + Vector2.ONE, Vector2.ONE * (CELL - 2)), Color(1, 1, 1, 0.045) if y < have else Color(0.7, 0.15, 0.12, 0.16), 3)
+	if pack.slots.is_empty():
+		text(LIST.position + Vector2(10, 22), "비어 있어요", 13, DIM)
+	var over := _at(mouse) if LIST.has_point(mouse) else ""
+	for s: Array in pack.slots:
+		var g: Rect2i = s[2]
+		var r := Rect2(LIST.position + Vector2(g.position) * CELL - Vector2(0, _scroll) + Vector2.ONE, Vector2(g.size) * CELL - Vector2(2, 2))
+		r = r.intersection(LIST)
+		if r.size.x < 4.0 or r.size.y < 4.0:
+			continue
+		var item: String = s[0]
+		var col := _tone(item)
+		var on := item == _pick
+		box(r, Color(col.darkened(0.55), 0.92) if g.end.y <= have else Color("5a2420"), 4, Color("e8d8a8") if on else (col if item == over else col.darkened(0.25)))
+		if item.begins_with("w:") and Arsenal.GUNS.has(item.substr(2)):
+			Arsenal.draw(self, item.substr(2), r.grow(-3), player.gun_mods.get(item.substr(2), {}))
+		else:
+			_glyph(r, item, col)
+		text(r.position + Vector2(3, r.size.y - 4), Gear.label(item), 10, Color(1, 1, 1, 0.82), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - (14.0 if s[1] > 1 else 4.0))
+		if s[1] > 1:
+			text(r.position + Vector2(0, 11), "%d" % s[1], 10, Color("f0e2b8"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 3)
+	if all > 7:
+		var h := LIST.size.y * 7.0 / all
+		box(Rect2(LIST.end.x + 2, LIST.position.y + (LIST.size.y - h) * _scroll / maxf(1.0, all * CELL - LIST.size.y), 3, h), Color(1, 1, 1, 0.25), 1)
+	# 고른 물건
+	if _pick == "" or player.get_item(_pick) <= 0 or player.in_use(_pick):
+		_pick = ""
+		return
+	box(ACTS, Color(1, 1, 1, 0.06), 4)
+	var n := player.get_item(_pick)
+	var note := _note(_pick)
+	text(ACTS.position + Vector2(8, 17), "%s%s%s" % [Gear.label(_pick), "  ×%d" % n if n > 1 else "", "   " + note if note != "" else ""], 12, INK, HORIZONTAL_ALIGNMENT_LEFT, 190.0)
+	var acts := _actions(_pick)
+	var x := ACTS.end.x - 2.0
+	for k in range(acts.size() - 1, -1, -1):
+		x -= 48.0
+		_button(Rect2(x, ACTS.position.y + 2, 46, ACTS.size.y - 4), acts[k][0], acts[k][1], mouse)
+
+
+func _at(at: Vector2) -> String:
+	var c := Vector2i(floori((at.x - LIST.position.x) / CELL), floori((at.y - LIST.position.y + _scroll) / CELL))
+	for s: Array in player.pack.slots:
+		if s[2].has_point(c):
+			return s[0]
+	return ""
+
+
+## 물건의 생김새를 짧은 선 몇 개로
+func _glyph(r: Rect2, item: String, col: Color) -> void:
+	var c := r.position + Vector2(r.size.x * 0.5, minf(r.size.y * 0.5, r.size.y - 18.0) - 1.0)
+	var lit := col.lightened(0.2)
+	if r.size.x > r.size.y * 1.9:              # 길쭉한 것
+		var y := r.position.y + r.size.y * 0.36
+		draw_line(Vector2(r.position.x + 7, y), Vector2(r.end.x - 7, y), lit, 5.0)
+		if item in ["w:hatchet", "w:maul", "w:nailbat"]:
+			box(Rect2(r.end.x - 24, y - 7, 13, 14), lit.lightened(0.2), 3)
+		elif item in ["w:spear", "w:knife", "w:scrapblade"]:
+			draw_line(Vector2(r.end.x - 26, y), Vector2(r.end.x - 7, y), Color("d8dde2"), 5.0)
+	elif Items.LIST.has(item) and Items.LIST[item].has("eat") and Items.LIST[item].get("use", "") == "마시기":
+		box(Rect2(c + Vector2(-5, -7), Vector2(10, 16)), lit, 3)
+		box(Rect2(c + Vector2(-2.5, -11), Vector2(5, 5)), lit.darkened(0.2), 1)
+	elif item.begins_with("a:"):
+		var k := minf(r.size.x, r.size.y - 12.0) * 0.36
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-k, -k * 0.8), c + Vector2(k, -k * 0.8), c + Vector2(k * 0.72, k * 0.9), c + Vector2(-k * 0.72, k * 0.9)]), lit)
+	else:
+		draw_circle(c, minf(r.size.x, r.size.y) * 0.2, lit)
+		draw_circle(c - Vector2(2, 2), minf(r.size.x, r.size.y) * 0.08, lit.lightened(0.35))
 
 
 ## 손에 든 총: 옆모습과 부착물 자리. 단 것을 누르면 떼어요
@@ -228,7 +288,7 @@ func _note(item: String) -> String:
 	return "새것 같음" if k > 0.8 else ("쓸 만함" if k > 0.5 else ("많이 닳음" if k > 0.2 else "곧 부서짐"))
 
 
-func _chip(c: Vector2, item: String) -> void:
+func _tone(item: String) -> Color:
 	var col := Color("8a7a5a")
 	if item.begins_with("a:"):
 		col = Color(String(Gear.ARMORS[item.substr(2)]["color"]))
@@ -241,8 +301,12 @@ func _chip(c: Vector2, item: String) -> void:
 	else:
 		col = {"food": Color("b0793a"), "bandage": Color("e4e0d4"), "plank": Color("b5814a"), "scrap": Color("7d848a"), "part": Color("9aa8b0"),
 			"trap": Color("5a5f66"), "fuel": Color("b0413a"), "feed": Color("c2a04e"), "wool": Color("e9e2d2")}.get(item, Color("4f6fa0") if item.begins_with("book:") else Color("c9a23b"))
+	return col
+
+
+func _chip(c: Vector2, item: String) -> void:
 	draw_circle(c, 5.5, Color(0, 0, 0, 0.5))
-	draw_circle(c, 4.2, col)
+	draw_circle(c, 4.2, _tone(item))
 
 
 ## 마우스를 올린 옷이나 무기의 설명
@@ -251,10 +315,8 @@ func _draw_tip(mouse: Vector2) -> void:
 	for id: String in COLUMN_L + COLUMN_R:
 		if _slot_rect(id).has_point(mouse):
 			item = _in_slot(id)
-	for i in _rows.size():
-		var y := LIST.position.y + i * ROW - _scroll
-		if _rows[i].size() > 1 and Rect2(LIST.position.x, y, LIST.size.x, ROW).has_point(mouse) and LIST.has_point(mouse):
-			item = _rows[i][0]
+	if LIST.has_point(mouse):
+		item = _at(mouse)
 	var tip := describe(item)
 	if tip != "":
 		text(Vector2(14, size.y - 10), tip, 12, DIM, HORIZONTAL_ALIGNMENT_LEFT, size.x - 28)

@@ -90,6 +90,7 @@ const BUILDABLES: Array[Dictionary] = [
 	{"id": "W", "name": "작업대", "cost": {"plank": 4, "scrap": 2}, "zone": true, "desc": "물건을 만들어요. 전기가 있으면 저절로 (안전 구역 안)"},
 	{"id": "G", "name": "발전기", "cost": {"part": 5, "plank": 2}, "zone": true, "desc": "가까운 시설에 전기를 줘요. 시끄러워요 (안전 구역 안)"},
 	{"id": "L", "name": "태양광판", "cost": {"part": 10, "plank": 2}, "zone": true, "desc": "해가 떠 있을 때 조용히 전기를 줘요 (안전 구역 안)"},
+	{"id": "Z", "name": "축전지", "cost": {"part": 6, "scrap": 4}, "zone": true, "desc": "낮에 태양광판의 전기를 모았다가 밤에 풀어요 (안전 구역 안)"},
 	{"id": "A", "name": "자동 포탑", "cost": {"part": 8, "scrap": 4}, "zone": true, "desc": "전기와 9mm 탄으로 다가오는 좀비를 쏴요 (안전 구역 안)"},
 	{"id": "P", "name": "텃밭", "cost": {"plank": 3}, "zone": true, "desc": "아침마다 먹을 것이 열려요 (안전 구역 안)"},
 	{"id": "D", "name": "침상", "cost": {"plank": 3}, "zone": true, "desc": "주민 한 명이 살 자리 (안전 구역 안)"},
@@ -117,6 +118,15 @@ const RECIPES: Array[Dictionary] = [
 	{"id": "a:ironpads", "name": "철판 어깨갑옷", "cost": {"scrap": 3, "part": 1}, "desc": "팔과 목을 가려 줘요. 걸을 때 철컥거려요"},
 	{"id": "a:ironshin", "name": "철판 정강이갑옷", "cost": {"scrap": 3, "part": 1}, "desc": "정강이를 단단히 가려 줘요. 걸을 때 철컥거려요"},
 	{"id": "a:fleece", "name": "양털 외투", "cost": {"wool": 4}, "desc": "가슴과 팔을 가려 줘요. 겨울에 덜 지쳐요"},
+	{"id": "w:nailbat", "name": "못 박은 몽둥이", "cost": {"w:club": 1, "scrap": 1}, "desc": "몽둥이보다 훨씬 아파요"},
+	{"id": "w:spear", "name": "식칼 창", "cost": {"w:knife": 1, "plank": 1, "bandage": 1}, "desc": "멀리서 찔러요. 물리기 전에 찌를 수 있어요"},
+	{"id": "w:scrapblade", "name": "고철 칼", "cost": {"scrap": 3, "part": 2}, "desc": "자동차 판스프링을 갈아 만들어요"},
+	{"id": "w:maul", "name": "엔진 망치", "cost": {"scrap": 5, "part": 2, "plank": 1}, "desc": "느리고 무겁지만 맞으면 못 일어나요"},
+	{"id": "a:tirevest", "name": "타이어 갑옷", "cost": {"scrap": 3, "part": 2}, "desc": "가슴과 두 팔을 두껍게 덮어요. 뛰면 숨차요"},
+	{"id": "a:platevest", "name": "표지판 흉갑", "cost": {"scrap": 6, "part": 2}, "desc": "가슴을 단단히 막아요. 걸을 때 덜컹거려요"},
+	{"id": "a:potlid", "name": "용접 투구", "cost": {"scrap": 3, "part": 2}, "desc": "머리와 목을 가려요. 조준이 흔들려요"},
+	{"id": "a:chainneck", "name": "사슬 목가리개", "cost": {"scrap": 1, "part": 2}, "desc": "목을 물리지 않게 막아요"},
+	{"id": "a:tapeglove", "name": "테이프 감은 장갑", "cost": {"a:gloves": 1, "part": 1}, "desc": "손을 물려도 웬만하면 괜찮아요"},
 	{"id": "pick", "name": "철사 따개 3개", "make": 3, "cost": {"part": 1}, "desc": "자물쇠를 조용히 열어요. 서툴면 부러져요"},
 	{"id": "rod", "name": "낚싯대", "cost": {"plank": 1, "part": 1}, "desc": "물가에서 물고기를 낚아요"},
 	{"id": "molotov", "name": "화염병", "cost": {"soju": 1, "bandage": 1}, "desc": "던지면 확 타올라요. 불은 아무거나 가리지 않고 번져요"},
@@ -183,6 +193,7 @@ var gas := 0                      # 버너에 꽂은 가스로 할 수 있는 �
 var radio: Radio = null
 var music: Music = null
 var company: Company = null
+var pack := Pack.new()            # 칸을 차지하는 가방
 var habits := Habits.new()        # 살아온 대로 붙는 특성
 var corpses: Corpses = null
 var fire: Fire = null
@@ -319,6 +330,7 @@ func _ready() -> void:
 	add_to_group("player")
 	vit.p = self
 	habits.p = self
+	pack.p = self
 	if armors.is_empty():
 		_dress()
 
@@ -391,6 +403,7 @@ func _process(delta: float) -> void:
 				"V": hint = "E: 물 쓰기   X: 철거"
 				"N", "E": hint = "E: 열기   X: 철거"
 				"Y": hint = "E: 말리고 삭히기   X: 철거"
+				"Z": hint = "축전지 (%s)   X: 철거" % BaseSim.charge_word(world.facilities[near_cell])
 				"J": hint = "E: 음반 고르기   X: 철거"
 				"":
 					if near_pet != null:
@@ -759,6 +772,9 @@ func trunk_key(v: Object, n: int, taking: bool, all: bool, page: int = 0) -> Str
 			if not taking and v.cargo.has(item):
 				return "%s: 짐칸에 이미 있어요" % Gear.label(item)
 		var count := have if all or n == 0 else mini(1, have)
+		if taking and count > 0:
+			count = pack.fits(item, count)
+			full = full or count <= 0
 		if not taking and count > v.room_for(item):
 			count = v.room_for(item)
 			full = true
@@ -776,9 +792,9 @@ func trunk_key(v: Object, n: int, taking: bool, all: bool, page: int = 0) -> Str
 		moved.append("%s %d" % [Gear.label(item), count])
 	if moved.is_empty():
 		if full:
-			return "짐칸에 자리가 없어요"
+			return "가방에 자리가 없어요" if taking else "짐칸에 자리가 없어요"
 		return "꺼낼 것이 없어요" if taking else "실을 것이 없어요"
-	return "%s: %s%s" % ["꺼냈어요" if taking else "실었어요", ", ".join(moved), "   (짐칸이 꽉 차서 나머지는 못 실었어요)" if full else ""]
+	return "%s: %s%s" % ["꺼냈어요" if taking else "실었어요", ", ".join(moved), ("   (가방이 꽉 찼어요)" if taking else "   (짐칸이 꽉 차서 나머지는 못 실었어요)") if full else ""]
 
 
 func trunk_menu_text(v: Object, taking: bool, page: int = 0) -> String:
@@ -1997,7 +2013,13 @@ func _has_cost(cost: Dictionary) -> bool:
 
 func _pay(cost: Dictionary) -> void:
 	for item: String in cost:
-		add_item(item, -cost[item])
+		if item.begins_with("w:"):
+			unload(item.substr(2))
+			_lose_weapon(item.substr(2))
+		elif item.begins_with("a:"):
+			_lose_armor(item.substr(2))
+		else:
+			add_item(item, -cost[item])
 
 
 func cost_text(cost: Dictionary) -> String:
@@ -2533,7 +2555,9 @@ func _gear_weight() -> float:
 
 ## 0 = 빈손, 1 = 한계 무게. 1을 넘을 수도 있어요.
 func load_ratio() -> float:
-	return carried_weight() / carry_max()
+	# 칸이 넘치면 두 팔에 안고 있는 셈이라 달릴 수 없어요.
+	pack.refresh()
+	return maxf(carried_weight() / carry_max(), 0.0 if pack.spill <= 0 else 1.02 + pack.spill * 0.01)
 
 
 ## 상자가 있는 칸에 서서 F를 누르고 있으면 뒤져요. 움직이면 취소돼요.
@@ -2562,8 +2586,6 @@ func _search(delta: float) -> void:
 		return
 	search_progress = 0.0
 	world.make_noise(position, NOISE_SEARCH * perk_f("search_noise", 1.0))
-	gain_tree_xp("stealth", 4.0)
-	habits.add("search")
 	get_tree().call_group.call_deferred("bounty", "on_search", position)   # 찾은 물건 안내보다 나중에 보이게
 	var items: Dictionary
 	if crate:
@@ -2575,6 +2597,10 @@ func _search(delta: float) -> void:
 		world.touch(near_furniture)
 		world.changed.emit()
 	items = items.duplicate()
+	if not items.has("drop"):      # 내려놓은 것을 다시 줍는 건 뒤지는 게 아니에요
+		gain_tree_xp("stealth", 4.0)
+		habits.add("search")
+	var rest := {}                 # 가방에 안 들어가서 두고 가는 것
 	var wear_left := {}               # 버렸던 무기를 다시 주우면 닳은 만큼 그대로예요
 	for name: String in items.keys():
 		if name == "drop" or name.begins_with("wear:") or name.begins_with("born:"):
@@ -2599,16 +2625,27 @@ func _search(delta: float) -> void:
 				bandages += 1
 				parts.append("%s → 찢어서 붕대 1" % Gear.label(name))
 			continue
+		var room := pack.fits(name, n)
+		if room < n:
+			rest[name] = n - room
+			for tag: String in ["born:" + name, name.substr(2)]:
+				if wear_left.has(tag):
+					rest[tag if tag.begins_with("born:") else "wear:" + tag] = wear_left[tag]
+			n = room
+			if n <= 0:
+				continue
 		incoming = float(wear_left["born:" + name]) if wear_left.has("born:" + name) else NAN
 		add_item(name, n)
 		incoming = NAN
 		if wear_left.has(name.substr(2)):
 			weapons[name.substr(2)] = wear_left[name.substr(2)]
 		parts.append(Gear.label(name) if n == 1 else "%s %d" % [Gear.label(name), n])
+	if not rest.is_empty():
+		world.drop_loot(cell, level, rest)
 	if parts.is_empty():
-		message.emit("비어 있어요")
+		message.emit("비어 있어요" if rest.is_empty() else "가방에 자리가 없어서 발밑에 뒀어요")
 	else:
-		message.emit("찾았어요: " + ", ".join(parts))
+		message.emit("찾았어요: " + ", ".join(parts) + ("" if rest.is_empty() else "   (나머지는 가방에 안 들어가요)"))
 		Sfx.play("pickup")
 
 
@@ -2800,7 +2837,7 @@ func moods() -> Array:
 		out.append(["wet", 1 if wet < 65.0 else (3 if icy else 2), "옷이 젖었어요" if wet < 65.0 else ("젖은 몸이 얼어붙을 것 같아요" if icy else "흠뻑 젖어서 으슬으슬해요")])
 	var load := load_ratio()
 	if load > 0.75:
-		out.append(["load", 1 if load <= 1.0 else (2 if load < 1.3 else 3), "짐이 묵직해요" if load <= 1.0 else "짐이 너무 무거워요"])
+		out.append(["load", 1 if load <= 1.0 else (2 if load < 1.3 else 3), "짐이 묵직해요" if load <= 1.0 else ("짐이 너무 무거워요" if pack.spill <= 0 else "가방이 넘쳐서 두 팔에 안고 있어요")])
 	return out
 
 

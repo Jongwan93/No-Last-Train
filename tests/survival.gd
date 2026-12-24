@@ -182,7 +182,7 @@ func water(m) -> void:
 	ok(h.water_near() == "V" and ask_text(m, h.water_ask()).contains("비었어요"), "empty barrel"); f["at"] = maxf(1.0, w.now); w.now += 7200.0 * 6.0; print("rained in ", h.barrel(f)); ok(f["water"] > 1.0, "rain fills it while away")
 	f["water"] = 10.0; p.stuff = {"bottle": 3}; var a = h.water_ask(); m.open_ask(a); print(a.text()); print(a.pressed(2, false)); ok(p.stuff.get("rawwater", 0) == 3 and f["water"] < 7.6, "bottled")
 	p.vit.dirt = 90.0; print(a.pressed(3, false)); ok(p.vit.dirt < 40.0, "washed"); var bad := 0
-	for i in 300: p.vit.belly = 0.0; p.stuff["rawwater"] = 2; Items.use(p, "rawwater"); bad += int(p.vit.belly > 0.0)
+	for i in 300: p.vit.belly = 0.0; p.habits.n = {}; p.stuff["rawwater"] = 2; Items.use(p, "rawwater"); bad += int(p.vit.belly > 0.0)
 	ok(bad > 60 and bad < 135, "raw water sometimes makes me ill: %d of 300" % bad)
 	# 수도
 	var wet := 0; var n := 0
@@ -354,3 +354,31 @@ func journal(m) -> void:
 	var h = p.habits; p.traits = ["jumpy"]; p.refresh_perks(); ok(p.perk_f("panic", 1.0) > 1.2, "jumpy"); h.add("kills", 301.0); ok(p.traits == ["numb"] and p.perk_f("panic", 1.0) < 0.7, "gets used to it: %s" % [p.traits]); h.add("fear", 900.0); ok(not p.traits.has("jumpy"), "no more")
 	for k in ["melee", "sprint", "search", "hurt", "cook", "belly", "drink", "play", "sad"]: h.add(k, 99999.0)
 	print(p.traits); ok(p.traits.size() == 10, "all of them"); print(p.perks); h.add("glad", 9999.0); h.add("dry", 99999.0); ok(p.traits.size() == 8 and h.n["sad"] == 0.0, "some fade"); p.in_safe_zone = true; ok(SaveGame.write(m) and SaveGame.read(m) and p.traits.size() == 8 and h.n["melee"] > 0, "kept")
+func pack(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var o := yard(m, 9, 7); p.position = w.center_of(o + Vector2i(4, 3)); await wait(0.2); p.set_process(false); p.worn = {}; p.armors = {}; p.weapons = {"club": 40, "shotgun": 0}; p.equipped = "club"; p.stuff = {"water": 5, "guitar": 1}; p.scrap = 4; p.planks = 3; p.food = 3; p.parts = 9; p.ammo = {"9mm": 40}; p.mods = {}; p.manuals = {}; p.bandages = 2; p.fuel = 0; p.traps = 0
+	p.pack.refresh(); var used := {}; var clash := 0
+	for s in p.pack.slots:
+		for y in range(s[2].position.y, s[2].end.y):
+			for x in range(s[2].position.x, s[2].end.x): clash += int(used.has(Vector2i(x, y)) or x >= 10); used[Vector2i(x, y)] = true
+	print(p.pack.slots.map(func(s): return [s[0], s[1], s[2].size])); ok(clash == 0 and used.size() >= 38, "%d cells, nothing overlaps" % used.size()); ok(not p.pack.slots.any(func(s): return s[0] == "w:club"), "what I hold is not in the bag")
+	var fit: int = p.pack.fits("scrap", 50); print("scrap that fits: ", fit); ok(p.pack.rows() == 5 and fit > 0 and fit < 12, "five rows of pockets"); p.scrap += fit; ok(p.pack.fits("scrap", 1) == 0 and p.pack.spill == 0, "full")
+	p.scrap += 3; ok(p.load_ratio() > 1.0 and p.pack.spill > 0, "arms full"); p.give_armor("hikebag"); p.worn["back"] = "hikebag"; ok(p.pack.rows() == 9 and p.pack.fits("scrap", 5) == 5, "a bag helps")
+	# 줍기: 안 들어가는 것은 발밑에
+	p.worn = {}; p.armors = {}; p.scrap -= 3; var c: Vector2i = w.cell_of(p.position); w.drop_loot(c, 0, {"extinguisher": 1, "thermometer": 1, "w:maul": 1, "wear:maul": 77}); Input.parse_input_event(down(KEY_F)); await process_frame
+	for i in 40: p._search(0.1); if p.search_progress == 0.0 and i > 5: break
+	var left: Dictionary = w.loot.get(Vector3i(c.x, c.y, 0), {}).get("items", {}); print(left); ok(left.has("extinguisher") and left.get("wear:maul", 0) == 77 and not p.weapons.has("maul"), "too big to take"); p.scrap = 0; p.planks = 0; p.weapons.erase("shotgun"); p.stuff.erase("guitar")
+	for i in 40: p._search(0.1); if p.search_progress == 0.0 and i > 5: break
+	ok(p.weapons.get("maul", 0) == 77 and p.stuff.has("extinguisher"), "after making room: %s" % [p.weapons])
+	var t0 := Time.get_ticks_usec(); p.stuff = {}; for id in Items.LIST: p.stuff[id] = 3
+	p.pack.refresh(); print("pack %d us for %d slots" % [Time.get_ticks_usec() - t0, p.pack.slots.size()]); p.stuff = {}
+	# 고철 장비
+	p.weapons = {"club": 40}; p.equipped = "club"; p.scrap = 9; p.parts = 9; p.armors = {"gloves": true}; p.worn = {"hands": "gloves"}; for r in ["w:nailbat", "a:tapeglove", "a:platevest", "w:scrapblade"]: print(p.craft(p.RECIPES.find_custom(func(x): return x["id"] == r)))
+	ok(p.weapons.keys() == ["nailbat"] and p.armors.has("tapeglove") and not p.armors.has("gloves"), "made from what I had: %s %s" % [p.weapons, p.armors]); print(p.craft(p.RECIPES.find_custom(func(x): return x["id"] == "w:nailbat"))); for i in p.craft_pages(): print(p.craft_menu_text(i))
+	m.bag_open = true; await wait(0.3); m.hud.bag._pick = "a:platevest" if not p.in_use("a:platevest") else "part"; await wait(0.1); ok(m.hud.bag._buttons.size() >= 1, "buttons for it"); m.bag_open = false; p.set_process(true)
+func bank(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var s = m.base; var o := yard(m, 9, 7); p.position = w.center_of(o + Vector2i(4, 3)); await wait(0.2); s.set_process(false); m.cycle.set_process(false); m.cycle.is_night = false; w.rain = 0.0; w.season = 0
+	w.place_facility(o + Vector2i(2, 2), "L"); w.place_facility(o + Vector2i(3, 2), "Z"); w.place_facility(o + Vector2i(4, 2), "E"); var z: Dictionary = w.facilities[o + Vector2i(3, 2)]; var e: Dictionary = w.facilities[o + Vector2i(4, 2)]
+	for i in 60: s._process(1.0)
+	print(z); ok(z["charge"] > 60.0 and e["powered"], "stores the sun"); var c: float = z["charge"]; m.cycle.is_night = true; for i in 20: s._process(1.0)
+	ok(e["powered"] and z["charge"] < c, "runs at night: %.0f -> %.0f" % [c, z["charge"]]); z["charge"] = 0.2; for i in 3: s._process(1.0)
+	ok(not e["powered"], "until it is empty"); p.near_cell = o + Vector2i(3, 2); print(BaseSim.charge_word(z)); s.set_process(true); m.cycle.is_night = false; m.cycle.set_process(true)
