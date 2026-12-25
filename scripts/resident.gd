@@ -25,6 +25,9 @@ var stab_t := 0.0                   # 찌르는 동작이 남은 시간
 var health := MAX_HEALTH
 var hurt_flash := 0.0
 
+var bonds: Bonds = null             # 다른 주민과의 사이 (bonds.gd)
+var sitting := false
+var _rally := 0.0                   # 친한 사람이 맞고 있어서 달려드는 시간
 var _home := Vector2.ZERO
 var _cool := 0.0
 var _repath := 0.0
@@ -67,6 +70,20 @@ func _process(delta: float) -> void:
 	# 침상이 없어지거나 비면 떠나요.
 	if resident_name() == "":
 		queue_free()
+		return
+	sitting = false
+	if _rally > 0.0:
+		_rally -= delta
+		_guard(delta)
+		return
+	var at := bonds.place(self) if bonds != null else Vector2.INF
+	if at.is_finite():
+		_go(delta, at)
+		if not moving:
+			sitting = bonds.sits(self)
+			var to := bonds.faces(self)
+			if to.is_finite():
+				_face(to - position)
 		return
 	if hungry():
 		_go(delta, _home)
@@ -115,12 +132,25 @@ func hurt(amount: float) -> void:
 	hurt_flash = 0.2
 	Sfx.play("hurt", position, -4.0)
 	get_tree().call_group("fx_view", "burst", position, 0.0, Color("c0392b"), 6)
+	if bonds != null and health > 0.0:
+		for b: String in bonds.circle(resident_name()) if bonds.of.has(resident_name()) else []:
+			var o := bonds.body(b)
+			if o != null and bonds.tie(resident_name(), b) >= Bonds.FRIENDS and o.position.distance_to(position) < 420.0:
+				o._rally = 9.0
 	if health <= 0.0:
 		var who := resident_name()
+		if bonds != null:
+			bonds.died(who)
 		get_tree().call_group("fx_view", "corpse", position, look, "person")
 		get_tree().call_group("fx_shake", "notify", "주민 %s이(가) 당했다" % who)
 		world.set_resident(bed, "")
 		queue_free()
+
+
+## 좀비의 이에 닿았을지도 몰라요 (zombie.gd)
+func nipped() -> void:
+	if bonds != null:
+		bonds.nip(self)
 
 
 ## 가게 보는 주민이 설 자리: 가장 가까운 가판대의 안쪽 칸

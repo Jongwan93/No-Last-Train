@@ -251,6 +251,7 @@ func hurt(amount: float) -> void:
 			pile[k if k.begins_with("born:") else "wear:" + k.trim_prefix("w:")] = wear[k]
 		world.drop_loot(world.cell_of(position), 0, pile)
 	if not wild:
+		company.main.bonds.died(who)
 		player.message.emit("%s 쓰러졌다" % Items.ko(who, "이가"))
 		player.vit.cheer(-30.0)
 	company.gone(self)

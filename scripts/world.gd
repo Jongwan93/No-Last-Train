@@ -32,6 +32,7 @@ signal door_broken(cell: Vector2i)
 signal car_broken(cell: Vector2i)
 ## 주민이 들어오거나 나갔을 때
 signal residents_changed
+var taken := {}                    # 거점 사람들이 쓰는 이름 (bonds.gd). 새로 오는 사람은 다른 이름을 써요
 
 const TILE := 48          # 게임 규칙에서 쓰는 한 칸 크기 (화면 크기와는 별개)
 
@@ -1320,7 +1321,8 @@ func set_resident(cell: Vector2i, name: String) -> void:
 
 
 func random_name() -> String:
-	return NAMES[randi() % NAMES.size()]
+	var free := NAMES.filter(func(n: String) -> bool: return not taken.has(n))
+	return free[randi() % free.size()] if not free.is_empty() else NAMES[randi() % NAMES.size()]
 
 
 ## 가판대 바깥쪽에서 손님이 설 칸. 없으면 (-1, -1).

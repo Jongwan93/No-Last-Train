@@ -44,7 +44,6 @@ var _warned := false               # 첫 발은 발치에 쏴요
 var kid := 0
 var tall := 1.0
 var running := false
-var sitting := false
 var inside := false                # 내 차에 타고 있어요 (choices.gd, people.gd)
 
 

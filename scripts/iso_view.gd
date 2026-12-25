@@ -3778,9 +3778,10 @@ func _draw_facility(cell: Vector2i, t: String) -> void:
 			_draw_box(cx, cy, 0.36, 17.0, Color("7c706a"))
 			_draw_box(cx, cy, 0.2, 21.0, Color("3a3634"))
 			if int(f.get("heat", 0)) > 0:
-				for i in 4:
-					var k := fmod(_time * 1.3 + i * 0.25, 1.0)
-					_m.circle(top + Vector2(sin(i * 2.1 + _time * 5.0) * 4.0, -22 - k * 13.0), 4.2 * (1.0 - k), Color(1.0, 0.72 - 0.4 * k, 0.2, 0.85 * (1.0 - k)))
+				_m.circle(top + Vector2(0, -21), 9.0, Color(1.0, 0.45, 0.12, 0.35))
+				for i in 9:
+					var k := fmod(_time * 1.2 + i * 0.117, 1.0)
+					_m.circle(top + Vector2(sin(i * 2.1 + _time * 5.0) * 5.0 * (1.0 - k), -21 - k * 25.0), 6.4 * (1.0 - k * 0.85), Color(1.0, 0.8 - 0.5 * k, 0.22, 0.8 * (1.0 - k)))
 		"V":
 			var full: float = float(f.get("water", 0.0)) / Homestead.BARREL
 			_m.poly(_ellipse(top + Vector2(0, 1), 17.0, 8.0), Color(0, 0, 0, 0.35))
@@ -4678,9 +4679,18 @@ func _draw_resident(r: Resident) -> void:
 	}
 	var pose := "swing" if r.stab_t > 0.0 else ""
 	if Art.ready():
-		var salt := absi(r.name.hash())
-		_person_art(["human", "w_pipe"], Art.tints(Color("5f8a68"), Color("cfa68a").darkened(0.05 * (salt % 4)), Color("565c4e"), Color("33302e"), HAIR[salt % HAIR.size()]),
-			r.position, 0.0, r.look, r.anim_phase, r.moving, false, pose if pose != "" else "one", 1.0 - r.stab_t / 0.25, r.hurt_flash / 0.2)
+		# 옷과 머리가 사람마다 달라요. 창은 보초를 설 때만 들어요
+		var look := Bonds.looks(r.resident_name())
+		var skin: Color = look["skin"]
+		if r.bonds != null:
+			skin = skin.lerp(Color("c3c4b4"), 0.75 * r.bonds.spread(r.resident_name()))
+		var armed := r.role() == 1 or r.stab_t > 0.0 or r._rally > 0.0
+		if r.sitting:
+			# 엎어 놓은 나무 상자에 걸터앉아요
+			var c := r.position / WorldMap.TILE - Vector2(r.look.x + r.look.y, r.look.y - r.look.x).normalized() * 0.02
+			Funfair.box(self, c.x - 0.2, c.y - 0.2, c.x + 0.2, c.y + 0.2, 0.0, 14.0, Color("7d6243"))
+		_person_art(["human", "w_pipe"] if armed else ["human"], Art.tints(look["coat"], skin, look["pants"], Color("33302e"), look["hair"]),
+			r.position, 0.0, r.look, r.anim_phase, r.moving, false, "sit" if r.sitting else (pose if pose != "" else ("one" if armed else "")), 1.0 - r.stab_t / 0.25, r.hurt_flash / 0.2)
 		return
 	_draw_person(r.position, 0.0, r.look, r.anim_phase, r.moving, false, pose, pal, r.hurt_flash / 0.2)
 

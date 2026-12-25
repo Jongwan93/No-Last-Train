@@ -987,3 +987,32 @@ func shot_zoo_city(m) -> void:
 	for e in [["tiger", Vector2(60, -150), 1.9, "stalk"]]:
 		var a: Animal = m.wildlife.make(e[0], m.player.position + e[1], 77, {}); a.set_process(false); a.look = Vector2.from_angle(e[2]); a.anim = e[3]; a.moving = e[3] == "stalk"; a.anim_phase = 1.0
 	m.player.health = 100.0; m._follow(); m.cam.reset_smoothing(); m.cam.zoom = Vector2.ONE * 1.9; await create_timer(1.5).timeout; m.player.health = 100.0
+
+## 거점 사람들의 저녁
+func bonds(m, zoom: float, dark := 0.75, how := "") -> void:
+	still(m); m.people.auto = false; m.bonds.auto = false; m.wildlife.auto = false; m.world.rain = 0.0; m.cycle.set_process(false); m.cycle.clock = DayCycle.DAY_LEN + 100.0; m.world.darkness = dark; m.cycle.darkness = dark
+	var w = m.world; var o := Vector2i(-1, -1); var c0: Vector2i = w.start_cell
+	for r in range(4, 60):
+		for dy in range(-r, r + 1): for dx in range(-r, r + 1):
+			if o.x >= 0 or maxi(absi(dx), absi(dy)) != r: continue
+			var c := c0 + Vector2i(dx, dy); var good: bool = w.sector_key(c) == w.sector_key(c + Vector2i(10, 8))
+			for y in 9: for x in 11: good = good and w.is_open(c + Vector2i(x, y)) and not w.parked.has(c + Vector2i(x, y))
+			if good: o = c
+	for y in 9: for x in 11:
+		if x in [0, 10] or y in [0, 8]: w.set_tile(o + Vector2i(x, y), "F")
+	m.player.position = w.center_of(o + Vector2i(8, 6)); w.focus(m.player.position); await create_timer(1.5).timeout
+	for car in m.vehicles.get_children(): if car.position.distance_to(w.center_of(o + Vector2i(5, 4))) < 300.0: car.position += Vector2(900, 0); car.visible = false
+	m.player.light_on = false; w.place_facility(o + Vector2i(5, 4), "C"); w.facilities[o + Vector2i(5, 4)]["heat"] = 8; w.place_facility(o + Vector2i(9, 2), "N")
+	var names := ["민준", "서연", "도윤", "하은", "지호", "수아"]
+	for i in 6: w.place_facility(o + Vector2i(2 + i % 3 * 2, 1 if i < 3 else 7), "D"); w.set_resident(o + Vector2i(2 + i % 3 * 2, 1 if i < 3 else 7), names[i])
+	for z in m.zombies.get_children(): z.queue_free()
+	await create_timer(1.3).timeout; var B = m.bonds; for k in B.ties: B.ties[k] = 5.0
+	B.nudge("민준", "서연", 80.0); B.loves = [["민준", "서연"]]; B.nudge("하은", "지호", -80.0); B.begin_quarrel("하은", "지호"); B.state["quarrel"]["loud"] = m.cycle.day if how != "shout" else -1; w.facilities[B.bed_of("수아")]["role"] = 1
+	B._seat_at = 0.0; m.player.set_process(false); m.player.look = Vector2(-1, -0.6); await create_timer(5.0).timeout
+	for z in m.zombies.get_children(): z.queue_free()
+	if how == "talk": m.player.position = B.body("도윤").position + Vector2(40, 30); B.infect("도윤"); B.of["도윤"]["me"] = 50.0; m.open_ask(Bonds.TalkAsk.new(B, B.body("도윤"))); m.ask.line = B.chat("도윤")
+	m.player.health = 100.0; m.player.hurt_flash = 0.0; m._follow(); m.cam.reset_smoothing(); m.cam.zoom = Vector2.ONE * zoom; await create_timer(0.6).timeout
+func shot_bonds_fire(m) -> void: await bonds(m, 2.6)
+func shot_bonds_dusk(m) -> void: await bonds(m, 2.0, 0.3)
+func shot_bonds_shout(m) -> void: await bonds(m, 1.7, 0.3, "shout")
+func shot_bonds_talk(m) -> void: await bonds(m, 1.7, 0.2, "talk")

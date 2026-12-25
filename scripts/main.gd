@@ -73,6 +73,7 @@ var forts: Forts                  # 사람이 사는 요새들
 var story: Story                  # 한 가족의 쪽지와 숨은 산장
 var signals: Signals              # 멀리서 보이는 연기와 불빛
 var visits: Visits                # 은신처로 찾아오는 사람
+var bonds: Bonds                  # 거점 사람들끼리의 관계
 var choices: Choices              # 어려운 선택
 var people: People                # 떠도는 사람, 갇힌 사람, 소굴
 var fire: Fire
@@ -291,6 +292,14 @@ func _ready() -> void:
 	add_child(company)
 	player.company = company
 	cycle.day_started.connect(company.on_day)
+	bonds = Bonds.new()
+	bonds.main = self
+	bonds.world = world
+	bonds.player = player
+	bonds.cycle = cycle
+	bonds.auto = not skip_intro and not test_map
+	add_child(bonds)
+	cycle.day_started.connect(bonds.on_day)
 	forts = Forts.new()
 	forts.main = self
 	forts.world = world
@@ -548,7 +557,7 @@ func _process(delta: float) -> void:
 		fire_lamp.energy = world.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
 	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + radio.eaves.marks()
-	player.talk_hint = prison.hint() if prison.near != "" else funfair.hint() if funfair.near else forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null else (choices.hint() if infants.near == "" else infants.hint()))
+	player.talk_hint = prison.hint() if prison.near != "" else funfair.hint() if funfair.near else forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null or bonds.near != null else (choices.hint() if infants.near == "" else infants.hint()))
 	hud.refresh(player)
 	_update_settlements(delta)
 	if not _raid_checked and not cycle.is_night and cycle.clock >= _raid_time:
@@ -742,12 +751,14 @@ func _update_home_lamps() -> void:
 	var near: Array[Array] = []
 	if world.darkness > 0.05 and world.floors.now == 0:
 		for cell: Vector2i in world.facilities:
-			if not world.facilities[cell]["type"] in ["W", "D", "S"] or not world.by_zone(cell):
+			var kind: String = world.facilities[cell]["type"]
+			var fire: bool = kind == "C" and (int(world.facilities[cell].get("heat", 0)) > 0 or not bonds.seats.is_empty())
+			if not fire and not kind in ["W", "D", "S"] or not world.by_zone(cell):
 				continue
 			# 지붕에 덮여 안 보이는 방의 불빛은 새어 나오지 않아요.
 			if world.is_indoor(cell) and world.building_at(cell) != world.building_at(world.cell_of(player.position)):
 				continue
-			near.append([world.center_of(cell).distance_squared_to(player.position), cell])
+			near.append([world.center_of(cell).distance_squared_to(player.position) * (0.0 if fire else 1.0), cell])
 		near.sort()
 	for i in HOME_LAMPS:
 		var l := home_lamps[i]
@@ -848,7 +859,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						_touch_pet()
 					elif player.near_lift:
 						lift.press()
-					elif player.vehicle == null and (infants.touch() or prison.touch() or funfair.touch() or forts.touch() or story.touch() or people.touch() or choices.touch()):
+					elif player.vehicle == null and (infants.touch() or prison.touch() or funfair.touch() or forts.touch() or story.touch() or people.touch() or choices.touch() or bonds.touch()):
 						pass
 					elif player.near_note.x >= 0:
 						read_note()
@@ -2152,6 +2163,7 @@ func _sync_residents() -> void:
 		var r := Resident.new()
 		r.world = world
 		r.bed = bed
+		r.bonds = bonds
 		residents.add_child(r)
 
 
@@ -2172,7 +2184,7 @@ func _bed_menu_text(bed: Vector2i) -> String:
 		lines.append("내 가게의 평판이 %d 이상이면, 물건을 사 간 손님이" % int(ShopSim.RECRUIT_REP))
 		lines.append("가끔 거점에 눌러앉아 주민이 된다. (지금 평판 %d)" % int(shop.reputation))
 	else:
-		lines.append("주민: %s      맡은 일: %s" % [f["resident"], ROLE_NAMES[f["role"]]])
+		lines.append("%s의 자리      맡은 일: %s" % [f["resident"], ROLE_NAMES[f["role"]]])
 		if f["hungry"]:
 			lines.append("배고파서 오늘은 일을 안 한다. 텃밭이 주민 수만큼 필요하다")
 		lines.append("")
@@ -2180,6 +2192,8 @@ func _bed_menu_text(bed: Vector2i) -> String:
 		lines.append("  2   경비: 거점 근처의 좀비를 울타리 너머로 창으로 찌른다")
 		lines.append("  3   가게 보기: 창고의 부품을 진열대에 채운다")
 		lines.append("  4   같이 나가자고 하기")
+		lines.append("  5   말 걸기")
+		lines.append("  6   침상 밑을 들여다보기")
 		lines.append("  9   내보내기")
 		lines.append("")
 		lines.append("주민은 아침마다 텃밭 열매를 하나씩 먹는다.")
@@ -2208,8 +2222,18 @@ func _bed_key(n: int, bed: Vector2i) -> String:
 	if n == 4:
 		bed_open = false
 		return company.take_out(bed)
+	if n == 5:
+		var r := bonds.body(f["resident"])
+		if r == null or r.position.distance_to(player.position) > 140.0:
+			return "자리에 없다"
+		bonds.talk(r)
+		return ""
+	if n == 6:
+		bed_open = false
+		return bonds.look_under(bed)
 	if n == 9:
 		var who: String = f["resident"]
+		bonds.sent(who)
 		world.set_resident(bed, "")
 		return "%s을(를) 내보냈다" % who
 	return ""
@@ -2251,6 +2275,7 @@ func _on_player_died() -> void:
 	if not beds.is_empty():
 		world.set_resident(beds[0], "")
 	player.become(heir, spot)
+	bonds.inherit(heir)
 	if not mates.is_empty() and is_instance_valid(mates[0]):
 		var f: Friend = mates[0]
 		for item: String in f.cargo:

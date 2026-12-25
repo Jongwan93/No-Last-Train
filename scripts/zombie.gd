@@ -74,6 +74,7 @@ var max_health := 100.0
 var health := 100.0
 var salt := 0                       # 생김새를 고르는 숫자
 var roar_t := -1.0                  # 0 이상이면 거인이 소리를 지르는 중
+var tied := false                  # 침상에 묶인 채로 변했어요. 손이 닿는 데까지만 (bonds.gd)
 var dozing := false                # 쓰러져 자고 있어요. 바로 옆의 발소리나 큰 소리에 깨요 (stadium.gd)
 var rise := 0.0                     # 물려서 쓰러진 뒤 다시 일어날 때까지 남은 시간
 var rush_t := 0.0                   # 거인이 달려드는 남은 시간
@@ -194,6 +195,16 @@ func _on_noise(pos: Vector2, radius: float) -> void:
 		alert(pos)
 
 
+## 묶인 채로 당겨요. 가까이 온 사람 쪽으로 몸을 돌리고 으르렁거려요
+func _tugging(delta: float) -> void:
+	_groan -= delta
+	if _groan <= 0.0:
+		_groan = _rng.randf_range(3.0, 8.0)
+		Sfx.play("groan", position, -5.0, throat(), salt)
+	if position.distance_to(player.position) < 160.0:
+		_face(player.position - position)
+
+
 ## 자다가 깨어나요. 몸을 일으키는 데 잠시 걸려요
 func wake() -> void:
 	if dozing:
@@ -235,6 +246,9 @@ func _process(delta: float) -> void:
 		return
 	if stun > 0.0:
 		stun -= delta
+		return
+	if tied:
+		_tugging(delta)
 		return
 
 	var dist := position.distance_to(player.position)
@@ -411,6 +425,8 @@ func _hunt_people(delta: float) -> bool:
 		if _people_cool <= 0.0:
 			_people_cool = ATTACK_COOLDOWN
 			_prey.call("bite" if _prey is Survivor and _prey.kid > 0 else "hurt", _stats["damage"])
+			if _prey is Resident:
+				_prey.nipped()
 		return true
 	if state == State.CHASE:
 		# 플레이어에게 못 가니 대신 이쪽으로 가요.

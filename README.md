@@ -238,6 +238,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] A stadium that was a shelter until the night it fell: hundreds lie asleep among the cots and tents, and one gunshot wakes them all
 - [x] Abandoned amusement parks: put the power back on and the lights and the out-of-tune waltz draw the dead in from the streets around, which leaves those streets empty
 - [x] A zoo with every cage left open: two tigers, a pride of lions, bears, elephants, giraffes and zebras now roam the city and the fields, one of each and never replaced. The tiger stalks you and freezes when you look at it
+- [x] The people in your base have their own lives: they befriend, quarrel, fall in love and steal, and you learn it from who sits next to whom at the evening fire. Someone who was bitten may hide it until the night they turn
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

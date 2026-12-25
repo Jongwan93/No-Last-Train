@@ -373,7 +373,7 @@ func _then_bitten_hid(c: Dictionary) -> void:
 func pantry() -> Array:
 	var out := []
 	for cell: Vector2i in world.facilities:
-		if not world.facilities[cell]["type"] in ["N", "E"] or not world.is_my_zone(cell):
+		if not world.facilities[cell]["type"] in ["N", "E"] or not (world.is_my_zone(cell) or world.by_zone(cell)):      # 시설이 놓인 칸은 구역으로 안 쳐요
 			continue
 		var box: Dictionary = world.facilities[cell]["items"]
 		for id: String in ["can", "food", "ramen", "jerky"]:

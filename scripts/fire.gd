@@ -226,6 +226,7 @@ func _consume(cell: Vector2i, key: Vector3i) -> void:
 		_:
 			if world.facilities.has(cell):
 				if world.facilities[cell]["type"] == "D" and world.facilities[cell].get("resident", "") != "":
+					main.bonds.died(world.facilities[cell]["resident"])
 					world.set_resident(cell, "")
 				world.remove_facility(cell)
 	if world.loot.has(key):
