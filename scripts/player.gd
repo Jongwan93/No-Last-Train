@@ -71,12 +71,12 @@ const AIM_SPREAD := 0.3           # 겨눈 방향에서 이만큼 벗어난 좀�
 
 # 프리러닝 기술. need = 필요한 프리러닝 레벨
 const SKILLS: Array[Dictionary] = [
-	{"id": "quick_vault", "name": "빠른 넘기", "need": 1, "desc": "울타리를 더 빨리, 더 조용히, 스태미나를 덜 쓰고 넘어요"},
-	{"id": "climber", "name": "계단 뛰기", "need": 1, "desc": "계단을 훨씬 빨리 오르내려요"},
-	{"id": "roll", "name": "구르기 착지", "need": 2, "desc": "낮은 옥상에서 떨어져도 다치지 않고, 더 높은 데서도 훨씬 덜 다쳐요"},
-	{"id": "pipe", "name": "배관 타고 내려오기", "need": 3, "desc": "3층짜리 옥상까지는 끝에 서서 Space로 바깥 배관을 잡고 내려와요. 올라가지는 못해요"},
-	{"id": "long_jump", "name": "긴 다리 놓기", "need": 4, "desc": "옥상 사이 5칸 틈까지 널빤지를 걸쳐요 (보통은 3칸)"},
-	{"id": "zipline", "name": "짚라인 설치", "need": 5, "desc": "옥상에서 바라보는 쪽 옥상까지 줄을 걸어요. 한 번 걸면 계속 남아요"},
+	{"id": "quick_vault", "name": "빠른 넘기", "need": 1, "desc": "울타리를 더 빨리, 더 조용히, 스태미나를 덜 쓰고 넘는다"},
+	{"id": "climber", "name": "계단 뛰기", "need": 1, "desc": "계단을 훨씬 빨리 오르내린다"},
+	{"id": "roll", "name": "구르기 착지", "need": 2, "desc": "낮은 옥상에서 떨어져도 다치지 않고, 더 높은 데서도 훨씬 덜 다친다"},
+	{"id": "pipe", "name": "배관 타고 내려오기", "need": 3, "desc": "3층짜리 옥상까지는 끝에 서서 Space로 바깥 배관을 잡고 내려온다. 올라가지는 못한다"},
+	{"id": "long_jump", "name": "긴 다리 놓기", "need": 4, "desc": "옥상 사이 5칸 틈까지 널빤지를 걸친다 (보통은 3칸)"},
+	{"id": "zipline", "name": "짚라인 설치", "need": 5, "desc": "옥상에서 바라보는 쪽 옥상까지 줄을 건다. 한 번 걸면 계속 남는다"},
 ]
 const ZIP_COST := {"part": 3, "scrap": 2}
 const NOISE_ZIP := 90.0
@@ -88,54 +88,54 @@ const XP_DROP := 4.0
 
 # 지을 수 있는 것들. B키로 고르고 왼쪽 클릭이나 E키로 지어요, zone = 내 안전 구역 안에서만 지을 수 있음
 const BUILDABLES: Array[Dictionary] = [
-	{"id": "barricade", "name": "바리케이드", "cost": {"plank": 1}, "zone": false, "desc": "출입구를 막아요. 덩치는 부술 수 있어요"},
-	{"id": "trap", "name": "덫", "cost": {"trap": 1}, "zone": false, "desc": "밟은 좀비가 크게 다쳐요"},
-	{"id": "W", "name": "작업대", "cost": {"plank": 4, "scrap": 2}, "zone": true, "desc": "물건을 만들어요. 전기가 있으면 저절로 (안전 구역 안)"},
-	{"id": "G", "name": "발전기", "cost": {"part": 5, "plank": 2}, "zone": true, "desc": "가까운 시설에 전기를 줘요. 시끄러워요 (안전 구역 안)"},
-	{"id": "L", "name": "태양광판", "cost": {"part": 10, "plank": 2}, "zone": true, "desc": "해가 떠 있을 때 조용히 전기를 줘요 (안전 구역 안)"},
-	{"id": "Z", "name": "축전지", "cost": {"part": 6, "scrap": 4}, "zone": true, "desc": "낮에 태양광판의 전기를 모았다가 밤에 풀어요 (안전 구역 안)"},
-	{"id": "A", "name": "자동 포탑", "cost": {"part": 8, "scrap": 4}, "zone": true, "desc": "전기와 9mm 탄으로 다가오는 좀비를 쏴요 (안전 구역 안)"},
-	{"id": "P", "name": "텃밭", "cost": {"plank": 3}, "zone": true, "desc": "아침마다 먹을 것이 열려요 (안전 구역 안)"},
+	{"id": "barricade", "name": "바리케이드", "cost": {"plank": 1}, "zone": false, "desc": "출입구를 막는다. 덩치는 부술 수 있다"},
+	{"id": "trap", "name": "덫", "cost": {"trap": 1}, "zone": false, "desc": "밟은 좀비가 크게 다친다"},
+	{"id": "W", "name": "작업대", "cost": {"plank": 4, "scrap": 2}, "zone": true, "desc": "물건을 만든다. 전기가 있으면 저절로 (안전 구역 안)"},
+	{"id": "G", "name": "발전기", "cost": {"part": 5, "plank": 2}, "zone": true, "desc": "가까운 시설에 전기를 준다. 시끄럽다 (안전 구역 안)"},
+	{"id": "L", "name": "태양광판", "cost": {"part": 10, "plank": 2}, "zone": true, "desc": "해가 떠 있을 때 조용히 전기를 준다 (안전 구역 안)"},
+	{"id": "Z", "name": "축전지", "cost": {"part": 6, "scrap": 4}, "zone": true, "desc": "낮에 태양광판의 전기를 모았다가 밤에 푼다 (안전 구역 안)"},
+	{"id": "A", "name": "자동 포탑", "cost": {"part": 8, "scrap": 4}, "zone": true, "desc": "전기와 9mm 탄으로 다가오는 좀비를 쏜다 (안전 구역 안)"},
+	{"id": "P", "name": "텃밭", "cost": {"plank": 3}, "zone": true, "desc": "아침마다 먹을 것이 열린다 (안전 구역 안)"},
 	{"id": "D", "name": "침상", "cost": {"plank": 3}, "zone": true, "desc": "주민 한 명이 살 자리 (안전 구역 안)"},
-	{"id": "S", "name": "가판대", "cost": {"plank": 4, "part": 2}, "zone": false, "desc": "손님에게 물건을 팔아요 (안전 구역의 출입구 자리)"},
-	{"id": "K", "name": "먹이통", "cost": {"plank": 2}, "zone": true, "desc": "사료를 부어 두면 같은 구역의 짐승들이 아침마다 먹어요 (안전 구역 안)"},
-	{"id": "C", "name": "화덕", "cost": {"scrap": 3, "plank": 1}, "zone": true, "desc": "판자를 때서 물을 끓이고 요리해요 (안전 구역 안)"},
-	{"id": "V", "name": "빗물통", "cost": {"plank": 3, "scrap": 1}, "zone": true, "desc": "비가 올 때마다 물이 차요 (안전 구역 안)"},
+	{"id": "S", "name": "가판대", "cost": {"plank": 4, "part": 2}, "zone": false, "desc": "손님에게 물건을 판다 (안전 구역의 출입구 자리)"},
+	{"id": "K", "name": "먹이통", "cost": {"plank": 2}, "zone": true, "desc": "사료를 부어 두면 같은 구역의 짐승들이 아침마다 먹는다 (안전 구역 안)"},
+	{"id": "C", "name": "화덕", "cost": {"scrap": 3, "plank": 1}, "zone": true, "desc": "판자를 때서 물을 끓이고 요리한다 (안전 구역 안)"},
+	{"id": "V", "name": "빗물통", "cost": {"plank": 3, "scrap": 1}, "zone": true, "desc": "비가 올 때마다 물이 찬다 (안전 구역 안)"},
 	{"id": "N", "name": "보관함", "cost": {"plank": 4}, "zone": true, "desc": "무엇이든 넣어 두는 큰 상자 (안전 구역 안)"},
-	{"id": "E", "name": "냉장고", "cost": {"part": 4, "scrap": 4}, "zone": true, "desc": "전기가 있으면 음식이 훨씬 천천히 상해요 (안전 구역 안)"},
-	{"id": "O", "name": "전축", "cost": {"part": 3, "plank": 2}, "zone": true, "desc": "전기로 돌아가요. 음반을 걸면 방 안이 달라져요 (안전 구역 안)"},
-	{"id": "Y", "name": "건조대와 장독", "cost": {"plank": 3}, "zone": true, "desc": "고기와 과일을 말리고 김치와 술을 담가요 (안전 구역 안)"},
+	{"id": "E", "name": "냉장고", "cost": {"part": 4, "scrap": 4}, "zone": true, "desc": "전기가 있으면 음식이 훨씬 천천히 상한다 (안전 구역 안)"},
+	{"id": "O", "name": "전축", "cost": {"part": 3, "plank": 2}, "zone": true, "desc": "전기로 돌아간다. 음반을 걸면 방 안이 달라진다 (안전 구역 안)"},
+	{"id": "Y", "name": "건조대와 장독", "cost": {"plank": 3}, "zone": true, "desc": "고기와 과일을 말리고 김치와 술을 담근다 (안전 구역 안)"},
 ]
 # 옥상에서 지을 수 있는 것들
 const ROOF_BUILDABLES: Array[Dictionary] = [
-	{"id": "bridge", "name": "널빤지 다리", "cost": {"plank": 2}, "desc": "건너편 옥상까지 널빤지를 걸쳐요. 틈 한 칸마다 판자가 이만큼 들어요"},
-	{"id": "zip", "name": "짚라인", "cost": {"part": 3, "scrap": 2}, "desc": "더 멀거나 낮은 옥상까지 줄을 걸어요 (기술이 필요해요)"},
+	{"id": "bridge", "name": "널빤지 다리", "cost": {"plank": 2}, "desc": "건너편 옥상까지 널빤지를 걸친다. 틈 한 칸마다 판자가 이만큼 든다"},
+	{"id": "zip", "name": "짚라인", "cost": {"part": 3, "scrap": 2}, "desc": "더 멀거나 낮은 옥상까지 줄을 건다 (기술이 필요하다)"},
 ]
 # 작업대에서 손으로 만드는 것들
 const RECIPES: Array[Dictionary] = [
-	{"id": "part", "name": "부품", "cost": {"scrap": 2}, "desc": "손으로 깎아 만들어요. 발전기를 켜면 고철 1개로 자동 가공돼요"},
-	{"id": "trap", "name": "덫", "cost": {"part": 1, "plank": 1}, "desc": "바닥에 깔면 밟은 좀비에게 큰 피해. 세 번 쓰면 부서져요"},
-	{"id": "w:pipe", "name": "쇠파이프", "cost": {"part": 3}, "desc": "튼튼한 근접 무기. 보통 좀비를 두 번에 쓰러뜨려요"},
-	{"id": "w:hatchet", "name": "손도끼", "cost": {"part": 2, "plank": 1}, "desc": "가장 센 근접 무기. 조금 느리고 스태미나가 더 들어요"},
-	{"id": "a:jacket", "name": "덧댄 재킷", "cost": {"part": 3}, "desc": "가슴과 배, 두 팔을 가려 줘요"},
-	{"id": "a:ironpads", "name": "철판 어깨갑옷", "cost": {"scrap": 3, "part": 1}, "desc": "팔과 목을 가려 줘요. 걸을 때 철컥거려요"},
-	{"id": "a:ironshin", "name": "철판 정강이갑옷", "cost": {"scrap": 3, "part": 1}, "desc": "정강이를 단단히 가려 줘요. 걸을 때 철컥거려요"},
-	{"id": "a:fleece", "name": "양털 외투", "cost": {"wool": 4}, "desc": "가슴과 팔을 가려 줘요. 겨울에 덜 지쳐요"},
-	{"id": "w:nailbat", "name": "못 박은 몽둥이", "cost": {"w:club": 1, "scrap": 1}, "desc": "몽둥이보다 훨씬 아파요"},
-	{"id": "w:spear", "name": "식칼 창", "cost": {"w:knife": 1, "plank": 1, "bandage": 1}, "desc": "멀리서 찔러요. 물리기 전에 찌를 수 있어요"},
-	{"id": "w:scrapblade", "name": "고철 칼", "cost": {"scrap": 3, "part": 2}, "desc": "자동차 판스프링을 갈아 만들어요"},
-	{"id": "w:maul", "name": "엔진 망치", "cost": {"scrap": 5, "part": 2, "plank": 1}, "desc": "느리고 무겁지만 맞으면 못 일어나요"},
-	{"id": "a:tirevest", "name": "타이어 갑옷", "cost": {"scrap": 3, "part": 2}, "desc": "가슴과 두 팔을 두껍게 덮어요. 뛰면 숨차요"},
-	{"id": "a:platevest", "name": "표지판 흉갑", "cost": {"scrap": 6, "part": 2}, "desc": "가슴을 단단히 막아요. 걸을 때 덜컹거려요"},
-	{"id": "a:potlid", "name": "용접 투구", "cost": {"scrap": 3, "part": 2}, "desc": "머리와 목을 가려요. 조준이 흔들려요"},
-	{"id": "a:chainneck", "name": "사슬 목가리개", "cost": {"scrap": 1, "part": 2}, "desc": "목을 물리지 않게 막아요"},
-	{"id": "a:tapeglove", "name": "테이프 감은 장갑", "cost": {"a:gloves": 1, "part": 1}, "desc": "손을 물려도 웬만하면 괜찮아요"},
-	{"id": "pick", "name": "철사 따개 3개", "make": 3, "cost": {"part": 1}, "desc": "자물쇠를 조용히 열어요. 서툴면 부러져요"},
-	{"id": "rod", "name": "낚싯대", "cost": {"plank": 1, "part": 1}, "desc": "물가에서 물고기를 낚아요"},
-	{"id": "molotov", "name": "화염병", "cost": {"soju": 1, "bandage": 1}, "desc": "던지면 확 타올라요. 불은 아무거나 가리지 않고 번져요"},
-	{"id": "noisemaker", "name": "깡통 소음기", "cost": {"scrap": 1, "part": 1}, "desc": "던져 두면 1분 넘게 덜그럭거리며 좀비를 불러요"},
-	{"id": "hook", "name": "갈고리 의수", "cost": {"part": 2, "scrap": 1}, "desc": "잃은 손 자리에 달아요"},
-	{"id": "peg", "name": "나무 의족", "cost": {"plank": 1, "part": 1}, "desc": "잃은 발 자리에 달아요"},
+	{"id": "part", "name": "부품", "cost": {"scrap": 2}, "desc": "손으로 깎아 만든다. 발전기를 켜면 고철 1개로 자동 가공된다"},
+	{"id": "trap", "name": "덫", "cost": {"part": 1, "plank": 1}, "desc": "바닥에 깔면 밟은 좀비에게 큰 피해. 세 번 쓰면 부서진다"},
+	{"id": "w:pipe", "name": "쇠파이프", "cost": {"part": 3}, "desc": "튼튼한 근접 무기. 보통 좀비를 두 번에 쓰러뜨린다"},
+	{"id": "w:hatchet", "name": "손도끼", "cost": {"part": 2, "plank": 1}, "desc": "가장 센 근접 무기. 조금 느리고 스태미나가 더 든다"},
+	{"id": "a:jacket", "name": "덧댄 재킷", "cost": {"part": 3}, "desc": "가슴과 배, 두 팔을 가려 준다"},
+	{"id": "a:ironpads", "name": "철판 어깨갑옷", "cost": {"scrap": 3, "part": 1}, "desc": "팔과 목을 가려 준다. 걸을 때 철컥거린다"},
+	{"id": "a:ironshin", "name": "철판 정강이갑옷", "cost": {"scrap": 3, "part": 1}, "desc": "정강이를 단단히 가려 준다. 걸을 때 철컥거린다"},
+	{"id": "a:fleece", "name": "양털 외투", "cost": {"wool": 4}, "desc": "가슴과 팔을 가려 준다. 겨울에 덜 지친다"},
+	{"id": "w:nailbat", "name": "못 박은 몽둥이", "cost": {"w:club": 1, "scrap": 1}, "desc": "몽둥이보다 훨씬 아프다"},
+	{"id": "w:spear", "name": "식칼 창", "cost": {"w:knife": 1, "plank": 1, "bandage": 1}, "desc": "멀리서 찌른다. 물리기 전에 찌를 수 있다"},
+	{"id": "w:scrapblade", "name": "고철 칼", "cost": {"scrap": 3, "part": 2}, "desc": "자동차 판스프링을 갈아 만든다"},
+	{"id": "w:maul", "name": "엔진 망치", "cost": {"scrap": 5, "part": 2, "plank": 1}, "desc": "느리고 무겁지만 맞으면 못 일어난다"},
+	{"id": "a:tirevest", "name": "타이어 갑옷", "cost": {"scrap": 3, "part": 2}, "desc": "가슴과 두 팔을 두껍게 덮는다. 뛰면 숨차다"},
+	{"id": "a:platevest", "name": "표지판 흉갑", "cost": {"scrap": 6, "part": 2}, "desc": "가슴을 단단히 막는다. 걸을 때 덜컹거린다"},
+	{"id": "a:potlid", "name": "용접 투구", "cost": {"scrap": 3, "part": 2}, "desc": "머리와 목을 가린다. 조준이 흔들린다"},
+	{"id": "a:chainneck", "name": "사슬 목가리개", "cost": {"scrap": 1, "part": 2}, "desc": "목을 물리지 않게 막는다"},
+	{"id": "a:tapeglove", "name": "테이프 감은 장갑", "cost": {"a:gloves": 1, "part": 1}, "desc": "손을 물려도 웬만하면 괜찮다"},
+	{"id": "pick", "name": "철사 따개 3개", "make": 3, "cost": {"part": 1}, "desc": "자물쇠를 조용히 연다. 서툴면 부러진다"},
+	{"id": "rod", "name": "낚싯대", "cost": {"plank": 1, "part": 1}, "desc": "물가에서 물고기를 낚는다"},
+	{"id": "molotov", "name": "화염병", "cost": {"soju": 1, "bandage": 1}, "desc": "던지면 확 타오른다. 불은 아무거나 가리지 않고 번진다"},
+	{"id": "noisemaker", "name": "깡통 소음기", "cost": {"scrap": 1, "part": 1}, "desc": "던져 두면 1분 넘게 덜그럭거리며 좀비를 부른다"},
+	{"id": "hook", "name": "갈고리 의수", "cost": {"part": 2, "scrap": 1}, "desc": "잃은 손 자리에 단다"},
+	{"id": "peg", "name": "나무 의족", "cost": {"plank": 1, "part": 1}, "desc": "잃은 발 자리에 단다"},
 ]
 
 const VAULT_COST := 10.0
@@ -400,7 +400,7 @@ func _process(delta: float) -> void:
 				"W": hint = "E: 작업대 쓰기   X: 철거"
 				"G": hint = "E: 발전기 켜기 / 끄기   X: 철거"
 				"P": hint = "E: 텃밭 수확   X: 철거"
-				"L": hint = "태양광판 (낮에만 전기를 만들어요)   X: 철거"
+				"L": hint = "태양광판 (낮에만 전기를 만든다)   X: 철거"
 				"A": hint = _turret_hint()
 				"S": hint = "E: 가게 관리   X: 철거"
 				"D": hint = "E: 침상과 주민   X: 철거"
@@ -596,13 +596,13 @@ func use_vehicle() -> bool:
 	if near_vehicle == null or _busy:
 		return false
 	if near_vehicle.kind == "trailer":
-		message.emit("차 뒤에 달아서 끄는 거예요. 짐은 실을 수 있어요")
+		message.emit("차 뒤에 달아서 끄는 거다. 짐은 실을 수 있다")
 		return true
 	if near_vehicle.gone():
-		message.emit({"burnt": "다 타서 뼈대만 남았어요", "half": "반이 날아갔어요. 다시 달릴 일은 없겠어요", "flip": "뒤집혔어요. 안에 아무도 없길 바라요", "side": "옆으로 누웠어요. 혼자서는 못 일으켜요"}[near_vehicle.fate])
+		message.emit({"burnt": "다 타서 뼈대만 남았다", "half": "반이 날아갔다. 다시 달릴 일은 없겠다", "flip": "뒤집혔다. 안에 아무도 없길 바란다", "side": "옆으로 누웠다. 혼자서는 못 일으킨다"}[near_vehicle.fate])
 		return true
 	if near_vehicle.broken():
-		message.emit("망가졌어요. 부품이 있으면 고칠 수 있을 것 같아요")
+		message.emit("망가졌다. 부품이 있으면 고칠 수 있을 것 같다")
 		return true
 	if locks != null and locks.car_locked(near_vehicle):
 		locks.main.open_ask(locks.car_ask(near_vehicle))
@@ -620,7 +620,7 @@ func use_vehicle() -> bool:
 	reading = ""
 	pose = ""
 	if vehicle.kind == "boat" and prof["sail"] < 1:
-		message.emit("모터를 다룰 줄 몰라요. 노를 저어야겠어요")
+		message.emit("모터를 다룰 줄 모른다. 노를 저어야겠다")
 	Sfx.play("door" if vehicle.kind != "horse" else "hoof", position)
 	if locks != null:
 		var note := locks.look_in(vehicle)
@@ -636,7 +636,7 @@ func dismount() -> bool:
 	if vehicle == null:
 		return false
 	if vehicle.air or vehicle.alt > 0.05:
-		message.emit("떠 있을 때는 내릴 수 없어요")
+		message.emit("떠 있을 때는 내릴 수 없다")
 		return false
 	var v := vehicle
 	v.speed = 0.0
@@ -656,7 +656,7 @@ func dismount() -> bool:
 	if spot.x < 0:
 		v.rider = self
 		v.update_parking()
-		message.emit("뭍 가까이 대야 내릴 수 있어요" if v.kind == "boat" else "내릴 자리가 없어요")
+		message.emit("뭍 가까이 대야 내릴 수 있다" if v.kind == "boat" else "내릴 자리가 없다")
 		return false
 	vehicle = null
 	flying = false
@@ -665,7 +665,7 @@ func dismount() -> bool:
 	world.set_view_level(level)
 	moving = false
 	if sealed and v.used:
-		message.emit("차로 길을 막아서 안전 구역이 됐어요. 좀비가 두드리면 차가 상해요")
+		message.emit("차로 길을 막아서 안전 구역이 됐다. 좀비가 두드리면 차가 상한다")
 	if spot != here or not can_stand_here():
 		position = world.center_of(spot)
 	return true
@@ -681,16 +681,16 @@ func refuel() -> void:
 	if v == null or v.stats()["tank"] <= 0.0:
 		return
 	if fuel <= 0:
-		message.emit("연료통이 없어요")
+		message.emit("연료통이 없다")
 		return
 	if v.air:
-		message.emit("떠 있을 때는 넣을 수 없어요")
+		message.emit("떠 있을 때는 넣을 수 없다")
 		return
 	if not v.refuel():
-		message.emit("연료가 가득 찼어요")
+		message.emit("연료가 가득 찼다")
 		return
 	fuel -= 1
-	message.emit("%s에 연료를 넣었어요" % v.label())
+	message.emit("%s에 연료를 넣었다" % v.label())
 	Sfx.play("pickup")
 
 
@@ -711,7 +711,7 @@ func _repair(delta: float) -> void:
 	world.make_noise(position, NOISE_BUILD * perk_f("build_noise", 1.0))
 	Sfx.play("hammer")
 	gain_tree_xp("engineer", 4.0)
-	message.emit("%s을(를) 말끔히 고쳤어요" % v.label() if not v.can_repair() else "%s을(를) 조금 고쳤어요" % v.label())
+	message.emit("%s을(를) 말끔히 고쳤다" % v.label() if not v.can_repair() else "%s을(를) 조금 고쳤다" % v.label())
 
 
 # ---------------------------------------------------------------- 짐칸 (L키)
@@ -792,9 +792,9 @@ func trunk_key(v: Object, n: int, taking: bool, all: bool, page: int = 0) -> Str
 		var have: int = v.cargo.get(item, 0) if taking else get_item(item)
 		if n > 0 and have > 0 and Gear.is_single(item):
 			if taking and get_item(item) > 0:
-				return "%s: 이미 갖고 있어요" % Gear.label(item)
+				return "%s: 이미 갖고 있다" % Gear.label(item)
 			if not taking and v.cargo.has(item):
-				return "%s: 짐칸에 이미 있어요" % Gear.label(item)
+				return "%s: 짐칸에 이미 있다" % Gear.label(item)
 		var count := have if all or n == 0 else mini(1, have)
 		if taking and count > 0:
 			count = pack.fits(item, count)
@@ -816,9 +816,9 @@ func trunk_key(v: Object, n: int, taking: bool, all: bool, page: int = 0) -> Str
 		moved.append("%s %d" % [Gear.label(item), count])
 	if moved.is_empty():
 		if full:
-			return "가방에 자리가 없어요" if taking else "짐칸에 자리가 없어요"
-		return "꺼낼 것이 없어요" if taking else "실을 것이 없어요"
-	return "%s: %s%s" % ["꺼냈어요" if taking else "실었어요", ", ".join(moved), ("   (가방이 꽉 찼어요)" if taking else "   (짐칸이 꽉 차서 나머지는 못 실었어요)") if full else ""]
+			return "가방에 자리가 없다" if taking else "짐칸에 자리가 없다"
+		return "꺼낼 것이 없다" if taking else "실을 것이 없다"
+	return "%s: %s%s" % ["꺼냈다" if taking else "실었다", ", ".join(moved), ("   (가방이 꽉 찼다)" if taking else "   (짐칸이 꽉 차서 나머지는 못 실었다)") if full else ""]
 
 
 func trunk_menu_text(v: Object, taking: bool, page: int = 0) -> String:
@@ -837,7 +837,7 @@ func trunk_menu_text(v: Object, taking: bool, page: int = 0) -> String:
 			note = "   (들고 있음)" if item.begins_with("w:") else "   (입고 있음)"
 		lines.append("  %d   %s   (하나 %s kg)      짐칸 %d   |   가진 것 %d%s" % [i + 1, Gear.label(item), String.num(Gear.weight_of(item), 2), v.cargo.get(item, 0), get_item(item), note])
 	if items.is_empty():
-		lines.append("  장비나 교본이 없어요")
+		lines.append("  장비나 교본이 없다")
 	lines.append("  0   전부 %s" % ("꺼내기" if taking else "싣기"))
 	lines.append("")
 	lines.append("숫자: 하나씩      Shift+숫자: 그 물건 전부")
@@ -854,7 +854,7 @@ func manual_block(id: String) -> String:
 	if have >= p[1]:
 		return "이미 아는 내용"
 	if have < p[1] - 1:
-		return "%d권을 먼저 읽어야 해요" % (have + 1)
+		return "%d권을 먼저 읽어야 한다" % (have + 1)
 	return ""
 
 
@@ -865,9 +865,9 @@ func start_reading(id: String) -> String:
 	if why != "":
 		return "%s: %s" % [Books.title(id), why]
 	if vehicle != null:
-		return "탈것에서 내려서 읽어요"
+		return "탈것에서 내려서 읽는다"
 	reading = id
-	return "%s을(를) 읽기 시작해요. 가만히 서 있어야 해요 (움직이면 멈추고, 나중에 이어서 읽어요)" % Books.title(id)
+	return "%s을(를) 읽기 시작한다. 가만히 서 있어야 한다 (움직이면 멈추고, 나중에 이어서 읽는다)" % Books.title(id)
 
 
 func read_pct(id: String) -> int:
@@ -880,11 +880,11 @@ func _read(delta: float) -> void:
 		return
 	if moving or search_progress > 0.0 or repair_progress > 0.0:
 		if hint == "":
-			hint = "%s: 멈춰 서면 이어서 읽어요 (%d%%)" % [Books.title(reading), read_pct(reading)]
+			hint = "%s: 멈춰 서면 이어서 읽는다 (%d%%)" % [Books.title(reading), read_pct(reading)]
 		return
 	var p := Books.parse(reading)
 	read_done[reading] = float(read_done.get(reading, 0.0)) + delta
-	hint = "읽는 중: %s  %d%%   (움직이면 멈춰요)" % [Books.title(reading), read_pct(reading)]
+	hint = "읽는 중: %s  %d%%   (움직이면 멈춘다)" % [Books.title(reading), read_pct(reading)]
 	if read_done[reading] < Books.READ_TIME[p[1] - 1]:
 		return
 	prof[p[0]] = p[1]
@@ -892,7 +892,7 @@ func _read(delta: float) -> void:
 	if manuals[reading] <= 0:
 		manuals.erase(reading)
 	read_done.erase(reading)
-	message.emit("%s을(를) 다 읽었어요. %s 숙련도 %d: %s" % [Books.title(reading), Books.SKILLS[p[0]]["name"], p[1], Books.SKILLS[p[0]]["levels"][p[1]]])
+	message.emit("%s을(를) 다 읽었다. %s 숙련도 %d: %s" % [Books.title(reading), Books.SKILLS[p[0]]["name"], p[1], Books.SKILLS[p[0]]["levels"][p[1]]])
 	Sfx.play("pickup")
 	reading = ""
 
@@ -903,8 +903,8 @@ func book_menu_text() -> String:
 	var ids: Array = manuals.keys()
 	ids.sort()
 	if ids.is_empty():
-		lines.append("  가진 교본이 없어요.")
-		lines.append("  책장을 뒤지면 가끔 나와요. 헬기와 비행기 교본은 귀해요.")
+		lines.append("  가진 교본이 없다.")
+		lines.append("  책장을 뒤지면 가끔 나온다. 헬기와 비행기 교본은 귀하다.")
 	for i in ids.size():
 		var id: String = ids[i]
 		var state := manual_block(id)
@@ -928,14 +928,14 @@ func manual_ids() -> Array:
 
 ## 기술 창의 "탈것" 갈래: 포인트로 배우는 게 아니라 교본을 읽어서 올려요.
 func vehicle_skill_text() -> String:
-	var lines: Array[String] = ["탈것 숙련도      기술 포인트가 아니라 교본을 읽어서 올려요 (K: 책)", ""]
+	var lines: Array[String] = ["탈것 숙련도      기술 포인트가 아니라 교본을 읽어서 올린다 (K: 책)", ""]
 	for skill in Books.ORDER:
 		var info: Dictionary = Books.SKILLS[skill]
 		lines.append("%s      숙련도 %d / %d" % [info["name"], prof[skill], Books.MAX_LEVEL])
 		for lv in range(0, Books.MAX_LEVEL + 1):
 			lines.append("   %s %d: %s" % ["▶" if lv == prof[skill] else "  ", lv, info["levels"][lv]])
 	lines.append("")
-	lines.append("자전거는 누구나 탈 수 있어요.")
+	lines.append("자전거는 누구나 탈 수 있다.")
 	return "\n".join(lines)
 
 
@@ -1184,7 +1184,7 @@ func try_action() -> void:
 	# 짐이 무거울수록 동작에 스태미나가 더 들어요.
 	var cost: float = a["cost"] * (1.0 + 0.6 * load_ratio())
 	if stamina < cost:
-		message.emit("스태미나가 부족해요")
+		message.emit("스태미나가 부족하다")
 		return
 	stamina -= cost
 	if stamina <= 0.0:
@@ -1216,7 +1216,7 @@ func _find_action() -> Dictionary:
 	var front := cell + facing
 	var t := world.tile_at(front)
 	var surf := world.surface_of(front)
-	var heavy := {"kind": "blocked", "msg": "짐이 너무 무거워서 줄에 매달릴 수 없어요", "hint": "짐이 너무 무거워요"}
+	var heavy := {"kind": "blocked", "msg": "짐이 너무 무거워서 줄에 매달릴 수 없다", "hint": "짐이 너무 무겁다"}
 
 	if level == 0:
 		if t == "d":
@@ -1287,7 +1287,7 @@ func _change_floor(going_up: bool) -> void:
 		fl.go(b, was.x)
 		level = was.y
 		_rise = 0.0
-		message.emit("계단 끝이 막혀 있어요")
+		message.emit("계단 끝이 막혀 있다")
 	else:
 		_rise = -half if going_up else half
 	lift = world.lift_of(level) + _rise
@@ -1403,7 +1403,7 @@ func attack(dir: Vector2) -> void:
 		_shoot(dir, w, id)
 		return
 	if stamina < w["stamina"]:
-		message.emit("스태미나가 부족해요")
+		message.emit("스태미나가 부족하다")
 		return
 	stamina -= w["stamina"]
 	# 양손에 하나씩 들면 번갈아 휘둘러서 더 빨라요. 대신 왼손은 힘이 덜 실려요. 팔을 다치면 느려지고 약해져요.
@@ -1483,7 +1483,7 @@ func _wear_weapon(id: String) -> void:
 		return
 	weapons[id] -= 1
 	if weapons[id] <= 0:
-		message.emit("%s이(가) 부서졌어요" % Gear.WEAPONS[id]["name"])
+		message.emit("%s이(가) 부서졌다" % Gear.WEAPONS[id]["name"])
 		Sfx.play("break")
 		var was_right := equipped == id
 		_lose_weapon(id)
@@ -1542,14 +1542,14 @@ func hold(id: String, left: bool) -> void:
 	reload_t = 0.0
 	Sfx.play("ui")
 	if not can_hold(id, left):
-		message.emit("남은 손으로는 들 수 없어요")
+		message.emit("남은 손으로는 들 수 없다")
 		return
 	if left:
 		if off_hand == id:
 			off_hand = ""
 			return
 		if id in Gear.TWO_HANDED:
-			message.emit("두 손으로 들어야 해요")
+			message.emit("두 손으로 들어야 한다")
 			return
 		if equipped == id or equipped in Gear.TWO_HANDED:
 			equipped = "fists"
@@ -1597,10 +1597,10 @@ func gun(id: String) -> Dictionary:
 func attach(mod: String) -> void:
 	var id := gun_in_hand()
 	if id == "":
-		message.emit("부착물을 달 총을 먼저 드세요")
+		message.emit("부착물을 달 총을 먼저 들어야 한다")
 		return
 	if mods.get(mod, 0) <= 0 or not Arsenal.fits(id, mod):
-		message.emit("%s에는 안 맞아요" % Gear.WEAPONS[id]["name"])
+		message.emit("%s에는 안 맞는다" % Gear.WEAPONS[id]["name"])
 		return
 	var slot: String = Arsenal.MODS[mod]["slot"]
 	detach(id, slot)
@@ -1770,7 +1770,7 @@ func start_reload() -> void:
 	if mags.get(id, 0) >= w["mag"]:
 		return
 	if ammo.get(w["ammo"], 0) <= 0:
-		message.emit("%s이(가) 없어요" % Arsenal.AMMO[w["ammo"]]["name"])
+		message.emit("%s이(가) 없다" % Arsenal.AMMO[w["ammo"]]["name"])
 		return
 	_reloading = id
 	reload_t = w["reload"] * perk_f("reload_time", 1.0) * (1.0 + 0.5 * arm_pain()) * (1.0 + 0.7 * vit.hands_lost())
@@ -1789,7 +1789,7 @@ func _work_chore(delta: float) -> void:
 	var rolling := vehicle != null and absf(vehicle.speed) > 20.0
 	if (moving and vehicle == null) or rolling or _busy or health < _chore["hp"] - 1.0:
 		_chore = {}
-		message.emit("하던 일을 멈췄어요")
+		message.emit("하던 일을 멈췄다")
 		return
 	_chore["hp"] = minf(_chore["hp"], health)
 	_chore["t"] += delta
@@ -1900,7 +1900,7 @@ func shove(dir: Vector2) -> void:
 		return
 	var shove_cost: float = SHOVE_COST * perk_f("shove_cost", 1.0)
 	if stamina < shove_cost:
-		message.emit("스태미나가 부족해요")
+		message.emit("스태미나가 부족하다")
 		return
 	stamina -= shove_cost
 	_start_swing("shove", dir, SHOVE_COOLDOWN)
@@ -1928,7 +1928,7 @@ func gain_xp(amount: float) -> void:
 		fr_xp -= xp_needed()
 		fr_level += 1
 		skill_points += 1
-		message.emit("몸이 가벼워졌어요. 새 기술을 배울 수 있어요")
+		message.emit("몸이 가벼워졌다. 새 기술을 배울 수 있다")
 		Sfx.play("levelup")
 
 
@@ -1959,7 +1959,7 @@ func gain_tree_xp(tree: String, amount: float) -> void:
 		tree_xp[tree] -= 40.0 + 30.0 * tree_level[tree]
 		tree_level[tree] += 1
 		tree_points[tree] += 1
-		message.emit("%s 솜씨가 늘었어요. 새 기술을 배울 수 있어요" % Skills.TREES[tree]["name"])
+		message.emit("%s 솜씨가 늘었다. 새 기술을 배울 수 있다" % Skills.TREES[tree]["name"])
 		Sfx.play("levelup")
 
 
@@ -1970,18 +1970,18 @@ func learn_in(tree: String, index: int) -> String:
 		return ""
 	var s: Dictionary = list[index]
 	if has_skill(s["id"]):
-		return "이미 배운 기술이에요"
+		return "이미 배운 기술이다"
 	if level_of(tree) < s["need"]:
-		return "%s 레벨 %d가 필요해요" % [Skills.TREES[tree]["name"], s["need"]]
+		return "%s 레벨 %d가 필요하다" % [Skills.TREES[tree]["name"], s["need"]]
 	if points_of(tree) <= 0:
-		return "%s 기술 포인트가 없어요" % Skills.TREES[tree]["name"]
+		return "%s 기술 포인트가 없다" % Skills.TREES[tree]["name"]
 	if tree == "freerun":
 		skill_points -= 1
 	else:
 		tree_points[tree] -= 1
 	skills[s["id"]] = true
 	refresh_perks()
-	return "'%s'을(를) 배웠어요" % s["name"]
+	return "'%s'을(를) 배웠다" % s["name"]
 
 
 ## 특성과 배운 기술의 효과를 다시 합쳐요. 기술을 배우거나 불러온 뒤에 불러요.
@@ -2106,7 +2106,7 @@ func build_menu_text(page: int = 0) -> String:
 		lines.append("  %d   %s   ← %s%s" % [(i + 1) % 10, b["name"], cost_text(b["cost"]), "" if _has_cost(b["cost"]) else "   (재료 모자람)"])
 		lines.append("        %s" % b["desc"])
 	lines.append("")
-	lines.append("고른 뒤 바라보는 칸에 왼쪽 클릭이나 E로 지어요. X로 그만둬요.")
+	lines.append("고른 뒤 바라보는 칸에 왼쪽 클릭이나 E로 짓는다. X로 그만둔다.")
 	return "\n".join(lines)
 
 
@@ -2131,19 +2131,19 @@ func try_build() -> void:
 		return
 	var b := BUILDABLES[build_index]
 	if not _has_cost(b["cost"]):
-		message.emit("재료가 모자라요 (%s 필요)" % cost_text(b["cost"]))
+		message.emit("재료가 모자란다 (%s 필요)" % cost_text(b["cost"]))
 		return
 	if world.floors.now > 0 and not b["id"] in ["barricade", "trap"]:
-		message.emit("너무 무거워서 위층에는 못 놓아요. 맨 아래층에 지어야 해요")
+		message.emit("너무 무거워서 위층에는 못 놓는다. 맨 아래층에 지어야 한다")
 		return
 	if b["zone"]:
 		var zone := world.zone_of(world.cell_of(position))
 		if zone < 0 or world.is_settlement(world.cell_of(position)):
-			message.emit("%s은(는) 내 안전 구역 안에서만 지을 수 있어요" % b["name"])
+			message.emit("%s은(는) 내 안전 구역 안에서만 지을 수 있다" % b["name"])
 			return
 	for z: Node2D in get_tree().get_nodes_in_group("zombies"):
 		if world.cell_of(z.position) == cell:
-			message.emit("좀비가 있어서 지을 수 없어요")
+			message.emit("좀비가 있어서 지을 수 없다")
 			return
 	var ok := false
 	match b["id"]:
@@ -2154,12 +2154,12 @@ func try_build() -> void:
 		"trap": ok = world.place_trap(cell)
 		_: ok = world.place_facility(cell, b["id"])
 	if not ok:
-		message.emit("여기에는 지을 수 없어요")
+		message.emit("여기에는 지을 수 없다")
 		return
 	# 가판대는 안전 구역의 경계에 놓아야 해요. 아니면 도로 치워요.
 	if b["id"] == "S" and world.shop_spot(cell).x < 0:
 		world.remove_facility(cell)
-		message.emit("가판대는 내 안전 구역의 출입구 자리에 놓아야 해요 (안쪽은 나, 바깥쪽은 손님)")
+		message.emit("가판대는 내 안전 구역의 출입구 자리에 놓아야 한다 (안쪽은 나, 바깥쪽은 손님)")
 		return
 	_pay(b["cost"])
 	if b["id"] == "trap":
@@ -2178,11 +2178,11 @@ func bridge_reach() -> int:
 func _build_bridge() -> void:
 	var cells := world.bridge_spot(world.cell_of(position), facing, level, bridge_reach())
 	if cells.is_empty():
-		message.emit("널빤지가 닿을 만한 같은 높이의 옥상이 앞에 없어요")
+		message.emit("널빤지가 닿을 만한 같은 높이의 옥상이 앞에 없다")
 		return
 	var cost := {"plank": int(ROOF_BUILDABLES[0]["cost"]["plank"]) * cells.size()}
 	if not _has_cost(cost):
-		message.emit("재료가 모자라요 (%s 필요)" % cost_text(cost))
+		message.emit("재료가 모자란다 (%s 필요)" % cost_text(cost))
 		return
 	_pay(cost)
 	world.place_bridge(cells, facing, level)
@@ -2195,25 +2195,25 @@ func _build_bridge() -> void:
 ## 지붕에서: 바라보는 쪽 지붕까지 짚라인을 걸어요.
 func _build_zipline() -> void:
 	if not has_skill("zipline"):
-		message.emit("줄을 안전하게 거는 법을 몰라요")
+		message.emit("줄을 안전하게 거는 법을 모른다")
 		return
 	var cell := world.cell_of(position)
 	if not world.zipline_from(cell, facing).is_empty():
-		message.emit("여기에는 이미 짚라인이 있어요")
+		message.emit("여기에는 이미 짚라인이 있다")
 		return
 	var spot := world.zipline_spot(cell, facing, level)
 	if spot.is_empty():
-		message.emit("줄을 걸 지붕이 안 보여요 (지붕 끝에서, %d칸 안의 같은 높이나 낮은 지붕)" % WorldMap.ZIP_MAX)
+		message.emit("줄을 걸 지붕이 안 보인다 (지붕 끝에서, %d칸 안의 같은 높이나 낮은 지붕)" % WorldMap.ZIP_MAX)
 		return
 	if not _has_cost(ZIP_COST):
-		message.emit("재료가 모자라요 (%s 필요)" % cost_text(ZIP_COST))
+		message.emit("재료가 모자란다 (%s 필요)" % cost_text(ZIP_COST))
 		return
 	_pay(ZIP_COST)
 	world.ziplines.append({"a": cell, "la": level, "b": spot["to"], "lb": spot["level"]})
 	world.make_noise(position, NOISE_BUILD * perk_f("build_noise", 1.0))
 	Sfx.play("hammer")
 	gain_xp(XP_ZIP)
-	message.emit("짚라인을 걸었어요. 양쪽에서 탈 수 있어요")
+	message.emit("짚라인을 걸었다. 양쪽에서 탈 수 있다")
 
 
 ## X키: 바로 옆 시설을 철거해요. 판자만 절반 돌려받아요.
@@ -2229,14 +2229,14 @@ func dismantle() -> void:
 						z.level = 0   # 다리와 함께 떨어져요
 						z.lift = 0.0
 						z.hurt(45.0 * level, position)
-				message.emit("널빤지를 걷었어요")
+				message.emit("널빤지를 걷었다")
 				return
 		var zip := world.zipline_from(world.cell_of(position), facing)
 		if not zip.is_empty():
 			world.ziplines.erase(zip["line"])
 			for item: String in ZIP_COST:
 				add_item(item, ZIP_COST[item])
-			message.emit("짚라인을 걷었어요")
+			message.emit("짚라인을 걷었다")
 		return
 	if near_kind == "" or near_kind == "T" or can_tear():
 		return
@@ -2250,7 +2250,7 @@ func dismantle() -> void:
 		feeds += int(f["feed"])
 	elif Homestead.HOLDS.has(id):
 		if not f["items"].is_empty():
-			message.emit("먼저 안에 든 것을 비워야 해요")
+			message.emit("먼저 안에 든 것을 비워야 한다")
 			return
 	elif id == "O":
 		for song: String in f["items"]:
@@ -2262,7 +2262,7 @@ func dismantle() -> void:
 			var back: int = int(b["cost"].get("plank", 0))
 			planks += back if perk_f("refund", 0.0) > 0.0 else back / 2
 	world.make_noise(position, NOISE_BUILD)
-	message.emit("철거했어요")
+	message.emit("철거했다")
 
 
 func open_door(cell: Vector2i) -> void:
@@ -2283,7 +2283,7 @@ func use_door() -> bool:
 	if near_door.x < 0 or level != 0:
 		return false
 	if world.broken_doors.has(near_door):
-		message.emit("문이 부서져서 닫을 수 없어요")
+		message.emit("문이 부서져서 닫을 수 없다")
 		return true
 	# 문간에 누가 서 있으면 못 닫아요.
 	if world.tile_at(near_door) == "o":
@@ -2292,7 +2292,7 @@ func use_door() -> bool:
 		for group in ["zombies", "residents", "kids", "customers", "raiders"]:
 			for n: Node2D in get_tree().get_nodes_in_group(group):
 				if world.cell_of(n.position) == near_door:
-					message.emit("문간에 누가 있어서 닫을 수 없어요")
+					message.emit("문간에 누가 있어서 닫을 수 없다")
 					return true
 	if locks != null and locks.locked(near_door) and not locks.from_inside(near_door):
 		locks.stops(near_door)
@@ -2376,14 +2376,14 @@ func craft(index: int) -> String:
 	if r["id"] == "part":
 		cost = {"scrap": int(perk_f("part_cost", 2.0))}   # 정비공은 고철 하나로 만들어요
 	if not _has_cost(cost):
-		return "재료가 모자라요 (%s 필요)" % cost_text(cost)
+		return "재료가 모자란다 (%s 필요)" % cost_text(cost)
 	_pay(cost)
 	match r["id"]:
 		"part": parts += 1
 		"trap": traps += 1
 		_: add_item(r["id"], r.get("make", 1))
 	gain_tree_xp("engineer", 6.0)
-	return "%s 만들었어요" % Items.ko(r["name"], "을를")
+	return "%s 만들었다" % Items.ko(r["name"], "을를")
 
 
 ## 작업대 창의 한 쪽에 여덟 개씩 (글쇠 1~7과 0)
@@ -2402,9 +2402,9 @@ func craft_menu_text(page: int = 0) -> String:
 		lines.append("        %s" % r["desc"])
 	lines.append("")
 	if f.get("powered", false):
-		lines.append("전기 들어옴: 창고 재료로 자동 가공해요 (%d%%)" % int(f.get("progress", 0.0) * 100.0))
+		lines.append("전기 들어옴: 창고 재료로 자동 가공한다 (%d%%)" % int(f.get("progress", 0.0) * 100.0))
 	else:
-		lines.append("전기 없음: 6칸 안에 켜진 발전기나 낮의 태양광판이 있어야 해요")
+		lines.append("전기 없음: 6칸 안에 켜진 발전기나 낮의 태양광판이 있어야 한다")
 	lines.append("  9   자동 가공: %s" % BaseSim.make_text(f.get("make", "part")))
 	lines.append("창고: 고철 %d, 부품 %d, 덫 %d, 9mm 탄 %d" % [stash_scrap, stash_parts, stash_traps, stash_ammo])
 	lines.append("  8   창고의 9mm 탄 꺼내기      (Q: 고철 넣고 부품과 덫 꺼내기)")
@@ -2426,21 +2426,21 @@ func next_make() -> String:
 
 func take_stash_ammo() -> String:
 	if stash_ammo <= 0:
-		return "창고에 9mm 탄이 없어요"
+		return "창고에 9mm 탄이 없다"
 	var n := stash_ammo
 	add_item("ammo:9mm", n)
 	stash_ammo = 0
-	return "9mm 탄 %d발을 꺼냈어요" % n
+	return "9mm 탄 %d발을 꺼냈다" % n
 
 
 ## 포탑 옆에서 E: 가진 9mm 탄을 창고에 넣어요. 모든 포탑이 창고의 탄을 같이 써요.
 func load_turret() -> String:
 	var n: int = ammo.get("9mm", 0)
 	if n <= 0:
-		return "넣을 9mm 탄이 없어요 (창고에 %d발)" % stash_ammo
+		return "넣을 9mm 탄이 없다 (창고에 %d발)" % stash_ammo
 	ammo["9mm"] = 0
 	stash_ammo += n
-	return "9mm 탄 %d발을 넣었어요 (창고에 %d발)" % [n, stash_ammo]
+	return "9mm 탄 %d발을 넣었다 (창고에 %d발)" % [n, stash_ammo]
 
 
 func _turret_hint() -> String:
@@ -2456,7 +2456,7 @@ func toggle_generator() -> String:
 		return ""
 	f["on"] = not f["on"]
 	f["timer"] = 0.0
-	return "발전기를 켰어요. 시끄러워서 좀비가 몰려와요" if f["on"] else "발전기를 껐어요"
+	return "발전기를 켰다. 시끄러워서 좀비가 몰려온다" if f["on"] else "발전기를 껐다"
 
 
 func harvest() -> String:
@@ -2464,14 +2464,14 @@ func harvest() -> String:
 	if f.get("type", "") != "P":
 		return ""
 	if f["ready"] <= 0:
-		return "아직 열린 게 없어요. 아침마다 하나씩 열려요"
+		return "아직 열린 게 없다. 아침마다 하나씩 열린다"
 	var n: int = f["ready"] + int(perk_f("garden_bonus", 0.0))
 	f["ready"] = 0
 	add_item("fruit" if world.season == 2 else "veg", n)
 	if get_tree().get_first_node_in_group("ranch").count() > 0:
 		feeds += 1
-		return "먹을 것 %d개를 수확했어요. 줄기와 잎은 사료로 묶었어요" % n
-	return "%s %d개를 수확했어요" % ["과일" if world.season == 2 else "채소", n]
+		return "먹을 것 %d개를 수확했다. 줄기와 잎은 사료로 묶었다" % n
+	return "%s %d개를 수확했다" % ["과일" if world.season == 2 else "채소", n]
 
 
 ## E키: 가진 사료를 먹이통에 부어요
@@ -2481,15 +2481,15 @@ func fill_trough() -> String:
 		return ""
 	var n := mini(feeds, floori(Ranch.TROUGH_MAX - float(f["feed"])))
 	if feeds <= 0:
-		return "부을 사료가 없어요. 거점의 상인이 팔아요"
+		return "부을 사료가 없다. 거점의 상인이 판다"
 	if n <= 0:
-		return "먹이통이 가득 찼어요"
+		return "먹이통이 가득 찼다"
 	feeds -= n
 	f["feed"] += n
 	world.touch(near_cell)
 	world.changed.emit()
 	Sfx.play("pickup")
-	return "사료 %d포를 부었어요" % n
+	return "사료 %d포를 부었다" % n
 
 
 func _trough_hint() -> String:
@@ -2648,7 +2648,7 @@ func _tear(delta: float) -> bool:
 			n -= 1            # 낡은 것은 부러져요
 		add_item(item, n)
 		parts.append("%s %d" % [Gear.label(item), n])
-	message.emit("뜯어냈어요" + (": " + ", ".join(parts) if not parts.is_empty() else ""))
+	message.emit("뜯어냈다" + (": " + ", ".join(parts) if not parts.is_empty() else ""))
 	return true
 
 
@@ -2738,9 +2738,9 @@ func _search(delta: float) -> void:
 	if not rest.is_empty():
 		world.drop_loot(cell, level, rest)
 	if parts.is_empty():
-		message.emit("비어 있어요" if rest.is_empty() else "가방에 자리가 없어서 발밑에 뒀어요")
+		message.emit("비어 있다" if rest.is_empty() else "가방에 자리가 없어서 발밑에 뒀다")
 	else:
-		message.emit("찾았어요: " + ", ".join(parts) + ("" if rest.is_empty() else "   (나머지는 가방에 안 들어가요)"))
+		message.emit("찾았다: " + ", ".join(parts) + ("" if rest.is_empty() else "   (나머지는 가방에 안 들어간다)"))
 		Sfx.play("pickup")
 
 
@@ -2768,7 +2768,7 @@ func carve(a: Animal) -> void:
 	add_item("meat", n)
 	world.make_noise(position, NOISE_SEARCH * 0.6)
 	Sfx.play("pickup")
-	message.emit("고기 %d개를 얻었어요%s" % [n, "" if blade or n <= 1 else ". 날붙이가 있었으면 더 건졌을 거예요"])
+	message.emit("고기 %d개를 얻었다%s" % [n, "" if blade or n <= 1 else ". 날붙이가 있었으면 더 건졌을 거다"])
 
 
 ## 붕대를 감아요. part가 비어 있으면 가장 급한 상처부터
@@ -2782,9 +2782,9 @@ func use_bandage(part: String = "") -> void:
 				worst = need
 				part = id
 	if not wounds.has(part) or wounds[part]["band"] or wounds[part]["kind"] == "bruise":
-		message.emit("붕대를 감을 상처가 없어요")
+		message.emit("붕대를 감을 상처가 없다")
 	elif bandages <= 0:
-		message.emit("붕대가 없어요")
+		message.emit("붕대가 없다")
 	else:
 		bandages -= 1
 		wounds[part]["band"] = true
@@ -2792,7 +2792,7 @@ func use_bandage(part: String = "") -> void:
 		wounds[part]["sev"] *= 0.8 / perk_f("bandage", 1.0)
 		health = minf(health_cap(), health + BANDAGE_HEAL * perk_f("bandage", 1.0))
 		Sfx.play("pickup")
-		message.emit("%s에 붕대를 감았어요" % Body.PARTS[part]["name"])
+		message.emit("%s에 붕대를 감았다" % Body.PARTS[part]["name"])
 
 
 # ---------------------------------------------------------------- 몸 상태
@@ -2914,25 +2914,25 @@ func moods() -> Array:
 	var out: Array = []
 	var blood := bleeding()
 	if blood > 0.0:
-		out.append(["blood", 1 if blood < 0.15 else (2 if blood < 0.5 else 3), "피가 나요"])
+		out.append(["blood", 1 if blood < 0.15 else (2 if blood < 0.5 else 3), "피가 난다"])
 	var hp := health / max_health()
 	if hp < 0.75:
-		out.append(["pain", 1 if hp > 0.5 else (2 if hp > 0.25 else 3), "아파요" if hp > 0.25 else "쓰러질 것 같아요"])
+		out.append(["pain", 1 if hp > 0.5 else (2 if hp > 0.25 else 3), "아프다" if hp > 0.25 else "쓰러질 것 같다"])
 	if limp() > 0.3:
-		out.append(["leg", 2 if limp() > 0.6 else 1, "다리를 절어요"])
+		out.append(["leg", 2 if limp() > 0.6 else 1, "다리를 전다"])
 	if exhausted or stamina < max_stamina() * 0.3:
-		out.append(["breath", 3 if exhausted else 1, "숨이 턱까지 찼어요" if exhausted else "숨이 차요"])
+		out.append(["breath", 3 if exhausted else 1, "숨이 턱까지 찼다" if exhausted else "숨이 찬다"])
 	if hunger > 45.0:
-		out.append(["hunger", 1 if hunger < 70.0 else (2 if hunger < 90.0 else 3), "출출해요" if hunger < 70.0 else ("배고파요" if hunger < 90.0 else "굶주렸어요")])
+		out.append(["hunger", 1 if hunger < 70.0 else (2 if hunger < 90.0 else 3), "출출하다" if hunger < 70.0 else ("배고프다" if hunger < 90.0 else "굶주렸다")])
 	vit.moods(out)
 	if tired > DROWSY:
-		out.append(["tired", 1 if tired < 75.0 else (2 if tired < SLEEPY else 3), "졸려요" if tired < 75.0 else ("피곤해서 몸이 무거워요" if tired < SLEEPY else "눈이 저절로 감겨요")])
+		out.append(["tired", 1 if tired < 75.0 else (2 if tired < SLEEPY else 3), "졸리다" if tired < 75.0 else ("피곤해서 몸이 무겁다" if tired < SLEEPY else "눈이 저절로 감긴다")])
 	if wet > 30.0:
 		var icy: bool = world.season == 3
-		out.append(["wet", 1 if wet < 65.0 else (3 if icy else 2), "옷이 젖었어요" if wet < 65.0 else ("젖은 몸이 얼어붙을 것 같아요" if icy else "흠뻑 젖어서 으슬으슬해요")])
+		out.append(["wet", 1 if wet < 65.0 else (3 if icy else 2), "옷이 젖었다" if wet < 65.0 else ("젖은 몸이 얼어붙을 것 같다" if icy else "흠뻑 젖어서 으슬으슬하다")])
 	var load := load_ratio()
 	if load > 0.75:
-		out.append(["load", 1 if load <= 1.0 else (2 if load < 1.3 else 3), "짐이 묵직해요" if load <= 1.0 else ("짐이 너무 무거워요" if pack.spill <= 0 else "가방이 넘쳐서 두 팔에 안고 있어요")])
+		out.append(["load", 1 if load <= 1.0 else (2 if load < 1.3 else 3), "짐이 묵직하다" if load <= 1.0 else ("짐이 너무 무겁다" if pack.spill <= 0 else "가방이 넘쳐서 두 팔에 안고 있다")])
 	return out
 
 
@@ -2962,7 +2962,7 @@ func eat_food() -> void:
 	if home != null and home.snack():
 		return
 	if food <= 0:
-		message.emit("음식이 없어요")
+		message.emit("음식이 없다")
 		return
 	food -= 1
 	hunger = maxf(0.0, hunger - FOOD_FILLS * perk_f("food_boost", 1.0))
@@ -2975,22 +2975,22 @@ func eat_food() -> void:
 ## 안전 구역 안에서 무거운 고철을 창고에 넣고, 작업대가 만들어 둔 부품을 꺼내요.
 func stash() -> void:
 	if not in_safe_zone:
-		message.emit("안전 구역 안에서만 창고를 쓸 수 있어요")
+		message.emit("안전 구역 안에서만 창고를 쓸 수 있다")
 		return
 	if scrap <= 0 and stash_parts <= 0 and stash_traps <= 0:
-		message.emit("넣을 고철도, 꺼낼 부품이나 덫도 없어요")
+		message.emit("넣을 고철도, 꺼낼 부품이나 덫도 없다")
 		return
 	var notes: Array[String] = []
 	if scrap > 0:
-		notes.append("고철 %d개를 넣었어요" % scrap)
+		notes.append("고철 %d개를 넣었다" % scrap)
 		stash_scrap += scrap
 		scrap = 0
 	if stash_parts > 0:
-		notes.append("부품 %d개를 꺼냈어요" % stash_parts)
+		notes.append("부품 %d개를 꺼냈다" % stash_parts)
 		parts += stash_parts
 		stash_parts = 0
 	if stash_traps > 0:
-		notes.append("덫 %d개를 꺼냈어요" % stash_traps)
+		notes.append("덫 %d개를 꺼냈다" % stash_traps)
 		traps += stash_traps
 		stash_traps = 0
 	message.emit(". ".join(notes))
@@ -3139,7 +3139,7 @@ func hurt(amount: float, part: String = "", blunt: bool = false, by: String = ""
 		# 차 안에 있으면 좀비는 차체를 두드려요.
 		vehicle.damage(amount * 0.6)
 		if asleep:
-			woken.emit("차가 흔들려요!")
+			woken.emit("차가 흔들린다!")
 		hurt_flash = 0.12
 		Sfx.play("bash", position)
 		return

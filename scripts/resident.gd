@@ -118,7 +118,7 @@ func hurt(amount: float) -> void:
 	if health <= 0.0:
 		var who := resident_name()
 		get_tree().call_group("fx_view", "corpse", position, look, "person")
-		get_tree().call_group("fx_shake", "notify", "주민 %s이(가) 당했어요" % who)
+		get_tree().call_group("fx_shake", "notify", "주민 %s이(가) 당했다" % who)
 		world.set_resident(bed, "")
 		queue_free()
 

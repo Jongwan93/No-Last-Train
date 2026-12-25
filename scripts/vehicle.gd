@@ -434,7 +434,7 @@ func step(delta: float, gas: float, steer: float) -> void:
 		top = 0.0
 		if not _dry_told and gas != 0.0:
 			_dry_told = true
-			rider.message.emit("연료가 떨어졌어요")
+			rider.message.emit("연료가 떨어졌다")
 	if kind == "bicycle" and rider.exhausted:
 		top *= 0.5
 	if kind == "horse":
@@ -450,14 +450,14 @@ func step(delta: float, gas: float, steer: float) -> void:
 			top = 0.0
 			if gas != 0.0 and not _need_told:
 				_need_told = true
-				rider.message.emit("엔진이 죽었어요" if part("engine") <= 0.0 else "틱, 틱… 시동이 안 걸려요. 배터리가 나갔어요")
+				rider.message.emit("엔진이 죽었다" if part("engine") <= 0.0 else "틱, 틱… 시동이 안 걸린다. 배터리가 나갔다")
 		if tow != null:
 			top *= 0.78
 	if lvl < int(st.get("need", 0)):
 		top = 0.0
 		if gas != 0.0 and not _need_told:
 			_need_told = true
-			rider.message.emit("이런 큰 차는 몰 줄 몰라요. '%s %d권'까지 읽어야 해요" % [Books.SKILLS[skill]["book"], st["need"]])
+			rider.message.emit("이런 큰 차는 몰 줄 모른다. '%s %d권'까지 읽어야 한다" % [Books.SKILLS[skill]["book"], st["need"]])
 	var min_speed := 0.0
 	var back := top * 0.35          # 후진 최고 속도
 	if st["medium"] == "air":
@@ -543,7 +543,7 @@ func step(delta: float, gas: float, steer: float) -> void:
 					_wear("engine", (hit - 320.0) * 0.00012)
 					_wear("tires", (hit - 320.0) * 0.00005)
 				if kind != "horse":
-					rider.message.emit("쿵! %s이(가) 상했어요" % label())
+					rider.message.emit("쿵! %s이(가) 상했다" % label())
 				Sfx.play("bash" if kind != "horse" else "neigh", position)
 				get_tree().call_group("fx_shake", "shake", 6.0)
 	var km := before.distance_to(position) * KM
@@ -622,7 +622,7 @@ func damage(amount: float) -> void:
 		speed = 0.0
 		if rider != null and not air:
 			if kind != "horse":
-				rider.message.emit("%s이(가) 완전히 망가졌어요" % label())
+				rider.message.emit("%s이(가) 완전히 망가졌다" % label())
 			rider.dismount()
 
 
@@ -641,12 +641,12 @@ func fire(to: Vector2) -> String:
 	if shells <= 0:
 		reload = 0.6
 		Sfx.play("empty")
-		return "포탄이 떨어졌어요"
+		return "포탄이 떨어졌다"
 	var from := position + heading * float(KINDS[kind].get("mount", 0.0)) * WorldMap.TILE
 	var way := to - from
 	if way.length() < gun["near"]:
 		reload = 0.6
-		return "너무 가까워서 겨눌 수 없어요"
+		return "너무 가까워서 겨눌 수 없다"
 	reload = gun["wait"]
 	shells -= 1
 	used = true
@@ -698,24 +698,24 @@ func toggle_flight() -> String:
 		return ""
 	if not air:
 		if skill_level() < 1:
-			return "%s 조종법을 몰라요. '%s 1권'을 찾아서 읽어야 해요" % [label(), Books.SKILLS[st["skill"]]["book"]]
+			return "%s 조종법을 모른다. '%s 1권'을 찾아서 읽어야 한다" % [label(), Books.SKILLS[st["skill"]]["book"]]
 		if broken():
-			return "망가져서 뜰 수 없어요"
+			return "망가져서 뜰 수 없다"
 		if fuel <= 0.0:
-			return "연료가 없어요"
+			return "연료가 없다"
 		if kind == "plane" and speed < st["speed"] * Books.speed_factor("plane", skill_level()) * TAXI * 0.9:
-			return "속도가 모자라요. 곧게 뻗은 도로를 더 달려야 해요"
+			return "속도가 모자란다. 곧게 뻗은 도로를 더 달려야 한다"
 		air = true
 		return "이륙!"
 	# 내리기: 헬기는 빈 땅이나 평평한 지붕, 비행기는 도로 위에만 내려요.
 	var floor_at := landing_level(position)
 	if floor_at < 0:
-		return "여기에는 내릴 수 없어요 (%s)" % ("포장된 도로 위에서만 내려요" if kind == "plane" else "빈 땅이나 평평한 지붕 위에서 내려요")
+		return "여기에는 내릴 수 없다 (%s)" % ("포장된 도로 위에서만 내린다" if kind == "plane" else "빈 땅이나 평평한 지붕 위에서 내린다")
 	air = false
 	level = floor_at
 	if kind == "helicopter":
 		speed = 0.0
-	return "지붕에 내려앉았어요" if level > 0 else "착륙했어요"
+	return "지붕에 내려앉았다" if level > 0 else "착륙했다"
 
 
 ## 떠 있다가 연료가 떨어졌을 때: 아래가 내릴 수 있는 곳이면 거칠게 내려앉고, 아니면 추락해요.
@@ -726,7 +726,7 @@ func _fall() -> void:
 	if floor_at >= 0:
 		speed *= 0.5
 		hp = maxf(1.0, hp - 40.0)
-		rider.message.emit("연료가 떨어져서 거칠게 내려앉았어요")
+		rider.message.emit("연료가 떨어져서 거칠게 내려앉았다")
 		rider.hurt(12.0, "", true)
 		return
 	# 가까운 빈 땅을 찾아 거기에 처박혀요.
@@ -744,7 +744,7 @@ func _fall() -> void:
 	hp = 0.0
 	alt = 0.0
 	var who := rider
-	who.message.emit("연료가 떨어져서 추락했어요!")
+	who.message.emit("연료가 떨어져서 추락했다!")
 	get_tree().call_group("fx_shake", "shake", 14.0)
 	Sfx.play("break", position)
 	who.dismount()

@@ -23,8 +23,8 @@ const REST := 7                   # 같은 일이 다시 생기기까지 (날)
 const FROM := 3                   # 이날부터
 const DAILY := 0.55               # 아침에 하나 시작할 확률
 const PATIENCE := 3               # 답을 기다려 주는 날
-const FOLK: Array[Array] = [["봄이", "일곱 살. 할머니 손을 잡고 있어요", "kid"], ["봄이 할머니", "무릎이 안 좋아요", "old"], ["의사였던 사람", "약 이름을 다 외워요", "doc"],
-	["망루 보던 사람", "총을 잘 쏴요", "gun"], ["다리를 다친 청년", "어제까지 문을 막던 사람", "hurt"]]
+const FOLK: Array[Array] = [["봄이", "일곱 살. 할머니 손을 잡고 있다", "kid"], ["봄이 할머니", "무릎이 안 좋다", "old"], ["의사였던 사람", "약 이름을 다 외운다", "doc"],
+	["망루 보던 사람", "총을 잘 쏜다", "gun"], ["다리를 다친 청년", "어제까지 문을 막던 사람", "hurt"]]
 
 var main: Node
 var world: WorldMap
@@ -120,7 +120,7 @@ func on_day(day: int) -> void:
 				_then_winter_no(c)
 	if player.vit.guilt > 45.0 and player.vit.why.has("guilt") and not player.dead:
 		player.vit.stress = minf(100.0, player.vit.stress + 18.0)
-		tell("꿈을 꿨어요. " + String(player.vit.why["guilt"]))
+		tell("꿈을 꿨다. " + String(player.vit.why["guilt"]))
 	if auto and Difficulty.hard and Era.traced() and day >= FROM and _r.randf() < DAILY:
 		var can: Array[String] = []
 		for id: String in ["winter", "bitten", "thief", "deal", "warn", "dose", "seats"]:
@@ -157,7 +157,7 @@ func _process(delta: float) -> void:
 			cancel(id)
 	if state.has("surrender") and actor("surrender") == null:
 		finish("surrender")
-		feel("guilt", 26.0, "손을 들고 있던 사람이 쓰러졌어요")
+		feel("guilt", 26.0, "손을 들고 있던 사람이 쓰러졌다")
 	if state.has("knock"):
 		_knock(state["knock"], dt)
 	if state.has("bitten"):
@@ -227,7 +227,7 @@ func _winter_acts(c: Dictionary, ask: Forts.FortAsk) -> Array:
 			player.add_item("antibiotic", -1)
 			forts.of(key)["power"] = minf(100.0, forts.of(key)["power"] + 34.0)
 			forts.like(key, 24.0, true)
-			feel("proud", 30.0, "약을 받고 손을 떨던 선생님이 생각나요")
+			feel("proud", 30.0, "약을 받고 손을 떨던 선생님이 생각난다")
 			finish("winter")
 			after(2, "winter_ok", c)
 			ask.line = "…이걸, 정말 줘도 돼요? 당신은요? …고마워요. 고마워요."])
@@ -238,12 +238,12 @@ func _winter_acts(c: Dictionary, ask: Forts.FortAsk) -> Array:
 			player.add_item("can", -(have("can") / 2))
 			forts.of(key)["power"] = minf(100.0, forts.of(key)["power"] + 8.0 + eat * 2.0)
 			forts.like(key, 14.0, true)
-			feel("proud", 16.0, "국 냄새에 아이들이 하나둘 나와 앉았어요")
+			feel("proud", 16.0, "국 냄새에 아이들이 하나둘 나와 앉았다")
 			finish("winter")
 			after(3, "winter_half", c)
 			ask.line = "오늘 저녁은 국이 있겠네요. 열은… 버텨 봐야죠. 먹으면 버티더라고요."])
 	out.append(["나도 가진 게 없다고 하기", func() -> void:
-		feel("guilt", 10.0, "가방 끈을 고쳐 메는 걸 선생님이 봤어요")
+		feel("guilt", 10.0, "가방 끈을 고쳐 메는 걸 선생님이 봤다")
 		finish("winter")
 		after(2, "winter_no", c)
 		ask.line = "그래요. 다들 그렇죠. …들어 줘서 고마워요."])
@@ -251,14 +251,14 @@ func _winter_acts(c: Dictionary, ask: Forts.FortAsk) -> Array:
 
 
 func _then_winter_ok(c: Dictionary) -> void:
-	note(key_of(c), "크레파스로 그린 그림\n\n집이 하나, 사람이 아홉. 그 옆에 가방을 멘 키 큰 사람.\n\n\"약 가져온 사람\"이라고 써 있고\n화살표가 두 개나 그려져 있어요.")
-	feel("proud", 10.0, "아이들 열이 다 내렸대요")
+	note(key_of(c), "크레파스로 그린 그림\n\n집이 하나, 사람이 아홉. 그 옆에 가방을 멘 키 큰 사람.\n\n\"약 가져온 사람\"이라고 써 있고\n화살표가 두 개나 그려져 있다.")
+	feel("proud", 10.0, "아이들 열이 다 내렸다고 한다")
 
 
 func _then_winter_half(c: Dictionary) -> void:
 	if _r.randf() < 0.45:
 		fewer(key_of(c), 1)
-		feel("guilt", 14.0, "약도 있었으면 달랐을까요")
+		feel("guilt", 14.0, "약도 있었으면 달랐을까")
 	else:
 		note(key_of(c), "접은 공책 종이\n\n다들 일어났어요. 막내만 아직 기침해요.\n국 맛있었어요. 또 오세요.")
 
@@ -266,8 +266,8 @@ func _then_winter_half(c: Dictionary) -> void:
 func _then_winter_no(c: Dictionary) -> void:
 	fewer(key_of(c), 2)
 	forts.like(key_of(c), -6.0)
-	feel("guilt", 30.0, "보육원 창문 두 개에 이제 불이 안 켜져요")
-	tell("멀리 보육원 창문에 불이 켜져 있어요. 어제보다 두 개가 모자라요")
+	feel("guilt", 30.0, "보육원 창문 두 개에 이제 불이 안 켜진다")
+	tell("멀리 보육원 창문에 불이 켜져 있다. 어제보다 두 개가 모자란다")
 
 
 # ---------------------------------------------------------------- 2. 물린 아이
@@ -310,7 +310,7 @@ func _bitten_acts(c: Dictionary, ask: Forts.FortAsk) -> Array:
 			player.add_item(cure, -1)
 			if cure == "booster":
 				player.add_item("antibiotic", -1)
-			feel("proud", 34.0, "약을 다 먹을 때까지 형이 동생 코를 잡아 줬어요")
+			feel("proud", 34.0, "약을 다 먹을 때까지 형이 동생 코를 잡아 줬다")
 			finish("bitten")
 			after(2, "bitten_cured", c)
 			ask.line = "이거 먹으면 나아요? 진짜 나아요? …제가 다 갚을게요. 커서요."])
@@ -323,12 +323,12 @@ func _bitten_acts(c: Dictionary, ask: Forts.FortAsk) -> Array:
 		people.send_off(big, 70.0)
 		people.send_off(big.mind["sib"], 70.0)
 		fewer(key, 2, false)
-		feel("guilt", 24.0, "둘이 손을 잡고 담을 따라 걸어가던 뒷모습이 안 잊혀요")
+		feel("guilt", 24.0, "둘이 손을 잡고 담을 따라 걸어가던 뒷모습이 안 잊힌다")
 		finish("bitten")
 		after(3, "bitten_told", c)
 		ask.done = true])
 	out.append(["아무에게도 말하지 않겠다고 하기", func() -> void:
-		feel("doubt", 40.0, "소매로 가린 작은 팔이 자꾸 생각나요")
+		feel("doubt", 40.0, "소매로 가린 작은 팔이 자꾸 생각난다")
 		finish("bitten")
 		after(1, "bitten_hid", c)
 		ask.line = "고마워요. 진짜 고마워요. 제가 밤새 옆에 있을 거예요."])
@@ -337,8 +337,8 @@ func _bitten_acts(c: Dictionary, ask: Forts.FortAsk) -> Array:
 
 func _then_bitten_cured(c: Dictionary) -> void:
 	forts.like(key_of(c), 14.0)
-	note(key_of(c), "병뚜껑 열한 개가 든 양말\n\n쪽지에 이렇게 적혀 있어요.\n\"동생 다 나았어요. 이거 제 보물인데 드릴게요.\"")
-	feel("proud", 12.0, "병뚜껑 열한 개를 받았어요")
+	note(key_of(c), "병뚜껑 열한 개가 든 양말\n\n쪽지에 이렇게 적혀 있다.\n\"동생 다 나았어요. 이거 제 보물인데 드릴게요.\"")
+	feel("proud", 12.0, "병뚜껑 열한 개를 받았다")
 
 
 func _then_bitten_told(c: Dictionary) -> void:
@@ -346,16 +346,16 @@ func _then_bitten_told(c: Dictionary) -> void:
 	if to.x >= 0 and _r.randf() < 0.55:
 		forts.take_in(to, 2)
 		player.vit.feel("guilt", -14.0)
-		tell("들리는 말로는 아이 둘이 %s까지 걸어왔대요. 물린 자국이 아니라 개한테 긁힌 거였대요" % forts.title(to))
+		tell("들리는 말로는 아이 둘이 %s까지 걸어왔다고 한다. 물린 자국이 아니라 개한테 긁힌 거였다고 한다" % forts.title(to))
 	else:
-		feel("doubt", 18.0, "그 뒤로 둘을 봤다는 사람이 없어요")
+		feel("doubt", 18.0, "그 뒤로 둘을 봤다는 사람이 없다")
 
 
 func _then_bitten_hid(c: Dictionary) -> void:
 	var key := key_of(c)
 	if _r.randf() < 0.5:
 		player.vit.doubt = 0.0
-		feel("proud", 18.0, "못에 긁힌 자국이었대요. 믿어 주길 잘했어요")
+		feel("proud", 18.0, "못에 긁힌 자국이었다고 한다. 믿어 주길 잘했다")
 		note(key, "접은 공책 종이\n\n그냥 못에 긁힌 거였대요.\n동생이 미안하대요. 저는 안 미안해요. 고마워요.")
 		return
 	fewer(key, 2, false)
@@ -363,8 +363,8 @@ func _then_bitten_hid(c: Dictionary) -> void:
 	forts.of(key)["power"] = maxf(1.0, forts.of(key)["power"] - 24.0)
 	forts.like(key, -16.0)
 	player.vit.doubt = 0.0
-	feel("guilt", 42.0, "내가 말했으면 그날 밤은 없었을 거예요")
-	tell("보육원 쪽에서 밤새 종소리가 났대요. 안에서부터였대요")
+	feel("guilt", 42.0, "내가 말했으면 그날 밤은 없었을 거다")
+	tell("보육원 쪽에서 밤새 종소리가 났다고 한다. 안에서부터였다고 한다")
 
 
 # ---------------------------------------------------------------- 3. 작은 도둑
@@ -403,7 +403,7 @@ func _pilfer(c: Dictionary) -> bool:
 	c["step"] = "wait"
 	c["go"] = world.now + _r.randf_range(60.0, 400.0)
 	world.touch(one[0])
-	tell("%s 수가 안 맞아요. 먼지 위에 아주 작은 발자국이 있어요" % Gear.label(one[2]))
+	tell("%s 수가 안 맞는다. 먼지 위에 아주 작은 발자국이 있다" % Gear.label(one[2]))
 	return true
 
 
@@ -427,7 +427,7 @@ func _sneak(c: Dictionary, dt: float) -> void:
 				s.go = nest
 				s.pace = 150.0
 				cast["thief"] = s
-				tell("작은 그림자가 통조림을 안고 뛰어가요")
+				tell("작은 그림자가 통조림을 안고 뛰어간다")
 		"run":
 			if s == null:
 				c["step"] = "wait"
@@ -503,7 +503,7 @@ func _thief_acts(ask: CaseAsk) -> Array:
 		return []
 	var s := ask.s
 	var out := [["못 본 걸로 하기", func() -> void:
-		feel("proud", 15.0, "통조림 뚜껑을 돌아가며 핥던 아이들이 생각나요")
+		feel("proud", 15.0, "통조림 뚜껑을 돌아가며 핥던 아이들이 생각난다")
 		finish("thief")
 		after(4, "thief_let", c)
 		_part(s, "…진짜요? 안 때려요?")
@@ -515,7 +515,7 @@ func _thief_acts(ask: CaseAsk) -> Array:
 				var n := mini(left, have(id))
 				player.add_item(id, -n)
 				left -= n
-			feel("proud", 26.0, "이제 훔치지 않아도 된다고 말해 줬어요")
+			feel("proud", 26.0, "이제 훔치지 않아도 된다고 말해 줬다")
 			finish("thief")
 			after(3, "thief_friend", c)
 			_part(s, "그럼 저 이제 도둑 아니에요? …잘 먹겠습니다, 해. 얼른")
@@ -532,7 +532,7 @@ func _thief_acts(ask: CaseAsk) -> Array:
 	out.append(["도로 빼앗기", func() -> void:
 		for id: String in c["took"]:
 			player.add_item(id, int(c["took"][id]))
-		feel("guilt", 28.0, "통조림을 도로 받을 때 아무도 안 울었어요. 그게 더 나빠요")
+		feel("guilt", 28.0, "통조림을 도로 받을 때 아무도 안 울었다. 그게 더 나쁘다")
 		finish("thief")
 		after(2, "thief_took", c)
 		_part(s, "…네. 죄송합니다")
@@ -541,19 +541,19 @@ func _thief_acts(ask: CaseAsk) -> Array:
 
 
 func _then_thief_let(_c: Dictionary) -> void:
-	tell("문 앞에 뭐가 놓여 있어요. 반짝이는 부품을 색깔대로 늘어놨어요")
+	tell("문 앞에 뭐가 놓여 있다. 반짝이는 부품을 색깔대로 늘어놨다")
 	_gift({"part": 1, "scrap": 3})
 
 
 func _then_thief_friend(_c: Dictionary) -> void:
-	tell("문틈에 쪽지가 끼워져 있어요. \"어떤 아저씨들이 이 집 얘기 했어요. 오늘은 불 끄고 있어요\"")
+	tell("문틈에 쪽지가 끼워져 있다. \"어떤 아저씨들이 이 집 얘기 했어요. 오늘은 불 끄고 있어요\"")
 	truce = maxi(truce, cycle.day + 2)
-	feel("proud", 10.0, "작은 이웃이 생겼어요")
+	feel("proud", 10.0, "작은 이웃이 생겼다")
 	_gift({"part": 1, "battery": 1})
 
 
 func _then_thief_took(_c: Dictionary) -> void:
-	feel("guilt", 12.0, "그 구석에 다시 가 봤더니 매트리스만 남아 있었어요")
+	feel("guilt", 12.0, "그 구석에 다시 가 봤더니 매트리스만 남아 있었다")
 
 
 ## 내 가방 대신 발치에 놔둬요
@@ -613,7 +613,7 @@ func _knock(c: Dictionary, dt: float) -> void:
 			c["left"] = float(c["left"]) - dt
 			if c["left"] <= 0.0 or s.position.distance_to(player.position) < 74.0:
 				s.mind["safe"] = true
-				feel("proud", 28.0, "문을 열어 줬어요. 숨소리가 가라앉을 때까지 같이 앉아 있었어요")
+				feel("proud", 28.0, "문을 열어 줬다. 숨소리가 가라앉을 때까지 같이 앉아 있었다")
 				finish("knock")
 				s.say("살았다… 진짜 안 열어 줄 줄 알았어요")
 
@@ -657,7 +657,7 @@ func knock_at(c: Dictionary, spot: Array) -> void:
 		z.alert(out)
 	Sfx.play_toward("shout", from, -12.0, 1.1)
 	main.sleep.wake("")
-	tell("바깥에서 누가 뛰어와요. 그 뒤로 발소리가 여럿이에요")
+	tell("바깥에서 누가 뛰어온다. 그 뒤로 발소리가 여럿이다")
 
 
 ## 문을 안 열었어요
@@ -669,8 +669,8 @@ func _silence(c: Dictionary, ran: bool) -> void:
 	finish("knock")
 	if not c.has("out"):
 		return
-	tell("두드리는 소리가 뚝 그쳤어요" if ran else "문밖이 조용해졌어요")
-	feel("guilt", 26.0, "문을 두드리던 소리가 아직도 들려요")
+	tell("두드리는 소리가 뚝 그쳤다" if ran else "문밖이 조용해졌다")
+	feel("guilt", 26.0, "문을 두드리던 소리가 아직도 들린다")
 	after(1, "knock_morning", {"out": c["out"]})
 
 
@@ -679,8 +679,8 @@ func _then_knock_morning(c: Dictionary) -> void:
 	if world.is_loaded(world.sector_key(world.cell_of(at))):
 		var spot := world._free_spot(at)
 		world.drop_loot(world.cell_of(spot), 0, {"can": 1, "bandage": 1})
-		world.put_thing(world.cell_of(world._free_spot(spot + Vector2(48, 0))), {"id": "note", "rot": 0, "text": "문 앞에 떨어진 수첩\n\n가운데가 접혀 있어요.\n\n\"불 켜진 집이 있다. 저기까지만 가면 된다.\""})
-	feel("guilt", 8.0, "문 앞에 가방이 하나 놓여 있었어요")
+		world.put_thing(world.cell_of(world._free_spot(spot + Vector2(48, 0))), {"id": "note", "rot": 0, "text": "문 앞에 떨어진 수첩\n\n가운데가 접혀 있다.\n\n\"불 켜진 집이 있다. 저기까지만 가면 된다.\""})
+	feel("guilt", 8.0, "문 앞에 가방이 하나 놓여 있었다")
 
 
 func _knock_acts(ask: CaseAsk) -> Array:
@@ -750,7 +750,7 @@ func _deal_acts(ask: CaseAsk) -> Array:
 	return [
 		["뒷문이 어디인지 말해 주기", func() -> void:
 			truce = cycle.day + 12
-			feel("doubt", 30.0, "너무 쉽게 말해 버렸어요")
+			feel("doubt", 30.0, "너무 쉽게 말해 버렸다")
 			finish("deal")
 			after(1, "deal_sold", c)
 			_part(s, "말이 통하네. 당신 집은 앞으로 우리 눈에 안 보여")
@@ -758,14 +758,14 @@ func _deal_acts(ask: CaseAsk) -> Array:
 		["모른다고 하기", func() -> void:
 			main.shop.grudge = minf(100.0, main.shop.grudge + 25.0)
 			anger(1)
-			feel("proud", 9.0, "%s 사람들은 이 일을 영영 모를 거예요" % forts.title(key))
-			feel("doubt", 16.0, "그 사람이 내 얼굴을 오래 봤어요")
+			feel("proud", 9.0, "%s 사람들은 이 일을 영영 모를 거다" % forts.title(key))
+			feel("doubt", 16.0, "그 사람이 내 얼굴을 오래 봤다")
 			finish("deal")
 			_part(s, "그래? 그럼 밤에 문 잘 잠그고 자")
 			ask.done = true],
 		["엉뚱한 문을 말해 주기", func() -> void:
 			truce = maxi(truce, cycle.day + 2)
-			feel("doubt", 34.0, "거짓말한 게 들통나는 데 며칠이나 걸릴까요")
+			feel("doubt", 34.0, "거짓말한 게 들통나는 데 며칠이나 걸릴까")
 			finish("deal")
 			after(2, "deal_lied", c)
 			_part(s, "확실하지? …확실해야 할 거야")
@@ -782,8 +782,8 @@ func _then_deal_sold(c: Dictionary) -> void:
 		forts.besiege(key)
 	else:
 		forts.fall(key, cycle.day)
-	tell("%s 쪽 하늘에 검은 연기가 올라와요" % forts.title(key))
-	feel("guilt", 48.0, "뒷문은 내가 알려 줬어요")
+	tell("%s 쪽 하늘에 검은 연기가 올라온다" % forts.title(key))
+	feel("guilt", 48.0, "뒷문은 내가 알려 줬다")
 
 
 func _then_deal_lied(c: Dictionary) -> void:
@@ -794,12 +794,12 @@ func _then_deal_lied(c: Dictionary) -> void:
 			l["left"] = maxi(1, int(l["left"]) - 3)
 		player.vit.doubt = 0.0
 		forts.like(key_of(c), 12.0, true)
-		feel("proud", 16.0, "그 문 앞에는 죽은 자들만 있었어요. 놈들 셋이 못 돌아갔대요")
+		feel("proud", 16.0, "그 문 앞에는 죽은 자들만 있었다. 놈들 셋이 못 돌아갔다고 한다")
 	else:
 		anger(0)
 		main.shop.grudge = minf(100.0, main.shop.grudge + 50.0)
-		tell("문짝에 칼로 새긴 글씨가 있어요. \"거짓말쟁이\"")
-		feel("doubt", 30.0, "놈들이 우리 집을 알아요")
+		tell("문짝에 칼로 새긴 글씨가 있다. \"거짓말쟁이\"")
+		feel("doubt", 30.0, "놈들이 우리 집을 안다")
 
 
 # ---------------------------------------------------------------- 6. 엿들은 습격
@@ -833,7 +833,7 @@ func overheard(den: Vector2i) -> Array:
 func learn_warn() -> void:
 	if state.has("warn") and not state["warn"]["heard"]:
 		state["warn"]["heard"] = true
-		feel("doubt", 14.0, "오늘 밤 일을 나만 알고 있어요")
+		feel("doubt", 14.0, "오늘 밤 일을 나만 알고 있다")
 
 
 func _warn_acts(c: Dictionary, ask: Forts.FortAsk) -> Array:
@@ -842,7 +842,7 @@ func _warn_acts(c: Dictionary, ask: Forts.FortAsk) -> Array:
 	return [["오늘 밤 약탈자가 온다고 알리기", func() -> void:
 		c["told"] = true
 		forts.like(ask.key, 12.0)
-		feel("proud", 12.0, "말해 주러 뛰어간 길이 하나도 안 멀었어요")
+		feel("proud", 12.0, "말해 주러 뛰어간 길이 하나도 안 멀었다")
 		player.vit.doubt = 0.0
 		ask.line = "오늘 밤이요? …얘들아, 다락으로. 문마다 책상 붙여요. 말해 줘서 고마워요. 정말로요."]]
 
@@ -881,7 +881,7 @@ func _raid_tonight(c: Dictionary) -> void:
 		r.set_meta("warn", true)
 		main.raiders.add_child(r)
 		c["men"] = int(c["men"]) + 1
-	tell("어둠 속에서 낮은 휘파람 소리가 오가요")
+	tell("어둠 속에서 낮은 휘파람 소리가 오간다")
 
 
 func _then_warn(c: Dictionary) -> void:
@@ -904,7 +904,7 @@ func _then_warn(c: Dictionary) -> void:
 	if _r.randf() < chance:
 		if c["told"] or helped:
 			forts.like(key, 26.0 if helped else 16.0, true)
-			feel("proud", 34.0 if helped else 26.0, "%s의 아침 연기가 평소처럼 올라왔어요" % forts.title(key))
+			feel("proud", 34.0 if helped else 26.0, "%s의 아침 연기가 평소처럼 올라왔다" % forts.title(key))
 			note(key, "문 앞 상자에 붙은 쪽지\n\n다들 무사해요.\n말해 준 사람 거라고 한 그릇 남겨 뒀는데, 식어서 우리가 먹었어요.\n다음엔 따뜻할 때 와요.")
 		return
 	forts.of(key)["power"] = maxf(1.0, forts.of(key)["power"] - 30.0)
@@ -917,8 +917,8 @@ func _then_warn(c: Dictionary) -> void:
 	else:
 		forts.of(key)["dead"] = int(forts.of(key)["dead"]) + 2
 	if c["heard"]:
-		feel("guilt", 38.0 if not raided else 22.0, "나는 알고 있었어요. 라디오를 끄고 잤어요" if not raided else "놈들이 비운 소굴에서 통조림을 세는 동안이었어요")
-		tell("%s 쪽이 조용해요. 아침 연기가 안 올라와요" % forts.title(key))
+		feel("guilt", 38.0 if not raided else 22.0, "나는 알고 있었다. 라디오를 끄고 잤다" if not raided else "놈들이 비운 소굴에서 통조림을 세는 동안이었다")
+		tell("%s 쪽이 조용하다. 아침 연기가 안 올라온다" % forts.title(key))
 
 
 # ---------------------------------------------------------------- 7. 항복한 약탈자
@@ -966,17 +966,17 @@ func _surrender_acts(ask: CaseAsk) -> Array:
 		_part(s, said)
 		ask.done = true
 	var out := [["보내 주기", func() -> void:
-		feel("doubt", 24.0, "보내 준 사람이 어느 쪽으로 갔는지 자꾸 보게 돼요")
+		feel("doubt", 24.0, "보내 준 사람이 어느 쪽으로 갔는지 자꾸 보게 된다")
 		end.call(3, 0.5, "…진짜 가도 돼? 뒤에서 쏘는 거 아니지?")]]
 	if player.bandages > 0:
 		out.append(["붕대를 감아 주고 보내기", func() -> void:
 			player.bandages -= 1
-			feel("proud", 14.0, "손이 떨려서 매듭은 내가 묶어 줬어요")
-			feel("doubt", 10.0, "보내 준 사람이 어느 쪽으로 갔는지 자꾸 보게 돼요")
+			feel("proud", 14.0, "손이 떨려서 매듭은 내가 묶어 줬다")
+			feel("doubt", 10.0, "보내 준 사람이 어느 쪽으로 갔는지 자꾸 보게 된다")
 			end.call(3, 0.85, "왜 이렇게까지 해? …이름이 뭐야. 아니, 됐어. 얼굴 봤으니까")])
 	out.append(["가진 걸 두고 가게 하기", func() -> void:
 		_gift({"ammo:9mm": 9, "can": 2, "scrap": 2})
-		feel("doubt", 18.0, "주머니까지 다 털린 사람의 눈이 생각나요")
+		feel("doubt", 18.0, "주머니까지 다 털린 사람의 눈이 생각난다")
 		end.call(3, 0.3, "다 가져가. 신발은 남겨 줘. …고맙다고는 안 해")])
 	out.append(["살려 보내지 않기", func() -> void:
 		finish("surrender")
@@ -986,7 +986,7 @@ func _surrender_acts(ask: CaseAsk) -> Array:
 		world.drop_loot(world.cell_of(s.position), 0, {"ammo:9mm": 9, "can": 2, "scrap": 2})
 		s.queue_free()
 		player.vit.stress = minf(100.0, player.vit.stress + 35.0)
-		feel("guilt", 40.0, "손을 들고 있던 사람이었어요")
+		feel("guilt", 40.0, "손을 들고 있던 사람이었다")
 		ask.done = true])
 	return out
 
@@ -995,17 +995,17 @@ func _then_surrender(c: Dictionary) -> void:
 	player.vit.doubt = 0.0
 	if _r.randf() < float(c["good"]):
 		if people.add_tip(true):
-			tell("문틈에 약도가 끼워져 있어요. \"빚 갚았다. %s\"" % c["who"])
+			tell("문틈에 약도가 끼워져 있다. \"빚 갚았다. %s\"" % c["who"])
 		else:
-			tell("문 앞에 상자가 놓여 있어요. \"빚 갚았다. %s\"" % c["who"])
+			tell("문 앞에 상자가 놓여 있다. \"빚 갚았다. %s\"" % c["who"])
 			_gift({"ammo:9mm": 14, "can": 3, "part": 1})
 		truce = maxi(truce, cycle.day + 3)
-		feel("proud", 20.0, "살려 보낸 사람이 빚을 갚았어요")
+		feel("proud", 20.0, "살려 보낸 사람이 빚을 갚았다")
 	else:
 		main.shop.grudge = minf(100.0, main.shop.grudge + 40.0)
 		anger(0)
-		tell("담 너머에서 아는 목소리가 들려요. \"저 집이야. 내가 봤어\"")
-		feel("doubt", 26.0, "보내 준 사람이 친구들을 데려왔어요")
+		tell("담 너머에서 아는 목소리가 들린다. \"저 집이야. 내가 봤어\"")
+		feel("doubt", 26.0, "보내 준 사람이 친구들을 데려왔다")
 
 
 # ---------------------------------------------------------------- 8. 약 한 병, 환자 둘
@@ -1023,7 +1023,7 @@ func _begin_dose() -> bool:
 	f.health = minf(f.health, 45.0)
 	f.say("좀 추워서요. 아니에요, 괜찮아요. 걸을 수 있어요")
 	player.add_item("antibiotic", 1)
-	tell("%s 이마가 불덩이예요. 라디오에서는 %s 의사도 못 일어난다고 해요. 가방 바닥에 항생제가 딱 한 병 있어요" % [f.who, forts.title(can[0])])
+	tell("%s 이마가 불덩이다. 라디오에서는 %s 의사도 못 일어난다고 한다. 가방 바닥에 항생제가 딱 한 병 있다" % [f.who, forts.title(can[0])])
 	forts.of(can[0])["told"] = true
 	after(2, "dose", state["dose"])
 	return true
@@ -1070,29 +1070,29 @@ func _then_dose(c: Dictionary) -> void:
 	if c["mate"] and c["doc"]:
 		if f != null:
 			f.health = Friend.FULL
-		feel("proud", 38.0, "한 병을 더 찾아냈어요. 둘 다 일어났어요")
+		feel("proud", 38.0, "한 병을 더 찾아냈다. 둘 다 일어났다")
 		return
 	if c["mate"]:
 		if f != null:
 			f.health = Friend.FULL
 		feed_fort(key, -34.0)
-		feel("proud", 8.0, "%s 다시 웃어요" % Items.ko(String(c["who"]), "이가"))
-		feel("guilt", 18.0, "%s 의사는 새벽에 갔대요" % forts.title(key))
+		feel("proud", 8.0, "%s 다시 웃는다" % Items.ko(String(c["who"]), "이가"))
+		feel("guilt", 18.0, "%s 의사는 새벽에 갔다고 한다" % forts.title(key))
 		return
 	if c["doc"]:
 		note(key, "처방전 뒷면에 쓴 글\n\n덕분에 일어났습니다.\n그날 이후로 열한 명을 봤어요.\n당신 일행 이야기를 나중에 들었습니다. 뭐라고 해야 할지 모르겠습니다.")
-		feel("proud", 14.0, "그 의사가 살아서 다른 사람들을 살려요")
+		feel("proud", 14.0, "그 의사가 살아서 다른 사람들을 살린다")
 	else:
 		feed_fort(key, -34.0)
-		feel("guilt", 22.0, "약은 가방에 그대로 있었어요" if have("antibiotic") > 0 else "둘 다 못 살렸어요")
+		feel("guilt", 22.0, "약은 가방에 그대로 있었다" if have("antibiotic") > 0 else "둘 다 못 살렸다")
 	if f != null and _r.randf() < 0.65:
-		tell("새벽에 %s의 숨소리가 멎었어요. 담요를 끝까지 덮어 줬어요" % c["who"])
+		tell("새벽에 %s의 숨소리가 멎었다. 담요를 끝까지 덮어 줬다" % c["who"])
 		if not f.cargo.is_empty():
 			world.drop_loot(world.cell_of(f.position), 0, f.cargo)
 		f.give_back()
 		main.company.gone(f)
 		f.queue_free()
-		feel("guilt", 34.0, "%s 마지막까지 괜찮다고 했어요" % Items.ko(String(c["who"]), "은는"))
+		feel("guilt", 34.0, "%s 마지막까지 괜찮다고 했다" % Items.ko(String(c["who"]), "은는"))
 	elif f != null:
 		f.health = 55.0
 		f.bond = maxf(8.0, f.bond - 25.0)
@@ -1172,8 +1172,8 @@ func _alarm(c: Dictionary, dt: float) -> void:
 			s.queue_free()
 	if people.trapped_in(key):
 		people.saved[key] = true
-		tell("경보가 멎었어요. 창문을 두드리던 소리도 같이 멎었어요")
-		feel("guilt", 40.0, "세 번씩 두드리던 소리가 멎었어요")
+		tell("경보가 멎었다. 창문을 두드리던 소리도 같이 멎었다")
+		feel("guilt", 40.0, "세 번씩 두드리던 소리가 멎었다")
 
 
 # ---------------------------------------------------------------- 10. 모자란 자리
@@ -1217,9 +1217,9 @@ func depart(c: Dictionary, who: Array) -> void:
 			lead = s
 	cast["seats"] = lead
 	var left := 5 - who.size()
-	feel("guilt", 8.0 * left, "남은 사람들이 문을 안에서 닫아 줬어요")
+	feel("guilt", 8.0 * left, "남은 사람들이 문을 안에서 닫아 줬다")
 	if who.has(0) != who.has(1):
-		feel("guilt", 14.0, "봄이가 자꾸 뒤를 돌아봐요" if who.has(0) else "할머니가 봄이 신발 한 짝을 쥐고 있어요")
+		feel("guilt", 14.0, "봄이가 자꾸 뒤를 돌아본다" if who.has(0) else "할머니가 봄이 신발 한 짝을 쥐고 있다")
 	after(1, "seats", {"key": [key.x, key.y], "left": left})
 
 
@@ -1245,7 +1245,7 @@ func _ride(c: Dictionary) -> void:
 		feed_fort(k, 5.0 * all.size())
 		forts.here[k]["say"] = 0.0
 		forts._hush(k, "다친 사람부터 안으로! 자리는 만들면 돼요", 6.0)
-		feel("proud", 11.0 * all.size(), "%d명이 새 담 안에서 잠들었어요" % all.size())
+		feel("proud", 11.0 * all.size(), "%d명이 새 담 안에서 잠들었다" % all.size())
 		if 2 in c["took"].map(func(x: Variant) -> int: return int(x)):
 			after(2, "seats_doc", {"key": [k.x, k.y]})
 		finish("seats")
@@ -1261,7 +1261,7 @@ func _then_seats(c: Dictionary) -> void:
 		else:
 			forts.fall(key, cycle.day)
 	if int(c["left"]) > 0:
-		feel("guilt", 7.0 * int(c["left"]), "두고 온 %d명의 이름을 외우고 있어요" % int(c["left"]))
+		feel("guilt", 7.0 * int(c["left"]), "두고 온 %d명의 이름을 외우고 있다" % int(c["left"]))
 
 
 func _then_seats_doc(c: Dictionary) -> void:
@@ -1407,11 +1407,11 @@ class CaseAsk extends Ask:
 		s = one
 
 	const LOOKS := {
-		"thief": "무릎에 흙이 묻었어요. 뒤에 숨은 둘은 훨씬 더 작아요",
-		"knock": "숨을 고르느라 말을 잘 못 해요",
-		"deal": "웃고 있어요. 오른손은 주머니에서 안 나와요",
-		"surrender": "무릎을 꿇고 두 손을 들었어요. 생각보다 어려요",
-		"seats": "가방을 끌어안고 바짝 붙어 와요",
+		"thief": "무릎에 흙이 묻었다. 뒤에 숨은 둘은 훨씬 더 작다",
+		"knock": "숨을 고르느라 말을 잘 못 한다",
+		"deal": "웃고 있다. 오른손은 주머니에서 안 나온다",
+		"surrender": "무릎을 꿇고 두 손을 들었다. 생각보다 어리다",
+		"seats": "가방을 끌어안고 바짝 붙어 온다",
 	}
 	const SAYS := {
 		"deal": "%s 알지? 뒷문이 하나 있다던데. 어디야? 말해 주면 당신 집은 안 건드려.",
@@ -1451,15 +1451,15 @@ class AlarmAsk extends Ask:
 		return [
 			["창문 쪽 거리의 스피커를 울리기", func() -> void:
 				home.ring(home.world.center_of(Choices.key_of(c, "out")), true)
-				done = true, "보급품을 둘러싼 놈들이 저쪽으로 갈 거예요. 거기에는 창문을 두드리는 사람이 있어요"],
+				done = true, "보급품을 둘러싼 놈들이 저쪽으로 갈 거다. 거기에는 창문을 두드리는 사람이 있다"],
 			["여기서 울리기", func() -> void:
 				home.ring(home.world.center_of(Choices.key_of(c, "post")), false)
-				home.feel("proud", 18.0, "놈들을 다 내 쪽으로 불렀어요. 창가의 사람은 숨을 돌렸을 거예요")
-				done = true, "창문 밑에 있던 놈들까지 전부 나한테 올 거예요"],
+				home.feel("proud", 18.0, "놈들을 다 내 쪽으로 불렀다. 창가의 사람은 숨을 돌렸을 거다")
+				done = true, "창문 밑에 있던 놈들까지 전부 나한테 올 거다"],
 		]
 
 	func text() -> String:
-		var out: Array[String] = ["비상 경보기", "", "[ 태양광 판이 아직 살아 있어요. 거리마다 스피커가 달려 있어요 ]", ""]
+		var out: Array[String] = ["비상 경보기", "", "[ 태양광 판이 아직 살아 있다. 거리마다 스피커가 달려 있다 ]", ""]
 		out.append_array(Ask.list(acts()))
 		out.append_array(["", "E: 그대로 두기"])
 		return "\n".join(out)
@@ -1509,7 +1509,7 @@ class SeatsAsk extends Ask:
 
 	func text() -> String:
 		var car := home.car_near()
-		var out: Array[String] = ["모자란 자리", "", "[ %s ]" % ("차에는 %d명까지 탈 수 있어요" % room() if car != null else "들키지 않고 걸어서 나가려면 셋이 끝이에요"), "", "다섯 사람이 나를 봐요. 아무도 먼저 말하지 않아요.", ""]
+		var out: Array[String] = ["모자란 자리", "", "[ %s ]" % ("차에는 %d명까지 탈 수 있다" % room() if car != null else "들키지 않고 걸어서 나가려면 셋이 끝이다"), "", "다섯 사람이 나를 본다. 아무도 먼저 말하지 않는다.", ""]
 		out.append_array(Ask.list(acts()))
 		out.append_array(["", "E: 아직 못 정하겠다고 하기"])
 		return "\n".join(out)

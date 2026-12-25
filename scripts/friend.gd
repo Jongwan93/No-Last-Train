@@ -8,7 +8,7 @@ const RUN := 262.0
 const NEAR := 74.0
 const FULL := 100.0
 const GIFTS := {
-	"fighter": "싸움에 익숙해요", "nurse": "사람을 돌볼 줄 알아요", "porter": "짐을 잘 져요", "scout": "눈과 귀가 밝아요",
+	"fighter": "싸움에 익숙하다", "nurse": "사람을 돌볼 줄 안다", "porter": "짐을 잘 진다", "scout": "눈과 귀가 밝다",
 }
 
 var player: Player
@@ -251,7 +251,7 @@ func hurt(amount: float) -> void:
 			pile[k if k.begins_with("born:") else "wear:" + k.trim_prefix("w:")] = wear[k]
 		world.drop_loot(world.cell_of(position), 0, pile)
 	if not wild:
-		player.message.emit("%s 쓰러졌어요" % Items.ko(who, "이가"))
+		player.message.emit("%s 쓰러졌다" % Items.ko(who, "이가"))
 		player.vit.cheer(-30.0)
 	company.gone(self)
 	queue_free()

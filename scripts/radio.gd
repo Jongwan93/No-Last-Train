@@ -82,7 +82,7 @@ func _process(delta: float) -> void:
 		on = false
 		power = 0.0
 		Sfx.play("tick", player.position)
-		player.message.emit("라디오가 스르르 꺼졌어요. 건전지가 다 됐어요")
+		player.message.emit("라디오가 스르르 꺼졌다. 건전지가 다 됐다")
 		return
 	_next -= delta
 	if _next <= 0.0:
@@ -104,7 +104,7 @@ func _listen_in() -> void:
 			_next = 0.1
 		elif _swept >= Eaves.SLOTS:
 			scan = false
-			last = "지금은 아무도 말을 안 해요"
+			last = "지금은 아무도 말을 안 한다"
 			return
 		last = "지지직…"
 		if _swept % 3 == 0:
@@ -306,10 +306,10 @@ func flip() -> String:
 	if on:
 		on = false
 		Sfx.play("tick", player.position)
-		return "라디오를 껐어요"
+		return "라디오를 껐다"
 	if power <= 0.0:
 		if player.stuff.get("battery", 0) <= 0:
-			return "건전지가 없어서 안 켜져요"
+			return "건전지가 없어서 안 켜진다"
 		player.add_item("battery", -1)
 		power = BATTERY
 	on = true
@@ -331,9 +331,9 @@ class RadioAsk extends Ask:
 			out.append("◀      %s MHz      ▶" % (radio.eaves.mhz(radio.slot) if radio.short else Radio.DIAL[radio.dial][0]))
 			out.append("[ %s ]" % (radio.last if radio.last != "" else "지지직…"))
 			if radio.power < 900.0:
-				out.append("소리가 점점 작아져요")
+				out.append("소리가 점점 작아진다")
 		else:
-			out.append("[ 꺼져 있어요 ]")
+			out.append("[ 꺼져 있다 ]")
 		out.append_array(["", "  1   %s" % ("끄기" if radio.on else "켜기")])
 		if radio.on:
 			out.append("  2   %s" % ("방송 듣기" if radio.short else "무전 엿듣기"))

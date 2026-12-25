@@ -45,15 +45,15 @@ func lie_down(bed: Vector2i, soft: float = 0.0) -> String:
 	if player.dead or player.asleep or player.is_busy() or (player.vehicle != null) != (soft > 0.0):
 		return ""
 	if player.bleeding() > 0.02:
-		return "피가 나서 잘 수가 없어요"
+		return "피가 나서 잘 수가 없다"
 	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
 		var d := z.position.distance_to(player.position)
 		if z.state == Zombie.State.CHASE and d < STIR or d < NEAR and z.state != Zombie.State.WANDER:
-			return "가슴이 뛰어서 잠이 안 와요. 근처에 뭔가 있어요"
+			return "가슴이 뛰어서 잠이 안 온다. 근처에 뭔가 있다"
 	if player.hunger > 92.0:
-		return "배가 고파서 잠이 안 와요"
+		return "배가 고파서 잠이 안 온다"
 	if player.tired < ENOUGH and not cycle.is_night:
-		return "아직 안 졸려요"
+		return "아직 안 졸리다"
 	_soft = soft if soft > 0.0 else float(BEDS.get(world.furniture.get(bed, {}).get("type", ""), COT))
 	player.asleep = true
 	player.lying = world.center_of(bed) if soft <= 0.0 else player.position
@@ -97,7 +97,7 @@ func _on_noise(pos: Vector2, radius: float) -> void:
 		return
 	if world.facilities.get(world.cell_of(pos), {}).get("type", "") == "G":
 		return
-	wake("무슨 소리에 잠이 깼어요")
+	wake("무슨 소리에 잠이 깼다")
 
 
 func _process(delta: float) -> void:
@@ -121,14 +121,14 @@ func _process(delta: float) -> void:
 			continue
 		var d := z.position.distance_to(player.position)
 		if d < NEAR:
-			wake("코앞에서 신음 소리가 나요")
+			wake("코앞에서 신음 소리가 난다")
 			return
 		stirred = stirred or d < STIR
 	if stirred:
 		_stir += delta
 		world.rush = 1.0
 		if _stir > STIR_MAX:
-			wake("뒤척이다가 깼어요")
+			wake("뒤척이다가 깼다")
 		return
 	_stir = maxf(0.0, _stir - delta)
 	world.rush = 1.0 + (RUSH - 1.0) * smoothstep(CLOSE_TIME, CLOSE_TIME + 2.0, _deep)
@@ -137,13 +137,13 @@ func _process(delta: float) -> void:
 	var passed := delta * world.rush
 	player.tired = maxf(0.0, player.tired - 100.0 / REST_TIME * _soft * (0.7 if player.wet > 40.0 else 1.0) * passed)
 	if player.hunger > 97.0:
-		wake("배가 고파서 깼어요")
+		wake("배가 고파서 깼다")
 		return
 	if not player.in_safe_zone:
 		_prowl(passed)
 	# 밤에는 날이 밝을 때까지, 낮에는 피로가 풀릴 때까지 자요.
 	if world.darkness < 0.5 and not cycle.is_night and (player.tired <= 0.0 or world.now - _since > 200.0 and cycle.clock < 200.0 and player.tired < 30.0):
-		wake("푹 잤어요" if player.tired < 5.0 else "날이 밝았어요")
+		wake("푹 잤다" if player.tired < 5.0 else "날이 밝았다")
 
 
 ## 문을 안 닫고 자면 떠돌던 좀비가 들어와요.

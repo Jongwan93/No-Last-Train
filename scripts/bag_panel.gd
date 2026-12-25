@@ -158,7 +158,7 @@ func _draw_grid(mouse: Vector2) -> void:
 		for x in Pack.WIDE:
 			box(Rect2(LIST.position + Vector2(x * CELL, y * CELL - _scroll) + Vector2.ONE, Vector2.ONE * (CELL - 2)), Color(1, 1, 1, 0.045) if y < have else Color(0.7, 0.15, 0.12, 0.16), 3)
 	if pack.slots.is_empty():
-		text(LIST.position + Vector2(10, 22), "비어 있어요", 13, DIM)
+		text(LIST.position + Vector2(10, 22), "비어 있다", 13, DIM)
 	var over := _at(mouse) if LIST.has_point(mouse) else ""
 	for s: Array in pack.slots:
 		var g: Rect2i = s[2]
@@ -262,7 +262,7 @@ func _draw_slot(id: String, mouse: Vector2) -> void:
 	text(r.position + Vector2(7, 15), title_of, 11, Color("b89a6a"))
 	if item == "":
 		if id == "left" and player.equipped in Gear.TWO_HANDED:
-			text(r.position + Vector2(7, 34), "(두 손으로 들었어요)", 11, DIM)
+			text(r.position + Vector2(7, 34), "(두 손으로 들었다)", 11, DIM)
 		else:
 			text(r.position + Vector2(7, 34), "—", 13, Color(1, 1, 1, 0.2))
 		return
@@ -331,9 +331,9 @@ static func describe(item: String) -> String:
 			var names: Array[String] = []
 			for g: String in a["covers"]:
 				names.append(where[g])
-			out.append("%s을(를) %s 가려 줘요" % ["·".join(names), "조금" if a["block"] < 0.25 else ("제법" if a["block"] < 0.5 else "단단히")])
+			out.append("%s을(를) %s 가려 준다" % ["·".join(names), "조금" if a["block"] < 0.25 else ("제법" if a["block"] < 0.5 else "단단히")])
 		if a.has("carry"):
-			out.append("%d kg 더 들 수 있어요" % int(a["carry"]))
+			out.append("%d kg 더 들 수 있다" % int(a["carry"]))
 		if a.has("note"):
 			out.append(a["note"])
 		return "   ·   ".join(out)
@@ -341,9 +341,9 @@ static func describe(item: String) -> String:
 		var w: Dictionary = Gear.WEAPONS[item.substr(2)]
 		if w["gun"]:
 			var kick := "반동 거의 없음" if w["recoil"] < 0.03 else ("반동 약함" if w["recoil"] < 0.06 else ("반동 있음" if w["recoil"] < 0.11 else ("반동 큼" if w["recoil"] < 0.2 else "반동 아주 큼")))
-			var how := "누르고 있으면 이어서 나가요" if w["auto"] else ("맞은 자리에서 터져요. 가까이 쏘면 나도 다쳐요" if w["blast"] > 0.0 else "한 발씩 나가요")
+			var how := "누르고 있으면 이어서 나간다" if w["auto"] else ("맞은 자리에서 터진다. 가까이 쏘면 나도 다친다" if w["blast"] > 0.0 else "한 발씩 나간다")
 			return "%s   ·   %s   ·   %s   ·   %s   ·   %s" % [w["name"], Arsenal.KINDS[w["kind"]]["label"], Arsenal.AMMO[w["ammo"]]["name"], kick, how]
-		return "%s   ·   %s" % [w["name"], "한 손 무기. 앞에 있는 적을 한꺼번에 때려요. 양손에 하나씩 들면 번갈아 휘둘러요"]
+		return "%s   ·   %s" % [w["name"], "한 손 무기. 앞에 있는 적을 한꺼번에 때린다. 양손에 하나씩 들면 번갈아 휘두른다"]
 	if item.begins_with("mod:"):
 		var m: Dictionary = Arsenal.MODS[item.substr(4)]
 		var names: Array = m["kinds"].map(func(k: String) -> String: return Arsenal.KINDS[k]["label"])

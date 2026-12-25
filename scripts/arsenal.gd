@@ -124,20 +124,20 @@ const SLOTS := {"sight": "조준경", "muzzle": "총구", "grip": "손잡이", "
 ## 부착물. slot = 다는 자리, kinds = 달 수 있는 총의 갈래, mul = 곱하는 값, 나머지는 총에 그대로 더하는 것
 ##   aimed 조준했을 때 퍼짐, hip 조준 안 했을 때 퍼짐, still 멈춰서 조준할 때의 반동
 const MODS := {
-	"reddot": {"name": "도트사이트", "slot": "sight", "kinds": ["pistol", "smg", "ar", "br", "semi", "shotgun", "mg"], "weight": 0.2, "price": 120, "mul": {"aimed": 0.7, "aim_t": 0.6}, "note": "빨리, 정확하게 겨눠요"},
-	"scope4": {"name": "4배율 조준경", "slot": "sight", "kinds": ["ar", "br", "semi", "bolt", "mg", "sniper"], "weight": 0.5, "price": 240, "mul": {"aimed": 0.5, "range": 1.15, "aim_t": 1.3}, "lead": 0.4, "note": "멀리 내다보고 겨눠요"},
-	"scope8": {"name": "8배율 조준경", "slot": "sight", "kinds": ["br", "semi", "bolt", "sniper"], "weight": 0.7, "price": 380, "mul": {"aimed": 0.35, "range": 1.3, "aim_t": 1.8}, "lead": 0.75, "note": "아주 멀리 보여요. 겨누는 데 오래 걸려요"},
-	"suppressor": {"name": "소음기", "slot": "muzzle", "kinds": ["pistol", "smg", "ar", "br", "bolt", "sniper"], "weight": 0.5, "price": 320, "mul": {"noise": 0.35, "damage": 0.95, "recoil": 0.92}, "quiet": true, "note": "총소리가 훨씬 작아져요"},
-	"compensator": {"name": "보정기", "slot": "muzzle", "kinds": ["pistol", "revolver", "smg", "ar", "br", "semi", "bolt", "mg", "sniper"], "weight": 0.2, "price": 140, "mul": {"recoil": 0.7, "noise": 1.08}, "note": "반동이 줄어요"},
-	"choke": {"name": "초크", "slot": "muzzle", "kinds": ["shotgun"], "weight": 0.1, "price": 90, "mul": {"spread": 0.6, "range": 1.2}, "note": "산탄이 덜 퍼져요"},
-	"vgrip": {"name": "수직 손잡이", "slot": "grip", "kinds": ["smg", "ar", "br", "shotgun"], "weight": 0.2, "price": 100, "mul": {"recoil": 0.78, "hip": 0.85}, "note": "반동을 잡기 쉬워요"},
-	"bipod": {"name": "양각대", "slot": "grip", "kinds": ["ar", "br", "semi", "bolt", "mg", "sniper"], "weight": 0.6, "price": 130, "mul": {"still": 0.35}, "note": "멈춰서 겨누면 거의 안 흔들려요"},
-	"extmag": {"name": "대용량 탄창", "slot": "mag", "kinds": ["pistol", "smg", "ar", "br"], "weight": 0.3, "price": 130, "mul": {"mag": 1.5, "reload": 1.1}, "note": "탄이 더 들어가요"},
-	"drum": {"name": "드럼 탄창", "slot": "mag", "kinds": ["smg", "ar"], "weight": 1.1, "price": 260, "mul": {"mag": 2.5, "reload": 1.6, "recoil": 0.94}, "note": "탄이 아주 많이 들어가지만 무거워요"},
-	"fastmag": {"name": "탄창 손잡이", "slot": "mag", "kinds": ["pistol", "smg", "ar", "br", "sniper"], "weight": 0.1, "price": 80, "mul": {"reload": 0.72}, "note": "탄창을 빨리 갈아요"},
-	"laser": {"name": "레이저 조준기", "slot": "light", "kinds": ["pistol", "revolver", "smg", "ar", "br", "shotgun", "mg"], "weight": 0.15, "price": 150, "mul": {"hip": 0.5}, "laser": true, "note": "조준하지 않고 쏴도 덜 빗나가요"},
-	"gunlight": {"name": "총기 조명", "slot": "light", "kinds": ["pistol", "smg", "ar", "br", "shotgun", "mg"], "weight": 0.15, "price": 90, "mul": {"aim_t": 0.9}, "lamp": true, "note": "겨누는 곳이 더 멀리까지 밝아요"},
-	"tacstock": {"name": "전술 개머리판", "slot": "stock", "kinds": ["smg", "ar", "br", "shotgun", "semi", "bolt", "sniper"], "weight": 0.5, "price": 160, "mul": {"recoil": 0.84, "sway": 0.85}, "note": "어깨에 단단히 붙어요"},
+	"reddot": {"name": "도트사이트", "slot": "sight", "kinds": ["pistol", "smg", "ar", "br", "semi", "shotgun", "mg"], "weight": 0.2, "price": 120, "mul": {"aimed": 0.7, "aim_t": 0.6}, "note": "빨리, 정확하게 겨눈다"},
+	"scope4": {"name": "4배율 조준경", "slot": "sight", "kinds": ["ar", "br", "semi", "bolt", "mg", "sniper"], "weight": 0.5, "price": 240, "mul": {"aimed": 0.5, "range": 1.15, "aim_t": 1.3}, "lead": 0.4, "note": "멀리 내다보고 겨눈다"},
+	"scope8": {"name": "8배율 조준경", "slot": "sight", "kinds": ["br", "semi", "bolt", "sniper"], "weight": 0.7, "price": 380, "mul": {"aimed": 0.35, "range": 1.3, "aim_t": 1.8}, "lead": 0.75, "note": "아주 멀리 보인다. 겨누는 데 오래 걸린다"},
+	"suppressor": {"name": "소음기", "slot": "muzzle", "kinds": ["pistol", "smg", "ar", "br", "bolt", "sniper"], "weight": 0.5, "price": 320, "mul": {"noise": 0.35, "damage": 0.95, "recoil": 0.92}, "quiet": true, "note": "총소리가 훨씬 작아진다"},
+	"compensator": {"name": "보정기", "slot": "muzzle", "kinds": ["pistol", "revolver", "smg", "ar", "br", "semi", "bolt", "mg", "sniper"], "weight": 0.2, "price": 140, "mul": {"recoil": 0.7, "noise": 1.08}, "note": "반동이 줄어든다"},
+	"choke": {"name": "초크", "slot": "muzzle", "kinds": ["shotgun"], "weight": 0.1, "price": 90, "mul": {"spread": 0.6, "range": 1.2}, "note": "산탄이 덜 퍼진다"},
+	"vgrip": {"name": "수직 손잡이", "slot": "grip", "kinds": ["smg", "ar", "br", "shotgun"], "weight": 0.2, "price": 100, "mul": {"recoil": 0.78, "hip": 0.85}, "note": "반동을 잡기 쉽다"},
+	"bipod": {"name": "양각대", "slot": "grip", "kinds": ["ar", "br", "semi", "bolt", "mg", "sniper"], "weight": 0.6, "price": 130, "mul": {"still": 0.35}, "note": "멈춰서 겨누면 거의 안 흔들린다"},
+	"extmag": {"name": "대용량 탄창", "slot": "mag", "kinds": ["pistol", "smg", "ar", "br"], "weight": 0.3, "price": 130, "mul": {"mag": 1.5, "reload": 1.1}, "note": "탄이 더 들어간다"},
+	"drum": {"name": "드럼 탄창", "slot": "mag", "kinds": ["smg", "ar"], "weight": 1.1, "price": 260, "mul": {"mag": 2.5, "reload": 1.6, "recoil": 0.94}, "note": "탄이 아주 많이 들어가지만 무겁다"},
+	"fastmag": {"name": "탄창 손잡이", "slot": "mag", "kinds": ["pistol", "smg", "ar", "br", "sniper"], "weight": 0.1, "price": 80, "mul": {"reload": 0.72}, "note": "탄창을 빨리 갈아 끼운다"},
+	"laser": {"name": "레이저 조준기", "slot": "light", "kinds": ["pistol", "revolver", "smg", "ar", "br", "shotgun", "mg"], "weight": 0.15, "price": 150, "mul": {"hip": 0.5}, "laser": true, "note": "조준하지 않고 쏴도 덜 빗나간다"},
+	"gunlight": {"name": "총기 조명", "slot": "light", "kinds": ["pistol", "smg", "ar", "br", "shotgun", "mg"], "weight": 0.15, "price": 90, "mul": {"aim_t": 0.9}, "lamp": true, "note": "겨누는 곳이 더 멀리까지 밝다"},
+	"tacstock": {"name": "전술 개머리판", "slot": "stock", "kinds": ["smg", "ar", "br", "shotgun", "semi", "bolt", "sniper"], "weight": 0.5, "price": 160, "mul": {"recoil": 0.84, "sway": 0.85}, "note": "어깨에 단단히 붙는다"},
 }
 
 ## 어디서 어떤 총이 나오는지 (숫자가 클수록 자주)

@@ -118,7 +118,7 @@ func _process(delta: float) -> void:
 		State.FLEE:
 			if position.distance_to(_home) < 20.0:
 				if carrying_money > 0 or carrying_parts > 0 or carrying_scrap > 0:
-					get_tree().call_group("fx_shake", "notify", "약탈자가 훔친 것을 들고 달아났어요")
+					get_tree().call_group("fx_shake", "notify", "약탈자가 훔친 것을 들고 달아났다")
 					get_tree().call_group("people", "hoard", {"money": carrying_money, "part": carrying_parts, "scrap": carrying_scrap})
 				queue_free()
 			else:
@@ -217,7 +217,7 @@ func _steal() -> void:
 	player.stash_scrap -= carrying_scrap
 	if carrying_money > 0 or carrying_parts > 0 or carrying_scrap > 0:
 		get_tree().call_group("fx_shake", "notify",
-			"약탈자가 털어 갔어요: 돈 %d원, 부품 %d, 고철 %d. 쓰러뜨리면 되찾아요" % [carrying_money, carrying_parts, carrying_scrap])
+			"약탈자가 털어 갔다: 돈 %d원, 부품 %d, 고철 %d. 쓰러뜨리면 되찾는다" % [carrying_money, carrying_parts, carrying_scrap])
 		Sfx.play("break", position, -6.0)
 
 
@@ -231,7 +231,7 @@ func hurt(amount: float, from_pos: Vector2 = Vector2.INF, _alert: bool = true) -
 			player.money += carrying_money
 			player.stash_parts += carrying_parts
 			player.stash_scrap += carrying_scrap
-			get_tree().call_group("fx_shake", "notify", "약탈자를 쓰러뜨리고 훔쳐 간 것을 되찾았어요")
+			get_tree().call_group("fx_shake", "notify", "약탈자를 쓰러뜨리고 훔쳐 간 것을 되찾았다")
 		if weapon == "gun":
 			var shots := randi_range(3, 8)
 			player.add_item("ammo:9mm", shots)
@@ -239,7 +239,7 @@ func hurt(amount: float, from_pos: Vector2 = Vector2.INF, _alert: bool = true) -
 			if not player.weapons.has("pistol"):
 				player.add_item("w:pistol", 1)
 				found = "권총과 " + found
-			get_tree().call_group("fx_shake", "notify", "약탈자가 떨어뜨린 %s을 주웠어요" % found)
+			get_tree().call_group("fx_shake", "notify", "약탈자가 떨어뜨린 %s을 주웠다" % found)
 		if camp.is_finite() and not has_meta("lair"):
 			get_tree().call_group("bounty", "on_camp_kill")
 		Sfx.play("hurt", position)

@@ -99,7 +99,7 @@ func honk() -> String:
 	world.make_noise(player.position, NOISE_HORN)
 	if randf() < 0.17:
 		player.add_item("airhorn", -1)
-		return "피식, 에어혼이 비었어요"
+		return "피식, 에어혼이 비었다"
 	return ""
 
 

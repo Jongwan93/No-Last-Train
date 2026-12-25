@@ -170,7 +170,7 @@ func tame(m) -> void:
 	var hen = m.wildlife.release("chicken", at(m, o, 9, 5), 1)[0]
 	p.position = hen.position + Vector2(-40, 0); p.food = 0; await wait(0.15)
 	ok(p.near_stray == hen and p.near_pet == null, "a loose hen in reach")
-	ok(m.ranch.feed(hen).contains("없어요") and hen.rec.is_empty(), "nothing to give")
+	ok(m.ranch.feed(hen).contains("없다") and hen.rec.is_empty(), "nothing to give")
 	p.food = 1; print(m.ranch.feed(hen)); ok(not hen.rec.is_empty() and hen.rec["heel"] and p.food == 0, "a hen follows for one meal")
 	ok(not hen in p._foes(), "I do not hit my own"); ok(m.goals.done.has("pet"), "goal done")
 	p.set_process(false); hen.fed = 0.0; p.position = at(m, o, 1, 5); await wait(2.6)

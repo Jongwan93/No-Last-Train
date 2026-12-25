@@ -13,8 +13,8 @@ const TRAPPED := 8                # 동네 구역 100곳 가운데 몇 곳에 �
 const LAIR_REST := 9              # 비운 소굴에 다시 누가 들어오기까지 (날)
 
 ## 겉모습의 단서. 믿을 만한 사람과 속이는 사람이 섞여 있어요
-const HONEST: Array[String] = ["손톱 밑이 까맣고 신발이 다 해졌어요", "가방이 홀쭉해요. 며칠 굶은 얼굴이에요", "말하면서 내 눈을 똑바로 봐요", "손을 펴서 빈손인 걸 보여 줘요"]
-const FALSE: Array[String] = ["신발이 새것이에요", "내 눈은 안 보고 내 가방만 봐요", "말끝마다 뒤쪽을 힐끔거려요", "굶었다면서 볼이 통통해요"]
+const HONEST: Array[String] = ["손톱 밑이 까맣고 신발이 다 해졌다", "가방이 홀쭉하다. 며칠 굶은 얼굴이다", "말하면서 내 눈을 똑바로 본다", "손을 펴서 빈손인 걸 보여 준다"]
+const FALSE: Array[String] = ["신발이 새것이다", "내 눈은 안 보고 내 가방만 본다", "말끝마다 뒤쪽을 힐끔거린다", "굶었다면서 볼이 통통하다"]
 
 const SWAPS := [["water", 2, "food", 3], ["bandage", 2, "can", 3], ["ammo:9mm", 14, "can", 3], ["battery", 2, "water", 2], ["painkiller", 2, "bandage", 1], ["disinfect", 1, "food", 4],
 	["pick", 3, "can", 1], ["fuel", 1, "can", 4], ["ammo:shell", 6, "bandage", 2], ["journal", 1, "food", 2], ["harmonica", 1, "ramen", 2], ["scrap", 5, "food", 3], ["tape_c", 1, "candle", 1], ["part", 1, "can", 3]]
@@ -187,7 +187,7 @@ func _kids(s: Survivor, dt: float) -> void:
 	var calm := player.equipped == "fists" and not player.aiming and not player.sprinting
 	if d < 420.0 and not m["said"]:
 		m["said"] = true
-		player.message.emit("누가 작은 목소리로 \"숨어\" 하고 말했어요")
+		player.message.emit("누가 작은 목소리로 \"숨어\" 하고 말했다")
 	if d < 330.0 and not m.get("near", false):
 		m["still"] = float(m["still"]) + dt if calm and not player.moving else 0.0
 		if m["still"] > 3.5:
@@ -228,7 +228,7 @@ func _escort(s: Survivor, d: float) -> void:
 	if d > 1900.0 and not s.inside:
 		s.mind["follow"] = false
 		s.mind["wait"] = 200.0
-		player.message.emit("뒤가 조용해요. 아이들이 안 따라오고 있어요")
+		player.message.emit("뒤가 조용하다. 아이들이 안 따라오고 있다")
 		return
 	for k: Vector2i in forts.here:
 		if s.inside or not forts.alive(k) or forts.gate_at(k).distance_to(s.position) > 300.0 or player.position.distance_to(s.position) > 400.0:
@@ -238,7 +238,7 @@ func _escort(s: Survivor, d: float) -> void:
 		forts.here[k]["say"] = 0.0
 		forts._hush(k, "애들이잖아… 문 열어요, 얼른! 거기 당신도 고마워요" if forts.mood(k) < 4 else "세상에, 어디서 데려왔어요? 이리 와, 얘들아", 6.0)
 		player.vit.cheer(14.0)
-		player.vit.feel("proud", 26.0, "아이 둘을 문 안까지 데려다줬어요. 끝까지 손을 흔들었어요")
+		player.vit.feel("proud", 26.0, "아이 둘을 문 안까지 데려다줬다. 끝까지 손을 흔들었다")
 		player.gain_tree_xp("trade", 12.0)
 		s.queue_free()
 		return
@@ -444,7 +444,7 @@ func _tap(s: Survivor) -> void:
 	world.make_noise(s.position, 170.0)
 	if not s.mind.get("heard", false):
 		s.mind["heard"] = true
-		player.message.emit("어디선가 유리창을 두드리는 소리가 나요. 세 번씩, 끊어서")
+		player.message.emit("어디선가 유리창을 두드리는 소리가 난다. 세 번씩, 끊어서")
 
 
 # ---------------------------------------------------------------- 약탈자 소굴
@@ -574,7 +574,7 @@ func _check_lair(key: Vector2i) -> void:
 	if int(l["left"]) > 0:
 		return
 	l["cleared"] = maxi(1, cycle.day)
-	player.message.emit("소굴이 조용해졌어요" + ("" if l["held"].is_empty() else ". 누가 철창을 흔들고 있어요"))
+	player.message.emit("소굴이 조용해졌다" + ("" if l["held"].is_empty() else ". 누가 철창을 흔들고 있다"))
 	# 시달리던 요새들이 소식을 들어요
 	for f: Vector2i in forts.state:
 		if forts.alive(f) and Traces._cheb(f, key) <= 12:
@@ -657,10 +657,10 @@ class RoamAsk extends Ask:
 				var gift: String = ["antibiotic", "shield", "ammo:rifle", "fuel", "part"][randi() % 5]
 				player.add_item(gift, 8 if gift.begins_with("ammo") else 1)
 				m["wait"] = 60.0
-				line = "…누가요? 저를 아직 찾는다고요? (한참 말이 없어요) 이거 받아요. %s. 그 벽보, 어디 있었는지 알려 줘요." % Gear.label(gift)])
+				line = "…누가요? 저를 아직 찾는다고요? (한참 말이 없다) 이거 받아요. %s. 그 벽보, 어디 있었는지 알려 줘요." % Gear.label(gift)])
 		match m["kind"]:
 			"sib":
-				return [["손 흔들어 주기", func() -> void: line = "(말없이 옷자락만 더 꼭 쥐어요)"]]
+				return [["손 흔들어 주기", func() -> void: line = "(말없이 옷자락만 더 꼭 쥔다)"]]
 			"kids":
 				return _kid_acts(m)
 			"stay", "guest":
@@ -702,7 +702,7 @@ class RoamAsk extends Ask:
 				m["fed"] = true
 				m["wait"] = 120.0
 				player.vit.cheer(9.0)
-				player.vit.feel("proud", 7.0, "동생부터 먹이던 아이가 생각나요")
+				player.vit.feel("proud", 7.0, "동생부터 먹이던 아이가 생각난다")
 				line = "너 먼저 먹어. 천천히. …고맙습니다."])
 		if not m.get("follow", false):
 			var k := home.nearest_fort(true)
@@ -714,7 +714,7 @@ class RoamAsk extends Ask:
 			out.append(["혼자 가야 한다고 하기", func() -> void:
 				s.say("…네. 우리도 갈 데 있어요")
 				if not m["fed"]:
-					player.vit.feel("guilt", 9.0, "길에 두고 온 아이 둘이 자꾸 생각나요")
+					player.vit.feel("guilt", 9.0, "길에 두고 온 아이 둘이 자꾸 생각난다")
 				home.send_off(s, 85.0)
 				done = true])
 		else:
@@ -790,7 +790,7 @@ class RoamAsk extends Ask:
 				lost.append(Gear.label(id))
 		player.money -= player.money / 3
 		s.say("착하네. 따라오지 마")
-		player.message.emit("빼앗겼어요: %s" % ", ".join(lost) if not lost.is_empty() else "가져갈 것도 없다며 혀를 차요")
+		player.message.emit("빼앗겼다: %s" % ", ".join(lost) if not lost.is_empty() else "가져갈 것도 없다며 혀를 찬다")
 		player.vit.cheer(-10.0)
 		home.send_off(s, 190.0)
 		done = true
@@ -803,8 +803,8 @@ class RoamAsk extends Ask:
 		if m["kind"] != "done" and not clue.is_empty():
 			m["look"] = clue[m["clue"] % clue.size()]
 		if m["kind"] in ["kids", "sib"]:
-			m["look"] = "동생 손을 놓지 않아요. 둘 다 신발이 짝짝이예요" if m["kind"] == "kids" else "내 가방만 빤히 봐요"
-		var out: Array[String] = ["%s  ·  %s" % ["떠도는 사람" if s.kid == 0 else "아이 둘", s.who], "", "[ %s ]" % (m.get("look", "가방끈을 꼭 쥐고 있어요") if m["kind"] != "rob" else "총구가 내 가슴을 보고 있어요")]
+			m["look"] = "동생 손을 놓지 않는다. 둘 다 신발이 짝짝이다" if m["kind"] == "kids" else "내 가방만 빤히 본다"
+		var out: Array[String] = ["%s  ·  %s" % ["떠도는 사람" if s.kid == 0 else "아이 둘", s.who], "", "[ %s ]" % (m.get("look", "가방끈을 꼭 쥐고 있다") if m["kind"] != "rob" else "총구가 내 가슴을 보고 있다")]
 		if line != "":
 			out.append_array(["", "\"%s\"" % line])
 		out.append("")
@@ -844,7 +844,7 @@ class CellAsk extends Ask:
 			return []
 		var out := [["같이 나가자고 하기", func() -> void:
 			if home.main.company.mates().size() >= Company.MOST:
-				player.message.emit("셋이 넘으면 눈에 띄어요")
+				player.message.emit("셋이 넘으면 눈에 띈다")
 				return
 			var f: Friend = home.main.company.meet(s.position, false)
 			f.who = s.who
@@ -866,7 +866,7 @@ class CellAsk extends Ask:
 			elif player.get_item("can") > 0:
 				player.add_item("can", -1)
 			else:
-				player.message.emit("나눠 줄 것이 없어요")
+				player.message.emit("나눠 줄 것이 없다")
 				return
 			s.say("이 은혜는 꼭 갚을게요. 가족이 있는 데로 가 볼게요")
 			player.vit.cheer(8.0)

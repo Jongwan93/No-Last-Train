@@ -48,7 +48,7 @@ func close() -> void:
 
 
 func _hard_text() -> String:
-	var lines: Array[String] = ["어려운 선택", "", "마주치면 어느 쪽이든 마음에 남는 일들이에요.", "끄면 앞으로 안 생기고, 벌어지던 일도 거기서 끝나요.", "", "  -   전부: %s" % ("켬" if Difficulty.hard else "끔"), ""]
+	var lines: Array[String] = ["어려운 선택", "", "마주치면 어느 쪽이든 마음에 남는 일들이다.", "끄면 앞으로 안 생기고, 벌어지던 일도 거기서 끝난다.", "", "  -   전부: %s" % ("켬" if Difficulty.hard else "끔"), ""]
 	for i in Choices.LIST.size():
 		var e: Array = Choices.LIST[i]
 		lines.append("  %d   %s: %s" % [(i + 1) % 10, e[1], "켬" if Choices.allowed(e[0]) else "끔"])
@@ -74,12 +74,12 @@ func text() -> String:
 		"  0   %s" % ("저장하고 끝내기" if main.can_save() else "끝내기"),
 	]
 	if not main.can_save():
-		lines.append("        안전 구역 밖이라 지금은 저장할 수 없어요")
+		lines.append("        안전 구역 밖이라 지금은 저장할 수 없다")
 	if _sure != "":
 		lines.append("")
-		lines.append("한 번 더 누르면 %s" % ("처음 화면으로 가요" if _sure == "title" else "끝내요") + ". 마지막 저장 뒤에 한 일은 사라져요")
+		lines.append("한 번 더 누르면 %s" % ("처음 화면으로 간다" if _sure == "title" else "끝낸다") + ". 마지막 저장 뒤에 한 일은 사라진다")
 	lines.append("")
-	lines.append("조작 안내는 F1, 난이도는 F2 (이 창을 닫고 누르세요)")
+	lines.append("조작 안내는 F1, 난이도는 F2 (이 창을 닫고 누르기)")
 	return "\n".join(lines)
 
 
@@ -139,7 +139,7 @@ func press(key: int) -> void:
 				if SaveGame.write(main):
 					_go(how)
 					return
-				hud.show_message("저장에 실패했어요", 3.0)
+				hud.show_message("저장에 실패했다", 3.0)
 			if asked == how:
 				_go(how)
 				return

@@ -127,7 +127,7 @@ func pockets(c: Dictionary) -> String:
 		var paper: String = main.radio.eaves.scrap_of_paper()
 		if paper != "":
 			out.append(paper)
-	return "주머니에 아무것도 없어요" if out.is_empty() else "주머니에서 나왔어요: " + ", ".join(out)
+	return "주머니에 아무것도 없다" if out.is_empty() else "주머니에서 나왔다: " + ", ".join(out)
 
 
 func smear(c: Dictionary) -> void:
@@ -136,7 +136,7 @@ func smear(c: Dictionary) -> void:
 	player.vit.dirt = 100.0
 	player.vit.cheer(-9.0 * player.perk_f("gloom", 1.0))
 	get_tree().call_group("fx_view", "burst", player.position, player.lift, Color("6a1c1c"), 12)
-	player.message.emit("역겨운 것을 온몸에 발랐어요. 천천히 움직이면 저들은 나를 못 알아봐요")
+	player.message.emit("역겨운 것을 온몸에 발랐다. 천천히 움직이면 저들은 나를 못 알아본다")
 	# 열린 상처에 닿으면 곪아요.
 	for id: String in player.wounds:
 		if player.wounds[id]["kind"] != "bruise" and not player.wounds[id].has("germ") and randf() < 0.6:
@@ -161,24 +161,24 @@ class BodyAsk extends Ask:
 		out.append(["끌어 옮기기", func() -> void:
 			home.dragging = c
 			done = true
-			player.message.emit("두 발을 잡았어요. E를 누르면 내려놓아요")])
+			player.message.emit("두 발을 잡았다. E를 누르면 내려놓는다")])
 		if dead_one() and not c["opened"]:
 			out.append(["속을 꺼내 몸에 바르기", func() -> void:
 				if not (player.weapons.has("knife") or player.weapons.has("hatchet")):
-					player.message.emit("날붙이가 있어야 해요")
+					player.message.emit("날붙이가 있어야 한다")
 					return
 				player.begin_chore(6.0, func() -> void: home.smear(c), "splash")])
 		out.append(["묻기", func() -> void:
 			if world.tile_at(world.cell_of(c["pos"])) != "," and world.tile_at(world.cell_of(c["pos"])) != ":":
-				player.message.emit("흙이 있는 데로 옮겨야 해요")
+				player.message.emit("흙이 있는 데로 옮겨야 한다")
 				return
 			player.begin_chore(9.0, func() -> void:
 				home.list.erase(c)
 				player.vit.cheer(5.0 if not dead_one() else 1.0)
-				player.message.emit("흙을 덮었어요"), "land")])
+				player.message.emit("흙을 덮었다"), "land")])
 		out.append(["태우기", func() -> void:
 			if player.fire_starter() == "":
-				player.message.emit("불을 붙일 것이 없어요 (라이터와 소주나 연료통)")
+				player.message.emit("불을 붙일 것이 없다 (라이터와 소주나 연료통)")
 				return
 			player.burn_fuel()
 			home.main.fire.ignite(world.cell_of(c["pos"]), 1.6)])
@@ -186,7 +186,7 @@ class BodyAsk extends Ask:
 
 	func text() -> String:
 		var old: float = world.now - c["at"]
-		var state := "아직 따뜻해요" if old < 900.0 else ("뻣뻣해요" if old < Corpses.ROTTEN else ("썩는 냄새가 나요" if old < 22000.0 else "형체만 남았어요"))
+		var state := "아직 따뜻하다" if old < 900.0 else ("뻣뻣하다" if old < Corpses.ROTTEN else ("썩는 냄새가 난다" if old < 22000.0 else "형체만 남았다"))
 		var out: Array[String] = ["시체", "", "[ %s ]" % state]
 		out.append_array(Ask.list(acts()))
 		out.append_array(["", "E: 물러서기"])

@@ -95,9 +95,9 @@ func _is_from(t: Trader) -> bool:
 func talk(t: Trader) -> String:
 	if not active.is_empty():
 		if not _is_from(t):
-			return "이미 맡은 의뢰가 있어요 (%s)" % active["from"]
+			return "이미 맡은 의뢰가 있다 (%s)" % active["from"]
 		if not done():
-			return "아직 못 끝냈어요. 포기하려면 Shift+J"
+			return "아직 못 끝냈다. 포기하려면 Shift+J"
 		var pay: int = active["reward"]
 		player.money += pay
 		t.reputation = minf(100.0, t.reputation + 12.0)
@@ -105,14 +105,14 @@ func talk(t: Trader) -> String:
 		player.gain_tree_xp("combat", 20.0)
 		active = {}
 		finished += 1
-		return "의뢰 완료! %d원을 받았어요 (평판 +12)" % pay
+		return "의뢰 완료! %d원을 받았다 (평판 +12)" % pay
 	var o := offer_of(t)
 	if o.is_empty() or o.get("taken", false):
-		return "오늘은 더 맡길 일이 없대요. 내일 아침에 다시 물어보세요"
+		return "오늘은 더 맡길 일이 없다고 한다. 내일 아침에 다시 물어보자"
 	active = o.duplicate()
 	active["due"] = cycle.day + DAYS
 	o["taken"] = true
-	return "의뢰를 맡았어요. 어디인지는 오른쪽 위와 전체 지도(N)에 나와요"
+	return "의뢰를 맡았다. 어디인지는 오른쪽 위와 전체 지도(N)에 나온다"
 
 
 func give_up(t: Trader) -> String:
@@ -120,7 +120,7 @@ func give_up(t: Trader) -> String:
 		return ""
 	active = {}
 	t.reputation = maxf(0.0, t.reputation - FAIL_REP * 0.5)
-	return "의뢰를 포기했어요 (평판 -%d)" % int(FAIL_REP * 0.5)
+	return "의뢰를 포기했다 (평판 -%d)" % int(FAIL_REP * 0.5)
 
 
 ## 좀비가 쓰러질 때마다 불려요 (zombie.gd). 부탁받은 구역과 바로 옆 구역까지 쳐줘요.
@@ -132,7 +132,7 @@ func on_kill(pos: Vector2) -> void:
 		return
 	active["have"] += 1
 	if done():
-		notice.emit("부탁받은 만큼 정리했어요. %s에 돌아가서 보고하세요" % active["from"])
+		notice.emit("부탁받은 만큼 정리했다. %s에 돌아가서 보고하자" % active["from"])
 
 
 ## 야영지 약탈자가 쓰러질 때마다 불려요 (raider.gd).
@@ -141,7 +141,7 @@ func on_camp_kill() -> void:
 		return
 	active["have"] += 1
 	if done():
-		notice.emit("야영지를 소탕했어요. %s에 돌아가서 보고하세요" % active["from"])
+		notice.emit("야영지를 소탕했다. %s에 돌아가서 보고하자" % active["from"])
 
 
 func _process(delta: float) -> void:
@@ -217,7 +217,7 @@ func on_search(pos: Vector2) -> void:
 	active["tries"] += 1
 	if _rng.randf() < FIND_CHANCE or active["tries"] >= FIND_SURE:
 		active["have"] = 1
-		notice.emit("%s을(를) 찾았어요! %s에 가져다주세요" % [active["thing"], active["from"]])
+		notice.emit("%s을(를) 찾았다! %s에 가져다주자" % [active["thing"], active["from"]])
 
 
 ## 아침마다: 새 의뢰가 나오고, 기한이 지난 의뢰는 실패해요.
@@ -228,7 +228,7 @@ func on_new_day(traders: Dictionary) -> void:
 	var cell := Vector2i(active["tx"], active["ty"])
 	if traders.has(cell):
 		traders[cell].reputation = maxf(0.0, traders[cell].reputation - FAIL_REP)
-	notice.emit("의뢰 기한이 지났어요. %s의 평판이 떨어졌어요" % active["from"])
+	notice.emit("의뢰 기한이 지났다. %s의 평판이 떨어졌다" % active["from"])
 	active = {}
 
 
@@ -257,7 +257,7 @@ func note() -> String:
 	var to := Vector2(goal_cell() - world.cell_of(player.position))
 	var way := ""
 	if not done() and active["kind"] != "camp" and world.sector_key(world.cell_of(player.position)) == target():
-		way = "여기예요"
+		way = "여기다"
 	else:
 		# 화면은 45도 돌아가 있어서, 화면에서 보이는 방향으로 바꿔서 알려줘요.
 		var turn := posmod(roundi(Vector2(to.x - to.y, (to.x + to.y) * 0.5).angle() / (PI / 4.0)), 8)
@@ -274,11 +274,11 @@ func menu_lines(t: Trader) -> String:
 		return ""
 	if not active.is_empty():
 		if not _is_from(t):
-			return "[ 용병 의뢰 ]  %s에서 맡은 일을 하는 중이에요" % active["from"]
+			return "[ 용병 의뢰 ]  %s에서 맡은 일을 하는 중이다" % active["from"]
 		return "[ 용병 의뢰 ]  %s\n  J   %s" % [_what(active), "보고하고 %d원 받기" % active["reward"] if done() else "아직 하는 중 (Shift+J: 포기)"]
 	var o := offer_of(t)
 	if o.is_empty() or o.get("taken", false):
-		return "[ 용병 의뢰 ]  오늘은 맡길 일이 없어요"
+		return "[ 용병 의뢰 ]  오늘은 맡길 일이 없다"
 	return "[ 용병 의뢰 ]  %s\n  J   맡기 → 보상 %d원   (%d일 안에)" % [_what(o), o["reward"], DAYS]
 
 

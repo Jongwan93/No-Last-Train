@@ -54,7 +54,7 @@ func buy_price(item: String) -> int:
 func sell(p: Player, item: String) -> String:
 	var name: String = Player.ITEM_NAME[item]
 	if p.get_item(item) <= 0:
-		return "팔 %s이(가) 없어요" % name
+		return "팔 %s이(가) 없다" % name
 	var price := sell_price(item)
 	p.add_item(item, -1)
 	p.money += price
@@ -66,45 +66,45 @@ func sell(p: Player, item: String) -> String:
 		defense = minf(100.0, defense + 3.0)
 	elif item == "food" or item == "bandage":
 		population = minf(100.0, population + 2.0)
-	return "%s 1개를 %d원에 팔았어요" % [name, price]
+	return "%s 1개를 %d원에 팔았다" % [name, price]
 
 
 func buy(p: Player, item: String) -> String:
 	var name: String = Player.ITEM_NAME[item]
 	var price := buy_price(item)
 	if p.money < price:
-		return "돈이 모자라요 (%d원 필요)" % price
+		return "돈이 모자란다 (%d원 필요)" % price
 	p.money -= price
 	p.add_item(item, 1)
 	buy_mult[item] = minf(2.0, buy_mult[item] + BUY_RISE)
-	return "%s 1개를 %d원에 샀어요" % [name, price]
+	return "%s 1개를 %d원에 샀다" % [name, price]
 
 
 func deliver(p: Player) -> String:
 	if contract["done"]:
-		return "오늘 의뢰는 이미 끝냈어요. 내일 아침에 새 의뢰가 나와요"
+		return "오늘 의뢰는 이미 끝냈다. 내일 아침에 새 의뢰가 나온다"
 	var item: String = contract["item"]
 	var count: int = contract["count"]
 	if p.get_item(item) < count:
-		return "%s이(가) 아직 모자라요 (%d / %d)" % [Player.ITEM_NAME[item], p.get_item(item), count]
+		return "%s이(가) 아직 모자란다 (%d / %d)" % [Player.ITEM_NAME[item], p.get_item(item), count]
 	p.add_item(item, -count)
 	p.money += contract["reward"]
 	contract["done"] = true
 	reputation = minf(100.0, reputation + 8.0)
 	p.gain_tree_xp("trade", 15.0)
-	return "의뢰 완료! %d원을 받았어요" % contract["reward"]
+	return "의뢰 완료! %d원을 받았다" % contract["reward"]
 
 
 func buy_bag(p: Player) -> String:
 	var id := next_bag(p)
 	if id == "":
-		return "더 큰 가방은 없어요"
+		return "더 큰 가방은 없다"
 	var price: int = BAGS[id]
 	if p.money < price:
-		return "돈이 모자라요 (%d원 필요)" % price
+		return "돈이 모자란다 (%d원 필요)" % price
 	p.money -= price
 	p.give_armor(id)
-	return "%s을(를) 샀어요" % Gear.ARMORS[id]["name"]
+	return "%s을(를) 샀다" % Gear.ARMORS[id]["name"]
 
 
 ## 지금 가진 것보다 한 단계 큰 가방
@@ -120,16 +120,16 @@ func next_bag(p: Player) -> String:
 ## 평판이 높으면 이 거점 사람을 내 거점의 주민으로 소개받아요. 빈 침상이 있어야 해요.
 func hire(p: Player, world: WorldMap) -> String:
 	if reputation < HIRE_REP:
-		return "아직 믿음이 부족해요 (평판 %d 필요, 지금 %d)" % [int(HIRE_REP), int(reputation)]
+		return "아직 믿음이 부족하다 (평판 %d 필요, 지금 %d)" % [int(HIRE_REP), int(reputation)]
 	var bed := world.free_bed()
 	if bed.x < 0:
-		return "내 거점에 빈 침상이 없어요"
+		return "내 거점에 빈 침상이 없다"
 	if p.money < HIRE_PRICE:
-		return "돈이 모자라요 (%d원 필요)" % HIRE_PRICE
+		return "돈이 모자란다 (%d원 필요)" % HIRE_PRICE
 	p.money -= HIRE_PRICE
 	var who := world.random_name()
 	world.set_resident(bed, who)
-	return "%s이(가) 내 거점으로 갔어요. 침상에서 일을 맡기세요" % who
+	return "%s이(가) 내 거점으로 갔다. 침상에서 일을 맡길 수 있다" % who
 
 
 ## 장비 쪽에서 파는 것들: [{"item", "count", "price", "rep"}]
@@ -187,19 +187,19 @@ func buy_gear(p: Player, index: int, tab: int = 0) -> String:
 	var g: Dictionary = all[index]
 	var name := Gear.label(g["item"])
 	if reputation < g["rep"]:
-		return "이 거점의 평판이 %d는 돼야 팔아요 (지금 %d)" % [g["rep"], int(reputation)]
+		return "이 거점의 평판이 %d는 돼야 판다 (지금 %d)" % [g["rep"], int(reputation)]
 	var item: String = g["item"]
 	if Gear.is_single(item) and p.get_item(item) > 0:
-		return "%s은(는) 이미 있어요" % name
+		return "%s은(는) 이미 있다" % name
 	var price := gear_price(index, tab)
 	if p.money < price:
-		return "돈이 모자라요 (%d원 필요)" % price
+		return "돈이 모자란다 (%d원 필요)" % price
 	p.money -= price
 	if item.begins_with("pet:"):
 		p.get_tree().call_group("ranch", "arrive", item.substr(4))
-		return "%s을(를) 넘겨받았어요. 이제 따라와요" % name
+		return "%s을(를) 넘겨받았다. 이제 따라온다" % name
 	p.add_item(item, g["count"])
-	return "%s 샀어요" % Items.ko(name, "을를")
+	return "%s 샀다" % Items.ko(name, "을를")
 
 
 ## 내 자잘한 물건 가운데 넘길 수 있는 것 (열 가지까지)
@@ -221,7 +221,7 @@ func _take_stuff(p: Player, index: int) -> String:
 	p.money += price
 	if Items.LIST[id].has("eat"):
 		population = minf(100.0, population + 0.5)
-	return "%s 넘기고 %d원을 받았어요" % [Items.ko(Items.LIST[id]["name"], "을를"), price]
+	return "%s 넘기고 %d원을 받았다" % [Items.ko(Items.LIST[id]["name"], "을를"), price]
 
 
 func gear_menu_text(p: Player, tab: int = 0) -> String:
@@ -235,7 +235,7 @@ func gear_menu_text(p: Player, tab: int = 0) -> String:
 		for i in ids.size():
 			lines.append("  %d   %s   +%d원      (가진 것 %d)" % [(i + 1) % 10, Items.LIST[ids[i]]["name"], stuff_price(ids[i]), p.stuff[ids[i]]])
 		if ids.is_empty():
-			lines.append("넘길 만한 잔물건이 없어요")
+			lines.append("넘길 만한 잔물건이 없다")
 	for i in all.size():
 		var g: Dictionary = all[i]
 		var item: String = g["item"]
@@ -253,9 +253,9 @@ func gear_menu_text(p: Player, tab: int = 0) -> String:
 		lines.append("  %d   %s   -%d원%s" % [(i + 1) % 10, name, gear_price(i, tab), note])
 	lines.append("")
 	if tab in [1, 3, 4, 5]:
-		lines.append("아침마다 들어오는 %s 달라요" % ("짐승이" if tab == 4 else "물건이"))
+		lines.append("아침마다 들어오는 %s 다르다" % ("짐승이" if tab == 4 else "물건이"))
 	if tab == 4:
-		lines.append("내 짐승을 이 거점에 데려오면 넘길 수도 있어요 (곁에서 X)")
+		lines.append("내 짐승을 이 거점에 데려오면 넘길 수도 있다 (곁에서 X)")
 	lines.append("지금 든 것: %s" % p.weapon_text())
 	if tab == 0:
 		lines.append("방어구: %s" % p.armor_text())
@@ -306,7 +306,7 @@ func menu_text(p: Player, bounty: String = "") -> String:
 	lines.append("  C   연료통   -%d원      (가진 것 %d)" % [buy_price("fuel"), p.fuel])
 	lines.append("")
 	if contract["done"]:
-		lines.append("[ 의뢰 ]  오늘 의뢰 완료. 내일 아침에 새 의뢰가 나와요")
+		lines.append("[ 의뢰 ]  오늘 의뢰 완료. 내일 아침에 새 의뢰가 나온다")
 	else:
 		var item: String = contract["item"]
 		lines.append("[ 의뢰 ]  %s %d개 납품 → 보상 %d원   (가진 것 %d)" % [
@@ -316,10 +316,10 @@ func menu_text(p: Player, bounty: String = "") -> String:
 		lines.append(bounty)
 	lines.append("")
 	var bag := next_bag(p)
-	lines.append("  9   %s   -%d원" % [Gear.ARMORS[bag]["name"], BAGS[bag]] if bag != "" else "  9   (더 큰 가방은 없어요)")
+	lines.append("  9   %s   -%d원" % [Gear.ARMORS[bag]["name"], BAGS[bag]] if bag != "" else "  9   (더 큰 가방은 없다)")
 	lines.append("  Y   주민 소개받기   -%d원   (평판 %d부터, 빈 침상 필요)" % [HIRE_PRICE, int(HIRE_REP)])
 	lines.append("부품을 팔면 방어가 올라 이 근처 좀비가 줄고,")
-	lines.append("음식·붕대를 팔면 인구가 늘어 내 가게에 손님이 늘어요.")
+	lines.append("음식·붕대를 팔면 인구가 늘어 내 가게에 손님이 늘어난다.")
 	lines.append("Q: 무기·방어구·탄약·가축 보기      E: 닫기")
 	return "\n".join(lines)
 

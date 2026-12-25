@@ -177,10 +177,10 @@ func start(e: Dictionary) -> void:
 		"crash":
 			var way := (pos - player.position).normalized().rotated(_rng.randf_range(0.7, 1.6))
 			_launch("helicopter", pos - way * 2600.0, pos, "crash", e)
-			player.message.emit("헬기 소리가 이상해요. 엔진이 쿨럭거려요")
+			player.message.emit("헬기 소리가 이상하다. 엔진이 쿨럭거린다")
 		"gunship":
 			_launch("helicopter", player.position + Vector2.from_angle(_rng.randf() * TAU) * 2800.0, player.position, "gun", e)
-			player.message.emit("낮게 나는 헬기 소리가 이쪽으로 와요")
+			player.message.emit("낮게 나는 헬기 소리가 이쪽으로 온다")
 		"shots":
 			e["step"] = 2
 			_volley(pos, 14)
@@ -363,7 +363,7 @@ func march(n: int) -> bool:
 			var z: Zombie = main.make_zombie_at(world.center_of(c), "walker")
 			z.runs = false
 			horde.append(z)
-	player.message.emit("발밑이 낮게 울려요. 수많은 발이 끌리는 소리예요")
+	player.message.emit("발밑이 낮게 울린다. 수많은 발이 끌리는 소리다")
 	Sfx.play_toward("night", from, -10.0, 0.7)
 	return horde.size() > 0
 

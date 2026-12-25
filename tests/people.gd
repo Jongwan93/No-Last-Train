@@ -392,7 +392,11 @@ func orphans(m) -> void:
 	for who in ["kid", "kidl"]: for pose in ["idle", "walk", "run", "sit"]: ok(not Art.layers(who, pose, 3).is_empty(), "%s %s" % [who, pose])
 	ok(kids.all(func(s): return not s.gun and s.hold == "" and not s.is_in_group("residents")), "nobody hunts them"); var one: Survivor = kids[0]; one.hurt(500.0); ok(one.health == Survivor.HP, "nothing hurts them")
 	ok(F.mood(key) == 2 and aimed(m, key) == 0, "wary, but no gun")
-	var z = m._make_zombie(m.world.cell_of(one.position) + Vector2i(0, 1), "walker"); z.set_process(false); var was := one.position; one._home = one.spots[-1] if one.spots[-1].distance_to(was) > 100.0 else one.spots[0]; await wait(1.2); ok(one.position.distance_to(was) > 40.0 and one.running or one.position.distance_to(one._home) < 60.0, "runs from the dead"); clear_out(m)
+	var z = m._make_zombie(m.world.cell_of(one.position) + Vector2i(0, 1), "walker"); z.set_process(false); var was := one.position; one._home = one.spots[-1] if one.spots[-1].distance_to(was) > 100.0 else one.spots[0]; var ran := false
+	for i in 40:
+		await wait(0.05); ran = one.running and one.position.distance_to(was) > 40.0
+		if ran: break
+	ok(ran, "runs from the dead"); clear_out(m)
 	F.like(key, 40.0); ok(F.mood(key) >= F.need(key), "a few gifts and the door opens"); stand(m, key, 6); await wait(0.6); one = F.here[key]["folk"].filter(func(s): return s.kid > 0)[0]
 	var ask := Forts.FortAsk.new(F, key, one); m.open_ask(ask); p.add_item("can", 1); var gloom: float = 60.0; p.vit.gloom = gloom
 	ok(ask.acts().size() == 3 and ask.text().contains("(아이)"), "children talk"); ask.pressed(1, false); ok(p.get_item("can") == 0 or p.vit.gloom < gloom, "gave a can"); ask.pressed(1, false); ok(p.vit.gloom < gloom - 10.0, "a story helps me too")

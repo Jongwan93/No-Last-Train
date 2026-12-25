@@ -167,7 +167,7 @@ func _ready() -> void:
 	cycle.day_started.connect(_on_day)
 	cycle.raid_wave.connect(func(count: int) -> void:
 		if not sleep.passes_by():
-			_spawn_raid(count, "또 신음 소리가 가까워져요"))
+			_spawn_raid(count, "또 신음 소리가 가까워진다"))
 	weather = Weather.new()
 	weather.world = world
 	add_child(weather)
@@ -455,23 +455,23 @@ func _ready() -> void:
 	for key: Vector2i in world.loaded_keys():
 		people.arrive(key)
 		story.arrive(key)
-	world.zone_formed.connect(func() -> void: hud.show_message("출입구를 다 막았어요. 여기서는 마음 놓고 쉴 수 있어요", 2.5))
+	world.zone_formed.connect(func() -> void: hud.show_message("출입구를 다 막았다. 여기서는 마음 놓고 쉴 수 있다", 2.5))
 	world.fence_broken.connect(func(c: Vector2i) -> void:
-		hud.show_message("덩치가 울타리를 부쉈어요!", 2.0)
+		hud.show_message("덩치가 울타리를 부쉈다!", 2.0)
 		Sfx.play("break", world.center_of(c))
 		shake(4.0))
 	world.car_broken.connect(func(c: Vector2i) -> void:
-		hud.show_message("길을 막아 둔 차가 망가졌어요!", 2.5)
+		hud.show_message("길을 막아 둔 차가 망가졌다!", 2.5)
 		Sfx.play("break", world.center_of(c))
 		shake(4.0))
 	world.barricade_broken.connect(func(c: Vector2i) -> void:
 		Sfx.play("break", world.center_of(c))
 		shake(4.0))
 	shop.notice.connect(func(text: String) -> void:
-		if text.contains("사 갔어요"):
+		if text.contains("사 갔다"):
 			Sfx.play("bell"))
 	_last_money = player.money
-	world.barricade_broken.connect(func(_c: Vector2i) -> void: hud.show_message("바리케이드가 부서졌어요!", 2.0))
+	world.barricade_broken.connect(func(_c: Vector2i) -> void: hud.show_message("바리케이드가 부서졌다!", 2.0))
 
 
 func _process(delta: float) -> void:
@@ -500,7 +500,7 @@ func _process(delta: float) -> void:
 	if player.in_safe_zone and not _was_safe and _since_save > 60.0 and not player.dead \
 			and world.is_base(world.cell_of(player.position)):
 		_want_save = true
-		_save_note = "안전 구역에 들어와서 자동 저장했어요"
+		_save_note = "안전 구역에 들어와서 자동 저장했다"
 	_was_safe = player.in_safe_zone
 	view.fire_at = bounty.fire_at()
 	fire_lamp.enabled = view.fire_at.is_finite() and cycle.darkness > 0.05
@@ -591,7 +591,7 @@ func _process(delta: float) -> void:
 		if SaveGame.write(self):
 			hud.show_message(_save_note, 3.0)
 		else:
-			hud.show_message("저장에 실패했어요", 3.0)
+			hud.show_message("저장에 실패했다", 3.0)
 	# 밤이 깊을수록 화면이 푸르게 어두워지고, 캐릭터 주변만 손전등처럼 밝아요.
 	# 계절마다 낮의 빛깔이 조금 달라요.
 	var day_light: Color = [Color(1.0, 1.0, 1.0), Color(1.04, 1.01, 0.96), Color(1.04, 0.99, 0.93), Color(0.96, 0.99, 1.05)][cycle.season()]
@@ -745,9 +745,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == KEY_P and not player.dead:
 		if player.in_safe_zone:
 			_want_save = true
-			_save_note = "저장했어요"
+			_save_note = "저장했다"
 		else:
-			hud.show_message("막힌 곳 안에서 숨을 돌려야 저장할 수 있어요")
+			hud.show_message("막힌 곳 안에서 숨을 돌려야 저장할 수 있다")
 		return
 	if key == KEY_L and not player.dead:
 		if trunk_open:
@@ -761,7 +761,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			trunk_page = 0
 			trunk_of = player.trunk_vehicle()
 		elif player.vehicle != null:
-			hud.show_message("멈춰 서야 짐칸을 열 수 있어요")
+			hud.show_message("멈춰 서야 짐칸을 열 수 있다")
 		return
 	if key == KEY_E and trunk_open:
 		_close_trunk()
@@ -1223,7 +1223,7 @@ func mount_saved(id: String) -> void:
 
 func _dev_menu_text() -> String:
 	return "\n".join([
-		"개발용 시험 메뉴   (게임을 만들면서 시험해 보는 용도예요. F4: 닫기)", "",
+		"개발용 시험 메뉴   (게임을 만들면서 시험해 보는 용도다. F4: 닫기)", "",
 		"  1   자전거 소환", "  2   오토바이 소환", "  3   자동차 소환 (누를 때마다 다른 차)",
 		"  4   보트 소환 (가까운 물 위에)", "  5   헬기 소환", "  6   경비행기 소환 (가까운 도로 위에)", "",
 		"  7   탈것 숙련도 전부 최고로, 교본 전부 받기", "  8   총 하나와 탄약, 맞는 부착물 받기 (누를 때마다 다음 총)", "  9   연료통 5개 받기",
@@ -1254,7 +1254,7 @@ func _dev_key(n: int) -> String:
 					spot = here + Vector2i(dx, dy)
 		probe.free()
 		if spot.x < 0:
-			return "가까이에 %s을(를) 놓을 자리가 없어요" % Vehicle.KINDS[kind]["name"]
+			return "가까이에 %s을(를) 놓을 자리가 없다" % Vehicle.KINDS[kind]["name"]
 		_dev_count += 1
 		var id := "dev,%d,%d" % [Time.get_ticks_msec(), _dev_count]
 		var v := _make_vehicle({"id": id, "kind": kind, "x": world.center_of(spot).x, "y": world.center_of(spot).y,
@@ -1262,14 +1262,14 @@ func _dev_key(n: int) -> String:
 			"shells": Vehicle.GUNS[Vehicle.KINDS[kind]["gun"]]["rounds"] if Vehicle.KINDS[kind].has("gun") else 0})
 		v.used = true
 		_veh_used[id] = true
-		return "%s을(를) %d칸 떨어진 곳에 놓았어요" % [v.label(), int(sqrt(best))]
+		return "%s을(를) %d칸 떨어진 곳에 놓았다" % [v.label(), int(sqrt(best))]
 	if n == 7:
 		for skill: String in player.prof:
 			player.prof[skill] = Books.MAX_LEVEL
 		for skill in Books.ORDER:
 			for lv in range(1, Books.MAX_LEVEL + 1):
 				player.add_item("book:%s%d" % [skill, lv], 1)
-		return "탈것 숙련도를 전부 최고로 올리고 교본을 받았어요"
+		return "탈것 숙련도를 전부 최고로 올리고 교본을 받았다"
 	if n == 8:
 		var guns := Arsenal.GUNS.keys()
 		var id: String = guns[_dev_gun % guns.size()]
@@ -1281,13 +1281,13 @@ func _dev_key(n: int) -> String:
 		for mod: String in Arsenal.MODS:
 			if Arsenal.fits(id, mod) and player.get_item("mod:" + mod) == 0:
 				player.add_item("mod:" + mod, 1)
-		return "%s을(를) 들었어요 (%d / %d)" % [Gear.WEAPONS[id]["name"], (_dev_gun - 1) % guns.size() + 1, guns.size()]
+		return "%s을(를) 들었다 (%d / %d)" % [Gear.WEAPONS[id]["name"], (_dev_gun - 1) % guns.size() + 1, guns.size()]
 	if n == 9:
 		player.add_item("fuel", 5)
-		return "연료통 5개를 받았어요"
+		return "연료통 5개를 받았다"
 	if n == 0:
 		player.add_item("part", 10)
-		return "부품 10개를 받았어요"
+		return "부품 10개를 받았다"
 	return ""
 
 
@@ -1335,7 +1335,7 @@ func _alerts() -> void:
 
 func _on_mains_out() -> void:
 	Sfx.play("blackout")
-	hud.show_message("웅 하던 소리가 멎고, 도시의 불이 한꺼번에 꺼졌어요", 6.0)
+	hud.show_message("웅 하던 소리가 멎고, 도시의 불이 한꺼번에 꺼졌다", 6.0)
 	player.vit.cheer(-10.0)
 
 
@@ -1349,24 +1349,24 @@ func _begin_story(newcomer: Dictionary) -> void:
 	match Era.id:
 		"first":
 			screen.lines = [
-				"어젯밤, 막차가 역에 들어오지 않았어요.",
+				"어젯밤, 막차가 역에 들어오지 않았다.",
 				String(Jobs.find(newcomer["job"])["past"]),
-				"%s 이 집까지 걸어서 왔어요. 밤새 사이렌이 울렸고, 지금은 뚝 그쳤어요." % where,
-				"휴대전화가 울려요.",
+				"%s 이 집까지 걸어서 왔다. 밤새 사이렌이 울렸고, 지금은 뚝 그쳤다." % where,
+				"휴대전화가 울린다.",
 			]
 		"later":
 			screen.lines = [
-				"막차가 끊긴 지 10년이 지났어요.",
-				String(Jobs.find(newcomer["job"])["past"]) + " 이제는 아무도 묻지 않는 이야기예요.",
-				"떠돌다가 %s 이 집에서 겨울을 났어요. 길이었던 곳에 나무가 자라요." % where,
-				"문밖에서 새가 울어요.",
+				"막차가 끊긴 지 10년이 지났다.",
+				String(Jobs.find(newcomer["job"])["past"]) + " 이제는 아무도 묻지 않는 이야기다.",
+				"떠돌다가 %s 이 집에서 겨울을 났다. 길이었던 곳에 나무가 자란다." % where,
+				"문밖에서 새가 운다.",
 			]
 		_:
 			screen.lines = [
-				"방송이 끊긴 지 열하루가 지났어요.",
+				"방송이 끊긴 지 열하루가 지났다.",
 				String(Jobs.find(newcomer["job"])["past"]),
-				"%s 이 집에 숨어 지냈지만, 언제까지 이러고 있을 수는 없어요." % where,
-				"문밖은 아직 조용해요.",
+				"%s 이 집에 숨어 지냈지만, 언제까지 이러고 있을 수는 없다." % where,
+				"문밖은 아직 조용하다.",
 			]
 	events.on_day(1)
 	_show_start(screen)
@@ -1425,7 +1425,7 @@ func _notebook_text() -> String:
 	if todo != "":
 		lines.append_array(["[ 할 만한 일 ]", "  " + todo, ""])
 	lines.append("[ 맡은 일 ]")
-	lines.append("  " + (bounty.note().trim_prefix("의뢰: ") if bounty.note() != "" else "없어요. 생존자 거점의 상인이 일거리를 줘요"))
+	lines.append("  " + (bounty.note().trim_prefix("의뢰: ") if bounty.note() != "" else "없다. 생존자 거점의 상인이 일거리를 준다"))
 	if shop.has_shop():
 		lines.append_array(["", "[ 내 가게 ]", "  평판 %d" % int(shop.reputation)])
 	lines.append_array(["", "J: 덮기"])
@@ -1601,7 +1601,7 @@ func spawn_raiders(count: int) -> void:
 		placed += 1
 	if placed > 0:
 		sleep.wake("")
-		hud.show_message("거점 쪽에서 낯선 고함이 들려요!", 4.0)
+		hud.show_message("거점 쪽에서 낯선 고함이 들린다!", 4.0)
 		Sfx.play("shout")
 
 
@@ -1739,7 +1739,7 @@ func _setup_night_look() -> void:
 func _on_night(_day: int, raid: int) -> void:
 	if sleep.passes_by():
 		return
-	_spawn_raid(raid, "어둠 속에서 신음 소리가 다가와요")
+	_spawn_raid(raid, "어둠 속에서 신음 소리가 다가온다")
 
 
 func _spawn_raid(base_count: int, note: String) -> void:
@@ -1772,7 +1772,7 @@ func _spawn_raid(base_count: int, note: String) -> void:
 ## 아침이 되면 멀리 있는 좀비부터 흩어져서 평소 수로 돌아가고, 먼 곳의 빈 상자 일부가 다시 채워져요.
 func _on_day(_day: int) -> void:
 	_want_save = true
-	_save_note = "밤을 버텼어요. 날이 밝아요 (자동 저장)"
+	_save_note = "밤을 버텼다. 날이 밝는다 (자동 저장)"
 	world.resupply(player.position)
 	if not world.test_map:
 		_rebalance(false)
@@ -2055,7 +2055,7 @@ func _bed_menu_text(bed: Vector2i) -> String:
 		return ""
 	var lines: Array[String] = ["침상", ""]
 	if f["resident"] == "":
-		lines.append("비어 있어요.")
+		lines.append("비어 있다.")
 		lines.append("")
 		lines.append("  1   누워서 자기")
 		if player.stuff.get("journal", 0) > 0 or company.diary.get("by", "") == player.char_name:
@@ -2064,20 +2064,20 @@ func _bed_menu_text(bed: Vector2i) -> String:
 			lines.append("  3   %s의 일지 읽기" % company.diary["by"])
 		lines.append("")
 		lines.append("내 가게의 평판이 %d 이상이면, 물건을 사 간 손님이" % int(ShopSim.RECRUIT_REP))
-		lines.append("가끔 거점에 눌러앉아 주민이 돼요. (지금 평판 %d)" % int(shop.reputation))
+		lines.append("가끔 거점에 눌러앉아 주민이 된다. (지금 평판 %d)" % int(shop.reputation))
 	else:
 		lines.append("주민: %s      맡은 일: %s" % [f["resident"], ROLE_NAMES[f["role"]]])
 		if f["hungry"]:
-			lines.append("배고파서 오늘은 일을 안 해요. 텃밭이 주민 수만큼 필요해요")
+			lines.append("배고파서 오늘은 일을 안 한다. 텃밭이 주민 수만큼 필요하다")
 		lines.append("")
 		lines.append("  1   쉬기")
-		lines.append("  2   경비: 거점 근처의 좀비를 울타리 너머로 창으로 찔러요")
-		lines.append("  3   가게 보기: 창고의 부품을 진열대에 채워요")
+		lines.append("  2   경비: 거점 근처의 좀비를 울타리 너머로 창으로 찌른다")
+		lines.append("  3   가게 보기: 창고의 부품을 진열대에 채운다")
 		lines.append("  4   같이 나가자고 하기")
 		lines.append("  9   내보내기")
 		lines.append("")
-		lines.append("주민은 아침마다 텃밭 열매를 하나씩 먹어요.")
-		lines.append("내가 죽으면 주민 한 명이 뒤를 이어요.")
+		lines.append("주민은 아침마다 텃밭 열매를 하나씩 먹는다.")
+		lines.append("내가 죽으면 주민 한 명이 뒤를 잇는다.")
 	lines.append("")
 	lines.append("E: 닫기")
 	return "\n".join(lines)
@@ -2098,14 +2098,14 @@ func _bed_key(n: int, bed: Vector2i) -> String:
 		return ""
 	if n >= 1 and n <= 3:
 		f["role"] = n - 1
-		return "%s에게 '%s'을(를) 맡겼어요" % [f["resident"], ROLE_NAMES[n - 1]]
+		return "%s에게 '%s'을(를) 맡겼다" % [f["resident"], ROLE_NAMES[n - 1]]
 	if n == 4:
 		bed_open = false
 		return company.take_out(bed)
 	if n == 9:
 		var who: String = f["resident"]
 		world.set_resident(bed, "")
-		return "%s을(를) 내보냈어요" % who
+		return "%s을(를) 내보냈다" % who
 	return ""
 
 
@@ -2129,9 +2129,9 @@ func _on_player_died() -> void:
 	if not mates.is_empty():
 		heir = mates[0].who
 		spot = mates[0].position
-		hud.show_message("%s 쓰러졌어요. 곁에 있던 %s 뒤를 이어요" % [Items.ko(player.char_name, "이가"), Items.ko(heir, "이가")], 3.5)
+		hud.show_message("%s 쓰러졌다. 곁에 있던 %s 뒤를 잇는다" % [Items.ko(player.char_name, "이가"), Items.ko(heir, "이가")], 3.5)
 	elif beds.is_empty():
-		hud.show_message("%s이(가) 쓰러졌어요. 새 생존자 %s이(가) 도시에 들어와요" % [player.char_name, heir], 3.5)
+		hud.show_message("%s이(가) 쓰러졌다. 새 생존자 %s이(가) 도시에 들어온다" % [player.char_name, heir], 3.5)
 	else:
 		var bed: Vector2i = beds[0]
 		heir = world.facilities[bed]["resident"]
@@ -2140,7 +2140,7 @@ func _on_player_died() -> void:
 			if world.walkable(bed + dir, 0):
 				spot = world.center_of(bed + dir)
 				break
-		hud.show_message("%s이(가) 쓰러졌어요. 주민 %s이(가) 뒤를 이어요" % [player.char_name, heir], 3.5)
+		hud.show_message("%s이(가) 쓰러졌다. 주민 %s이(가) 뒤를 잇는다" % [player.char_name, heir], 3.5)
 	await get_tree().create_timer(2.5).timeout
 	if not beds.is_empty():
 		world.set_resident(beds[0], "")
@@ -2162,8 +2162,8 @@ func _on_player_died() -> void:
 		var names: Array[String] = []
 		for id: String in player.traits:
 			names.append(Traits.LIST[id]["name"])
-		hud.show_message("%s은(는) %s 출신이에요 (%s)" % [heir, player.job_name(), ", ".join(names)], 5.0)
+		hud.show_message("%s은(는) %s 출신이다 (%s)" % [heir, player.job_name(), ", ".join(names)], 5.0)
 	_follow()
 	cam.reset_smoothing()
 	_want_save = true
-	_save_note = "지녔던 것은 전부 사라졌지만 거점은 그대로 남았어요"
+	_save_note = "지녔던 것은 전부 사라졌지만 거점은 그대로 남았다"

@@ -15,7 +15,7 @@ const TYPES := {
 	"firehouse": [0.4, 1, 0.1], "barracks": [0.75, 2, 0.4], "armory": [0.95, 2, 0.7], "bank": [0.9, 2, 0.8],
 }
 const OTHER := [0.3, 1, 0.12]
-const GRADE_NAME: Array[String] = ["헐거운 현관 자물쇠예요", "제법 단단한 자물쇠예요", "좋은 자물쇠예요. 쉽지 않겠어요"]
+const GRADE_NAME: Array[String] = ["헐거운 현관 자물쇠다", "제법 단단한 자물쇠다", "좋은 자물쇠다. 쉽지 않겠다"]
 const KEY_FOUND := 0.16           # 문 주변에서 열쇠가 나올 확률
 const CROWBAR_TIME := 4.5
 const CAR_LOCKED := 0.5
@@ -96,7 +96,7 @@ func stops(cell: Vector2i) -> bool:
 		_told = 1.6
 		Sfx.play("rattle", player.position)
 		world.make_noise(player.position, 60.0)
-		player.message.emit("잠겨 있어요")
+		player.message.emit("잠겨 있다")
 	return true
 
 
@@ -114,7 +114,7 @@ func trip(cell: Vector2i) -> void:
 
 func ring(at: Vector2, long: float) -> void:
 	alarms.append([at, long, 0.0, 0.0])
-	player.message.emit("경보가 울려요! 온 동네가 다 듣겠어요")
+	player.message.emit("경보가 울린다! 온 동네가 다 듣겠다")
 
 
 func _process(delta: float) -> void:
@@ -142,7 +142,7 @@ func door_ask(cell: Vector2i) -> Ask:
 
 func kick(cell: Vector2i) -> String:
 	if player.stamina < 18.0 or player.is_busy():
-		return "숨부터 골라야겠어요"
+		return "숨부터 골라야겠다"
 	player.stamina -= 18.0
 	player._act_cooldown = 0.6
 	Sfx.play("bash", player.position)
@@ -151,7 +151,7 @@ func kick(cell: Vector2i) -> String:
 	world.damage_barrier(cell, 9.0 * player.perk_f("melee_damage", 1.0))
 	if randf() < 0.12:
 		player.hurt(4.0, "r_foot", true)
-	return "문이 부서졌어요" if world.tile_at(cell) != "d" else ""
+	return "문이 부서졌다" if world.tile_at(cell) != "d" else ""
 
 
 func pry(cell: Vector2i) -> String:
@@ -166,8 +166,8 @@ func pry(cell: Vector2i) -> String:
 			else:
 				unlock(cell, true)
 				player.open_door(cell)
-		player.message.emit("우지끈, 문이 젖혀졌어요"), "pry")
-	return "틈에 쇠지렛대를 밀어 넣었어요"
+		player.message.emit("우지끈, 문이 젖혀졌다"), "pry")
+	return "틈에 쇠지렛대를 밀어 넣었다"
 
 
 func feel_for_key(cell: Vector2i) -> String:
@@ -176,10 +176,10 @@ func feel_for_key(cell: Vector2i) -> String:
 		if _roll(cell, "key") < KEY_FOUND * (1.6 if info(cell)[1] == 0 else 0.5):
 			opened[cell] = true
 			Sfx.play("door", player.position)
-			player.message.emit("화분 밑에 열쇠가 있었어요")
+			player.message.emit("화분 밑에 열쇠가 있었다")
 		else:
-			player.message.emit("열쇠는 없어요"))
-	return "문틀 위와 화분 밑을 더듬어 봐요"
+			player.message.emit("열쇠는 없다"))
+	return "문틀 위와 화분 밑을 더듬어 본다"
 
 
 class DoorAsk extends Ask:
@@ -195,10 +195,10 @@ class DoorAsk extends Ask:
 		if player.stuff.get("pick", 0) > 0:
 			out.append(["자물쇠 따기", func() -> String:
 				main.open_lock(cell, null)
-				return "", "조용해요. 철사 따개 %d개" % player.stuff["pick"]])
+				return "", "조용하다. 철사 따개 %d개" % player.stuff["pick"]])
 		if player.weapons.has("crowbar"):
-			out.append(["쇠지렛대로 젖히기", func() -> String: return locks.pry(cell), "빠르지만 소리가 커요"])
-		out.append(["문 걷어차기", func() -> String: return locks.kick(cell), "여러 번 차야 하고 아주 시끄러워요"])
+			out.append(["쇠지렛대로 젖히기", func() -> String: return locks.pry(cell), "빠르지만 소리가 크다"])
+		out.append(["문 걷어차기", func() -> String: return locks.kick(cell), "여러 번 차야 하고 아주 시끄럽다"])
 		if not locks.searched.has(cell):
 			out.append(["열쇠 찾아보기", func() -> String: return locks.feel_for_key(cell), ""])
 		return out
@@ -245,8 +245,8 @@ func look_in(v: Vehicle) -> String:
 		v.looked = true
 		if _car(v, "key") < CAR_KEY:
 			v.keyed = true
-			return ["햇빛 가리개에 열쇠가 꽂혀 있어요", "시동 장치에 열쇠가 그대로 있어요", "수납함에 열쇠가 있었어요"][hash(v.id) % 3]
-	return "열쇠가 없어요. 배선을 이으면 걸릴지도 몰라요"
+			return ["햇빛 가리개에 열쇠가 꽂혀 있다", "시동 장치에 열쇠가 그대로 있다", "수납함에 열쇠가 있었다"][hash(v.id) % 3]
+	return "열쇠가 없다. 배선을 이으면 걸릴지도 모른다"
 
 
 func car_ask(v: Vehicle) -> Ask:
@@ -262,7 +262,7 @@ func smash(v: Vehicle) -> String:
 		player.hurt(6.0, "r_hand")
 	if _car(v, "alarm") < CAR_ALARM:
 		ring(v.position, 25.0)
-	return "유리창을 깨고 문을 열었어요"
+	return "유리창을 깨고 문을 열었다"
 
 
 func hotwire(v: Vehicle) -> String:
@@ -271,12 +271,12 @@ func hotwire(v: Vehicle) -> String:
 		if randf() < 0.55 + 0.06 * knack:
 			v.keyed = true
 			Sfx.play("engine", v.position, 4.0)
-			player.message.emit("불꽃이 튀더니 시동이 걸렸어요")
+			player.message.emit("불꽃이 튀더니 시동이 걸렸다")
 		else:
 			Sfx.play("ui", v.position)
 			world.make_noise(v.position, 120.0)
-			player.message.emit("푸드득, 다시 꺼졌어요. 한 번 더 해 봐야겠어요"), "wire")
-	return "핸들 밑의 덮개를 뜯고 전선을 꺼냈어요"
+			player.message.emit("푸드득, 다시 꺼졌다. 한 번 더 해 봐야겠다"), "wire")
+	return "핸들 밑의 덮개를 뜯고 전선을 꺼냈다"
 
 
 class CarAsk extends Ask:
@@ -292,7 +292,7 @@ class CarAsk extends Ask:
 		if player.vehicle == car:
 			out.append(["배선을 이어 시동 걸기", func() -> String:
 				done = true
-				return locks.hotwire(car), "시간이 걸리고, 한 번에 안 될 수도 있어요"])
+				return locks.hotwire(car), "시간이 걸리고, 한 번에 안 될 수도 있다"])
 			out.append(["내리기", func() -> String:
 				done = true
 				player.dismount()
@@ -301,8 +301,8 @@ class CarAsk extends Ask:
 		if player.stuff.get("pick", 0) > 0:
 			out.append(["자물쇠 따기", func() -> String:
 				main.open_lock(Vector2i(-1, -1), car)
-				return "", "조용해요. 철사 따개 %d개" % player.stuff["pick"]])
-		out.append(["유리창 깨기", func() -> String: return locks.smash(car), "소리가 크고, 도난 경보가 울릴 수도 있어요"])
+				return "", "조용하다. 철사 따개 %d개" % player.stuff["pick"]])
+		out.append(["유리창 깨기", func() -> String: return locks.smash(car), "소리가 크고, 도난 경보가 울릴 수도 있다"])
 		return out
 
 	func text() -> String:

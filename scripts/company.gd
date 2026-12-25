@@ -87,13 +87,13 @@ func touch() -> bool:
 ## 주민과 같이 나가요
 func take_out(bed: Vector2i) -> String:
 	if mates().size() >= MOST:
-		return "셋이 넘으면 눈에 띄어요"
+		return "셋이 넘으면 눈에 띈다"
 	var who: String = world.facilities[bed]["resident"]
 	world.set_resident(bed, "")
 	var f := meet(world.center_of(bed), false)
 	f.who = who
 	f.bond = 55.0
-	return "%s 짐을 챙겨 따라나서요" % Items.ko(who, "이가")
+	return "%s 짐을 챙겨 따라나선다" % Items.ko(who, "이가")
 
 
 class TalkAsk extends Ask:
@@ -106,7 +106,7 @@ class TalkAsk extends Ask:
 
 	func acts() -> Array:
 		if f.wild:
-			var out := [["같이 가요", func() -> void:
+			var out := [["같이 가자고 하기", func() -> void:
 				if home.mates().size() >= Company.MOST:
 					f.say("일행이 너무 많네요. 저는 따로 갈게요")
 					return
@@ -116,7 +116,7 @@ class TalkAsk extends Ask:
 				done = true]]
 			out.append(["먹을 것을 나눠 주고 보내기", func() -> void:
 				if not _feed():
-					player.message.emit("나눠 줄 것이 없어요")
+					player.message.emit("나눠 줄 것이 없다")
 					return
 				f.say("잊지 않을게요")
 				player.vit.cheer(12.0)
@@ -126,7 +126,7 @@ class TalkAsk extends Ask:
 				f.queue_free()
 				done = true])
 			return out
-		var out := [["따라와요" if f.stay else "여기서 기다려요", func() -> void:
+		var out := [["따라오라고 하기" if f.stay else "여기서 기다리라고 하기", func() -> void:
 			f.stay = not f.stay
 			f._home = f.position
 			f.say("알겠어요" if f.stay else "가요")]]
@@ -140,7 +140,7 @@ class TalkAsk extends Ask:
 			home.main.trunk_page = 0])
 		out.append(["먹을 것 주기", func() -> void:
 			if not _feed():
-				player.message.emit("줄 것이 없어요")
+				player.message.emit("줄 것이 없다")
 				return
 			f.fed = true
 			f.bond = minf(100.0, f.bond + 7.0)
@@ -148,7 +148,7 @@ class TalkAsk extends Ask:
 		if f.health < Friend.FULL - 5.0:
 			out.append(["상처 감아 주기      (붕대 %d)" % player.bandages, func() -> void:
 				if player.bandages <= 0:
-					player.message.emit("붕대가 없어요")
+					player.message.emit("붕대가 없다")
 					return
 				player.bandages -= 1
 				f.health = minf(Friend.FULL, f.health + 45.0)
@@ -176,7 +176,7 @@ class TalkAsk extends Ask:
 				f.get_parent().remove_child(f)
 				f.queue_free()
 				done = true
-				player.message.emit("%s 침상에 짐을 풀었어요" % Items.ko(f.who, "이가"))])
+				player.message.emit("%s 침상에 짐을 풀었다" % Items.ko(f.who, "이가"))])
 		out.append(["헤어지기", func() -> void:
 			f.say("몸조심해요")
 			if not f.cargo.is_empty():
@@ -201,11 +201,11 @@ class TalkAsk extends Ask:
 	func text() -> String:
 		var out: Array[String] = [f.who, ""]
 		if f.wild:
-			out.append("[ %s ]" % ["지쳐 보여요", "겁에 질려 있어요", "당신을 살펴봐요"][f.who.length() % 3])
+			out.append("[ %s ]" % ["지쳐 보인다", "겁에 질려 있다", "당신을 살펴본다"][f.who.length() % 3])
 		else:
-			var body := "많이 다쳤어요" if f.health < 35.0 else ("조금 다쳤어요" if f.health < 80.0 else "멀쩡해 보여요")
-			var heart := "서먹해해요" if f.bond < 25.0 else ("곧잘 말을 걸어요" if f.bond < 60.0 else "당신을 믿어요")
-			out.append("[ %s · %s%s ]" % [body, heart, "" if f.fed else " · 배고파해요"])
+			var body := "많이 다쳤다" if f.health < 35.0 else ("조금 다쳤다" if f.health < 80.0 else "멀쩡해 보인다")
+			var heart := "서먹해한다" if f.bond < 25.0 else ("곧잘 말을 건다" if f.bond < 60.0 else "당신을 믿는다")
+			out.append("[ %s · %s%s ]" % [body, heart, "" if f.fed else " · 배고파한다"])
 			out.append(Friend.GIFTS[f.gift])
 		out.append_array(Ask.list(acts()))
 		out.append_array(["", "E: 그만 말하기"])
@@ -226,7 +226,7 @@ class TalkAsk extends Ask:
 ## 거점의 침상 맡에서 그동안 배운 것을 적어 둬요. 뒤를 잇는 사람이 읽고 절반쯤 익혀요
 func write() -> String:
 	if player.stuff.get("journal", 0) <= 0 and diary.get("by", "") != player.char_name:
-		return "적을 공책이 없어요"
+		return "적을 공책이 없다"
 	player.begin_chore(9.0, func() -> void:
 		if diary.get("by", "") != player.char_name:
 			player.add_item("journal", -1)
@@ -235,7 +235,7 @@ func write() -> String:
 			levels[t] = player.tree_level[t]
 		diary = {"by": player.char_name, "day": main.cycle.day, "levels": levels, "prof": player.prof.duplicate()}
 		player.vit.cheer(8.0)
-		player.message.emit("그동안 배운 것을 적어서 머리맡에 뒀어요"), "write")
+		player.message.emit("그동안 배운 것을 적어서 머리맡에 뒀다"), "write")
 	return ""
 
 
@@ -259,7 +259,7 @@ func read() -> String:
 			if player.prof.has(s):
 				player.prof[s] = maxi(player.prof[s], int(diary["prof"][s]) / 2)
 		player.vit.cheer(6.0)
-		player.message.emit("%s의 글씨예요. %s" % [diary["by"], "몇 가지는 알 것 같아요: " + ", ".join(got) if not got.is_empty() else "이미 아는 이야기들이에요"]), "write")
+		player.message.emit("%s의 글씨다. %s" % [diary["by"], "몇 가지는 알 것 같다: " + ", ".join(got) if not got.is_empty() else "이미 아는 이야기들이다"]), "write")
 	return ""
 
 

@@ -52,11 +52,11 @@ func press() -> void:
 		"":
 			Sfx.play("ui", player.position)
 			if not Interiors.lift_works(b):
-				player.message.emit("단추를 눌러도 불이 안 들어와요")
+				player.message.emit("단추를 눌러도 불이 안 들어온다")
 				return
 			_state = "coming"
 			_left = WAIT + PER_FLOOR * absi(_cab(b) - world.floors.now)
-			player.message.emit("단추에 불이 들어왔어요")
+			player.message.emit("단추에 불이 들어왔다")
 		"here":
 			inside = true
 			visible = true
@@ -159,7 +159,7 @@ func _arrive() -> void:
 	if not world.walkable(front, 0):
 		# 그 층의 문 앞이 바리케이드 같은 것으로 막혀 있어요. 왔던 층으로 돌아가요.
 		fl.go(_bid, _from)
-		player.message.emit("문 앞이 막혀서 내릴 수 없어요")
+		player.message.emit("문 앞이 막혀서 내릴 수 없다")
 	else:
 		player.position = world.center_of(front)
 		player.look = Vector2(front - Interiors.lift_of(world.buildings[_bid]))

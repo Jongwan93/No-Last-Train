@@ -107,10 +107,10 @@ func _snap() -> void:
 	world_noise(70.0)
 	player.add_item("pick", -1)
 	if player.stuff.get("pick", 0) <= 0:
-		player.message.emit("마지막 철사가 부러졌어요")
+		player.message.emit("마지막 철사가 부러졌다")
 		shut()
 	else:
-		player.message.emit("철사가 부러졌어요")
+		player.message.emit("철사가 부러졌다")
 
 
 func _done() -> void:
@@ -120,10 +120,10 @@ func _done() -> void:
 	player.gain_tree_xp("engineer", 10.0 + 6.0 * _grade)
 	if car != null:
 		car.used = true
-		player.message.emit("딸깍, 차 문이 열렸어요")
+		player.message.emit("딸깍, 차 문이 열렸다")
 	else:
 		locks.unlock(cell, false)
-		player.message.emit("딸깍, 자물쇠가 풀렸어요")
+		player.message.emit("딸깍, 자물쇠가 풀렸다")
 
 
 func world_noise(r: float) -> void:

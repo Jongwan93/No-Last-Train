@@ -64,13 +64,13 @@ static func worse(a: String, b: String) -> String:
 static func describe(w: Dictionary) -> String:
 	var text: String = "잘라 낸 자리" if w.get("stump", false) else ("물린 상처" if w.get("bite", false) else WOUNDS[w["kind"]]["name"])
 	if w.get("germ", 0.0) > 30.0:
-		return text + (", 붉게 부었어요" if w["germ"] < 60.0 else ", 곪았어요")
+		return text + (", 붉게 부었다" if w["germ"] < 60.0 else ", 곪았다")
 	if w["band"]:
-		return text + ", 붕대를 감았어요"
+		return text + ", 붕대를 감았다"
 	if w["bleed"] > 0.15:
-		return text + ", 피가 많이 나요"
+		return text + ", 피가 많이 난다"
 	if w["bleed"] > 0.0:
-		return text + ", 피가 나요"
+		return text + ", 피가 난다"
 	return text
 
 

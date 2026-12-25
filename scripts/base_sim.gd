@@ -136,7 +136,7 @@ func _panels(cell: Vector2i) -> int:
 
 static func charge_word(f: Dictionary) -> String:
 	var k: float = f["charge"] / BANK
-	return "텅 비었어요" if k <= 0.0 else ("조금 남았어요" if k < 0.3 else ("반쯤 찼어요" if k < 0.75 else "가득 찼어요"))
+	return "텅 비었다" if k <= 0.0 else ("조금 남았다" if k < 0.3 else ("반쯤 찼다" if k < 0.75 else "가득 찼다"))
 
 
 static func make_text(id: String) -> String:

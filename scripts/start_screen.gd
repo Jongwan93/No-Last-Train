@@ -266,7 +266,7 @@ func _draw_title() -> void:
 		_hot.append([r, items[i][1]])
 		y += 54.0
 	if broken:
-		_write(Vector2(122, y + 24), "저장된 이야기가 있지만 예전 판이거나 망가져서 열 수 없어요. 새로 시작하기 전까지는 지우지 않아요.", 420.0, 15, Color("d99a80"))
+		_write(Vector2(122, y + 24), "저장된 이야기가 있지만 예전 판이거나 망가져서 열 수 없다. 새로 시작하기 전까지는 지우지 않는다.", 420.0, 15, Color("d99a80"))
 
 
 func _draw_new() -> void:
@@ -274,7 +274,7 @@ func _draw_new() -> void:
 	var top := size.y * 0.5 - 430.0
 	var left := Rect2(90, top, 330, 860)
 	box(left, UiWindow.GLASS, 8, LINE)
-	text(left.position + Vector2(22, 36), "뒤를 이을 사람" if heir else "어떤 사람이었나요?", 19, GOLD)
+	text(left.position + Vector2(22, 36), "뒤를 이을 사람" if heir else "어떤 사람이었나?", 19, GOLD)
 	for i in Jobs.LIST.size():
 		var r := Rect2(left.position + Vector2(10, 54 + i * 39.5), Vector2(left.size.x - 20, 37))
 		if i == job:
@@ -321,7 +321,7 @@ func _draw_new() -> void:
 			var own := i == Difficulty.PRESETS.size()
 			_button(Rect2(x + i * (each + 8.0), y + 134, each, 38), "내 설정" if own else String(Difficulty.PRESETS[i]["name"]),
 				now == (-1 if own else i), Difficulty.use.bind(_own if own else Difficulty.PRESETS[i]), 15)
-		_write(Vector2(x, y + 180), "전에 맞춰 둔 난이도 그대로예요." if now < 0 else String(Difficulty.PRESETS[now]["desc"]), wide, 14, SOFT)
+		_write(Vector2(x, y + 180), "전에 맞춰 둔 난이도 그대로다." if now < 0 else String(Difficulty.PRESETS[now]["desc"]), wide, 14, SOFT)
 	var foot := card.end.y - 70.0
 	if heir:
 		_button(Rect2(x, foot, wide, 48), "시작", true, begin, 19)
@@ -329,7 +329,7 @@ func _draw_new() -> void:
 		_button(Rect2(x, foot, 118, 48), "뒤로", false, open.bind("title"), 17)
 		_button(Rect2(x + 130, foot, wide - 130, 48), "시작", true, begin, 19)
 		if saved or broken:
-			text(Vector2(x, foot - 12), "시작하면 저장된 이야기는 지워져요.", 14, Color("d99a80"))
+			text(Vector2(x, foot - 12), "시작하면 저장된 이야기는 지워진다.", 14, Color("d99a80"))
 
 
 func _settings() -> Array[Array]:
@@ -390,7 +390,7 @@ func _draw_hard() -> void:
 	_side()
 	var y := size.y * 0.5 - 340.0
 	text(Vector2(118, y), "어려운 선택", 40, Color("efe8d8"))
-	text(Vector2(120, y + 34.0), "어느 쪽을 골라도 마음에 남는 일들이에요. 며칠 뒤에 결과를 보게 돼요.", 16, SOFT)
+	text(Vector2(120, y + 34.0), "어느 쪽을 골라도 마음에 남는 일들이다. 며칠 뒤에 결과를 보게 된다.", 16, SOFT)
 	y += 60.0
 	for i in Choices.LIST.size() + 1:
 		var row: Array = ["", "전부", ""] if i == 0 else Choices.LIST[i - 1]

@@ -153,7 +153,7 @@ func _open_home(key: Vector2i) -> void:
 ## 산장 식구가 되기 전에는 남의 침대예요
 func no_bed(cell: Vector2i) -> String:
 	if not told and not _home.is_empty() and Traces.haven_plan(chain()[5])["rect"].has_point(cell):
-		return "남의 집 침대예요"
+		return "남의 집 침대다"
 	return ""
 
 
@@ -194,7 +194,7 @@ class HomeAsk extends Ask:
 				story.told = true
 				player.vit.cheer(30.0)
 				player.gain_tree_xp("trade", 60.0)
-				line = "(두 번 읽고, 아이들에게 건네요) …미안하기는. 민재는 왔어요. 신발 한 짝만 신고, 보리 목줄을 꼭 쥐고. …고마워요. 여기는 이제 당신 집이기도 해요."
+				line = "(두 번 읽고, 아이들에게 건넨다) …미안하기는. 민재는 왔어요. 신발 한 짝만 신고, 보리 목줄을 꼭 쥐고. …고마워요. 여기는 이제 당신 집이기도 해요."
 				var p := Traces.haven_plan(story.chain()[5])
 				story.world.drop_loot(p["stash"], 0, {"food": 8, "can": 6, "water": 6, "antibiotic": 2, "bandage": 5, "ammo:shell": 16, "candle": 3, "fuel": 2})])
 		if story.told:

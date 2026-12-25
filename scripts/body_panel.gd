@@ -120,12 +120,12 @@ func _percent(r: Rect2, w: Dictionary) -> void:
 func _condition() -> String:
 	var k := player.health / player.max_health()
 	if k > 0.92:
-		return "몸은 멀쩡해요"
+		return "몸은 멀쩡하다"
 	if k > 0.7:
-		return "조금 다쳤지만 괜찮아요"
+		return "조금 다쳤지만 괜찮다"
 	if k > 0.45:
-		return "꽤 다쳤어요"
-	return "많이 다쳤어요. 쉬어야 해요" if k > 0.2 else "당장 쓰러질 것 같아요"
+		return "꽤 다쳤다"
+	return "많이 다쳤다. 쉬어야 한다" if k > 0.2 else "당장 쓰러질 것 같다"
 
 
 func _feelings() -> String:
@@ -133,7 +133,7 @@ func _feelings() -> String:
 	for m: Array in player.moods():
 		if m[0] in ["breath", "hunger", "load", "leg", "wet", "tired", "germ", "guts", "fever", "thirst", "belly", "panic", "gloom", "drunk", "dirt", "guilt", "doubt", "proud"]:
 			out.append(m[2])
-	return " · ".join(out) if not out.is_empty() else "숨도 고르고 배도 안 고파요"
+	return " · ".join(out) if not out.is_empty() else "숨도 고르고 배도 안 고프다"
 
 
 func _draw() -> void:
@@ -166,7 +166,7 @@ func _draw() -> void:
 	draw_line(LIST + Vector2(0, 32), LIST + Vector2(WIDE, 32), LINE, 1.0)
 	var ids := _hurt_parts()
 	if ids.is_empty():
-		text(LIST + Vector2(0, 62), "다친 곳이 없어요", 13, DIM)
+		text(LIST + Vector2(0, 62), "다친 곳이 없다", 13, DIM)
 	for i in mini(ids.size(), MOST):
 		var part: String = ids[i]
 		var w: Dictionary = player.wounds[part]
@@ -183,5 +183,5 @@ func _draw() -> void:
 		box(b, Color("5a6a4a") if b.has_point(mouse) else Color("3a4234"), 4)
 		text(b.position + Vector2(0, 16), c[0], 12, INK, HORIZONTAL_ALIGNMENT_CENTER, b.size.x)
 		_buttons.append([b, c[1]])
-	text(Vector2(LIST.x, size.y - 32), "다친 곳을 누르면 붕대를 감아요" if player.bandages > 0 else "붕대가 없어요", 12, DIM)
+	text(Vector2(LIST.x, size.y - 32), "다친 곳을 누르면 붕대를 감는다" if player.bandages > 0 else "붕대가 없다", 12, DIM)
 	text(Vector2(LIST.x, size.y - 14), "가진 붕대 %d" % player.bandages, 12, DIM)

@@ -30,7 +30,7 @@ func cabin(v: Vehicle) -> void:
 	if not v.stats()["cover"] or v.stats()["medium"] != "ground":
 		return
 	if absf(v.speed) > 5.0:
-		player.message.emit("차부터 세워야 해요")
+		player.message.emit("차부터 세워야 한다")
 		return
 	main.open_ask(CabinAsk.new(self, v))
 
@@ -84,10 +84,10 @@ func hitch(v: Vehicle, o: Vehicle) -> String:
 		o.position = was[0]
 		o.heading = was[1]
 		unhitch(v)
-		return "뒤에 자리가 없어요. 차를 조금 옮겨 봐요"
+		return "뒤에 자리가 없다. 차를 조금 옮겨 보자"
 	o.update_parking()
 	Sfx.play("bash", v.position, -6.0)
-	return "%s 뒤에 달았어요" % Items.ko(o.label(), "을를")
+	return "%s 뒤에 달았다" % Items.ko(o.label(), "을를")
 
 
 func unhitch(v: Vehicle) -> void:
@@ -119,7 +119,7 @@ func strip(v: Vehicle) -> void:
 		player.message.emit("고철 %d, 부품 %d%s" % [n, m, extra])
 		if v.stripped >= layers(v):
 			main.scrap_vehicle(v)
-			player.message.emit("쓸 만한 건 다 뜯었어요"), "hammer")
+			player.message.emit("쓸 만한 건 다 뜯었다"), "hammer")
 
 
 static func layers(v: Vehicle) -> int:
@@ -127,7 +127,7 @@ static func layers(v: Vehicle) -> int:
 
 
 static func word(k: float) -> String:
-	return "멀쩡해요" if k > 0.8 else ("쓸 만해요" if k > 0.5 else ("시원찮아요" if k > 0.2 else ("거의 다 됐어요" if k > 0.05 else "못 써요")))
+	return "멀쩡하다" if k > 0.8 else ("쓸 만하다" if k > 0.5 else ("시원찮다" if k > 0.2 else ("거의 다 됐다" if k > 0.05 else "못 쓴다")))
 
 
 ## 밖에서 차를 살펴보는 창
@@ -141,7 +141,7 @@ class HoodAsk extends Ask:
 
 	func _fix(what: String, cost: Dictionary, to: float, add: float, word_done: String) -> void:
 		if not player._has_cost(cost):
-			player.message.emit("%s 있어야 해요" % Items.ko(player.cost_text(cost), "이가"))
+			player.message.emit("%s 있어야 한다" % Items.ko(player.cost_text(cost), "이가"))
 			return
 		player.begin_chore(6.0, func() -> void:
 			if not player._has_cost(cost):
@@ -158,14 +158,14 @@ class HoodAsk extends Ask:
 		var motor: bool = v.stats()["skill"] in ["drive", "bike"]
 		if motor and not v.broken():
 			if v.part("engine") < 0.95:
-				out.append(["엔진 손보기   ← 부품 2", func() -> void: _fix("engine", {"part": 2}, 1.0, 0.4, "엔진 소리가 한결 나아졌어요")])
+				out.append(["엔진 손보기   ← 부품 2", func() -> void: _fix("engine", {"part": 2}, 1.0, 0.4, "엔진 소리가 한결 나아졌다")])
 			if v.part("tires") < 0.95:
 				if player.stuff.get("tire", 0) > 0:
-					out.append(["타이어 갈아 끼우기   ← 타이어 1", func() -> void: _fix("tires", {"tire": 1}, 1.0, 0.6, "새 타이어를 끼웠어요")])
+					out.append(["타이어 갈아 끼우기   ← 타이어 1", func() -> void: _fix("tires", {"tire": 1}, 1.0, 0.6, "새 타이어를 끼웠다")])
 				elif v.part("tires") < 0.5:
-					out.append(["타이어 때우기   ← 부품 1", func() -> void: _fix("tires", {"part": 1}, 0.5, 0.25, "당분간은 버티겠어요")])
+					out.append(["타이어 때우기   ← 부품 1", func() -> void: _fix("tires", {"part": 1}, 0.5, 0.25, "당분간은 버티겠다")])
 			if v.part("battery") < 0.9 and player.stuff.get("carbattery", 0) > 0:
-				out.append(["배터리 갈기   ← 자동차 배터리 1", func() -> void: _fix("battery", {"carbattery": 1}, 1.0, 1.0, "배터리를 갈았어요")])
+				out.append(["배터리 갈기   ← 자동차 배터리 1", func() -> void: _fix("battery", {"carbattery": 1}, 1.0, 1.0, "배터리를 갈았다")])
 			if v.part("battery") < 0.08:
 				out.append(["밀어서 시동 걸기", func() -> void:
 					player.begin_chore(5.0, func() -> void:
@@ -174,12 +174,12 @@ class HoodAsk extends Ask:
 						player.stamina = maxf(0.0, player.stamina - 45.0)
 						world.make_noise(player.position, 380.0)
 						Sfx.play("engine", player.position)
-						player.message.emit("부르릉! 걸렸어요. 꺼뜨리지 말아야 해요"), "step")])
+						player.message.emit("부르릉! 걸렸다. 꺼뜨리지 말아야 한다"), "step")])
 			if v.stats()["cover"] and not v.stats().has("armor") and v.plate < 3:
 				var cost := {"scrap": 5 + v.plate * 2, "part": 2}
 				out.append(["%s   ← %s" % [["앞에 쇠범퍼 달기", "옆구리에 철판 대기", "창문에 쇠창살 달기"][v.plate], player.cost_text(cost)], func() -> void:
 					if not player._has_cost(cost):
-						player.message.emit("재료가 모자라요")
+						player.message.emit("재료가 모자란다")
 						return
 					player.begin_chore(9.0, func() -> void:
 						if not player._has_cost(cost):
@@ -189,11 +189,11 @@ class HoodAsk extends Ask:
 						v.used = true
 						player.gain_tree_xp("engineer", 10.0)
 						world.make_noise(player.position, 420.0)
-						player.message.emit("단단해졌어요. 그만큼 무거워졌고요"), "hammer")])
+						player.message.emit("단단해졌다. 그만큼 무거워졌고"), "hammer")])
 			if v.kind in Garage.HOMES and not v.fitted:
 				out.append(["안에 살림 들이기   ← 판자 5, 부품 3", func() -> void:
 					if not player._has_cost({"plank": 5, "part": 3}):
-						player.message.emit("재료가 모자라요")
+						player.message.emit("재료가 모자란다")
 						return
 					player.begin_chore(12.0, func() -> void:
 						if not player._has_cost({"plank": 5, "part": 3}):
@@ -202,11 +202,11 @@ class HoodAsk extends Ask:
 						v.fitted = true
 						v.used = true
 						player.vit.cheer(14.0)
-						player.message.emit("침대와 버너, 물통을 놓았어요. 이제 바퀴 달린 집이에요"), "hammer")])
+						player.message.emit("침대와 버너, 물통을 놓았다. 이제 바퀴 달린 집이다"), "hammer")])
 		if v.tow != null:
 			out.append(["뒤에 단 %s 떼기" % v.tow.label(), func() -> void:
 				yard.unhitch(v)
-				player.message.emit("떼어 놓았어요")])
+				player.message.emit("떼어 놓았다")])
 		else:
 			var o := yard.trailable(v)
 			if o != null and not yard.main.locks.car_locked(o):
@@ -214,18 +214,18 @@ class HoodAsk extends Ask:
 		if v.towed_by != null:
 			out.append(["앞차에서 떼기", func() -> void:
 				yard.unhitch(v.towed_by)
-				player.message.emit("떼어 놓았어요")])
+				player.message.emit("떼어 놓았다")])
 		if v.broken():
 			out.append(["뜯어내기", func() -> void:
 				if not Garage.TOOLS.any(func(t: String) -> bool: return player.weapons.has(t)):
-					player.message.emit("지렛대나 쇠파이프 같은 게 있어야 뜯어요")
+					player.message.emit("지렛대나 쇠파이프 같은 게 있어야 뜯는다")
 					return
 				yard.strip(v)])
 			if v.kind in ["pickup", "van", "truck"] and v.stripped == 0:
 				out.append(["바퀴와 짐받이만 남겨 트레일러로   ← 고철 2, 부품 4", func() -> void:
 					var cost := {"scrap": 2, "part": 4}
 					if not player._has_cost(cost):
-						player.message.emit("재료가 모자라요")
+						player.message.emit("재료가 모자란다")
 						return
 					player.begin_chore(12.0, func() -> void:
 						if not player._has_cost(cost):
@@ -235,24 +235,24 @@ class HoodAsk extends Ask:
 						v.hp = v.stats()["hp"]
 						v.used = true
 						v.update_parking()
-						player.message.emit("그럴듯한 트레일러가 됐어요"), "hammer")])
+						player.message.emit("그럴듯한 트레일러가 됐다"), "hammer")])
 		return out
 
 	func text() -> String:
 		var out: Array[String] = [v.label(), ""]
 		if v.broken():
-			out.append("[ 완전히 망가졌어요 ]")
+			out.append("[ 완전히 망가졌다 ]")
 			if v.stripped > 0:
-				out.append("%d군데쯤 더 뜯을 수 있겠어요" % (Garage.layers(v) - v.stripped))
+				out.append("%d군데쯤 더 뜯을 수 있겠다" % (Garage.layers(v) - v.stripped))
 		elif v.stats()["skill"] in ["drive", "bike"]:
 			out.append("엔진   " + Garage.word(v.part("engine")))
 			out.append("타이어   " + Garage.word(v.part("tires")))
 			out.append("배터리   " + Garage.word(v.part("battery")))
 			out.append("차체   " + Garage.word(v.hp / v.stats()["hp"]))
 			if v.plate > 0:
-				out.append(["", "쇠범퍼를 달았어요", "철판을 둘렀어요", "철판과 쇠창살로 덮었어요"][v.plate])
+				out.append(["", "쇠범퍼를 달았다", "철판을 둘렀다", "철판과 쇠창살로 덮었다"][v.plate])
 		else:
-			out.append("[ 살펴볼 만한 건 없어요 ]" if v.kind != "trailer" else "[ 차 뒤에 달아서 끌어요 ]")
+			out.append("[ 살펴볼 만한 건 없다 ]" if v.kind != "trailer" else "[ 차 뒤에 달아서 끌고 다닌다 ]")
 		out.append("")
 		out.append_array(Ask.list(acts()))
 		out.append_array(["", "E: 물러서기"])
@@ -304,7 +304,7 @@ class CabinAsk extends Ask:
 							player.add_item(id, -n)
 							player.add_item("bottle", n)
 							v.water += n
-					player.message.emit("걸러서 물통에 담았어요")])
+					player.message.emit("걸러서 물통에 담았다")])
 			out.append(["커튼 걷기" if v.curtain else "커튼 치기", func() -> void:
 				v.curtain = not v.curtain
 				v.used = true
@@ -316,9 +316,9 @@ class CabinAsk extends Ask:
 	func text() -> String:
 		var out: Array[String] = [v.label() + " 안", ""]
 		if Garage.homely(v):
-			out.append("[ 물통: %s · 냉장고: %s ]" % ["비었어요" if v.water < 1.0 else ("조금 있어요" if v.water < Garage.TANK * 0.4 else "넉넉해요"), "차가워요" if v.part("battery") >= 0.12 else "꺼졌어요"])
+			out.append("[ 물통: %s · 냉장고: %s ]" % ["비었다" if v.water < 1.0 else ("조금 있다" if v.water < Garage.TANK * 0.4 else "넉넉하다"), "차갑다" if v.part("battery") >= 0.12 else "꺼졌다"])
 		elif v.stats()["cover"]:
-			out.append("[ 좁지만 문은 잠겨요 ]")
+			out.append("[ 좁지만 문은 잠긴다 ]")
 		out.append_array(Ask.list(acts()))
 		out.append_array(["", "L: 짐칸      E: 그만두기"])
 		return "\n".join(out)

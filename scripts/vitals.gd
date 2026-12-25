@@ -165,7 +165,7 @@ func update(delta: float) -> float:
 			infected = false
 			virus = 0.0
 			beaten += 1
-			p.message.emit("식은땀을 흠뻑 흘리고 나니 열이 가셨어요. 살았어요")
+			p.message.emit("식은땀을 흠뻑 흘리고 나니 열이 가셨다. 살았다")
 		elif virus >= 100.0:
 			return 9999.0
 		elif virus > 35.0:
@@ -183,7 +183,7 @@ func work(delta: float) -> void:
 		return
 	if p.moving or p.is_busy() or p.vehicle != null or p.health < _cut_hp - 1.0:
 		cutting = ""
-		p.message.emit("손을 멈췄어요")
+		p.message.emit("손을 멈췄다")
 		return
 	_cut_hp = minf(_cut_hp, p.health)
 	_cut_t += delta
@@ -222,7 +222,7 @@ func _daily(delta: float) -> float:
 	if guts > 0.0:
 		guts = maxf(0.0, guts - (100.0 / 1700.0 + (p.world.rain * 1.1 if not p.sheltered() and not p.world.snowing() else 0.0)) * delta)
 		if guts <= 0.0:
-			p.message.emit("몸에 바른 것이 다 씻겨 나갔어요")
+			p.message.emit("몸에 바른 것이 다 씻겨 나갔다")
 	_breathe(delta)
 	# 마음은 천천히 가라앉아요. 곁에 누가 있거나 볕 좋은 날에는 덜해요.
 	var sink := 1.0 + (0.6 if p.hunger > 70.0 or thirst > 70.0 else 0.0) + (0.4 if p.wet > 50.0 else 0.0) + (0.4 if dirt > 70.0 else 0.0) + (0.5 if infected and virus > 30.0 else 0.0)
@@ -297,7 +297,7 @@ func _breathe(delta: float) -> void:
 			filter = maxf(0.0, filter - delta)
 			let = 0.0
 			if filter <= 0.0:
-				p.message.emit("숨쉬기가 뻑뻑해요. 정화통이 다 됐어요")
+				p.message.emit("숨쉬기가 뻑뻑하다. 정화통이 다 됐다")
 		else:
 			let = 0.55
 	elif mask != "":
@@ -305,14 +305,14 @@ func _breathe(delta: float) -> void:
 	var was := air
 	air = minf(100.0, air + 1.5 * let * delta)
 	if air >= 3.0 and was < 3.0:
-		p.message.emit("공기가 뿌옇고 매캐해요" if let > 0.0 else "")
+		p.message.emit("공기가 뿌옇고 매캐하다" if let > 0.0 else "")
 	if air > 25.0 and randf() < delta / 7.0:
 		Sfx.play("cough", p.position, -5.0)
 		p.world.make_noise(p.position, 170.0)
 	if air >= 100.0 and was < 100.0 and not infected and shield <= 0.0 and Difficulty.infect_pct > 0:
 		infected = true
 		virus = maxf(virus, 6.0)
-		p.message.emit("가슴이 타는 것 같아요. 이 공기를 너무 오래 마셨어요")
+		p.message.emit("가슴이 타는 것 같다. 이 공기를 너무 오래 마셨다")
 
 
 func _friends() -> bool:
@@ -345,13 +345,13 @@ func soothe(delta: float, k: float) -> void:
 ## 향초를 켜고 숨을 고르기
 func meditate() -> String:
 	if _chased > 0:
-		return "지금은 그럴 때가 아니에요"
+		return "지금은 그럴 때가 아니다"
 	p.begin_chore(16.0, func() -> void:
 		p.add_item("candle", -1)
 		stress = 0.0
 		cheer(14.0)
-		p.message.emit("숨소리만 남았어요. 머릿속이 맑아졌어요"), "")
-	return "눈을 감고 숨을 세요"
+		p.message.emit("숨소리만 남았다. 머릿속이 맑아졌다"), "")
+	return "눈을 감고 숨을 센다"
 
 
 ## 술: 마음은 풀리지만 손이 흔들려요. 진통제처럼 아픈 것도 잠깐 잊어요
@@ -365,7 +365,7 @@ func drink(v: float) -> void:
 func upset() -> void:
 	p.habits.add("belly")
 	belly = BELLY_TIME
-	p.message.emit("배 속이 꾸르륵거려요. 뭔가 잘못 먹었나 봐요")
+	p.message.emit("배 속이 꾸르륵거린다. 뭔가 잘못 먹었나 보다")
 
 
 ## 물 두 병쯤으로 몸을 씻어요. 비누가 있으면 말끔해져요
@@ -380,7 +380,7 @@ func wash() -> String:
 			p.wounds[id].erase("germ")
 	cheer(8.0 if soap else 4.0)
 	Sfx.play("splash", p.position, -4.0)
-	return "비누로 말끔히 씻었어요. 사람이 된 것 같아요" if soap else "물로 대충 씻었어요"
+	return "비누로 말끔히 씻었다. 사람이 된 것 같다" if soap else "물로 대충 씻었다"
 
 
 ## 겨눈 총구가 더 흔들리는 정도 (1 = 그대로)
@@ -400,13 +400,13 @@ func cut_tool() -> String:
 ## 그 자리를 자를 수 있는지. 안 되면 까닭, 되면 빈 글
 func cut_block(part: String) -> String:
 	if not CUTS.has(part) or missing.has(part):
-		return "여기는 자를 수 없어요"
+		return "여기는 자를 수 없다"
 	if cut_tool() == "":
-		return "자를 날붙이가 없어요"
+		return "자를 날붙이가 없다"
 	if p.bandages < 2:
-		return "피를 막을 붕대가 두 개는 있어야 해요"
+		return "피를 막을 붕대가 두 개는 있어야 한다"
 	if p.vehicle != null or p.level != 0 or p.is_busy():
-		return "여기서는 할 수 없어요"
+		return "여기서는 할 수 없다"
 	return ""
 
 
@@ -419,7 +419,7 @@ func start_cut(part: String) -> void:
 	_cut_t = 0.0
 	_cut_hp = p.health
 	_cut_need = CUTTERS[cut_tool()]
-	p.message.emit("이를 악물고 %s에 날을 대요" % Body.PARTS[part]["name"])
+	p.message.emit("이를 악물고 %s에 날을 댄다" % Body.PARTS[part]["name"])
 
 
 func cut_off(part: String) -> void:
@@ -440,7 +440,7 @@ func cut_off(part: String) -> void:
 	p.get_tree().call_group("fx_view", "burst", p.position, p.lift, Color("8a1410"), 16)
 	p.drop_unholdable()
 	# 병이 아직 거기에만 있었으면 같이 떨어져 나가요.
-	var note := "잘라 냈어요. 다 끝났어요"
+	var note := "잘라 냈다. 다 끝났다"
 	if infected and virus <= CUT_LIMIT and not _bitten():
 		infected = false
 		virus = 0.0
@@ -483,11 +483,11 @@ func attach(id: String) -> String:
 		if missing.get(part, "x") == "":
 			var stump: String = part if p.wounds.has(part) else part.replace("hand", "arm").replace("foot", "shin")
 			if p.wounds.has(stump) and p.wounds[stump].get("stump", false) and p.wounds[stump]["sev"] > 25.0:
-				return "상처가 더 아물어야 달 수 있어요"
+				return "상처가 더 아물어야 달 수 있다"
 			missing[part] = id
 			p.add_item(id, -1)
-			return "%s 단단히 묶었어요" % Items.ko(Items.LIST[id]["name"], "을를")
-	return "달 자리가 없어요"
+			return "%s 단단히 묶었다" % Items.ko(Items.LIST[id]["name"], "을를")
+	return "달 자리가 없다"
 
 
 # ---------------------------------------------------------------- 약
@@ -502,7 +502,7 @@ func use(id: String) -> String:
 			return _temperature()
 		"filter":
 			if p.worn.get("mask", "") != "gasmask":
-				return "방독면을 써야 끼울 수 있어요"
+				return "방독면을 써야 끼울 수 있다"
 			filter = FILTER_TIME
 		"antibiotic":
 			anti = ANTI_TIME
@@ -524,8 +524,8 @@ func use(id: String) -> String:
 			return ""
 	p.add_item(id, -1)
 	Sfx.play("pickup")
-	return {"filter": "정화통을 돌려 끼웠어요. 숨소리가 크게 들려요", "antibiotic": "항생제를 삼켰어요", "painkiller": "아픈 데가 멀어지는 것 같아요", "booster": "쓴 약을 삼켰어요",
-		"shield": "예방약을 먹었어요", "cure": "주사기를 허벅지에 꽂았어요. 온몸이 불에 덴 듯 뜨거워요"}[id]
+	return {"filter": "정화통을 돌려 끼웠다. 숨소리가 크게 들린다", "antibiotic": "항생제를 삼켰다", "painkiller": "아픈 데가 멀어지는 것 같다", "booster": "쓴 약을 삼켰다",
+		"shield": "예방약을 먹었다", "cure": "주사기를 허벅지에 꽂았다. 온몸이 불에 덴 듯 뜨겁다"}[id]
 
 
 ## 상처를 소독해요. part가 비어 있으면 가장 많이 곪은 곳부터
@@ -537,18 +537,18 @@ func clean(part: String) -> String:
 				worst = p.wounds[id]["germ"]
 				part = id
 	if not p.wounds.has(part) or p.wounds[part]["kind"] == "bruise":
-		return "소독할 상처가 없어요"
+		return "소독할 상처가 없다"
 	if p.stuff.get("disinfect", 0) <= 0:
-		return "소독약이 없어요"
+		return "소독약이 없다"
 	p.add_item("disinfect", -1)
 	p.wounds[part].erase("germ")
 	Sfx.play("pickup")
-	return "%s 소독했어요. 눈물이 핑 돌아요" % Items.ko(Body.PARTS[part]["name"], "을를")
+	return "%s 소독했다. 눈물이 핑 돈다" % Items.ko(Body.PARTS[part]["name"], "을를")
 
 
 func _temperature() -> String:
 	var t := 36.5 + (virus / 100.0 * 4.4 if infected else 0.0) + minf(1.4, festering() / 70.0)
-	return "%d도 %d부. %s" % [int(t), int(fmod(t, 1.0) * 10.0), "열은 없어요" if t < 37.2 else ("미열이 있어요" if t < 38.0 else ("열이 높아요" if t < 39.5 else "펄펄 끓어요"))]
+	return "%d도 %d부. %s" % [int(t), int(fmod(t, 1.0) * 10.0), "열은 없다" if t < 37.2 else ("미열이 있다" if t < 38.0 else ("열이 높다" if t < 39.5 else "펄펄 끓는다"))]
 
 
 ## 가장 많이 곪은 상처의 정도 0 ~ 100
@@ -567,39 +567,39 @@ func vigor() -> float:
 
 func moods(out: Array) -> void:
 	if thirst > 45.0:
-		out.append(["thirst", 1 if thirst < 70.0 else (2 if thirst < 90.0 else 3), "목이 말라요" if thirst < 70.0 else ("목이 타요" if thirst < 90.0 else "입안이 바싹 말라서 어지러워요")])
+		out.append(["thirst", 1 if thirst < 70.0 else (2 if thirst < 90.0 else 3), "목이 마르다" if thirst < 70.0 else ("목이 탄다" if thirst < 90.0 else "입안이 바싹 말라서 어지럽다")])
 	if p.world.spell == "heat" and p.world.darkness < 0.3 and not p.sheltered():
-		out.append(["thirst", 1 if thirst < 75.0 else 3, "햇볕이 살을 태워요. 그늘로 가야 해요"])
+		out.append(["thirst", 1 if thirst < 75.0 else 3, "햇볕이 살을 태운다. 그늘로 가야 한다"])
 	elif p.world.spell == "cold" and not p.sheltered():
-		out.append(["wet", 1 if p.wet < 35.0 else 3, "숨이 얼어붙어요" if p.wet < 35.0 else "젖은 옷이 얼어붙고 있어요"])
+		out.append(["wet", 1 if p.wet < 35.0 else 3, "숨이 얼어붙는다" if p.wet < 35.0 else "젖은 옷이 얼어붙고 있다"])
 	if belly > 0.0:
-		out.append(["belly", 2, "배탈이 났어요"])
+		out.append(["belly", 2, "배탈이 났다"])
 	if guts > 0.0:
-		out.append(["guts", 1 if guts > 25.0 else 2, "죽은 자의 냄새가 나요" if guts > 25.0 else "바른 것이 거의 말라 떨어졌어요"])
+		out.append(["guts", 1 if guts > 25.0 else 2, "죽은 자의 냄새가 난다" if guts > 25.0 else "바른 것이 거의 말라 떨어졌다"])
 	if rot > 40.0:
-		out.append(["belly", 1 if rot < 75.0 else 2, "썩는 냄새에 속이 울렁거려요"])
+		out.append(["belly", 1 if rot < 75.0 else 2, "썩는 냄새에 속이 울렁거린다"])
 	if air > 20.0:
-		out.append(["fever", 1 if air < 60.0 else 3, "공기가 이상해요. 목이 따가워요" if air < 60.0 else "가슴이 조여 와요. 여기서 나가야 해요"])
+		out.append(["fever", 1 if air < 60.0 else 3, "공기가 이상하다. 목이 따갑다" if air < 60.0 else "가슴이 조여 온다. 여기서 나가야 한다"])
 	if stress > 35.0:
-		out.append(["panic", 1 if stress < 60.0 else (2 if stress < 85.0 else 3), "가슴이 두근거려요" if stress < 60.0 else ("손이 떨려요" if stress < 85.0 else "머릿속이 하얘요")])
+		out.append(["panic", 1 if stress < 60.0 else (2 if stress < 85.0 else 3), "가슴이 두근거린다" if stress < 60.0 else ("손이 떨린다" if stress < 85.0 else "머릿속이 하얗다")])
 	if gloom > 50.0:
-		out.append(["gloom", 1 if gloom < 75.0 else 2, "마음이 가라앉아요" if gloom < 75.0 else "아무것도 하고 싶지 않아요"])
+		out.append(["gloom", 1 if gloom < 75.0 else 2, "마음이 가라앉는다" if gloom < 75.0 else "아무것도 하고 싶지 않다"])
 	if guilt > 12.0:
-		out.append(["guilt", 1 if guilt < 35.0 else (2 if guilt < 65.0 else 3), why.get("guilt", "내가 한 일이 자꾸 생각나요")])
+		out.append(["guilt", 1 if guilt < 35.0 else (2 if guilt < 65.0 else 3), why.get("guilt", "내가 한 일이 자꾸 생각난다")])
 	if doubt > 15.0:
-		out.append(["doubt", 1 if doubt < 55.0 else 2, why.get("doubt", "뭔가 찜찜해요")])
+		out.append(["doubt", 1 if doubt < 55.0 else 2, why.get("doubt", "뭔가 찜찜하다")])
 	if proud > 12.0:
-		out.append(["proud", 0, why.get("proud", "잘한 일 같아요")])
+		out.append(["proud", 0, why.get("proud", "잘한 일 같다")])
 	if drunk > 25.0:
-		out.append(["drunk", 1 if drunk < 60.0 else 2, "알딸딸해요" if drunk < 60.0 else "세상이 빙빙 돌아요"])
+		out.append(["drunk", 1 if drunk < 60.0 else 2, "알딸딸하다" if drunk < 60.0 else "세상이 빙빙 돈다"])
 	if dirt > 75.0:
-		out.append(["dirt", 1, "온몸이 끈적거리고 냄새가 나요"])
+		out.append(["dirt", 1, "온몸이 끈적거리고 냄새가 난다"])
 	var g := festering()
 	if g > 30.0:
-		out.append(["germ", 1 if g < 60.0 else 2, "상처가 욱신거려요" if g < 60.0 else "상처가 곪아서 열이 나요"])
+		out.append(["germ", 1 if g < 60.0 else 2, "상처가 욱신거린다" if g < 60.0 else "상처가 곪아서 열이 난다"])
 	if infected and virus > 10.0:
 		out.append(["fever", 1 if virus < 35.0 else (2 if virus < 70.0 else 3),
-			"몸이 으슬으슬해요" if virus < 35.0 else ("열이 오르고 기침이 나요" if virus < 70.0 else "정신이 흐릿해요. 배가 고픈데 음식 생각은 없어요")])
+			"몸이 으슬으슬하다" if virus < 35.0 else ("열이 오르고 기침이 난다" if virus < 70.0 else "정신이 흐릿하다. 배가 고픈데 음식 생각은 없다")])
 
 
 func to_save() -> Dictionary:

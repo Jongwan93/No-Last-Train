@@ -128,7 +128,7 @@ func _process(delta: float) -> void:
 			stop()
 			Sfx.play("tick", spot)
 			if was == "tape":
-				player.message.emit("노래가 늘어지더니 멈췄어요. 건전지가 다 됐어요")
+				player.message.emit("노래가 늘어지더니 멈췄다. 건전지가 다 됐다")
 			else:
 				world.drop_loot(world.cell_of(spot), 0, {"boombox": 1})
 			return
@@ -170,12 +170,12 @@ class TapeAsk extends Ask:
 
 	func text() -> String:
 		var out: Array[String] = ["차 카세트" if in_car() else "카세트", ""]
-		out.append("[ %s ]" % ("♪ " + Music.SONGS[music.song]["name"] if music.playing() and music.from in ["tape", "car"] else "멈춰 있어요"))
+		out.append("[ %s ]" % ("♪ " + Music.SONGS[music.song]["name"] if music.playing() and music.from in ["tape", "car"] else "멈춰 있다"))
 		var ids := tapes()
 		for i in ids.size():
 			out.append("  %d   %s" % [i + 1, Music.SONGS[ids[i]]["name"]])
 		if ids.is_empty():
-			out.append("넣을 테이프가 없어요")
+			out.append("넣을 테이프가 없다")
 		if music.playing():
 			out.append("  8   끄기")
 		if music.from == "tape" and not in_car():
@@ -189,11 +189,11 @@ class TapeAsk extends Ask:
 			if not in_car():
 				if music.power <= 0.0:
 					if player.stuff.get("battery", 0) <= 0:
-						return "건전지가 있어야 돌아가요"
+						return "건전지가 있어야 돌아간다"
 					player.add_item("battery", -1)
 					music.power = Music.TAPE_BATTERY
 			elif player.vehicle.fuel <= 0.0:
-				return "차에 힘이 없어요"
+				return "차에 힘이 없다"
 			Sfx.play("tick", player.position)
 			music.start(ids[n - 1], "car" if in_car() else "tape")
 		elif n == 8 and music.playing():
@@ -203,7 +203,7 @@ class TapeAsk extends Ask:
 			music.at = player.position
 			player.add_item("boombox", -1)
 			done = true
-			return "노래가 나오는 채로 내려놓았어요"
+			return "노래가 나오는 채로 내려놓았다"
 		return ""
 
 	func alive() -> bool:
@@ -226,14 +226,14 @@ class RecordAsk extends Ask:
 		var f: Dictionary = world.facilities.get(cell, {})
 		var out: Array[String] = ["전축", ""]
 		if not f.get("powered", false):
-			out.append("[ 전기가 안 들어와요 ]")
+			out.append("[ 전기가 안 들어온다 ]")
 		else:
-			out.append("[ %s ]" % ("♪ " + Music.SONGS[music.song]["name"] if music.playing() and music.cell == cell else "바늘이 쉬고 있어요"))
+			out.append("[ %s ]" % ("♪ " + Music.SONGS[music.song]["name"] if music.playing() and music.cell == cell else "바늘이 쉬고 있다"))
 		var ids := records()
 		for i in ids.size():
 			out.append("  %d   %s" % [i + 1, Music.SONGS[ids[i]]["name"]])
 		if ids.is_empty():
-			out.append("걸 음반이 없어요")
+			out.append("걸 음반이 없다")
 		if music.playing() and music.cell == cell:
 			out.append("  8   바늘 들기")
 		out.append_array(["", "E: 물러서기"])
@@ -243,7 +243,7 @@ class RecordAsk extends Ask:
 		var ids := records()
 		if n >= 1 and n <= ids.size():
 			if not world.facilities[cell].get("powered", false):
-				return "전기가 있어야 해요"
+				return "전기가 있어야 한다"
 			# 음반은 전축 옆에 꽂아 둬요.
 			if player.stuff.get("lp_" + ids[n - 1], 0) > 0:
 				player.add_item("lp_" + ids[n - 1], -1)
@@ -263,7 +263,7 @@ class RecordAsk extends Ask:
 ## 악기를 손에 들고 켜요. 서툴러도 마음은 풀려요
 func strum(id: String) -> String:
 	if player.vit.hands_lost() > 0:
-		return "한 손으로는 켤 수 없어요"
+		return "한 손으로는 켤 수 없다"
 	var tune := func(again: Callable) -> void:
 		var loud := 300.0 if id == "guitar" else 190.0
 		player.begin_chore(4.0, func() -> void:
@@ -273,7 +273,7 @@ func strum(id: String) -> String:
 			again.call(again), "strum" if id == "guitar" else "harmonica")
 		world.make_noise(player.position, loud)
 	tune.call(tune)
-	return "기타 줄을 튕겨요. 움직이면 멈춰요" if id == "guitar" else "하모니카를 불어요. 움직이면 멈춰요"
+	return "기타 줄을 튕긴다. 움직이면 멈춘다" if id == "guitar" else "하모니카를 분다. 움직이면 멈춘다"
 
 
 func to_save() -> Dictionary:

@@ -152,13 +152,13 @@ func purchase(shop: Vector2i) -> void:
 		return
 	if stock_count(f) <= 0:
 		reputation = maxf(0.0, reputation - 1.0)
-		notice.emit("손님이 왔지만 팔 물건이 없었어요 (평판 -1)")
+		notice.emit("손님이 왔지만 팔 물건이 없었다 (평판 -1)")
 		return
 	var tier: int = f["price"]
 	if tier == 2 and _rng.randf() > EXPENSIVE_BUY_CHANCE:
 		grudge = minf(100.0, grudge + 3.0)
 		reputation = maxf(0.0, reputation - 1.0)
-		notice.emit("손님이 비싸다며 그냥 갔어요 (평판 -1)")
+		notice.emit("손님이 비싸다며 그냥 갔다 (평판 -1)")
 		return
 	var sale := _sell(f)
 	var bought: Dictionary = sale["items"]
@@ -166,13 +166,13 @@ func purchase(shop: Vector2i) -> void:
 	var parts: Array[String] = []
 	for item: String in bought:
 		parts.append("%s %d" % [label(item), bought[item]])
-	notice.emit("손님이 %s개를 사 갔어요 (+%d원, 금고에 보관)" % [", ".join(parts), sale["total"]])
+	notice.emit("손님이 %s개를 사 갔다 (+%d원, 금고에 보관)" % [", ".join(parts), sale["total"]])
 	# 평판이 좋고 빈 침상이 있으면, 물건을 사 간 손님이 가끔 눌러앉아요.
 	var bed := world.free_bed()
 	if bed.x >= 0 and reputation >= RECRUIT_REP and _rng.randf() < RECRUIT_CHANCE:
 		var who := world.random_name()
 		world.set_resident(bed, who)
-		notice.emit("손님 %s이(가) 거점에 살기로 했어요. 침상에서 일을 맡기세요" % who)
+		notice.emit("손님 %s이(가) 거점에 살기로 했다. 침상에서 일을 맡길 수 있다" % who)
 
 
 ## 손님 한 명 몫을 팔아요: 진열대에서 빼고, 금고에 돈을 넣고, 평판과 원한을 바꿔요.
@@ -225,12 +225,12 @@ func sell_away(f: Dictionary, visits: int) -> int:
 
 func customer_killed() -> void:
 	reputation = maxf(0.0, reputation - 6.0)
-	notice.emit("손님이 가게 앞에서 좀비에게 당했어요 (평판 -6)")
+	notice.emit("손님이 가게 앞에서 좀비에게 당했다 (평판 -6)")
 
 
 func scared_away() -> void:
 	reputation = maxf(0.0, reputation - 2.0)
-	notice.emit("손님이 좀비를 보고 도망갔어요 (평판 -2)")
+	notice.emit("손님이 좀비를 보고 도망갔다 (평판 -2)")
 
 
 ## 가게 창에서 번호를 눌렀을 때
@@ -241,14 +241,14 @@ func handle_key(n: int, shop: Vector2i) -> String:
 	if n >= 1 and n <= ITEMS.size():
 		var item := ITEMS[n - 1]
 		if player.get_item(item) <= 0:
-			return "올려놓을 %s이(가) 없어요" % Player.ITEM_NAME[item]
+			return "올려놓을 %s이(가) 없다" % Player.ITEM_NAME[item]
 		player.add_item(item, -1)
 		f["stock"][item] = f["stock"].get(item, 0) + 1
-		return "%s 1개를 진열했어요" % Player.ITEM_NAME[item]
+		return "%s 1개를 진열했다" % Player.ITEM_NAME[item]
 	if n == 7:
 		var item := spare_weapon()
 		if item == "":
-			return "내놓을 무기가 없어요 (손에 든 것은 빼고)"
+			return "내놓을 무기가 없다 (손에 든 것은 빼고)"
 		var id := item.substr(2)
 		var worn: Dictionary = f.get_or_add("wear", {})
 		var left: int = player.weapons[id]
@@ -256,26 +256,26 @@ func handle_key(n: int, shop: Vector2i) -> String:
 		f["stock"][item] = f["stock"].get(item, 0) + 1
 		player.unload(id)
 		player.weapons.erase(id)
-		return "%s을(를) 진열했어요" % label(item)
+		return "%s을(를) 진열했다" % label(item)
 	if n == 8:
 		if player.get_item("ammo:9mm") < AMMO_LOT:
-			return "9mm 탄이 %d발은 있어야 해요" % AMMO_LOT
+			return "9mm 탄이 %d발은 있어야 한다" % AMMO_LOT
 		player.add_item("ammo:9mm", -AMMO_LOT)
 		f["stock"]["ammo:9mm"] = f["stock"].get("ammo:9mm", 0) + 1
-		return "9mm 탄 %d발을 진열했어요" % AMMO_LOT
+		return "9mm 탄 %d발을 진열했다" % AMMO_LOT
 	if n == 6:
 		take_back(f, player)
-		return "진열한 물건을 전부 도로 챙겼어요"
+		return "진열한 물건을 전부 도로 챙겼다"
 	if n == 9:
 		f["price"] = (f["price"] + 1) % 3
-		return "가격을 '%s'로 바꿨어요" % PRICE_NAMES[f["price"]]
+		return "가격을 '%s'로 바꿨다" % PRICE_NAMES[f["price"]]
 	if n == 0:
 		if f["till"] <= 0:
-			return "금고가 비어 있어요"
+			return "금고가 비어 있다"
 		var got: int = f["till"]
 		player.money += got
 		f["till"] = 0
-		return "금고에서 %d원을 꺼냈어요" % got
+		return "금고에서 %d원을 꺼냈다" % got
 	return ""
 
 
@@ -285,15 +285,15 @@ func menu_text(shop: Vector2i) -> String:
 		return ""
 	var lines: Array[String] = [
 		"내 가게      평판 %d / 100      금고 %d원" % [int(reputation), f["till"]],
-		"원한 %d / 100  (비싸게 팔면 쌓이고, 쌓일수록 약탈단이 자주 와요)" % int(grudge), "",
-		"[ 진열하기 ]  번호를 누르면 가진 것에서 하나씩 올려요",
+		"원한 %d / 100  (비싸게 팔면 쌓이고, 쌓일수록 약탈단이 자주 온다)" % int(grudge), "",
+		"[ 진열하기 ]  번호를 누르면 가진 것에서 하나씩 올린다",
 	]
 	for i in ITEMS.size():
 		var item := ITEMS[i]
 		lines.append("  %d   %s   %d원      진열 %d   (가진 것 %d)" % [
 			i + 1, Player.ITEM_NAME[item], price_of(f, item), f["stock"].get(item, 0), player.get_item(item)])
 	var spare := spare_weapon()
-	lines.append("  7   무기: %s" % ("%s   %d원" % [label(spare), price_of(f, spare)] if spare != "" else "내놓을 것이 없어요"))
+	lines.append("  7   무기: %s" % ("%s   %d원" % [label(spare), price_of(f, spare)] if spare != "" else "내놓을 것이 없다"))
 	lines.append("  8   9mm 탄 %d발   %d원      진열 %d   (가진 것 %d발)" % [AMMO_LOT, price_of(f, "ammo:9mm"), f["stock"].get("ammo:9mm", 0), player.get_item("ammo:9mm")])
 	var shown: Array[String] = []
 	for item: String in f["stock"]:
@@ -301,21 +301,21 @@ func menu_text(shop: Vector2i) -> String:
 			shown.append("%s %d" % [label(item), f["stock"][item]])
 	if not shown.is_empty():
 		lines.append("      진열한 무기: %s" % ", ".join(shown))
-	lines.append("도시에 풀린 무기 %d / 100  (무기를 팔면 약탈자가 무장하고 와요)" % int(arms))
+	lines.append("도시에 풀린 무기 %d / 100  (무기를 팔면 약탈자가 무장하고 온다)" % int(arms))
 	lines.append("")
 	lines.append("  6   진열한 물건 전부 도로 챙기기")
 	lines.append("  9   가격: %s   (싸게 = 많이 사고 평판 빨리 오름, 비싸게 = 덜 삼)" % PRICE_NAMES[f["price"]])
 	lines.append("  0   금고에서 돈 꺼내기")
 	lines.append("")
 	if world.shop_spot(shop).x < 0:
-		lines.append("지금은 닫혀 있어요: 가판대 바깥쪽에 손님이 설 자리가 없어요")
+		lines.append("지금은 닫혀 있다: 가판대 바깥쪽에 손님이 설 자리가 없다")
 	elif cycle.is_night:
-		lines.append("밤에는 손님이 안 와요")
+		lines.append("밤에는 손님이 안 온다")
 	elif stock_count(f) <= 0:
-		lines.append("진열한 물건이 없어서 손님이 안 와요")
+		lines.append("진열한 물건이 없어서 손님이 안 온다")
 	else:
-		lines.append("영업 중: 낮 동안 손님이 걸어와서 사 가요")
-	lines.append("손님은 좀비가 가까이 있으면 도망가요")
+		lines.append("영업 중: 낮 동안 손님이 걸어와서 사 간다")
+	lines.append("손님은 좀비가 가까이 있으면 도망간다")
 	lines.append("")
 	lines.append("E: 닫기")
 	return "\n".join(lines)

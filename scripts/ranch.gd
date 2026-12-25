@@ -213,7 +213,7 @@ func _watch_over() -> void:
 	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
 		if z.level == 0 and z.state != Zombie.State.WANDER and z.position.distance_to(player.position) < WARN_ASLEEP:
 			Sfx.play("growl")
-			main.sleep.wake("개가 으르렁거려요")
+			main.sleep.wake("개가 으르렁거린다")
 			return
 
 
@@ -404,7 +404,7 @@ func fell(a: Animal) -> void:
 	var r := a.rec
 	if r.is_empty() or not pets.has(r["id"]):
 		return
-	notice.emit("%s%s" % [title(r), "이(가) 죽었어요" if r["name"] != "" else "을(를) 잃었어요"])
+	notice.emit("%s%s" % [title(r), "이(가) 죽었다" if r["name"] != "" else "을(를) 잃었다"])
 	_forget(r, true)
 
 
@@ -422,7 +422,7 @@ func feed(a: Animal) -> String:
 				item = other
 				break
 	if player.get_item(item) <= 0:
-		return "나눠 줄 음식이 없어요" if dog else "줄 사료나 음식이 없어요"
+		return "나눠 줄 음식이 없다" if dog else "줄 사료나 음식이 없다"
 	if a.fed > 0.0:
 		return ""
 	player.add_item(item, -1)
@@ -431,13 +431,13 @@ func feed(a: Animal) -> String:
 	if not a.rec.is_empty():
 		a.rec["hunger"] = 0
 		a.health = minf(a.max_health, a.health + a.max_health * 0.25)
-		return "%s 잘 받아먹어요" % _topic(title(a.rec))
+		return "%s 잘 받아먹는다" % _topic(title(a.rec))
 	a.trust += 1
 	if a.trust < int(FARM[a.kind]["trust"]):
-		return "%s 조심스럽게 받아먹어요. 아직 눈치를 봐요" % _topic(a.info()["name"])
+		return "%s 조심스럽게 받아먹는다. 아직 눈치를 본다" % _topic(a.info()["name"])
 	adopt(a)
 	main.goals.finish("pet")
-	return "%s 따라와요. 이름은 %s" % [_topic(a.info()["name"]), a.rec["name"]] if a.rec["name"] != "" else "%s 따라와요" % _topic(a.info()["name"])
+	return "%s 따라온다. 이름은 %s" % [_topic(a.info()["name"]), a.rec["name"]] if a.rec["name"] != "" else "%s 따라온다" % _topic(a.info()["name"])
 
 
 static func _topic(word: String) -> String:
@@ -490,15 +490,15 @@ func collect(a: Animal) -> String:
 	var r := a.rec
 	var g: Dictionary = GIVES[FARM[r["kind"]]["give"]]
 	if g["item"] == "wool" and not (player.weapons.has("knife") or player.weapons.has("hatchet")):
-		return "털을 깎으려면 날붙이가 있어야 해요"
+		return "털을 깎으려면 날붙이가 있어야 한다"
 	var n: int = int(r["ready"]) * int(g["n"])
 	r["ready"] = 0
 	player.add_item(g["item"], n)
 	a.refresh()
 	Sfx.play("pickup")
 	if g["name"] == "우유":
-		return "우유를 %d병 짰어요" % n
-	return "%s %d개를 얻었어요" % [g["name"], n]
+		return "우유를 %d병 짰다" % n
+	return "%s %d개를 얻었다" % [g["name"], n]
 
 
 func call_or_leave(a: Animal) -> String:
@@ -507,7 +507,7 @@ func call_or_leave(a: Animal) -> String:
 	r["out"] = r["heel"] and pen_of(world.cell_of(a.position)) >= 0      # 울타리 안에서 부르면, 나갔다 들어올 때까지는 다시 눌러앉지 않아요
 	a.home = a.position
 	a.calm()
-	return "%s 따라와요" % _topic(title(r)) if r["heel"] else "%s 여기 남아요" % _topic(title(r))
+	return "%s 따라온다" % _topic(title(r)) if r["heel"] else "%s 여기 남는다" % _topic(title(r))
 
 
 ## 울타리 안에 들어온 가축은 알아서 자리를 잡아요 (animal.gd가 물어봐요)
@@ -529,7 +529,7 @@ func settles(a: Animal) -> bool:
 func strayed(a: Animal) -> void:
 	a.rec["heel"] = false
 	a.home = a.position
-	notice.emit("따라오던 %s 안 보여요" % _topic(title(a.rec)))
+	notice.emit("따라오던 %s 안 보인다" % _topic(title(a.rec)))
 
 
 func sale_price(r: Dictionary) -> int:
@@ -542,13 +542,13 @@ func menu_text(a: Animal) -> String:
 	var r := a.rec
 	var lines: Array[String] = [title(r), ""]
 	if int(r["hunger"]) >= 2:
-		lines.append("갈비뼈가 드러났어요. 며칠째 굶었어요")
+		lines.append("갈비뼈가 드러났다. 며칠째 굶었다")
 	elif int(r["hunger"]) == 1:
-		lines.append("배가 고픈지 자꾸 쳐다봐요")
+		lines.append("배가 고픈지 자꾸 쳐다본다")
 	elif a.health < a.max_health * 0.5:
-		lines.append("다쳐서 움츠리고 있어요")
+		lines.append("다쳐서 움츠리고 있다")
 	else:
-		lines.append("아직 어려요" if young(r) else "잘 지내고 있어요")
+		lines.append("아직 어리다" if young(r) else "잘 지내고 있다")
 	lines.append("")
 	lines.append("  1   %s" % ("여기 두기" if r["heel"] else "따라오게 하기"))
 	lines.append("  2   먹이 주기      (%s)" % ("음식 %d" % player.food if r["kind"] == "dog" else "사료 %d, 음식 %d" % [player.feeds, player.food]))
@@ -584,12 +584,12 @@ func menu_key(n: int, a: Animal) -> String:
 				var got := sale_price(r)
 				player.money += got
 				_forget(r)
-				return "%d원을 받고 넘겼어요" % got
+				return "%d원을 받고 넘겼다" % got
 		9:
 			var who := title(r)
 			_forget(r, true)
 			a.home = a.position
-			return "%s 놓아줬어요" % (who + ("을" if _topic(who).ends_with("이") else "를"))
+			return "%s 놓아줬다" % (who + ("을" if _topic(who).ends_with("이") else "를"))
 	return ""
 
 
@@ -600,9 +600,9 @@ func mount(a: Animal) -> String:
 	if player.vehicle != null or player.level != 0 or player.is_busy():
 		return ""
 	if int(r["hunger"]) >= 2:
-		return "%s 굶어서 태울 힘이 없어요" % _topic(title(r))
+		return "%s 굶어서 태울 힘이 없다" % _topic(title(r))
 	if not world.is_open(world.cell_of(a.position)):
-		return "여기서는 탈 수 없어요. 밖으로 데리고 나가야 해요"
+		return "여기서는 탈 수 없다. 밖으로 데리고 나가야 한다"
 	_note(a)
 	var dir := Vector2(a.look.x + a.look.y, a.look.y - a.look.x)
 	var v: Vehicle = main._make_vehicle({"id": "horse,%d" % r["id"], "kind": "horse", "x": a.position.x, "y": a.position.y, "dir": dir.angle(),

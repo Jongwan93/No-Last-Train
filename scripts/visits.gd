@@ -24,10 +24,10 @@ const HELLO := {
 	"errand": "심부름 왔어요. 문 안 열어도 돼요. 얘기만 전하면 돼요.",
 }
 const PEEK := {
-	"rob": ["한 손이 등 뒤에 가 있어요. 문이 아니라 창문을 세고 있어요", "문 옆 벽에 바짝 붙어 서 있어요. 숨을 참고 있어요", "말하는 동안 골목 쪽으로 고갯짓을 해요"],
-	"kids": ["아무도 안 보여요. …아래를 보니 둘이 손을 잡고 서 있어요"],
-	"thanks": ["낯익은 얼굴이에요. 뭔가를 품에 안고 있어요"],
-	"errand": ["팔에 끈을 묶었어요. 요새 사람들이 하는 표시예요"],
+	"rob": ["한 손이 등 뒤에 가 있다. 문이 아니라 창문을 세고 있다", "문 옆 벽에 바짝 붙어 서 있다. 숨을 참고 있다", "말하는 동안 골목 쪽으로 고갯짓을 한다"],
+	"kids": ["아무도 안 보인다. …아래를 보니 둘이 손을 잡고 서 있다"],
+	"thanks": ["낯익은 얼굴이다. 뭔가를 품에 안고 있다"],
+	"errand": ["팔에 끈을 묶었다. 요새 사람들이 하는 표시다"],
 }
 
 var main: Node
@@ -81,7 +81,7 @@ func _process(delta: float) -> void:
 	if not guest.is_empty() and _bed != null and (not is_instance_valid(_bed) or _bed.is_queued_for_deletion()):
 		_bed = null
 		if player.position.distance_to(Vector2(guest["at"][0], guest["at"][1])) < 1500.0:
-			player.vit.feel("guilt", 14.0, "하룻밤 재워 준 사람이 아침을 못 봤어요")
+			player.vit.feel("guilt", 14.0, "하룻밤 재워 준 사람이 아침을 못 봤다")
 			guest = {}
 
 
@@ -213,7 +213,7 @@ func _rap(s: Survivor) -> void:
 			get_tree().create_timer(i * 0.3).timeout.connect(func() -> void: Sfx.play("bash", at, -13.0, 1.6))
 	world.make_noise(s.position, 140.0)
 	if first:
-		player.message.emit("누가 문을 두드려요. 똑, 똑, 똑" if now["shut"] else "밖에서 누가 낮은 목소리로 불러요. \"저기요. 안에 계세요?\"")
+		player.message.emit("누가 문을 두드린다. 똑, 똑, 똑" if now["shut"] else "밖에서 누가 낮은 목소리로 부른다. \"저기요. 안에 계세요?\"")
 
 
 ## 대답이 없었어요
@@ -225,17 +225,17 @@ func _unanswered(s: Survivor) -> void:
 			if now["shut"] and randf() < TURNS and not main.locks.locked(door) and world.toggle_door(door):
 				now = {}
 				Sfx.play("door", s.position)
-				player.message.emit("손잡이가 천천히 돌아가요. 빈집인 줄 알았나 봐요")
+				player.message.emit("손잡이가 천천히 돌아간다. 빈집인 줄 알았나 보다")
 				s.mind["visit"] = false
 				people.turn_on(s)
 				return
 		"need", "stay":
-			player.vit.feel("guilt", 7.0, "대답을 안 했더니 발소리가 한참 만에 멀어졌어요")
+			player.vit.feel("guilt", 7.0, "대답을 안 했더니 발소리가 한참 만에 멀어졌다")
 		"kids":
-			player.vit.feel("guilt", 11.0, "작은 발소리 둘이 계단을 내려갔어요")
+			player.vit.feel("guilt", 11.0, "작은 발소리 둘이 계단을 내려갔다")
 		"thanks", "errand":
 			world.drop_loot(world.cell_of(out), 0, gift_of(s))
-			player.message.emit("문 앞에 뭔가를 내려놓고 가는 소리가 나요")
+			player.message.emit("문 앞에 뭔가를 내려놓고 가는 소리가 난다")
 	_go(s)
 
 
@@ -321,12 +321,12 @@ func on_day(day: int) -> void:
 	if g["bad"]:
 		var lost := _steal(near)
 		if lost != "":
-			player.message.emit("%s 없어요. %s도 같이요" % [Items.ko(String(g["who"]), "이가"), lost])
-			player.vit.feel("doubt", 26.0, "재워 준 사람이 새벽에 물건을 들고 나갔어요")
+			player.message.emit("%s 없다. %s도 같이" % [Items.ko(String(g["who"]), "이가"), lost])
+			player.vit.feel("doubt", 26.0, "재워 준 사람이 새벽에 물건을 들고 나갔다")
 		else:
-			player.message.emit("%s 인사도 없이 나갔어요" % Items.ko(String(g["who"]), "이가"))
+			player.message.emit("%s 인사도 없이 나갔다" % Items.ko(String(g["who"]), "이가"))
 		return
-	player.vit.feel("proud", 16.0, "이불이 반듯하게 개어져 있었어요")
+	player.vit.feel("proud", 16.0, "이불이 반듯하게 개어져 있었다")
 	known.append(g["who"])
 	if near and randf() < 0.3 and main.company.mates().size() < Company.MOST:
 		var f: Friend = main.company.meet(world._free_spot(at))
@@ -336,7 +336,7 @@ func on_day(day: int) -> void:
 		return
 	if world.is_loaded(world.sector_key(world.cell_of(at))):
 		world.drop_loot(world.cell_of(world._free_spot(at)), 0, [{"can": 2}, {"part": 1}, {"candle": 2, "battery": 1}, {"painkiller": 2}][randi() % 4])
-	player.message.emit("%s 새벽에 떠났어요. 이불을 개어 놓고, 그 위에 뭔가를 두고 갔어요" % Items.ko(String(g["who"]), "이가"))
+	player.message.emit("%s 새벽에 떠났다. 이불을 개어 놓고, 그 위에 뭔가를 두고 갔다" % Items.ko(String(g["who"]), "이가"))
 
 
 ## 훔쳐 간 것의 이름. 보관함이 먼저, 없으면 내 가방에서
@@ -368,7 +368,7 @@ func acts(ask: People.RoamAsk) -> Array:
 				s.say("구석이면 돼요. 코는 안 골아요")
 				ask.done = true])
 			out.append(["여기는 안 된다고 하기", func() -> void:
-				player.vit.feel("guilt", 6.0, "해가 지는데 돌려보냈어요")
+				player.vit.feel("guilt", 6.0, "해가 지는데 돌려보냈다")
 				s.say("…알겠어요. 물어본 게 어디예요")
 				people.send_off(s, Survivor.WALK)
 				ask.done = true])
@@ -387,7 +387,7 @@ func acts(ask: People.RoamAsk) -> Array:
 		"thanks":
 			out.append(["들고 온 것 받기", func() -> void:
 				_hand(s)
-				player.vit.feel("proud", 12.0, "도와준 사람이 살아서 찾아왔어요")
+				player.vit.feel("proud", 12.0, "도와준 사람이 살아서 찾아왔다")
 				ask.line = "별거 아니에요. 그날 이후로 매일 생각했어요. 갚아야지, 갚아야지."
 				s.mind["kind"] = "done"
 				s.mind["wait"] = 40.0])
@@ -408,7 +408,7 @@ func acts(ask: People.RoamAsk) -> Array:
 						w["done"] = true
 						forts.give(k, w["item"], n)
 						forts.like(k, 7.0, true)
-						player.vit.feel("proud", 8.0, "먼 길을 온 사람을 빈손으로 안 보냈어요")
+						player.vit.feel("proud", 8.0, "먼 길을 온 사람을 빈손으로 안 보냈다")
 						ask.line = "잘 전할게요. 뛰어가야겠네요."])
 				else:
 					out.append(["뭐가 필요한지 묻기", func() -> void: ask.line = "%s요. 혹시 생기면 들러 주세요. 급해요, 좀." % thing])
@@ -448,7 +448,7 @@ class DoorAsk extends Ask:
 				done = true],
 			["그냥 가라고 하기", func() -> void:
 				if kind in ["need", "stay", "kids"]:
-					player.vit.feel("guilt", 10.0 if kind == "kids" else 6.0, "문을 안 열어 주고 돌려보냈어요")
+					player.vit.feel("guilt", 10.0 if kind == "kids" else 6.0, "문을 안 열어 주고 돌려보냈다")
 				s.say({"rob": "…그래. 문 튼튼하네", "kids": "…네"}.get(kind, "알겠어요. 놀라게 했으면 미안해요"))
 				home._go(s)
 				done = true],
@@ -458,7 +458,7 @@ class DoorAsk extends Ask:
 		var out: Array[String] = ["문밖의 사람", ""]
 		if seen != "":
 			out.append_array(["[ %s ]" % seen, ""])
-		out.append_array(["\"%s\"" % line if line != "" else "문 너머에서 숨소리가 나요.", ""])
+		out.append_array(["\"%s\"" % line if line != "" else "문 너머에서 숨소리가 난다.", ""])
 		out.append_array(Ask.list(acts()))
 		out.append_array(["", "E: 대답하지 않기"])
 		return "\n".join(out)

@@ -163,7 +163,7 @@ func like(key: Vector2i, v: float, deed := false) -> void:
 	if now > was and here.has(key):
 		here[key]["say"] = 0.0
 		if now == 4:
-			player.message.emit("담 안쪽에서 빗장 푸는 소리가 나요")
+			player.message.emit("담 안쪽에서 빗장 푸는 소리가 난다")
 	if not deed or v <= 0.0:
 		return
 	for k: Vector2i in state:
@@ -557,7 +557,7 @@ func besiege(key: Vector2i) -> void:
 			made += 1
 	Sfx.play_toward("gunshot", gate, -10.0, 0.7)
 	if player.position.distance_to(gate) < 2200.0:
-		player.message.emit("%s 쪽에서 종을 마구 쳐요. 무리가 몰려가고 있어요" % title(key))
+		player.message.emit("%s 쪽에서 종을 마구 친다. 무리가 몰려가고 있다" % title(key))
 
 
 func _hold(key: Vector2i) -> void:
@@ -577,7 +577,7 @@ func _hold(key: Vector2i) -> void:
 		f["power"] = 46.0
 		if int(here[key].get("kills", 0)) >= 3:
 			like(key, 26.0, true)
-			player.message.emit("담 위에서 누가 손을 흔들어요. 버텨 냈어요")
+			player.message.emit("담 위에서 누가 손을 흔든다. 버텨 냈다")
 		return
 	fall(key, cycle.day)
 	for s: Variant in here[key]["folk"]:
@@ -589,7 +589,7 @@ func _hold(key: Vector2i) -> void:
 	Sfx.play("break", gate)
 	_ruin(key)
 	if player.position.distance_to(gate) < 1600.0:
-		player.message.emit("문이 무너지는 소리가 나요. 비명이 길게 이어지다가 끊겼어요")
+		player.message.emit("문이 무너지는 소리가 난다. 비명이 길게 이어지다가 끊겼다")
 
 
 ## 좀비가 쓰러질 때마다 (zombie.gd). 요새 근처를 치워 주면 그쪽 사람들이 봐요
@@ -864,7 +864,7 @@ func floodlights() -> Array[Vector2i]:
 func no_bed(cell: Vector2i) -> String:
 	for key: Vector2i in here:
 		if plan_of(key)["rect"].has_point(cell) and mood(key) < 5:
-			return "아직 자고 가라는 말은 못 들었어요"
+			return "아직 자고 가라는 말은 못 들었다"
 	return ""
 
 
@@ -959,11 +959,11 @@ class BoxAsk extends Ask:
 		key = k
 
 	func text() -> String:
-		var out: Array[String] = ["문 앞의 상자", "", "안쪽에서 누가 지켜봐요. 두고 물러나라는 뜻 같아요.", ""]
+		var out: Array[String] = ["문 앞의 상자", "", "안쪽에서 누가 지켜본다. 두고 물러나라는 뜻 같다.", ""]
 		var list := forts.offers(key)
 		if list.is_empty():
-			out.append("이 사람들이 반길 만한 것이 없어요.")
-			out.append("%s 같은 걸 찾는 눈치예요." % ", ".join(Forts.KINDS[forts.plan_of(key)["kind"]]["wants"].keys().slice(0, 4).map(func(i: String) -> String: return Gear.label(i))))
+			out.append("이 사람들이 반길 만한 것이 없다.")
+			out.append("%s 같은 걸 찾는 눈치다." % ", ".join(Forts.KINDS[forts.plan_of(key)["kind"]]["wants"].keys().slice(0, 4).map(func(i: String) -> String: return Gear.label(i))))
 		for i in mini(9, list.size()):
 			out.append("  %d   %s 두고 가기      (가진 것 %d)" % [i + 1, Gear.label(list[i]), player.get_item(list[i])])
 		out.append_array(["", "Shift와 함께 누르면 다섯 개씩      E: 닫기"])
@@ -978,7 +978,7 @@ class BoxAsk extends Ask:
 		player.add_item(item, -many)
 		forts.give(key, item, many)
 		Sfx.play("pickup", player.position, -4.0)
-		return "%s 상자에 넣었어요" % Items.ko(Gear.label(item), "을를")
+		return "%s 상자에 넣었다" % Items.ko(Gear.label(item), "을를")
 
 	func alive() -> bool:
 		return forts.world.center_of(forts.plan_of(key)["box"]).distance_to(player.position) < 100.0 and forts.alive(key)
@@ -1036,7 +1036,7 @@ class FortAsk extends Ask:
 					player.vit.cheer(6.0)
 					line = ["정말 가져왔네요. …고마워요.", "이걸로 며칠은 버텨요. 안 잊을게요."][randi() % 2]])
 			else:
-				out.append(["뭐가 필요해요?", func() -> void:
+				out.append(["뭐가 필요한지 묻기", func() -> void:
 					line = "%s. 그것만 있으면 숨통이 트이겠어요." % label(w["item"], int(w["n"]))])
 		if m >= 3 and not st["stock"].is_empty():
 			out.append(["물건 바꾸기", func() -> void: side = "trade"])

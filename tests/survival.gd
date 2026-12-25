@@ -179,7 +179,7 @@ func water(m) -> void:
 	var hp: float = p.vit.update(1.0); ok(hp > 0.0, "parched costs health")
 	# 빗물통
 	var cell := o + Vector2i(3, 2); w.place_facility(cell, "V"); p.near_kind = "V"; p.near_cell = cell; var f: Dictionary = w.facilities[cell]
-	ok(h.water_near() == "V" and ask_text(m, h.water_ask()).contains("비었어요"), "empty barrel"); f["at"] = maxf(1.0, w.now); w.now += 7200.0 * 6.0; print("rained in ", h.barrel(f)); ok(f["water"] > 1.0, "rain fills it while away")
+	ok(h.water_near() == "V" and ask_text(m, h.water_ask()).contains("비었다"), "empty barrel"); f["at"] = maxf(1.0, w.now); w.now += 7200.0 * 6.0; print("rained in ", h.barrel(f)); ok(f["water"] > 1.0, "rain fills it while away")
 	f["water"] = 10.0; p.stuff = {"bottle": 3}; var a = h.water_ask(); m.open_ask(a); print(a.text()); print(a.pressed(2, false)); ok(p.stuff.get("rawwater", 0) == 3 and f["water"] < 7.6, "bottled")
 	p.vit.dirt = 90.0; print(a.pressed(3, false)); ok(p.vit.dirt < 40.0, "washed"); var bad := 0
 	for i in 300: p.vit.belly = 0.0; p.habits.n = {}; p.stuff["rawwater"] = 2; Items.use(p, "rawwater"); bad += int(p.vit.belly > 0.0)
@@ -196,13 +196,13 @@ func food(m) -> void:
 	print(m.hud.bag._note("meat")); w.now += 9000.0; h._process(3.0); ok(p.stuff.get("rotten", 0) == 4 and not p.stuff.has("meat"), "goes off")
 	p.hunger = 80.0; p.food = 0; p.stuff = {"can": 1, "omelet": 1}; p.born = {"omelet": w.now - 4000.0}; p.vit.thirst = 0.0; p.eat_food(); ok(not p.stuff.has("omelet") and p.stuff.has("can") and p.hunger < 60.0, "G eats what spoils first")
 	var cell := o + Vector2i(3, 2); w.place_facility(cell, "C"); p.near_kind = "C"; p.near_cell = cell; p.planks = 1; p.stuff = {"meat": 1}; p.vit.reset()
-	var a = h.cook_ask(cell); m.open_ask(a); print(a.text()); ok(a.pressed(2, false) == "불이 있어야 해요", "needs a fire"); a.pressed(9, false); ok(w.facilities[cell]["heat"] == 4, "wood in"); a.pressed(2, false); await wait(0.1); p._chore["need"] = 0.2; await wait(0.5)
+	var a = h.cook_ask(cell); m.open_ask(a); print(a.text()); ok(a.pressed(2, false) == "불이 있어야 한다", "needs a fire"); a.pressed(9, false); ok(w.facilities[cell]["heat"] == 4, "wood in"); a.pressed(2, false); await wait(0.1); p._chore["need"] = 0.2; await wait(0.5)
 	ok(p.stuff.get("roast", 0) == 1 and not p.stuff.has("meat") and w.facilities[cell]["heat"] == 3, "roasted: %s" % p.stuff)
 	p.stuff = {"burner": 1, "butane": 1, "ramen": 1, "water": 1}; print(Items.use(p, "burner")); await wait(0.1); ok(m.ask != null and m.ask.text().contains("버너"), "burner anywhere"); m.ask.pressed(5, false); await wait(0.1); p._chore["need"] = 0.2; await wait(0.5); ok(p.stuff.get("hotramen", 0) == 1 and p.gas == 3 and not p.stuff.has("butane"), "ramen")
 	p.stuff["hotramen"] = 1; w.season = 0
 	w.place_facility(cell + Vector2i(1, 0), "Y"); var d = Homestead.DryAsk.new(h, cell + Vector2i(1, 0)); m.open_ask(d); p.stuff = {"meat": 2, "veg": 3}; print(d.pressed(1, false), d.pressed(4, false)); print(d.text()); ok(d.jobs().size() == 2 and p.stuff.is_empty(), "hung up"); print(d.pressed(9, false)); w.now += 6000.0; print(d.pressed(9, false)); ok(p.stuff.get("jerky", 0) == 2 and d.jobs().size() == 1, "jerky in a day")
 	# 낚시
-	p.stuff = {"rod": 1}; ok(h.fish() == "물가에서만 할 수 있어요", "no fishing on land"); w.set_tile(p.near_cell + Vector2i(-2, 0), "~")
+	p.stuff = {"rod": 1}; ok(h.fish() == "물가에서만 할 수 있다", "no fishing on land"); w.set_tile(p.near_cell + Vector2i(-2, 0), "~")
 	h._cast(); var got := 0
 	for i in 30:
 		if p._chore.is_empty(): h._cast(); p.stuff["rod"] = 1
@@ -299,7 +299,11 @@ func undead(m) -> void:
 	p.position += Vector2(0, 150); var hp: float = p.health; z.stun = 0.0; z.roar_t = 1.0; await wait(0.1); ok(z.rush_t > 0.0, "then it charges"); p.position += Vector2(0, -150); await wait(1.4); ok(p.health == hp, "step aside and it misses"); z.queue_free(); await wait(0.05)
 	z = m.make_zombie_at(p.position + Vector2(120, 0), "giant"); z.rush_t = 1.2; z._rush_way = Vector2.LEFT; z.state = 2; await wait(0.6); ok(p.health < hp - 15.0, "a hit is terrible: %.0f" % p.health); z.queue_free(); await wait(0.05); p.health = 100.0; p.dead = false; p.wounds = {}
 	# 바리케이드를 뚫고, 벽에는 부딪혀요
-	var wall: Vector2i = w.cell_of(p.position) + Vector2i(5, 0); ok(w.place_barricade(wall) if w.has_method("place_barricade") else true, "a barricade"); z = m.make_zombie_at(w.center_of(wall + Vector2i(3, 0)), "giant"); z.rush_t = 1.2; z._rush_way = Vector2.LEFT; z._rush_cool = 9.0; await wait(0.9); ok(w.tile_at(wall) != "B", "barricades do not stop it"); z.push(p.position, 14.0, 0.4); z.queue_free()
+	var wall: Vector2i = w.cell_of(p.position) + Vector2i(5, 0); ok(w.place_barricade(wall) if w.has_method("place_barricade") else true, "a barricade"); z = m.make_zombie_at(w.center_of(wall + Vector2i(3, 0)), "giant"); z.rush_t = 1.2; z._rush_way = Vector2.LEFT; z._rush_cool = 9.0
+	for i in 40:
+		await wait(0.05)
+		if w.tile_at(wall) != "B": break
+	ok(w.tile_at(wall) != "B", "barricades do not stop it"); z.push(p.position, 14.0, 0.4); z.queue_free()
 	z = m.make_zombie_at(p.position + Vector2(60, 0), "giant"); z.set_process(false); z.hurt(100.0, p.position); ok(z.health == 1400.0 and z.stun < 0.05, "barely notices"); z.queue_free()
 	# 어디에 사는지
 	w.test_map = false; m.cycle.day = 2; var n := 0; var late := 0

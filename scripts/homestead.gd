@@ -144,7 +144,7 @@ func eat(id: String) -> String:
 	var risk: float = it.get("risk", 0.0) + maxf(0.0, old - 0.75)
 	if randf() < risk * player.perk_f("belly", 1.0):
 		player.vit.upset()
-	return it.get("say", "%s 먹었어요" % Items.ko(it["name"], "을를"))
+	return it.get("say", "%s 먹었다" % Items.ko(it["name"], "을를"))
 
 
 ## 가장 급한 것부터 하나 먹거나 마셔요 (G키). 아무것도 못 찾으면 false
@@ -257,8 +257,8 @@ class WaterAsk extends Ask:
 
 	func text() -> String:
 		var n := left()
-		var note: String = {"V": "빗물통이 비었어요" if n <= 0 else ("바닥에 조금 있어요" if n < 5 else "빗물이 찰랑거려요"),
-			"tap": "꼭지를 돌려도 바람 소리만 나요" if n <= 0 else "쿨럭거리더니 물이 가늘게 나와요", "river": "흐린 물이에요. 그냥 마시면 탈이 날지도 몰라요"}[from]
+		var note: String = {"V": "빗물통이 비었다" if n <= 0 else ("바닥에 조금 있다" if n < 5 else "빗물이 찰랑거린다"),
+			"tap": "꼭지를 돌려도 바람 소리만 난다" if n <= 0 else "쿨럭거리더니 물이 가늘게 나온다", "river": "흐린 물이다. 그냥 마시면 탈이 날지도 모른다"}[from]
 		var lines: Array[String] = ["물", "", "[ %s ]" % note]
 		if n > 0:
 			lines.append("  1   바로 마시기")
@@ -277,16 +277,16 @@ class WaterAsk extends Ask:
 				Sfx.play("gulp", player.position)
 				if randf() < {"tap": 0.0, "V": 0.12, "river": 0.35}[from] * player.perk_f("belly", 1.0):
 					player.vit.upset()
-				return "벌컥벌컥 마셨어요"
+				return "벌컥벌컥 마셨다"
 			2:
 				var many: int = mini(player.stuff.get("bottle", 0), left())
 				if many <= 0:
-					return "담을 병이 없어요"
+					return "담을 병이 없다"
 				home._draw_water(from, cell, many)
 				player.add_item("bottle", -many)
 				player.add_item(kind(), many)
 				Sfx.play("gulp", player.position)
-				return "%d병을 담았어요" % many
+				return "%d병을 담았다" % many
 			3:
 				home._draw_water(from, cell, mini(2, left()))
 				return player.vit.wash()
@@ -348,7 +348,7 @@ class CookAsk extends Ask:
 		return int(world.facilities.get(cell, {}).get("heat", 0)) if stove() else player.stuff.get("butane", 0) * 4 + player.gas
 
 	func text() -> String:
-		var lines: Array[String] = ["화덕" if stove() else "휴대용 버너", "", "[ %s ]" % ("불씨가 남아 있어요" if heat() > 0 else ("불이 꺼졌어요" if stove() else "가스가 떨어졌어요"))]
+		var lines: Array[String] = ["화덕" if stove() else "휴대용 버너", "", "[ %s ]" % ("불씨가 남아 있다" if heat() > 0 else ("불이 꺼졌다" if stove() else "가스가 떨어졌다"))]
 		for i in Homestead.COOK.size():
 			var c: Dictionary = Homestead.COOK[i]
 			if c.get("slow", false) and not stove():
@@ -362,21 +362,21 @@ class CookAsk extends Ask:
 	func pressed(n: int, _shift: bool) -> String:
 		if n == 9 and stove():
 			if player.planks <= 0:
-				return "땔 판자가 없어요"
+				return "땔 판자가 없다"
 			player.planks -= 1
 			world.facilities[cell]["heat"] = mini(12, heat() + 4)
 			world.touch(cell)
 			Sfx.play("crackle", player.position)
-			return "불길이 살아났어요"
+			return "불길이 살아났다"
 		if n < 1 or n > Homestead.COOK.size():
 			return ""
 		var c: Dictionary = Homestead.COOK[n - 1]
 		if c.get("slow", false) and not stove():
 			return ""
 		if heat() <= 0:
-			return "불이 있어야 해요"
+			return "불이 있어야 한다"
 		if not home.has_need(c["need"]):
-			return "재료가 모자라요 (%s)" % Homestead.need_text(c["need"])
+			return "재료가 모자란다 (%s)" % Homestead.need_text(c["need"])
 		player.begin_chore(Homestead.COOK_TIME * (2.5 if c.get("slow", false) else 1.0), func() -> void:
 			if heat() > 0 and home.has_need(c["need"]):
 				home.pay(c["need"])
@@ -391,7 +391,7 @@ class CookAsk extends Ask:
 				player.habits.add("cook")
 				for id: String in c["make"]:
 					player.add_item(id, c["make"][id])
-				player.message.emit("다 됐어요. 김이 모락모락 나요"), "sizzle")
+				player.message.emit("다 됐다. 김이 모락모락 난다"), "sizzle")
 		return ""
 
 	func alive() -> bool:
@@ -419,7 +419,7 @@ class DryAsk extends Ask:
 		var lines: Array[String] = ["건조대와 장독", ""]
 		for j: Array in jobs():
 			var left: float = j[2] - world.now
-			lines.append("%s %d      %s" % [Gear.label(j[0]), j[1], "다 됐어요" if left <= 0.0 else ("거의 다 됐어요" if left < 1800.0 else ("내일쯤이면 되겠어요" if left < 8000.0 else "아직 한참 걸려요"))])
+			lines.append("%s %d      %s" % [Gear.label(j[0]), j[1], "다 됐다" if left <= 0.0 else ("거의 다 됐다" if left < 1800.0 else ("내일쯤이면 되겠다" if left < 8000.0 else "아직 한참 걸린다"))])
 		if not jobs().is_empty():
 			lines.append("  9   다 된 것 거두기")
 			lines.append("")
@@ -438,19 +438,19 @@ class DryAsk extends Ask:
 					got.append("%s %d" % [Gear.label(j[0]), j[1]])
 					jobs().erase(j)
 			world.touch(cell)
-			return "거뒀어요: " + ", ".join(got) if not got.is_empty() else "아직 다 된 것이 없어요"
+			return "거뒀다: " + ", ".join(got) if not got.is_empty() else "아직 다 된 것이 없다"
 		if n < 1 or n > Homestead.KEEPING.size():
 			return ""
 		var k: Dictionary = Homestead.KEEPING[n - 1]
 		if jobs().size() >= Homestead.STACK:
-			return "자리가 꽉 찼어요"
+			return "자리가 꽉 찼다"
 		if not home.has_need(k["need"]):
-			return "재료가 모자라요 (%s)" % Homestead.need_text(k["need"])
+			return "재료가 모자란다 (%s)" % Homestead.need_text(k["need"])
 		home.pay(k["need"])
 		jobs().append([k["make"], int(k["n"]), world.now + float(k["days"]) * 7200.0])
 		world.touch(cell)
 		world.changed.emit()
-		return "이제 기다리면 돼요"
+		return "이제 기다리면 된다"
 
 	func alive() -> bool:
 		return player.near_kind == "Y" and player.near_cell == cell
@@ -461,9 +461,9 @@ class DryAsk extends Ask:
 ## 물가에서 낚싯대를 드리워요. 움직일 때까지 이어서 해요
 func fish() -> String:
 	if water_near() != "river":
-		return "물가에서만 할 수 있어요"
+		return "물가에서만 할 수 있다"
 	_cast()
-	return "낚싯줄을 던졌어요. 가만히 기다려요"
+	return "낚싯줄을 던졌다. 가만히 기다린다"
 
 
 func _cast() -> void:
@@ -474,15 +474,15 @@ func _cast() -> void:
 			player.add_item("rotten", -1)
 		if randf() < 0.72:
 			player.add_item("fish", 1)
-			player.message.emit("찌가 쑥 들어갔어요. 한 마리 잡았어요")
+			player.message.emit("찌가 쑥 들어갔다. 한 마리 잡았다")
 			Sfx.play("splash", player.position)
 			world.make_noise(player.position, 60.0)
 		elif randf() < 0.12:
 			player.add_item("rod", -1)
-			player.message.emit("낚싯대가 부러졌어요")
+			player.message.emit("낚싯대가 부러졌다")
 			return
 		else:
-			player.message.emit("미끼만 떼였어요")
+			player.message.emit("미끼만 떼였다")
 		_cast())
 
 

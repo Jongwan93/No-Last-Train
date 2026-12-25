@@ -258,7 +258,7 @@ func scrap_of_paper() -> String:
 		return ""
 	var slot := absi(hash([key.x, key.y, world.seed, "freq"])) % SLOTS
 	notes["%d,%d" % [key.x, key.y]] = {"slot": slot, "name": "주머니 속 종이에 적힌 숫자"}
-	return "구겨진 종이에 %s이라고 적혀 있어요" % mhz(slot)
+	return "구겨진 종이에 %s이라고 적혀 있다" % mhz(slot)
 
 
 func marks() -> Array:
