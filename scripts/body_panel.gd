@@ -131,7 +131,7 @@ func _condition() -> String:
 func _feelings() -> String:
 	var out: Array[String] = []
 	for m: Array in player.moods():
-		if m[0] in ["breath", "hunger", "load", "leg", "wet", "tired", "germ", "guts", "fever", "thirst", "belly", "panic", "gloom", "drunk", "dirt"]:
+		if m[0] in ["breath", "hunger", "load", "leg", "wet", "tired", "germ", "guts", "fever", "thirst", "belly", "panic", "gloom", "drunk", "dirt", "guilt", "doubt", "proud"]:
 			out.append(m[2])
 	return " · ".join(out) if not out.is_empty() else "숨도 고르고 배도 안 고파요"
 

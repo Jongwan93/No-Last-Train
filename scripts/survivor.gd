@@ -10,6 +10,7 @@ const GUN_NOISE := 300.0           # 담 안에서 한 발씩 아껴 쏴요
 const HURT_ME := 15.0
 const HP := 100.0
 const WALK := 78.0
+const KID_COATS: Array[Color] = [Color("c8553d"), Color("d9a441"), Color("4f8a8b"), Color("7b9e5f"), Color("8a6aa0"), Color("c97b84"), Color("5b7db1")]
 
 var player: Player
 var forts: Forts = null
@@ -38,12 +39,24 @@ var _think := 0.0
 var _idle := 0.0
 var _goal := Vector2.INF
 var _warned := false               # 첫 발은 발치에 쏴요
+## 아이 (0 어른, 1 짧은 머리, 2 긴 머리). 아무도 아이를 노리지 않고, 다치게 할 수도 없어요. 좀비를 보면 어른 뒤로 달아나요
+var kid := 0
+var tall := 1.0
+var running := false
+var sitting := false
+var inside := false                # 내 차에 타고 있어요 (choices.gd, people.gd)
 
 
 func _ready() -> void:
 	health = HP
-	add_to_group("residents")
+	add_to_group("kids" if kid > 0 else "residents")
 	add_to_group("survivors")
+	if kid > 0:
+		gun = false
+		hold = ""
+		tall = 0.88 + 0.03 * (absi(who.hash()) % 6)
+		coat = KID_COATS[absi(who.hash()) % KID_COATS.size()]
+		pants = [Color("4a5568"), Color("5a4a42"), Color("55604a")][absi(who.hash()) / 7 % 3]
 	_home = position
 	_waypoint = position
 	_think = randf() * 0.3
@@ -75,6 +88,10 @@ func resident_name() -> String:
 
 func _process(delta: float) -> void:
 	moving = false
+	running = false
+	if inside:
+		position = player.position
+		return
 	stab_t = maxf(0.0, stab_t - delta)
 	hurt_flash = maxf(0.0, hurt_flash - delta)
 	health = minf(HP, health + 0.8 * delta)
@@ -82,11 +99,14 @@ func _process(delta: float) -> void:
 	_think -= delta
 	if _think <= 0.0:
 		_think = 0.28
-		_foe = _nearest() if not duty in ["trapped", "captive"] else null
+		_foe = _threat() if kid > 0 else _nearest() if not duty in ["trapped", "captive"] else null
 	if not fire:
 		_warned = false
 	if _foe != null and is_instance_valid(_foe) and not _foe.is_queued_for_deletion():
-		_fight(delta)
+		if kid > 0:
+			_run_away(delta)
+		else:
+			_fight(delta)
 	elif fire and gun:
 		_face(player.position - position)
 		if _cool <= 0.0 and world.sight_clear(position, player.position, over()):
@@ -110,6 +130,26 @@ func _nearest() -> Node2D:
 				best = d
 				out = z
 	return out
+
+
+## 아이가 무서워하는 것: 가까이 보이는 좀비
+func _threat() -> Node2D:
+	for z: Node2D in get_tree().get_nodes_in_group("zombies"):
+		if z.get("level") == 0 and z.position.distance_to(position) < 240.0 and world.sight_clear(position, z.position):
+			return z
+	return null
+
+
+## 요새 안이면 제자리로, 길에서면 내 뒤로 숨어요
+func _run_away(delta: float) -> void:
+	sitting = false
+	var to := _home
+	if fort.x < 0:
+		to = player.position + (player.position - _foe.position).normalized() * 34.0
+	if position.distance_to(to) > 16.0:
+		_step(delta, to, WALK * 2.1)
+	else:
+		_face(_foe.position - position)
 
 
 func _fight(delta: float) -> void:
@@ -165,6 +205,7 @@ func _shoot(foe: Node2D) -> void:
 
 ## 할 일이 없을 때: 보초는 자리를 지키고, 나머지는 마당을 오가요
 func _live(delta: float) -> void:
+	sitting = sitting and not moving
 	if duty == "roam":
 		if go.is_finite() and position.distance_to(go) > 14.0:
 			_step(delta, go, pace)
@@ -180,12 +221,16 @@ func _live(delta: float) -> void:
 		return
 	_idle -= delta
 	if _idle <= 0.0:
-		_idle = randf_range(5.0, 16.0)
+		_idle = randf_range(5.0, 16.0) if kid == 0 else randf_range(1.5, 9.0)
+		sitting = kid > 0 and randf() < 0.3
+		if sitting:
+			_goal = Vector2.INF
+			return
 		if not spots.is_empty():
 			_goal = spots[randi() % spots.size()]
 	if _goal.is_finite():
 		if position.distance_to(_goal) > 12.0:
-			_step(delta, _goal, WALK)
+			_step(delta, _goal, WALK * (1.0 if kid == 0 or absi(who.hash() + int(_goal.x)) % 3 == 0 else 1.9))
 		else:
 			_goal = Vector2.INF
 
@@ -208,7 +253,9 @@ func _step(delta: float, goal: Vector2, speed: float) -> void:
 	var d := position.distance_to(before)
 	if d > 0.0:
 		moving = true
-		anim_phase += d * 0.05
+		running = speed > WALK * 1.5
+		sitting = false
+		anim_phase += d * (0.05 if kid == 0 else 0.066)
 		_face(to)
 
 
@@ -217,6 +264,8 @@ func say(text: String) -> void:
 
 
 func hurt(amount: float) -> void:
+	if kid > 0 or inside:
+		return
 	if duty == "captive":
 		return                     # 철창 안이라 손이 안 닿아요
 	health -= amount * (0.45 if vest else 0.7)

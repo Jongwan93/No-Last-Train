@@ -21,12 +21,16 @@ const RIDES := {
 }
 const ZOMBIE := {"idle": 4, "shamble": 8, "reach": 8, "lunge": 6, "down": 1}
 const FALLEN := {"down": 1, "back": 1, "curl": 1, "slump": 1}
+const CHILD := {"idle": 4, "walk": 8, "run": 8, "sit": 1}
 const HAND := {"bidle": 4, "bwalk": 8, "brun": 8}
 const LONG := {"gidle": 4, "gwalk": 8, "grun": 8, "aiml": 1}
 ## 구울 것. only = 이 재질들만 남기는 덧그림 (무기, 모자)
 const LOOKS := {
 	"human": {"anims": HUMAN},
 	"humanp": {"anims": HUMAN, "pack": true},
+	# 아이들. 머리가 크고 팔다리가 짧아요 (apart = 둘째 장에 모아요)
+	"kid": {"anims": CHILD, "apart": true, "bulk": 0.76, "head": 1.4, "legs": 0.84, "arms": 0.92, "thin": 0.92, "neck": 0.7},
+	"kidl": {"anims": CHILD, "apart": true, "bulk": 0.71, "head": 1.44, "legs": 0.82, "arms": 0.9, "thin": 0.9, "neck": 0.7, "long": true},
 	# 좀비. 몸의 생김새: legs/arms = 길이, neck, head = 크기, wide = 어깨너비, fat = 배, thick = 다리 굵기, big = 오른팔 굵기,
 	# claw = 손톱 길이, gape = 벌어진 턱, noarm = 왼팔이 없음, bare = 윗도리가 없음, half = 허리 아래가 없음, hump = 등의 혹
 	# gore = [벌어진 입, 드러난 갈비뼈, 눈(0 허연 눈, 1 눈이 없음, 2 불그스름한 눈), 불에 탄 정도]
@@ -142,7 +146,7 @@ func _initialize() -> void:
 				await process_frame
 			await RenderingServer.frame_post_draw
 			# 좀비는 칸 크기와 발 자리를 이름에 적어요 (animals.py가 둘째 장에 모아요)
-			view.get_texture().get_image().save_png("%s/%s-%s-%d.png" % [out, who, anim, n] if not look.get("zombie", false) else
+			view.get_texture().get_image().save_png("%s/%s-%s-%d.png" % [out, who, anim, n] if not look.get("zombie", false) and not look.has("apart") else
 				"%s/%s-%s-8-%d-%d-%d-%d-%d-z.png" % [out, who, anim, n, cell.x, cell.y, foot.x, foot.y])
 		print(who)
 	quit()

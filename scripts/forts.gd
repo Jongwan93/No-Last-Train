@@ -35,6 +35,16 @@ const KINDS := {
 		"wants": {"plank": 4, "wool": 13, "food": 6, "candle": 8, "can": 9, "book": 10, "soap": 8},
 		"gives": [["candle", 3, 24], ["fruitwine", 1, 26], ["soup", 2, 30], ["wool", 2, 26], ["driedfruit", 3, 26], ["harmonica", 1, 15], ["plank", 10, 38]],
 		"rule": "밤에는 불빛을 내지 않습니다. 저들은 빛을 따라옵니다."},
+	# 보육원: 어른 둘과 아이들. 총은 없고, 늘 모자라요. 겁이 많지만 문은 쉽게 열어 줘요
+	"orphan": {"trust": 24.0, "people": "아이들", "coat": ["8a6a7a", "6a7a8a"], "guns": 0, "rival": "", "need": 3, "fade": 1.3,
+		"wants": {"food": 6, "can": 9, "water": 7, "ramen": 6, "wool": 13, "bandage": 12, "candle": 8, "soap": 8, "antibiotic": 55, "milk": 9},
+		"gives": [["candle", 2, 12], ["wool", 1, 10], ["journal", 1, 6], ["harmonica", 1, 10], ["driedfruit", 1, 8], ["tape_c", 1, 6]],
+		"halt": ["거기 서요! 제발요! 애들밖에 없어요!", "더 오지 마세요! 여기 가져갈 거 없어요!"],
+		"last": ["얘들아, 안으로 들어가! 얼른!", "가까이 오지 말라고 했잖아요!"],
+		"cool": ["…애들이 놀라니까 천천히 와 줄래요?", "총이 없는 건 아실 거고… 부탁이에요. 소리만 내지 말아 줘요."],
+		"warm": ["아, 왔네요. 애들이 아까부터 담 틈으로 보고 있었어요.", "들어와요. 문 앞에 작은 애들 있으니까 조심하고요."],
+		"dear": ["왔다! 하고 소리 지르는 거 들었죠? 조용히 하랬는데.", "어서 와요. 다들 줄 서 있어요. 뭘 가져왔는지 궁금해서."],
+		"rule": "뛰어도 돼요. 대신 소리는 지르지 않기. 애들이랑 한 약속이에요."},
 	# 군 검문소: 부대가 통째로 있어요. 몸만 성하면 처음 보는 사람도 검문을 받고 들어갈 수 있어요
 	"post": {"trust": 20.0, "people": "군인", "coat": ["545d42", "4c563c", "5c6549"], "guns": 20, "rival": "lair", "crew": [18, 21, 24], "need": 2, "fade": 0.45,
 		"wants": {"fuel": 25, "part": 20, "can": 9, "bandage": 12, "jerky": 14, "battery": 9, "antibiotic": 55, "soju": 12},
@@ -52,6 +62,11 @@ const LAST: Array[String] = ["마지막이야! 물러서!", "쏜다고 했지!",
 const COOL: Array[String] = ["…총은 내릴게요. 그래도 문은 안 돼요.", "상자에 두고 간 사람 맞죠? 거기까지만 와요.", "말은 할 수 있어요. 거기서요."]
 const WARM: Array[String] = ["또 왔네요. 바꿀 거 있어요?", "아, 당신이군요. 잠깐만요.", "오늘은 좀 어때요?"]
 const DEAR: Array[String] = ["들어와요. 문 열어 줄게요.", "왔어요? 다들 기다렸어요.", "어서 와요. 국 끓는 중이에요."]
+
+## 아이들이 하는 말
+const KID_SAYS: Array[String] = ["저 이제 안 울어요. 어제만 울었어요.", "우리 선생님이 모르는 사람이랑 말하지 말랬는데. 이제 아는 사람이죠?", "밖에 아직 학교 있어요?", "저 통조림 이름 다 읽을 줄 알아요.",
+	"밤에 창문으로 별 세면 잠이 와요. 근데 그 사람들도 보여요.", "엄마가 금방 온댔어요. 그래서 문 옆에서 자요.", "사방치기 할 줄 알아요? 돌은 제 거 빌려줄게요.", "이거 보여 줄까요? 병뚜껑이에요. 열한 개 있어요.", "선생님은 밥 먹었다고 하는데요, 안 먹었어요. 제가 봤어요."]
+const KID_CROWD := 8              # 보육원의 아이 수
 
 var main: Node
 var world: WorldMap
@@ -101,6 +116,9 @@ func of(key: Vector2i) -> Dictionary:
 	var kind: String = plan_of(key)["kind"]
 	state[key] = {"trust": KINDS[kind]["trust"], "power": r.randf_range(42.0, 78.0), "size": 1, "met": false, "fallen": 0, "ruined": false,
 		"given": 0.0, "wish": {}, "stock": [], "dead": 0, "care": 0, "lent": -9, "letter": [], "talked": 0, "grudge": "", "siege": 0.0, "boss": Traces.someone(r)}
+	if kind == "orphan":
+		state[key]["kids"] = KID_CROWD
+		state[key]["power"] = r.randf_range(30.0, 48.0)
 	if kind == "post" and r.randf() < (0.8 if Era.id == "later" else 0.34):
 		state[key]["fallen"] = 1       # 벌써 무너진 부대
 	_refresh(key, 1)
@@ -227,7 +245,28 @@ func pass_day(key: Vector2i, day: int, luck: float) -> void:
 
 func fall(key: Vector2i, day: int) -> void:
 	of(key)["fallen"] = maxi(1, day)
+	if int(of(key).get("kids", 0)) > 0:
+		_kids_leave(key)
 	news.append([day, "fall", key])
+
+
+## 무너지기 전에 큰아이들이 작은아이들을 뒷문으로 데리고 나가요. 가까운 요새에 닿으면 거기서 지내요
+func _kids_leave(key: Vector2i) -> void:
+	var f := of(key)
+	var to := pen_pal(key)
+	if to.x >= 0:
+		take_in(to, int(f["kids"]))
+		f["went"] = [to.x, to.y]
+	f["kids"] = 0
+
+
+## 아이들을 맡아요
+func take_in(key: Vector2i, n: int) -> void:
+	var f := of(key)
+	var what := "kids" if plan_of(key)["kind"] == "orphan" else "took"
+	f[what] = int(f.get(what, 0)) + n
+	if here.has(key):
+		_people(key)
 
 
 ## 물건을 준 만큼 힘이 돼요
@@ -289,6 +328,19 @@ func _people(key: Vector2i) -> void:
 	folk.assign(folk.filter(func(s: Variant) -> bool: return is_instance_valid(s) and not s.is_queued_for_deletion()))
 	var crew: Array = k.get("crew", [5, 7, 9])
 	var want: int = maxi(1, int(crew[int(f["size"]) - 1]) - int(f["dead"]))
+	var orphan: bool = p["kind"] == "orphan"
+	if orphan:
+		# 어른 둘, 나머지는 다 아이예요
+		want = 2 + int(f.get("kids", KID_CROWD))
+		crew = [want]
+		for s: Survivor in folk.duplicate():
+			if int(s.get_meta("no")) >= want:
+				s.queue_free()            # 줄어든 만큼 안 보여요
+				folk.erase(s)
+	var taken := 0 if orphan else mini(3, int(f.get("took", 0)))      # 맡아 키우는 아이들
+	want += taken
+	if taken > 0:
+		crew = [want]
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([key.x, key.y, world.seed, "names"])
 	var spots: Array[Vector2] = []
@@ -318,7 +370,10 @@ func _people(key: Vector2i) -> void:
 		s.fort = key
 		s.bed = Vector2i(-1, -1)
 		s.who = who
-		var guard := i > 0 and i <= (posts.size() if p.has("posts") else 1 + int(f["size"]))
+		var guard := i > 0 and i <= (posts.size() if p.has("posts") else (1 if orphan else 1 + int(f["size"])))
+		if i > 0 and (i >= want - taken or not guard and not troop and (orphan or i % 4 == 0)):
+			guard = false
+			s.kid = 1 + absi(who.hash()) % 2      # 다른 요새에도 아이가 한둘 있어요
 		s.duty = "boss" if i == 0 else ("guard" if guard else "folk")
 		s.coat = Color(k["coat"][i % k["coat"].size()])
 		s.pants = Color("5a6448") if troop else Color("4a4a56")
@@ -372,7 +427,7 @@ func _clear_of_people(c: Vector2i) -> bool:
 	var at := world.center_of(c)
 	if player.position.distance_to(at) < 46.0:
 		return false
-	for group: String in ["residents", "zombies", "raiders", "animals"]:
+	for group: String in ["residents", "kids", "zombies", "raiders", "animals"]:
 		for n: Node2D in get_tree().get_nodes_in_group(group):
 			if n.position.distance_to(at) < 42.0:
 				return false
@@ -406,7 +461,7 @@ func _ruin(key: Vector2i) -> void:
 		world.put_thing(note, {"id": "note", "rot": 0, "text": _last_words(key)})
 	# 여기 살던 사람들
 	var kinds: Array = main._nests.get(key, world.foes_of(key)).duplicate()
-	for i in 26 if big else 5 + int(f["size"]) * 3:
+	for i in 26 if big else (4 if p["kind"] == "orphan" else 5 + int(f["size"]) * 3):
 		var c := Traces.spot(p, rng.randi_range(1, int(p["deep"]) - 8), rng.randi_range(5, int(p["wide"]) + 2))
 		if not world.walkable(c, 0):
 			continue
@@ -428,6 +483,11 @@ func _ruin(key: Vector2i) -> void:
 
 func _last_words(key: Vector2i) -> String:
 	var f := of(key)
+	if plan_of(key)["kind"] == "orphan":
+		var went := "어디든 불빛이 있는 데로 가라고 했다."
+		if f.has("went"):
+			went = "%s까지 가라고 했다. 큰애가 길을 안다고 했다." % title(Vector2i(int(f["went"][0]), int(f["went"][1])))
+		return "보육원 생활 기록부. 마지막 장\n\n아이들은 뒷문으로 먼저 보냈다.\n%s\n둘씩 손을 잡고, 뒤돌아보지 않기로 약속했다.\n\n나는 문을 잡고 있기로 했다." % went
 	var tail := "길 건너에서 누가 우리를 보고만 있었다."
 	if not f["met"]:
 		tail = "아무도 오지 않았다. 연기를 그렇게 피웠는데."
@@ -499,7 +559,8 @@ func _hold(key: Vector2i) -> void:
 	fall(key, cycle.day)
 	for s: Variant in here[key]["folk"]:
 		if is_instance_valid(s):
-			get_tree().call_group("fx_view", "corpse", s.position, s.look, "person")
+			if s.kid == 0:
+				get_tree().call_group("fx_view", "corpse", s.position, s.look, "person")
 			s.queue_free()
 	here.erase(key)
 	Sfx.play("break", gate)
@@ -913,6 +974,9 @@ class FortAsk extends Ask:
 		s = one
 		var st := f.of(k)
 		var m := f.mood(k)
+		if one.kid > 0:
+			line = Forts.KID_SAYS[randi() % Forts.KID_SAYS.size()]
+			return
 		line = f.words(k, "cool" if m == 2 else ("warm" if m == 3 else "dear"))
 		if st["power"] < 20.0 and not f.plan_of(k).has("posts"):
 			line = ["며칠째 제대로 못 먹었어요. 망루 설 사람도 없고요.", "솔직히 말할게요. 오래 못 버텨요."][randi() % 2]
@@ -925,6 +989,8 @@ class FortAsk extends Ask:
 		var m := forts.mood(key)
 		var kind: String = forts.plan_of(key)["kind"]
 		var out := []
+		if s.kid > 0:
+			return _kid_acts(st)
 		if side == "trade":
 			for e: Array in st["stock"]:
 				out.append(["%s  →  %s" % [label(e[2], int(e[3])), label(e[0], int(e[1]))], _swap.bind(e), "가진 것 %d" % player.get_item(e[2])])
@@ -1000,11 +1066,35 @@ class FortAsk extends Ask:
 			out.append(["다른 사람들 소식 묻기", _rumor])
 		return out
 
+	## 아이에게 말을 걸면
+	func _kid_acts(st: Dictionary) -> Array:
+		var out := []
+		var snack := ""
+		for id: String in ["driedfruit", "milk", "can", "ramen", "food"]:
+			if snack == "" and player.get_item(id) > 0:
+				snack = id
+		if snack != "":
+			out.append(["%s 쥐여 주기" % Items.ko(Gear.label(snack), "을를"), func() -> void:
+				player.add_item(snack, -1)
+				forts.feed(key, 6.0)
+				forts.like(key, 3.0)
+				player.vit.cheer(4.0)
+				line = ["반은 동생 줄 거예요.", "이거 진짜 저 주는 거예요? 진짜로요?", "…아껴 먹을게요. 열 번에 나눠서요."][randi() % 3]])
+		if int(st.get("tale", 0)) != forts.cycle.day:
+			out.append(["옛날이야기 해 주기", func() -> void:
+				st["tale"] = forts.cycle.day
+				player.vit.cheer(14.0)
+				player.vit.stress = maxf(0.0, player.vit.stress - 25.0)
+				forts.like(key, 4.0)
+				line = ["그래서요? 그래서 어떻게 됐어요?", "거짓말. 지하철이 진짜로 밤에도 다녔어요?", "내일도 해 줄 거죠? 약속이에요."][randi() % 3]])
+		out.append(["더 들어 주기", func() -> void: line = Forts.KID_SAYS[randi() % Forts.KID_SAYS.size()]])
+		return out
+
 	## 요새마다 다른 도움. 하루에 한 번이에요
 	func _favors(kind: String, st: Dictionary, out: Array) -> void:
 		if int(st["talked"]) == forts.cycle.day:
 			return
-		var what: String = {"apt": "씻고 물 채우기", "army": "탄약 나눠 달라고 하기", "clinic": "진료받기", "farm": "밥 한 끼 얻어먹기", "faith": "같이 앉아 있기", "post": "보급품 나눠 달라고 하기"}[kind]
+		var what: String = {"apt": "씻고 물 채우기", "army": "탄약 나눠 달라고 하기", "clinic": "진료받기", "farm": "밥 한 끼 얻어먹기", "faith": "같이 앉아 있기", "post": "보급품 나눠 달라고 하기", "orphan": "아이들과 놀아 주기"}[kind]
 		out.append([what, _favor.bind(kind, st)])
 
 	func _favor(kind: String, st: Dictionary) -> void:
@@ -1035,6 +1125,10 @@ class FortAsk extends Ask:
 					player.vit.virus *= 0.6
 					player.vit.antibody += 12.0
 				line = "움직이지 말아요. …됐어요. 며칠은 무리하지 말고요."
+			"orphan":
+				player.vit.cheer(24.0)
+				player.vit.stress = maxf(0.0, player.vit.stress - 45.0)
+				line = "애들이 저렇게 웃는 거, 오랜만에 들었어요. 담 밖까지 들릴까 봐 조마조마했지만요."
 			"farm":
 				player.hunger = maxf(0.0, player.hunger - 55.0)
 				player.vit.cheer(9.0)
@@ -1087,7 +1181,7 @@ class FortAsk extends Ask:
 		st["told"] = true
 
 	func text() -> String:
-		var out: Array[String] = ["%s  ·  %s" % [s.who, forts.title(key)], "", "\"%s\"" % line, ""]
+		var out: Array[String] = ["%s  ·  %s" % [s.who + (" (아이)" if s.kid > 0 else ""), forts.title(key)], "", "\"%s\"" % line, ""]
 		out.append_array(Ask.list(acts()))
 		out.append_array(["", "E: 그만 말하기"])
 		return "\n".join(out)

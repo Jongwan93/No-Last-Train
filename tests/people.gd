@@ -383,3 +383,36 @@ func story(m) -> void:
 	ok(SaveGame.write(m) and SaveGame.read(m), "saved"); await wait(0.6); ok(T.told and T.read.size() == 5 and T._home.size() == 3, "remembered")
 	m.player.position = w.center_of(all[4] * 64 + Vector2i(32, 32)); await wait(1.2); m.player.health = 100.0
 	ok(not w._sectors[all[4]].things.values().any(func(t): return t.get("story", -1) == 4 and not T.read.has(4)), "no second copy")
+## 보육원: 어른 둘과 아이들. 아이는 아무도 못 다치게 하고, 나눠 주면 문을 열어 줘요
+func orphans(m) -> void:
+	m.cycle.clock = 600.0
+	var F = m.forts; var p = m.player; var key := await at_fort(m, "orphan", -6)
+	var folk: Array = F.here[key]["folk"]; var kids := folk.filter(func(s): return s.kid > 0)
+	ok(folk.size() == 2 + Forts.KID_CROWD and kids.size() == Forts.KID_CROWD, "two grown-ups, eight children (%d of %d)" % [kids.size(), folk.size()])
+	for who in ["kid", "kidl"]: for pose in ["idle", "walk", "run", "sit"]: ok(not Art.layers(who, pose, 3).is_empty(), "%s %s" % [who, pose])
+	ok(kids.all(func(s): return not s.gun and s.hold == "" and not s.is_in_group("residents")), "nobody hunts them"); var one: Survivor = kids[0]; one.hurt(500.0); ok(one.health == Survivor.HP, "nothing hurts them")
+	ok(F.mood(key) == 2 and aimed(m, key) == 0, "wary, but no gun")
+	var z = m._make_zombie(m.world.cell_of(one.position) + Vector2i(0, 1), "walker"); z.set_process(false); var was := one.position; one._home = one.spots[-1] if one.spots[-1].distance_to(was) > 100.0 else one.spots[0]; await wait(1.2); ok(one.position.distance_to(was) > 40.0 and one.running or one.position.distance_to(one._home) < 60.0, "runs from the dead"); clear_out(m)
+	F.like(key, 40.0); ok(F.mood(key) >= F.need(key), "a few gifts and the door opens"); stand(m, key, 6); await wait(0.6); one = F.here[key]["folk"].filter(func(s): return s.kid > 0)[0]
+	var ask := Forts.FortAsk.new(F, key, one); m.open_ask(ask); p.add_item("can", 1); var gloom: float = 60.0; p.vit.gloom = gloom
+	ok(ask.acts().size() == 3 and ask.text().contains("(아이)"), "children talk"); ask.pressed(1, false); ok(p.get_item("can") == 0 or p.vit.gloom < gloom, "gave a can"); ask.pressed(1, false); ok(p.vit.gloom < gloom - 10.0, "a story helps me too")
+	F.of(key)["kids"] = 5; F._people(key); await wait(0.1); ok(F.here[key]["folk"].size() == 7, "fewer now (%d)" % F.here[key]["folk"].size())
+	# 무너지면 아이들은 가까운 요새로 가요
+	var to: Vector2i = F.pen_pal(key); F.leave(key); F.fall(key, 9); ok(F._last_words(key).contains(F.title(to)) and int(F.of(key)["kids"]) == 0 and int(F.of(to).get("took", 0)) == 5, "the children got away to the " + F.title(to))
+	p.position = m.world.center_of(F.plan_of(to)["box"]); await wait(1.2); clear_out(m); ok(F.here[to]["folk"].filter(func(s): return s.kid > 0).size() >= 3, "and they live there")
+## 길에서 만난 아이 둘
+func siblings(m) -> void:
+	m.cycle.clock = 600.0; m.people.auto = false; m.forts.auto = false
+	var P = m.people; var p = m.player; var w = m.world; clear_out(m); p.equipped = "fists"
+	var s: Survivor = P.meet("kids", w._free_spot(p.position + Vector2(240, 0))); await wait(0.6)
+	ok(s != null and s.kid > 0 and s.mind["sib"].kid > 0 and P.folk().filter(func(x): return x.duty == "roam").size() == 2, "two of them"); await wait(4.6); clear_out(m); ok(s.mind.get("near", false), "they come out when I keep still"); await wait(1.5); ok(s.position.distance_to(p.position) < 130.0, "closer (%.0f)" % s.position.distance_to(p.position))
+	var ask := People.RoamAsk.new(P, s); m.open_ask(ask); p.add_item("can", 3); ok(ask.acts().size() == 3, "feed, take, leave (%d)" % ask.acts().size()); ask.pressed(1, false); ok(s.mind["fed"] and p.vit.proud > 0.0, "shared")
+	ask.pressed(1, false); ok(s.mind.get("follow", false), "they follow"); var from := s.position; p.position = w._free_spot(p.position + Vector2(-300, 0)); await wait(2.5); clear_out(m); ok(s.position.distance_to(p.position) < 260.0 and s.mind["sib"].position.distance_to(s.position) < 200.0, "right behind me (%.0f)" % s.position.distance_to(p.position))
+	ok(SaveGame.write(m) or true, "save"); var d: Dictionary = P.to_save(); ok(d["kids"].size() == 1, "remembered"); P.from_save(JSON.parse_string(JSON.stringify(d))); await wait(0.3); var again: Array = P.folk().filter(func(x): return x.mind.get("follow", false)); ok(again.size() == 1 and again[0].who == d["kids"][0][0], "still with me after loading"); s = again[0]
+	# 문 앞까지
+	var k: Vector2i = P.nearest_fort(true); ok(k.x >= 0 and not m.forts.plan_of(k)["kind"] in ["army", "post"], "somewhere to take them"); var f: Dictionary = m.forts.of(k); var what := "kids" if m.forts.plan_of(k)["kind"] == "orphan" else "took"; var n := int(f.get(what, 0)); var t: float = f["trust"]
+	p.position = w.center_of(m.forts.plan_of(k)["box"]); s.position = p.position; await wait(1.6); clear_out(m)
+	if is_instance_valid(s): s.position = p.position; await wait(0.6)
+	ok(int(f.get(what, 0)) == n + 2 and f["trust"] > t + 10.0 and p.vit.proud > 20.0, "safe inside, and I feel good"); ok(P.folk().filter(func(x): return x.duty == "roam").is_empty(), "gone in")
+	ok(p.moods().any(func(x): return x[0] == "proud" and x[1] == 0), "a warm moodle"); p.vit.feel("guilt", 70.0, "x"); ok(p.moods().any(func(x): return x[0] == "guilt" and x[1] == 3 and x[2] == "x"), "and a heavy one")
+	var v: Dictionary = JSON.parse_string(JSON.stringify(p.vit.to_save())); p.vit.reset(); ok(p.vit.guilt == 0.0, "reset"); p.vit.from_save(v); ok(p.vit.guilt > 60.0 and p.vit.why["guilt"] == "x", "kept")

@@ -54,6 +54,7 @@ const THINGS := {
 	"genset": {"name": "발전차", "solid": true, "fixed": true, "sheer": true, "turn": true},
 	"igate": {"name": "쇠문", "solid": true, "fixed": true, "sheer": true, "turn": true}, "igateopen": {"name": "열린 쇠문", "turn": true}, "igatepost": {"name": "열린 쇠문", "turn": true},
 	"bodybag": {"name": "시신 가방", "turn": true},
+	"hopscotch": {"flat": true},                   # 분필로 그린 사방치기
 	"patch": {"name": "텃밭", "solid": true, "give": {}, "art": "s_P/0"}, "laundry": {"name": "빨랫줄", "solid": true, "turn": true, "give": {"plank": 1}},
 	# 불탄 마을 (ashes.gd). "var" = 그림이 몇 가지인지
 	"stud": {"name": "타고 남은 벽", "solid": true, "turn": true, "var": 5, "give": {}}, "studpier": {"name": "숯이 된 기둥", "solid": true, "var": 2, "give": {}},
@@ -91,6 +92,7 @@ const SITES := {
 	"fort_clinic": {"name": "야전 진료소", "zombies": 0.3},
 	"fort_farm": {"name": "농장 공동체", "zombies": 0.3},
 	"fort_faith": {"name": "기도원", "zombies": 0.3},
+	"fort_orphan": {"name": "햇살 보육원", "zombies": 0.3},
 	"fort_post": {"name": "군 검문소", "zombies": 0.12},
 	"lair": {"name": "약탈자 소굴", "zombies": 0.3},
 	"haven": {"name": "", "zombies": 0.0},          # 지도에 안 나오는 산장 (story.gd)
@@ -202,8 +204,14 @@ static func _settle(plan: Region, out: Dictionary, rng: RandomNumberGenerator) -
 		var db := Vector2(b - plan.start_key).length_squared()
 		return da < db if da != db else (a.y < b.y or a.y == b.y and a.x < b.x))
 	var turn := rng.randi_range(0, 4)
+	var flats := 0
 	for i in picked.size():
 		out[picked[i]] = FORTS[(i + turn) % 5]
+		if out[picked[i]] == "fort_apt":
+			# 아파트 두 곳 가운데 하나는 아이들만 남은 보육원이에요. 시작한 곳에서 가장 가까운 것부터
+			if flats % 2 == 0:
+				out[picked[i]] = "fort_orphan"
+			flats += 1
 	# 약탈자 소굴은 길목에
 	for e: Array in lists:
 		var left: int = 2 if e == lists[0] else e[1]
@@ -615,9 +623,9 @@ static func lay_fort(s: Sector, rng: RandomNumberGenerator, f: Dictionary) -> vo
 		lay_post(s, rng, f)
 		return
 	var walls: Array = {"apt": ["heap_fridge", "heap_sofa", "heap_boards", "heap_desk", "heap_metal", "heap_sofa"], "army": ["hesco", "heap_metal", "hesco", "sand"],
-		"clinic": ["heap_desk", "heap_boards", "heap_desk", "heap_metal", "heap_fridge"], "farm": ["heap_boards", "heap_boards", "heap_cart", "heap_sofa"], "faith": ["heap_desk", "heap_boards", "heap_sofa"]}[kind]
+		"clinic": ["heap_desk", "heap_boards", "heap_desk", "heap_metal", "heap_fridge"], "farm": ["heap_boards", "heap_boards", "heap_cart", "heap_sofa"], "faith": ["heap_desk", "heap_boards", "heap_sofa"], "orphan": ["heap_desk", "heap_desk", "heap_boards", "heap_sofa"]}[kind]
 	lay_block(s, rng, f, {"apt": ["apt_brick", "house", "shop", "house"], "army": ["police", "garage", "shop", "house"], "clinic": ["hospital", "house", "convenience", "shop"],
-		"farm": ["house", "house", "warehouse", "house"], "faith": ["house", "house", "house", "shop"]}[kind], walls)
+		"farm": ["house", "house", "warehouse", "house"], "faith": ["house", "house", "house", "shop"], "orphan": ["apt_brick", "house", "house", "house"]}[kind], walls)
 	var side := 1 if f["west"] else 0          # 골목을 가로지르는 쪽
 	for c: Vector2i in f["gate"]:
 		if s.things.has(c):
@@ -626,7 +634,7 @@ static func lay_fort(s: Sector, rng: RandomNumberGenerator, f: Dictionary) -> vo
 		put(s, c, "gate", side)
 	# 문 앞: 물건 두는 상자와 경고
 	put(s, f["box"], "offer")
-	put(s, spot(f, -5, 12), "board", side, {"word": "keepout", "text": _any(rng, KEEP_OUT)})
+	put(s, spot(f, -5, 12), "board", side, {"word": "home", "text": HOME_SIGN} if kind == "orphan" else {"word": "keepout", "text": _any(rng, KEEP_OUT)})
 	put(s, spot(f, -2, 6), "wire" if kind == "army" else "drum", side)
 	put(s, spot(f, -2, 13), "wire" if kind == "army" else "tires", side)
 	mess(s, rng, spot(f, -4, 9), 4, 5)
@@ -634,19 +642,27 @@ static func lay_fort(s: Sector, rng: RandomNumberGenerator, f: Dictionary) -> vo
 	put(s, spot(f, 2, 13), "tower")
 	put(s, spot(f, 5, 11), "barrel")
 	put(s, spot(f, 6, 12), "pot")
-	put(s, spot(f, 3, 7), "board", side, {"word": "count", "text": _any(rng, RULES) % someone(rng)})
+	put(s, spot(f, 3, 7), "board", side, {"word": "count", "text": (KID_RULES if kind == "orphan" else _any(rng, RULES)) % someone(rng)})
 	_stow(s, f, 6, 5, "table")
 	_stow(s, f, 9, 4, "bucket")
 	_stow(s, f, 8, 14, "cot")
 	_stow(s, f, 3, 4, "tent")
 	# 텃밭은 길가의 흙을 갈아서
-	var rows := {"apt": 4, "army": 0, "clinic": 2, "farm": 12, "faith": 6}[kind] as int
+	var rows := {"apt": 4, "army": 0, "clinic": 2, "farm": 12, "faith": 6, "orphan": 6}[kind] as int
 	for i in rows:
 		var c := spot(f, 10 + (i / 2) % 6 + (i / 2) / 6, 13 + i % 2)
 		if not _by_door(s, c):
 			s.set_tile(c, ",")
 			put(s, c, "patch")
 	match kind:
+		"orphan":
+			_stow(s, f, 12, 6, "laundry")
+			_stow(s, f, 16, 6, "laundry")
+			_stow(s, f, 11, 4, "mattress")
+			_stow(s, f, 13, 4, "mattress")
+			_stow(s, f, 18, 13, "cot")
+			put(s, spot(f, 5, 6), "stroller")
+			put(s, spot(f, 14, 7), "hopscotch", 1 if f["west"] else 0)
 		"army":
 			_stow(s, f, 12, 13, "tent")
 			_stow(s, f, 16, 13, "tent")
@@ -728,7 +744,7 @@ static func lay_haven(s: Sector, rng: RandomNumberGenerator, p: Dictionary) -> v
 
 static func _stock(rng: RandomNumberGenerator, kind: String) -> Dictionary:
 	return {"apt": {"water": 3, "can": rng.randi_range(2, 4)}, "army": {"ammo:rifle": rng.randi_range(8, 18), "ammo:9mm": 10}, "clinic": {"bandage": rng.randi_range(3, 5), "disinfect": 2},
-		"farm": {"food": rng.randi_range(5, 8), "veg": 4}, "faith": {"candle": 3, "food": rng.randi_range(2, 4)}}[kind]
+		"farm": {"food": rng.randi_range(5, 8), "veg": 4}, "faith": {"candle": 3, "food": rng.randi_range(2, 4)}, "orphan": {"can": rng.randi_range(1, 2), "water": 1}}[kind]
 
 
 ## 도로에서 옆으로 u칸, 도로를 따라 v칸 간 자리. 서쪽 도로는 남북으로, 북쪽 도로는 동서로 나 있어요
@@ -947,6 +963,8 @@ static func trunk(rng: RandomNumberGenerator, far: float) -> Dictionary:
 	return out
 
 
+const HOME_SIGN := "크레파스로 칠한 팻말\n\n햇살 보육원\n\n아이들이 있어요.\n쏘지 말아 주세요. 소리도 지르지 말아 주세요.\n\n(아래에 삐뚤빼뚤한 글씨로)\n먹을거 두고가면 그림 그려드림"
+const KID_RULES := "우리 집 약속\n\n하나. 해가 지면 말은 귓속말로만.\n둘. 큰 아이가 작은 아이 손을 잡는다.\n셋. 배고프다는 말은 하루에 한 번만.\n넷. 우는 건 괜찮다. 대신 이불 속에서.\n\n오늘 당번: %s"
 const KEEP_OUT: Array[String] = [
 	"판자에 붉은 글씨\n\n여기서부터는 우리 땅.\n더 오면 쏜다.\n\n(아래에 작은 글씨로)\n줄 것이 있으면 상자에 두고 물러날 것.",
 	"함석판에 페인트\n\n멈춰.\n손 보이게 해.\n우리는 한 번만 말한다.\n\n물건은 상자에.",

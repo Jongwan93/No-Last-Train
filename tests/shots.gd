@@ -747,3 +747,18 @@ func shot_ash_far(m) -> void: await ashes(m, 2, 0.5)
 func shot_ash_half(m) -> void: await ashes(m, 1, 1.0)
 func shot_ash_half2(m) -> void: await ashes(m, 1, 0.6, Vector2i(0, 0))
 func shot_ash_night(m) -> void: await ashes(m, 2, 1.0, Vector2i(0, 1), true)
+## 보육원 요새
+func orphans(m, deep: int, zoom: float, night := false) -> void:
+	var key: Vector2i = m.world.plan.sites.find_key("fort_orphan"); var f: Dictionary = m.forts.plan_of(key)
+	m.forts.of(key)["trust"] = 90.0; m.player.level = 0; m.player.lift = 0.0; m.cycle.clock = 4900.0 if night else 900.0
+	m.player.position = m.world.center_of(Traces.spot(f, deep, 9)); await create_timer(1.6).timeout
+	for z in m.zombies.get_children(): z.queue_free()
+	m.cam.zoom = Vector2.ONE * zoom; m.cam.position = m.player.position if false else m.cam.position; m.cam.reset_smoothing(); await create_timer(2.4).timeout
+func shot_orphan(m) -> void: await orphans(m, 8, 1.5)
+func shot_orphan_far(m) -> void: await orphans(m, 8, 0.8)
+func shot_orphan_gate(m) -> void: await orphans(m, -5, 1.2)
+func shot_orphan_night(m) -> void: await orphans(m, 6, 1.2, true)
+func shot_siblings(m) -> void:
+	m.cycle.clock = 900.0; for z in m.zombies.get_children(): z.queue_free()
+	m.player.equipped = "fists"; var s = m.people.meet("kids", m.world._free_spot(m.player.position + Vector2(90, 30))); s.mind["near"] = true; s.mind["said"] = true
+	m.cam.zoom = Vector2.ONE * 1.7; await create_timer(2.0).timeout; m.open_ask(People.RoamAsk.new(m.people, s)); await create_timer(0.4).timeout

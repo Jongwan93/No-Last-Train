@@ -28,6 +28,7 @@ func plan(m) -> void:
 	for i in range(0, p.kind.size()):
 		if keys.size() >= 130: break
 		if p.kind[i] != Region.WILD and i % 11 == 0: keys.append(Vector2i(i % Region.SW, i / Region.SW))
+	keys.append(p.sites.find_key("fort_orphan"))
 	for a in p.ashes: keys.append_array([Vector2i(a["x"], a["y"]), Vector2i(a["x"] + 1, a["y"]), Vector2i(a["x"], a["y"] + 1)])
 	for key in keys:
 		var t0 := Time.get_ticks_usec()

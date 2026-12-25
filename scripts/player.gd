@@ -2289,7 +2289,7 @@ func use_door() -> bool:
 	if world.tile_at(near_door) == "o":
 		if world.cell_of(position) == near_door:
 			return true
-		for group in ["zombies", "residents", "customers", "raiders"]:
+		for group in ["zombies", "residents", "kids", "customers", "raiders"]:
 			for n: Node2D in get_tree().get_nodes_in_group(group):
 				if world.cell_of(n.position) == near_door:
 					message.emit("문간에 누가 있어서 닫을 수 없어요")

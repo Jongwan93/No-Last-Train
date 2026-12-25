@@ -959,6 +959,7 @@ func _draw_flat(key: Vector2i) -> void:
 			var at := _iso_t(x + 0.5, y + 0.5).round()
 			match String(t["id"]):
 				"note": _draw_note(cell, Vector2.ZERO, 1.0)
+				"hopscotch": _draw_hopscotch(cell, int(t.get("rot", 0)) == 1)
 				"dead", "smear", "scorch", "glass", "steps", "oil", "skid", "crack", "crater", "fissure", "blaze": pass      # _draw_aftermath
 				"blood": _m.sprite(Art.at("blood%d" % (int(t.get("n", 0)) % 4)), at, Color(1, 1, 1, 0.8))
 				_:
@@ -969,6 +970,23 @@ func _draw_flat(key: Vector2i) -> void:
 					var l: float = e[2].x if flip else 0.0
 					var r: float = 0.0 if flip else e[2].x
 					_m.quad(e, PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]), PackedVector2Array([Vector2(l, 0), Vector2(r, 0), Vector2(r, e[2].y), Vector2(l, e[2].y)]), Color(1, 1, 1, 0.92))
+
+
+## 길바닥에 분필로 그린 사방치기. 네 칸 길이예요
+func _draw_hopscotch(cell: Vector2i, west: bool) -> void:
+	var col := Color(0.93, 0.9, 0.82, 0.62)
+	var spot := func(u: float, v: float) -> Vector2: return _iso_t(cell.x + (u if west else v), cell.y + (v if west else u))
+	for k in 7:
+		var row: Array = [[0.25, 0.75], [0.0, 0.5], [0.5, 1.0]][[0, 1, 0, 1, 0, 1, 0][k]] as Array
+		var pair := k % 2 == 1
+		for side in 2 if pair else 1:
+			var a := (row[0] as float) + 0.5 * side
+			var b := (row[1] as float) + 0.5 * side
+			var u := k * 0.52
+			var tone: Color = [Color("e8a0a0"), Color("a8c8e0"), Color("e8d890")][k % 3]
+			var box := [spot.call(u, a), spot.call(u, b), spot.call(u + 0.52, b), spot.call(u + 0.52, a)]
+			for i in 4:
+				_m.line(box[i], box[(i + 1) % 4], Color(col, col.a * (0.7 + 0.3 * float((i + k) % 2))).lerp(tone, 0.35), 1.6)
 
 
 ## 사고와 죽음의 자리: 그을음, 유리 조각, 핏자국, 시신. 커서 땅 덩어리 사이에 걸치니까 땅 위에 따로 그려요.
@@ -4091,6 +4109,12 @@ func _draw_raider(r: Raider) -> void:
 ## 요새 사람과 떠도는 사람. 나를 겨누고 있으면 총을 들어 올려요
 func _draw_survivor(s: Survivor) -> void:
 	var salt := absi(s.who.hash())
+	if s.inside:
+		return
+	if s.kid > 0:
+		_person_art(["kid" if s.kid == 1 else "kidl"], Art.tints(s.coat, Color("dcb396").darkened(0.05 * (salt % 5)), s.pants, Color("3a3532"), HAIR[salt % HAIR.size()]),
+			s.position, 0.0, s.look, s.anim_phase, s.moving, s.running, "sit" if s.sitting else "", 0.0, 0.0, 1.0, s.tall)
+		return
 	var who: Array = ["human"]
 	if s.bag:
 		who.append("pack")
@@ -4195,12 +4219,12 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 ## 새 그림으로 사람 하나. who = 겹쳐 그릴 그림들 (몸, 가방, 모자, 무기), tint = 재질마다 곱할 색,
 ## t = 한 번 하고 끝나는 동작이 지난 정도 (0~1)
 func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, look: Vector2, ph: float, moving: bool, fast: bool,
-		pose: String, t: float, flash: float, alpha := 1.0) -> void:
+		pose: String, t: float, flash: float, alpha := 1.0, big := 1.0) -> void:
 	var ground := _iso(pos)
 	var surface := world.lift_of(world.roof_of(world.cell_of(pos))) * WorldMap.LOW_H if lift > 0.5 else 0.0
 	var height := lift * WorldMap.LOW_H
 	if not pose in ["down", "sit", "ride", "scoot", "cycle", "horse"]:
-		var shrink := clampf(1.0 - maxf(0.0, height - surface) / 160.0, 0.5, 1.0) * float({"brute": 1.45, "zfat": 1.2, "zhulk": 2.5}.get(who[0], 1.0))
+		var shrink := clampf(1.0 - maxf(0.0, height - surface) / 160.0, 0.5, 1.0) * float({"brute": 1.45, "zfat": 1.2, "zhulk": 2.5, "kid": 0.74, "kidl": 0.7}.get(who[0], 1.0))
 		_m.poly(_ellipse(ground - Vector2(-3, surface), 13.0 * shrink, 6.0 * shrink), Color(0, 0, 0, 0.38 * alpha))
 	var at := ground - Vector2(0, height)
 	var hurt := clampf(flash, 0.0, 1.0) * 0.6
@@ -4211,7 +4235,7 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 			if hurt > 0.0:
 				c = c.lerp(Color(1.0, 0.3, 0.25), hurt)
 			c.a = alpha
-			_m.sprite(lay[1], at, c)
+			_m.sprite(lay[1], at, c, big)
 
 
 ## 사람 모양 하나를 그려요. 플레이어와 좀비, 손님이 같이 써요.

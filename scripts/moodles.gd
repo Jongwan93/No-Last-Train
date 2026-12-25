@@ -4,6 +4,7 @@ extends UiPanel
 ## 마우스를 올리면 무슨 뜻인지 한마디가 나와요.
 
 const STEP := 46.0
+const GOOD := Color("4c7a58")      # 좋은 마음
 const TINT: Array[Color] = [Color("8f7a3a"), Color("b0642c"), Color("a8332c")]
 
 var _list: Array = []
@@ -27,7 +28,7 @@ func _draw() -> void:
 		var lv: int = m[1]
 		var shake := sin(Time.get_ticks_msec() * 0.02) * 1.5 if lv == 3 else 0.0
 		var r := Rect2(shake, i * STEP, 40, 40)
-		box(r, Color(TINT[lv - 1], 0.92), 8, Color(0, 0, 0, 0.6))
+		box(r, Color(TINT[lv - 1] if lv > 0 else GOOD, 0.92), 8, Color(0, 0, 0, 0.6))
 		_icon(m[0], r.get_center())
 		if r.has_point(mouse):
 			text(Vector2(-208, i * STEP + 26), m[2], 15, INK, HORIZONTAL_ALIGNMENT_RIGHT, 200.0)
@@ -90,6 +91,22 @@ func _icon(id: String, c: Vector2) -> void:
 				draw_circle(c + at, 5.4, w)
 			for k in 3:
 				draw_line(c + Vector2(-7 + k * 7, 5), c + Vector2(-9 + k * 7, 12), w, 2.0)
+		"guilt":
+			# 고개를 떨군 사람
+			draw_circle(c + Vector2(5, -3), 5.0, w)
+			draw_polyline(PackedVector2Array([c + Vector2(2, -1), c + Vector2(-5, 0), c + Vector2(-9, 11)]), w, 5.0)
+			draw_line(c + Vector2(-4, 2), c + Vector2(3, 11), w, 3.4)
+		"proud":
+			# 두 손으로 감싼 심장
+			draw_circle(c + Vector2(-3.6, -4), 4.6, w)
+			draw_circle(c + Vector2(3.6, -4), 4.6, w)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-7.8, -2), c + Vector2(7.8, -2), c + Vector2(0, 7)]), w)
+			draw_arc(c + Vector2(0, 0), 13.0, 0.35, PI - 0.35, 14, w, 2.6)
+		"doubt":
+			# 뒤를 보는 눈
+			draw_arc(c + Vector2(0, 7), 14.0, PI + 0.6, TAU - 0.6, 14, w, 2.6)
+			draw_arc(c + Vector2(0, -7), 14.0, 0.6, PI - 0.6, 14, w, 2.6)
+			draw_circle(c + Vector2(5, 0), 4.2, w)
 		"drunk":
 			draw_rect(Rect2(c + Vector2(-5, -3), Vector2(10, 15)), w)
 			draw_rect(Rect2(c + Vector2(-2, -13), Vector2(4, 11)), w)

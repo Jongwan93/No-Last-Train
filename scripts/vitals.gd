@@ -52,6 +52,11 @@ var rot := 0.0                    # 시체 썩는 냄새에 시달린 정도
 var air := 0.0                    # 나쁜 공기를 마신 정도
 var filter := 0.0                 # 방독면 정화통이 남은 시간
 var drunk := 0.0                  # 취한 정도 0 ~ 100
+## 내가 한 일이 남기는 마음 (choices.gd). 0 ~ 100. 며칠에 걸쳐 옅어져요
+var guilt := 0.0                  # 죄책감: 마음이 빨리 가라앉고, 자도 덜 나아요
+var proud := 0.0                  # 뿌듯함: 마음이 덜 가라앉아요
+var doubt := 0.0                  # 찜찜함: 놀란 가슴이 천천히 가라앉아요
+var why := {}                     # 마음 → 떠오르는 일
 var _scan := 0.0
 var _chased := 0
 var missing := {}                 # 잘라 낸 곳 → "" 또는 단 것 ("hook", "peg")
@@ -76,6 +81,10 @@ func reset() -> void:
 	belly = 0.0
 	gloom = 10.0
 	stress = 0.0
+	guilt = 0.0
+	proud = 0.0
+	doubt = 0.0
+	why = {}
 	dirt = 10.0
 	drunk = 0.0
 	guts = 0.0
@@ -221,6 +230,10 @@ func _daily(delta: float) -> float:
 		sink -= 1.3
 	if p.asleep:
 		sink = -0.6
+	sink += 1.1 * guilt / 100.0 - 0.9 * proud / 100.0
+	guilt = maxf(0.0, guilt - delta / 430.0)          # 하루에 17쯤
+	proud = maxf(0.0, proud - delta / 260.0)
+	doubt = maxf(0.0, doubt - delta / 220.0)
 	gloom = clampf(gloom + 100.0 / GLOOM_TIME * sink * p.perk_f("gloom", 1.0) * delta, 0.0, 100.0)
 	if p.sprinting:
 		p.habits.add("sprint", delta)
@@ -242,7 +255,7 @@ func _daily(delta: float) -> float:
 	if _chased > 0:
 		stress = minf(100.0, stress + (3.0 + 2.2 * _chased) * p.perk_f("panic", 1.0) * (0.5 if drunk > 25.0 else 1.0) * delta)
 	else:
-		stress = maxf(0.0, stress - (5.0 if p.in_safe_zone else 2.2) * delta)
+		stress = maxf(0.0, stress - (5.0 if p.in_safe_zone else 2.2) * (1.0 - 0.55 * doubt / 100.0) * delta)
 	return (0.05 if thirst >= 99.0 and p.health > 4.0 else 0.0) * delta + (out_hp * delta if p.health > 15.0 else 0.0)
 
 
@@ -311,6 +324,13 @@ func _friends() -> bool:
 
 
 ## 기운이 나는 일 (v가 음수면 울적해져요)
+## 내가 한 일 때문에 드는 마음. what = "guilt", "proud", "doubt"
+func feel(what: String, v: float, text := "") -> void:
+	set(what, clampf(float(get(what)) + v, 0.0, 100.0))
+	if text != "" and v > 0.0:
+		why[what] = text
+
+
 func cheer(v: float) -> void:
 	gloom = clampf(gloom - v, 0.0, 100.0)
 
@@ -564,6 +584,12 @@ func moods(out: Array) -> void:
 		out.append(["panic", 1 if stress < 60.0 else (2 if stress < 85.0 else 3), "가슴이 두근거려요" if stress < 60.0 else ("손이 떨려요" if stress < 85.0 else "머릿속이 하얘요")])
 	if gloom > 50.0:
 		out.append(["gloom", 1 if gloom < 75.0 else 2, "마음이 가라앉아요" if gloom < 75.0 else "아무것도 하고 싶지 않아요"])
+	if guilt > 12.0:
+		out.append(["guilt", 1 if guilt < 35.0 else (2 if guilt < 65.0 else 3), why.get("guilt", "내가 한 일이 자꾸 생각나요")])
+	if doubt > 15.0:
+		out.append(["doubt", 1 if doubt < 55.0 else 2, why.get("doubt", "뭔가 찜찜해요")])
+	if proud > 12.0:
+		out.append(["proud", 0, why.get("proud", "잘한 일 같아요")])
 	if drunk > 25.0:
 		out.append(["drunk", 1 if drunk < 60.0 else 2, "알딸딸해요" if drunk < 60.0 else "세상이 빙빙 돌아요"])
 	if dirt > 75.0:
@@ -580,6 +606,7 @@ func to_save() -> Dictionary:
 	return {"infected": infected, "virus": virus, "antibody": antibody, "beaten": beaten,
 		"shield": shield, "anti": anti, "dull": dull, "missing": missing,
 		"thirst": thirst, "belly": belly, "gloom": gloom, "stress": stress, "dirt": dirt, "drunk": drunk,
+		"guilt": guilt, "proud": proud, "doubt": doubt, "why": why,
 		"guts": guts, "rot": rot, "air": air, "filter": filter}
 
 
@@ -596,6 +623,10 @@ func from_save(d: Dictionary) -> void:
 	belly = float(d.get("belly", 0.0))
 	gloom = float(d.get("gloom", 10.0))
 	stress = float(d.get("stress", 0.0))
+	guilt = float(d.get("guilt", 0.0))
+	proud = float(d.get("proud", 0.0))
+	doubt = float(d.get("doubt", 0.0))
+	why = d.get("why", {})
 	dirt = float(d.get("dirt", 10.0))
 	drunk = float(d.get("drunk", 0.0))
 	guts = float(d.get("guts", 0.0))

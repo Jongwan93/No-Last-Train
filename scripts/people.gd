@@ -3,6 +3,7 @@ extends Node
 ## 요새 밖에서 만나는 사람들.
 ##   떠도는 사람: 길에서 마주쳐요. 바꾸자는 사람, 도와 달라는 사람, 속이는 사람, 겁먹은 사람, 총부터 꺼내는 사람
 ##   갇힌 사람: 동네 건물 안에서 창문을 두드려요. 너무 늦으면 두드리는 소리가 멎어요
+##   둘이 다니는 아이들: 겁이 많아서 숨어요. 무기를 넣고 기다리면 나와요. 가까운 요새까지 데려다줄 수 있어요
 ##   약탈자 소굴: 늘 그 자리에 있어요. 빼앗긴 물건과 붙잡힌 사람이 있어요
 ## 믿어도 되는 사람인지는 말하지 않는 것(눈, 신발, 손)으로 짐작해요.
 
@@ -49,8 +50,9 @@ func folk() -> Array:
 	return get_tree().get_nodes_in_group("survivors").filter(func(s: Survivor) -> bool: return s.fort.x < 0 and not s.is_queued_for_deletion())
 
 
-func _make(at: Vector2, duty: String, who := "") -> Survivor:
+func _make(at: Vector2, duty: String, who := "", kid := 0) -> Survivor:
 	var s := Survivor.new()
+	s.kid = kid
 	s.world = world
 	s.player = player
 	s.bed = Vector2i(-1, -1)
@@ -119,11 +121,13 @@ func meet(kind: String, at := Vector2.INF) -> Survivor:
 			return null
 		at = world.center_of(cell)
 	if kind == "":
-		kind = ["trade", "trade", "trade", "need", "need", "tip", "tip", "lie", "shy", "shy", "rob", "hurt"][randi() % 12]
+		kind = ["trade", "trade", "trade", "need", "need", "tip", "tip", "lie", "shy", "shy", "rob", "hurt", "kids"][randi() % 13]
 	if kind == "hurt":
 		var f: Friend = main.company.meet(at)
 		f.health = 30.0
 		return null
+	if kind == "kids":
+		return _siblings(at)
 	var s := _make(at, "roam")
 	s.bag = true
 	s.hold = {"rob": "w_pistol", "trade": "w_club", "shy": ""}.get(kind, "w_pipe" if randi() % 2 == 0 else "")
@@ -140,8 +144,102 @@ func meet(kind: String, at := Vector2.INF) -> Survivor:
 	return s
 
 
+## 큰아이와 동생. 큰아이만 말을 해요
+func _siblings(at: Vector2) -> Survivor:
+	var s := _make(at, "roam", "", 1 + randi() % 2)
+	s.tall = 1.02
+	s.mind = {"kind": "kids", "wait": STAY * 2.0, "said": false, "still": 0.0, "leave": false, "name": false, "fed": false}
+	s.go = Vector2.INF
+	_little(s)
+	return s
+
+
+func _little(big: Survivor, who := "") -> Survivor:
+	var t := _make(world._free_spot(big.position), "roam", who, 1 + randi() % 2)
+	t.tall = 0.84
+	t.mind = {"kind": "sib", "big": big, "leave": false, "said": true, "wait": 0.0, "name": false}
+	big.mind["sib"] = t
+	return t
+
+
+## 동생은 큰아이 곁에 붙어 있어요
+func _tag_along(s: Survivor) -> void:
+	var big: Variant = s.mind["big"]
+	if not is_instance_valid(big) or big.is_queued_for_deletion():
+		s.queue_free()
+		return
+	s.inside = big.inside
+	s.visible = big.visible
+	s.go = big.position if big.position.distance_to(s.position) > 44.0 else Vector2.INF
+	s.pace = 235.0 if big.position.distance_to(s.position) > 130.0 else maxf(big.pace, 90.0)
+
+
+func _kids(s: Survivor, dt: float) -> void:
+	var m: Dictionary = s.mind
+	var d := s.position.distance_to(player.position)
+	if m.get("follow", false):
+		_escort(s, d)
+		return
+	var calm := player.equipped == "fists" and not player.aiming and not player.sprinting
+	if d < 420.0 and not m["said"]:
+		m["said"] = true
+		player.message.emit("누가 작은 목소리로 \"숨어\" 하고 말했어요")
+	if d < 330.0 and not m.get("near", false):
+		m["still"] = float(m["still"]) + dt if calm and not player.moving else 0.0
+		if m["still"] > 3.5:
+			m["near"] = true
+			s.say(["…물린 사람 아니죠? 동생이 배고파해요.", "쏘지 마세요. 우리 둘뿐이에요.", "선생님 심부름 아니에요. 진짜 우리 둘이에요."][randi() % 3] if randi() % 3 > 0 else "쏘지 마세요. 우리 둘뿐이에요.")
+		elif not calm and d < 260.0:
+			s.go = s.position + (s.position - player.position).normalized() * 260.0
+			s.pace = 175.0
+			return
+	s.go = player.position if m.get("near", false) and d > 78.0 else Vector2.INF
+	s.pace = 80.0
+	s.look = _toward(s, player.position)
+	m["wait"] -= dt
+	if m["wait"] <= 0.0:
+		send_off(s, 95.0)
+
+
+## 요새까지 데려다주는 길. 차에 타면 같이 타요
+func _escort(s: Survivor, d: float) -> void:
+	var car := player.vehicle
+	var ride: bool = car != null and car.stats()["cover"]
+	if ride and not s.inside and d < 280.0:
+		s.inside = true
+		s.visible = false
+	elif s.inside and not ride:
+		s.inside = false
+		s.visible = true
+		s.position = world._free_spot(player.position)
+		if is_instance_valid(s.mind.get("sib")):
+			s.mind["sib"].position = world._free_spot(player.position)
+	s.go = player.position if d > 74.0 else Vector2.INF
+	s.pace = 245.0 if d > 230.0 or player.sprinting else (130.0 if d > 120.0 else 90.0)
+	if d > 1900.0 and not s.inside:
+		s.mind["follow"] = false
+		s.mind["wait"] = 200.0
+		player.message.emit("뒤가 조용해요. 아이들이 안 따라오고 있어요")
+		return
+	for k: Vector2i in forts.here:
+		if s.inside or not forts.alive(k) or forts.gate_at(k).distance_to(s.position) > 300.0 or player.position.distance_to(s.position) > 400.0:
+			continue
+		forts.take_in(k, 2)
+		forts.like(k, 22.0, true)
+		forts.here[k]["say"] = 0.0
+		forts._hush(k, "애들이잖아… 문 열어요, 얼른! 거기 당신도 고마워요" if forts.mood(k) < 4 else "세상에, 어디서 데려왔어요? 이리 와, 얘들아", 6.0)
+		player.vit.cheer(14.0)
+		player.vit.feel("proud", 26.0, "아이 둘을 문 안까지 데려다줬어요. 끝까지 손을 흔들었어요")
+		player.gain_tree_xp("trade", 12.0)
+		s.queue_free()
+		return
+
+
 func _roam(s: Survivor, dt: float) -> void:
 	var m: Dictionary = s.mind
+	if m["kind"] == "sib":
+		_tag_along(s)
+		return
 	var d := s.position.distance_to(player.position)
 	if m["leave"]:
 		if d > main.view_reach():
@@ -150,9 +248,12 @@ func _roam(s: Survivor, dt: float) -> void:
 	if d > 2600.0:
 		s.queue_free()
 		return
-	if player.dead or player.vehicle != null and d > 200.0:
+	if player.dead or player.vehicle != null and d > 200.0 and not m.get("follow", false):
 		return
 	var kind: String = m["kind"]
+	if kind == "kids":
+		_kids(s, dt)
+		return
 	if kind == "shy":
 		# 다가가면 달아나고, 무기를 넣고 가만히 있으면 제 발로 와요
 		if d < 360.0:
@@ -481,12 +582,16 @@ func hoard(items: Dictionary) -> void:
 
 
 ## 구한 사람을 어디로 보낼지. 가까운 요새가 있으면 거기로
-func nearest_fort() -> Vector2i:
+func nearest_fort(kids := false) -> Vector2i:
 	var here := world.sector_key(world.cell_of(player.position))
 	var best := Vector2i(-1, -1)
 	var far := 30.0
 	for k: Vector2i in forts.all_keys():
 		var d := Vector2(k - here).length()
+		if kids and forts.plan_of(k)["kind"] in ["army", "post"]:
+			continue
+		if kids and forts.plan_of(k)["kind"] == "orphan":
+			d *= 0.6                  # 되도록 아이들이 있는 데로
 		if d < far and forts.alive(k):
 			far = d
 			best = k
@@ -536,6 +641,10 @@ class RoamAsk extends Ask:
 				m["wait"] = 60.0
 				line = "…누가요? 저를 아직 찾는다고요? (한참 말이 없어요) 이거 받아요. %s. 그 벽보, 어디 있었는지 알려 줘요." % Gear.label(gift)])
 		match m["kind"]:
+			"sib":
+				return [["손 흔들어 주기", func() -> void: line = "(말없이 옷자락만 더 꼭 쥐어요)"]]
+			"kids":
+				return _kid_acts(m)
 			"trade":
 				for e: Array in m["swaps"]:
 					out.append(["%s %d  →  %s %d" % [Gear.label(e[2]), e[3], Gear.label(e[0]), e[1]], _swap.bind(e), "가진 것 %d" % player.get_item(e[2])])
@@ -554,6 +663,43 @@ class RoamAsk extends Ask:
 			s.say(["그쪽도요", "살아서 또 봐요", "밤에는 큰길로 다니지 마요"][randi() % 3])
 			home.send_off(s, Survivor.WALK)
 			done = true])
+		return out
+
+	func _kid_acts(m: Dictionary) -> Array:
+		var out := []
+		if not m["fed"]:
+			var eat := ""
+			for id: String in ["can", "food", "ramen", "driedfruit"]:
+				if eat == "" and player.get_item(id) >= 2:
+					eat = id
+			out.append(["%s 둘 나눠 주기" % Gear.label(eat) if eat != "" else "가방을 뒤져 보기", func() -> void:
+				if eat == "":
+					line = "없으면 괜찮아요. 우리 어제도 안 먹었어요."
+					return
+				player.add_item(eat, -2)
+				m["fed"] = true
+				m["wait"] = 120.0
+				player.vit.cheer(9.0)
+				player.vit.feel("proud", 7.0, "동생부터 먹이던 아이가 생각나요")
+				line = "너 먼저 먹어. 천천히. …고맙습니다."])
+		if not m.get("follow", false):
+			var k := home.nearest_fort(true)
+			if k.x >= 0:
+				out.append(["%s까지 데려다주기" % home.forts.title(k), func() -> void:
+					home.forts.of(k)["told"] = true
+					m["follow"] = true
+					line = "진짜 거기 사람 있어요? …동생이 느려요. 천천히 가 주세요."])
+			out.append(["혼자 가야 한다고 하기", func() -> void:
+				s.say("…네. 우리도 갈 데 있어요")
+				if not m["fed"]:
+					player.vit.feel("guilt", 9.0, "길에 두고 온 아이 둘이 자꾸 생각나요")
+				home.send_off(s, 85.0)
+				done = true])
+		else:
+			out.append(["여기서 기다리라고 하기", func() -> void:
+				m["follow"] = false
+				m["wait"] = 300.0
+				line = "빨리 와야 돼요. 꼭이요."])
 		return out
 
 	func _swap(e: Array) -> void:
@@ -633,7 +779,9 @@ class RoamAsk extends Ask:
 			clue = []
 		if m["kind"] != "done" and not clue.is_empty():
 			m["look"] = clue[m["clue"] % clue.size()]
-		var out: Array[String] = ["떠도는 사람  ·  %s" % s.who, "", "[ %s ]" % (m.get("look", "가방끈을 꼭 쥐고 있어요") if m["kind"] != "rob" else "총구가 내 가슴을 보고 있어요")]
+		if m["kind"] in ["kids", "sib"]:
+			m["look"] = "동생 손을 놓지 않아요. 둘 다 신발이 짝짝이예요" if m["kind"] == "kids" else "내 가방만 빤히 봐요"
+		var out: Array[String] = ["%s  ·  %s" % ["떠도는 사람" if s.kid == 0 else "아이 둘", s.who], "", "[ %s ]" % (m.get("look", "가방끈을 꼭 쥐고 있어요") if m["kind"] != "rob" else "총구가 내 가슴을 보고 있어요")]
 		if line != "":
 			out.append_array(["", "\"%s\"" % line])
 		out.append("")
@@ -756,6 +904,7 @@ func to_save() -> Dictionary:
 	return {"lairs": lairs.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y, lairs[k]]), "saved": saved.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
 		"heard": heard.keys().filter(func(k: Vector2i) -> bool: return heard[k]["known"]).map(func(k: Vector2i) -> Array: return [k.x, k.y]),
 		"crowd": crowd.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
+		"kids": folk().filter(func(s: Survivor) -> bool: return s.mind.get("follow", false)).map(func(s: Survivor) -> Array: return [s.who, s.kid, s.mind["sib"].who if is_instance_valid(s.mind.get("sib")) else ""]),
 		"tips": tips, "sought": sought, "found": found, "next": _next}
 
 
@@ -788,5 +937,12 @@ func from_save(d: Dictionary) -> void:
 	sought = d.get("sought", [])
 	found = d.get("found", [])
 	_next = float(d.get("next", 240.0))
+	for e: Array in d.get("kids", []):
+		# 데려다주던 아이들
+		var s := _siblings(world._free_spot(player.position))
+		s.who = e[0]
+		s.mind["sib"].who = e[2]
+		s.mind["said"] = true
+		s.mind["follow"] = true
 	for key: Vector2i in world.loaded_keys():
 		arrive(key)
