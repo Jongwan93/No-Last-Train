@@ -3,10 +3,10 @@ render_mode unshaded, blend_disabled;
 // 가구, 탈것, 시설 하나를 둥근 상자와 원통의 모임으로 그려요. bake_props.gd가 조각을 넣어 줘요.
 // 좌표: x, y = 지도 칸 (가운데가 0), z = 높이. 단위는 한 칸.
 uniform int count = 0;
-uniform vec4 c0[250];     // xyz = 가운데, w = 도는 각도
-uniform vec4 c1[250];     // xyz = 반 크기, w = 모서리 둥글기
-uniform vec4 c2[250];     // x = 모양 (0 상자, 1 옆으로 누운 원통, 2 선 원통, 3 공, 4 앞뒤 원통, 5 고리, 6 아치로 뚫린 벽, 7 아치 테), y = 재질, z = 위로 갈수록 좁아짐, w = 좌우로 좁아짐
-uniform vec4 c3[250];     // rgb = 색, a = 앞으로 밀림
+uniform vec4 c0[480];     // xyz = 가운데, w = 도는 각도
+uniform vec4 c1[480];     // xyz = 반 크기, w = 모서리 둥글기
+uniform vec4 c2[480];     // x = 모양 (0 상자, 1 옆으로 누운 원통, 2 선 원통, 3 공, 4 앞뒤 원통, 5 고리, 6 아치로 뚫린 벽, 7 아치 테), y = 재질, z = 위로 갈수록 좁아짐, w = 좌우로 좁아짐
+uniform vec4 c3[480];     // rgb = 색, a = 앞으로 밀림
 uniform vec2 cell = vec2(80.0, 96.0);
 uniform vec2 foot = vec2(40.0, 72.0);
 uniform float far = 6.0;     // 얼마나 먼 데서부터 살피는지 (큰 기계)
@@ -144,6 +144,11 @@ void fragment() {
 			float row = floor(q.z / 0.15); float w = turnk + mod(row, 2.0) * 0.5; vec2 f = vec2(fract(w) - 0.5, fract(q.z / 0.15));
 			float lip = f.y - 1.4 * f.x * f.x;
 			col *= 0.84 + 0.32 * hash(vec3(floor(w), row, 3.0)); col *= mix(0.6, 1.08, smoothstep(-0.12, 0.3, lip)); shine = 0.25;
+		} else if (m == 14) {
+			// 바위: 가로로 쌓인 층과 갈라진 금, 거친 겉면
+			float a = noise(p * 3.1); vec3 w = p * 5.0; float k = noise(w);
+			n = normalize(n - 0.5 * vec3(noise(w + vec3(0.12,0,0)) - k, noise(w + vec3(0,0.12,0)) - k, noise(w + vec3(0,0,0.12)) - k) / 0.12);
+			col *= 0.72 + 0.34 * noise(vec3(p.xy * 0.8, p.z * 4.5)) + 0.22 * a; col *= mix(0.62, 1.0, smoothstep(0.0, 0.09, abs(noise(p * 1.7 + 4.0) - 0.5)));
 		} else if (m == 5) { col *= 0.55 + 0.9 * noise(q * 30.0 + sd); }
 		else col *= 0.9 + 0.2 * noise(q * 14.0 + sd);
 		if (glossy > 0.0 && m == 10) col *= 0.86;

@@ -1542,7 +1542,7 @@ func _greet_town() -> void:
 		return
 	_last_key = key
 	var how := Themes.at(world.plan, key)
-	var name := "차이나타운" if how == "china" else "꿈나라 랜드" if world.plan.places.get(key, "").begins_with("land_") else ""
+	var name := "차이나타운" if how == "china" else Park.NAME if Park.inside(world.plan.places.get(key, "")) else ""
 	if name == "":
 		if world.plan.kind_at(key) == Region.WILD:
 			return
@@ -1553,7 +1553,10 @@ func _greet_town() -> void:
 	if arrived.has(name):
 		return
 	arrived[name] = true
-	notify(name + ("" if not Themes.LINES.has(how) or how == "magic" and name != "애쉬포드" else ". " + String(Themes.LINES[how])))
+	if name == Park.NAME:
+		notify(name + ". 멈춰 선 놀이기구들이 하늘을 가린다")
+		return
+	notify(name + ("" if not Themes.LINES.has(how) else ". " + String(Themes.LINES[how])))
 
 
 ## 거점들이 주변에 미치는 영향: 방어가 높은 거점은 근처 좀비를 정리하고, 인구가 많으면 내 가게에 손님이 늘어요.

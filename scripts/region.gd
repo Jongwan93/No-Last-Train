@@ -47,6 +47,7 @@ var rails := {}                    # 지하철 선로가 지나는 지상 구역
 var stops := {}                    # 지하철역이 있는 지상 구역 → {"name", "town", "sub", "rank"}
 var stadium := Vector2i(-1, -1)     # 종합운동장의 왼쪽 위 구역 (stadium.gd)
 var burrows := {}                  # 굴의 벽을 뚫고 살던 자리가 있는 지상 구역 → 종류 (burrows.gd)
+var park := {}                     # 놀이동산: {"rect", "gate", "dir", "castle", "cells": 구역 → 배치} (park.gd)
 var shafts := {}                   # 선로에서 올라오는 비상구가 있는 구역
 var trains := {}                   # 멈춰 선 막차가 있는 지상 구역 → 놓인 줄 (subway.gd의 _park)
 var start_key := Vector2i.ZERO     # 시작 구역
@@ -481,6 +482,8 @@ func place_name(key: Vector2i) -> String:
 			return Traces.SITES[sites[key]]["name"]
 		return "도로" if roads_at(key) != 0 else "야외"
 	var t := town_at(key)
+	if t.is_empty() and Park.inside(places.get(key, "")):
+		return spot
 	if spot == "" and sites.has(key) and Era.traced():
 		spot = Traces.SITES[sites[key]]["name"]
 	if spot == "" and Era.traced() and ash_at(key) > 0:
@@ -514,7 +517,7 @@ func map_image() -> Image:
 			else:
 				var k := kind[sy * SW + sx]
 				if k != WILD:
-					col = urban[k] if not Era.traced() or ash_at(Vector2i(sx, sy)) == 0 else Color("38332f")
+					col = Park.tint(self, Vector2i(sx, sy)) if Park.inside(places.get(Vector2i(sx, sy), "")) else urban[k] if not Era.traced() or ash_at(Vector2i(sx, sy)) == 0 else Color("38332f")
 				else:
 					col = Color("7d8f5a").lerp(Color("3f5a37"), tree_density(x, y) / 36.0)
 					var rock := rockiness(x, y)

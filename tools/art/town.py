@@ -120,15 +120,18 @@ if __name__ == "__main__":
     for k, im in {**walls, **plate, **town_walls.crowns(), **town_walls.screens(), **facades.signs(SIGNS), **welcome()}.items():
         things[k] = (im, 0, 0, 2)
     WIDE, GAP = 4096, 4
-    x = y = tall = 0
+    # 큰 것부터 가장 낮게 놓이는 자리에 채워요. top = 네 점마다 지금까지 찬 높이
+    UNIT = 4
+    top = np.zeros(WIDE // UNIT, np.int64)
     spots = {}
-    for name in sorted(things, key=lambda k: -things[k][0].shape[0]):
-        h, w = things[name][0].shape[:2]
-        if x + w + GAP * 2 > WIDE:
-            x, y, tall = 0, y + tall, 0
-        spots[name] = (x + GAP, y + GAP)
-        x, tall = x + w + GAP * 2, max(tall, h + GAP * 2)
-    sheet = np.zeros((-(-(y + tall) // 64) * 64, WIDE, 4), np.uint8)
+    for name in sorted(things, key=lambda k: (-things[k][0].shape[0], -things[k][0].shape[1], k)):
+        h, w = (-(-(n + GAP * 2) // UNIT) for n in things[name][0].shape[:2])
+        high = np.lib.stride_tricks.sliding_window_view(top, w).max(axis=1)
+        x = int(high.argmin())
+        spots[name] = (x * UNIT + GAP, int(high[x]) * UNIT + GAP)
+        top[x:x + w] = high[x] + h
+    sheet = np.zeros((-(-int(top.max()) * UNIT // 64) * 64, WIDE, 4), np.uint8)
+    assert sheet.shape[0] <= 16384, "그래픽카드가 읽을 수 있는 크기를 넘었어요"
     book = {}
     for name, (px, py) in spots.items():
         im, ax, ay, k = things[name]

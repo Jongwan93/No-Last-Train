@@ -154,6 +154,8 @@ static func paint_sector(plan: Region, img: Image, at: Vector2i, key: Vector2i) 
 		land = Color("d8c79a")
 	elif spot in ["airport", "port", "military", "prison"]:
 		land = Color("8f8d86")
+	elif Park.inside(spot):
+		land = Park.tint(plan, key)
 	elif spot == "funfair":
 		land = Color("c0a89c")
 	var damp := plan.is_wet(key)
@@ -285,6 +287,11 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 			at -= Vector2(wide * 0.5, 10.0 + minf(zoom, 16.0) * 0.6)
 			taken.append(Rect2(at - Vector2(4, px), Vector2(wide + 8, px + 6)))
 			_say(at, t["name"], px, Color("ffd9a0") if t["start"] else Color("fffaf0"))
+	if zoom >= 5.0 and not plan.park.is_empty() and maps.shows(plan.park["castle"]):
+		var wide := font().get_string_size(Park.NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		var at := to * (Vector2(plan.park["castle"]) + Vector2(0.5, 0.5)) - Vector2(wide * 0.5, 12.0)
+		taken.append(Rect2(at - Vector2(4, 17), Vector2(wide + 8, 23)))
+		_say(at, Park.NAME, 17, Color("ffd0ec"))
 	if zoom >= 5.0:
 		for key: Vector2i in plan.places:
 			var kind: String = plan.places[key]

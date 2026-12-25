@@ -65,6 +65,8 @@ var start_cell := Vector2i(-1, -1)
 var dirty := false                # 만들어진 뒤로 뭔가 바뀌었는지
 var stale := false                # 마지막으로 파일에 적은 뒤로 또 바뀌었는지
 var theme := ""                   # 도시의 성격 (themes.gd). 만들 때만 써요
+var open := 0                      # 놀이동산 안쪽으로 이어진 쪽 (park.gd. 지을 때만 써요)
+var how := {}                      # 놀이동산에서 이 구역의 배치
 var place := ""                   # 특별한 장소 (places.gd). 없으면 빈 글자
 var built := false                # 건물이나 울타리가 있는지 (없으면 안전 구역을 찾아볼 필요가 없어요)
 var zoned := false                # 아래 두 가지를 미리 찾아 뒀는지
@@ -310,7 +312,11 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	var core := plan.dense_at(p_key)
 	var whole: bool = s.place != "" and Places.LIST[s.place]["how"] == "layout"
 	var flags := plan.roads_at(p_key)
-	var cut := ~int(Places.CUT.get(s.place, 0))      # 대학병원 안쪽에는 구역을 가르는 도로가 없어요
+	if Park.inside(s.place):
+		s.open = Park.open(plan, p_key)
+		s.how = plan.park["cells"][p_key].duplicate()
+		s.how["dir"] = plan.park["dir"]
+	var cut := ~(int(Places.CUT.get(s.place, 0)) | s.open & 3)      # 대학병원 안쪽에는 구역을 가르는 도로가 없어요
 	var traced := Era.traced()
 	var site: String = plan.sites.get(p_key, "") if traced else ""
 	var own := RandomNumberGenerator.new()      # 흔적은 난수를 따로 써서 건물 배치가 그대로예요

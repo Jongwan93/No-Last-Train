@@ -13,6 +13,7 @@ func _initialize() -> void:
 	elif part == "loot": loot()
 	elif part == "layouts": layouts()
 	elif part.begins_with("themes"): themes([777, 12][int(part.trim_prefix("themes"))])
+	elif part.begins_with("park"): park([777, 12, 2024][int(part.trim_prefix("park"))])
 	elif part.begins_with("plants"): plants([777, 12][int(part.trim_prefix("plants"))])
 	elif part.begins_with("univ"): univ(int(part.trim_prefix("univ")))
 	else: build(int(part.trim_prefix("build")))
@@ -158,7 +159,8 @@ func build(half: int) -> void:
 		var again := Sector.generate(p, key)
 		ok(again.tiles == s.tiles and again.furniture == s.furniture, id + " same every time")
 		for b in s.buildings: types[b["type"]] = true
-		ok(not s.buildings.is_empty() or id in ["land_a", "redbridge_a", "redbridge_b", "stad_c", "stad_d", "refi_a", "refi_b", "refi_c", "refi_e", "refi_f", "refi_h"], "%s has %d buildings, %d furniture, %d vehicles" % [id, s.buildings.size(), s.furniture.size(), s.vehicles.size()])
+		var rides: int = s.things.values().filter(func(o): return o.has("m")).size()      # 놀이동산에는 건물 없이 놀이기구만 있는 구역도 있어요
+		ok(not s.buildings.is_empty() or id.begins_with("park_") and rides >= 8 or id in ["land_a", "redbridge_a", "redbridge_b", "stad_c", "stad_d", "refi_a", "refi_b", "refi_c", "refi_e", "refi_f", "refi_h"], "%s has %d buildings, %d furniture, %d vehicles" % [id, s.buildings.size(), s.furniture.size(), s.vehicles.size()])
 		var bad := 0
 		# 문 안쪽에 기대어 둔 더미는 뜯고 들어갈 수 있으니까 바닥으로 쳐요
 		for c in s.things: if s.tile_at(c) == "J" and s.things[c]["under"] == "f": s.set_tile(c, "f")
@@ -251,7 +253,7 @@ func themes(sd: int) -> void:
 		if int(t["rank"]) >= 2: big += 1; seen[Themes.of(t)] = true
 	ok(seen.size() == big and big >= 9, "big cities %d, all different %d" % [big, seen.size()])
 	ok(p.towns[-1]["name"] == "포그헤이븐" and p.places.values().has("redbridge_a"), "harbor city with its bridge")
-	for id in Themes.LAND: ok(p.places.values().has(id), "park piece " + id)
+	for id in Park.LANDS: ok(p.places.values().has("park_" + id), "park land " + id)
 	var faces := {}; var spots := {}
 	for k in p.places:
 		var id: String = p.places[k]
@@ -315,3 +317,41 @@ func plants(sd: int) -> void:
 	ok(bad == 0, "cut off or broken machines %d" % bad)
 	ok(plain == 0, "factories without a hall, a store and machines: %d" % plain)
 	ok(kinds.size() >= 6 and belts > 40 and lifts > 10, "%d kinds %s, belts %d, forklifts %d" % [kinds.size(), kinds, belts, lifts])
+
+
+## 놀이동산: 도시의 4분의 1이고, 정문에서 어디든 걸어갈 수 있고, 적어 둔 놀이기구가 다 서 있는지
+func park(sd: int) -> void:
+	Art.ready(); var p := Region.new(sd); var cells: Dictionary = p.park["cells"]; var secs := {}; var all := 0
+	var t: Dictionary = p.towns.filter(func(x): return x["name"] == "애쉬포드")[0]
+	for y in Region.SH: for x in Region.SW:
+		var k := Vector2i(x, y); all += int(cells.has(k) or p.kind_at(k) != Region.WILD and p.town_at(k) == t)
+	var share := float(cells.size()) / all
+	ok(share > 0.21 and share < 0.28, "park is a quarter of the city: %d of %d = %.1f%%" % [cells.size(), all, share * 100.0])
+	ok(p.place_name(p.park["gate"]).contains(Park.NAME) and cells.keys().all(func(k): return p.place_name(k).contains(Park.NAME)), "every part is named after the park")
+	var lost := []; var blocked := []; var bare := []
+	for k: Vector2i in cells:
+		var s := Sector.generate(p, k); secs[k] = s; var one: Dictionary = cells[k]; var got := {}; var want := {}; var lists := []
+		for c in s.things: if s.things[c].has("m"):
+			var id: String = s.things[c]["m"]; got[id] = got.get(id, 0) + 1
+			if not Art.has("m_%s_%d/0" % [id, int(s.things[c]["rot"]) if Themes.TURN.has(id) else 0]): bare.append(id)
+		if one.has("grand"): lists = [Park.GRAND[one["land"]]]
+		elif one.has("shape") and one["shape"] == 2 and one["id"].begins_with("park_"): lists = [Park.LARGE[one["n"]]]
+		elif one.has("q") and one["id"].begins_with("park_"):
+			for n: int in one["q"]: lists.append(Park.COMMON[n - 100] if n >= 100 else Park.SPOTS[one["land"]][n])
+		for l: Array in lists: for op: Array in l: if op[0] in ["m", "row"]: want[op[1]] = want.get(op[1], 0) + (1 if op[0] == "m" else int(op[4]))
+		for id: String in want: if got.get(id, 0) < want[id]: lost.append("%s %s %d/%d" % [k, id, got.get(id, 0), want[id]])
+		if k == p.park["gate"] and got.get("parkgate", 0) != 1: lost.append("gate")
+		for b in s.buildings:
+			var piled := false
+			for y in b["h"]: for x in b["w"]: piled = piled or s.tile_at(Vector2i(b["x"] + x, b["y"] + y)) == "J"
+			if not piled and not Buildings._all_reachable(s, Buildings.rect_of(b)): blocked.append("%s %s" % [k, b["type"]])
+	ok(lost.is_empty(), "every ride stands %s" % [lost.slice(0, 6)]); ok(bare.is_empty(), "every ride has art %s" % [bare.slice(0, 6)]); ok(blocked.is_empty(), "every room can be reached %s" % [blocked.slice(0, 6)])
+	var start: Vector2i = p.park["gate"] * 64 + Vector2i(32, 40); var seen := {start: true}; var q := [start]; var hit := {}; var open := 0
+	while not q.is_empty():
+		var c: Vector2i = q.pop_back(); hit[Vector2i(c.x >> 6, c.y >> 6)] = true
+		for d in WorldMap.DIRS:
+			var n: Vector2i = c + d; var k := Vector2i(n.x >> 6, n.y >> 6)
+			if secs.has(k) and not seen.has(n) and secs[k].tile_at(n) in [".", ",", ":"] and not secs[k].things.has(n): seen[n] = true; q.append(n)
+	for k in secs: for i in 4096: open += int(secs[k].tiles[i] in [".", ",", ":"] and secs[k].roof[i] == 0 and not secs[k].things.has(Vector2i(k.x * 64 + i % 64, k.y * 64 + i / 64)))
+	ok(hit.size() == cells.size(), "walked from the gate to %d of %d sectors" % [hit.size(), cells.size()])
+	ok(seen.size() > open * 0.97, "open ground reached %.1f%%" % (100.0 * seen.size() / open))

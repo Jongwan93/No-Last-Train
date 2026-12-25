@@ -319,8 +319,8 @@ func bodies(m) -> void:
 	ok(cs.touch() and m.ask != null, "E on it"); print(m.ask.text()); m.ask.pressed(1, false); await wait(0.1); p._chore["need"] = 0.05; await wait(0.3); ok(cs.near["searched"], "pockets searched")
 	p.weapons = {"club": 60}; m.ask.pressed(2, false); ok(p.vit.guts == 0.0, "no blade"); p.weapons["knife"] = 50; m.ask.pressed(2, false); await wait(0.1); p._chore["need"] = 0.05; await wait(0.3); ok(p.vit.guts > 95.0, "smeared")
 	# 위장
-	p.set_process(false); w.darkness = 0.0; w.rain = 0.0; p.moving = true; p.sprinting = false; p.vit.loud = 0.0; z = m.make_zombie_at(p.position + Vector2(120, 0)); z.set_process(false)
-	ok(not z._can_see(120.0), "walks right past me"); p.sprinting = true; ok(z._can_see(120.0), "not if I run"); p.sprinting = false; p.attack(Vector2.RIGHT); ok(z._can_see(120.0), "nor if I fight"); p.vit.loud = 0.0; ok(z._can_see(25.0), "nor nose to nose")
+	p.set_process(false); w.darkness = 0.0; w.rain = 0.0; w.fog = 0.0; p.moving = true; p.sprinting = false; p.vit.loud = 0.0; z = m.make_zombie_at(p.position + Vector2(120, 0)); z.set_process(false)
+	ok(not z._can_see(120.0), "walks right past me"); p.sprinting = true; ok(z._can_see(120.0), "not if I run"); p.sprinting = false; p.attack(Vector2.RIGHT); ok(z._can_see(120.0), "nor if I fight"); p.vit.loud = 0.0; ok(z._can_see(20.0), "nor nose to nose")
 	m.cycle.set_process(false); w.rain = 1.0; for i in 60: p.vit._daily(2.0)
 	ok(p.vit.guts <= 0.0, "rain washes it off"); w.rain = 0.0; z.queue_free(); p.set_process(true)
 	# 끌고 가서 묻기

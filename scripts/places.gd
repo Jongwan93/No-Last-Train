@@ -56,9 +56,10 @@ const LIST := {
 	"sheriffs": {"name": "보안관 거리", "how": "layout", "zombies": 0.9}, "springs": {"name": "노천 온천", "how": "layout", "zombies": 0.7}, "alpsquare": {"name": "분수 광장", "how": "layout", "zombies": 0.9},
 	"ranch": {"name": "목장", "how": "layout", "zombies": 0.4}, "roadside": {"name": "길가 명물 거리", "how": "layout", "zombies": 0.9}, "hanokyard": {"name": "한옥 마당", "how": "layout", "zombies": 0.7},
 	"redbridge_a": {"name": "끊긴 붉은 다리", "how": "layout", "zombies": 0.5}, "redbridge_b": {"name": "끊긴 붉은 다리", "how": "layout", "zombies": 0.4},
-	"land_a": {"name": "꿈나라 랜드 · 질주 구역", "how": "layout", "zombies": 1.2}, "land_b": {"name": "꿈나라 랜드 · 하늘 구역", "how": "layout", "zombies": 1.2}, "land_c": {"name": "꿈나라 랜드 · 서커스 구역", "how": "layout", "zombies": 1.3},
+	"land_a": {"name": "꿈나라 랜드 · 질주 구역", "how": "layout", "zombies": 1.2}, "land_b": {"name": "꿈나라 랜드 · 동화 구역", "how": "layout", "zombies": 1.2}, "land_c": {"name": "꿈나라 랜드 · 서커스 구역", "how": "layout", "zombies": 1.3},
 	"land_d": {"name": "꿈나라 랜드 · 공룡 구역", "how": "layout", "zombies": 1.0}, "land_e": {"name": "꿈나라 랜드 · 성", "how": "layout", "zombies": 1.5}, "land_f": {"name": "꿈나라 랜드 · 물놀이 구역", "how": "layout", "zombies": 1.0},
-	"land_g": {"name": "꿈나라 랜드 · 주차장", "how": "layout", "zombies": 0.8}, "land_h": {"name": "꿈나라 랜드 · 정문 거리", "how": "layout", "zombies": 1.6}, "land_i": {"name": "꿈나라 랜드 · 호텔", "how": "layout", "zombies": 1.2},
+	"land_i": {"name": "꿈나라 랜드 · 호텔", "how": "layout", "zombies": 1.2},
+	"park_speed": {"name": "꿈나라 랜드 · 질주 구역", "how": "layout", "zombies": 1.2}, "park_fairy": {"name": "꿈나라 랜드 · 동화 구역", "how": "layout", "zombies": 1.2}, "park_circus": {"name": "꿈나라 랜드 · 서커스 구역", "how": "layout", "zombies": 1.2}, "park_dino": {"name": "꿈나라 랜드 · 공룡 구역", "how": "layout", "zombies": 1.0}, "park_water": {"name": "꿈나라 랜드 · 물놀이 구역", "how": "layout", "zombies": 1.0}, "park_west": {"name": "꿈나라 랜드 · 서부 구역", "how": "layout", "zombies": 1.2}, "park_future": {"name": "꿈나라 랜드 · 미래 구역", "how": "layout", "zombies": 1.2}, "park_ghost": {"name": "꿈나라 랜드 · 유령 구역", "how": "layout", "zombies": 1.4}, "park_world": {"name": "꿈나라 랜드 · 세계 마을", "how": "layout", "zombies": 1.2}, "park_pirate": {"name": "꿈나라 랜드 · 해적 구역", "how": "layout", "zombies": 1.2}, "park_gate": {"name": "꿈나라 랜드 · 정문", "how": "layout", "zombies": 1.6}, "park_street": {"name": "꿈나라 랜드 · 중앙 거리", "how": "layout", "zombies": 1.7}, "park_lot": {"name": "꿈나라 랜드 · 주차장", "how": "layout", "zombies": 0.8},
 	"souvenirs": {"name": "기념품 거리", "how": "district", "zombies": 1.4}, "strip": {"name": "네온 거리", "how": "district", "zombies": 1.6}, "frenchrow": {"name": "재즈 거리", "how": "district", "zombies": 1.3},
 	"uniquarter": {"name": "대학가", "how": "district", "zombies": 1.4}, "hanokrow": {"name": "한옥 거리", "how": "district", "zombies": 1.0}, "flowercanal": {"name": "꽃시장", "how": "district", "zombies": 1.1},
 	"fleamarket": {"name": "고물 거리", "how": "district", "zombies": 1.1}, "greenrow": {"name": "초록 거리", "how": "district", "zombies": 1.0},
@@ -69,8 +70,7 @@ const LIST := {
 ## 여러 구역에 걸친 장소: 왼쪽 위 구역에서 얼마나 떨어진 조각인지. CUT = 그 조각에서 없애는 안쪽 도로 (1 서쪽, 2 북쪽)
 const CAMPUS := {"univ_a": Vector2i(0, 0), "univ_b": Vector2i(1, 0), "univ_c": Vector2i(0, 1), "univ_d": Vector2i(1, 1)}
 const CUT := {"univ_b": 1, "univ_c": 2, "univ_d": 3, "stad_b": 1, "stad_c": 2, "stad_d": 3,
-	"refi_b": 1, "refi_c": 1, "refi_d": 2, "refi_e": 3, "refi_f": 3, "refi_h": 1, "chip_b": 1, "chip_c": 2, "chip_d": 3, "steel_b": 1, "auto_b": 1, "power_b": 1,
-	"land_b": 1, "land_c": 1, "land_d": 2, "land_g": 2, "land_e": 3, "land_f": 3, "land_h": 3, "land_i": 3, "redbridge_b": 3}
+	"refi_b": 1, "refi_c": 1, "refi_d": 2, "refi_e": 3, "refi_f": 3, "refi_h": 1, "chip_b": 1, "chip_c": 2, "chip_d": 3, "steel_b": 1, "auto_b": 1, "power_b": 1, "redbridge_b": 3}
 
 const DISTRICTS := {
 	# 도심식 구역이면 sector.gd의 _city가 층수를 따로 정해요.
@@ -360,6 +360,8 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
 		"funfair": Funfair.lay(s, rng)
 		"zoo": Zoo.lay(s, rng)
 		"stad_a", "stad_b", "stad_c", "stad_d": Stadium.lay(s, rng, id)
+		_ when id.begins_with("park_"):
+			Park.lay(s, rng, id)
 		_ when Themes.LAYOUTS.has(id) or id.begins_with("redbridge"):
 			Themes.lay(s, rng, id)
 		_ when not LAYOUTS.has(id):

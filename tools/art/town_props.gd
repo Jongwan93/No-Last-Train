@@ -439,4 +439,5 @@ func all() -> Dictionary:
 		row = [b(1.08 + 0.12 * (i % 6), 0.7 + 0.32 * (i / 6), 1.18 + 0.12 * (i % 6), 0.98 + 0.32 * (i / 6), 26, 26.4, ["b8242a", "1a1c1e"][(i + i / 6) % 2], C)]
 		out["roulette"] += row
 	out.merge(load(get_script().resource_path.get_base_dir() + "/castle_props.gd").new().castle())      # 놀이동산의 성
+	out.merge(load(get_script().resource_path.get_base_dir() + "/park_props.gd").new().park())         # 놀이동산의 큰 놀이기구
 	return out

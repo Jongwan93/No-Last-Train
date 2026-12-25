@@ -2,7 +2,7 @@ extends SceneTree
 ## 가구, 탈것, 시설 그림을 구워요.  godot --path . -s <이 파일의 전체 경로> -- 저장할폴더 [furn | veh | site | trace]
 ## 조각 하나 = [u0, v0, u1, v1, z0, z1, 색, 재질, 둥글기, 모양, 앞뒤로 좁아짐, 앞으로 밀림, 좌우로 좁아짐]
 ##   u = 벽을 따라 가로(0~1), v = 벽에서 방 안쪽으로(0~1), z = 높이(픽셀. 사람 키가 52쯤)
-##   재질: 1 나무, 2 쇠, 3 천, 4 유리, 5 풀, 6 칠(게임에서 색을 곱해요), 7 빛, 8 그 밖, 9 천 (게임에서 색을 곱해요), 10 정해진 색의 칠, 11 얼룩무늬, 12 쌓은 돌, 13 지붕 기와
+##   재질: 1 나무, 2 쇠, 3 천, 4 유리, 5 풀, 6 칠(게임에서 색을 곱해요), 7 빛, 8 그 밖, 9 천 (게임에서 색을 곱해요), 10 정해진 색의 칠, 11 얼룩무늬, 12 쌓은 돌, 13 지붕 기와, 14 바위
 ##   모양: 0 상자, 1 옆으로 누운 원통, 2 선 원통, 3 공, 4 앞뒤로 누운 원통, 5 고리, 6 아치로 뚫린 벽, 7 아치 테 (뚫린 폭의 절반, 둥글어지는 높이)
 const SS := 4
 const ZPX := 39.192                # 높이 한 칸이 화면에서 몇 픽셀인지
@@ -225,7 +225,7 @@ func _send(mat: ShaderMaterial, parts: Array, i: int, n: int, way: int) -> void:
 		var thin: float = p[10] if p.size() > 10 else 0.0
 		c.append(Vector4(kind, p[7], thin, p[12] if p.size() > 12 else thin))
 		d.append(Vector4(col.r, col.g, col.b, p[11] if p.size() > 11 else 0.0))
-	assert(a.size() <= 250, "조각이 너무 많아요")
+	assert(a.size() <= 480, "조각이 너무 많아요")
 	mat.set_shader_parameter("count", a.size())
 	mat.set_shader_parameter("c0", a)
 	mat.set_shader_parameter("c1", b)

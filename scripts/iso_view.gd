@@ -2322,6 +2322,10 @@ func _pool(at: Vector2, r: float, col: Color) -> void:
 	_m.poly_c(p, q)
 
 
+## 놀이동산의 길과 풀밭 색 (park.gd). 마지막으로 본 구역 것만 들고 있어요
+var _dye := []
+var _dye_at := Vector2i(-1, -1)
+
 ## 새 그림으로 땅 한 칸
 func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: bool, inside: bool, h: int) -> void:
 	var tint := Color.WHITE
@@ -2350,6 +2354,15 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 	elif paved or tile in ["k", "l", "x"]:
 		kind = "walk"
 		paved = true
+	if not inside and kind != "asphalt" and kind != "sand":
+		var key := Vector2i(x >> 6, y >> 6)
+		if key != _dye_at:
+			_dye_at = key
+			_dye = Park.dye(world.plan, key)
+		if not _dye.is_empty():
+			tint *= _dye[int(kind == "grass")]
+			if kind == "walk" and ((x + y) % 6 == 0 or (x - y) % 6 == 0):
+				tint = tint.darkened(0.13)          # 마름모로 깐 줄무늬
 	if not inside:
 		# 넓은 얼룩. 옆 칸과 부드럽게 이어져요.
 		tint = tint.darkened(0.03 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.015)

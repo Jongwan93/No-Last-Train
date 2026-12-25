@@ -5,7 +5,10 @@ const SIZE := {
 	"paifang": [5, 1, 158], "lanterns": [5, 1, 112], "stallc": [2, 1, 62], "stallf": [2, 1, 62], "lion": [1, 1, 52], "pagoda": [6, 6, 390],
 	"mirror": [6, 6, 190], "cart": [2, 1, 66],
 	"redtower": [9, 2, 440], "cable": [1, 16, 330], "lighthouse": [3, 3, 300], "tram": [4, 2, 76], "parasol": [1, 1, 52],
-	"spire": [12, 12, 730], "keeproof": [10, 14, 214], "turret": [4, 4, 380], "bastion": [5, 5, 640], "guard": [5, 5, 400], "curtainwall": [5, 2, 94], "gatehouse": [15, 4, 480], "porch": [12, 4, 480], "topiary": [1, 1, 104], "banner": [1, 1, 152], "throne": [3, 2, 80], "armor": [1, 1, 74], "pillar": [1, 1, 72],
+	"spire": [12, 12, 730], "keeproof": [10, 14, 214], "turret": [4, 4, 380], "bastion": [5, 5, 640], "guard": [5, 5, 400], "curtainwall": [5, 2, 94], "gatehouse": [15, 4, 480], "porch": [12, 4, 480],
+	"parkgate": [21, 4, 390], "megacoaster": [34, 14, 440], "gianteye": [20, 5, 750], "carousel": [9, 9, 282], "mushroom": [4, 4, 142], "lollipop": [1, 1, 120], "hotair": [5, 5, 388], "volcano": [16, 16, 410], "longneck": [9, 3, 330], "rex": [6, 3, 216], "flume": [18, 12, 310],
+	"goldhill": [20, 12, 340], "cactus": [1, 1, 92], "geodome": [14, 14, 484], "rocket": [5, 5, 620], "robot": [2, 2, 162], "mansion": [14, 11, 388], "deadtree": [1, 1, 152], "galleon": [15, 5, 398],
+	 "topiary": [1, 1, 104], "banner": [1, 1, 152], "throne": [3, 2, 80], "armor": [1, 1, 74], "pillar": [1, 1, 72],
 	"drop": [3, 3, 480], "ship": [6, 3, 190], "teacup": [6, 6, 58], "bigtop": [9, 9, 230], "slide": [8, 5, 190], "bigwheel": [12, 3, 480], "coaster": [22, 2, 330], "swing": [6, 6, 210], "balloon": [1, 1, 96],
 	"cone": [1, 1, 124], "donut": [2, 1, 140], "dino": [5, 2, 170],
 	"pyramid": [14, 14, 330], "starsign": [2, 1, 260], "fountain": [6, 6, 70], "dice": [2, 2, 78],
@@ -20,7 +23,7 @@ const SIZE := {
 	"rampart": [4, 1, 74], "welcome": [3, 1, 62], "slot": [1, 1, 58], "roulette": [2, 2, 34],
 }
 ## 가로와 세로 두 쪽으로 다 놓는 것들. 나머지는 가로(0)만 구워요
-const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot", "curtainwall", "gatehouse", "armor"]
+const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot", "curtainwall", "gatehouse", "armor", "parkgate"]
 
 ## 도시 이름 → 성격. 이름은 등급 차례로 붙어서 (region.gd) 처음 아홉은 늘 큰 도시예요
 const TOWN := {
@@ -178,7 +181,7 @@ const LAYOUTS := {
 		["ground", 4, 4, 58, 58, ","], ["trees", 4, 4, 58, 58, 0.05], ["ground", 29, 4, 4, 58, "."], ["ground", 4, 32, 58, 3, "."], ["b", 7, 8, 15, 10, "house", 1], ["b", 38, 8, 17, 10, "restaurant", 1], ["b", 7, 42, 14, 10, "cafe", 1], ["b", 40, 42, 14, 11, "house", 1],
 		["m", "pavilion", 40, 24, 0], ["m", "jars", 24, 10, 0], ["m", "jars", 24, 12, 0], ["m", "jars", 23, 44, 1], ["m", "totem", 28, 30, 0], ["m", "totem", 33, 30, 0], ["m", "wagon", 14, 28, 0],
 	],
-	# ---- 꿈나라 랜드: 구역 아홉 개짜리 놀이동산. 둘레의 담과 길은 _land가 깔아요
+	# ---- 꿈나라 랜드의 구역들 (나머지와 전체의 짜임은 park.gd). 둘레의 담과 길은 _land가 깔아요
 	"land_a": [["m", "coaster", 20, 14, 0], ["m", "coaster", 24, 22, 0], ["m", "drop", 11, 12, 0], ["m", "drop", 11, 40, 0], ["m", "coaster", 20, 44, 0], ["m", "cart", 26, 36, 0], ["m", "balloon", 40, 36, 0], ["trees", 40, 48, 20, 10, 0.08]],
 	"land_b": [["m", "bigwheel", 38, 16, 0], ["m", "swing", 10, 12, 0], ["m", "teacup", 44, 40, 0], ["m", "swing", 12, 42, 0], ["m", "stallc", 20, 24, 0], ["m", "stallc", 24, 24, 0], ["m", "balloon", 38, 36, 0], ["m", "cone", 24, 38, 0], ["b", 8, 24, 10, 7, "kiosk", 1]],
 	"land_c": [["m", "bigtop", 40, 12, 0], ["m", "ship", 12, 14, 0], ["m", "bigtop", 10, 40, 0], ["m", "stallc", 26, 36, 0], ["m", "stallc", 38, 36, 0], ["m", "cone", 24, 24, 0], ["b", 42, 42, 14, 10, "restaurant", 1]],
@@ -192,8 +195,6 @@ const LAYOUTS := {
 		["m", "fountain", 29, 44, 0], ["m", "topiary", 27, 41, 0], ["m", "topiary", 37, 41, 0], ["m", "topiary", 27, 46, 0], ["m", "topiary", 37, 46, 0], ["m", "topiary", 27, 51, 0], ["m", "topiary", 37, 51, 0], ["m", "topiary", 11, 41, 0], ["m", "topiary", 25, 41, 0], ["m", "topiary", 39, 41, 0], ["m", "topiary", 53, 41, 0], ["m", "topiary", 11, 52, 0], ["m", "topiary", 53, 52, 0],
 		["m", "banner", 28, 39, 0], ["m", "banner", 36, 39, 0], ["m", "banner", 28, 53, 0], ["m", "banner", 36, 53, 0], ["m", "founder", 18, 46, 0], ["m", "founder", 46, 46, 0], ["m", "cart", 14, 44, 0], ["m", "stallf", 48, 49, 0], ["m", "balloon", 22, 50, 0], ["m", "cherry", 13, 49, 0], ["m", "cherry", 23, 44, 0], ["m", "cherry", 43, 43, 0], ["m", "cherry", 50, 44, 0], ["m", "cherry", 42, 50, 0]],
 	"land_f": [["ground", 6, 8, 20, 18, ":"], ["ground", 9, 11, 14, 11, "~"], ["m", "slide", 38, 10, 0], ["m", "slide", 48, 10, 0], ["ground", 38, 16, 20, 8, "~"], ["m", "parasol", 6, 10, 0], ["m", "parasol", 6, 14, 0], ["m", "parasol", 6, 18, 0], ["m", "parasol", 25, 12, 0], ["m", "parasol", 25, 17, 0], ["m", "slide", 40, 42, 0], ["ground", 38, 48, 14, 8, "~"], ["b", 8, 42, 14, 9, "beachshop", 1]],
-	"land_g": [["ground", 6, 6, 52, 52, "."], ["b", 48, 42, 10, 7, "kiosk", 1], ["v", "bus", 12, 12, 0.0, 0.3], ["v", "bus", 12, 17, 0.0, 0.4], ["v", "bus", 24, 12, 0.0, 0.3], ["v", "car", 12, 30, 1.57, 0.3], ["v", "suv", 16, 30, 1.57, 0.3], ["v", "van", 20, 30, 1.57, 0.3], ["v", "compact", 28, 30, 1.57, 0.4], ["v", "car", 12, 42, 1.57, 0.3], ["v", "suv", 24, 42, 1.57, 0.5], ["v", "van", 28, 42, 1.57, 0.3], ["v", "camper", 12, 52, 0.0, 0.3], ["m", "donut", 40, 10, 0]],
-	"land_h": [["b", 8, 8, 18, 10, "shop", 2], ["b", 38, 8, 18, 10, "shop", 2], ["b", 8, 20, 18, 9, "cafe", 1], ["b", 38, 20, 18, 9, "restaurant", 1], ["b", 8, 38, 18, 9, "shop", 1], ["b", 38, 38, 18, 9, "kiosk", 1], ["m", "balloon", 28, 20, 0], ["m", "balloon", 36, 42, 0], ["m", "cart", 28, 46, 0], ["m", "cone", 28, 53, 0], ["m", "cone", 36, 53, 0]],
 	"land_i": [["b", 8, 8, 20, 16, "hotel", 9], ["b", 40, 8, 17, 16, "hotel", 12], ["ground", 12, 38, 34, 18, ":"], ["ground", 16, 41, 24, 11, "~"], ["m", "parasol", 13, 42, 0], ["m", "parasol", 13, 47, 0], ["m", "parasol", 42, 42, 0], ["m", "parasol", 42, 47, 0], ["m", "parasol", 22, 54, 0], ["m", "parasol", 32, 54, 0], ["b", 48, 40, 10, 8, "bar", 1]],
 }
 ## 성 안의 평면, 층마다 (layouts.gd의 틀). 1층은 가운데가 통째로 옥좌의 방이에요
@@ -204,10 +205,6 @@ const CASTLE := [
 	["y", 4, "+castlehall", 1.0, ["x", 1.5, "banquet", 0.6, "cookroom", 1.0, "relics"]],
 	["y", 4, "+castlehall", 1.0, ["x", 1.6, "royalroom", 5, "suitebath", 1.0, "bookhall"]],
 ]
-const LAND := {"land_a": Vector2i(0, 0), "land_b": Vector2i(1, 0), "land_c": Vector2i(2, 0), "land_d": Vector2i(0, 1), "land_e": Vector2i(1, 1), "land_f": Vector2i(2, 1), "land_g": Vector2i(0, 2), "land_h": Vector2i(1, 2), "land_i": Vector2i(2, 2)}
-## 조각마다 이웃 조각과 이어진 쪽 (1 서, 2 북, 4 동, 8 남)
-const JOIN := {"land_a": 12, "land_b": 13, "land_c": 9, "land_d": 14, "land_e": 15, "land_f": 11, "land_g": 6, "land_h": 7, "land_i": 3}
-
 ## 성격 → 도시마다 하나씩 있는 명물 구역과, 그 도시만의 거리 (차이나타운 자리를 물려받아요)
 const MARK := {"glass": "mirror", "harbor": "lighthouse", "neon": "casinos", "jazz": "jazzsquare", "campus": "college", "hanok": "fortress", "canal": "mills", "rust": "mine", "garden": "skygarden", "western": "sheriffs", "spa": "springs", "alpine": "alpsquare", "farm": "ranch", "diner": "roadside", "clap": "alpsquare"}
 const ROW := {"magic": "souvenirs", "neon": "strip", "jazz": "frenchrow", "campus": "uniquarter", "hanok": "hanokrow", "canal": "flowercanal", "rust": "fleamarket", "garden": "greenrow"}
@@ -232,8 +229,8 @@ static func at(plan: Region, key: Vector2i) -> String:
 	var place: String = plan.places.get(key, "")
 	if place == "chinatown":
 		return "china"
-	if place.begins_with("land_"):
-		return "magic"
+	if Park.inside(place):
+		return Park.theme(plan, key)
 	if place.begins_with("redbridge"):
 		return "harbor"
 	if plan.kind_at(key) == Region.WILD:
@@ -253,7 +250,7 @@ static func scatter(plan: Region) -> void:
 		if int(t["rank"]) == 0 or t["start"]:
 			continue
 		if how == "magic":
-			Plants._site(plan, t, LAND, 2.4)
+			Park.claim(plan, t)
 			continue
 		if how == "harbor":
 			_bridge(plan, t)
@@ -310,7 +307,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
 		_deck(s, rng, id)
 		return
 	if id.begins_with("land_"):
-		_land(s, id)
+		_land(s)
 	for op: Array in LAYOUTS[id]:
 		if op[0] == "b":
 			s.fill_rect(Rect2i(s.ox + op[1], s.oy + op[2], op[3], op[4]).grow(1), ".")
@@ -329,7 +326,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
 						Plants.put(s, Vector2i(s.ox + at, s.oy + i), "curtainwall", 1)
 			"keep": _castle(s, rng)
 			_: Places._do(s, rng, op)
-	if id == "land_g" or id in ["mine", "sheriffs", "ranch", "roadside"]:
+	if id in ["mine", "sheriffs", "ranch", "roadside"]:
 		pass
 	elif id.begins_with("land_"):
 		s._paint.append([Rect2i(s.ox, s.oy, 64, 64), Sector.WALK])
@@ -403,8 +400,8 @@ static func over(s: Sector, cell: Vector2i, id: String, turn: int, from: int, to
 
 
 ## 꿈나라 랜드의 바닥: 잔디 사이로 십자 길이 이웃 조각까지 이어지고, 바깥쪽에는 담이 있어요
-static func _land(s: Sector, id: String) -> void:
-	var open: int = JOIN[id]
+static func _land(s: Sector) -> void:
+	var open := s.open
 	Plants._yard(s, open, 15)
 	for y in 64:
 		for x in 64:
@@ -613,4 +610,4 @@ static func casino(w: Sector, rng: RandomNumberGenerator, home: Rect2i, room: Re
 
 ## 이 구역의 나무. 빈 글자면 원래 나무
 static func tree(plan: Region, key: Vector2i) -> String:
-	return TREE.get(at(plan, key), "")
+	return Park.tree(plan, key) if Park.inside(plan.places.get(key, "")) else TREE.get(at(plan, key), "")
