@@ -936,3 +936,26 @@ func shot_arena_close(m) -> void: await arena(m, "stad_b", Vector2i(12, 54), 2.0
 func shot_arena_stand(m) -> void: await arena(m, "stad_a", Vector2i(63, 46), 0.9)
 func shot_arena_gate(m) -> void: await arena(m, "stad_c", Vector2i(63, 50), 0.8)
 func shot_arena_top(m) -> void: await arena(m, "stad_a", Vector2i(62, 25), 0.6)
+## 놀이공원. on = 전기를 넣은 채로
+func fair(m, at: Vector2i, zoom: float, on := false, dark := 0.0) -> void:
+	await campus(m, "funfair", at, zoom); m.set_process(false); m.player.health = 100.0; m.cycle.set_process(false); m.world.darkness = dark
+	var F = m.funfair; var key: Vector2i = m.world.plan.places.find_key("funfair"); F._scan(); var p: Dictionary = F.park(key)
+	if on: p["on"] = true; p["left"] = 999.0; p["spin"] = 1.0
+	m._follow(); m.cam.reset_smoothing(); m.cam.zoom = Vector2.ONE * zoom; await create_timer(1.4).timeout; m._update_street_lamps(); m.player.health = 100.0; await create_timer(0.15).timeout; m._update_street_lamps()
+func shot_fair_far(m) -> void: await fair(m, Vector2i(31, 38), 0.32)
+func shot_fair_ring(m) -> void: await fair(m, Vector2i(33, 36), 1.1)
+func shot_fair_wheel(m) -> void: await fair(m, Vector2i(45, 18), 0.75)
+func shot_fair_coaster(m) -> void: await fair(m, Vector2i(40, 47), 0.7)
+func shot_fair_gate(m) -> void: await fair(m, Vector2i(9, 32), 0.9)
+func shot_fair_stall(m) -> void: await fair(m, Vector2i(30, 14), 1.3)
+func shot_fair_night(m) -> void: await fair(m, Vector2i(33, 36), 0.6, true, 0.9)
+func shot_fair_nightw(m) -> void: await fair(m, Vector2i(45, 19), 0.75, true, 0.9)
+func shot_fair_nightc(m) -> void: await fair(m, Vector2i(33, 38), 1.5, true, 0.9)
+func shot_fair_nightg(m) -> void: await fair(m, Vector2i(11, 32), 1.2, true, 0.9)
+func shot_fair_box(m) -> void: await fair(m, Vector2i(49, 34), 1.4, true, 0.5)
+func shot_fair_mask(m) -> void:
+	await fair(m, Vector2i(31, 38), 2.2)
+	var o: Vector2 = m.player.position; for z in m.zombies.get_children(): z.queue_free()
+	for i in 4:
+		var z = m.make_zombie_at(o + Vector2(-60 + i * 40, -70 - i * 14)); var fur: Color = [Color("c88a4a"), Color("e8e2d4"), Color("d888a0"), Color("7f9fc8")][i]; z.set_process(false); z.set_physics_process(false); z.look = Vector2.from_angle(i * 1.2 + 0.4); z.set_meta("mask", fur); z.set_meta("look", ["zombie", Art.tints(fur, fur.darkened(0.12), fur.darkened(0.05), fur.darkened(0.3), fur)])
+	await create_timer(0.5).timeout

@@ -56,6 +56,9 @@ const THINGS := {
 	# 교도소 (prison.gd)
 	"pwall": {"name": "교도소 담", "solid": true, "high": true, "up": 100.0, "sheer": true, "fixed": true, "turn": true}, "ptower": {"name": "망루", "solid": true, "high": true, "up": 150.0, "sheer": true, "fixed": true},
 	"pgate": {"name": "철문", "solid": true, "high": true, "up": 86.0, "sheer": true, "fixed": true, "turn": true}, "pgateopen": {"name": "열린 철문", "fixed": true, "turn": true},
+	# 놀이공원 (funfair.gd가 그려요). ride = 놀이기구가 차지한 칸
+	"ride": {"name": "놀이기구", "solid": true, "sheer": true, "fixed": true}, "fairbox": {"name": "제어반", "solid": true, "sheer": true, "fixed": true}, "fairlamp": {"name": "장식등", "solid": true, "sheer": true, "fixed": true},
+	"stall": {"name": "놀이 천막", "solid": true, "high": true, "up": 100.0, "sheer": true, "fixed": true, "big": Vector2i(2, 2)},
 	# 종합운동장 (stadium.gd가 그려요). "up" = 높이
 	"stand": {"name": "관중석", "solid": true, "high": true, "sheer": true, "fixed": true}, "swall": {"name": "경기장 벽", "solid": true, "high": true, "sheer": true, "fixed": true},
 	"bodybag": {"name": "시신 가방", "turn": true},

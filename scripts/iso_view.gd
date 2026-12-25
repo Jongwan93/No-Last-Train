@@ -23,6 +23,7 @@ const BED_TOP := 0.22                  # 침대 위에 누웠을 때의 높이 (
 const GROUND_WET := ".,:~"            # 빗방울이 튀는 칸
 var bodies: Corpses               # 쓰러져 있는 것들 (corpses.gd)
 var infants: Infants
+var funfair: Funfair
 var under: Array = []                # 바닥에 놓인 것을 그리는 것들 (draw_on을 가진 노드. main.gd가 넣어요)
 var over: Array[Node] = []            # draw_over(self)를 가진 것들. 건물보다 나중에 그려요 (하늘에 뜬 것, 연기)
 var _booms: Array[Dictionary] = []   # 터지는 중인 것들
@@ -505,6 +506,8 @@ func _line_up() -> Array[Dictionary]:
 			if _view.has_point(_iso(n.position) - Vector2(0, high * WorldMap.LOW_H)) and not _hidden(n.position, high) \
 					and (not up or world.floors.has(world.cell_of(n.position)) == _within):
 				actors.append({"depth": 1e12 if n is Animal and high > 1.0 else _depth(n.position, high) - (0.4 if n is Animal and n.dead() else 0.0), "node": n})
+	if funfair != null and not up:
+		funfair.line_up(self, actors)
 	if vehicles != null and not _within:
 		var around := _view.grow(220.0)
 		for car: Vehicle in vehicles.get_children():
@@ -1122,6 +1125,11 @@ func _draw_thing(cell: Vector2i, t: Dictionary, h: float, alpha: float) -> void:
 	if t["id"] == "swall":
 		Stadium.draw_wall(self, cell, t, alpha)
 		return
+	match t["id"]:
+		"ride": return                  # 놀이기구는 통째로 줄 세워서 그려요 (funfair.gd의 line_up)
+		"fairbox": Funfair.draw_panel(self, cell, alpha); return
+		"fairlamp": Funfair.draw_lamp(self, cell, alpha); return
+		"stall": Funfair.draw_stall(self, cell, alpha); return
 	var at := _iso_t(cell.x + 0.5, cell.y + 0.5) - Vector2(0, h)
 	if not Art.ready():
 		if info.get("solid", false):
@@ -4022,6 +4030,9 @@ func _dim_from(from: int, k: float) -> void:
 
 func _draw_actor(node: Node2D, how := {}) -> void:
 	var from := _m.cols.size()
+	if how.has("bit"):
+		how["bit"].call()
+		return
 	if how.has("strip"):
 		_vehicle_strip(node, how["skin"], how["strip"], how["first"], how["last"])
 		if how["skin"][2]:
@@ -4535,6 +4546,8 @@ func _draw_zombie(z: Zombie) -> void:
 			own = _zombie_tint(z.kind, z.salt - z.salt % BODIES.size() + BODIES.size() - 1 if burnt else z.salt)
 			z.set_meta("look", own)
 		_person_art([own[0]], own[1], z.position, z.lift, z.look, z.anim_phase, z.moving, true, pose, t, z.hurt_flash / 0.2)
+		if z.has_meta("mask") and pose != "down":
+			Funfair.draw_mask(self, _iso(z.position) - Vector2(-z.look.normalized().x * 2.0 + z.look.normalized().y * 2.0, z.lift * WorldMap.LOW_H + 47.0), z.look, z.get_meta("mask"), 1.0)
 		return
 	_draw_person(z.position, z.lift, z.look, z.anim_phase, z.moving,
 		z.state == Zombie.State.CHASE and (z.runs or z.kind != "walker"),

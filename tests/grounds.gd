@@ -121,3 +121,49 @@ func prison(m) -> void:
 	var up: Array = m.zombies.get_children().filter(func(z): return z.floor_at == 1); ok(up.size() > 3 and up.all(func(z): return z.has_meta("cell") and z.visible), "%d upstairs" % up.size()); w.floors.go(i, 0); p.floor_changed.emit(); await create_timer(0.3).timeout
 	ok(up.all(func(z): return not is_instance_valid(z) or not z.visible), "they stay up there")
 	var save: Dictionary = JSON.parse_string(JSON.stringify(J.to_save())); var n: int = J.emptied.size(); J.from_save(save); ok(J.emptied.size() == n and J.keys.has(key) and w.homes.has(key), "remembered"); await create_timer(0.7).timeout; ok(J._blocks.has(key), "learned again")
+
+## 놀이공원의 모양: 정문으로 들어가서 제어반과 모든 길에 닿고, 큰 도시 가까이에 있어요
+func fairland(m) -> void:
+	for sd in [777, 5, 91]:
+		var p := Region.new(sd); var key: Vector2i = p.places.find_key("funfair"); var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, key); var ms := Time.get_ticks_msec() - t0; var o := key * 64
+		var near := p.towns.any(func(t): return int(t["rank"]) >= 2 and Vector2(key - Vector2i(t["x"], t["y"])).length() - float(t["r"]) <= 5.0); ok(near, "by a city"); ok(ms < 900, "%d ms" % ms)
+		var got := reach(s, o + Vector2i(1, 31)); var n := {}
+		for c in s.things: n[s.things[c]["id"]] = n.get(s.things[c]["id"], 0) + 1
+		print(n); ok(n.get("ride", 0) > 90 and n.get("stall", 0) >= 8 and n.get("fairlamp", 0) >= 14 and n.get("fairbox", 0) == 1, "rides, stalls and lamps")
+		ok([Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 1)].any(func(d): return got.has(o + Funfair.BOX + d)), "the board can be reached"); ok(got.has(o + Vector2i(31, 38)) and got.has(o + Vector2i(47, 18)) and got.has(o + Vector2i(27, 46)), "so can the rides")
+		ok(s.buildings.size() == 3 and s.buildings.all(func(b): return Buildings.rect_of(b).size.x > 0), "three buildings"); ok(s.foes.size() > 20, "%d visitors" % s.foes.size())
+		var line := Funfair.track(); var blocked := 0
+		for e in line: if e[1] < 58.0 and WorldMap.GROUND.contains(s.tile_at(o + Vector2i((e[0] as Vector2).floor()))): blocked += 1
+		ok(blocked < 6, "low track is in the way (%d open)" % blocked); ok(line.size() > 180 and line.all(func(e): return e[0].x > 5.0 and e[0].x < 59.0 and e[0].y > 40.0 and e[0].y < 59.0), "%d bits of track inside the fence" % line.size())
+	await process_frame
+## 전기와 미끼: 연료, 시계 스위치, 음악, 몰려오는 놈들, 비어 가는 동네, 안전바, 저장
+func fair(m) -> void:
+	await create_timer(0.4).timeout; var w = m.world; var p = m.player; var F = m.funfair; var key: Vector2i = w.plan.places.find_key("funfair"); var o := key * 64
+	m.cycle.set_process(false); w.mains = false; p.position = w.center_of(o + Funfair.BOX + Vector2i(0, 1)); w.focus(p.position)
+	for i in 60:
+		await create_timer(0.1).timeout; p.health = 100.0; p.position = w.center_of(o + Funfair.BOX + Vector2i(0, 1))
+		if F.near and m._zactive.has(key): break
+	ok(F.near and F.hint() != "", "at the board"); m.set_process(false); for z in m.zombies.get_children(): if z.position.distance_to(p.position) < 900.0: z.queue_free()
+	await process_frame; ok(F.touch() and m.ask != null, "it answers"); var a = m.ask; p.fuel = 0; print(a.text()); ok(not a.text().contains("올린다") and not F.turn_on(key), "no power, no fuel"); p.fuel = 2; ok(a.text().contains("연료를 붓는다"), "pour some"); a.pressed(1, false); ok(p.fuel == 1 and F.park(key)["left"] >= Funfair.BURN, "a can goes in")
+	ok(a.text().contains("올린다") and a.text().contains("시계"), "ready"); F.park(key)["wait"] = 0.3; await create_timer(0.6).timeout; ok(F.park(key)["on"], "the clock starts it"); p.health = 100.0
+	await create_timer(1.5).timeout; ok(F.music().x > 0.2 and F.music().y > 0.6, "music %s" % F.music()); w.darkness = 0.8; ok(F.lights().size() >= 6 and F.lights()[0][3] > 0.05, "lights"); w.darkness = 0.0; p.health = 100.0
+	ok(m.ambience.mix(false, false)["organ"] > 0.2, "heard outside"); var far: Zombie = m.make_zombie_at(w.center_of(o + Vector2i(1, 6))); w.make_noise(F._middle(key), Funfair.LOUD); ok(far.state == Zombie.State.INVESTIGATE, "it calls them")
+	# 둘레에서 끌려와요
+	p.position = w.center_of(o + Vector2i(56, 56)); var was: int = m.zombies.get_child_count(); var came := 0; for i in 60: came += int(F._pull(key))
+	ok(came > 10 and m.zombies.get_child_count() == was + came, "%d came" % came); var drained := 0; for k in m._zpop: if not m._zactive.has(k): drained += m._sector_target(k) - int(m._zpop[k][0])
+	ok(drained >= came, "from the streets around (%d)" % drained); ok(m.zombies.get_children().slice(-came).all(func(z): return z.position.distance_to(p.position) >= m.view_reach()), "never before my eyes"); for z in m.zombies.get_children(): z.queue_free()
+	await process_frame; p.health = 100.0
+	# 떠나 있어도 모여요
+	m._zactive.erase(key); var n0: int = m._nests[key].size(); for i in 20: F._pull(key)
+	ok(m._nests[key].size() > n0 + 5, "they gather while I am away"); m._zactive[key] = true
+	# 꼭대기의 차가 내려와요
+	var q: Dictionary = F.park(key); q["spin"] = 1.0; var top: float = q["train"]; var line := Funfair.track(); ok(line[int(top)][1] > 200.0, "stuck near the top (%d)" % line[int(top)][1])
+	for i in 4000:
+		F._run_train(key, q, 0.02)
+		if q["ridden"]: break
+	ok(q["ridden"] and q["stop"] > 0.0 and line[int(q["train"])][1] < 40.0, "it comes down to the platform"); ok(m.zombies.get_children().filter(func(z): return not z.is_queued_for_deletion()).size() >= 6, "and they get off"); for z in m.zombies.get_children(): z.queue_free()
+	var save: Dictionary = JSON.parse_string(JSON.stringify(F.to_save())); F.from_save(save); ok(F.park(key)["on"] and F.park(key)["ridden"] and F.park(key)["left"] > 100.0, "remembered")
+	F.park(key)["left"] = 0.05; await create_timer(0.4).timeout; ok(not F.park(key)["on"] and F.music().y < 1.0, "the fuel runs out"); w.mains = true; ok(F.turn_on(key), "town power needs none"); F.turn_off(key); ok(not F.park(key)["on"], "off")
+	var masks := 0; for i in 80: var z = m.make_zombie_at(w.center_of(o + Vector2i(30, 38))); z.set_meta("nest", key)
+	F._dress(key); for z in m.zombies.get_children(): masks += int(z.has_meta("mask"))
+	ok(masks > 0 or not Art.ready(), "%d in costume" % masks)

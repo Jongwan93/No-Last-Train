@@ -5,9 +5,9 @@ extends Node
 ## 먼 신음은 둘레에 좀비가 많을수록 짙어져요. 파리가 끓으면 근처에 시체가 있는 거예요. 소리가 나는 쪽은 좌우로 들려요.
 ## 높은 건물 사이와 옥상에서는 바람이 울고, 빈집에서는 삐걱거려요. 다치거나 쫓기면 내 심장 소리가 들려요.
 
-const LOOPS: Array[String] = ["wind", "howl", "rain", "roof", "bugs", "crowd", "flies", "room", "heart"]
+const LOOPS: Array[String] = ["wind", "howl", "rain", "roof", "bugs", "crowd", "flies", "room", "heart", "organ"]
 ## 가장 클 때의 크기 (dB)
-const LOUD := {"wind": -12.0, "howl": -13.0, "rain": -9.0, "roof": -7.0, "bugs": -21.0, "crowd": -13.0, "flies": -15.0, "room": -15.0, "heart": -5.0}
+const LOUD := {"wind": -12.0, "howl": -13.0, "rain": -9.0, "roof": -7.0, "bugs": -21.0, "crowd": -13.0, "flies": -15.0, "room": -15.0, "heart": -5.0, "organ": -8.0}
 const HUSH_RANGE := 430.0         # 좀비가 이 안에 있으면 벌레와 새가 울음을 그쳐요
 const CROWD_NEAR := 500.0         # 이보다 가까운 좀비는 제 목소리로 들려요
 const CROWD_FAR := 2300.0
@@ -33,6 +33,7 @@ var _next_creak := 9.0
 var _breath := 0.0
 var _flies := 0.0                 # 가까운 시체에 끓는 파리
 var corpses: Corpses = null
+var funfair: Funfair = null
 
 
 func _ready() -> void:
@@ -65,6 +66,8 @@ func _process(delta: float) -> void:
 		level[id] = move_toward(level[id], want[id], delta * (3.0 if id == "bugs" and want[id] < level[id] else 0.9))
 		if id == "heart":
 			_loops[id].pitch_scale = 1.0 + 0.55 * level[id]
+		elif id == "organ" and funfair != null:
+			_loops[id].pitch_scale = funfair.music().y      # 전기가 끊기면 늘어져요
 		var p: AudioStreamPlayer = _loops[id]
 		if Sfx.muted or level[id] < 0.004 or p.stream == null:
 			p.stop()
@@ -101,6 +104,7 @@ func mix(inside: bool, shut: bool) -> Dictionary:
 		out["bugs"] = 0.0
 		out["howl"] = 0.1
 	out["heart"] = clampf(maxf((38.0 - player.health) / 30.0, _fear), 0.0, 1.0) if not player.dead and not player.asleep else 0.0
+	out["organ"] = funfair.music().x * lerpf(open, 1.0, 0.2) * drive if funfair != null and not world.deep else 0.0
 	out["crowd"] = _crowd * lerpf(open, 1.0, 0.25) * (1.0 - 0.6 * rain) * drive
 	return out
 

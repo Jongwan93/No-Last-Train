@@ -64,6 +64,7 @@ var radio: Radio
 var corpses: Corpses
 var infants: Infants
 var prison: Prison
+var funfair: Funfair
 var music: Music
 var garage: Garage
 var company: Company
@@ -350,6 +351,13 @@ func _ready() -> void:
 	prison.player = player
 	add_child(prison)
 	cycle.night_started.connect(prison.on_night)
+	funfair = Funfair.new()
+	funfair.main = self
+	funfair.world = world
+	funfair.player = player
+	add_child(funfair)
+	view.funfair = funfair
+	ambience.funfair = funfair
 	view.under.append(infants)
 	view.infants = infants
 	ambience.corpses = corpses
@@ -533,7 +541,7 @@ func _process(delta: float) -> void:
 		fire_lamp.energy = world.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
 	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + radio.eaves.marks()
-	player.talk_hint = prison.hint() if prison.near != "" else forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null else (choices.hint() if infants.near == "" else infants.hint()))
+	player.talk_hint = prison.hint() if prison.near != "" else funfair.hint() if funfair.near else forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null else (choices.hint() if infants.near == "" else infants.hint()))
 	hud.refresh(player)
 	_update_settlements(delta)
 	if not _raid_checked and not cycle.is_night and cycle.clock >= _raid_time:
@@ -696,6 +704,7 @@ func _update_street_lamps() -> void:
 	var flood := forts.floodlights() if forts != null and world.darkness > 0.05 else ([] as Array[Vector2i])
 	on = flood + on
 	var below := underground.lamps()
+	var fairs := funfair.lights() if world.darkness > 0.05 and world.floors.now == 0 else ([] as Array[Array])
 	for i in STREET_LAMPS:
 		var l := street_lamps[i]
 		if world.deep:
@@ -705,6 +714,13 @@ func _update_street_lamps() -> void:
 				l.color = below[i][1]
 				l.energy = below[i][2]
 				l.texture_scale = below[i][3]
+			continue
+		if i < fairs.size():
+			l.enabled = true
+			l.position = world.iso(fairs[i][0]) - Vector2(0, fairs[i][1])
+			l.color = fairs[i][2]
+			l.energy = fairs[i][3]
+			l.texture_scale = fairs[i][4]
 			continue
 		l.enabled = i < on.size()
 		if l.enabled:
@@ -825,7 +841,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						_touch_pet()
 					elif player.near_lift:
 						lift.press()
-					elif player.vehicle == null and (infants.touch() or prison.touch() or forts.touch() or story.touch() or people.touch() or choices.touch()):
+					elif player.vehicle == null and (infants.touch() or prison.touch() or funfair.touch() or forts.touch() or story.touch() or people.touch() or choices.touch()):
 						pass
 					elif player.near_note.x >= 0:
 						read_note()

@@ -374,6 +374,34 @@ def loop_heart(g):
     for at, k in ((0.02, 1.0), (0.30, 0.7)): put(y, thud(g, 0.2, 78, 40, 4.5), at, k); put(y, burst(g, 0.05, 60, 260), at, 0.5 * k)
     return y
 
+def loop_organ(g):         # 놀이공원의 낡은 오르간: 조율이 조금씩 틀어진 왈츠 서른두 마디
+    beat = 0.37; n = int(96 * beat * R); y = np.zeros(n + 3 * R); name = {k: i for i, k in enumerate("C C# D D# E F F# G G# A A# B".split())}
+    def f(s): return 440.0 * 2 ** ((name[s[:-1]] - 9) / 12 + int(s[-1]) - 4)
+    a = "E5 1 G5 1 E5 1 C5 2 D5 1 E5 1 F5 1 E5 1 D5 3 F5 1 A5 1 F5 1 D5 2 E5 1 F5 1 E5 1 D5 1 G5 3"
+    b = "E5 1 G5 1 E5 1 C6 2 B5 1 A5 1 G5 1 F5 1 A5 3 G5 1 F5 1 E5 1 D5 2 G5 1 C5 3 C5 2 - 1"
+    c = "A5 1 B5 1 C6 1 B5 2 A5 1 E5 1 A5 1 G#5 1 A5 3 F5 1 G5 1 A5 1 G5 2 E5 1 D5 1 F5 1 E5 1 D5 3"
+    tones = {"C": "C3 E4 G4", "G": "G2 D4 G4", "Dm": "D3 F4 A4", "F": "F2 F4 A4", "Am": "A2 E4 A4", "E": "E3 E4 G#4"}; bars = "C C C G Dm Dm G G C C F F C G C C Am Am E Am F C Dm G C C F F C G C C".split()
+    off = {k: 2 ** (g.normal(0, 9) / 1200) for k in [n1 + str(o) for n1 in name for o in range(2, 8)]}      # 관마다 틀어진 정도
+    def pipe(s, d, soft):
+        m = int((d + 0.09) * R); t = np.arange(m) / R; h = f(s) * off[s]; ph = TAU * h * (t + 0.0011 * np.sin(TAU * 5.3 * t) / 5.3); v = sum(k * np.sin(i * ph) for i, k in ((1, 1.0), (2, 0.42), (3, 0.3), (4, 0.16), (6, 0.07)))
+        v += 0.5 * band(noise(g, m), h * 0.9, min(h * 3, R * 0.45)) * np.exp(-t * 38) + 0.035 * band(noise(g, m), 900, 5200)
+        return v * np.clip(t / 0.022, 0, 1) * np.clip((d + 0.09 - t) / 0.085, 0, 1) * soft
+    at = 0.0
+    for s, d in zip(*[iter((a + " " + b + " " + c + " " + b).split())] * 2):
+        d = int(d)
+        if s != "-":
+            put(y, pipe(s, d * beat * 0.93, 0.5), at * beat, 1.0); t = np.arange(int(1.1 * R)) / R; k = f(s) * 2 * off[s]
+            put(y, (np.sin(TAU * k * t) + 0.4 * np.sin(TAU * 2.76 * k * t) * np.exp(-t * 9)) * np.exp(-t * 4.6), at * beat, 0.16)
+        at += d
+    for i, ch in enumerate(bars):
+        low, *up = tones[ch].split(); put(y, pipe(low, beat * 0.8, 0.5), i * 3 * beat, 1.0); put(y, thud(g, 0.16, 92, 58, 5), i * 3 * beat, 0.35)
+        for k in (1, 2):
+            for s in up: put(y, pipe(s, beat * 0.42, 0.17), (i * 3 + k) * beat, 1.0)
+            put(y, burst(g, 0.05, 3000, 9000), (i * 3 + k) * beat, 0.05)
+    y = room(y, g, 1.1, 0.35, 200, 4200)[:n + 3 * R]; out = y[:n].copy(); out[:len(y) - n] += y[n:]
+    w = np.arange(n) / R; T0 = n / R; turn = w + 0.0016 * np.sin(TAU * round(0.55 * T0) / T0 * w) + 0.00035 * np.sin(TAU * round(4.1 * T0) / T0 * w)      # 회전이 고르지 않은 태엽
+    return np.interp((turn * R) % n, np.arange(n), out)
+
 
 # ---------------------------------------------------------------- 짧은 음악 (밤이 올 때, 죽었을 때). 배경음악은 music.py가 구워요
 
@@ -446,7 +474,7 @@ ONE = {  # 이름: (만드는 함수, 몇 가지, 크기)
     "step": (step_road, 5, 0.4), "step_grass": (step_grass, 4, 0.32), "step_wood": (step_wood, 4, 0.42), "step_snow": (step_snow, 3, 0.36), "drag": (drag, 5, 0.42),
     "hit": (hit, 5, 0.8), "gore": (gore, 3, 0.8), "bite": (bite, 2, 0.65), "swing": (swing, 3, 0.32), "shove": (shove, 2, 0.6), "bash": (bash, 4, 0.85), "break": (splinter, 2, 0.85), "glass": (glass, 3, 0.6), "door": (door, 3, 0.45),
     "creak": (creak, 5, 0.35), "page": (page, 2, 0.25), "hammer": (hammer, 2, 0.5), "gunshot": (gunshot, 3, 0.9), "rifle": (rifle, 3, 0.95), "shotgun": (shotgun, 2, 0.97), "quiet": (quiet, 2, 0.4), "cannon": (cannon, 1, 0.98), "boom": (boom, 2, 0.98)}
-LOOP = {"wind": (loop_wind, 0.7), "howl": (loop_howl, 0.6), "rain": (loop_rain, 0.6), "roof": (loop_roof, 0.6), "bugs": (loop_bugs, 0.5), "crowd": (loop_crowd, 0.7), "flies": (loop_flies, 0.5), "room": (loop_room, 0.5), "heart": (loop_heart, 0.9)}
+LOOP = {"wind": (loop_wind, 0.7), "howl": (loop_howl, 0.6), "rain": (loop_rain, 0.6), "roof": (loop_roof, 0.6), "bugs": (loop_bugs, 0.5), "crowd": (loop_crowd, 0.7), "flies": (loop_flies, 0.5), "room": (loop_room, 0.5), "heart": (loop_heart, 0.9), "organ": (loop_organ, 0.7)}
 CUE = {"night": (dusk, 1, 0.9), "death": (death, 1, 0.8)}
 
 def make(job):
