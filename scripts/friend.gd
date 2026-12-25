@@ -76,7 +76,7 @@ func _process(delta: float) -> void:
 ## 차에 태우고, 계단을 따라 오르내려요
 func _follow_inside(delta: float) -> void:
 	var car := player.vehicle
-	var ride: bool = not wild and not stay and car != null and car.stats()["cover"]
+	var ride: bool = not wild and not stay and car != null and (car.stats()["cover"] or car.kind == "handcar")
 	if ride and not inside and position.distance_to(player.position) < 260.0:
 		_hide(true)
 	elif inside and (car == null or not ride):

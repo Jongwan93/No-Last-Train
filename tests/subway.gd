@@ -212,3 +212,107 @@ func guests(m) -> void:
 		ok(F.bearing(Vector2(w.center_of(over * 64)), F.gate_at(k)).contains("조금"), "directions go by the street above")
 		F.besiege(k); var n: int = m.zombies.get_children().filter(func(z): return z.has_meta("siege")).size(); ok(n >= 8, "they come down the line (%d)" % n); clear_out(m)
 		F.here[k]["kills"] = 0; F.of(k)["siege"] = 0.0; w.soft_wards.erase(k); F.fall(k, 3); F.here.erase(k); F._ruin(k); ok(w.walkable(f["gate"][0], 0) and w.walkable(f["back"][0], 0), "after the end the way is open"); ok(w.zone_of(f["gate"][0] + Vector2i(5, 0)) < 0, "and not safe")
+## 궤도차가 달릴 선로: 구역마다 이어지고, 갈림길에서 고르고, 한쪽 선로는 거의 어디나 살아 있어요
+func rails(m) -> void:
+	var w = m.world; var p: Region = w.plan; var bad := 0; var ends := 0; var n := 0; var forks := 0
+	for k in p.rails:
+		var bits: int = p.rails[k]; var o := Vector2(Subway.down(k)) * 64.0
+		for i in Subway.tracks(bits).size():
+			var line := Subway.tracks(bits)[i]; var long := Railcar.length(line)
+			for sg in [1.0, -1.0]:
+				n += 1
+				var on := {"key": Subway.down(k), "line": i, "s": long * 0.5, "sign": sg, "at": (o + Railcar.along(line, long * 0.5)[0]) * 48.0, "way": Railcar.along(line, long * 0.5)[1] * sg}
+				var far := Railcar.advance(w, on, long * 0.5 + 1.0)
+				var tip: Vector2 = line[-1] if sg > 0.0 else line[0]
+				if far.is_empty(): ends += 1; bad += int(tip.x < 1.0 or tip.x > 63.0 or tip.y < 1.0 or tip.y > 63.0); continue
+				bad += int(far["way"].dot((far["at"] - on["at"]).normalized()) < 0.2 or absf(far["way"].length() - 1.0) > 0.01 or far["key"] == on["key"])
+				var back := Railcar.advance(w, far, -1.6); bad += int(back.is_empty() or back["way"].dot(far["way"]) < 0.95)
+				if Railcar.choices(w, far, 1.0).size() > 1: forks += 1
+	ok(bad == 0, "every line goes on into the next sector (%d of %d)" % [bad, n]); ok(ends > 4 and forks > 60, "%d dead ends, %d ways into a fork" % [ends, forks])
+	# 갈림길에서 기울인 쪽으로
+	var got := {}
+	for k in p.rails:
+		if p.rails[k] != (Subway.E | Subway.W | Subway.SO): continue
+		for lean in [0.0, 1.0, -1.0]:
+			var on := Railcar.find(w, w.center_of(Subway.down(k) * 64 + Vector2i(1, 33)), Vector2.RIGHT, 2.0)
+			for i in 300:
+				on = Railcar.fork(w, on, 1.0, lean); var next := Railcar.advance(w, on, 0.25, lean); if next.is_empty(): break
+				on = next; if on["key"] != Subway.down(k): break
+			got[lean] = Vector2i(on["key"]) - Subway.down(k)
+		break
+	ok(got == {0.0: Vector2i.RIGHT, 1.0: Vector2i.DOWN, -1.0: Vector2i.RIGHT}, "lean to choose %s" % got)
+	# 곧은 터널과 역마다 남은 선로가 있는지
+	var shut := 0; var both := 0; var seen := 0; var wrecks := 0; var notes := 0; var v := Vehicle.new(); v.world = w
+	var straight: Array = p.rails.keys().filter(func(k): return p.rails[k] == (Subway.E | Subway.W))
+	for j in range(0, straight.size(), maxi(1, straight.size() / 160)):
+		var k: Vector2i = straight[j]; var s := Sector.generate(p, Subway.down(k)); var open := [true, true]; seen += 1
+		wrecks += s.vehicles.filter(func(r): return r["kind"] == "handcar").size()
+		for c in s.things: notes += int(s.things[c].get("text", "") == Railcar.DRAWING)
+		for x in 64: for t in 2: for y in ([29, 30] if t == 0 else [33, 34]): if not WorldMap.GROUND.contains(s.tiles[y * 64 + x]) and s.things.get(Vector2i(s.ox + x, s.oy + y), {}).get("id", "") != "gate": open[t] = false
+		shut += int(not open[0] and not open[1]); both += int(open[0] and open[1])
+	ok(shut < seen * 0.12, "one track is open nearly everywhere (%d shut, %d both open of %d)" % [shut, both, seen]); ok(wrecks > 0 and notes > 0, "%d wrecks, %d drawings" % [wrecks, notes]); v.free()
+## 만들고, 타고, 부딪히고, 옮기고, 저장해요
+func handcar(m) -> void:
+	var p = m.player; var w = m.world; m.wildlife.auto = false; m.people.auto = false; m.forts.auto = false; m.cycle.set_process(false)
+	# 좌우로 모두 곧고 아무것도 없는 터널 두 구역
+	var k := Vector2i(-1, -1)
+	for a in w.plan.rails:
+		if [a, a + Vector2i.RIGHT].all(func(q): return w.plan.rails.get(q, 0) == (Subway.E | Subway.W) and not w.plan.stops.has(q) and not w.plan.shafts.has(q) and not w.plan.trains.has(q)):
+			var s := Sector.generate(w.plan, Subway.down(a)); var s2 := Sector.generate(w.plan, Subway.down(a + Vector2i.RIGHT)); var good := true
+			for y in [29, 30, 33, 34]: for x in 64: good = good and s.tiles[y * 64 + x] == "f" and s2.tiles[y * 64 + x] == "f"
+			if good and s.vehicles.is_empty() and s2.vehicles.is_empty(): k = Subway.down(a); break
+	ok(k.x >= 0, "a clear stretch"); p.level = 0; p.position = w.center_of(k * 64 + Vector2i(10, 31)); await wait(1.0); clear_out(m); p.health = 100.0
+	p.facing = Vector2i.UP; p.look = Vector2(1, -1); p.building = true
+	ok(not p.build_list().any(func(b): return b["id"] == "handcar"), "not in the list before I know how")
+	m.page = ""; p.tree_level["engineer"] = 0; p.near_note = Vector2i(-1, -1); w.put_thing(w.cell_of(p.position) + Vector2i(1, 0), {"id": "note", "rot": 0, "text": Railcar.DRAWING}); p.near_note = w.cell_of(p.position) + Vector2i(1, 0); m.read_note(); ok(not Railcar.can_make(p), "too clumsy yet")
+	p.tree_level["engineer"] = 1; m.read_note(); ok(Railcar.can_make(p) and p.build_list()[-1]["id"] == "handcar", "learned from the drawing"); m.close_text()
+	p.build_index = Player.BUILDABLES.size() - 1; p.planks = 0; p.try_build(); ok(p._chore.is_empty(), "needs things"); p.planks = 9; p.parts = 9; p.scrap = 9
+	p.facing = Vector2i(0, 1); p.position = w.center_of(k * 64 + Vector2i(10, 29)); w.set_process(true); var side: Dictionary = Railcar.site(w, k * 64 + Vector2i(10, 24), Vector2.RIGHT); ok(side.has("why"), "only on the rails"); p.try_build(); ok(not p._chore.is_empty(), "working on it")
+	p._chore["t"] = 15.9; await wait(0.5); var car: Vehicle = null
+	for v in m.vehicles.get_children(): if v.kind == "handcar": car = v
+	ok(car != null and p.planks == 3 and p.parts == 3 and p.scrap == 3, "built"); if car == null: return
+	ok(absf(car.position.y / 48.0 - (k.y * 64 + 30)) < 0.05 and absf(car.heading.x) > 0.99, "it stands on the north track"); ok(p.can_stand_here(), "and not on me")
+	p.near_vehicle = car; p.vehicle = null; ok(p.use_vehicle() and p.vehicle == car, "on board"); car.heading = Vector2.RIGHT; car.rail = {}; p.stamina = p.max_stamina(); var from := car.position; p.set_physics_process(false); p.set_process(false)
+	for i in 240: car.step(1.0 / 60.0, 1.0, 0.0)
+	var fast := car.speed; ok(fast > 300.0 and car.position.x - from.x > 600.0 and absf(car.position.y - from.y) < 0.5, "it rolls (%.0f)" % fast); ok(p.stamina < p.max_stamina() - 8.0, "and tires me")
+	for i in 60: car.step(1.0 / 60.0, 0.0, 0.0)
+	ok(car.speed > fast * 0.8, "iron wheels keep rolling (%.0f)" % car.speed)
+	for i in 200: car.step(1.0 / 60.0, -1.0 if car.speed > 0.0 else 0.0, 0.0)
+	ok(car.speed <= 0.0, "brake"); 
+	for i in 90: car.step(1.0 / 60.0, -1.0, 0.0)
+	ok(car.speed < -100.0, "and back again"); car.speed = 0.0; p.exhausted = true
+	for i in 400: car.step(1.0 / 60.0, 1.0, 0.0)
+	ok(car.speed < 240.0, "worn out, half as fast (%.0f)" % car.speed); p.exhausted = false; p.stamina = p.max_stamina()
+	# 앞이 막히면
+	car.position = Vector2((k.x * 64 + 8) * 48.0, (k.y * 64 + 30) * 48.0); car.rail = {}; car.speed = 0.0; var wall := k * 64 + Vector2i(30, 30); w.put_thing(wall, {"id": "heap_boards", "rot": 1}); var hp := car.hp
+	for i in 400: car.step(1.0 / 60.0, 1.0, 0.0)
+	ok(car.speed < 60.0 and car.position.x / 48.0 < wall.x - 0.9 and car.position.x / 48.0 > wall.x - 2.0 and car.hp < hp, "stops at a heap (%.1f, hp %.0f)" % [wall.x - car.position.x / 48.0, car.hp]); car.speed = 0.0
+	# 옆 선로로 옮겨서 지나가기
+	var ask := Railcar.CarAsk.new(car); ask.player = p; ask.world = w; ask.main = m; ok(ask.alive() and ask.acts().size() == 1 and ask.text().contains("옆 선로"), "only lifting while aboard"); ask.pressed(1, false); p._chore["t"] = 99.0; p._work_chore(0.1)
+	ok(absf(car.position.y / 48.0 - (k.y * 64 + 34)) < 0.05, "over to the other track"); var x0 := car.position.x
+	for i in 200: car.step(1.0 / 60.0, 1.0, 0.0)
+	ok(car.position.x > x0 + 500.0, "past the heap")
+	# 구역의 경계를 넘어서
+	for i in 1500:
+		p.position = car.position; w.focus(p.position); car.step(1.0 / 60.0, 1.0, 0.0)
+		if w.sector_key(w.cell_of(car.position)).x > k.x: break
+	ok(w.sector_key(w.cell_of(car.position)).x == k.x + 1, "into the next sector"); car.speed = 0.0
+	# 좀비는 치고 지나가요
+	var z: Zombie = m.make_zombie_at(car.position + Vector2(260, 0)); z.set_physics_process(false); z.set_process(false); var life: float = z.health
+	for i in 200: car.step(1.0 / 60.0, 1.0, 0.0)
+	ok(not is_instance_valid(z) or z.is_queued_for_deletion() or z.health < life, "it hits what stands on the line")
+	# 저장하고 다시
+	car.speed = 0.0; var rec := car.to_record(); var again := Vehicle.new(); again.world = w; again.from_record(rec); ok(again.kind == "handcar" and again.position.distance_to(car.position) < 0.1, "remembered"); again.free()
+	p.set_physics_process(true); p.set_process(true); ok(p.dismount() and p.vehicle == null and p.can_stand_here(), "off again"); await wait(0.3)
+	# 선로반이 가르쳐 줘요
+	p.skills.erase("railcar"); var ck: Vector2i = w.plan.sites.find_key("fort_crew"); m.forts.of(ck)["trust"] = 80.0; p.position = w.center_of(ck * 64 + Vector2i(31, 38)); await wait(1.6); clear_out(m); p.health = 100.0
+	var talk = Forts.FortAsk.new(m.forts, ck, m.forts._speaker(ck)); talk.player = p; talk.world = w; talk.main = m; var found := false
+	for a in talk.acts(): if a[0].begins_with("선로에서 굴릴"): a[1].call(); found = true; break
+	ok(found and Railcar.can_make(p), "the crew shows me how")
+	# 문 앞에 다가가면 열어 줘요
+	p.position = w.center_of(ck * 64 + Vector2i(-14, 33)); await wait(1.0); clear_out(m); var ride: Vehicle = m.place_handcar(Railcar.find(w, w.center_of(ck * 64 + Vector2i(-12, 33)), Vector2.RIGHT, 1.6)); p.near_vehicle = ride; p.use_vehicle(); ride.heading = Vector2.RIGHT; ride.rail = {}; var passed := false
+	for i in 200:
+		for j in 6: ride.step(1.0 / 60.0, 1.0 if ride.speed < 260.0 else 0.0, 0.0)
+		p.position = ride.position; await process_frame
+		if ride.position.x / 48.0 > ck.x * 64 + 66: passed = true; break
+	ok(passed, "through the crew's station on the south track (%.1f)" % (ride.position.x / 48.0 - ck.x * 64))

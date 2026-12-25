@@ -894,3 +894,17 @@ func shot_folk_crew(m) -> void: await folk(m, "crew", Vector2i(20, 25), 0.8)
 func shot_folk_dark(m) -> void: await folk(m, "dark", Vector2i(26, 17), 0.75)
 func shot_folk_gate(m) -> void: await folk(m, "market", Vector2i(-3, 33), 0.8)
 func shot_folk_night(m) -> void: await folk(m, "market", Vector2i(24, 38), 1.0, false)
+## 궤도차를 타고 있는 모습. mate = 일행과 함께
+func cart(m, want: Callable, at: Vector2i, zoom: float, mate: bool, lit := true, way := Vector2.RIGHT) -> void:
+	for k in m.world.plan.rails:
+		if not want.call(k): continue
+		still(m); m.people.auto = false; m.forts.auto = false; m.player.level = 0; m.player.lift = 0.0; m.player.light_on = true; var c: Vector2 = m.world.center_of(Subway.down(k) * 64 + at); m.player.position = c; m.cam.zoom = Vector2.ONE * zoom; await create_timer(1.6).timeout
+		m.player.position = c; if mate: m.company.meet(c + Vector2(40, 0), false)
+		var v: Vehicle = m.place_handcar(Railcar.find(m.world, c, way, 4.0)); m.player.near_vehicle = v; m.player.use_vehicle(); v.spin = 0.9; v.cargo = {"plank": 6}; m._follow(); m.cam.reset_smoothing(); await create_timer(1.6).timeout; m.player.health = 100.0
+		if lit: await bright(m)
+		return
+func plain(m, k: Vector2i, bits: int) -> bool: return m.world.plan.rails[k] == bits and not m.world.plan.stops.has(k) and not m.world.plan.trains.has(k)
+func shot_cart(m) -> void: await cart(m, func(k): return plain(m, k, Subway.E | Subway.W), Vector2i(20, 30), 1.7, false)
+func shot_cart_two(m) -> void: await cart(m, func(k): return plain(m, k, Subway.E | Subway.W), Vector2i(20, 33), 1.7, true)
+func shot_cart_down(m) -> void: await cart(m, func(k): return plain(m, k, Subway.N | Subway.SO), Vector2i(33, 20), 1.4, true, true, Vector2.DOWN)
+func shot_cart_dark(m) -> void: await cart(m, func(k): return plain(m, k, Subway.E | Subway.SO), Vector2i(36, 36), 1.0, true, false, Vector2(1, -1).normalized())

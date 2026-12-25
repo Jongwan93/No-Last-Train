@@ -95,6 +95,7 @@ var _save_note := ""
 
 var vehicles: Node                # 탈것들 (지금 올라와 있는 구역의 것만)
 var _veh_used := {}               # 플레이어가 타거나 손댄 적 있는 탈것의 번호 (원래 자리에 다시 생기지 않게)
+var _made := 0
 var _veh_records := {}            # 탄 적 있는 탈것 중 먼 곳에 세워 둔 것들. 번호 → 상태
 var _dev_count := 0
 var _dev_gun := 0
@@ -619,7 +620,7 @@ func _process(delta: float) -> void:
 	lamp.position = world.iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H + 20)
 	# 손전등은 바라보는 쪽을 비춰요. 탈것의 전조등은 더 멀리 가요.
 	var beam := Vector2(player.look.x, player.look.y * 0.5)
-	var driving := player.vehicle != null and not player.vehicle.kind in ["bicycle", "horse"]
+	var driving := player.vehicle != null and not player.vehicle.kind in ["bicycle", "horse", "handcar"]
 	torch.energy = world.darkness * (1.5 if driving else 1.25) if player.has_light() else 0.0
 	torch.texture_scale = (7.0 if driving else 5.0) * player.perk_f("lamp", 1.0) * (1.3 if player.lamp_on_gun() else 1.0)
 	torch.position = lamp.position
@@ -1119,6 +1120,13 @@ func read_note() -> void:
 		underground.known = true
 		hud.forget_world_map()
 		hud.show_message("노선도를 외워 두었다. 전체 지도에 지하철이 그려졌다", 4.0)
+	if page == Railcar.DRAWING and not Railcar.can_make(player):
+		if player.level_of("engineer") >= 1:
+			Railcar.teach(player)
+			hud.show_message("한참 들여다보니 어떻게 맞물리는지 알겠다. 궤도차를 만들 수 있다", 4.5)
+			Sfx.play("levelup")
+		else:
+			hud.show_message("그림은 알겠는데 손이 못 따라갈 것 같다. 뭐라도 좀 더 만들어 보고 다시 보자", 4.5)
 	people.read(page)
 	story.note(t)
 	page_at = player.position
@@ -1183,6 +1191,17 @@ func _make_vehicle(rec: Dictionary) -> Vehicle:
 	v.world = world
 	v.from_record(rec)
 	vehicles.add_child(v)
+	return v
+
+
+## 새로 만든 궤도차를 선로에 올려요. on = Railcar.site()가 찾은 자리
+func place_handcar(on: Dictionary) -> Vehicle:
+	_made += 1
+	var v := _make_vehicle({"id": "made,%d,%d" % [Time.get_ticks_msec(), _made], "kind": "handcar", "x": on["at"].x, "y": on["at"].y,
+		"dir": on["way"].angle(), "fuel": 0.0, "hp": Vehicle.KINDS["handcar"]["hp"], "keyed": true})
+	v.used = true
+	_veh_used[v.id] = true
+	v.update_parking()
 	return v
 
 

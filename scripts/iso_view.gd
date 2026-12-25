@@ -520,7 +520,7 @@ func _line_up() -> Array[Dictionary]:
 ## 조각: [화면에서 왼쪽 끝, 오른쪽 끝 (차 가운데가 0), 깊이]. 짧거나 떠 있는 것은 자르지 않아요 (빈 목록). 뒤 → 앞 순서예요
 func _strips(car: Vehicle) -> Array:
 	var long: float = car.stats()["len"]
-	if long < 2.2 or car.kind == "trailer" or car.alt > 0.0 or car.level > 0 or not Art.ready() or car.stats()["medium"] != "ground":
+	if long < 2.2 or car.kind in ["trailer", "handcar"] or car.alt > 0.0 or car.level > 0 or not Art.ready() or car.stats()["medium"] != "ground":
 		return []
 	var across := car.heading.x - car.heading.y      # 앞으로 한 칸 갈 때 화면에서 옆으로 가는 정도
 	var down := car.heading.x + car.heading.y
@@ -4076,6 +4076,68 @@ func _draw_horse(car: Vehicle) -> void:
 		_player_art(car.position, car.hop, way, "horse", 0.0, false)
 
 
+## 수동 궤도차: 판자 바닥, 가운데 받침대, 오르내리는 손잡이 대. 나는 뒤에, 일행은 앞에 서서 마주 저어요
+func _draw_handcar(car: Vehicle) -> void:
+	var c := car.position / WorldMap.TILE
+	var f := car.heading
+	var r := Vector2(-f.y, f.x)
+	var steel := Color("7d848a") if not car.broken() else Color("6a5a4c")
+	var wood := Color("9a7750") if not car.broken() else Color("6f5a44")
+	var dark := Color("26282b")
+	_m.poly(PackedVector2Array([_iso_t2(c - f * 1.05 - r * 0.7), _iso_t2(c + f * 1.05 - r * 0.7), _iso_t2(c + f * 1.05 + r * 0.7), _iso_t2(c - f * 1.05 + r * 0.7)]), Color(0, 0, 0, 0.36))
+	var tilt := sin(car.spin) * 7.0 if not car.broken() else 9.0
+	var parts: Array = []
+	for k: float in [-0.62, 0.62]:
+		for side: float in [-0.7, 0.7]:
+			parts.append([-1.0, [k - 0.19, k + 0.19, side - 0.05, side + 0.05, 3.0, 12.0, dark]])
+	parts.append([-0.9, [-1.0, 1.0, -0.62, -0.54, 8.0, 12.0, steel.darkened(0.2)]])
+	parts.append([-0.9, [-1.0, 1.0, 0.54, 0.62, 8.0, 12.0, steel.darkened(0.2)]])
+	for i in 7:
+		var a := -1.02 + i * 0.292
+		parts.append([-0.8, [a, a + 0.27, -0.66, 0.66, 12.0, 14.5, wood.darkened(0.05 * float((i * 5) % 4))]])
+	# 받침대와 손잡이 대는 깊이 순서로
+	parts.append([0.0, [-0.1, 0.1, -0.2, -0.13, 14.0, 42.0, steel]])
+	parts.append([0.0, [-0.1, 0.1, 0.13, 0.2, 14.0, 42.0, steel]])
+	var load := car.cargo_weight() / car.trunk_cap()
+	if load > 0.02:
+		parts.append([0.0, [-0.34, 0.34, 0.3, 0.6, 14.0, 22.0 + 10.0 * load, Color("5a6b4a")]])
+	var acts: Array = []
+	for p: Array in parts:
+		var q: Array = p[1]
+		var mid: Vector2 = f * (q[0] + q[1]) * 0.5 + r * (q[2] + q[3]) * 0.5
+		acts.append([p[0] * 10.0 + (mid.x + mid.y if p[0] == 0.0 else (mid.x + mid.y) * 0.1), func() -> void: _obox(c, f, q[0], q[1], q[2], q[3], q[4], q[5], q[6])])
+	for way: float in [-1.0, 1.0]:
+		var tip := f * 0.56 * way
+		acts.append([tip.x + tip.y, func() -> void:
+			var up := Vector2(0, 42.0 + tilt * way)
+			_m.line(_iso_t2(c) - Vector2(0, 42.0), _iso_t2(c + tip) - up, steel.darkened(0.1), 4.0)
+			_m.line(_iso_t2(c + tip - r * 0.34) - up, _iso_t2(c + tip + r * 0.34) - up, wood.lightened(0.1), 4.4)])
+	var look := Vector2(f.x - f.y, f.x + f.y)
+	var push := 0.5 + 0.35 * sin(car.spin)
+	if car.rider != null:
+		var at := f * -0.86
+		acts.append([at.x + at.y, func() -> void: _player_art((c + at) * WorldMap.TILE, 14.5 / WorldMap.LOW_H, look, "lunge", push, false, true)])
+		var n := 0
+		for mate: Friend in player.company.mates() if player.company != null else []:
+			if not mate.inside or n >= 2:
+				continue
+			var spot: Vector2 = [f * 0.82, f * -0.4 - r * 0.45][n]
+			var first := n == 0
+			acts.append([spot.x + spot.y, func() -> void: _mate_art(mate, (c + spot) * WorldMap.TILE, 14.5 / WorldMap.LOW_H, -look if first else look, "lunge" if first else "", 1.0 - push)])
+			n += 1
+	acts.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	_aboard = true
+	for one: Array in acts:
+		one[1].call()
+	_aboard = false
+
+
+var _aboard := false                 # 수레 위에 선 사람을 그리는 중 (땅에 그림자를 안 드리워요)
+
+func _iso_t2(p: Vector2) -> Vector2:
+	return _iso_t(p.x, p.y)
+
+
 ## 짐받이 하나에 바퀴 둘
 func _draw_trailer(car: Vehicle) -> void:
 	var c := car.position / WorldMap.TILE
@@ -4135,6 +4197,9 @@ func _draw_vehicle(car: Vehicle) -> void:
 		return
 	if car.kind == "trailer":
 		_draw_trailer(car)
+		return
+	if car.kind == "handcar":
+		_draw_handcar(car)
 		return
 	if car.tow != null and is_instance_valid(car.tow) and car.tow.kind != "trailer":
 		var back: Vector2 = car.position - car.heading * car.stats()["len"] * 0.5 * WorldMap.TILE
@@ -4509,6 +4574,16 @@ func _draw_survivor(s: Survivor) -> void:
 
 ## 거점 주민. 초록 옷을 입고, 경비는 창을 들어요.
 ## 같이 다니는 사람
+## 궤도차에 함께 탄 일행
+func _mate_art(f: Friend, pos: Vector2, lift: float, look: Vector2, pose: String, t: float) -> void:
+	if not Art.ready():
+		return
+	var salt := absi(f.who.hash())
+	var coat: Color = [Color("7a5a8a"), Color("a8703a"), Color("4a7a8a"), Color("8a4a4a"), Color("5a6a4a")][salt % 5]
+	_person_art(["human", "pack"], Art.tints(coat, Color("d2a88c").darkened(0.05 * (salt % 4)), Color("4a4a56"), Color("33302e"), HAIR[salt % HAIR.size()], Color("5a5a4a")),
+		pos, lift, look, 0.0, false, false, pose, t, f.hurt_flash / 0.2)
+
+
 func _draw_friend(f: Friend) -> void:
 	var salt := absi(f.who.hash())
 	var who: Array = ["human", "pack"]
@@ -4558,7 +4633,7 @@ static func _raider_tint() -> PackedColorArray:
 
 
 ## 플레이어: 입은 옷의 색, 멘 가방, 쓴 모자, 손에 든 무기가 그대로 보여요.
-func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: float, moving: bool) -> void:
+func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: float, moving: bool, bare := false) -> void:
 	var tint := Art.tints(Color("8a6052"), Color("dcb094"), Color("4a5160"), Color("3a3634"), Color("4a3426"))
 	for pair: Array in [["body", 0], ["legs", 2], ["feet", 3], ["back", 5], ["head", 10]]:
 		if player.worn.has(pair[0]):
@@ -4573,7 +4648,7 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 		who.append("pack")
 	if player.worn.has("head"):
 		who.append("hat")
-	var hand: String = player.equipped
+	var hand: String = player.equipped if not bare else "fists"
 	if hand != "fists":
 		who.append("w_" + String(Gear.WEAPONS[hand].get("held", hand)))
 	if hand in Gear.TWO_HANDED:
@@ -4590,7 +4665,7 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 	var ground := _iso(pos)
 	var surface := world.lift_of(world.roof_of(world.cell_of(pos))) * WorldMap.LOW_H if lift > 0.5 else 0.0
 	var height := lift * WorldMap.LOW_H
-	if not pose in ["down", "sit", "ride", "scoot", "cycle", "horse"]:
+	if not pose in ["down", "sit", "ride", "scoot", "cycle", "horse"] and not _aboard:
 		var shrink := clampf(1.0 - maxf(0.0, height - surface) / 160.0, 0.5, 1.0) * float({"brute": 1.45, "zfat": 1.2, "zhulk": 2.5, "kid": 0.74, "kidl": 0.7, "zkid": 0.74, "zkidl": 0.7}.get(who[0], 1.0))
 		_m.poly(_ellipse(ground - Vector2(-3, surface), 13.0 * shrink, 6.0 * shrink), Color(0, 0, 0, 0.38 * alpha))
 	var at := ground - Vector2(0, height)

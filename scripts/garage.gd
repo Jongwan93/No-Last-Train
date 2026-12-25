@@ -21,12 +21,21 @@ static func homely(v: Vehicle) -> bool:
 
 
 func ask(v: Vehicle) -> void:
+	if v.kind == "handcar":
+		main.open_ask(Railcar.CarAsk.new(v))
+		return
 	if v.kind == "horse" or v.stats()["medium"] != "ground":
 		return
 	main.open_ask(HoodAsk.new(self, v))
 
 
 func cabin(v: Vehicle) -> void:
+	if v.kind == "handcar":
+		if absf(v.speed) > 5.0:
+			player.message.emit("멈춰 세워야 한다")
+		else:
+			main.open_ask(Railcar.CarAsk.new(v))
+		return
 	if not v.stats()["cover"] or v.stats()["medium"] != "ground":
 		return
 	if absf(v.speed) > 5.0:
@@ -63,7 +72,7 @@ func trailable(v: Vehicle) -> Vehicle:
 	var best: Vehicle = null
 	var near := HITCH
 	for o: Vehicle in main.vehicles.get_children():
-		if o == v or o.tow != null or o.towed_by != null or o.air or o.kind in ["horse", "tank", "spg", "apc", "bicycle"] or o.stats()["medium"] != "ground" or o.level != 0:
+		if o == v or o.tow != null or o.towed_by != null or o.air or o.kind in ["horse", "tank", "spg", "apc", "bicycle", "handcar"] or o.stats()["medium"] != "ground" or o.level != 0:
 			continue
 		var d := o.gap_to(tail)
 		if d < near:

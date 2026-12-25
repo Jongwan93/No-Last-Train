@@ -29,7 +29,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var car := player.vehicle if player != null else null
 	var was := visible
-	visible = car != null and not car.kind in ["bicycle", "horse"]
+	visible = car != null and not car.kind in ["bicycle", "horse", "handcar"]
 	if not visible:
 		return
 	var one := _single(car)

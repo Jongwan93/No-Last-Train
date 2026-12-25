@@ -106,6 +106,8 @@ const BUILDABLES: Array[Dictionary] = [
 	{"id": "E", "name": "냉장고", "cost": {"part": 4, "scrap": 4}, "zone": true, "desc": "전기가 있으면 음식이 훨씬 천천히 상한다 (안전 구역 안)"},
 	{"id": "O", "name": "전축", "cost": {"part": 3, "plank": 2}, "zone": true, "desc": "전기로 돌아간다. 음반을 걸면 방 안이 달라진다 (안전 구역 안)"},
 	{"id": "Y", "name": "건조대와 장독", "cost": {"plank": 3}, "zone": true, "desc": "고기와 과일을 말리고 김치와 술을 담근다 (안전 구역 안)"},
+	# 맨 끝에 있어야 해요: 만드는 법을 모르면 목록에서 빠져요
+	{"id": "handcar", "name": "수동 궤도차", "cost": {"plank": 6, "part": 6, "scrap": 6}, "zone": false, "desc": "땅속 선로 위에 올린다. 손으로 저어서 달린다"},
 ]
 # 옥상에서 지을 수 있는 것들
 const ROOF_BUILDABLES: Array[Dictionary] = [
@@ -543,12 +545,14 @@ func _drive(delta: float) -> void:
 	repair_progress = 0.0
 	near_pet = null
 	near_stray = null
-	if v.kind != "bicycle" or inp == Vector2.ZERO:
+	if not v.kind in ["bicycle", "handcar"] or inp.y == 0.0:
 		stamina = minf(max_stamina(), stamina + REGEN_IDLE * 0.6 * delta)
 		if exhausted and stamina >= EXHAUST_RECOVER:
 			exhausted = false
 	var st: Dictionary = v.stats()
-	if st["medium"] == "air":
+	if v.kind == "handcar":
+		hint = "W, S: 젓기   A, D: 갈림길에서 기울이기   E: 내리기" + ("   L: 짐칸   X: 살펴보기" if absf(v.speed) < 5.0 else "")
+	elif st["medium"] == "air":
 		if v.air:
 			hint = "W, S: 속도   A, D: 방향   Space: 착륙 (%s)" % ("포장된 도로 위에서" if v.kind == "plane" else "빈 땅이나 지붕 위에서")
 		else:
@@ -585,6 +589,8 @@ func _vehicle_hint(v: Vehicle) -> String:
 
 func _repair_hint(v: Vehicle) -> String:
 	var cost := v.repair_cost()
+	if v.kind == "handcar" and not has_skill("railcar"):
+		return "(어떻게 맞물리는지 모르겠다)"
 	if parts < cost:
 		return "(수리하려면 부품 %d개 필요)" % cost
 	return "T: 수리 (누르고 있기, 부품 %d개)" % cost
@@ -699,7 +705,7 @@ func refuel() -> void:
 ## T키를 누르고 있으면 옆의 탈것을 고쳐요. 움직이거나 손을 떼면 취소돼요. 계속 누르고 있으면 이어서 고쳐요.
 func _repair(delta: float) -> void:
 	var v := near_vehicle
-	if v == null or not v.can_repair() or parts < v.repair_cost() or moving \
+	if v == null or not v.can_repair() or v.kind == "handcar" and not has_skill("railcar") or parts < v.repair_cost() or moving \
 			or search_progress > 0.0 or not Input.is_physical_key_pressed(KEY_T):
 		repair_progress = 0.0
 		return
@@ -2101,7 +2107,9 @@ func facing_barricade() -> bool:
 
 ## 지금 서 있는 곳에서 지을 수 있는 것들
 func build_list() -> Array[Dictionary]:
-	return ROOF_BUILDABLES if level > 0 else BUILDABLES
+	if level > 0:
+		return ROOF_BUILDABLES
+	return BUILDABLES if has_skill("railcar") else BUILDABLES.slice(0, -1)
 
 
 func pick_build(index: int) -> void:
@@ -2156,6 +2164,9 @@ func try_build() -> void:
 	if not _has_cost(b["cost"]):
 		message.emit("재료가 모자란다 (%s 필요)" % cost_text(b["cost"]))
 		return
+	if b["id"] == "handcar":
+		_build_handcar(cell, b["cost"])
+		return
 	if world.floors.now > 0 and not b["id"] in ["barricade", "trap"]:
 		message.emit("너무 무거워서 위층에는 못 놓는다. 맨 아래층에 지어야 한다")
 		return
@@ -2190,6 +2201,34 @@ func try_build() -> void:
 	world.make_noise(position, NOISE_BUILD * perk_f("build_noise", 1.0))
 	Sfx.play("hammer")
 	gain_tree_xp("engineer", 6.0)
+
+
+## 궤도차는 바라보는 칸의 선로 위에서 한참 짜 맞춰요
+func _build_handcar(cell: Vector2i, cost: Dictionary) -> void:
+	var look_at := Vector2(facing)
+	var spot := Railcar.site(world, cell, look_at)
+	if spot.has("why"):
+		message.emit(spot["why"])
+		return
+	building = false
+	message.emit("선로 위에서 짜 맞추기 시작했다")
+	begin_chore(16.0, func() -> void:
+		var on := Railcar.site(world, cell, look_at)
+		if on.has("why") or not _has_cost(cost):
+			message.emit(on.get("why", "재료가 모자란다"))
+			return
+		_pay(cost)
+		locks.main.place_handcar(on)
+		world.make_noise(position, NOISE_BUILD)
+		gain_tree_xp("engineer", 24.0)
+		if not can_stand_here():
+			position = world._free_spot(position)
+		message.emit("바퀴가 레일에 걸렸다. 밀어 보니 구른다"), "hammer")
+
+
+## 곁에 있는 일행의 수
+func mates_near() -> int:
+	return company.mates().filter(func(f: Friend) -> bool: return f.inside or f.position.distance_to(position) < 220.0).size() if company != null else 0
 
 
 ## 한 번에 걸칠 수 있는 널빤지 길이 (칸)

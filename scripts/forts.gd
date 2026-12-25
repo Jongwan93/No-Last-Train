@@ -533,6 +533,9 @@ func _clear_of_people(c: Vector2i) -> bool:
 	var at := world.center_of(c)
 	if player.position.distance_to(at) < 46.0:
 		return false
+	for v: Vehicle in main.vehicles.get_children():
+		if v.kind == "handcar" and v.gap_to(at) < 62.0:
+			return false
 	for group: String in ["residents", "kids", "zombies", "raiders", "animals"]:
 		for n: Node2D in get_tree().get_nodes_in_group(group):
 			if n.position.distance_to(at) < 42.0:
@@ -883,7 +886,9 @@ func _watch(key: Vector2i, dt: float) -> void:
 			s.aim = aim and (s.gun or s.duty == "guard")
 			s.fire = fire
 	# 문
-	var by_gate := d < NEAR_GATE and player.level == 0 and not gone
+	# 궤도차는 빨라서 멀리서부터 알아보고 열어요
+	var rolling := player.vehicle != null and player.vehicle.kind == "handcar"
+	var by_gate := d < NEAR_GATE * (4.0 if rolling else 1.0) and player.level == 0 and not gone
 	if by_gate and player.vehicle == null:
 		near_gate = key
 	var want := false
@@ -1192,6 +1197,11 @@ class FortAsk extends Ask:
 				st["letter"] = [to.x, to.y]
 				forts.of(to)["told"] = true
 				line = "%s에 이 편지를 전해 줄래요? 사이가 좋진 않지만… 언제까지 이러겠어요. 지도에 표시해 줄게요." % forts.title(to)])
+		if kind == "crew" and m >= 4 and not Railcar.can_make(player):
+			out.append(["선로에서 굴릴 만한 게 있는지 묻기", func() -> void:
+				Railcar.teach(player)
+				Sfx.play("levelup")
+				line = "…도면이라면 아직 있어. 잃어버린 줄 알았는데 서랍 뒤로 넘어가 있더라고. 이리 와. 한 번만 보여 줄 거야. 손잡이, 크랭크, 축. 재료는 네가 구해."])
 		if m >= 4:
 			_favors(kind, st, out)
 		if m >= 5 and forts.cycle.day - int(st["lent"]) >= 5:

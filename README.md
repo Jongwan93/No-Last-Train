@@ -233,6 +233,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Zombie voices, an orchestral score that swells when you are hunted, and radios to listen in on
 - [x] A dead subway: a station in every town, joined by tunnels you can walk
 - [x] Last trains stopped in the dark, still full, and people who live behind barricades on the platforms
+- [x] A hand-pumped railcar: learn how it is built, put it on the tracks, and lean into the forks to ride between towns
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

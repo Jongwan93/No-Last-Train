@@ -426,8 +426,25 @@ static func build(plan: Region, key: Vector2i) -> Sector:
 		_train(s, rng, plan.trains[over], plan.stops[over]["rank"] if plan.stops.has(over) else -1, kind)
 	if kind != "":
 		_camp_in(s, rng, fort_plan(plan, key))
+	_clear_rails(s, bits)
 	_shell(s)
 	return s
+
+
+## 선로 위에 저절로 떨어진 큰 물건은 치워 둬요. 사람이 쌓은 더미와 선로의 끝은 그대로예요
+static func _clear_rails(s: Sector, bits: int) -> void:
+	var cells := {}
+	for line in tracks(bits):
+		for p in line:
+			for d: Vector2 in [Vector2(-0.4, -0.4), Vector2(0.4, -0.4), Vector2(-0.4, 0.4), Vector2(0.4, 0.4)]:
+				cells[Vector2i(s.ox + clampi(floori(p.x + d.x), 0, 63), s.oy + clampi(floori(p.y + d.y), 0, 63))] = true
+	for y in S:
+		for x in S:
+			var c := Vector2i(s.ox + x, s.oy + y)
+			if s.things.has(c) and cells.has(c) and s.things[c]["id"] in ["drum", "cot", "luggage", "stroller", "mpillar"] and s.paving[y * S + x] == BED:
+				if s.tiles[y * S + x] == "J":
+					s.tiles[y * S + x] = "f"
+				s.things.erase(c)
 
 
 static func _fill(s: Sector, x0: int, y0: int, x1: int, y1: int, code: int) -> void:
@@ -717,7 +734,9 @@ static func _workroom(s: Sector, rng: RandomNumberGenerator, wide: bool) -> void
 		_furn(s, rng, a, 24, "bed" if rng.randf() < 0.4 else "crates", 3)
 		_furn(s, rng, a + 8, 24, "desk", 1)
 		s.foes.append([s.ox + a + 3, s.oy + 23, "walker"])
-		_put(s, a + 5, 23, "note", 0, {"text": NOTES[3] if rng.randf() < 0.6 else NOTES[2]})
+		_put(s, a + 5, 23, "note", 0, {"text": _work_note(rng)})
+		if rng.randf() < 0.4:
+			_wreck(s, a + 2, 30, 0.0)
 	else:
 		_fill(s, 19, a, 25, a + 6, WORK)
 		_fill(s, 26, a + 3, 26, a + 3, WORK)
@@ -728,15 +747,28 @@ static func _workroom(s: Sector, rng: RandomNumberGenerator, wide: bool) -> void
 		_furn(s, rng, 19, a + 5, "bed" if rng.randf() < 0.4 else "crates", 3)
 		_furn(s, rng, 21, a + 6, "desk", 2)
 		s.foes.append([s.ox + 22, s.oy + a + 3, "walker"])
-		_put(s, 23, a + 4, "note", 0, {"text": NOTES[3] if rng.randf() < 0.6 else NOTES[2]})
+		_put(s, 23, a + 4, "note", 0, {"text": _work_note(rng)})
+		if rng.randf() < 0.4:
+			_wreck(s, 30, a + 1, PI * 0.5)
 
 
-## 천장이 내려앉은 자리. 한쪽으로 겨우 지나갈 수 있어요
+static func _work_note(rng: RandomNumberGenerator) -> String:
+	var roll := rng.randf()
+	return NOTES[3] if roll < 0.45 else (Railcar.DRAWING if roll < 0.7 else NOTES[2])
+
+
+## 정비실 앞 선로에 버려진, 축이 어긋난 궤도차. 고칠 줄 알면 다시 굴러가요
+static func _wreck(s: Sector, x: int, y: int, dir: float) -> void:
+	s.vehicles.append({"id": "%d,%d,%d" % [s.key.x, s.key.y, s.vehicles.size()], "kind": "handcar", "x": (s.ox + x) * 48.0, "y": (s.oy + y) * 48.0,
+		"dir": dir, "fuel": 0.0, "hp": 0.0, "air": false, "tint": 0})
+
+
+## 천장이 내려앉은 자리. 한쪽 선로는 살아 있어요
 static func _collapse(s: Sector, rng: RandomNumberGenerator, wide: bool) -> void:
 	var a := rng.randi_range(18, 46)
 	var side := rng.randi_range(0, 1)
 	for k in range(-6, 7):
-		var deep := 6.2 - absf(k) * 0.55 + rng.randf_range(-0.9, 0.7)
+		var deep := 4.7 - absf(k) * 0.42 + rng.randf_range(-0.9, 0.3)
 		for b in 8:
 			if b > deep + 0.6:
 				continue
@@ -755,7 +787,7 @@ static func _camp(s: Sector, rng: RandomNumberGenerator, wide: bool) -> void:
 	var at := func(along: int, across: int) -> Vector2i:
 		return Vector2i(along, across) if wide else Vector2i(across, along)
 	var broken := rng.randi_range(0, 1)
-	var hole := rng.randi_range(29, 33)
+	var hole: int = [30, 33][rng.randi_range(0, 1)]      # 한쪽 선로는 뚫려 있어요
 	for end in 2:
 		for b in range(28, 36):
 			if end == broken and absi(b - hole) < 2:

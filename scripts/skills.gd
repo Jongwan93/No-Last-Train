@@ -27,6 +27,7 @@ const TREES := {
 		{"id": "solid_wall", "name": "튼튼한 벽", "need": 1, "desc": "바리케이드 내구도 +40%", "perks": {"barricade_hp": 1.4}},
 		{"id": "trap_maker", "name": "덫 장인", "need": 1, "desc": "덫을 두 번 더 쓸 수 있다", "perks": {"trap_uses": 2.0}},
 		{"id": "fast_line", "name": "빠른 가공", "need": 2, "desc": "작업대 자동 가공 25% 빨라짐", "perks": {"auto_craft": 0.75}},
+		{"id": "railcar", "name": "궤도차", "need": 2, "desc": "땅속 선로를 달리는 수동 궤도차를 만들고 고칠 줄 안다", "perks": {}},
 		{"id": "muffler", "name": "방음", "need": 3, "desc": "발전기 소음 -30%", "perks": {"gen_noise": 0.7}},
 		{"id": "recycler", "name": "재활용 달인", "need": 4, "desc": "손 제작 때 고철 1개만 쓰고, 시설을 철거하면 판자를 전부 돌려받는다", "perks": {"part_cost": 1.0, "refund": 1.0}},
 	]},
