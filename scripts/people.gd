@@ -77,7 +77,11 @@ func _process(delta: float) -> void:
 		if _next <= 0.0:
 			_next = randf_range(GAP[0], GAP[1])
 			if player.level == 0 and not player.away and (player.vehicle == null or absf(player.vehicle.speed) < 200.0) and world.floors.now == 0:
-				meet("")
+				# 막아 둔 데 숨어 있으면 문 앞까지 찾아와요 (visits.gd)
+				if not main.visits.hideout():
+					meet("")
+				elif not main.visits.come():
+					_next = randf_range(60.0, 150.0)
 	for s: Survivor in folk():
 		match s.duty:
 			"roam": _roam(s, dt)
@@ -256,7 +260,7 @@ func _roam(s: Survivor, dt: float) -> void:
 	if player.dead or player.vehicle != null and d > 200.0 and not m.get("follow", false):
 		return
 	var kind: String = m["kind"]
-	if kind == "case" and main.choices.moves(s, dt):
+	if kind == "case" and main.choices.moves(s, dt) or main.visits.moves(s):
 		return
 	if kind == "kids":
 		_kids(s, dt)
@@ -616,6 +620,8 @@ func touch() -> bool:
 		return false
 	if s.mind.get("kind", "") == "case":
 		return main.choices.talk(s)
+	if main.visits.talk(s):
+		return true
 	main.open_ask(RoamAsk.new(self, s) if s.duty == "roam" else CellAsk.new(self, s))
 	return true
 
@@ -657,6 +663,10 @@ class RoamAsk extends Ask:
 				return [["손 흔들어 주기", func() -> void: line = "(말없이 옷자락만 더 꼭 쥐어요)"]]
 			"kids":
 				return _kid_acts(m)
+			"stay", "guest":
+				return home.main.visits.acts(self)
+			"thanks", "errand":
+				out.append_array(home.main.visits.acts(self))
 			"trade":
 				for e: Array in m["swaps"]:
 					out.append(["%s %d  →  %s %d" % [Gear.label(e[2]), e[3], Gear.label(e[0]), e[1]], _swap.bind(e), "가진 것 %d" % player.get_item(e[2])])
@@ -732,6 +742,7 @@ class RoamAsk extends Ask:
 			return
 		player.add_item(n[0], -n[1])
 		player.vit.cheer(12.0)
+		home.main.visits.known.append(s.who)
 		match randi() % 4:
 			0:
 				if home.add_tip(true):

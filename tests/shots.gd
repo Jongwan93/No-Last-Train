@@ -787,3 +787,14 @@ func shot_hardpage(m) -> void:
 	still(m); await create_timer(0.5).timeout; m.pause.open(); m.pause.press(KEY_9); m.pause.press(KEY_3); await create_timer(0.4).timeout
 func shot_harddoor(m) -> void:
 	var s := StartScreen.new(); m._show_start(s); await create_timer(1.0).timeout; s.open("hard"); s.line = 2; Difficulty.flip_choice("thief"); await create_timer(1.4).timeout
+## 문을 두드리는 손님 (visits.gd)
+func shot_visit(m) -> void:
+	still(m); var w = m.world; var at: Vector2i = w.cell_of(m.player.position)
+	for r in range(1, 60):
+		for y in range(-r, r + 1): for x in range(-r, r + 1):
+			var c := at + Vector2i(x, y)
+			if maxi(absi(x), absi(y)) != r or w.tile_at(c) != "d" or not w.is_open(c + Vector2i(0, 1)) or not w.is_indoor(c - Vector2i(0, 1)) or w.zone_of(c - Vector2i(0, 1)) < 0 or w.is_settlement(c - Vector2i(0, 1)): continue
+			m.player.position = w.center_of(c - Vector2i(0, 1)); await create_timer(1.0).timeout
+			for z in m.zombies.get_children(): z.queue_free()
+			var s = m.visits.call_on("stay"); if s == null: continue
+			s.position = m.visits.now["out"]; m.cam.zoom = Vector2.ONE * 1.6; await create_timer(1.4).timeout; m.visits.talk(s); m.ask.pressed(1, false); m.ask.pressed(2, false); await create_timer(0.4).timeout; return

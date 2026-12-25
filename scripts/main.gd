@@ -67,6 +67,7 @@ var company: Company
 var forts: Forts                  # 사람이 사는 요새들
 var story: Story                  # 한 가족의 쪽지와 숨은 산장
 var signals: Signals              # 멀리서 보이는 연기와 불빛
+var visits: Visits                # 은신처로 찾아오는 사람
 var choices: Choices              # 어려운 선택
 var people: People                # 떠도는 사람, 갇힌 사람, 소굴
 var fire: Fire
@@ -307,6 +308,15 @@ func _ready() -> void:
 	add_child(choices)
 	cycle.day_started.connect(choices.on_day)
 	cycle.night_started.connect(choices.on_night)
+	visits = Visits.new()
+	visits.main = self
+	visits.world = world
+	visits.player = player
+	visits.cycle = cycle
+	visits.forts = forts
+	visits.people = people
+	add_child(visits)
+	cycle.day_started.connect(visits.on_day)
 	story = Story.new()
 	story.main = self
 	story.world = world

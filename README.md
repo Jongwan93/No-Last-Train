@@ -126,6 +126,8 @@ Switch the radio to the handset band and turn the dial slowly. Raiders, soldiers
 
 There are children out here too. One street is held by two adults and the eight orphans they look after, and they are always short of something. Nobody can hurt a child in this game, but you can walk past one.
 
+Stay in one hideout for a while and somebody may knock. Ask who it is, look through the gap, and decide whether to open. It could be a trader, a family asking for food, someone you helped weeks ago, or a man who is counting your windows.
+
 Now and then you'll have to make a hard choice. Someone knocks at night with the dead close behind. A raider drops his gun and puts his hands up. There is one bottle of medicine and two people who need it. Nothing tells you which answer was right. You find out days later, and guilt, pride or doubt stays with you until then. There are ten of these, and you can switch each one off in the settings.
 
 ### Line 9 · What They Left Behind
