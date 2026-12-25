@@ -73,7 +73,6 @@ func _process(delta: float) -> void:
 		darkness = 1.0
 	else:
 		darkness = (total - clock) / FADE
-	world.darkness = darkness
 	world.season = season()
 	world.growth = Era.growth(day)
 	Era.today = day
@@ -81,10 +80,24 @@ func _process(delta: float) -> void:
 	if world.mains and not mains:
 		mains_out.emit()
 	world.mains = mains
+	world.now = (day - 1) * (DAY_LEN + NIGHT_LEN) + clock
+	set_air()
+
+
+## 지금 있는 자리의 어둠과 날씨. 땅속은 낮에도 캄캄하고, 비도 폭염도 닿지 않아요.
+func set_air() -> void:
+	if world.deep:
+		world.darkness = 1.0
+		world.spell = ""
+		world.heat = 1.0
+		world.fog = 0.18
+		world.rain = 0.0
+		world.wind = 0.1
+		return
+	world.darkness = darkness
 	world.spell = Weather.spell_of(day, world.seed)
 	world.heat = 1.0 + (0.8 * (1.0 - 0.6 * darkness) if world.spell == "heat" else 0.0)
 	world.fog = maxf(fog(), 0.85 * (1.0 - 0.5 * darkness) if world.spell == "dust" else 0.0)
-	world.now = (day - 1) * (DAY_LEN + NIGHT_LEN) + clock
 	world.rain = Weather.rain_at(world.now, world.seed)
 	world.wind = Weather.wind_at(world.now, world.seed, world.rain)
 

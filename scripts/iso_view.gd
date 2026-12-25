@@ -406,7 +406,9 @@ func _update_view_range() -> void:
 		for key: Vector2i in _chunks:
 			_chunks[key].position = _chunks[key].base - position + Vector2(0, _sunk)
 	# 건물은 화면 아래쪽 칸에서도 위로 솟아 보이니까 아래로 더 넉넉히 잡아요. 더 높은 건물은 _find_talls가 따로 챙겨요.
-	_d0 = maxi(0, floori((_view.position.y - _sunk) / hh) - 1)
+	_d0 = floori((_view.position.y - _sunk) / hh) - 1
+	if player.position.y >= 0.0:
+		_d0 = maxi(0, _d0)
 	_d1 = mini(world.width + world.height - 2, ceili((_view.end.y - _sunk + WorldMap.height_of(NEAR_FLOORS)) / hh) + 1)
 	_e0 = floori(_view.position.x / hw) - 1
 	_e1 = ceili(_view.end.x / hw) + 1
@@ -416,7 +418,7 @@ func _update_view_range() -> void:
 ## 대각선 d에서 화면에 보이는 x 범위 (처음, 끝)
 func _x_range(d: int) -> Vector2i:
 	var xa := maxi(maxi(0, d - (world.height - 1)), ceili((d + _e0) / 2.0))
-	var xb := mini(mini(world.width - 1, d), floori((d + _e1) / 2.0))
+	var xb := mini(mini(world.width - 1, d if player.position.y >= 0.0 else d - world.low), floori((d + _e1) / 2.0))
 	return Vector2i(xa, xb)
 
 
@@ -905,12 +907,14 @@ func _gather_part(s: Sector, rev: int) -> Dictionary:
 				spots.get_or_add(Vector2i(cell.x >> 4, cell.y >> 4), []).append(one)
 		if not Traces.THINGS[t["id"]].has("wall"):
 			continue
-		var name := "t_" + String(t["word"]) if t["id"] == "word" else "%s%d" % [t["id"], int(t.get("n", 0))]
-		var k: float = SMALL.get(t.get("word", ""), 1.0)
+		var name := "t_" + String(t["word"]) if t["id"] == "word" else (String(t["art"]) if t.has("art") else "%s%d" % [t["id"], int(t.get("n", 0))])
+		var k: float = SMALL.get(t.get("word", ""), 1.0) * float(t.get("k", 1.0))
 		var size: Vector2 = Art.at(name)[2] * k
 		var wide := int(t["wide"])
 		var side := int(t["side"])
 		var start := (wide * 32.0 - size.x) * 0.5
+		if k < 1.0 and t["id"] == "plate":
+			start = 0.0 if String(t["art"]).begins_with("platesub") else wide * 32.0 - size.x      # 두 판이 맞닿게
 		var col: Color = Color(Aftermath.BLOOD, 0.93) if Aftermath.GORE.has(t.get("word", "")) else Color(Traces.SPRAY[int(t["tint"])], 0.88) if t["id"] == "word" else Color(0.86, 0.85, 0.82)
 		for i in wide:
 			var lo := maxf(start, i * 32.0)
@@ -960,6 +964,7 @@ func _draw_flat(key: Vector2i) -> void:
 				continue
 			var at := _iso_t(x + 0.5, y + 0.5).round()
 			match String(t["id"]):
+				"mstep": _metro_step(cell, int(t.get("rot", 0)) == 1)
 				"note": _draw_note(cell, Vector2.ZERO, 1.0)
 				"hopscotch": _draw_hopscotch(cell, int(t.get("rot", 0)) == 1)
 				"dead", "smear", "scorch", "glass", "steps", "oil", "skid", "crack", "crater", "fissure", "blaze": pass      # _draw_aftermath
@@ -1112,6 +1117,8 @@ func _draw_thing(cell: Vector2i, t: Dictionary, h: float, alpha: float) -> void:
 	if t["id"] == "patch":
 		for i in 4:
 			_m.sprite(Art.at("weed%d" % ((i + cell.x) % 3)), (_iso_t(cell.x + 0.3 + 0.4 * (i % 2), cell.y + 0.3 + 0.4 * (i / 2)) - Vector2(0, h + 5)).round(), Color(0.85, 1.0, 0.7, alpha), 0.9)
+	if t["id"] == "msign":
+		_metro_sign(cell, h, alpha)
 	if t["id"] == "wire":
 		_draw_wire(cell, rot, true)
 	elif t["id"] == "board" and t.has("word"):
@@ -1812,7 +1819,7 @@ func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 		"w":
 			look = (_open * 64 + world.floors.now) * 2 + int(cell == lift_open)
 		"^", "v":
-			look = 1
+			look = 1 if world.thing_at(cell).is_empty() else 2
 		"u":
 			var f: Dictionary = world.furniture.get(cell, {})
 			if f.is_empty():
@@ -1901,7 +1908,7 @@ func _update_ground() -> void:
 	var until := Time.get_ticks_usec() + CHUNK_BUDGET
 	var later: Array[Vector2i] = []
 	var keep := {}
-	for cy in range(maxi(0, floori(lo.y / CHUNK)), mini((world.height - 1) / CHUNK, floori(hi.y / CHUNK)) + 1):
+	for cy in range(maxi(world.low / CHUNK if player.position.y < 0.0 else 0, floori(lo.y / CHUNK)), mini((world.height - 1) / CHUNK, floori(hi.y / CHUNK)) + 1):
 		for cx in range(maxi(0, floori(lo.x / CHUNK)), mini((world.width - 1) / CHUNK, floori(hi.x / CHUNK)) + 1):
 			var key := Vector2i(cx, cy)
 			var box := Rect2((cx - cy - 1) * CHUNK * WorldMap.ISO_W * 0.5, (cx + cy) * CHUNK * WorldMap.ISO_H * 0.5, CHUNK * WorldMap.ISO_W, CHUNK * WorldMap.ISO_H)
@@ -1949,6 +1956,8 @@ func _build_chunk(key: Vector2i) -> void:
 			_ground_cell(x, y)
 			if not ch.water and world.tile_at(Vector2i(x, y)) == "~":
 				ch.water = true
+	if key.y < 0:
+		_draw_rails(key)
 	_draw_flat(key)
 	_ox = ox
 	_oy = oy
@@ -1971,6 +1980,9 @@ func _ground_cell(x: int, y: int) -> bool:
 		tile = world.thing_at(Vector2i(x, y)).get("under", ".")
 	if tile == " ":
 		return false   # 아직 안 만들어진 먼 구역
+	if y < 0:
+		_deep_ground(x, y, tile)
+		return true
 	var paved := world.is_sidewalk(x, y)
 	var pts := PackedVector2Array([
 		_iso_t(x, y), _iso_t(x + 1, y),
@@ -2872,6 +2884,10 @@ func _draw_hatch(cell: Vector2i, h: float, wall: Color, alpha: float) -> void:
 func _draw_stairs(cell: Vector2i, up: bool) -> void:
 	var x := float(cell.x)
 	var y := float(cell.y)
+	var way: Dictionary = world.thing_at(cell)
+	if not way.is_empty():
+		_metro_stairs(cell, up, int(way.get("rot", 0)) == 1)
+		return
 	if up:
 		for i in 5:
 			_slab(x + 0.08, y + 0.02 + i * 0.0, x + 0.92, y + 0.98 - i * 0.19, i * 9.0, (i + 1) * 9.0, Color("8d8a82").lightened(0.03 * i))
@@ -3012,6 +3028,9 @@ func _box_art(q: Array[Vector2], lo: Vector2, up: Vector2, base: Color, salt: in
 
 ## 들어가 있는 건물의 벽: 안이 보이게 낮게 잘라서 그려요.
 func _draw_wall_stub(cell: Vector2i) -> void:
+	if cell.y < 0:
+		_deep_wall(cell)
+		return
 	var col: Color = Buildings.TYPES[world.buildings[_open]["type"]]["wall"]
 	if Art.ready():
 		_wall_art(cell, col)
@@ -3079,6 +3098,206 @@ func _wall_art(cell: Vector2i, col: Color) -> void:
 				_m.line(q[i] + up, q[(i + 1) % 4] + up, Color(String(near["trim"])).lightened(0.25), 1.8)
 			else:
 				_m.line(q[i] + up, q[(i + 1) % 4] + up, paper.darkened(0.15) if own.is_empty() else cap.lightened(0.25), 2.0)
+
+
+# ---------------------------------------------------------------- 땅속 (subway.gd)
+
+## 땅속 바닥 한 칸. 승강장의 끝은 선로보다 높아 보이게 그 앞면을 그려요
+func _deep_ground(x: int, y: int, tile: String) -> void:
+	if tile == "w":
+		return
+	var code := world.paving_at(x, y)
+	var look := Subway.look(code)
+	var pts := PackedVector2Array([_iso_t(x, y), _iso_t(x + 1, y), _iso_t(x + 1, y + 1), _iso_t(x, y + 1)])
+	if look.is_empty() or not Art.ready():
+		_m.poly(pts, Color("4a4a4c") if (x + y) % 2 == 0 else Color("464648"))
+		return
+	var tint := Color(String(look["tint"]))
+	tint = tint.darkened(0.04 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.03)
+	var mine := world.is_my_zone(Vector2i(x, y))
+	if mine:
+		tint = tint.lerp(Color("ffdca8"), 0.2)
+	_m.tiled(Art.at(look["floor"]), pts, Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), tint)
+	var h := Region._hash(x, y)
+	if code == Subway.EDGE_N or code == Subway.EDGE_S:
+		# 노란 점자 띠와 하얀 끝선
+		var a := 0.42 if code == Subway.EDGE_N else 0.3
+		_m.poly(PackedVector2Array([_iso_t(x, y + a), _iso_t(x + 1, y + a), _iso_t(x + 1, y + a + 0.28), _iso_t(x, y + a + 0.28)]), Color("c9a02c"))
+		for i in 4:
+			for k in 2:
+				_m.poly(_ellipse(_iso_t(x + 0.125 + i * 0.25, y + a + 0.08 + k * 0.12), 1.7, 0.85), Color("8f7120"))
+		var rim := 0.94 if code == Subway.EDGE_N else 0.0
+		_m.poly(PackedVector2Array([_iso_t(x, y + rim), _iso_t(x + 1, y + rim), _iso_t(x + 1, y + rim + 0.06), _iso_t(x, y + rim + 0.06)]), Color("d8d8d0"))
+	elif code == Subway.BED:
+		if world.paving_at(x, y - 1) == Subway.EDGE_N:
+			# 승강장의 앞면과 그 밑의 그늘
+			var down := Vector2(0, 11)
+			_m.poly(PackedVector2Array([pts[0], pts[1], pts[1] + down, pts[0] + down]), Color("4b4a47"))
+			_m.line(pts[0] + Vector2(0, 1), pts[1] + Vector2(0, 1), Color("77756f"), 2.0)
+			_m.poly_c(PackedVector2Array([pts[0] + down, pts[1] + down, pts[1] + down * 2.2, pts[0] + down * 2.2]), PackedColorArray([Color(0, 0, 0, 0.5), Color(0, 0, 0, 0.5), Color(0, 0, 0, 0), Color(0, 0, 0, 0)]))
+		if h % 13 == 0:
+			_m.poly(_ellipse(_iso_t(x + 0.5, y + 0.5), 10.0 + h % 9, 4.0 + h % 4), Color(0.03, 0.03, 0.035, 0.28))
+	elif code == Subway.RUBBLE:
+		for i in 3:
+			var c := _iso_t(x + 0.2 + float((h >> i * 3) % 7) * 0.1, y + 0.2 + float((h >> i * 2) % 7) * 0.1)
+			_m.poly(_ellipse(c, 3.0 + i, 1.8 + i * 0.5), Color("7b766d").darkened(0.12 * i))
+	# 벽 밑의 그늘
+	for i in 2:
+		var side: Vector2i = [Vector2i.UP, Vector2i.LEFT][i]
+		if world.tile_at(Vector2i(x, y) + side) == "w":
+			var q := [[pts[0], pts[1], pts[1].lerp(pts[2], 0.42), pts[0].lerp(pts[3], 0.42)], [pts[0], pts[3], pts[3].lerp(pts[2], 0.42), pts[0].lerp(pts[1], 0.42)]][i] as Array
+			_m.poly_c(PackedVector2Array(q), PackedColorArray([Color(0, 0, 0, 0.34), Color(0, 0, 0, 0.34), Color(0, 0, 0, 0), Color(0, 0, 0, 0)]))
+	if h % 61 == 0:
+		_m.sprite(Art.at("blood%d" % (h % 4)), _iso_t(x + 0.5, y + 0.5).round(), Color(1, 1, 1, 0.5))
+
+
+## 이 덩어리를 지나는 선로: 침목과 두 줄의 레일
+func _draw_rails(key: Vector2i) -> void:
+	var sector := Vector2i((key.x * CHUNK) >> 6, (key.y * CHUNK) >> 6)
+	if world.plan == null or not world.is_loaded(sector):
+		return
+	var o := Vector2(sector * 64)
+	var box := Rect2(Vector2(key * CHUNK) - o, Vector2(CHUNK, CHUNK))
+	for line in Subway.tracks(int(world.plan.rails.get(Subway.up(sector), 0))):
+		# 침목은 일정한 간격으로
+		var walked := 0.0
+		for i in line.size() - 1:
+			var a := line[i]
+			var b := line[i + 1]
+			var long := a.distance_to(b)
+			var dir := (b - a) / maxf(long, 0.001)
+			var side := Vector2(-dir.y, dir.x)
+			var at := fposmod(-walked, 0.75)
+			while at < long:
+				var c := a + dir * at
+				var tint := Color("57504a") if int(at * 4.0 + c.x) % 3 else Color("4d4742")
+				# 옆 덩어리의 바닥이 덮지 않게, 토막마다 제 덩어리에서 그려요
+				for k in 4:
+					var from := -1.18 + 0.59 * k
+					if not box.has_point(c + side * (from + 0.295)):
+						continue
+					var p := o + c
+					var q := PackedVector2Array()
+					for e: Vector2 in [side * from - dir * 0.15, side * (from + 0.59) - dir * 0.15, side * (from + 0.59) + dir * 0.15, side * from + dir * 0.15]:
+						q.append(_iso_t(p.x + e.x, p.y + e.y))
+					_m.poly(q, tint)
+				at += 0.75
+			walked += long
+	for line in Subway.tracks(int(world.plan.rails.get(Subway.up(sector), 0))):
+		for i in line.size() - 1:
+			# 덩어리의 경계에서 잘라요.
+			var n := maxi(1, ceili(line[i].distance_to(line[i + 1])))
+			for k in n:
+				var a := line[i].lerp(line[i + 1], float(k) / n)
+				var b := line[i].lerp(line[i + 1], float(k + 1) / n)
+				var side := (b - a).normalized().orthogonal() * 0.72
+				for s: float in [-1.0, 1.0]:
+					if not box.has_point((a + b) * 0.5 + side * s):
+						continue
+					var p := _iso_t(o.x + a.x + side.x * s, o.y + a.y + side.y * s)
+					var q := _iso_t(o.x + b.x + side.x * s, o.y + b.y + side.y * s)
+					_m.line(p + Vector2(0, 2), q + Vector2(0, 2), Color(0, 0, 0, 0.45), 3.0)
+					_m.line(p, q, Color("6b5345"), 3.0)
+					_m.line(p - Vector2(0, 1), q - Vector2(0, 1), Color("a9abac"), 1.2)
+
+
+## 땅속의 벽을 높이 그릴지: 뒤쪽(북쪽과 서쪽)에 방이 없는 벽만. 앞을 가리는 벽은 낮게 잘라요
+func _deep_tall(cell: Vector2i) -> bool:
+	for d: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i(-1, -1)]:
+		if not " w".contains(world.tile_at(cell + d)):
+			return false
+	for d: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i(1, 1)]:
+		if not " w".contains(world.tile_at(cell + d)):
+			return true
+	return false
+
+
+func _deep_wall(cell: Vector2i) -> void:
+	var looks: Array[Dictionary] = []
+	for d: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.UP, Vector2i.LEFT, Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+		looks.append(Subway.look(world.paving_at(cell.x + d.x, cell.y + d.y)) if not " w".contains(world.tile_at(cell + d)) else {})
+	var own := {}
+	for one in looks:
+		if not one.is_empty():
+			own = one
+			break
+	if own.is_empty():
+		return
+	var tall := _deep_tall(cell)
+	var h := WorldMap.LOW_H if tall else WALL_STUB
+	var up := Vector2(0, -h)
+	var cap := Color(String(own["cap"]))
+	var q: Array[Vector2] = [_iso_t(cell.x, cell.y), _iso_t(cell.x + 1, cell.y), _iso_t(cell.x + 1, cell.y + 1), _iso_t(cell.x, cell.y + 1)]
+	for right: bool in [false, true]:
+		var beside := cell + (Vector2i(1, 0) if right else Vector2i(0, 1))
+		var other := world.tile_at(beside)
+		if other == "w" and (not tall or _deep_tall(beside)):
+			continue
+		var look := looks[int(right)]
+		var foot := q[2] if right else q[3]
+		var c := q[1] if right else q[2]
+		if tall and Art.ready() and not (look.is_empty() and other == " "):
+			if look.is_empty():
+				look = own
+			var salt := Region._hash(cell.x * 3 + 1, cell.y * 5 + 2)
+			_m.face(Art.at("in_%s_%d" % [look["wall"], [0, 1, 0, 2, 1, 3, 0, 2][salt & 7]]), foot, -0.5 if right else 0.5, 0.0, 0.0, Color.WHITE.darkened(0.24 if right else 0.0))
+		else:
+			var tint := Color("201f1e") if look.is_empty() else Color(String(look["paint"])).darkened(0.34 if right else 0.14)
+			_m.poly(PackedVector2Array([foot + up, c + up, c, foot]), tint)
+	_m.poly(PackedVector2Array([q[0] + up, q[1] + up, q[2] + up, q[3] + up]), cap)
+	for i in 4:
+		var dir: Vector2i = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][i]
+		if not " w".contains(world.tile_at(cell + dir)):
+			_m.line(q[i] + up, q[(i + 1) % 4] + up, cap.lightened(0.28), 2.0)
+
+
+## 땅 위의 계단 입구에서 얕은 칸. south = 남쪽으로 내려가요
+func _metro_step(cell: Vector2i, south: bool) -> void:
+	_metro_down(cell, south, 0)
+
+
+## 내려가는 계단의 두 칸 가운데 하나 (part 0 = 얕은 쪽, 1 = 깊은 쪽). 내려갈수록 어두워져요
+func _metro_down(cell: Vector2i, south: bool, part: int) -> void:
+	for i in 5:
+		var k := part * 5 + i
+		var v0 := (i * 0.2) if south else (0.8 - i * 0.2)
+		var col := Color("a8a59c").darkened(minf(0.96, 0.08 + k * 0.105))
+		_m.poly(PackedVector2Array([_iso_t(cell.x, cell.y + v0), _iso_t(cell.x + 1, cell.y + v0), _iso_t(cell.x + 1, cell.y + v0 + 0.2), _iso_t(cell.x, cell.y + v0 + 0.2)]), col)
+		var rim := v0 if south else v0 + 0.2
+		_m.line(_iso_t(cell.x, cell.y + rim), _iso_t(cell.x + 1, cell.y + rim), col.lightened(0.22) if k < 7 else col, 1.6)
+		if k == 0:
+			_m.line(_iso_t(cell.x, cell.y + rim), _iso_t(cell.x + 1, cell.y + rim), Color("c9a02c"), 2.4)
+
+
+## 지하철의 계단. up = 땅속에서 올라가는 계단, south = 남쪽으로 오르거나 내려가요
+func _metro_stairs(cell: Vector2i, up: bool, south: bool) -> void:
+	if not up:
+		_metro_down(cell, south, 1)
+		return
+	var x := float(cell.x)
+	var y := float(cell.y)
+	for i in 6:
+		var v := i / 6.0
+		var col := Color("9a978e").lightened(0.035 * i)
+		if south:
+			_slab(x, y + v, x + 1.0, y + v + 1.0 / 6.0, 0.0, (i + 1) * 6.0, col)
+		else:
+			_slab(x, y + 1.0 - v - 1.0 / 6.0, x + 1.0, y + 1.0 - v, 0.0, (i + 1) * 9.0, col)
+	# 위에서 새어 드는 빛
+	if not south:
+		_m.poly_c(PackedVector2Array([_iso_t(x, y) - Vector2(0, 54), _iso_t(x + 1, y) - Vector2(0, 54), _iso_t(x + 1, y + 1), _iso_t(x, y + 1)]), PackedColorArray([Color(0.8, 0.9, 1.0, 0.3), Color(0.8, 0.9, 1.0, 0.3), Color(0.8, 0.9, 1.0, 0.0), Color(0.8, 0.9, 1.0, 0.0)]))
+
+
+## 입구 팻말의 글씨
+func _metro_sign(cell: Vector2i, h: float, alpha: float) -> void:
+	var stop: bool = world.plan != null and world.plan.stops.has(world.sector_key(cell))
+	var e := Art.at("metrologo" if stop else "exitsign")
+	for right: bool in [false, true]:
+		var a := _iso_t(cell.x + 0.12, cell.y + 0.88) if not right else _iso_t(cell.x + 0.88, cell.y + 0.88)
+		var b := _iso_t(cell.x + 0.88, cell.y + 0.88) if not right else _iso_t(cell.x + 0.88, cell.y + 0.12)
+		var top := Vector2(0, -h - 74.5)
+		var foot := Vector2(0, -h - 56.0)
+		_m.quad(e, PackedVector2Array([a + top, b + top, b + foot, a + foot]), PackedVector2Array([Vector2.ZERO, Vector2(e[2].x, 0), e[2], Vector2(0, e[2].y)]), Color(1, 1, 1, alpha).darkened(0.18 if right else 0.0))
 
 
 ## 들어가 있는 건물의 문. 닫힌 문은 문짝이 서 있고, 열린 문은 문틀만 있어요.

@@ -1,0 +1,194 @@
+class_name Underground
+extends Node
+## 땅속을 오르내리는 일: 지하철 입구와 비상구의 계단, 뒤따라오는 좀비와 동행, 땅속의 불빛.
+## 땅속의 모양은 subway.gd가 만들어요. 땅속에는 비도 바람도 없고, 낮에도 캄캄해요.
+
+const FOLLOW := 420.0                 # 이 안에서 쫓던 좀비는 계단으로 따라와요
+const NEAR_STAIR := 13                # 계단에서 이만큼(칸) 안이면 건너편을 미리 만들어 둬요
+const HALF := 0.5                     # 계단 한가운데에서의 높이 (건물 한 층 = 1)
+
+var main: Node
+var world: WorldMap
+var player: Player
+
+var known := false                    # 노선도를 읽었는지. 읽으면 전체 지도에 노선이 나와요
+var been := {}                        # 내려가 본 역 (지상 구역)
+var _coming: Array[Dictionary] = []   # 계단을 오르내리는 중인 좀비 {"z", "t", "at"}
+var _tick := 0.0
+var _black := false
+var _spots: Array[Array] = []         # 지금 켜져 있는 불빛 [어디, 색, 세기, 크기]
+
+
+func _process(delta: float) -> void:
+	world.deep = player.position.y < 0.0
+	if world.deep != _black:
+		# 땅속의 빈 데는 바위라서 새까매요.
+		_black = world.deep
+		RenderingServer.set_default_clear_color(Color(0.012, 0.012, 0.016) if _black else Color("17181b"))
+	for i in range(_coming.size() - 1, -1, -1):
+		var c := _coming[i]
+		if not is_instance_valid(c["z"]) or c["z"].is_queued_for_deletion():
+			_coming.remove_at(i)
+			continue
+		c["t"] -= delta
+		if c["t"] <= 0.0:
+			var z: Zombie = c["z"]
+			z.position = world._free_spot(c["at"])
+			world.floors._show(z, true)
+			z.alert(player.position)
+			_coming.remove_at(i)
+	_tick -= delta
+	if _tick > 0.0 or world.plan == null:
+		return
+	_tick = 0.5
+	_ready_twin()
+	_light_up()
+
+
+## 이 칸이 땅속과 땅 위를 잇는 계단이면, 건너편 계단 칸. 아니면 (-1, -1)
+func partner(stair: Vector2i) -> Vector2i:
+	var t := world.thing_at(stair)
+	if world.plan == null or not t.get("id", "") in ["mhole", "mup"]:
+		return Vector2i(-1, -1)
+	var n := int(t["n"])
+	var key := world.sector_key(stair)
+	var here := _side(key, n)
+	var there := _side(Subway.up(key) if key.y < 0 else Subway.down(key), n)
+	if there.is_empty():
+		return Vector2i(-1, -1)
+	return there[clampi(here.find(stair), 0, there.size() - 1)]
+
+
+## 그 구역에 있는 n번 출구의 계단 칸들. 왼쪽부터
+func _side(key: Vector2i, n: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if key.y < 0:
+		for e: Array in Subway.exits(world.plan, Subway.up(key)):
+			if e[1] == n:
+				out.append(e[0])
+	else:
+		var s := world._ensure(key)
+		if s != null:
+			for c: Vector2i in s.things:
+				if s.things[c]["id"] == "mhole" and int(s.things[c]["n"]) == n:
+					out.append(c)
+	out.sort()
+	return out
+
+
+## 계단 앞의 설 수 있는 칸
+func foot(stair: Vector2i) -> Vector2i:
+	return world.floors.landing(stair, 0)
+
+
+## 계단 한가운데를 지났어요. 건너편으로 옮겨요. 막혀 있으면 false
+func cross(stair: Vector2i) -> bool:
+	var to := partner(stair)
+	if to.x < 0:
+		player.message.emit("통로가 무너져서 더 갈 수 없다")
+		return false
+	var from := player.position
+	world.focus(world.center_of(to))
+	var out := foot(to)
+	if out.x < 0:
+		world.focus(from)
+		player.message.emit("계단 끝이 막혀 있다")
+		return false
+	var at := world.center_of(out)
+	for z: Zombie in main.zombies.get_children():
+		if z.level == 0 and z.visible and z.state == Zombie.State.CHASE and z.position.distance_to(from) < FOLLOW:
+			var wait := 1.0 + z.position.distance_to(from) / z.chase_speed()
+			world.floors._show(z, false)
+			z.position = at
+			_coming.append({"z": z, "t": wait, "at": at})
+	_bring(from, at)
+	player.position = world.center_of(to)
+	world.deep = player.position.y < 0.0
+	if main.weather != null:
+		main.cycle.set_air()
+	var key := Subway.up(world.sector_key(to))
+	if world.deep and world.plan.stops.has(key):
+		been[key] = true
+	_tick = 0.0
+	return true
+
+
+## 같이 다니는 아이들과 개, 짐승도 함께 가요.
+func _bring(from: Vector2, at: Vector2) -> void:
+	for s: Node in get_tree().get_nodes_in_group("survivors"):
+		if s is Survivor and s.mind.get("follow", false) and s.position.distance_to(from) < 420.0:
+			s.position = world._free_spot(at)
+	for a: Animal in get_tree().get_nodes_in_group("animals"):
+		if not a.rec.is_empty() and a.rec["heel"] and a.position.distance_to(from) < 420.0:
+			a.position = world._free_spot(at)
+			a.home = a.position
+
+
+## 계단 가까이에 있으면 건너편을 미리 만들어 둬요. 오르내릴 때 화면이 안 멈춰요.
+func _ready_twin() -> void:
+	var here := world.cell_of(player.position)
+	var key := world.sector_key(here)
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var k := key + Vector2i(dx, dy)
+			var up := Subway.up(k)
+			if not world.is_loaded(k) or not (world.plan.stops.has(up) or world.plan.shafts.has(up)):
+				continue
+			for n in 2:
+				var side := _side(k, n)
+				if not side.is_empty() and Traces._cheb(side[0], here) <= NEAR_STAIR:
+					world.twin(up if k.y < 0 else Subway.down(k))
+					return
+	world.twin(Vector2i(-9999, -9999))
+
+
+# ---------------------------------------------------------------- 불빛
+
+## 땅속에서 켜져 있는 불빛들: 전기가 살아 있으면 역의 등, 아니면 출구 표시등과 계단으로 새어 드는 햇빛
+func lamps() -> Array[Array]:
+	return _spots if world.deep else ([] as Array[Array])
+
+
+func _light_up() -> void:
+	_spots.clear()
+	if not world.deep:
+		return
+	var here := world.cell_of(player.position)
+	var key := world.sector_key(here)
+	var day: float = 1.0 - main.cycle.darkness
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var k := key + Vector2i(dx, dy)
+			var up := Subway.up(k)
+			var stop := world.plan.stops.has(up)
+			if not stop and not world.plan.shafts.has(up):
+				continue
+			var done := {}
+			for e: Array in Subway.exits(world.plan, up):
+				if done.has(e[1]):
+					continue
+				done[e[1]] = true
+				var mid := world.center_of(e[0]) + Vector2(WorldMap.TILE * 0.5, WorldMap.TILE * (1.2 if e[2] == 0 else -0.2))
+				_spots.append([mid, Color(0.75, 0.86, 1.0).lerp(Color(0.35, 0.95, 0.55), 1.0 - day), 0.35 + 0.75 * day, 1.1 + 0.9 * day])
+			if stop and world.mains:
+				var rank: int = world.plan.stops[up]["rank"]
+				var o := k * 64
+				for x in range(int(Subway.LONG[rank][0]) + 4, int(Subway.LONG[rank][1]), 9):
+					for y in ([24, 39] if rank > 0 else [25, 38]) + ([27 - int(Subway.PLATFORM[rank]) - 6] if rank > 0 and x > 14 and x < 50 else []):
+						if posmod(hash([x, y, up.x]), 5) > 0:
+							_spots.append([world.center_of(o + Vector2i(x, y)), Color(0.86, 0.95, 1.0), 0.85, 1.9])
+	_spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0].distance_squared_to(player.position) < b[0].distance_squared_to(player.position))
+
+
+# ---------------------------------------------------------------- 저장
+
+func to_save() -> Dictionary:
+	return {"known": known, "been": been.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y])}
+
+
+func from_save(d: Dictionary) -> void:
+	known = d.get("known", false)
+	been.clear()
+	for k: Array in d.get("been", []):
+		been[Vector2i(int(k[0]), int(k[1]))] = true
+	world.deep = player.position.y < 0.0

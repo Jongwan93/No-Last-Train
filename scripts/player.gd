@@ -233,6 +233,7 @@ var traits: Array = []            # 가진 특성 (traits.gd)
 var perks := {}                   # 특성들의 효과를 합친 것
 var build_index := 0              # BUILDABLES에서 지금 고른 것
 var roof_index := 0               # ROOF_BUILDABLES에서 지금 고른 것
+var underground: Underground = null
 var _stair := Vector2i(-1, -1)    # 지금 밟고 있는 계단 칸
 var _stair_from := Vector2.ZERO   # 그 계단에 들어선 쪽
 var _stair_done := false          # 이 계단으로 벌써 층을 바꿨는지 (칸에서 나갔다 와야 다시 움직여요)
@@ -1091,6 +1092,8 @@ func _on_stairs(before: Vector2, delta: float) -> void:
 
 ## 지금 층에서 다음 층까지의 높이
 func _storey(up: bool) -> float:
+	if world.building_at(_stair) < 0:
+		return Underground.HALF * 2.0        # 지하철 입구
 	var at := level if level > 0 else world.floors.now
 	return absf(world.lift_of(at + (1 if up else -1)) - world.lift_of(at))
 
@@ -1271,6 +1274,9 @@ func _find_action() -> Dictionary:
 func _change_floor(going_up: bool) -> void:
 	var fl := world.floors
 	var b := world.building_at(_stair)
+	if b < 0:
+		_go_under(going_up)
+		return
 	var was := Vector2i(fl.now, level)
 	var top := int(world.buildings[b]["roof"])
 	var to := top - 1 if level > 0 else (fl.now + 1 if going_up else fl.now - 1)
@@ -1293,6 +1299,22 @@ func _change_floor(going_up: bool) -> void:
 		_rise = -half if going_up else half
 	lift = world.lift_of(level) + _rise
 	world.set_view_level(level)
+	stamina = maxf(0.0, stamina - STAIR_COST)
+	world.make_noise(position, NOISE_WALK * perk_f("step_noise", 1.0))
+	gain_xp(XP_STAIRS)
+	floor_changed.emit()
+
+
+## 지하철 입구나 비상구의 계단: 땅 위와 땅속을 오가요 (underground.gd)
+func _go_under(going_up: bool) -> void:
+	_stair_done = true
+	if underground == null or not underground.cross(_stair):
+		_rise = 0.0
+		lift = 0.0
+		return
+	_stair = world.cell_of(position)
+	_rise = (-1.0 if going_up else 1.0) * Underground.HALF
+	lift = _rise
 	stamina = maxf(0.0, stamina - STAIR_COST)
 	world.make_noise(position, NOISE_WALK * perk_f("step_noise", 1.0))
 	gain_xp(XP_STAIRS)

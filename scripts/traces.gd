@@ -73,6 +73,12 @@ const THINGS := {
 	"steps": {"flat": true}, "oil": {"flat": true}, "skid": {"flat": true},       # 사고와 죽음의 자리 (aftermath.gd). "of" = 그림이 몇 가지인지
 	"shells": {"flat": true}, "drag": {"flat": true}, "blood": {"flat": true}, "note": {"name": "쪽지", "flat": true},
 	"paint": {"flat": true},                       # 바닥에 크게 쓴 글씨 ("word", "w", "h" = 칸 수)
+	# 지하철 (subway.gd)
+	"mrail": {"name": "난간", "solid": true, "fixed": true, "sheer": true, "turn": true}, "msign": {"name": "지하철 입구", "solid": true, "fixed": true, "sheer": true, "turn": true},
+	"mhole": {"fixed": true}, "mup": {"fixed": true}, "mstep": {"flat": true, "fixed": true},
+	"mpillar": {"name": "기둥", "solid": true, "fixed": true, "sheer": true}, "mgate": {"name": "개찰구", "solid": true, "fixed": true}, "mticket": {"name": "발매기", "solid": true, "fixed": true, "sheer": true},
+	"mstop": {"name": "선로의 끝", "solid": true, "fixed": true, "sheer": true, "turn": true},
+	"plate": {"wall": true}, "msignexit": {"wall": true}, "mmap": {"wall": true, "name": "노선도"},
 	"word": {"wall": true}, "paper": {"wall": true, "name": "벽보"}, "nailed": {"wall": true},
 }
 

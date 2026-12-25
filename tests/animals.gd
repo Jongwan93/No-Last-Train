@@ -108,6 +108,7 @@ func pack(m) -> void:
 ## 저절로 나타나고, 멀어지면 거둬요
 func wild(m) -> void:
 	await field(m)
+	m.player.position = m.world.center_of(m.world.start_cell); await wait(0.1)      # 빈터는 들판일 수도 있어서, 시작한 동네로
 	m.wildlife.auto = true
 	var seen := {}
 	for i in 60:

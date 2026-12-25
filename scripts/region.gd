@@ -42,6 +42,9 @@ var places := {}                   # 구역 → 특별한 장소 (places.gd)
 var sites := {}                    # 구역 → 사람들이 남긴 큰 곳 (traces.gd의 SITES)
 var river := PackedVector2Array()  # 강의 중심선 (칸 좌표)
 var ashes: Array = []              # 불탄 마을 {"x", "y", "r", "how"(1 반쯤, 2 싹), "name"} (ashes.gd)
+var rails := {}                    # 지하철 선로가 지나는 지상 구역 → 선로가 난 쪽 (subway.gd)
+var stops := {}                    # 지하철역이 있는 지상 구역 → {"name", "town", "sub", "rank"}
+var shafts := {}                   # 선로에서 올라오는 비상구가 있는 구역
 var start_key := Vector2i.ZERO     # 시작 구역
 var start_cell := Vector2i.ZERO    # 시작 칸 (시작 구역을 만든 뒤 정확한 값으로 바뀌어요)
 
@@ -73,6 +76,7 @@ func _init(p_seed: int) -> void:
 	sites = Traces.scatter(self)
 	ashes = Ashes.pick(self)
 	Ashes.clear(self)
+	Subway.lay_lines(self)
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:
@@ -349,6 +353,11 @@ func has(key: Vector2i) -> bool:
 	return key.x >= 0 and key.y >= 0 and key.x < SW and key.y < SH
 
 
+## 지상이든 땅속이든, 만들 수 있는 구역인지
+func can_make(key: Vector2i) -> bool:
+	return has(key) or (key.y < 0 and rails.has(Subway.up(key)))
+
+
 func kind_at(key: Vector2i) -> int:
 	return kind[key.y * SW + key.x] if has(key) else WILD
 
@@ -374,6 +383,8 @@ func ash_at(key: Vector2i) -> int:
 ## 이 칸 둘레가 얼마나 재에 덮였는지 0 ~ 1. 마을 밖으로 한 구역쯤 가면서 옅어져요
 func ash_near(cell: Vector2i) -> float:
 	var out := 0.0
+	if cell.y < 0:
+		return out
 	for a: Dictionary in ashes:
 		var d: float = (Vector2(cell) / S - Vector2(a["x"] + 0.5, a["y"] + 0.5)).length() - a["r"]
 		out = maxf(out, clampf(1.7 - d, 0.0, 1.0) * (1.0 if a["how"] == 2 else 0.75))
@@ -382,6 +393,8 @@ func ash_near(cell: Vector2i) -> float:
 
 ## 평소 좀비 밀도. 특별한 장소는 저마다 달라요.
 func density_at(key: Vector2i) -> float:
+	if key.y < 0:
+		return Subway.density(self, key)
 	if places.has(key):
 		return Places.LIST[places[key]]["zombies"]
 	if sites.has(key) and Era.traced():
@@ -397,6 +410,7 @@ func roads_at(key: Vector2i) -> int:
 
 ## 얼마나 위험하고 보급품이 좋은 곳인지 (0 ~ 1). 시작 마을에서 멀수록, 도심일수록 높아요.
 func tier_at(cell: Vector2i) -> float:
+	cell = Subway.above(cell)
 	var key := Vector2i(cell.x >> 6, cell.y >> 6)
 	var d := Vector2(cell - start_cell).length() / (S * 45.0)
 	return clampf(d * 0.75 + TIER_BONUS[kind_at(key)], 0.0, 1.0)
@@ -412,6 +426,8 @@ func town_at(key: Vector2i) -> Dictionary:
 
 ## 화면에 보여 줄 지금 위치 이름: "애쉬포드 · 주택가", 마을 밖이면 "야외"
 func place_name(key: Vector2i) -> String:
+	if key.y < 0:
+		return Subway.place_name(self, key)
 	var k := kind_at(key)
 	var spot := Places.name_of(places.get(key, ""))
 	if k == WILD:

@@ -32,6 +32,7 @@ const WM_SCALE := 2.2             # 전체 지도에서 구역 하나의 크기 
 var _map_size := Vector2i(MINI, MINI)
 var _map_origin := Vector2i.ZERO  # 미니맵 왼쪽 위 칸
 var _map_player := Vector2i.ZERO
+var underground: Underground = null
 var _map_drawn := Vector2i(-99999, -99999)
 const MINI_ROWS := 8               # 한 프레임에 그리는 줄 수
 var _map_dirty := false
@@ -181,7 +182,7 @@ func refresh(player: Player) -> void:
 		_map_tex.position = Vector2(_map_origin) - player.position / WorldMap.TILE
 		_map_dot.rotation = player.look.angle()
 	if _wm_root != null and _wm_root.visible:
-		var here := _wm_point(player.position / WorldMap.TILE / Region.S)
+		var here := _wm_point((player.position / WorldMap.TILE + (Vector2(0, Subway.DEEP * 64) if player.position.y < 0.0 else Vector2.ZERO)) / Region.S)
 		_wm_me.position = here - Vector2(5, 5)
 		_wm_me_label.position = here + Vector2(8, -10)
 		_wm_job.visible = job_at.x >= 0.0
@@ -269,7 +270,10 @@ func _minimap_step() -> void:
 		_map_drawn = _map_player
 		_map_next = _map_player - _map_size / 2
 		_map_next.x = clampi(_map_next.x, 0, maxi(0, w.width - _map_size.x))
-		_map_next.y = clampi(_map_next.y, 0, maxi(0, w.height - _map_size.y))
+		if _map_player.y < 0:
+			_map_next.y = clampi(_map_next.y, w.low, -Subway.GAP * 64 - _map_size.y)
+		else:
+			_map_next.y = clampi(_map_next.y, 0, maxi(0, w.height - _map_size.y))
 		_map_img = Image.create(_map_size.x, _map_size.y, false, Image.FORMAT_RGBA8)
 		_map_row = 0
 	var until := mini(_map_size.y, _map_row + (MINI_ROWS if _map_tex.texture != null else _map_size.y))
@@ -285,6 +289,8 @@ func _minimap_step() -> void:
 				col = Color("8a9099").lerp(Color("4d5478"), minf(1.0, (roof - 1) / 8.0))   # 높을수록 짙어요
 			else:
 				match t:
+					"f": col = Color(0.34, 0.34, 0.37, 0.9)      # 땅속의 터널과 역
+					"^", "v": col = Color("6fd08a")
 					",": col = Color(0.2, 0.27, 0.17, 0.9)
 					":": col = Color(0.55, 0.5, 0.36, 0.9)
 					"~": col = Color(0.16, 0.3, 0.38, 0.9)
@@ -358,6 +364,15 @@ func toggle_world_map() -> void:
 	tex.position = -tex.size * 0.5
 	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spin.add_child(tex)
+	if underground != null and underground.known:
+		var lines := TextureRect.new()
+		lines.texture = ImageTexture.create_from_image(_metro_image(plan))
+		lines.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lines.stretch_mode = TextureRect.STRETCH_SCALE
+		lines.size = tex.size
+		lines.position = tex.position
+		lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		spin.add_child(lines)
 	for t: Dictionary in plan.towns:
 		var rank: int = t["rank"]
 		var l := _make_label(_wm_point(Vector2(t["x"], t["y"])) + Vector2(6, -22 if rank >= 2 else -16), Vector2(220, 24), [11, 13, 15, 19][rank])
@@ -391,10 +406,34 @@ func toggle_world_map() -> void:
 	_wm_me_label.modulate = Color("ff8a7a")
 	remove_child(_wm_me_label)
 	_wm_root.add_child(_wm_me_label)
-	var title := _make_label(Vector2(16, UiWindow.BAR + 8), Vector2(300, 84), 12)
+	var title := _make_label(Vector2(16, UiWindow.BAR + 8), Vector2(300, 100), 12)
 	title.text = "파랑 = 강과 바다,  짙은 초록 = 숲\n회색 = 바위산,  밝은 회색 = 도시\n흰 선 = 도로,  노랑 = 생존자 거점\n점: 빨강 = 군부대,  하늘 = 공항\n파랑 = 항구,  주황 = 해변 가게"
+	if underground != null and underground.known:
+		title.text += "\n주황 선 = 지하철"
 	remove_child(title)
 	_wm_root.add_child(title)
+
+
+## 지하철 노선만 그린 그림. 구역 하나가 두 점이에요
+func _metro_image(plan: Region) -> Image:
+	var img := Image.create(Region.SW * 2, Region.SH * 2, false, Image.FORMAT_RGBA8)
+	for key: Vector2i in plan.rails:
+		img.set_pixelv(key * 2, Color("ff8a2a"))
+		for way: int in [Subway.E, Subway.SO]:
+			if int(plan.rails[key]) & way:
+				img.set_pixelv(key * 2 + Subway.STEP[way], Color("ff8a2a"))
+	for key: Vector2i in plan.stops:
+		img.fill_rect(Rect2i(key * 2 - Vector2i.ONE, Vector2i(3, 3)), Color("2a2320"))
+		img.set_pixelv(key * 2, Color.WHITE)
+	return img
+
+
+## 노선을 새로 알았을 때: 전체 지도를 다음에 열 때 다시 만들어요
+func forget_world_map() -> void:
+	if _wm_root != null:
+		_wm_root.queue_free()
+		_wm_root = null
+		_wm_signs.clear()
 
 
 func toggle_minimap() -> void:

@@ -172,7 +172,7 @@ func find_zones() -> void:
 			head += 1
 			var x := i & 63
 			var y := i >> 6
-			if ox + x <= 0 or oy + y <= 0 or ox + x >= Region.TW - 1 or oy + y >= Region.TH - 1:
+			if ox + x <= 0 or oy + y == 0 or ox + x >= Region.TW - 1 or oy + y >= Region.TH - 1:
 				open = true   # 지도 끝
 				break
 			for d in 4:
@@ -215,6 +215,8 @@ func _cell(i: int) -> Vector2i:
 # ---------------------------------------------------------------- 만들기
 
 static func generate(plan: Region, p_key: Vector2i) -> Sector:
+	if p_key.y < 0:
+		return Subway.build(plan, p_key)
 	var s := Sector.new(p_key)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Region._hash(p_key.x * 7919 + plan.seed, p_key.y * 104729 - plan.seed)

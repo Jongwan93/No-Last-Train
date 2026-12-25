@@ -51,6 +51,7 @@ static func write(main: Node) -> bool:
 		"fire": main.fire.to_save(),
 		"events": main.events.to_save(),
 		"radio": main.radio.to_save(),
+		"underground": main.underground.to_save(),
 		"zactive": main._zactive.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
 		"nests": main._nests.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y, main._nests[k]]),
 		"zpop": main._zpop.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y, main._zpop[k][0], main._zpop[k][1]]),
@@ -123,6 +124,7 @@ static func read(main: Node) -> bool:
 	main.fire.from_save(data.get("fire", {}))
 	main.events.from_save(data.get("events", {}))
 	main.radio.from_save(data.get("radio", {}))
+	main.underground.from_save(data.get("underground", {}))
 	for z: Node in main.zombies.get_children():
 		main.zombies.remove_child(z)
 		z.queue_free()

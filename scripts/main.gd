@@ -41,6 +41,7 @@ var goals: Goals
 var lift: Lift                    # 승강기
 var room_lamps: Array[PointLight2D] = []   # 노래방이나 술집처럼 조명이 있는 방의 빛
 var street_lamps: Array[PointLight2D] = []
+var underground: Underground
 var home_lamps: Array[PointLight2D] = []   # 내 거점의 등불 (가까운 시설 몇 개만)
 var _ash := 0.0                    # 둘레의 매캐한 공기 (서서히 바뀌어요)
 var fire_lamp: PointLight2D       # 야영지 모닥불 빛
@@ -256,6 +257,12 @@ func _ready() -> void:
 	home.player = player
 	add_child(home)
 	player.home = home
+	underground = Underground.new()
+	underground.main = self
+	underground.world = world
+	underground.player = player
+	add_child(underground)
+	player.underground = underground
 	lures = Lures.new()
 	lures.world = world
 	lures.player = player
@@ -396,8 +403,8 @@ func _ready() -> void:
 	cam.position_smoothing_speed = 8.0
 	# 카메라가 지도 밖을 너무 많이 비추지 않게 막아요.
 	cam.limit_left = int(-world.height * WorldMap.ISO_W * 0.5) - 80
-	cam.limit_right = int(world.width * WorldMap.ISO_W * 0.5) + 80
-	cam.limit_top = -int(WorldMap.height_of(12)) - 80
+	cam.limit_right = int((world.width - world.low) * WorldMap.ISO_W * 0.5) + 80
+	cam.limit_top = int(world.low * WorldMap.ISO_H * 0.5) - int(WorldMap.height_of(12)) - 80
 	cam.limit_bottom = int((world.width + world.height) * WorldMap.ISO_H * 0.5) + 80
 	add_child(cam)
 	_follow()
@@ -416,6 +423,7 @@ func _ready() -> void:
 	hud.layer = 2
 	add_child(hud)
 	hud.setup_minimap(world)
+	hud.underground = underground
 	hud.setup(player, cycle)
 	lift = Lift.new()
 	lift.world = world
@@ -511,10 +519,10 @@ func _process(delta: float) -> void:
 		_save_note = "안전 구역에 들어와서 자동 저장했다"
 	_was_safe = player.in_safe_zone
 	view.fire_at = bounty.fire_at()
-	fire_lamp.enabled = view.fire_at.is_finite() and cycle.darkness > 0.05
+	fire_lamp.enabled = view.fire_at.is_finite() and world.darkness > 0.05
 	if fire_lamp.enabled:
 		fire_lamp.position = world.iso(view.fire_at) - Vector2(0, 12)
-		fire_lamp.energy = cycle.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
+		fire_lamp.energy = world.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
 	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + radio.eaves.marks()
 	player.talk_hint = forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null else (choices.hint() if infants.near == "" else infants.hint()))
@@ -605,19 +613,19 @@ func _process(delta: float) -> void:
 	var day_light: Color = [Color(1.0, 1.0, 1.0), Color(1.04, 1.01, 0.96), Color(1.04, 0.99, 0.93), Color(0.96, 0.99, 1.05)][cycle.season()]
 	# 비나 눈이 오는 날은 하늘이 흐려서 어둑하고, 번개가 치면 온 동네가 잠깐 환해져요.
 	day_light *= Color.WHITE.lerp(Color(0.86, 0.9, 0.96) if world.snowing() else Color(0.68, 0.74, 0.82), world.rain)
-	night_tint.color = day_light.lerp(Color(0.13, 0.155, 0.25), cycle.darkness).lerp(Color(1.05, 1.12, 1.25), weather.flash * weather.flash * 0.85)
-	lamp.energy = cycle.darkness * 0.55
+	night_tint.color = day_light.lerp(Color(0.085, 0.09, 0.115) if world.deep else Color(0.13, 0.155, 0.25), world.darkness).lerp(Color(1.05, 1.12, 1.25), weather.flash * weather.flash * 0.85)
+	lamp.energy = world.darkness * 0.55
 	lamp.texture_scale = 2.6 * player.perk_f("lamp", 1.0)
 	lamp.position = world.iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H + 20)
 	# 손전등은 바라보는 쪽을 비춰요. 탈것의 전조등은 더 멀리 가요.
 	var beam := Vector2(player.look.x, player.look.y * 0.5)
 	var driving := player.vehicle != null and not player.vehicle.kind in ["bicycle", "horse"]
-	torch.energy = cycle.darkness * (1.5 if driving else 1.25) if player.has_light() else 0.0
+	torch.energy = world.darkness * (1.5 if driving else 1.25) if player.has_light() else 0.0
 	torch.texture_scale = (7.0 if driving else 5.0) * player.perk_f("lamp", 1.0) * (1.3 if player.lamp_on_gun() else 1.0)
 	torch.position = lamp.position
 	if beam != Vector2.ZERO:
 		torch.rotation = lerp_angle(torch.rotation, beam.angle(), minf(1.0, delta * 14.0))
-	mood.refresh(cam, world.fog, cycle.darkness)
+	mood.refresh(cam, world.fog, world.darkness)
 	mood.fall(cam, world, _roof_over_me())
 	_ash = move_toward(_ash, world.ash_near(world.cell_of(player.position)), delta * 0.25)
 	mood.smother(_ash)
@@ -648,7 +656,7 @@ const ROOM_LAMPS := 6
 ## 들어가 있는 층에서 조명이 있는 방들은 밤에도 제 빛깔로 밝아요. 노래방은 색이 계속 바뀌어요.
 func _update_room_lamps() -> void:
 	var near: Array[Array] = []
-	if cycle.darkness > 0.05:
+	if world.darkness > 0.05:
 		for e: Array in view.glow_rooms():
 			var r: Rect2i = e[0]
 			# 넓은 홀에는 등을 두 개 달아요.
@@ -672,19 +680,28 @@ func _update_room_lamps() -> void:
 		l.color = col.lightened(0.25)
 		l.position = world.iso(near[i][1] * WorldMap.TILE) - Vector2(0, 14)
 		l.texture_scale = clampf(float(near[i][2]) * 0.42, 1.0, 2.6)
-		l.energy = cycle.darkness * 0.95
+		l.energy = world.darkness * 0.95
 
 ## 도시의 전기가 끊기기 전에는 밤에 가로등이 켜져요
 func _update_street_lamps() -> void:
 	var on := view.street_lamps()
-	var flood := forts.floodlights() if forts != null and cycle.darkness > 0.05 else ([] as Array[Vector2i])
+	var flood := forts.floodlights() if forts != null and world.darkness > 0.05 else ([] as Array[Vector2i])
 	on = flood + on
+	var below := underground.lamps()
 	for i in STREET_LAMPS:
 		var l := street_lamps[i]
+		if world.deep:
+			l.enabled = i < below.size() and below[i][0].distance_squared_to(player.position) < 1500.0 * 1500.0
+			if l.enabled:
+				l.position = world.iso(below[i][0]) - Vector2(0, 30)
+				l.color = below[i][1]
+				l.energy = below[i][2]
+				l.texture_scale = below[i][3]
+			continue
 		l.enabled = i < on.size()
 		if l.enabled:
 			l.position = world.iso(world.center_of(on[i])) - Vector2(0, 34)
-			l.energy = cycle.darkness * (1.15 if i < flood.size() else 0.95)
+			l.energy = world.darkness * (1.15 if i < flood.size() else 0.95)
 			l.texture_scale = 3.2 if i < flood.size() else 2.3
 			l.color = Color(0.86, 0.94, 1.0) if i < flood.size() else Color(1.0, 0.84, 0.56)
 
@@ -692,7 +709,7 @@ func _update_street_lamps() -> void:
 ## 밤이면 내 거점의 작업대, 침대, 가판대 옆에 따뜻한 불이 켜져요. 전기가 없으면 촛불이라 작고 흔들려요.
 func _update_home_lamps() -> void:
 	var near: Array[Array] = []
-	if cycle.darkness > 0.05 and world.floors.now == 0:
+	if world.darkness > 0.05 and world.floors.now == 0:
 		for cell: Vector2i in world.facilities:
 			if not world.facilities[cell]["type"] in ["W", "D", "S"] or not world.by_zone(cell):
 				continue
@@ -714,7 +731,7 @@ func _update_home_lamps() -> void:
 		l.position = world.iso(world.center_of(cell)) - Vector2(0, 18)
 		l.texture_scale = 2.4 if power else 1.5
 		var t := Time.get_ticks_msec() / 1000.0 + i * 7.0
-		l.energy = cycle.darkness * (0.55 if power else 0.62 + 0.04 * sin(t * 7.0) + 0.03 * sin(t * 17.0))
+		l.energy = world.darkness * (0.55 if power else 0.62 + 0.04 * sin(t * 7.0) + 0.03 * sin(t * 17.0))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1098,6 +1115,10 @@ func read_note() -> void:
 	var t := world.thing_at(player.near_note) if player.level == 0 else world.top_at(player.near_note)
 	close_text()
 	page = String(t.get("text", ""))
+	if t["id"] == "mmap" and not underground.known:
+		underground.known = true
+		hud.forget_world_map()
+		hud.show_message("노선도를 외워 두었다. 전체 지도에 지하철이 그려졌다", 4.0)
 	people.read(page)
 	story.note(t)
 	page_at = player.position
@@ -1688,6 +1709,15 @@ func _cell_around_player(rng: RandomNumberGenerator, near: float, far: float) ->
 	return Vector2i(-1, -1)
 
 
+## 땅속에서 보이는 데 너머의 선로나 승강장 한 칸
+func _tunnel_cell(rng: RandomNumberGenerator) -> Vector2i:
+	for i in 80:
+		var cell := world.cell_of(player.position + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(view_reach(), view_reach() + 900.0))
+		if world.tile_at(cell) == "f" and world.zone_of(cell) < 0:
+			return cell
+	return Vector2i(-1, -1)
+
+
 func _setup_night_look() -> void:
 	night_tint = CanvasModulate.new()
 	add_child(night_tint)
@@ -1756,6 +1786,10 @@ func _spawn_raid(base_count: int, note: String) -> void:
 		count = roundi(base_count * Difficulty.raid_pct / 100.0)
 	if count <= 0:
 		return
+	if world.deep:
+		# 무리는 땅 위로 몰려가요. 계단을 찾아낸 몇 놈만 내려와요.
+		count = ceili(count * 0.25)
+		note = "머리 위에서 수많은 발소리가 지나간다"
 	hud.show_message(note, 3.5)
 	Sfx.play("night")
 	var rng := RandomNumberGenerator.new()
@@ -1763,7 +1797,7 @@ func _spawn_raid(base_count: int, note: String) -> void:
 	# 습격에는 난이도 설정의 세 배 비율로 특수 좀비가 섞여요. 덩치는 둘째 밤부터 와요.
 	var special := 50.0 if world.test_map else minf(90.0, Difficulty.special_pct * 3.0)
 	for i in count:
-		var cell := _cell_around_player(rng, view_reach(), view_reach() + 260.0)
+		var cell := _cell_around_player(rng, view_reach(), view_reach() + 260.0) if not world.deep else _tunnel_cell(rng)
 		if cell.x < 0:
 			continue
 		var kind := "walker"
@@ -1771,7 +1805,7 @@ func _spawn_raid(base_count: int, note: String) -> void:
 			kind = "brute" if cycle.day >= 2 and rng.randf() < 0.33 else "climber"
 		_make_zombie(cell, kind).alert(player.position)
 	# 열흘이 지나면 큰 무리에 거인이 섞여 오기도 해요
-	if not world.test_map and count >= 8 and Era.late(cycle.day) >= 10 and rng.randf() < 0.22:
+	if not world.test_map and not world.deep and count >= 8 and Era.late(cycle.day) >= 10 and rng.randf() < 0.22:
 		var cell := _cell_around_player(rng, view_reach() + 120.0, view_reach() + 420.0)
 		if cell.x >= 0:
 			_make_zombie(cell, "giant").alert(player.position)

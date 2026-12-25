@@ -842,3 +842,33 @@ func shot_univ_baby(m) -> void:
 	for c in w.furniture: if Infants.BEDS.has(w.furniture[c]["type"]) and m.infants.in_bed(c, 2):
 		m.player.position = w._free_spot(w.center_of(c + Vector2i(1, 1))); w.make_noise(m.player.position, 700.0); break
 	await create_timer(1.4).timeout; print(m.infants._spots.size(), " babies near, awake ", m.infants.awake.size()); m._follow(); m.cam.reset_smoothing(); await create_timer(0.3).timeout
+## 지하철
+func metro(m, rank: int, at: Vector2i, zoom: float, down := true, light := true) -> void:
+	still(m); m.cycle.clock = 700.0; var w = m.world; var key := Vector2i(-1, -1); m.people.auto = false
+	for k in w.plan.stops: if key.x < 0 and w.plan.stops[k]["rank"] == rank and k != w.plan.start_key: key = k
+	var c: Vector2i = Subway.down(key) * 64 + at
+	if not down:
+		m.player.position = w.center_of(key * 64 + Vector2i(32, 32)); await create_timer(1.0).timeout; var side: Array = m.underground._side(key, at.x); c = side[0] + Vector2i(1, 4 if at.x == 1 else -3)
+	m.player.level = 0; m.player.lift = 0.0; m.player.light_on = light; m.player.position = w.center_of(c); m.cam.zoom = Vector2.ONE * zoom; await create_timer(1.6).timeout
+	m.player.position = w._free_spot(w.center_of(c)); m.player.health = 100.0; m._follow(); m.cam.reset_smoothing(); await create_timer(1.8).timeout; m.player.health = 100.0
+func shot_metro_hall(m) -> void: await metro(m, 2, Vector2i(31, 16), 0.75)
+func shot_metro_far(m) -> void: await metro(m, 2, Vector2i(31, 27), 0.36)
+func shot_metro_plat(m) -> void: await metro(m, 1, Vector2i(24, 25), 1.2)
+func shot_metro_small(m) -> void: await metro(m, 0, Vector2i(30, 26), 0.8)
+func shot_metro_in(m) -> void: await metro(m, 2, Vector2i(1, 0), 1.2, false)
+func shot_metro_in0(m) -> void: await metro(m, 1, Vector2i(0, 0), 1.0, false)
+func tube(m, want: Callable, at: Vector2i, zoom: float) -> void:
+	for k in m.world.plan.rails:
+		if m.world.plan.stops.has(k) or not want.call(k): continue
+		still(m); m.people.auto = false; m.player.level = 0; m.player.lift = 0.0; m.player.light_on = true; var c: Vector2i = Subway.down(k) * 64 + at; m.player.position = m.world.center_of(c); m.cam.zoom = Vector2.ONE * zoom; await create_timer(1.6).timeout
+		m.player.position = m.world._free_spot(m.world.center_of(c)); m.player.health = 100.0; m._follow(); m.cam.reset_smoothing(); await create_timer(1.6).timeout; m.player.health = 100.0; return
+func bright(m) -> void: m.cycle.set_process(false); m.world.darkness = 0.0; await create_timer(0.4).timeout
+func shot_lit_bend(m) -> void: await tube(m, func(k): return m.world.plan.rails[k] == (Subway.E | Subway.SO), Vector2i(36, 36), 1.0); await bright(m)
+func shot_lit_fork(m) -> void: await tube(m, func(k): return m.world.plan.rails[k] == (Subway.E | Subway.W | Subway.SO), Vector2i(32, 33), 0.8); await bright(m)
+func shot_lit_plat(m) -> void: await metro(m, 2, Vector2i(24, 25), 0.6); await bright(m)
+func shot_lit_rest(m) -> void:
+	await tube(m, func(k): var s := Sector.generate(m.world.plan, Subway.down(k)); return s.things.values().any(func(t): return t["id"] == "cot"), Vector2i(31, 31), 0.45); await bright(m)
+func shot_tube_bend(m) -> void: await tube(m, func(k): return m.world.plan.rails[k] == (Subway.E | Subway.SO), Vector2i(36, 36), 1.1)
+func shot_tube_fork(m) -> void: await tube(m, func(k): return m.world.plan.rails[k] == (Subway.E | Subway.W | Subway.SO), Vector2i(32, 33), 0.7)
+func shot_tube_exit(m) -> void: await tube(m, func(k): return m.world.plan.shafts.has(k) and m.world.plan.rails[k] == (Subway.E | Subway.W), Vector2i(Subway.shaft_at(m.world.plan, m.world.plan.shafts.keys().filter(func(k): return m.world.plan.rails[k] == (Subway.E | Subway.W))[0]) + 1, 29), 1.0)
+func shot_metro_map(m) -> void: still(m); m.underground.known = true; m.hud.toggle_world_map(); await create_timer(0.4).timeout

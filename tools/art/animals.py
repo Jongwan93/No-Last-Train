@@ -76,9 +76,10 @@ if __name__ == "__main__":
         things = {}
         for one in pool.map(prop, sorted(p for p in all_of if os.path.basename(p)[:2] in ("j_", "w_", "f_"))):
             things.update(one)
-    import facades, rocks, ruins, writing
+    import facades, metro, rocks, ruins, writing
     things.update({k: (im, 0, 0, 2) for k, im in facades.signs(facades.MORE_SIGNS).items()})
     things.update(writing.all_of())
+    things.update(metro.all_of())
     with Pool(8) as pool:
         for one in pool.map(drawn, [("rocks", j, raw) for j in rocks.jobs()] + [("ruins", j, raw) for j in ruins.jobs()], 1):
             things.update(one)

@@ -138,7 +138,7 @@ func _process(delta: float) -> void:
 			live.remove_at(i)
 		elif e["step"] == 0 and world.now >= e["at"]:
 			e["step"] = 1
-			if world.now - e["at"] < 200.0 and not main.sleep.passes_by():
+			if world.now - e["at"] < 200.0 and not main.sleep.passes_by() and not world.deep:
 				start(e)
 			else:
 				e["step"] = 2        # 자거나 멀리 가 있는 동안 지나갔어요. 자취만 남아요

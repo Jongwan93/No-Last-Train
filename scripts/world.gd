@@ -96,6 +96,8 @@ var seed := 0                 # 지도 씨앗. 같은 숫자면 같은 지도가
 var plan: Region              # 지도 전체의 큰 그림 (자동 시험용 지도에서는 없어요)
 var width := 0
 var height := 0
+var low := 0                  # 가장 위쪽 칸. 땅속(지하철)은 y가 음수인 자리에 있어요 (subway.gd)
+var deep := false             # 플레이어가 땅속에 있는지 (underground.gd가 정해요)
 var darkness := 0.0           # 0 = 낮, 1 = 밤 (day_cycle.gd가 갱신해요)
 var fog := 0.0                # 0 = 맑음, 1 = 자욱함 (day_cycle.gd가 갱신해요)
 var rain := 0.0               # 0 = 안 옴, 1 = 퍼부음. 겨울에는 눈이에요 (day_cycle.gd가 갱신해요)
@@ -152,6 +154,7 @@ var _jobs := {}               # 구역 좌표 → 다른 스레드에서 만드�
 var _want: Array[Vector2i] = []    # 다른 스레드에서 미리 만들 구역들 (차례를 기다리는 중)
 var _far: Array[Vector2i] = []     # 멀어져서 치울 구역들 (한 프레임에 하나씩)
 var _center := Vector2i(-9999, -9999)
+var _twin := Vector2i(-9999, -9999)   # 계단 건너편의 구역 (underground.gd)
 var _last_key := Vector2i(-9999, -9999)
 var _last: Sector = null
 var _next_bid := 0
@@ -193,6 +196,7 @@ func new_world(p_seed: int) -> void:
 	plan = Region.new(seed)
 	width = Region.TW
 	height = Region.TH
+	low = -Subway.DEEP * 64
 	var s := _ensure(plan.start_key)
 	start_cell = s.start_cell if s.start_cell.x >= 0 else plan.start_cell
 	plan.start_cell = start_cell
@@ -212,6 +216,8 @@ func _reset() -> void:
 	_forget_paths()
 	_want.clear()
 	_far.clear()
+	_twin = Vector2i(-9999, -9999)
+	deep = false
 	_center = Vector2i(-9999, -9999)
 	_last_key = Vector2i(-9999, -9999)
 	_last = null
@@ -261,10 +267,25 @@ func focus(pos: Vector2) -> void:
 	for dy in range(-2, 3):
 		for dx in range(-2, 3):
 			_request(k + Vector2i(dx, dy))
+	_clear_far()
+
+
+func _clear_far() -> void:
 	_far.clear()
 	for key: Vector2i in _sectors:
 		if not _near(key):
 			_far.append(key)
+
+
+## 계단 건너편(땅 위나 땅속)의 구역도 미리 만들어 두고 치우지 않아요. 없으면 (-9999, -9999)
+func twin(key: Vector2i) -> void:
+	if key == _twin:
+		return
+	_twin = key
+	if key.x > -9999:
+		for d: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
+			_request(key + d)
+	_clear_far()
 
 
 func _process(_delta: float) -> void:
@@ -294,12 +315,12 @@ func _process(_delta: float) -> void:
 
 
 func _near(key: Vector2i) -> bool:
-	return maxi(absi(key.x - _center.x), absi(key.y - _center.y)) <= KEEP
+	return maxi(absi(key.x - _center.x), absi(key.y - _center.y)) <= KEEP or maxi(absi(key.x - _twin.x), absi(key.y - _twin.y)) <= 1
 
 
 ## 이 구역이 지금 꼭 필요해요: 없으면 그 자리에서 만들어 올려요.
 func _ensure(key: Vector2i) -> Sector:
-	if not plan.has(key):
+	if not plan.can_make(key):
 		return null
 	if _sectors.has(key):
 		return _sectors[key]
@@ -316,7 +337,7 @@ func _ensure(key: Vector2i) -> Sector:
 
 ## 이 구역이 곧 필요할 거예요: 다른 스레드에서 만들기 시작해요.
 func _request(key: Vector2i) -> void:
-	if not plan.has(key) or _sectors.has(key) or _jobs.has(key):
+	if not plan.can_make(key) or _sectors.has(key) or _jobs.has(key):
 		return
 	if not _want.has(key):
 		_want.append(key)
@@ -341,6 +362,7 @@ static func _cook(p_plan: Region, key: Vector2i, snap: Dictionary, path: String)
 				s = Sector.from_snapshot(key, d)
 	if s == null:
 		s = Sector.generate(p_plan, key)
+	Subway.open_ways(s, p_plan)
 	if s.built:
 		s.find_zones()
 	return s
@@ -516,7 +538,7 @@ func place_name(pos: Vector2) -> String:
 
 func tile_at(cell: Vector2i) -> String:
 	# 지도 밖은 넘을 수 없는 높은 벽으로 취급해요. 아직 안 만들어진 구역은 빈칸(" ")이에요.
-	if cell.x < 0 or cell.y < 0 or cell.x >= width or cell.y >= height:
+	if not inside(cell):
 		return "H"
 	var s := _sector_at(cell)
 	if s == null:
@@ -555,7 +577,7 @@ func paving_at(x: int, y: int) -> int:
 # ---------------------------------------------------------------- 층과 건물
 
 func inside(cell: Vector2i) -> bool:
-	return cell.x >= 0 and cell.y >= 0 and cell.x < width and cell.y < height
+	return cell.x >= 0 and cell.x < width and cell.y < height and (cell.y >= 0 or cell.y < -Subway.GAP * 64 and cell.y >= low)
 
 
 func _inside(cell: Vector2i) -> bool:
@@ -590,7 +612,7 @@ func building_at(cell: Vector2i) -> int:
 
 ## 건물 안(지붕 아래의 바닥이나 문)인지
 func is_indoor(cell: Vector2i) -> bool:
-	return roof_of(cell) > 0 and "fodu^v".contains(tile_at(cell)) and inside(cell)
+	return (roof_of(cell) > 0 or cell.y < 0) and "fodu^v".contains(tile_at(cell)) and inside(cell)
 
 
 ## 같은 덩어리로 그릴 칸끼리 같은 값이 나와요 (그리기용). 0 = 건물 아님
@@ -1477,7 +1499,7 @@ func zone_barricades(zone: int) -> Array:
 
 
 func _on_border(cell: Vector2i) -> bool:
-	return cell.x <= 0 or cell.y <= 0 or cell.x >= width - 1 or cell.y >= height - 1
+	return cell.x <= 0 or cell.y == 0 or cell.x >= width - 1 or cell.y >= height - 1
 
 
 ## start에서 걸어서 닿는 땅을 훑어요. 사방이 막힌 작은 땅이면 안전 구역으로 등록하고 번호를 돌려줘요.
@@ -1756,6 +1778,7 @@ func from_save(data: Dictionary) -> void:
 	plan = Region.new(seed)
 	width = Region.TW
 	height = Region.TH
+	low = -Subway.DEEP * 64
 	start_cell = Vector2i(int(data["start"][0]), int(data["start"][1]))
 	plan.start_cell = start_cell
 	for k: Array in data.get("sectors", []):
