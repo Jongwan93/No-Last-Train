@@ -2328,6 +2328,9 @@ func dismantle() -> void:
 
 
 func open_door(cell: Vector2i) -> void:
+	if world.grilles.has(cell):
+		get_tree().call_group("prisons", "rattle", cell)
+		return
 	if locks != null and locks.stops(cell):
 		return
 	if world.toggle_door(cell):
@@ -2344,6 +2347,9 @@ func bed_first() -> bool:
 func use_door() -> bool:
 	if near_door.x < 0 or level != 0:
 		return false
+	if world.grilles.has(near_door):
+		get_tree().call_group("prisons", "bar", near_door)
+		return true
 	if world.broken_doors.has(near_door):
 		message.emit("문이 부서져서 닫을 수 없다")
 		return true

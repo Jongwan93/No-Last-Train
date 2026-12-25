@@ -32,7 +32,7 @@ func plans() -> void:
 		for r in Buildings.TYPES[t]["rooms"] + Buildings.TYPES[t].get("upper", []) + Buildings.TYPES[t].get("suite", []): if not (Buildings.ROOMS.has(r) or Interiors.FIT.has(r)): ok(false, "room " + r)
 	for r in Buildings.ROOMS:
 		for f in Buildings.ROOMS[r]: if not Buildings.FURNITURE.has(f): ok(false, "furniture " + f)
-	for f in Buildings.FURNITURE: if not (Art.has("f_%s/0" % f) if Art.ready() else IsoView.FURN_ART.has(f)): ok(false, "art " + f)
+	for f in Buildings.FURNITURE: if not (Art.ready() and Art.has("f_%s/0" % f) or IsoView.FURN_ART.has(f)): ok(false, "art " + f)
 	for t in Interiors.PLANS:
 		for pl in Interiors.PLANS[t]:
 			for r in [pl["hall"]] + pl["rooms"]: if not (Interiors.FIT.has(r) or Buildings.ROOMS.has(r)) or not Interiors.ROOM_LOOK.has(r): ok(false, "plan room " + r)

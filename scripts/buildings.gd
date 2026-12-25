@@ -25,6 +25,8 @@ const FURNITURE := {
 	"crates": {"name": "상자 더미", "loot": "planks"},
 	"cabinet": {"name": "서류함", "loot": "desk"},
 	"locker": {"name": "사물함", "loot": "locker"},
+	"bunk": {"name": "이층 침대", "loot": ""},             # 그림은 iso_view.gd의 FURN_ART
+	"cellpanel": {"name": "철창 조작반", "loot": ""},
 	"gunrack": {"name": "총기함", "loot": "guns"},
 	"armyrack": {"name": "무기고 선반", "loot": "arms"},
 	"firerack": {"name": "소방 장비대", "loot": "fire"},
@@ -208,6 +210,15 @@ const TYPES := {
 		"roof": Color("4f5a3c"), "wall": Color("7a8262"), "floor": Color("62604e")},
 	"armory": {"name": "무기고", "sign": true, "split": 1, "rooms": ["armydepot", "armydepot", "office"],
 		"roof": Color("40482f"), "wall": Color("6a7050"), "floor": Color("54534a")},
+	# 교도소 (prison.gd). 수용동은 2층짜리 복도 양옆에 감방이 늘어서요
+	"cellblock": {"name": "수용동", "sign": true, "rooms": ["storage"], "floors": [2, 2],
+		"roof": Color("666a68"), "wall": Color("a5a79e"), "floor": Color("70716c")},
+	"prisonhall": {"name": "교도소 본관", "sign": true, "split": 1, "rooms": ["office", "armsroom", "infirmary", "staffroom"], "floors": [2, 2],
+		"roof": Color("5c6266"), "wall": Color("b4b6ae"), "floor": Color("7c7a72")},
+	"prisonmess": {"name": "교도소 식당", "low": true, "rooms": ["messhall", "cookroom"],
+		"roof": Color("666a68"), "wall": Color("a5a79e"), "floor": Color("70716c")},
+	"prisonwork": {"name": "교도소 작업장", "low": true, "split": 1, "rooms": ["workshop", "storage", "workshop"],
+		"roof": Color("5a5f5e"), "wall": Color("979a92"), "floor": Color("66665f")},
 	# 아파트: 벽돌로 쌓은 낮은 것, 시멘트로 지은 것, 단지에 늘어선 높은 것
 	"apt_brick": {"name": "벽돌 아파트", "plan": "flats", "bath": true, "rooms": ["studio", "bedroom", "oneroom", "bedroom"], "floors": [4, 6], "skin": "brick",
 		"roof": Color("5a4a44"), "wall": Color("9a5140"), "floor": Color("8a6f52")},

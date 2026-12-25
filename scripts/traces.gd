@@ -53,6 +53,9 @@ const THINGS := {
 	"crates": {"name": "탄약 상자 더미", "solid": true, "fixed": true, "turn": true},
 	"genset": {"name": "발전차", "solid": true, "fixed": true, "sheer": true, "turn": true},
 	"igate": {"name": "쇠문", "solid": true, "fixed": true, "sheer": true, "turn": true}, "igateopen": {"name": "열린 쇠문", "turn": true}, "igatepost": {"name": "열린 쇠문", "turn": true},
+	# 교도소 (prison.gd)
+	"pwall": {"name": "교도소 담", "solid": true, "high": true, "up": 100.0, "sheer": true, "fixed": true, "turn": true}, "ptower": {"name": "망루", "solid": true, "high": true, "up": 150.0, "sheer": true, "fixed": true},
+	"pgate": {"name": "철문", "solid": true, "high": true, "up": 86.0, "sheer": true, "fixed": true, "turn": true}, "pgateopen": {"name": "열린 철문", "fixed": true, "turn": true},
 	"bodybag": {"name": "시신 가방", "turn": true},
 	"alarm": {"name": "비상 경보기", "solid": true, "sheer": true, "fixed": true, "art": "j_lightpost/0"},     # choices.gd
 	"hopscotch": {"flat": true},                   # 분필로 그린 사방치기

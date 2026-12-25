@@ -448,6 +448,8 @@ func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> voi
 		get_tree().call_group("fx_view", "corpse", position, look, kind, salt)
 		if kind == "mother":
 			get_tree().call_group("infants", "leave", self)
+		if has_meta("cell"):
+			get_tree().call_group("prisons", "on_down", self)
 		if kind == "fat":
 			_burst()
 		elif kind == "giant":

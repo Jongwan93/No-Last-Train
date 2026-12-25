@@ -908,3 +908,19 @@ func shot_cart(m) -> void: await cart(m, func(k): return plain(m, k, Subway.E | 
 func shot_cart_two(m) -> void: await cart(m, func(k): return plain(m, k, Subway.E | Subway.W), Vector2i(20, 33), 1.7, true)
 func shot_cart_down(m) -> void: await cart(m, func(k): return plain(m, k, Subway.N | Subway.SO), Vector2i(33, 20), 1.4, true, true, Vector2.DOWN)
 func shot_cart_dark(m) -> void: await cart(m, func(k): return plain(m, k, Subway.E | Subway.SO), Vector2i(36, 36), 1.0, true, false, Vector2(1, -1).normalized())
+## 교도소
+func jail(m, at: Vector2i, zoom: float, shut := false) -> void:
+	await campus(m, "prison", at, zoom); var key: Vector2i = m.world.plan.places.find_key("prison"); m.set_process(false)
+	for z in m.zombies.get_children(): if not z.has_meta("cell") and shut: z.queue_free()
+	if shut: await create_timer(0.3).timeout; m.prison.push_gate(key); await create_timer(1.0).timeout
+	m._follow(); m.cam.reset_smoothing(); await create_timer(0.5).timeout; m.player.health = 100.0
+func shot_jail_far(m) -> void: await jail(m, Vector2i(30, 32), 0.32)
+func shot_jail_gate(m) -> void: await jail(m, Vector2i(2, 32), 0.8, true)
+func shot_jail_yard(m) -> void: await jail(m, Vector2i(26, 32), 0.6, true)
+func shot_jail_hall(m) -> void: await jail(m, Vector2i(24, 16), 1.0, true)
+func shot_jail_near(m) -> void: await jail(m, Vector2i(22, 16), 1.9, true)
+func shot_jail_room(m) -> void:
+	await jail(m, Vector2i(13, 17), 1.4, true); await create_timer(0.3).timeout
+	for c in m.world.furniture: if m.world.furniture[c]["type"] == "cellpanel" and absi(c.y - m.world.cell_of(m.player.position).y) < 12: for d in WorldMap.DIRS: if m.world.walkable(c + d, 0): m.player.position = m.world.center_of(c + d)
+	m.set_process(true); await create_timer(0.9).timeout; m.prison.touch(); await create_timer(0.4).timeout
+func shot_jail_wall(m) -> void: await jail(m, Vector2i(30, 56), 1.0, true)

@@ -12,7 +12,7 @@ const TYPES := {
 	"house": [0.42, 0, 0.0], "office": [0.35, 1, 0.12], "warehouse": [0.5, 1, 0.1], "garage": [0.4, 1, 0.08],
 	"convenience": [0.25, 1, 0.3], "grocer": [0.35, 1, 0.25], "department": [0.5, 2, 0.5], "bookstore": [0.35, 1, 0.12],
 	"police": [0.7, 2, 0.45], "hospital": [0.2, 1, 0.1], "unimain": [0.15, 1, 0.05], "uniward": [0.2, 1, 0.1], "unicancer": [0.3, 1, 0.1], "unier": [0.05, 1, 0.0], "unibirth": [0.4, 2, 0.15], "museum": [0.7, 2, 0.6], "school": [0.35, 1, 0.1],
-	"firehouse": [0.4, 1, 0.1], "barracks": [0.75, 2, 0.4], "armory": [0.95, 2, 0.7], "bank": [0.9, 2, 0.8],
+	"firehouse": [0.4, 1, 0.1], "barracks": [0.75, 2, 0.4], "armory": [0.95, 2, 0.7], "cellblock": [0.0, 2, 0.0], "prisonhall": [0.5, 2, 0.2], "prisonwork": [0.6, 1, 0.0], "bank": [0.9, 2, 0.8],
 }
 const OTHER := [0.3, 1, 0.12]
 const GRADE_NAME: Array[String] = ["헐거운 현관 자물쇠다", "제법 단단한 자물쇠다", "좋은 자물쇠다. 쉽지 않겠다"]

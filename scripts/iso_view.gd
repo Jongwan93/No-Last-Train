@@ -73,6 +73,10 @@ const FURN_ART := {
 	"grill": [[0.12, 0.15, 0.88, 0.8, 0, 14, "7a5a3a"], [0.36, 0.34, 0.64, 0.62, 14, 17, "2a2a2c"]],
 	"bench": [[0.05, 0.15, 0.95, 0.5, 5, 10, "8a6a42"], [0.1, 0.2, 0.18, 0.45, 0, 5, "4a4f55"], [0.82, 0.2, 0.9, 0.45, 0, 5, "4a4f55"]],
 	"firstaid": [[0.15, 0.04, 0.85, 0.32, 0, 34, "e4e4de"], [0.44, 0.32, 0.56, 0.35, 12, 28, "c0392b"], [0.34, 0.32, 0.66, 0.35, 17, 23, "c0392b"]],
+	"bunk": [[0.06, 0.02, 0.12, 0.08, 0, 46, "5a6266"], [0.88, 0.02, 0.94, 0.08, 0, 46, "5a6266"], [0.06, 0.92, 0.12, 0.98, 0, 46, "5a6266"], [0.88, 0.92, 0.94, 0.98, 0, 46, "5a6266"],
+		[0.08, 0.04, 0.92, 0.96, 9, 14, "8f948c"], [0.14, 0.08, 0.86, 0.26, 14, 17, "c9c8bc"], [0.08, 0.04, 0.92, 0.96, 32, 37, "8a7f6c"], [0.14, 0.08, 0.86, 0.26, 37, 40, "c9c8bc"]],
+	"cellpanel": [[0.04, 0.0, 0.96, 0.4, 0, 26, "5c6660"], [0.04, 0.0, 0.96, 0.16, 26, 48, "4b5550"], [0.12, 0.2, 0.2, 0.32, 26, 33, "a33a2c"], [0.28, 0.2, 0.36, 0.32, 26, 33, "a33a2c"], [0.44, 0.2, 0.52, 0.32, 26, 33, "a33a2c"], [0.6, 0.2, 0.68, 0.32, 26, 33, "a33a2c"], [0.76, 0.2, 0.84, 0.32, 26, 33, "c9b04a"],
+		[0.14, 0.16, 0.5, 0.18, 32, 44, "d8d4c2"], [0.6, 0.16, 0.86, 0.18, 34, 42, "2a2f2c"]],
 	"bed": [[0.06, 0.0, 0.94, 0.08, 0, 24, "6b4a2e"], [0.06, 0.08, 0.94, 0.96, 0, 9, "6b4a2e"],
 		[0.1, 0.08, 0.9, 0.93, 9, 14, "e8e4da"], [0.25, 0.1, 0.75, 0.3, 14, 18, "ffffff"], [0.1, 0.42, 0.9, 0.93, 14, 16, "4a6fa5"]],
 	"wardrobe": [[0.08, 0.0, 0.92, 0.45, 0, 50, "7a5230"], [0.06, 0.0, 0.94, 0.47, 50, 53, "5e3d22"],
@@ -828,7 +832,12 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 	if not world.bridges.is_empty():
 		_draw_bridge(cell)
 	if PROPS.contains(t):
-		_put_prop(cell, t, 0.35 if t == "t" and veil and _covers(cell, 60.0, body) else 1.0)
+		var up := 0.0
+		if veil and t == "t":
+			up = 60.0
+		elif veil and t == "J" and absf(_iso_t(x + 0.5, cell.y + 0.5).x - body.x) < 50.0:
+			up = _high_of(sec.things.get(cell, {}))          # 높은 담 바로 뒤에 선 나도 비쳐 보여요
+		_put_prop(cell, t, 0.35 if up > 0.0 and _covers(cell, up, body) else 1.0)
 		return
 	if t == "T":
 		_draw_trader(cell)
@@ -1154,7 +1163,7 @@ func _draw_wire(cell: Vector2i, rot: int, front: bool) -> void:
 ## 비스듬히 뻗은 벽은 시선이 듬성듬성 닿아서, 바로 앞의 바닥이 보이면 벽도 보이는 거예요.
 func _wall_seen(cell: Vector2i) -> bool:
 	for dir: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.UP, Vector2i.LEFT, Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
-		if sight.cell_seen(cell + dir) and not Sight.WALLS.contains(world.tile_at(cell + dir)):
+		if sight.cell_seen(cell + dir) and not (Sight.WALLS + "J").contains(world.tile_at(cell + dir)):
 			return true
 	return false
 
@@ -1811,6 +1820,9 @@ func _drop_oldest(made: Dictionary, limit: int) -> void:
 ## 나무, 문, 가구 같은 것 하나를 그려요. 모습을 바꾸는 값들을 숫자 하나로 모아 두고, 그게 달라졌을 때만 다시 만들어요.
 func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 	if alpha < 1.0:
+		if t == "J":
+			_draw_thing(cell, world.thing_at(cell), 0.0, alpha)
+			return
 		_draw_tree(cell, alpha)
 		return
 	var look := 0
@@ -1862,7 +1874,7 @@ func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 	else:
 		made.rebase(Vector2(_ox, _oy))
 	_join(made)
-	_batch.cols.append_array(made.cols if _see_all() or sight.cell_seen(cell) or (t in "wdo" and _wall_seen(cell)) else made.dimmed(0.5 - 0.3 * _dusk()))
+	_batch.cols.append_array(made.cols if _see_all() or sight.cell_seen(cell) or (t in "wdo" and _wall_seen(cell)) or (t == "J" and _high_of(world.thing_at(cell)) > 0.0 and _wall_seen(cell)) else made.dimmed(0.5 - 0.3 * _dusk()))
 
 
 ## 어두운 정도를 네 단계로 나눠요 (조금 어두워질 때마다 색을 다시 만들지 않게).
@@ -2351,6 +2363,13 @@ func _draw_street(x: int, y: int, pts: PackedVector2Array, paved: bool, h: int) 
 		var c := _iso_t(x + 0.35 + float(h % 4) * 0.1, y + 0.5)
 		var tilt := Vector2(5, 2) if h & 64 else Vector2(5, -2)
 		_m.poly(PackedVector2Array([c, c + tilt, c + tilt + Vector2(-3, 3), c + Vector2(-3, 3)]), Color("8a8676") if h & 32 else Color("6a5232"))
+
+
+## 남긴 것이 뒤에 선 사람을 가릴 만큼 높으면 그 높이
+static func _high_of(t: Dictionary) -> float:
+	if t.is_empty() or t["id"] == "part":
+		return 0.0
+	return float(t.get("up", Traces.THINGS[t["id"]].get("up", 0.0)))
 
 
 func _covers(cell: Vector2i, h: float, point: Vector2) -> bool:
@@ -3033,6 +3052,9 @@ func _box_art(q: Array[Vector2], lo: Vector2, up: Vector2, base: Color, salt: in
 
 ## 들어가 있는 건물의 벽: 안이 보이게 낮게 잘라서 그려요.
 func _draw_wall_stub(cell: Vector2i) -> void:
+	if world.grilles.has(cell):
+		_draw_bars(cell, false, true)
+		return
 	if cell.y < 0:
 		_deep_wall(cell)
 		return
@@ -3428,7 +3450,32 @@ func _metro_sign(cell: Vector2i, h: float, alpha: float) -> void:
 
 
 ## 들어가 있는 건물의 문. 닫힌 문은 문짝이 서 있고, 열린 문은 문틀만 있어요.
+## 감방의 쇠창살. 문이면 칸 가운데의 문짝, 아니면 붙박이 (prison.gd)
+func _draw_bars(cell: Vector2i, door: bool, closed: bool) -> void:
+	var x := float(cell.x)
+	var y := float(cell.y)
+	var iron := Color("59615f")
+	var rust := Color("6b5648")
+	var gone := world.broken_doors.has(cell)
+	_slab(x, y + 0.44, x + 1.0, y + 0.56, 0.0, 3.0, Color("73756e"))
+	if door and not closed:
+		var high := 0.0 if not gone else 3.0
+		for i in 6:
+			_slab(x + 0.06, y + 0.52 - 0.09 * i, x + 0.11, y + 0.56 - 0.09 * i, high, 46.0, rust if i % 3 == 1 else iron)
+		_slab(x + 0.05, y, x + 0.12, y + 0.56, 43.0, 46.0, iron)
+	else:
+		for i in 7:
+			_slab(x + 0.05 + 0.145 * i, y + 0.48, x + 0.09 + 0.145 * i, y + 0.52, 3.0, 48.0, rust if (i + cell.x) % 4 == 1 else iron)
+		_slab(x, y + 0.46, x + 1.0, y + 0.54, 24.0, 27.0, iron.lightened(0.05))
+		if door:
+			_slab(x + 0.72, y + 0.42, x + 0.9, y + 0.6, 20.0, 31.0, Color("3c423f"))
+	_slab(x, y + 0.45, x + 1.0, y + 0.55, 48.0, 52.0, iron.darkened(0.15))
+
+
 func _draw_door(cell: Vector2i, closed: bool) -> void:
+	if world.grilles.has(cell):
+		_draw_bars(cell, true, closed)
+		return
 	if cell.y < 0 and Subway.train_row(world.plan, cell) >= 0:
 		_train(cell, "d" if closed else "o")
 		return
@@ -3466,7 +3513,7 @@ func _draw_furniture(cell: Vector2i) -> void:
 	if f.is_empty():
 		return
 	var rot: int = f["rot"]
-	if Art.ready():
+	if Art.ready() and Art.has("f_%s/%d" % [f["type"], rot]):
 		# 다 뒤진 가구는 조금 어두워요.
 		var tone := 1.0 if not f["searched"] or Buildings.FURNITURE[f["type"]]["loot"] == "" else 0.84
 		_prop_art("f_%s/%d" % [f["type"], rot], _iso_t(cell.x + 0.5, cell.y + 0.5), Color(tone, tone, tone))

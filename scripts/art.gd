@@ -74,6 +74,7 @@ const FACADES := {
 	"office": ["glassblue", "glassdark", "glassgreen", "panel", "officetel", "limestone", "glassblue", "whitemodern"],
 	"warehouse": ["metal"], "garage": ["metal"], "hangar": ["metal"], "depot": ["metal"], "gym": ["metal"], "factory": ["plant"],
 	"police": ["police"], "firehouse": ["fire"], "museum": ["culture"], "school": ["school"], "terminal": ["glassgreen"], "tower": ["glassdark"],
+	"cellblock": ["military"], "prisonmess": ["military"], "prisonwork": ["metal"], "prisonhall": ["police"],
 	"barracks": ["military"], "armory": ["military"],
 	"apt_brick": ["brickred", "bricktan", "brickdark", "villa", "limestone"], "apt_cement": ["officetel", "concrete", "whitemodern", "villa"],
 	"apt_korea": ["danji"],

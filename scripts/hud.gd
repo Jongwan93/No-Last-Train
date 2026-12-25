@@ -382,7 +382,7 @@ func toggle_world_map() -> void:
 		_wm_root.add_child(l)
 	# 큰 장소는 점으로 표시해요.
 	for key: Vector2i in plan.places:
-		var mark: Variant = {"military": Color("d8523f"), "airport": Color("6fd0f0"), "port": Color("4a78e0"), "beach": Color("f0a04a")}.get(plan.places[key])
+		var mark: Variant = {"military": Color("d8523f"), "airport": Color("6fd0f0"), "port": Color("4a78e0"), "beach": Color("f0a04a"), "prison": Color("c9b27a")}.get(plan.places[key])
 		if mark == null:
 			continue
 		var dot := ColorRect.new()

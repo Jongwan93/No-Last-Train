@@ -50,6 +50,9 @@ const PLANS := {
 	"passage": [{"shape": "bare", "hall": "waiting", "rooms": []}],
 	"office": [{"shape": "spine", "bw": 7, "bd": 5, "hall": "officelobby", "rooms": ["cubiclehall", "meeting", "cubiclehall", "staffroom", "bath"]},
 		{"shape": "open", "core": true, "hall": "cubiclehall", "rooms": ["meeting", "bath"]}],
+	"cellblock": [{"shape": "cells", "hall": "guardroom", "rooms": []}],
+	"prisonhall": [{"shape": "spine", "bw": 4, "bd": 4, "hall": "policelobby", "rooms": ["armsroom", "cubiclehall", "infirmary", "staffroom"]}],
+	"prisonmess": [{"shape": "open", "hall": "messhall", "rooms": ["cookroom", "storage"]}],
 	"police": [{"shape": "spine", "bw": 6, "bd": 5, "hall": "policelobby", "rooms": ["cubiclehall", "armsroom", "cells", "cubiclehall", "armsroom"]}],
 }
 
@@ -88,6 +91,7 @@ const LOOKS := {
 	"bath": {"floor": "floor_small", "tint": "b8d4dc", "wall": "bath", "paint": "c0dae0", "cap": "4a7080"},
 	"kitchen": {"floor": "floor_small", "tint": "d0d4d0", "wall": "kitchen", "paint": "e2e6e2", "cap": "6a7274"},
 	"store": {"floor": "floor_bare", "tint": "a8a69e", "wall": "store", "paint": "a6a69e", "cap": "4a4a46"},
+	"jail": {"floor": "floor_bare", "tint": "9a9f98", "wall": "store", "paint": "98a096", "cap": "3c4440"},
 	"shop": {"floor": "floor_tile", "tint": "e4dccc", "wall": "shop", "paint": "ece6da", "cap": "5a564e"},
 }
 
@@ -99,6 +103,7 @@ const ROOM_LOOK := {
 	"nicu": "baby", "nursery": "baby", "familyroom": "baby", "delivery": "baby",
 	"deptfirst": "dept", "bagroom": "dept", "fashion": "shop", "shop": "shop", "gallery": "dept", "hotellobby": "hotellobby", "motellobby": "motel",
 	"hotelroom": "hotel", "hotellounge": "hotel", "motelroom": "motel", "motellounge": "motel", "suitebath": "bath", "bath": "bath", "cookroom": "kitchen",
+	"guardroom": "jail", "cellhall": "jail", "cell": "jail", "cellfar": "jail", "messhall": "jail",
 	"storage": "store", "armsroom": "store", "cells": "store", "malllobby": "lobby", "officelobby": "lobby", "policelobby": "lobby",
 	"cubiclehall": "office", "meeting": "office", "staffroom": "office", "office": "office",
 }
@@ -106,7 +111,7 @@ const ROOM_LOOK := {
 const BASE_LOOK := {
 	"karaoke": "karahall", "hostess": "vip", "pcbang": "pc", "bar": "pub", "cafe": "cafe", "convenience": "conv", "grocer": "market", "bookstore": "book", "restaurant": "eat",
 	"bbq": "grill", "chinese": "china", "academy": "class", "school": "class", "hospital": "hosp", "unimain": "hosp", "uniward": "hosp", "unicancer": "hosp", "unier": "hosp", "unibirth": "baby", "passage": "hosp", "mall": "lobby", "department": "dept", "hotel": "hotel", "motel": "motel",
-	"office": "office", "police": "lobby", "shop": "shop", "warehouse": "store", "depot": "store", "factory": "store", "garage": "store", "museum": "dept", "terminal": "lobby",
+	"office": "office", "police": "lobby", "prisonhall": "lobby", "cellblock": "jail", "prisonmess": "jail", "prisonwork": "store", "shop": "shop", "warehouse": "store", "depot": "store", "factory": "store", "garage": "store", "museum": "dept", "terminal": "lobby",
 }
 
 ## 가구 놓는 차례. 자리가 없거나 문을 막으면 알아서 건너뛰어요.
@@ -153,6 +158,11 @@ const FIT := {
 	"nicu": [["line", "N", ["incubator"], 0], ["line", "S", ["incubator"], 0], ["mid", "W", "cabinet"], ["mid", "E", "medcart"], ["grid", ["incubator", "incubator", "medcart"], 2, 2, 2, 0]],
 	"nursery": [["grid", ["crib"], 1, 2, 1, 0], ["line", "W", ["sink", "cabinet"], 2], ["mid", "E", "loungesofa"]],
 	"familyroom": [["line", "N", ["curtainbed", "crib", "loungesofa"], 0], ["line", "S", ["curtainbed", "crib", "medcart"], 0], ["mid", "W", "tv"], ["mid", "E", "sink"]],
+	"guardroom": [["mid", "S", "cellpanel"], ["line", "W", ["locker", "desk", "gunrack"], 3], ["mid", "E", "bench"], ["mid", "E", "cabinet"]],
+	"cellhall": [],
+	"cell": [["line", "N", ["bunk", "sink", "toilet"], 0]],
+	"cellfar": [["line", "S", ["bunk", "sink", "toilet"], 0]],
+	"messhall": [["door", "drinkmachine", 1], ["line", "W", ["bench"], 0], ["rows", ["dinetable"], 2]],
 	"infirmary": [["line", "N", ["curtainbed"], 3], ["line", "W", ["firstaid", "desk"], 2], ["mid", "E", "sink"]],
 	"pharmacy": [["door", "register", 1], ["line", "N", ["firstaid"], 0], ["line", "W", ["firstaid", "cooler"], 4], ["rows", ["gondola"], 3], ["mid", "S", "bench"]],
 	"fashion": [["door", "register", 1], ["line", "N", ["clothesrack", "clothesrack", "mannequin"], 0], ["line", "W", ["fitting", "fitting", "bagshelf", "clothesrack"], 6], ["grid", ["clothesrack", "mannequin", "clothesrack"], 2, 2, 2, 0], ["mid", "S", "plant"]],
@@ -209,6 +219,9 @@ static func split(w: Sector, rng: RandomNumberGenerator, room: Rect2i, plan: Dic
 	if plan["shape"] == "bare":
 		out.append([room, "corridor"])
 		return true
+	if plan["shape"] == "cells":
+		_cells(w, room, out, gaps)
+		return true
 	if plan["shape"] == "spine" and long >= 9 and deep >= 7:
 		_spine(w, rng, room, turn, long, deep, plan, k, out, gaps)
 		return true
@@ -263,6 +276,31 @@ static func _open(w: Sector, rng: RandomNumberGenerator, room: Rect2i, turn: boo
 			from = to + 1
 		back += 1
 	out.push_front([_rect(room, turn, 0, v0, long - back, deep - v0), plan["hall"]])
+
+
+## 수용동: 서쪽 끝에 교도관실, 가운데 복도, 양옆에 감방. 감방 자리는 prison.gd의 cells_of와 같아야 해요
+static func _cells(w: Sector, room: Rect2i, out: Array[Array], gaps: Dictionary) -> void:
+	var o := room.position
+	for v in room.size.y:
+		w.set_tile(o + Vector2i(5, v), "w")
+	for v: int in [5, 6]:
+		w.set_tile(o + Vector2i(5, v), "f")
+		gaps[o + Vector2i(5, v)] = true
+	for u in range(6, room.size.x):
+		w.set_tile(o + Vector2i(u, 4), "w")
+		w.set_tile(o + Vector2i(u, 7), "w")
+	out.append([Rect2i(o, Vector2i(5, room.size.y)), "guardroom"])
+	out.append([Rect2i(o + Vector2i(6, 5), Vector2i(room.size.x - 6, 2)), "cellhall"])
+	for i in (room.size.x - 5) / 4:
+		var u := 6 + i * 4
+		for v: int in [0, 1, 2, 3, 8, 9, 10, 11]:
+			if u + 3 < room.size.x:
+				w.set_tile(o + Vector2i(u + 3, v), "w")
+		for v: int in [4, 7]:
+			w.set_tile(o + Vector2i(u + 1, v), "d")
+			gaps[o + Vector2i(u + 1, v)] = true
+		out.append([Rect2i(o + Vector2i(u, 0), Vector2i(3, 4)), "cell"])
+		out.append([Rect2i(o + Vector2i(u, 8), Vector2i(3, 4)), "cellfar"])
 
 
 static func _spine(w: Sector, rng: RandomNumberGenerator, room: Rect2i, turn: bool, long: int, deep: int, plan: Dictionary, k: int, out: Array[Array], gaps: Dictionary) -> void:

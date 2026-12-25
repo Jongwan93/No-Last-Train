@@ -234,6 +234,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] A dead subway: a station in every town, joined by tunnels you can walk
 - [x] Last trains stopped in the dark, still full, and people who live behind barricades on the platforms
 - [x] A hand-pumped railcar: learn how it is built, put it on the tracks, and lean into the forks to ride between towns
+- [x] Prisons beyond the towns: high walls and a steel gate make the best base there is, once you deal with the inmates still locked in their cells, and the locks that rust through at night
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

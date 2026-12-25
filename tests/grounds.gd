@@ -1,0 +1,84 @@
+extends "res://tests/base.gd"
+## 도시 밖의 큰 곳들: 교도소 (prison.gd)
+func boot() -> Node: return super.boot()
+func clear_out(m) -> void:
+	for z in m.zombies.get_children(): m.zombies.remove_child(z); z.queue_free()
+## 걸어서 닿는 칸들 (문은 열린 것으로 쳐요)
+func reach(s: Sector, from: Vector2i, doors := "od") -> Dictionary:
+	var seen := {from: true}; var queue := [from]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		for d in WorldMap.DIRS:
+			var nb: Vector2i = c + d
+			if not seen.has(nb) and s.has(nb) and (".,:f^v" + doors).contains(s.tile_at(nb)): seen[nb] = true; queue.append(nb)
+	return seen
+func plan(m) -> void:
+	for sd in [777, 5, 91, 12, 99]:
+		var p := Region.new(sd); var n := {}
+		for k in p.places:
+			if not Places.BEYOND.has(p.places[k]): continue
+			n[p.places[k]] = n.get(p.places[k], 0) + 1
+			if p.sites.has(k) or p.stops.has(k) or p.shafts.has(k) or p.is_wet(k) or p.roads_at(k) & 1 == 0: ok(false, "bad ground %s" % k)
+		for id in Places.BEYOND: ok(n.get(id, 0) == Places.BEYOND[id]["count"], "seed %d: %d %s" % [sd, n.get(id, 0), id])
+		ok(Region.new(sd).places == p.places, "same seed, same places")
+	var q := Region.new(777); ok(q.density_at(q.places.find_key("prison")) > 1.0, "crowded"); await process_frame
+## 지은 모양: 담에는 철문 말고 틈이 없고, 안은 다 걸어서 닿아요
+func jail(m) -> void:
+	for sd in [777, 5]:
+		var p := Region.new(sd); var key: Vector2i = p.places.find_key("prison"); var s := Sector.generate(p, key); var o := key * 64
+		var out := reach(s, o + Vector2i(1, 31)); var yard: Vector2i = o + Vector2i(30, 32)
+		ok(out.has(yard), "in through the open gate")
+		for y in Prison.GATE: ok(s.things.get(o + Vector2i(6, y), {}).get("id", "") == "pgateopen", "gate leaf %d" % y); s.set_tile(o + Vector2i(6, y), "J")
+		ok(not reach(s, o + Vector2i(1, 31)).has(yard), "no other way in"); var inside := reach(s, yard); var lost := 0
+		for y in range(o.y + 7, o.y + 57): for x in range(o.x + 7, o.x + 57): lost += int(".,f".contains(s.tile_at(Vector2i(x, y))) and not inside.has(Vector2i(x, y)))
+		ok(lost == 0, "every corner can be walked to (%d lost)" % lost); var blocks := s.buildings.filter(func(b): return b["type"] == "cellblock"); ok(blocks.size() == 2 and s.buildings.size() == 5, "two blocks, five buildings")
+		for b in blocks:
+			var cells := Prison.cells_of(b); var good := 0
+			for d in cells: good += int(s.tile_at(d) == "d" and s.tile_at(d + Vector2i(1, 0)) == "w" and s.furniture.values().size() > 0 and (s.tile_at(d + Vector2i.UP) == "f" or s.tile_at(d + Vector2i.UP) == "f"))
+			ok(cells.size() == 12 and good == 12, "twelve barred cells (%d good)" % good)
+			var r := Buildings.rect_of(b); ok(s.furniture.keys().any(func(c): return r.has_point(c) and s.furniture[c]["type"] == "cellpanel"), "a lever board"); ok(s.furniture.keys().filter(func(c): return r.has_point(c) and s.furniture[c]["type"] == "bunk").size() >= 12, "bunks")
+			ok(s.things.keys().any(func(c): return r.has_point(c) and s.things[c].has("text")), "something to read")
+		ok(s.vehicles.size() >= 3, "%d vehicles" % s.vehicles.size())
+	await process_frame
+## 놀이: 갇힌 놈, 철창, 열쇠, 조작반, 담 안의 거점, 녹슨 자물쇠, 저장
+func prison(m) -> void:
+	await create_timer(0.4).timeout; var w = m.world; var p = m.player; var J = m.prison; var key: Vector2i = w.plan.places.find_key("prison"); var o := key * 64
+	m.locks.on = false; p.position = w.center_of(o + Vector2i(14, 26)); w.focus(p.position)
+	for i in 60:
+		await create_timer(0.1).timeout
+		if J._blocks.has(key): break
+	ok(J._blocks.has(key), "the prison is known"); await create_timer(1.0).timeout; m.set_process(false)
+	var held: Array = m.zombies.get_children().filter(func(z): return z.has_meta("cell")); ok(held.size() > 10 and held.size() < 25, "%d behind bars" % held.size())
+	for z in m.zombies.get_children(): if not z.has_meta("cell"): z.queue_free()
+	await create_timer(0.3).timeout; ok(held.all(func(z): return w.pens.has(w.cell_of(z.position))), "each in a cell")
+	var id: Vector3i = held[0].get_meta("cell"); var door := Vector2i(id.x, id.y); var hall := door + (Vector2i.DOWN if w.pens.has(door + Vector2i.UP) else Vector2i.UP)
+	ok(w.sight_clear(w.center_of(hall), w.center_of(door - (hall - door))) and w.reach_clear(w.center_of(hall), w.center_of(door - (hall - door))), "seen and speared through the bars")
+	w.damage_barrier(door, 9999.0); ok(w.tile_at(door) == "d", "bars do not break"); ok(not w.toggle_door(door), "and do not open by hand")
+	p.position = w.center_of(hall); p.look = Vector2.ZERO; await create_timer(0.2).timeout; p.health = 100.0; p._look_around(); ok(p.near_door == door, "at the bars"); p.use_door(); ok(w.tile_at(door) == "d", "locked without a key")
+	J.keys[key] = true; p.use_door(); ok(w.tile_at(door) == "o" and not held[0].has_meta("cell") and J.emptied.has(id), "the key opens one"); p.health = 100.0
+	held[0].position = w.center_of(door - (hall - door)); held[0].state = Zombie.State.WANDER; J.shut_cell(door); ok(w.tile_at(door) == "d" and held[0].has_meta("cell") and not J.emptied.has(id), "shut in again")
+	held[0].hurt(9999.0, p.position); await create_timer(0.6).timeout; ok(J.emptied.has(id) and not is_instance_valid(J._live.get(id)), "a dead one stays dead")
+	# 철문을 닫으면 담 안이 다 내 집
+	p.position = w.center_of(o + Vector2i(7, 32)); await create_timer(0.6).timeout; ok(J.near == "gate" and J.hint() != "", "by the gate"); ok(not J.gate_shut(key) and not w.homes.has(key), "open at first")
+	var z2: Zombie = m.make_zombie_at(w.center_of(o + Vector2i(30, 32))); z2.set_physics_process(false); z2.set_process(false); J.push_gate(key); ok(J.gate_shut(key) and not w.homes.has(key), "shut, but not alone")
+	ok(not w.walkable(o + Vector2i(6, 31), 0) and not w.can_break_fence(o + Vector2i(6, 31)), "nothing gets through"); z2.queue_free(); await create_timer(1.0).timeout
+	ok(w.homes.has(key) and w.is_my_zone(o + Vector2i(30, 32)) and w.is_base(o + Vector2i(30, 32)) and w.by_zone(o + Vector2i(30, 32)), "all of it is mine"); ok(not w.is_settlement(o + Vector2i(30, 32)) and w.zone_of(o + Vector2i(3, 32)) < 0, "but not the road")
+	var was: int = m.zombies.get_child_count(); m._add_zombies(key, 12); ok(m.zombies.get_children().all(func(z): return z.has_meta("cell") or not J.inside_of(key).has_point(w.cell_of(z.position))), "none wander in"); ok(m.zombies.get_child_count() >= was, "")
+	for z in m.zombies.get_children(): if not z.has_meta("cell"): z.queue_free()
+	ok(w.place_facility(o + Vector2i(30, 31), "D") and w.free_bed() == o + Vector2i(30, 31), "room for people")
+	# 녹슨 자물쇠
+	var left: int = J.still_in(key).size(); await process_frame; ok(J.break_one() and J.still_in(key).size() == left - 1, "a lock gives way (%d left)" % (left - 1)); await create_timer(0.7).timeout; ok(not w.homes.has(key), "no longer safe")
+	for z in m.zombies.get_children(): if not z.has_meta("cell"): z.queue_free()
+	await create_timer(0.7).timeout; ok(w.homes.has(key), "safe again")
+	# 조작반
+	var b: Dictionary = J._blocks[key][0]; var at := Vector2i(-1, -1)
+	for c in w.furniture: if w.furniture[c]["type"] == "cellpanel" and Buildings.rect_of(b).has_point(c): at = c
+	for d in WorldMap.DIRS: if w.walkable(at + d, 0): p.position = w.center_of(at + d)
+	await create_timer(0.6).timeout; ok(J.touch() and m.ask != null, "the board answers"); var a = m.ask; print(a.text()); ok(a.text().contains("모두 열기"), "opens them all"); J.pull_all(b, true); p.health = 100.0
+	ok(Prison.cells_of(b).keys().all(func(d): return w.tile_at(d) == "o"), "every cell open"); for z in m.zombies.get_children(): if not z.has_meta("cell"): z.queue_free()
+	await create_timer(0.4).timeout; J.pull_all(b, false); ok(Prison.cells_of(b).keys().filter(func(d): return w.tile_at(d) == "d").size() >= 11, "and shut")
+	# 위층
+	var i: int = w.building_at(Vector2i(b["x"] + 2, b["y"] + 5)); p.position = w.center_of(w.floors.landing(Buildings.stair_up(b, 0), 0)); w.floors.go(i, 1); p.floor_changed.emit(); await create_timer(0.8).timeout
+	var up: Array = m.zombies.get_children().filter(func(z): return z.floor_at == 1); ok(up.size() > 3 and up.all(func(z): return z.has_meta("cell") and z.visible), "%d upstairs" % up.size()); w.floors.go(i, 0); p.floor_changed.emit(); await create_timer(0.3).timeout
+	ok(up.all(func(z): return not is_instance_valid(z) or not z.visible), "they stay up there")
+	var save: Dictionary = JSON.parse_string(JSON.stringify(J.to_save())); var n: int = J.emptied.size(); J.from_save(save); ok(J.emptied.size() == n and J.keys.has(key) and w.homes.has(key), "remembered"); await create_timer(0.7).timeout; ok(J._blocks.has(key), "learned again")

@@ -63,6 +63,7 @@ var events: WorldEvents           # 헬기, 보급품, 떠도는 무리
 var radio: Radio
 var corpses: Corpses
 var infants: Infants
+var prison: Prison
 var music: Music
 var garage: Garage
 var company: Company
@@ -343,6 +344,12 @@ func _ready() -> void:
 	infants.world = world
 	infants.player = player
 	add_child(infants)
+	prison = Prison.new()
+	prison.main = self
+	prison.world = world
+	prison.player = player
+	add_child(prison)
+	cycle.night_started.connect(prison.on_night)
 	view.under.append(infants)
 	view.infants = infants
 	ambience.corpses = corpses
@@ -526,7 +533,7 @@ func _process(delta: float) -> void:
 		fire_lamp.energy = world.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
 	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + radio.eaves.marks()
-	player.talk_hint = forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null else (choices.hint() if infants.near == "" else infants.hint()))
+	player.talk_hint = prison.hint() if prison.near != "" else forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null else (choices.hint() if infants.near == "" else infants.hint()))
 	hud.refresh(player)
 	_update_settlements(delta)
 	if not _raid_checked and not cycle.is_night and cycle.clock >= _raid_time:
@@ -818,7 +825,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						_touch_pet()
 					elif player.near_lift:
 						lift.press()
-					elif player.vehicle == null and (infants.touch() or forts.touch() or story.touch() or people.touch() or choices.touch()):
+					elif player.vehicle == null and (infants.touch() or prison.touch() or forts.touch() or story.touch() or people.touch() or choices.touch()):
 						pass
 					elif player.near_note.x >= 0:
 						read_note()
@@ -1905,7 +1912,7 @@ func _stream_zombies() -> void:
 			if z.has_meta("nest") and z.get_meta("nest") == key:
 				var c := world.cell_of(z.position)
 				_nests[key].append([c.x, c.y, z.kind])
-			else:
+			elif not z.has_meta("cell"):
 				far[key] += 1
 		elif _zactive.has(key) or _cheb(key, pk) < 3:
 			continue
@@ -1972,7 +1979,7 @@ func _add_zombies(key: Vector2i, n: int) -> void:
 	while n > 0 and tries < 400:
 		tries += 1
 		var cell := world.random_open_in(key, rng, true)
-		if cell.x < 0 or world.is_settlement(cell):
+		if cell.x < 0 or world.is_settlement(cell) or world.pens.has(cell) or world.zone_of(cell) == WorldMap.HOME:
 			continue
 		if Vector2(cell - world.start_cell).length() < 10.0:
 			continue
@@ -2065,6 +2072,8 @@ func _on_floor_changed() -> void:
 	if fl.now == 0 or fl.fresh.has(id) or world.wards.values().any(func(r: Rect2i) -> bool: return r.encloses(fl.rect)):
 		return
 	fl.fresh[id] = true
+	if world.buildings.get(fl.bid, {}).get("type", "") == "cellblock":
+		return                          # 수용동 위층에는 갇힌 놈들뿐이에요 (prison.gd)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var want := fl.rect.get_area() / 95.0 * world.plan.density_at(world.sector_key(fl.rect.position)) * Difficulty.zombie_count / 200.0 if world.plan != null else 0.0

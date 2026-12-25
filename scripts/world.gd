@@ -53,6 +53,7 @@ const NAMES: Array[String] = ["민준", "서연", "도윤", "하은", "지호", 
 	"영숙", "재훈", "미경", "동현", "은정", "상우", "혜린", "기태", "정아", "용수", "가람", "선영", "태호", "윤슬", "경민", "주희"]
 const TRAP_DAMAGE := 60.0
 const WARD := 1000000000          # 요새의 안전 구역 번호
+const HOME := WARD + 1            # 담으로 둘러싸인 큰 거점(교도소)의 안전 구역 번호
 const ZONE_MAX_CELLS := 120   # 이보다 넓으면 안전 구역으로 안 쳐요
 const MAP_SIZE := 96          # (자동 시험용 지도에서만) 시작 지점에서 먼 정도를 재는 기준
 const RESUPPLY_CHANCE := 0.12     # 아침마다 멀리 있는 빈 상자가 다시 채워질 확률
@@ -163,6 +164,9 @@ var _zone_of := {}            # 칸 → 안전 구역 번호
 var _zones := {}              # 안전 구역 번호 → {"cells", "walls", "trader", "mine"}
 var _next_zone := 0
 var wards := {}                   # 사람이 사는 요새: 구역 → 담까지의 네모 (forts.gd). 그 안은 언제나 안전 구역으로 쳐요
+var homes := {}                   # 내가 차지한 큰 거점: 구역 → 담 안의 네모 (prison.gd)
+var grilles := {}                 # 쇠창살 칸. 너머가 보이고 창과 총이 닿지만, 아무도 못 부숴요 (prison.gd)
+var pens := {}                    # 감방 안의 칸 → 그 방의 문 칸
 var soft_wards := {}              # 무리가 몰려와서 담이 부서질 수 있는 요새
 var _zone_rev := 0            # 안전 구역이 생기거나 없어질 때마다 올라가요
 var _spilled := false         # 방금 올린 구역 때문에 이웃 구역에 걸친 안전 구역이 생겼는지
@@ -206,7 +210,7 @@ func new_world(p_seed: int) -> void:
 func _reset() -> void:
 	_wait_jobs()
 	for d: Dictionary in [barricade_hp, fence_hp, loot, facilities, buildings, furniture, door_hp, broken_doors, traps,
-			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed, _tops_block, wards, soft_wards]:
+			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed, _tops_block, wards, soft_wards, homes, grilles, pens]:
 		d.clear()
 	things_rev += 1
 	things_at.clear()
@@ -830,7 +834,7 @@ func sight_clear(a: Vector2, b: Vector2, over := false) -> bool:
 	for i in range(1, steps):
 		var c := cell_of(a.lerp(b, float(i) / steps))
 		var t := tile_at(c)
-		if "#Hwd".contains(t) or t == "J" and not over and hides(c):
+		if "#Hwd".contains(t) and not grilles.has(c) or t == "J" and not over and hides(c):
 			return false
 	return true
 
@@ -849,7 +853,7 @@ func reach_clear(a: Vector2, b: Vector2, level: int = 0) -> bool:
 	for i in range(1, steps):
 		var c := cell_of(a.lerp(b, float(i) / steps))
 		# 서 있는 칸은 계단이라도 트여 있어요.
-		if c != from and c != to and not walkable(c, level):
+		if c != from and c != to and not walkable(c, level) and not (level == 0 and grilles.has(c)):
 			return false
 	return true
 
@@ -1298,7 +1302,7 @@ func is_base(cell: Vector2i) -> bool:
 ## 이 칸 바로 옆이 안전 구역인지 (시설은 안전 구역의 칸으로 안 쳐서, 옆을 봐야 해요)
 func by_zone(cell: Vector2i) -> bool:
 	for dir in DIRS:
-		if _zone_of.has(cell + dir):
+		if _zone_of.has(cell + dir) or not homes.is_empty() and zone_of(cell + dir) == HOME:
 			return true
 	return false
 
@@ -1354,7 +1358,10 @@ func trigger_trap(cell: Vector2i) -> float:
 
 
 ## 문을 열거나 닫아요. 부서진 문은 못 닫아요. 바뀌었으면 true
-func toggle_door(cell: Vector2i) -> bool:
+## forced = 철창을 열쇠나 조작반으로 여닫는 것 (prison.gd)
+func toggle_door(cell: Vector2i, forced := false) -> bool:
+	if grilles.has(cell) and not forced:
+		return false
 	var t := tile_at(cell)
 	if t == "d":
 		set_tile(cell, "o")
@@ -1415,6 +1422,8 @@ func can_break_fence(cell: Vector2i) -> bool:
 
 ## 바리케이드나 울타리에 피해를 줘요.
 func damage_barrier(cell: Vector2i, amount: float) -> void:
+	if grilles.has(cell):
+		return                      # 쇠창살은 흔들리기만 해요
 	if parked.has(cell):
 		var v: Vehicle = parked[cell]
 		if v.broken():
@@ -1457,6 +1466,9 @@ func damage_barrier(cell: Vector2i, amount: float) -> void:
 
 ## 이 칸이 속한 안전 구역 번호. 안전 구역이 아니면 -1.
 func zone_of(cell: Vector2i) -> int:
+	for key: Vector2i in homes:
+		if homes[key].has_point(cell):
+			return HOME
 	if floors.now > 0 and floors.rect.has_point(cell):
 		return floors.zone_of(cell)
 	for key: Vector2i in wards:
@@ -1473,6 +1485,17 @@ func set_ward(key: Vector2i, r: Rect2i) -> void:
 		_settlements[WARD] = true
 	else:
 		wards.erase(key)
+	changed.emit()
+
+
+## 담 안 전체를 내 거점으로 두거나(r) 거둬요(빈 네모)
+func set_home(key: Vector2i, r: Rect2i) -> void:
+	if r.has_area():
+		homes[key] = r
+	else:
+		homes.erase(key)
+	_zone_rev += 1
+	_refresh_claims()
 	changed.emit()
 
 
@@ -1616,6 +1639,8 @@ func _rezone(cell: Vector2i) -> bool:
 
 func _refresh_claims() -> void:
 	_claimed.clear()
+	if not homes.is_empty():
+		_claimed[HOME] = true
 	for id: int in _zones:
 		if _zones[id]["mine"]:
 			_claimed[id] = true

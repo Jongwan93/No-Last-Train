@@ -31,6 +31,7 @@ const LIST := {
 	"port": {"name": "항구", "how": "layout", "zombies": 0.9},
 	"beach": {"name": "해변", "how": "layout", "zombies": 0.4},
 	"military": {"name": "군부대", "how": "layout", "zombies": 2.2},
+	"prison": {"name": "교도소", "how": "layout", "zombies": 1.1},      # prison.gd
 	"lodge": {"name": "산장", "how": "layout", "zombies": 0.1},
 	"complex": {"name": "아파트 단지", "how": "layout", "zombies": 1.5, "count": [0, 1, 3, 7], "on": [Region.RES]},
 	"flats": {"name": "아파트 거리", "how": "district", "zombies": 1.2, "count": [0, 2, 6, 16], "on": [Region.RES, Region.COM]},
@@ -230,6 +231,35 @@ static func scatter(plan: Region) -> Dictionary:
 	return out
 
 
+## 도시 밖의 큰 곳들. 요새와 지하철까지 다 정한 뒤에 빈자리를 골라서, 다른 것들의 자리가 달라지지 않아요
+## near = 시작한 곳에서 이만큼은 떨어져요, town = 가장 가까운 도시 끝에서 [최소, 최대], apart = 같은 것끼리의 거리
+const BEYOND := {
+	"prison": {"count": 2, "near": 9.0, "town": [1.0, 9.0], "apart": 30.0},
+}
+
+static func beyond(plan: Region) -> void:
+	for id: String in BEYOND:
+		var want: Dictionary = BEYOND[id]
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([plan.seed, id])
+		var made: Array[Vector2i] = []
+		for i in 30000:
+			if made.size() >= int(want["count"]):
+				break
+			var key := Vector2i(rng.randi_range(3, Region.SW - 4), rng.randi_range(3, Region.SH - 4))
+			if plan.kind_at(key) != Region.WILD or plan.roads_at(key) & 1 == 0 or plan.places.has(key) or plan.sites.has(key) or plan.shafts.has(key) or plan.is_wet(key):
+				continue
+			if Vector2(key - plan.start_key).length() < want["near"] or made.any(func(k: Vector2i) -> bool: return Vector2(k - key).length() < want["apart"]):
+				continue
+			var gap := INF
+			for t in plan.towns:
+				gap = minf(gap, Vector2(key - Vector2i(t["x"], t["y"])).length() - float(t["r"]))
+			if gap < want["town"][0] or gap > want["town"][1]:
+				continue
+			plan.places[key] = id
+			made.append(key)
+
+
 ## 대학병원 자리: 제일 큰 도시에서 한복판에 가깝고, 네 구역이 다 비어 있는 곳
 static func _campus(plan: Region, out: Dictionary) -> void:
 	var t: Dictionary = plan.towns[0]
@@ -284,6 +314,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
 		"port": _port(s, rng)
 		"beach": _beach(s, rng)
 		"lodge": _lodge(s, rng)
+		"prison": Prison.lay(s, rng)
 		_:
 			for op: Array in LAYOUTS[id]:
 				_do(s, rng, op)

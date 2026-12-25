@@ -78,6 +78,7 @@ func _init(p_seed: int) -> void:
 	ashes = Ashes.pick(self)
 	Ashes.clear(self)
 	Subway.lay_lines(self)
+	Places.beyond(self)
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:
