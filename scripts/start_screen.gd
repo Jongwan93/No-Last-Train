@@ -21,6 +21,7 @@ var broken := false               # 저장 파일은 있는데 못 여는지
 var who := ""
 var job := 0
 var era := 1                      # 언제 시작하는지 (Era.LIST의 몇 번째)
+var maps := false                 # 모든 도시의 지도를 갖고 시작할지 (시작한 뒤에는 못 바꿔요)
 var line := 0                     # 글쇠로 고르고 있는 줄
 var lines: Array[String] = []     # 도입 글
 var _hot: Array[Array] = []       # [Rect2, 눌렀을 때]
@@ -130,7 +131,7 @@ func begin() -> void:
 		chosen.emit(id, who)
 		leave()
 		return
-	next = {"job": id, "name": who, "era": Era.LIST[era]["id"]}
+	next = {"job": id, "name": who, "era": Era.LIST[era]["id"], "maps": maps}
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
@@ -298,7 +299,7 @@ func _draw_new() -> void:
 	text(Vector2(x, y + 16), "지닌 것", 16, GOLD)
 	_write(Vector2(x, y + 22), Jobs.items_text(j), wide, 15, SOFT)
 
-	y = card.end.y - (190.0 if heir else 446.0)
+	y = card.end.y - (190.0 if heir else 520.0)
 	draw_line(Vector2(x, y), Vector2(x + wide, y), LINE)
 	text(Vector2(x, y + 32), "이름", 16, GOLD)
 	_name_box.position = Vector2(x, y + 44)
@@ -322,6 +323,11 @@ func _draw_new() -> void:
 			_button(Rect2(x + i * (each + 8.0), y + 134, each, 38), "내 설정" if own else String(Difficulty.PRESETS[i]["name"]),
 				now == (-1 if own else i), Difficulty.use.bind(_own if own else Difficulty.PRESETS[i]), 15)
 		_write(Vector2(x, y + 180), "전에 맞춰 둔 난이도 그대로다." if now < 0 else String(Difficulty.PRESETS[now]["desc"]), wide, 14, SOFT)
+		y += 116.0
+		text(Vector2(x, y + 122), "지도", 16, GOLD)
+		for i in 2:
+			var w := (wide - 8.0 - 60.0) / 2.0
+			_button(Rect2(x + 60.0 + i * (w + 8.0), y + 100, w, 34), ["찾아서 채운다", "처음부터 다 보인다"][i], maps == (i == 1), func() -> void: maps = i == 1, 15)
 	var foot := card.end.y - 70.0
 	if heir:
 		_button(Rect2(x, foot, wide, 48), "시작", true, begin, 19)

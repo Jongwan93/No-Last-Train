@@ -445,6 +445,27 @@ func tumble(m) -> void:
 	for i in 13:
 		var w = load("res://scripts/zombie.gd").new(); w.world = m.world; w.player = p; w.salt = i; w._build(); got[w.build] = [w.arm(), w._stats["damage"], w._stats["health"]]; w.free()
 	ok(got["ztall"][0] > got["zombie"][0] and got["zarm"][1] < got["zombie"][1] and got["zburn"][2] > got["zombie"][2], "bodies differ: %s" % got)
+## 지도 모으기: 사는 동네만 알고 시작하고, 지도를 주우면 그 도시와 둘레의 길이 그려져요
+func maps(m) -> void:
+	var a = m.maps; var plan = m.world.plan; var h = m.hud; await wait(0.5)
+	ok(a.known.size() == 1 and plan.towns[a.known.keys()[0]]["start"], "I know only my own town"); var metro := Vector2i(plan.towns[0]["x"], plan.towns[0]["y"])
+	ok(a.shows(plan.start_key) and not a.shows(metro), "the big city is blank"); var seen := {}
+	for i in 60: seen[a.pick(plan.start_key)] = true
+	ok(seen.size() > 1 and not seen.has(a.known.keys()[0]), "maps found here are of places I lack (%d kinds)" % seen.size())
+	var hits := 0
+	for i in 60: hits += int(a.pick(metro) == 0)
+	ok(hits > 25, "in a city it is mostly that city's map: %d of 60" % hits); a.learn(0); ok(a.shows(metro) and a.shows(metro + Vector2i(24, 0)), "and it adds the city and what is around it")
+	var p = m.player; var before: int = a.known.size(); p.near_furniture = Vector2i(5, 5); var got: String = a.found(p.position); ok(got.ends_with("지도") and a.known.size() == before + 1, "picking one up: " + got)
+	key(m, KEY_M); await wait(2.5); ok(h.map.visible and h.map._near.size() > 0 and h.map._jobs.is_empty(), "M opens it, and my town is drawn in detail"); ok(not h._map_root.visible, "the minimap stays shut")
+	var keep: Color = h.map._far.get_image().get_pixelv(metro); ok(keep.a > 0.9 and h.map._far.get_image().get_pixel(5, 5).a < 0.1, "unknown land stays blank")
+	key(m, KEY_N); await wait(0.2); ok(h._map_root.visible and h.map.visible, "N opens the minimap beside it"); key(m, KEY_N); key(m, KEY_M); await wait(0.1); ok(not h._map_root.visible and not h.map.visible, "and both close")
+	ok(SaveGame.write(m), "save"); var d: Dictionary = JSON.parse_string(JSON.stringify(a.to_save())); a.begin(); ok(a.known.size() == 1, "fresh"); a.from_save(d); ok(a.known.size() == before + 1 and not a.open_all, "comes back")
+	m.admin.on = true; ok(a.shows(Vector2i(3, 3)), "the admin sees it all"); m.admin.on = false; ok(not a.shows(Vector2i(3, 3)), "and not afterwards"); a.open_all = true; d = a.to_save(); a.open_all = false; a.from_save(d); ok(a.open_all, "the new-game choice is kept")
+	var rng := RandomNumberGenerator.new(); rng.seed = 3; var n := 0
+	for i in 1000: n += int(Buildings.roll(rng, "books", 0.5).has("citymap"))
+	ok(n > 50 and n < 160, "bookshelves hold maps: %d in 1000" % n)
+func key(m, code: int) -> void:
+	var e := InputEventKey.new(); e.physical_keycode = code; e.keycode = code; e.pressed = true; m._unhandled_input(e)
 func body(m) -> void:
 	# 모형의 부위와 오른쪽 목록이 같은 곳을 가리켜요
 	var panel = m.hud.body; ok(Body.PARTS.keys().all(func(id): return Figure.part_at(Figure.spot(id, panel.FOOT, panel.ZOOM)[0], panel.FOOT, panel.ZOOM) == id), "every part of the figure can be pointed at")

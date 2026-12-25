@@ -28,7 +28,6 @@ var _map_root: Control
 var _map_tex: TextureRect
 var _map_dot: Polygon2D
 const MINI := 160                 # 미리 그려 두는 범위 (가로세로 칸 수). 가장 멀리 볼 때 모서리까지 차는 크기
-const WM_SCALE := 2.2             # 전체 지도에서 구역 하나의 크기 (픽셀)
 var _map_size := Vector2i(MINI, MINI)
 var _map_origin := Vector2i.ZERO  # 미니맵 왼쪽 위 칸
 var _map_player := Vector2i.ZERO
@@ -40,12 +39,8 @@ var _map_row := -1                # 그리는 중인 줄 (-1 = 안 그리는 중
 var _map_next := Vector2i.ZERO    # 그리는 중인 그림의 왼쪽 위 칸
 var _map_img: Image
 var signs: Array = []             # 전체 지도에 적을 곳들: [칸, 글] (events.gd)
-var _wm_signs: Array[Label] = []
 var job_at := Vector2(-1, -1)     # 그 의뢰로 가야 할 칸
-var _wm_job: Label
-var _wm_root: UiWindow
-var _wm_me: ColorRect
-var _wm_me_label: Label
+var map: MapPanel                  # 전체 지도 (M)
 var admin: AdminPanel              # 관리자 창 (F4)
 var page: TextWindow               # 거래, 작업대, 짐칸, 기술처럼 글로 된 창
 
@@ -127,7 +122,7 @@ F 누르고 있기  상자, 가구, 바닥의 짐 뒤지기        E  문, 탈�
 길 잃은 개나 가축에게 다가가 E를 누르면 먹이를 나눠 준다. 몇 번 받아먹으면 따라온다. 걸어서 다가가고, 막힌 안전 구역까지 데려가야 한다.
 내 짐승 곁에서 E  달걀, 젖, 털 거두기나 말에 올라타기        X  돌보기 (따라오게 하기, 먹이 주기, 잡기)
 H  몸 상태 (다친 곳에 붕대 감기)        I  소지품과 입은 것        G  먹고 마시기        K  교본 읽기        U  손전등
-Tab  기술        J  수첩 (할 일과 의뢰)        M  주변 지도 (위에서 휠로 가까이, 멀리)        N  전체 지도
+Tab  기술        J  수첩 (할 일과 의뢰)        M  지도 (도시마다 지도를 주워야 채워진다)        N  주변 지도 (위에서 휠로 가까이, 멀리)
 [ 짓기 ]
 B  무엇을 지을지 고르기        왼쪽 클릭, E  바라보는 칸에 짓기        E  바리케이드 걷기        X  옆 시설 철거, 짓기 그만두기
 Q  안전 구역의 창고에 고철 넣고 만든 물건 꺼내기
@@ -183,23 +178,9 @@ func refresh(player: Player) -> void:
 		_map_spin.scale = Vector2.ONE * _map_px
 		_map_tex.position = Vector2(_map_origin) - player.position / WorldMap.TILE
 		_map_dot.rotation = player.look.angle()
-	if _wm_root != null and _wm_root.visible:
-		var here := _wm_point((player.position / WorldMap.TILE + (Vector2(0, Subway.DEEP * 64) if player.position.y < 0.0 else Vector2.ZERO)) / Region.S)
-		_wm_me.position = here - Vector2(5, 5)
-		_wm_me_label.position = here + Vector2(8, -10)
-		_wm_job.visible = job_at.x >= 0.0
-		_wm_job.position = _wm_point(job_at / Region.S) - Vector2(8, 13)
-		while _wm_signs.size() < signs.size():
-			var l := _make_label(Vector2.ZERO, Vector2(160, 22), 16)
-			l.modulate = Color("9fd6ff")
-			remove_child(l)
-			_wm_root.add_child(l)
-			_wm_signs.append(l)
-		for i in _wm_signs.size():
-			_wm_signs[i].visible = i < signs.size()
-			if i < signs.size():
-				_wm_signs[i].text = "◆ " + signs[i][1]
-				_wm_signs[i].position = _wm_point(signs[i][0] / Region.S) - Vector2(8, 12)
+	if map != null and map.visible:
+		map.signs = signs
+		map.job_at = job_at
 	_hint.text = player.hint if Difficulty.show_hints and not player.dead else ""
 
 
@@ -244,7 +225,7 @@ func setup_minimap(world: WorldMap) -> void:
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_map_root.add_child(frame)
 	world.changed.connect(_redraw_minimap)
-	_map_root.visible = false        # 평소에는 안 보여요 (M으로 펼쳐요)
+	_map_root.visible = false        # 평소에는 안 보여요 (N으로 펼쳐요)
 	_map_dirty = true
 	_minimap_step()
 
@@ -316,126 +297,31 @@ func _minimap_step() -> void:
 		_map_tex.texture = ImageTexture.create_from_image(_map_img)
 
 
-# ---------------------------------------------------------------- 전체 지도 (N키)
+# ---------------------------------------------------------------- 전체 지도 (M키, map_panel.gd)
 
-const WM_MID := Vector2(550, 322)  # 창 안에서 지도의 한가운데
+func setup_map(maps: Maps, world: WorldMap, player: Player) -> void:
+	if world.plan == null:
+		return
+	map = MapPanel.new()
+	map.maps = maps
+	map.world = world
+	map.player = player
+	map.underground = underground
+	map.closed.connect(close_world_map)
+	add_child(map)
 
-## 구역 좌표(소수도 됨)를 전체 지도 화면에서의 위치로 바꿔요. 게임 화면처럼 45도 돌려서 보여 줘요.
-func _wm_point(s: Vector2) -> Vector2:
-	var d := s - Vector2(Region.SW, Region.SH) * 0.5
-	return WM_MID + Vector2((d.x - d.y) * WM_SCALE * 0.7071, (d.x + d.y) * WM_SCALE * 0.7071 * 0.5)
+
+func toggle_world_map() -> void:
+	if map != null:
+		map.toggle()
 
 
 ## 전체 지도가 열려 있으면 닫고 true
 func close_world_map() -> bool:
-	if _wm_root == null or not _wm_root.visible:
+	if map == null or not map.visible:
 		return false
-	_wm_root.visible = false
+	map.visible = false
 	return true
-
-
-func toggle_world_map() -> void:
-	if _map_world == null or _map_world.plan == null:
-		return
-	if _wm_root != null:
-		_wm_root.visible = not _wm_root.visible
-		return
-	var plan := _map_world.plan
-	_wm_root = UiWindow.new()
-	_wm_root.id = "map"
-	_wm_root.title = "전체 지도"
-	_wm_root.home = Vector2(INF, 110)
-	_wm_root.size = Vector2(1100, 610)
-	_wm_root.closed.connect(close_world_map)
-	add_child(_wm_root)
-	# 그림을 45도 돌리고 위아래로 눌러서, 게임 화면과 같은 방향으로 보이게 해요.
-	var squash := Control.new()
-	squash.position = WM_MID
-	squash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	squash.scale = Vector2(1.0, 0.5)
-	_wm_root.add_child(squash)
-	var spin := Control.new()
-	spin.rotation = PI / 4.0
-	spin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	squash.add_child(spin)
-	var tex := TextureRect.new()
-	tex.texture = ImageTexture.create_from_image(plan.map_image())
-	tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	tex.stretch_mode = TextureRect.STRETCH_SCALE
-	tex.size = Vector2(Region.SW, Region.SH) * WM_SCALE
-	tex.position = -tex.size * 0.5
-	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spin.add_child(tex)
-	if underground != null and underground.known:
-		var lines := TextureRect.new()
-		lines.texture = ImageTexture.create_from_image(_metro_image(plan))
-		lines.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		lines.stretch_mode = TextureRect.STRETCH_SCALE
-		lines.size = tex.size
-		lines.position = tex.position
-		lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		spin.add_child(lines)
-	for t: Dictionary in plan.towns:
-		var rank: int = t["rank"]
-		var l := _make_label(_wm_point(Vector2(t["x"], t["y"])) + Vector2(6, -22 if rank >= 2 else -16), Vector2(220, 24), [11, 13, 15, 19][rank])
-		l.text = t["name"] + ("  ← 시작한 곳" if t["start"] else "")
-		l.modulate = Color("ffd9a0") if t["start"] else Color(1, 1, 1, 0.92)
-		remove_child(l)
-		_wm_root.add_child(l)
-	# 큰 장소는 점으로 표시해요.
-	for key: Vector2i in plan.places:
-		var mark: Variant = {"military": Color("d8523f"), "airport": Color("6fd0f0"), "port": Color("4a78e0"), "beach": Color("f0a04a"), "prison": Color("c9b27a"), "funfair": Color("e88ad0"), "zoo": Color("8fc97a"), "stad_a": Color("d88fb0")}.get(plan.places[key])
-		if mark == null:
-			continue
-		var dot := ColorRect.new()
-		dot.color = mark
-		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dot.size = Vector2(6, 6)
-		dot.position = _wm_point(Vector2(key) + Vector2(0.5, 0.5)) - Vector2(3, 3)
-		_wm_root.add_child(dot)
-	_wm_job = _make_label(Vector2.ZERO, Vector2(120, 22), 18)
-	_wm_job.text = "★ 의뢰"
-	_wm_job.modulate = Color("ffd36e")
-	remove_child(_wm_job)
-	_wm_root.add_child(_wm_job)
-	_wm_me = ColorRect.new()
-	_wm_me.color = Color("ff4d3d")
-	_wm_me.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_wm_me.size = Vector2(10, 10)
-	_wm_root.add_child(_wm_me)
-	_wm_me_label = _make_label(Vector2.ZERO, Vector2(120, 22), 14)
-	_wm_me_label.text = "나"
-	_wm_me_label.modulate = Color("ff8a7a")
-	remove_child(_wm_me_label)
-	_wm_root.add_child(_wm_me_label)
-	var title := _make_label(Vector2(16, UiWindow.BAR + 8), Vector2(300, 100), 12)
-	title.text = "파랑 = 강과 바다,  짙은 초록 = 숲\n회색 = 바위산,  밝은 회색 = 도시\n흰 선 = 도로,  노랑 = 생존자 거점\n점: 빨강 = 군부대,  하늘 = 공항\n파랑 = 항구,  주황 = 해변 가게"
-	if underground != null and underground.known:
-		title.text += "\n주황 선 = 지하철"
-	remove_child(title)
-	_wm_root.add_child(title)
-
-
-## 지하철 노선만 그린 그림. 구역 하나가 두 점이에요
-func _metro_image(plan: Region) -> Image:
-	var img := Image.create(Region.SW * 2, Region.SH * 2, false, Image.FORMAT_RGBA8)
-	for key: Vector2i in plan.rails:
-		img.set_pixelv(key * 2, Color("ff8a2a"))
-		for way: int in [Subway.E, Subway.SO]:
-			if int(plan.rails[key]) & way:
-				img.set_pixelv(key * 2 + Subway.STEP[way], Color("ff8a2a"))
-	for key: Vector2i in plan.stops:
-		img.fill_rect(Rect2i(key * 2 - Vector2i.ONE, Vector2i(3, 3)), Color("2a2320"))
-		img.set_pixelv(key * 2, Color.WHITE)
-	return img
-
-
-## 노선을 새로 알았을 때: 전체 지도를 다음에 열 때 다시 만들어요
-func forget_world_map() -> void:
-	if _wm_root != null:
-		_wm_root.queue_free()
-		_wm_root = null
-		_wm_signs.clear()
 
 
 func toggle_minimap() -> void:

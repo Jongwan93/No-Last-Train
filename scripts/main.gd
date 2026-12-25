@@ -117,6 +117,7 @@ var page_at := Vector2.ZERO
 var _zpop := {}                   # 구역 → [남은 좀비 수, 그걸 센 날] (멀어져서 거둔 구역)
 
 var test_map := false             # 자동 시험에서만 true로 둬요
+var maps: Maps                    # 주운 지도들 (maps.gd)
 var skip_intro := false           # 자동 시험에서 직업 고르기를 건너뛰어요
 var map_seed := 0                 # 0이 아니면 이 씨앗의 지도로 시작해요 (같은 숫자 = 같은 지도)
 
@@ -465,6 +466,14 @@ func _ready() -> void:
 	add_child(hud)
 	hud.setup_minimap(world)
 	hud.underground = underground
+	maps = Maps.new()
+	maps.main = self
+	maps.world = world
+	maps.player = player
+	add_child(maps)
+	maps.begin()
+	player.maps = maps
+	hud.setup_map(maps, world, player)
 	hud.setup(player, cycle)
 	admin = Admin.new()
 	admin.main = self
@@ -505,6 +514,7 @@ func _ready() -> void:
 	# 저장 파일이 있으면 그 동네를, 없으면 새 동네를 뒤에 깔고 첫 화면을 띄워요.
 	var loaded := SaveGame.exists() and SaveGame.read(self)
 	if not newcomer.is_empty():
+		maps.open_all = bool(newcomer.get("maps", false))
 		_begin_story(newcomer)
 	elif not test_map and not skip_intro:
 		var start := StartScreen.new()
@@ -1003,10 +1013,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		view.swap_art()
 		return
 	if key == KEY_M:
-		hud.toggle_minimap()
+		hud.toggle_world_map()
 		return
 	if key == KEY_N and not event.ctrl_pressed:
-		hud.toggle_world_map()
+		hud.toggle_minimap()
 		return
 	if key == KEY_F1:
 		hud.toggle_help()
@@ -1178,7 +1188,6 @@ func read_note() -> void:
 	page = String(t.get("text", ""))
 	if t["id"] == "mmap" and not underground.known:
 		underground.known = true
-		hud.forget_world_map()
 		hud.show_message("노선도를 외워 두었다. 전체 지도에 지하철이 그려졌다", 4.0)
 	if page == Railcar.DRAWING and not Railcar.can_make(player):
 		if player.level_of("engineer") >= 1:

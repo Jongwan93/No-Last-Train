@@ -683,7 +683,11 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 				items["book"] = 1
 			elif r < 0.6:
 				items["book:" + Books.roll(rng)] = 1
+			elif r < 0.7:
+				items["citymap"] = 1
 		"desk":
+			if rng.randf() < 0.05:
+				items["citymap"] = 1
 			if rng.randf() < 0.35:
 				items["money"] = rng.randi_range(3, 15)
 			if rng.randf() < 0.25:
@@ -703,6 +707,8 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 				items[pick] = items.get(pick, 0) + 1
 		"cash":
 			items["money"] = rng.randi_range(10, 45)
+			if rng.randf() < 0.12:
+				items["citymap"] = 1      # 계산대 옆에 꽂아 두고 팔던 지도
 		"parts":
 			if rng.randf() < 0.8:
 				items["scrap"] = rng.randi_range(1, 3) + bonus

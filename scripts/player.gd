@@ -39,8 +39,8 @@ const REPAIR_TIME := 2.0          # T를 누르고 있어야 하는 시간 (탈�
 const NOISE_DOOR := 70.0
 const NOISE_SEARCH := 110.0
 const CARRY_CAP := 20.0           # 편하게 들 수 있는 무게(kg)
-const ITEM_WEIGHT := {"plank": 1.5, "food": 0.5, "bandage": 0.2, "scrap": 2.0, "part": 0.5, "trap": 1.0, "fuel": 4.0, "manual": 0.3, "feed": 1.0, "wool": 0.4}
-const ITEM_NAME := {"plank": "판자", "food": "음식", "bandage": "붕대", "scrap": "고철", "part": "부품", "trap": "덫", "fuel": "연료통", "feed": "사료", "wool": "양털"}
+const ITEM_WEIGHT := {"plank": 1.5, "food": 0.5, "bandage": 0.2, "scrap": 2.0, "part": 0.5, "trap": 1.0, "fuel": 4.0, "manual": 0.3, "feed": 1.0, "wool": 0.4, "citymap": 0.05}
+const ITEM_NAME := {"plank": "판자", "food": "음식", "bandage": "붕대", "scrap": "고철", "part": "부품", "trap": "덫", "fuel": "연료통", "feed": "사료", "wool": "양털", "citymap": "지도"}
 const BANDAGE_HEAL := 12.0        # 붕대를 감으면 바로 돌아오는 체력. 피가 멎고 상처가 빨리 아무는 게 더 커요
 const HUNGER_TIME := 9000.0       # 배부른 상태에서 굶주릴 때까지 걸리는 시간(초). 하루가 7200초예요
 const FOOD_FILLS := 30.0          # 음식 하나로 가시는 배고픔
@@ -313,6 +313,7 @@ var _step_sound := 0.0
 var lift := 0.0                   # 화면에 보이는 높이 (0 = 지상, 1 = 지붕)
 
 # 그리기용 정보 (iso_view.gd가 읽어요)
+var maps: Maps = null             # 주운 지도들 (maps.gd)
 var _pace := Vector2.ZERO        # 지금 걷는 속도 (지도 방향)
 var look := Vector2(0, 1)         # 화면 기준으로 바라보는 방향
 var aiming := false               # 오른쪽 버튼으로 조준하는 중인지
@@ -2924,6 +2925,13 @@ func _search(delta: float) -> void:
 			var tree: String = trees[randi() % trees.size()]
 			gain_tree_xp(tree, 40.0)
 			parts.append("책 (%s 경험치)" % Skills.TREES[tree]["name"])
+			continue
+		if name == "citymap":
+			# 지도는 짐이 되지 않아요. 바로 전체 지도(M)에 옮겨 그려요
+			var got := maps.found(position) if maps != null else ""
+			if got != "":
+				parts.append(got)
+				Sfx.play("page")
 			continue
 		if Gear.is_single(name) and get_item(name) > 0:
 			# 이미 있는 옷은 찢어서 붕대로 써요. 나머지는 두고 가요.

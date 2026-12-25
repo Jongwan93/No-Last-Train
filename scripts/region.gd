@@ -453,7 +453,7 @@ static func _hash(x: int, y: int) -> int:
 	return (h ^ (h >> 16)) & 0x7fffffff
 
 
-## 전체 지도 그림 (구역 하나가 한 점). N키로 보는 지도에 써요.
+## 전체 지도 그림 (구역 하나가 한 점). M키로 보는 지도에 써요 (map_panel.gd).
 func map_image() -> Image:
 	var img := Image.create(SW, SH, false, Image.FORMAT_RGB8)
 	var urban: Array[Color] = [Color.BLACK, Color("8c8676"), Color("a39a82"), Color("c9c2b0"), Color("7f7468"), Color("d9b44a"), Color("d9b44a")]

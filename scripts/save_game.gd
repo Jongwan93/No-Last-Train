@@ -27,6 +27,7 @@ static func write(main: Node) -> bool:
 	var data := {
 		"version": VERSION,
 		"era": Era.id,
+		"maps": main.maps.to_save(),
 		"player": main.player.to_save(),
 		"world": main.world.to_save(),
 		"cycle": main.cycle.to_save(),
@@ -135,6 +136,7 @@ static func read(main: Node) -> bool:
 	main.events.from_save(data.get("events", {}))
 	main.radio.from_save(data.get("radio", {}))
 	main.underground.from_save(data.get("underground", {}))
+	main.maps.from_save(data.get("maps", {}))
 	for z: Node in main.zombies.get_children():
 		main.zombies.remove_child(z)
 		z.queue_free()
