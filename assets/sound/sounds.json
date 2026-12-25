@@ -19,6 +19,8 @@
   "thunder": 2,
   "hurt": 3,
   "shout": 2,
+  "chatter": 8,
+  "squelch": 2,
   "cough": 2,
   "pant": 3,
   "step": 5,

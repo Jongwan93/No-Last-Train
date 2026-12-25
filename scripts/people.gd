@@ -506,7 +506,7 @@ func touch() -> bool:
 func marks() -> Array:
 	var out := []
 	for t: Dictionary in tips:
-		out.append([Vector2(world.cell_of(Vector2(t["x"], t["y"]))), "들은 곳"])
+		out.append([Vector2(world.cell_of(Vector2(t["x"], t["y"]))), t.get("note", "들은 곳")])
 	for key: Vector2i in heard:
 		if heard[key]["known"] and trapped_in(key):
 			out.append([Vector2(key * 64 + Vector2i(32, 32)), "도와 달라던 곳"])

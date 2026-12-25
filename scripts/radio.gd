@@ -64,6 +64,11 @@ var power := 0.0
 var last := ""                    # 지금 들리는 말
 var _next := 0.0
 var _turn := 0
+var eaves: Eaves = null           # 무전 대역 (eaves.gd)
+var short := false                # 무전 대역을 듣고 있는지
+var slot := 0
+var scan := false                 # 천천히 훑는 중
+var _swept := 0
 
 
 func _process(delta: float) -> void:
@@ -81,14 +86,54 @@ func _process(delta: float) -> void:
 		return
 	_next -= delta
 	if _next <= 0.0:
+		if short:
+			_listen_in()
+			return
 		_next = LINE
 		say()
+
+
+## 무전 대역: 훑는 중이면 한 칸씩 넘어가다가 누가 말하고 있으면 멈춰요
+func _listen_in() -> void:
+	if scan:
+		_next = 0.4
+		slot = posmod(slot + 1, Eaves.SLOTS)
+		_swept += 1
+		if not eaves.on_air(slot).is_empty():
+			scan = false
+			_next = 0.1
+		elif _swept >= Eaves.SLOTS:
+			scan = false
+			last = "지금은 아무도 말을 안 해요"
+			return
+		last = "지지직…"
+		if _swept % 3 == 0:
+			Sfx.play("squelch", player.position, -20.0)
+		return
+	_next = Eaves.LINE
+	world.make_noise(player.position, NOISE)
+	var said := eaves.hear(slot)
+	if said == "":
+		_next = 2.0
+		last = "지지직…"
+		# 바로 옆 주파수의 말이 새어 들어와요
+		for by: int in [-1, 1]:
+			var beside := eaves.on_air(posmod(slot + by, Eaves.SLOTS))
+			if not beside.is_empty():
+				last = garble(beside["line"][0], 0.75)
+				Sfx.play("squelch", player.position, -14.0)
+		return
+	last = said.strip_edges()
+	if not main.ask is RadioAsk:
+		player.message.emit("무전: " + last)
 
 
 ## 다음 한 마디
 func say() -> void:
 	var all := lines(dial)
 	Sfx.play("static", player.position, -14.0)
+	if not all.is_empty() and dial != 4:
+		Sfx.play("chatter", player.position, -12.0, 1.0, dial)
 	world.make_noise(player.position, NOISE)
 	if all.is_empty():
 		last = "지지직…"
@@ -190,7 +235,7 @@ func _local() -> Array:
 	var out := []
 	var forts: Forts = main.forts
 	var here := world.sector_key(world.cell_of(player.position))
-	var near: Array = forts.all_keys().filter(func(k: Vector2i) -> bool: return Traces._cheb(k, here) <= 16 and forts.plan_of(k)["kind"] != "army")
+	var near: Array = forts.all_keys().filter(func(k: Vector2i) -> bool: return Traces._cheb(k, here) <= 16 and LOCAL.has(forts.plan_of(k)["kind"]))
 	near.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - here).length_squared() < (b - here).length_squared())
 	var voice := ""
 	for key: Vector2i in near.slice(0, 4):
@@ -283,37 +328,74 @@ class RadioAsk extends Ask:
 	func text() -> String:
 		var out: Array[String] = ["라디오", ""]
 		if radio.on:
-			out.append("◀      %s MHz      ▶" % Radio.DIAL[radio.dial][0])
+			out.append("◀      %s MHz      ▶" % (radio.eaves.mhz(radio.slot) if radio.short else Radio.DIAL[radio.dial][0]))
 			out.append("[ %s ]" % (radio.last if radio.last != "" else "지지직…"))
 			if radio.power < 900.0:
 				out.append("소리가 점점 작아져요")
 		else:
 			out.append("[ 꺼져 있어요 ]")
-		out.append_array(["", "  1   %s" % ("끄기" if radio.on else "켜기"), "", "E: 주머니에 넣기"])
+		out.append_array(["", "  1   %s" % ("끄기" if radio.on else "켜기")])
+		if radio.on:
+			out.append("  2   %s" % ("방송 듣기" if radio.short else "무전 엿듣기"))
+			if radio.short:
+				out.append("  3   %s" % ("그만 훑기" if radio.scan else "천천히 훑기"))
+				var kept := radio.eaves.notes.values()
+				if not kept.is_empty():
+					out.append_array(["", "손등에 적어 둔 숫자"])
+				for i in kept.size():
+					out.append("  %d   %s   %s" % [i + 4, radio.eaves.mhz(kept[i]["slot"]), kept[i]["name"]])
+		out.append_array(["", "E: 주머니에 넣기"])
 		return "\n".join(out)
 
 	func pressed(n: int, _shift: bool) -> String:
-		return radio.flip() if n == 1 else ""
+		if n == 1:
+			return radio.flip()
+		if not radio.on:
+			return ""
+		if n == 2:
+			radio.short = not radio.short
+			radio.scan = false
+			_hiss()
+		elif n == 3 and radio.short:
+			radio.scan = not radio.scan
+			radio._swept = 0
+			radio._next = 0.3
+		elif n >= 4 and radio.short and n - 4 < radio.eaves.notes.size():
+			radio.slot = radio.eaves.notes.values()[n - 4]["slot"]
+			radio.scan = false
+			_hiss()
+		return ""
+
+	func _hiss() -> void:
+		radio.last = "지지직…"
+		radio._next = 0.8
+		Sfx.play("static", player.position, -10.0, 1.2)
 
 	func turned(way: int) -> void:
 		if not radio.on:
 			return
-		radio.dial = posmod(radio.dial + way, Radio.DIAL.size())
-		radio._turn = 0
-		radio.last = "지지직…"
-		radio._next = 1.2
-		Sfx.play("static", player.position, -10.0, 1.2)
+		if radio.short:
+			radio.slot = posmod(radio.slot + way, Eaves.SLOTS)
+			radio.scan = false
+		else:
+			radio.dial = posmod(radio.dial + way, Radio.DIAL.size())
+			radio._turn = 0
+		_hiss()
 
 	func alive() -> bool:
 		return player.stuff.get("radio", 0) > 0
 
 
 func to_save() -> Dictionary:
-	return {"on": on, "dial": dial, "power": power}
+	return {"on": on, "dial": dial, "power": power, "short": short, "slot": slot, "eaves": eaves.to_save()}
 
 
 func from_save(d: Dictionary) -> void:
 	on = bool(d.get("on", false))
 	dial = clampi(int(d.get("dial", 0)), 0, DIAL.size() - 1)
 	power = float(d.get("power", 0.0))
+	short = bool(d.get("short", false))
+	slot = clampi(int(d.get("slot", 0)), 0, Eaves.SLOTS - 1)
+	scan = false
+	eaves.from_save(d.get("eaves", {}))
 	last = ""

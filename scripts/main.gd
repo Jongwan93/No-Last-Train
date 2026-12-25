@@ -76,6 +76,7 @@ var ranch: Ranch                  # 내가 기르는 짐승들
 var pet_of: Animal = null         # 돌보기 창을 띄운 짐승
 var _raid_time := 0.0              # 오늘 약탈단이 올 수도 있는 시각 (그날 아침부터의 초)
 var _raid_checked := false
+var _raid_luck := 1.0               # 오늘 약탈단이 올 운. 아침에 정해요
 
 const ZOOM := 1.05                # 보이는 크기. 늘 똑같고 바꿀 수 없어요 (숫자를 키우면 더 가까이 보여요)
 var bag_open := false
@@ -331,6 +332,13 @@ func _ready() -> void:
 	radio.player = player
 	radio.events = events
 	add_child(radio)
+	var eaves := Eaves.new()
+	eaves.main = self
+	eaves.world = world
+	eaves.player = player
+	eaves.radio = radio
+	radio.eaves = eaves
+	add_child(eaves)
 	events.radio = radio
 	player.radio = radio
 	wildlife = Wildlife.new()
@@ -477,7 +485,7 @@ func _process(delta: float) -> void:
 		fire_lamp.position = world.iso(view.fire_at) - Vector2(0, 12)
 		fire_lamp.energy = cycle.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
-	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks()
+	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + radio.eaves.marks()
 	player.talk_hint = forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null else "")
 	hud.refresh(player)
 	_update_settlements(delta)
@@ -1482,18 +1490,34 @@ func base_wealth() -> int:
 func _plan_raiders() -> void:
 	_raid_checked = false
 	_raid_time = maxf(cycle.clock + 30.0, DayCycle.DAY_LEN * randf_range(0.2, 0.8))
+	_raid_luck = randf()
 	if _raid_time >= DayCycle.DAY_LEN - 60.0:
 		_raid_checked = true
 
 
-## 재산이 많을수록, 가게가 원한을 살수록 올 확률이 높아요.
 func _maybe_raiders() -> void:
+	var count := raid_count()
+	if count > 0:
+		spawn_raiders(count)
+
+
+## 오늘 올 약탈단의 머릿수 (0 = 안 와요). 재산이 많을수록, 가게가 원한을 살수록 올 확률이 높아요.
+## 올지 말지는 아침에 정해져 있어서, 약탈자들의 무전을 엿들으면 미리 알 수 있어요
+func raid_count() -> int:
 	var wealth := base_wealth()
-	if wealth < RAID_MIN_WEALTH:
-		return
-	var chance := clampf(0.15 + wealth / 1000.0 + shop.grudge / 100.0, 0.0, 0.95)
-	if randf() < chance:
-		spawn_raiders(clampi(2 + wealth / 250 + int(shop.grudge / 40.0), 2, 6))
+	if wealth < RAID_MIN_WEALTH or _raid_luck >= clampf(0.15 + wealth / 1000.0 + shop.grudge / 100.0, 0.0, 0.95):
+		return 0
+	return clampi(2 + wealth / 250 + int(shop.grudge / 40.0), 2, 6)
+
+
+## 아직 안 온 오늘의 약탈: {"count", "at": 때, "key": 노리는 거점의 구역} 또는 빈 Dictionary (eaves.gd)
+func raid_plan() -> Dictionary:
+	if _raid_checked or cycle.is_night or raid_count() == 0:
+		return {}
+	for cell: Vector2i in world.facilities:
+		if world.facilities[cell]["type"] in ["S", "W"]:
+			return {"count": raid_count(), "at": (cycle.day - 1) * 7200.0 + _raid_time, "key": world.sector_key(cell)}
+	return {}
 
 
 func spawn_raiders(count: int) -> void:

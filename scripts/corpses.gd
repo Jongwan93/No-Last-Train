@@ -123,6 +123,10 @@ func pockets(c: Dictionary) -> String:
 	for id: String in got:
 		player.add_item(id, got[id])
 		out.append(Gear.label(id) if got[id] == 1 else "%s %d" % [Gear.label(id), got[id]])
+	if c["kind"] == "raider" and randf() < 0.6:
+		var paper: String = main.radio.eaves.scrap_of_paper()
+		if paper != "":
+			out.append(paper)
 	return "주머니에 아무것도 없어요" if out.is_empty() else "주머니에서 나왔어요: " + ", ".join(out)
 
 

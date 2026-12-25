@@ -489,7 +489,7 @@ func sound(m) -> void:
 	for f in DirAccess.get_files_at("res://scripts"):
 		if f.ends_with(".gd"):
 			for hit in re.search_all(FileAccess.get_file_as_string("res://scripts/" + f)): used[hit.get_string(1)] = f
-	for id in ["gurgle", "wheeze", "groan", "step_wood", "step_grass", "step_snow", "far_dog", "far_metal", "far_door", "far_scream", "far_shots", "far_siren", "creak", "drag", "pant"]: used[id] = "picked"
+	for id in ["gurgle", "wheeze", "groan", "step_wood", "step_grass", "step_snow", "far_dog", "far_metal", "far_door", "far_scream", "far_shots", "far_siren", "creak", "drag", "pant", "chatter", "squelch"]: used[id] = "picked"
 	var lost: Array = used.keys().filter(func(id): return not Sfx.has(id)); ok(lost.is_empty() and used.size() > 70, "%d sounds, none missing %s" % [used.size(), lost])
 	var list: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sound/sounds.json"))
 	ok(list["one"].keys().all(func(id): return Sfx._sets[id].size() == int(list["one"][id])), "every take is loaded")

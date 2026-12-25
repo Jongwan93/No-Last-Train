@@ -70,7 +70,7 @@ const LIST := {
 	"extinguisher": {"name": "소화기", "weight": 4.0, "color": "c83028", "group": "o", "use": "뿌리기", "price": 35, "rep": 0, "note": "앞쪽의 불을 꺼요. 너덧 번 쓰면 비어요"},
 	"filter": {"name": "정화통", "weight": 0.2, "color": "5a6a50", "group": "o", "use": "끼우기", "price": 28, "rep": 10, "note": "방독면에 끼워요. 십여 분은 버텨요"},
 	# 라디오 (radio.gd)
-	"radio": {"name": "휴대용 라디오", "weight": 0.5, "color": "6a5a48", "group": "o", "use": "켜기", "price": 30, "rep": 0, "note": "건전지로 돌아가요. 아직 방송하는 데가 있을지도 몰라요"},
+	"radio": {"name": "휴대용 라디오", "weight": 0.5, "color": "6a5a48", "group": "o", "use": "켜기", "price": 30, "rep": 0, "note": "건전지로 돌아가요. 아직 방송하는 데가 있을지도 몰라요. 작은 손잡이를 돌리면 남의 무전도 잡혀요"},
 	"battery": {"name": "건전지", "weight": 0.1, "color": "c89a3a", "group": "o", "price": 9, "rep": 0, "note": "라디오에 넣어요"},
 	# 소리 (lures.gd)
 	"alarmclock": {"name": "자명종", "weight": 0.3, "color": "d8473c", "group": "o", "use": "던지기", "price": 16, "rep": 0, "note": "태엽을 감아 던지면 몇 초 뒤에 한참 울려요"},

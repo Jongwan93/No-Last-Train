@@ -709,3 +709,15 @@ func shot_sg_haven(m) -> void:
 	m.player.position = m.world.center_of(p["door"] + Vector2i(2, 1)); await create_timer(1.5).timeout
 	m.player.health = 100.0; m._follow(); m.cam.reset_smoothing()
 func shot_ft_lair(m) -> void: await site(m, "lair", "barrel", Vector2i(0, 9))
+## 무전 엿듣기: 소굴 근처의 밤, 라디오 창
+func shot_eaves(m) -> void:
+	m.cycle.clock = 4300.0; m.cycle.day = 5
+	var den := Vector2i(-1, -1); var pl = m.world.plan
+	for k in pl.sites: if m.people.is_lair(k) and pl.kind_at(k + Vector2i(1, 0)) in [Region.RES, Region.COM] and (den.x < 0 or Traces._cheb(k, pl.start_key) < Traces._cheb(den, pl.start_key)): den = k
+	m.player.position = m.world._free_spot(m.world.center_of((den + Vector2i(1, 0)) * 64 + Vector2i(32, 32))); await create_timer(1.0).timeout
+	for z in m.zombies.get_children(): z.queue_free()
+	m.player.health = 100.0; m.player.stuff["radio"] = 1; var R = m.radio; var E = R.eaves; R.on = true; R.power = 3000.0; R.short = true; m.world.rain = 0.0
+	for g in E.groups().slice(0, 4): E.notes["%d,%d" % [g["key"].x, g["key"].y]] = {"slot": g["slot"], "name": {"lair": "소굴", "pair": "모르는 목소리"}.get(g["kind"], "모르는 목소리")}
+	for g in E.groups():
+		if g["key"] == den: R.slot = g["slot"]; R.last = E.talk(g, 1)[3][0].strip_edges(); R._next = 99.0
+	m.open_ask(Radio.RadioAsk.new(R)); await create_timer(0.4).timeout; m.cam.reset_smoothing()

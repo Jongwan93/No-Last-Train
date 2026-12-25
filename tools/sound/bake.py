@@ -165,6 +165,17 @@ def cough(g, i):
         put(out, voice(g, 0.24, [(0, 210), (0.3, 150), (1, 105)], ["x", "a"], [(0, 1), (0.25, 0.8), (1, 0)], 1.0, 0.8, 0.85, 0.3, 0.3, 3), at, k)
     return out
 
+def chatter(g, i):         # 무전기 너머로 웅얼거리는 말소리. 알아들을 수는 없어요
+    she = i % 2; hz = g.uniform(175, 205) if she else g.uniform(98, 128); x = np.zeros(int(2.4 * R)); at = 0.12
+    while at < 1.9:
+        d = g.uniform(0.09, 0.2); v = list(g.choice(["a", "o", "u", "e", "i", "x"], 2)); a = hz * g.uniform(0.9, 1.25)
+        put(x, voice(g, d, [(0, a), (0.4, a * g.uniform(1.0, 1.15)), (1, a * 0.88)], v, [(0, 0), (0.25, 1), (0.75, 0.8), (1, 0)], 1.14 if she else 0.96, 0.2, 0.2, 0.1, 0, 1.8, 0, 4500), at, g.uniform(0.5, 1))
+        if g.random() < 0.5: put(x, burst(g, 0.04, 2200, 6000, 3), at + d, 0.35)
+        at += d + (g.uniform(0.18, 0.4) if g.random() < 0.18 else g.uniform(0.0, 0.05))
+    x = squash(band(x, 420, 2700, order=3) * 2.5, 3) + 0.07 * band(noise(g, len(x)), 500, 3500); return x * env(len(x), (0, 1), (0.9, 1), (0.93, 0.2), (1, 0)) + fit(squelch(g, i), len(x)) * 0.5
+def squelch(g, i):
+    return np.concatenate([burst(g, 0.035, 700, 5000, 2), np.zeros(int(0.02 * R)), 0.6 * burst(g, 0.16, 900, 4500, 2.5)])
+
 def pant(g, i):            # 숨찬 숨소리: 들숨, 날숨
     out = np.zeros(int(1.05 * R))
     for at, d, v, k in ((0, 0.42, "e", 0.7), (0.5, 0.5, "x", 1.0)):
@@ -474,7 +485,7 @@ def death(g, i):
 ONE = {  # 이름: (만드는 함수, 몇 가지, 크기)
     "groan": (groan, 9, 0.55), "wheeze": (wheeze, 2, 0.45), "gurgle": (gurgle, 3, 0.6), "alert": (snarl, 4, 0.8), "lunge": (lunge, 4, 0.7), "zdie": (zdie, 4, 0.65), "click": (clicker, 3, 0.6),
     "roar": (roar, 2, 0.95), "stomp": (stomp, 3, 0.95), "far": (far, 5, 0.6), "far_scream": (far_scream, 2, 0.55), "far_shots": (far_shots, 3, 0.6), "far_dog": (far_dog, 2, 0.5), "far_metal": (far_metal, 3, 0.5),
-    "far_door": (far_door, 2, 0.6), "far_siren": (far_siren, 1, 0.45), "thunder": (rumble, 2, 0.95), "hurt": (person, 3, 0.6), "shout": (shout, 2, 0.6), "cough": (cough, 2, 0.5), "pant": (pant, 3, 0.4),
+    "far_door": (far_door, 2, 0.6), "far_siren": (far_siren, 1, 0.45), "thunder": (rumble, 2, 0.95), "hurt": (person, 3, 0.6), "shout": (shout, 2, 0.6), "chatter": (chatter, 8, 0.45), "squelch": (squelch, 2, 0.4), "cough": (cough, 2, 0.5), "pant": (pant, 3, 0.4),
     "step": (step_road, 5, 0.4), "step_grass": (step_grass, 4, 0.32), "step_wood": (step_wood, 4, 0.42), "step_snow": (step_snow, 3, 0.36), "drag": (drag, 5, 0.42),
     "hit": (hit, 5, 0.8), "gore": (gore, 3, 0.8), "bite": (bite, 2, 0.65), "swing": (swing, 3, 0.32), "shove": (shove, 2, 0.6), "bash": (bash, 4, 0.85), "break": (splinter, 2, 0.85), "glass": (glass, 3, 0.6), "door": (door, 3, 0.45),
     "creak": (creak, 5, 0.35), "page": (page, 2, 0.25), "hammer": (hammer, 2, 0.5), "gunshot": (gunshot, 3, 0.9), "rifle": (rifle, 3, 0.95), "shotgun": (shotgun, 2, 0.97), "quiet": (quiet, 2, 0.4), "cannon": (cannon, 1, 0.98), "boom": (boom, 2, 0.98)}

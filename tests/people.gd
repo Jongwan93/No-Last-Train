@@ -320,6 +320,48 @@ func airwaves(m) -> void:
 	print(R.lines(5)); ok(P.calls(cell + Vector2i(2, 0)).has(cell), "someone calls for help"); P.heard_of(cell)["known"] = true
 	ok(P.marks().any(func(x): return x[1] == "도와 달라던 곳"), "marked"); ok(SaveGame.write(m) and SaveGame.read(m), "saved"); ok(P.heard.has(cell) and F.of(key)["known"], "remembered")
 	P.saved[cell] = true; ok(not P.marks().any(func(x): return x[1] == "도와 달라던 곳" and Vector2i(x[0]) / 64 == cell), "gone when it is over")
+## 무전 엿듣기: 저마다의 주파수, 거리와 높이, 진짜 소식
+func eaves(m) -> void:
+	var F = m.forts; var P = m.people; var R = m.radio; var E = R.eaves; var w: WorldMap = m.world; var p = m.player; var pl = w.plan
+	m.cycle.day = 5; w.rain = 0.0; w.darkness = 0.0; p.set_process(false); F.auto = false
+	# 군 검문소 곁에서 동네 방송을 들어도 괜찮은지
+	for k in F.all_keys():
+		if F.plan_of(k)["kind"] == "post": p.position = w.center_of(k * 64 + Vector2i(32, 2)); R.lines(2); break
+	var den := Vector2i(-1, -1)
+	for k in pl.sites: if P.is_lair(k) and (den.x < 0 or Traces._cheb(k, pl.start_key) < Traces._cheb(den, pl.start_key)): den = k
+	var near: Vector2i = den + Vector2i(2, 0); p.position = w.center_of(near * 64 + Vector2i(32, 32)); await wait(0.6); p.health = 100.0; clear_out(m)
+	var all: Array = E.groups(); print(all); var kinds := {}; for g in all: kinds[g["kind"]] = 1
+	ok(all.any(func(g): return g["key"] == den and g["kind"] == "lair"), "the lair is in reach"); ok(all.all(func(g): return g["far"] <= E.reach() and g["slot"] >= 0 and g["slot"] < Eaves.SLOTS), "only those in reach")
+	var low: int = E.reach(); p.level = 3; ok(E.reach() > low + 6 and E.groups().size() >= all.size(), "a roof hears farther (%d, %d)" % [low, E.reach()]); p.level = 0
+	# 모든 무리의 이야기를 읽어 봐요
+	var lines := 0
+	for g in all:
+		for turn in 14:
+			var t: Array = E.talk(g, turn); lines += t.size(); ok(t.size() >= 4 and t.size() * Eaves.LINE < Eaves.ROUND and t.all(func(l): return l[0] is String and not l[0].contains("%")), "%s talk %d" % [g["kind"], turn]) if turn == 0 or t.size() < 4 else null
+			if turn < 2: print(g["kind"], " ", t.map(func(l): return l[0]))
+		ok(str(E.talk(g, 3)) == str(E.talk(g, 3)), "same talk twice")
+	for i in 40: for x in [Vector2i(i, 7)]: var t: Array = E._pair_talk(x, RandomNumberGenerator.new()); var two: PackedStringArray = t[0][1]["name"].split(", "); ok(two[0] != two[1], "two people") if two[0] == two[1] else null
+	# 훑어서 찾고, 들으면 지도에
+	var g: Dictionary = all.filter(func(x): return x["key"] == den)[0]; p.stuff["radio"] = 1; R.on = true; R.power = 9999.0; R.short = true; m.open_ask(Radio.RadioAsk.new(R))
+	w.now = ceilf(w.now / Eaves.ROUND) * Eaves.ROUND - float(absi(hash([den.x, den.y, "talk"])) % int(Eaves.ROUND)) + 0.5; w.set_process(false); m.cycle.set_process(false)
+	ok(E._when(den)[1] == 0 and not E.on_air(g["slot"]).is_empty(), "they start talking"); R.slot = posmod(g["slot"] - 3, Eaves.SLOTS); m.ask.pressed(3, false); await wait(2.6)
+	ok(not R.scan and not E.on_air(R.slot).is_empty(), "scanning stops at a voice"); print(m.ask.text()); ok(E.notes.size() >= 1 and m.ask.text().contains("손등에"), "noted down")
+	R.slot = g["slot"]; var was: float = w.now; var said := []
+	for turn in 30:
+		for i in E.talk(g, E._when(den)[0]).size(): said.append(E.hear(g["slot"])); w.now += Eaves.LINE
+		w.now = was + (turn + 1) * Eaves.ROUND
+	print(said.slice(0, 12)); ok(E.dens.has(den) and E.marks().size() >= 1, "now I know where they live"); ok(E.notes["%d,%d" % [den.x, den.y]]["name"] == "소굴", "and who they are"); ok(P.tips.any(func(t): return t.get("note", "") == "매복한다던 곳" and not t["good"]), "and where they wait"); var n: int = P.tips.size()
+	E.hear(g["slot"]); ok(P.tips.size() == n, "one mark a story"); ok(P.marks().any(func(x): return x[1] == "매복한다던 곳"), "on my map")
+	# 멀거나 비가 오면 끊겨요
+	var far := g.duplicate(); far["far"] = E.reach(); w.rain = 1.0; var got: Dictionary = E.on_air(g["slot"]); w.rain = 0.0; ok(got.is_empty() or got["k"] > 0.25, "rain breaks it up")
+	# 오늘 내 집을 턴대요
+	var c := yard(m, 4, 2); ok(m.raid_plan().is_empty(), "nothing worth taking"); w.place_facility(c, "W"); p.stash_scrap = 400; m._raid_luck = 0.0; m._raid_checked = false; m.cycle.is_night = false; m.cycle.clock = 100.0; m._raid_time = 1500.0
+	var plan: Dictionary = m.raid_plan(); ok(plan.get("count", 0) >= 2, "they are coming %s" % plan); var warn: Array = E.talk(g, 1); print(warn.map(func(l): return l[0])); ok(warn.any(func(l): return l[0].contains("%d명이 가지" % plan["count"])), "and they say so")
+	for z in m.raiders.get_children(): z.free()
+	m._raid_checked = true; m._maybe_raiders(); ok(m.raiders.get_children().filter(func(r): return not r.has_meta("lair")).size() == plan["count"], "just as many come"); ok(m.raid_plan().is_empty(), "then it is over")
+	# 주머니 속 종이, 저장
+	var paper: String = E.scrap_of_paper(); print(paper); ok(E.notes.values().any(func(x): return paper.contains(E.mhz(x["slot"])) and x["name"].contains("종이")), "a number in a pocket"); var keep: Dictionary = E.notes.duplicate(true); R.short = true; p.health = 100.0; p.dead = false
+	var d: Dictionary = JSON.parse_string(JSON.stringify(R.to_save())); R.from_save(d); ok(R.short and E.notes == keep and E.dens.has(den), "remembered")
 ## 가족 이야기: 쪽지 다섯 장, 숨은 산장
 func story(m) -> void:
 	for sd in [777, 5, 90210]:
