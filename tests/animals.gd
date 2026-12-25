@@ -127,6 +127,15 @@ func wild(m) -> void:
 	for a in m.wildlife.get_children():
 		if a.position.distance_to(m.player.position) < 250.0: ok(false, "popped up in my face: " + a.kind)
 	m.wildlife.auto = false
+	# 무리의 모두가 멀고 안 보이는 데서 나타나는지, 여러 번
+	for kind: String in ["rat", "cat", "pigeon", "stray"]:
+		var close := 0; var shown := 0; var n := 0; var far: Array = Wildlife.HERDS[kind]["far"]
+		for i in 150:
+			var at: Vector2 = m.wildlife._spot(kind, far)
+			if not at.is_finite(): continue
+			for a in m.wildlife.appear(kind, at, 3):
+				n += 1; close += int(a.position.distance_to(m.player.position) < far[0]); shown += int(kind in ["rat", "cat"] and m.view.sight.sees(a.position)); a.free()
+		ok(n > 50 and close == 0 and shown == 0, "%s: of %d none too close (%d) or in plain sight (%d)" % [kind, n, close, shown])
 	m.player.position += Vector2(6000, 0); await wait(1.5)
 	ok(m.wildlife.get_children().filter(func(a) -> bool: return a.position.distance_to(m.player.position) > 1800.0).is_empty(), "left behind ones are gone")
 	# 들판

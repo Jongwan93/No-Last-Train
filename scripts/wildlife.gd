@@ -110,7 +110,7 @@ func _populate() -> void:
 		if not at.is_finite():
 			continue
 		_wait[kind] = _rng.randf_range(h["wait"][0], h["wait"][1])
-		release(kind, at, _rng.randi_range(h["n"][0], h["n"][1]))
+		appear(kind, at, _rng.randi_range(h["n"][0], h["n"][1]))
 		return
 
 
@@ -166,10 +166,8 @@ func _spot(kind: String, far: Array) -> Vector2:
 			"rat":
 				if t != "f" and not (t == "." and _rng.randf() < 0.3):
 					continue
-				if view.sight.sees(at):
-					continue
 			"cat":
-				if not world.is_open(cell) or view.sight.sees(at):
+				if not world.is_open(cell):
 					continue
 			"deer", "gorani", "boar", "sheep", "cow", "horse", "pig":
 				if t != "," and t != ":":
@@ -177,8 +175,23 @@ func _spot(kind: String, far: Array) -> Vector2:
 			_:
 				if not world.is_open(cell):
 					continue
-		return world.center_of(cell)
+		if _hidden(kind, world.center_of(cell)):
+			return world.center_of(cell)
 	return Vector2.INF
+
+
+## 저절로 나타나는 무리. 따라온 놈들도 첫 놈처럼 멀고 안 보이는 데에 놓아요
+func appear(kind: String, at: Vector2, n: int) -> Array[Animal]:
+	var out := release(kind, at, n)
+	for a in out:
+		if not _hidden(kind, a.position):
+			a.position = at
+	return out
+
+
+## 갑자기 나타나도 어색하지 않은 자리인지: 충분히 멀고, 쥐와 고양이는 눈에 안 보이는 데
+func _hidden(kind: String, at: Vector2) -> bool:
+	return at.distance_to(player.position) >= float(HERDS[kind]["far"][0]) and not (kind in ["rat", "cat"] and view.sight.sees(at))
 
 
 ## 한 무리를 풀어놔요
