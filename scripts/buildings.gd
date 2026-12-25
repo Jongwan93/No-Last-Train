@@ -326,15 +326,18 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 		gaps[Interiors.lift_front(b)] = true
 	var flats := _has_hall(b, k)
 	var plan := {} if flats else Interiors.plan_of(b, k)
-	if flats:
+	var public: Array[Rect2i] = []
+	if Layouts.plan(w, rng, b, k, plan, named, gaps, public):
+		pass
+	elif flats:
 		_split_flats(w, rng, r.grow(-1), rooms, gaps)
 	elif plan.is_empty() or not Interiors.split(w, rng, r.grow(-1), plan, k, named, gaps):
 		_split_rooms(w, rng, r.grow(-1), rooms, gaps, TYPES[type].get("split", 0))
 	if k == 0:
-		var public: Array[Rect2i] = []
-		for e in named:
-			if e[1] == "corridor" or e[1] == plan["hall"]:
-				public.append(e[0])
+		if public.is_empty():
+			for e in named:
+				if e[1] == "corridor" or e[1] == plan["hall"]:
+					public.append(e[0])
 		_front_doors(w, rng, r, gaps, public, lift)
 
 	if named.is_empty():
@@ -486,15 +489,15 @@ static func _split_flats(w: Sector, rng: RandomNumberGenerator, room: Rect2i, ro
 		var part := u1 - bed - 1
 		var hole := rng.randi_range(3, 4)
 		for v in range(3, deep):
-			w.set_tile(at.call(part, v), "f" if v == hole else "w")
-		gaps[at.call(part, hole)] = true
+			w.set_tile(at.call(part, v), "w")
+		Interiors._door(w, rng, at.call(part, hole), gaps)
 		_flat_room(rooms, room, turn, u0, 3, part - u0, deep - 3)
 		if deep >= 11:
 			# 깊은 집은 침실 안쪽에 화장실이 있어요.
 			var gap := rng.randi_range(part + 1, u1 - 1)
 			for u in range(part + 1, u1):
-				w.set_tile(at.call(u, deep - 3), "f" if u == gap else "w")
-			gaps[at.call(gap, deep - 3)] = true
+				w.set_tile(at.call(u, deep - 3), "w")
+			Interiors._door(w, rng, at.call(gap, deep - 3), gaps)
 			_flat_room(rooms, room, turn, part + 1, 3, bed, deep - 6)
 			_flat_room(rooms, room, turn, part + 1, deep - 2, bed, 2)
 		else:
@@ -531,7 +534,7 @@ static func _split_rooms(w: Sector, rng: RandomNumberGenerator, r: Rect2i, rooms
 				continue
 			for k in other:
 				if k == q:
-					gaps[line[k]] = true
+					Interiors._door(w, rng, line[k], gaps)
 				else:
 					w.set_tile(line[k], "w")
 			if along_x:

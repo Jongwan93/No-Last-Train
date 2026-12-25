@@ -280,14 +280,18 @@ func _build(c: Vector2i, k: int, door: Vector2i, shut: bool, tall: bool) -> void
 	var foot := _p(c, k, 0.0 if k == 0 else 1.0, THICK)         # 앞면의 왼쪽 아래
 	var slope := 0.5 if k == 0 else -0.5
 	var salt := Region._hash(c.x * 3 + 1, c.y * 5 + 2)
-	var art := Art.at("inner_%d" % (salt & 3)) if look.is_empty() else Art.at("in_%s_%d" % [look["wall"], [0, 1, 0, 2, 1, 3, 0, 2][salt & 7]])
-	var tint := (plain if look.is_empty() else Color.WHITE).darkened(dim)
+	var bare: bool = look.is_empty() or look["wall"] == ""
+	var art := Art.at("inner_%d" % (salt & 3)) if bare else Art.at("in_%s_%d" % [look["wall"], [0, 1, 0, 2, 1, 3, 0, 2][salt & 7]])
+	var tint := (paint if bare else Color.WHITE).darkened(dim)
 	var m := v._m
 	if door.x < 0:
 		if tall and c == Interiors.lift_of(b) and (k == 0) == (Interiors.lift_way(b) == Vector2i.DOWN):
 			m.face(Art.at("lift_open" if c == v.lift_open else "lift_shut"), foot, slope, 0.0, 0.0, Color.WHITE.darkened(dim + (0.0 if Interiors.lift_works(b) else 0.35)))
 		elif tall:
 			m.face(art, foot, slope, 0.0, 0.0, tint)
+			# 바깥벽에는 안에서도 창문이 보여요
+			if bare and not rect.has_point(c + WorldMap.DIRS[k]) and salt % 3 == 0:
+				m.face(Art.at("inwin_%d" % [0, 1, 2, 5][salt >> 4 & 3]), foot, slope, 7.0, 24.0, Color.WHITE.darkened(dim))
 		else:
 			var end := _p(c, k, 1.0 if k == 0 else 0.0, THICK)
 			m.grain(Art.at("rust"), foot + up, end + up, end, foot, paint.darkened(dim + 0.12), c.x * 5 + c.y)

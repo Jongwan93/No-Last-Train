@@ -11,6 +11,7 @@ func _initialize() -> void:
 	elif part == "game": await game()
 	elif part == "shops": shops()
 	elif part == "loot": loot()
+	elif part == "layouts": layouts()
 	elif part.begins_with("univ"): univ(int(part.trim_prefix("univ")))
 	else: build(int(part.trim_prefix("build")))
 	print("DONE FAILS ", fails)
@@ -42,7 +43,7 @@ func plans() -> void:
 				for f in (a if a is Array else [a]):
 					if f is String and not f in ["N", "E", "S", "W"] and not Buildings.FURNITURE.has(f): ok(false, "fit furniture " + f)
 	for l in Interiors.ROOM_LOOK.values() + Interiors.BASE_LOOK.values(): if not Interiors.LOOKS.has(l): ok(false, "look " + l)
-	for l in Interiors.LOOKS.values(): if Art.ready() and not (Art.has(l["floor"]) and Art.has("in_%s_0" % l["wall"])): ok(false, "look art " + l["wall"])
+	for l in Interiors.LOOKS.values(): if Art.ready() and not (Art.has(l["floor"]) and (l["wall"] == "" or Art.has("in_%s_0" % l["wall"]))): ok(false, "look art " + l["wall"])
 	for t in Buildings.TENANTS:
 		if t != "clinic" and not Buildings.TYPES.has(t): ok(false, "tenant " + t)
 		for r in Buildings.TENANTS[t]: if not (Buildings.ROOMS.has(r) or Interiors.FIT.has(r)): ok(false, "tenant room " + r)
@@ -189,3 +190,31 @@ func game() -> void:
 		var n := 0
 		for z in m.zombies.get_children(): if m.world.sector_key(m.world.cell_of(z.position)) == key: n += 1
 		print(id, " zombies ", n, " target ", m._sector_target(key))
+## 층마다 벽이 다르고, 어디로든 갈 수 있고, 집의 방은 문으로 닫혀 있는지
+func layouts() -> void:
+	for type in ["house", "karaoke", "hostess", "bbq", "restaurant", "bar", "mall", "office", "hospital", "motel", "hotel", "apt_brick", "academy", "police"]:
+		var same := 0; var cut := 0; var thick := 0; var open := 0; var first := {}
+		for size: Vector2i in [Vector2i(11, 13), Vector2i(14, 11), Vector2i(22, 16), Vector2i(34, 13)]:
+			if type == "house" and size.x > 16: continue
+			for n in 3:
+				var s := Sector.new(Vector2i(40 + n, 40)); s.fill_rect(Rect2i(s.ox, s.oy, 64, 64), "."); s.stamp_solid()
+				var rng := RandomNumberGenerator.new(); rng.seed = size.x * 100 + size.y + n
+				var r := Rect2i(s.ox + 6 + n, s.oy + 7, size.x, size.y); Buildings.build(s, rng, r, type, 2 if type == "house" else 4)
+				var b: Dictionary = s.buildings[0]; var before := PackedByteArray()
+				for k in int(b["roof"]):
+					if k > 0: s.furniture.clear(); Buildings.plan_floor(s, rng, b, k)
+					var walls := s.edge.duplicate()
+					for i in walls.size(): walls[i] = walls[i] & 5
+					same += int(walls == before); before = walls
+					if k == 0 and n == 0: first[size] = walls
+					cut += int(not Buildings._all_reachable(s, r))
+					for y in range(r.position.y, r.end.y): for x in range(r.position.x, r.end.x): thick += int(s.tile_at(Vector2i(x, y)) == "w")
+					if type != "house": continue
+					# 침실과 욕실에는 트인 틈이 없어요: 드나드는 자리는 모두 문이에요
+					for q in b["rooms"][str(k)]:
+						if not q[4] in ["bedroom", "bath"]: continue
+						var room := Rect2i(q[0], q[1], q[2], q[3])
+						for y in range(room.position.y, room.end.y): for x in range(room.position.x, room.end.x):
+							var c := Vector2i(x, y)
+							for d in 4: if not room.has_point(c + WorldMap.DIRS[d]) and r.has_point(c + WorldMap.DIRS[d]) and s.edge[(y - s.oy) * 64 + x - s.ox] & (17 << d) == 0 and s.edge[(y - s.oy + WorldMap.DIRS[d].y) * 64 + x - s.ox + WorldMap.DIRS[d].x] & (16 << (d ^ 1)) == 0: open += 1
+		ok(same == 0 and cut == 0 and thick == 0 and open == 0, "%s: same as the floor below %d, cut off %d, thick walls %d, gaps %d" % [type, same, cut, thick, open])

@@ -158,7 +158,7 @@ func sites(m) -> void:
 	var sign := Vector2i.ZERO
 	for c in m.world._sectors[k].things: if m.world._sectors[k].things[c].has("text"): sign = c
 	var here := sign
-	for d in WorldMap.DIRS: if m.world.walkable(sign + d, 0): here = sign + d
+	for d in WorldMap.DIRS: if m.world.walkable(sign + d, 0) and not m.world.barred(sign, d): here = sign + d
 	m.player.position = m.world.center_of(here); m.player.facing = sign - here; await wait(0.2)
 	ok(m.player.near_note == sign and m.player.hint.contains("읽기"), "can read the sign: " + m.player.hint)
 	m._unhandled_input(tap(KEY_E, true)); await wait(0.1)

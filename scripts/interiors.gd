@@ -92,6 +92,10 @@ const LOOKS := {
 	"kitchen": {"floor": "floor_small", "tint": "d0d4d0", "wall": "kitchen", "paint": "e2e6e2", "cap": "6a7274"},
 	"store": {"floor": "floor_bare", "tint": "a8a69e", "wall": "store", "paint": "a6a69e", "cap": "4a4a46"},
 	"jail": {"floor": "floor_bare", "tint": "9a9f98", "wall": "store", "paint": "98a096", "cap": "3c4440"},
+	# 살림집. 벽 그림이 따로 없으면 민벽에 색만 입혀요
+	"sleep": {"floor": "floor_carpet", "tint": "b9a68e", "wall": "", "paint": "d9d2c4", "cap": "6e6254"},
+	"den": {"floor": "floor_wood", "tint": "b98f62", "wall": "", "paint": "e2d9c6", "cap": "6e5a46"},
+	"homekit": {"floor": "floor_tile", "tint": "d9d2c2", "wall": "", "paint": "e6e2d2", "cap": "6e6a5c"},
 	"shop": {"floor": "floor_tile", "tint": "e4dccc", "wall": "shop", "paint": "ece6da", "cap": "5a564e"},
 }
 
@@ -103,6 +107,7 @@ const ROOM_LOOK := {
 	"nicu": "baby", "nursery": "baby", "familyroom": "baby", "delivery": "baby",
 	"deptfirst": "dept", "bagroom": "dept", "fashion": "shop", "shop": "shop", "gallery": "dept", "hotellobby": "hotellobby", "motellobby": "motel",
 	"hotelroom": "hotel", "hotellounge": "hotel", "motelroom": "motel", "motellounge": "motel", "suitebath": "bath", "bath": "bath", "cookroom": "kitchen",
+	"bedroom": "sleep", "living": "den", "studio": "den", "oneroom": "den", "kitchen": "homekit",
 	"guardroom": "jail", "cellhall": "jail", "cell": "jail", "cellfar": "jail", "messhall": "jail",
 	"storage": "store", "armsroom": "store", "cells": "store", "malllobby": "lobby", "officelobby": "lobby", "policelobby": "lobby",
 	"cubiclehall": "office", "meeting": "office", "staffroom": "office", "office": "office",
@@ -163,6 +168,13 @@ const FIT := {
 	"cell": [["line", "N", ["bunk", "sink", "toilet"], 0]],
 	"cellfar": [["line", "S", ["bunk", "sink", "toilet"], 0]],
 	"messhall": [["door", "drinkmachine", 1], ["line", "W", ["bench"], 0], ["rows", ["dinetable"], 2]],
+	"living": [["mid", "N", "tv"], ["mid", "S", "sofa"], ["center", "table"], ["mid", "W", "bookshelf"], ["mid", "E", "sofa"]],
+	"kitchen": [["line", "N", ["fridge", "stove", "counter", "counter"], 4], ["center", "dinetable"], ["mid", "W", "counter"]],
+	"bedroom": [["mid", "N", "bed"], ["line", "W", ["wardrobe", "bookshelf"], 2], ["mid", "E", "desk"], ["mid", "S", "wardrobe"]],
+	"bath": [["line", "N", ["bathtub", "toilet", "sink"], 3]],
+	"studio": [["line", "N", ["fridge", "stove", "counter"], 3], ["mid", "S", "sofa"], ["mid", "W", "tv"], ["center", "dinetable"], ["mid", "E", "bookshelf"]],
+	"oneroom": [["mid", "N", "bed"], ["line", "W", ["fridge", "stove"], 2], ["center", "table"], ["mid", "E", "wardrobe"], ["mid", "S", "tv"]],
+	"office": [["mid", "N", "desk"], ["line", "W", ["bookshelf", "cabinet", "desk"], 3], ["mid", "E", "cabinet"], ["mid", "S", "plant"]],
 	"infirmary": [["line", "N", ["curtainbed"], 3], ["line", "W", ["firstaid", "desk"], 2], ["mid", "E", "sink"]],
 	"pharmacy": [["door", "register", 1], ["line", "N", ["firstaid"], 0], ["line", "W", ["firstaid", "cooler"], 4], ["rows", ["gondola"], 3], ["mid", "S", "bench"]],
 	"fashion": [["door", "register", 1], ["line", "N", ["clothesrack", "clothesrack", "mannequin"], 0], ["line", "W", ["fitting", "fitting", "bagshelf", "clothesrack"], 6], ["grid", ["clothesrack", "mannequin", "clothesrack"], 2, 2, 2, 0], ["mid", "S", "plant"]],
@@ -181,6 +193,39 @@ const FIT := {
 	"cubiclehall": [["line", "N", ["cabinet", "cabinet", "plant", "bookshelf"], 0], ["pairs", "cubicle"], ["line", "W", ["drinkmachine", "plant", "cabinet"], 3], ["line", "S", ["cubicle"], 0]],
 	"meeting": [["mid", "N", "tv"], ["rows", ["table"], 3], ["mid", "W", "bookshelf"], ["mid", "E", "plant"]],
 	"staffroom": [["line", "N", ["cubicle"], 0], ["line", "W", ["cabinet", "locker"], 3], ["mid", "S", "loungesofa"], ["mid", "E", "drinkmachine"]],
+}
+
+## 같은 방을 다르게 꾸미는 법. FIT에 적힌 것까지 셈해서 하나를 골라요
+const FIT_MORE := {
+	"living": [
+		[["mid", "W", "tv"], ["mid", "E", "sofa"], ["center", "table"], ["mid", "N", "bookshelf"], ["mid", "S", "loungesofa"]],
+		[["mid", "S", "tv"], ["line", "N", ["sofa", "sofa", "plant"], 3], ["center", "table"], ["mid", "W", "bookshelf"], ["mid", "E", "cabinet"]]],
+	"kitchen": [
+		[["line", "W", ["fridge", "counter", "stove", "counter"], 4], ["center", "dinetable"], ["mid", "S", "bookshelf"]],
+		[["line", "E", ["counter", "stove", "counter"], 3], ["mid", "N", "fridge"], ["center", "dinetable"], ["mid", "S", "counter"]]],
+	"bedroom": [
+		[["mid", "W", "bed"], ["line", "N", ["wardrobe", "bookshelf"], 2], ["mid", "S", "desk"]],
+		[["mid", "N", "hotelbed"], ["line", "E", ["wardrobe", "wardrobe"], 2], ["mid", "S", "tv"], ["mid", "W", "desk"]],
+		[["mid", "E", "bed"], ["line", "S", ["desk", "bookshelf"], 2], ["mid", "W", "wardrobe"], ["mid", "N", "plant"]]],
+	"bath": [[["line", "W", ["bathtub", "toilet", "sink"], 3]], [["mid", "S", "bathtub"], ["mid", "N", "toilet"], ["mid", "E", "sink"]]],
+	"studio": [[["line", "W", ["fridge", "stove", "counter"], 3], ["center", "table"], ["mid", "E", "tv"], ["mid", "S", "sofa"], ["mid", "N", "bookshelf"]]],
+	"eatroom": [[["door", "register", 1], ["line", "W", ["vipsofa"], 0], ["grid", ["dinetable", "dinetable", "plant"], 3, 2, 1, 0], ["line", "S", ["cooler", "drinkmachine"], 2]],
+		[["door", "register", 1], ["rows", ["dinetable"], 2], ["line", "E", ["plant", "bookshelf"], 3]]],
+	"grillroom": [[["door", "register", 1], ["grid", ["bbqtable"], 3, 2, 1, 0], ["line", "W", ["cooler", "bench", "bench"], 5]],
+		[["door", "register", 1], ["rows", ["bbqtable"], 3], ["line", "N", ["plant", "cooler", "drinkmachine"], 4]]],
+	"chinaroom": [[["door", "register", 1], ["center", "roundtable"], ["line", "N", ["vipsofa", "bar"], 4], ["line", "S", ["dinetable"], 0]]],
+	"viproom": [[["mid", "W", "singscreen"], ["line", "N", ["vipsofa"], 0], ["line", "E", ["vipsofa"], 0], ["center", "viptable"], ["mid", "S", "plant"]],
+		[["mid", "E", "singscreen"], ["line", "S", ["vipsofa"], 0], ["grid", ["viptable", "loungesofa"], 2, 2, 1, 0], ["mid", "N", "bar"]]],
+	"booth": [[["mid", "E", "singscreen"], ["line", "N", ["neonsofa"], 0], ["center", "songtable"], ["mid", "W", "plant"]],
+		[["mid", "W", "singscreen"], ["line", "E", ["neonsofa"], 0], ["line", "S", ["neonsofa"], 0], ["center", "songtable"]]],
+	"ward": [[["line", "W", ["curtainbed", "medcart"], 0], ["line", "E", ["curtainbed", "medcart"], 0], ["mid", "N", "tv"], ["mid", "S", "sink"]],
+		[["line", "N", ["curtainbed", "medcart", "curtainbed"], 0], ["mid", "S", "loungesofa"], ["mid", "W", "sink"], ["mid", "E", "tv"]]],
+	"clinic": [[["line", "W", ["desk", "firstaid"], 2], ["line", "N", ["curtainbed", "medcart"], 2], ["mid", "E", "bench"], ["mid", "S", "cabinet"]],
+		[["mid", "N", "desk"], ["mid", "E", "medbed"], ["line", "S", ["firstaid", "sink", "bench"], 3], ["mid", "W", "bookshelf"]]],
+	"pubroom": [[["line", "W", ["bar"], 5], ["line", "N", ["beerbar"], 4], ["door", "register", 1], ["line", "S", ["vipsofa"], 0], ["grid", ["dinetable", "roundtable"], 3, 2, 2, 0]]],
+	"meeting": [[["mid", "W", "tv"], ["center", "dinetable"], ["line", "E", ["loungesofa"], 2], ["mid", "N", "plant"], ["mid", "S", "bookshelf"]]],
+	"staffroom": [[["line", "W", ["cubicle"], 0], ["mid", "N", "locker"], ["center", "table"], ["mid", "E", "loungesofa"]]],
+	"classroom": [[["mid", "W", "blackboard"], ["line", "N", ["lectern"], 1], ["grid", ["schooldesk"], 2, 2, 2, 3, 1], ["line", "E", ["locker"], 4]]],
 }
 
 const ROT := {"N": 0, "E": 1, "S": 2, "W": 3}
@@ -395,7 +440,12 @@ static func fit(w: Sector, rng: RandomNumberGenerator, building: Rect2i, room: R
 		return true
 	if not FIT.has(kind):
 		return false
-	for op: Array in FIT[kind]:
+	var ops: Array = FIT[kind]
+	if FIT_MORE.has(kind):
+		var pick := rng.randi_range(0, FIT_MORE[kind].size())
+		if pick > 0:
+			ops = FIT_MORE[kind][pick - 1]
+	for op: Array in ops:
 		match op[0]:
 			"line": _line(w, rng, building, room, gaps, op[1], op[2], op[3])
 			"mid": _mid(w, rng, building, room, gaps, op[1], op[2])
