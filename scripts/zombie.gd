@@ -17,6 +17,8 @@ extends Node2D
 enum State { WANDER, INVESTIGATE, CHASE }
 
 # 종류별 수치
+const DEEP_SLEEP := 0.5            # 자는 놈은 소리를 이만큼만 멀리서 들어요
+const BESIDE := 44.0               # 이 안에서 움직이면 깨요
 const KINDS := {
 	"walker": {"speed": 168.0, "health": 100.0, "damage": 12.0, "bash": 14.0, "size": 1.0, "push": 1.0},
 	"climber": {"speed": 196.0, "health": 60.0, "damage": 9.0, "bash": 8.0, "size": 0.9, "push": 1.2},
@@ -72,6 +74,7 @@ var max_health := 100.0
 var health := 100.0
 var salt := 0                       # 생김새를 고르는 숫자
 var roar_t := -1.0                  # 0 이상이면 거인이 소리를 지르는 중
+var dozing := false                # 쓰러져 자고 있어요. 바로 옆의 발소리나 큰 소리에 깨요 (stadium.gd)
 var rise := 0.0                     # 물려서 쓰러진 뒤 다시 일어날 때까지 남은 시간
 var rush_t := 0.0                   # 거인이 달려드는 남은 시간
 var stun := 0.0                     # 맞거나 밀려서 비틀거리는 남은 시간
@@ -156,7 +159,7 @@ func _shuffle(dist: float) -> void:
 
 ## 엎드려서 시체인 척하고 있는지. 막 물려 쓰러진 아이도 아직은 누워 있어요
 func lurking() -> bool:
-	return rise > 0.0 or kind == "half" and state == State.WANDER
+	return rise > 0.0 or dozing or kind == "half" and state == State.WANDER
 
 
 ## 사람을 쫓을 때의 속도
@@ -169,6 +172,10 @@ func chase_speed() -> float:
 
 
 func _on_noise(pos: Vector2, radius: float) -> void:
+	if dozing:
+		if position.distance_to(pos) <= radius * DEEP_SLEEP:
+			wake()
+		return
 	if kind == "listener":
 		# 남들보다 두 배 멀리서 듣고, 듣자마자 그 자리로 뛰어들어요.
 		if position.distance_to(pos) <= radius * 2.0:
@@ -187,8 +194,16 @@ func _on_noise(pos: Vector2, radius: float) -> void:
 		alert(pos)
 
 
+## 자다가 깨어나요. 몸을 일으키는 데 잠시 걸려요
+func wake() -> void:
+	if dozing:
+		dozing = false
+		rise = _rng.randf_range(0.5, 2.6)
+
+
 ## 이 지점을 확인하러 가게 해요 (소리를 들었을 때, 밤 습격으로 몰려올 때).
 func alert(pos: Vector2) -> void:
+	wake()
 	if state == State.CHASE:
 		return
 	state = State.INVESTIGATE
@@ -206,6 +221,10 @@ func _process(delta: float) -> void:
 	if player.dead:
 		return
 	if position.distance_squared_to(player.position) > ACTIVE_RANGE * ACTIVE_RANGE:
+		return
+	if dozing:
+		if player.level == level and player.moving and position.distance_squared_to(player.position) < BESIDE * BESIDE:
+			wake()
 		return
 	if rise > 0.0:
 		rise -= delta
@@ -436,6 +455,7 @@ func _adjacent_with(test: Callable) -> Vector2i:
 
 ## 몽둥이에 맞았을 때. 잠깐 비틀거리고 살짝 밀려나요. 체력이 다하면 쓰러져요.
 func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> void:
+	dozing = false
 	health -= amount * float(_stats.get("armor", 1.0))
 	hurt_flash = 0.2
 	get_tree().call_group("fx_view", "burst", position, lift, Color("7a1f1f") if kind != "kid" else Color("6b6358"), 7 if kind != "kid" else 3)

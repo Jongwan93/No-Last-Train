@@ -551,6 +551,7 @@ func _draw_layer() -> void:
 	_draw_scorch()
 	if world.floors.now == 0:
 		_draw_aftermath()
+	Stadium.draw_lines(self)
 	_draw_stains()
 	_draw_corpses()
 	for u: Node in under:
@@ -1114,6 +1115,12 @@ func _draw_thing(cell: Vector2i, t: Dictionary, h: float, alpha: float) -> void:
 		return
 	var info: Dictionary = Traces.THINGS[t["id"]]
 	if info.has("flat") or info.has("wall"):
+		return
+	if t["id"] == "stand":
+		Stadium.draw_stand(self, cell, t, alpha)
+		return
+	if t["id"] == "swall":
+		Stadium.draw_wall(self, cell, t, alpha)
 		return
 	var at := _iso_t(cell.x + 0.5, cell.y + 0.5) - Vector2(0, h)
 	if not Art.ready():

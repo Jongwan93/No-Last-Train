@@ -56,6 +56,8 @@ const THINGS := {
 	# 교도소 (prison.gd)
 	"pwall": {"name": "교도소 담", "solid": true, "high": true, "up": 100.0, "sheer": true, "fixed": true, "turn": true}, "ptower": {"name": "망루", "solid": true, "high": true, "up": 150.0, "sheer": true, "fixed": true},
 	"pgate": {"name": "철문", "solid": true, "high": true, "up": 86.0, "sheer": true, "fixed": true, "turn": true}, "pgateopen": {"name": "열린 철문", "fixed": true, "turn": true},
+	# 종합운동장 (stadium.gd가 그려요). "up" = 높이
+	"stand": {"name": "관중석", "solid": true, "high": true, "sheer": true, "fixed": true}, "swall": {"name": "경기장 벽", "solid": true, "high": true, "sheer": true, "fixed": true},
 	"bodybag": {"name": "시신 가방", "turn": true},
 	"alarm": {"name": "비상 경보기", "solid": true, "sheer": true, "fixed": true, "art": "j_lightpost/0"},     # choices.gd
 	"hopscotch": {"flat": true},                   # 분필로 그린 사방치기
@@ -434,7 +436,7 @@ static func hides(things: Dictionary, cell: Vector2i) -> bool:
 	var t: Dictionary = things.get(cell, {})
 	if t.has("of"):
 		t = things.get(Vector2i(int(t["of"][0]), int(t["of"][1])), {})
-	return not t.is_empty() and THINGS[t["id"]].has("high")
+	return not t.is_empty() and THINGS[t["id"]].has("high") and not t.get("low", false)
 
 
 static func pile(s: Sector, cell: Vector2i, items: Dictionary, bag := true) -> bool:

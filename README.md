@@ -235,6 +235,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Last trains stopped in the dark, still full, and people who live behind barricades on the platforms
 - [x] A hand-pumped railcar: learn how it is built, put it on the tracks, and lean into the forks to ride between towns
 - [x] Prisons beyond the towns: high walls and a steel gate make the best base there is, once you deal with the inmates still locked in their cells, and the locks that rust through at night
+- [x] A stadium that was a shelter until the night it fell: hundreds lie asleep among the cots and tents, and one gunshot wakes them all
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

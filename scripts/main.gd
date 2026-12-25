@@ -1911,7 +1911,7 @@ func _stream_zombies() -> void:
 		if far.has(key):
 			if z.has_meta("nest") and z.get_meta("nest") == key:
 				var c := world.cell_of(z.position)
-				_nests[key].append([c.x, c.y, z.kind])
+				_nests[key].append([c.x, c.y, z.kind + ("~" if z.dozing else "")])
 			elif not z.has_meta("cell"):
 				far[key] += 1
 		elif _zactive.has(key) or _cheb(key, pk) < 3:
@@ -1945,7 +1945,11 @@ func _activate(key: Vector2i) -> void:
 		var at := Vector2i(int(f[0]), int(f[1]))
 		if randf() > 0.35 + Difficulty.zombie_count / 110.0 or not world.walkable(at, 0):
 			continue
-		_make_zombie(at, String(f[2])).set_meta("nest", key)
+		var z := _make_zombie(at, String(f[2]).trim_suffix("~"))
+		z.set_meta("nest", key)
+		z.dozing = String(f[2]).ends_with("~")      # 쓰러져 자는 놈 (stadium.gd)
+		if z.dozing:
+			z.look = Vector2.from_angle(randf() * TAU)
 
 
 ## 엿새가 지나면 가끔 거인이 사는 동네가 있어요. 쓰러뜨리면 다시 안 나와요

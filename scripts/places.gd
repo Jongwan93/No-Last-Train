@@ -31,6 +31,11 @@ const LIST := {
 	"port": {"name": "항구", "how": "layout", "zombies": 0.9},
 	"beach": {"name": "해변", "how": "layout", "zombies": 0.4},
 	"military": {"name": "군부대", "how": "layout", "zombies": 2.2},
+	# 대도시에 하나뿐인 종합운동장. 구역 네 개를 써요 (stadium.gd)
+	"stad_a": {"name": "종합운동장", "how": "layout", "zombies": 1.0},
+	"stad_b": {"name": "종합운동장", "how": "layout", "zombies": 1.0},
+	"stad_c": {"name": "종합운동장", "how": "layout", "zombies": 1.0},
+	"stad_d": {"name": "종합운동장", "how": "layout", "zombies": 1.0},
 	"prison": {"name": "교도소", "how": "layout", "zombies": 1.1},      # prison.gd
 	"lodge": {"name": "산장", "how": "layout", "zombies": 0.1},
 	"complex": {"name": "아파트 단지", "how": "layout", "zombies": 1.5, "count": [0, 1, 3, 7], "on": [Region.RES]},
@@ -39,7 +44,7 @@ const LIST := {
 
 ## 여러 구역에 걸친 장소: 왼쪽 위 구역에서 얼마나 떨어진 조각인지. CUT = 그 조각에서 없애는 안쪽 도로 (1 서쪽, 2 북쪽)
 const CAMPUS := {"univ_a": Vector2i(0, 0), "univ_b": Vector2i(1, 0), "univ_c": Vector2i(0, 1), "univ_d": Vector2i(1, 1)}
-const CUT := {"univ_b": 1, "univ_c": 2, "univ_d": 3}
+const CUT := {"univ_b": 1, "univ_c": 2, "univ_d": 3, "stad_b": 1, "stad_c": 2, "stad_d": 3}
 
 const DISTRICTS := {
 	# 도심식 구역이면 sector.gd의 _city가 층수를 따로 정해요.
@@ -197,7 +202,7 @@ static func scatter(plan: Region) -> Dictionary:
 					continue
 				out[key] = id
 				want -= 1
-	_campus(plan, out)
+	_quad(plan, out, CAMPUS, 0.5)
 	# 해변 가게: 대도시에서 가까운 바닷가
 	var metro: Dictionary = plan.towns[0]
 	var made := 0
@@ -238,6 +243,7 @@ const BEYOND := {
 }
 
 static func beyond(plan: Region) -> void:
+	plan.stadium = _quad(plan, plan.places, Stadium.PART, 0.75)
 	for id: String in BEYOND:
 		var want: Dictionary = BEYOND[id]
 		var rng := RandomNumberGenerator.new()
@@ -260,8 +266,8 @@ static func beyond(plan: Region) -> void:
 			made.append(key)
 
 
-## 대학병원 자리: 제일 큰 도시에서 한복판에 가깝고, 네 구역이 다 비어 있는 곳
-static func _campus(plan: Region, out: Dictionary) -> void:
+## 네 구역짜리의 자리: 제일 큰 도시에서, 한복판에서 반지름의 ring배쯤 떨어지고 네 구역이 다 비어 있는 곳. 왼쪽 위 구역을 돌려줘요
+static func _quad(plan: Region, out: Dictionary, parts: Dictionary, ring: float) -> Vector2i:
 	var t: Dictionary = plan.towns[0]
 	var c := Vector2i(t["x"], t["y"])
 	var r: int = t["r"]
@@ -271,21 +277,22 @@ static func _campus(plan: Region, out: Dictionary) -> void:
 		for sx in range(c.x - r, c.x + r):
 			var key := Vector2i(sx, sy)
 			var fits := true
-			for id: String in CAMPUS:
-				var k: Vector2i = key + CAMPUS[id]
-				if out.has(k) or not plan.kind_at(k) in [Region.RES, Region.COM] or plan.is_wet(k):
+			for id: String in parts:
+				var k: Vector2i = key + parts[id]
+				if out.has(k) or plan.sites.has(k) or plan.stops.has(k) or plan.shafts.has(k) or plan.ash_at(k) > 0 or not plan.kind_at(k) in [Region.RES, Region.COM] or plan.is_wet(k):
 					fits = false
 					break
-			var d := absf((Vector2(key - c) + Vector2(0.5, 0.5)).length() - r * 0.5)
+			var d := absf((Vector2(key - c) + Vector2(0.5, 0.5)).length() - r * ring)
 			if fits and d < best:
 				best = d
 				pick = key
 	if pick.x < 0:
-		return
-	for id: String in CAMPUS:
-		var k: Vector2i = pick + CAMPUS[id]
+		return pick
+	for id: String in parts:
+		var k: Vector2i = pick + parts[id]
 		out[k] = id
 		plan.roads[k.y * Region.SW + k.x] &= ~int(CUT.get(id, 0))
+	return pick
 
 
 ## 물과 땅이 알맞게 섞인 구역인지 (항구 자리)
@@ -315,6 +322,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
 		"beach": _beach(s, rng)
 		"lodge": _lodge(s, rng)
 		"prison": Prison.lay(s, rng)
+		"stad_a", "stad_b", "stad_c", "stad_d": Stadium.lay(s, rng, id)
 		_:
 			for op: Array in LAYOUTS[id]:
 				_do(s, rng, op)

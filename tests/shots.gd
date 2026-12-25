@@ -924,3 +924,15 @@ func shot_jail_room(m) -> void:
 	for c in m.world.furniture: if m.world.furniture[c]["type"] == "cellpanel" and absi(c.y - m.world.cell_of(m.player.position).y) < 12: for d in WorldMap.DIRS: if m.world.walkable(c + d, 0): m.player.position = m.world.center_of(c + d)
 	m.set_process(true); await create_timer(0.9).timeout; m.prison.touch(); await create_timer(0.4).timeout
 func shot_jail_wall(m) -> void: await jail(m, Vector2i(30, 56), 1.0, true)
+## 종합운동장
+func arena(m, part: String, at: Vector2i, zoom: float) -> void:
+	await campus(m, part, at, zoom); m.set_process(false); m.player.health = 100.0
+	for z in m.zombies.get_children(): if not z.dozing: z.queue_free()
+	print(m.zombies.get_child_count(), " here"); m._follow(); m.cam.reset_smoothing(); m.cam.zoom = Vector2.ONE * zoom; await create_timer(0.6).timeout; m.player.health = 100.0
+func shot_arena_far(m) -> void: await arena(m, "stad_d", Vector2i(0, 40), 0.3)
+func shot_arena_field(m) -> void: await arena(m, "stad_d", Vector2i(0, 24), 0.55)
+func shot_arena_near(m) -> void: await arena(m, "stad_a", Vector2i(60, 58), 1.2)
+func shot_arena_close(m) -> void: await arena(m, "stad_b", Vector2i(12, 54), 2.0)
+func shot_arena_stand(m) -> void: await arena(m, "stad_a", Vector2i(63, 46), 0.9)
+func shot_arena_gate(m) -> void: await arena(m, "stad_c", Vector2i(63, 50), 0.8)
+func shot_arena_top(m) -> void: await arena(m, "stad_a", Vector2i(62, 25), 0.6)

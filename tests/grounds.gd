@@ -22,6 +22,45 @@ func plan(m) -> void:
 		for id in Places.BEYOND: ok(n.get(id, 0) == Places.BEYOND[id]["count"], "seed %d: %d %s" % [sd, n.get(id, 0), id])
 		ok(Region.new(sd).places == p.places, "same seed, same places")
 	var q := Region.new(777); ok(q.density_at(q.places.find_key("prison")) > 1.0, "crowded"); await process_frame
+## 종합운동장: 네 구역이 이어지고, 북문과 서문은 막혔고 남문과 동문으로 들어가요. 관중석은 안을 다 둘러싸요
+func arena(m) -> void:
+	for sd in [777, 5, 91]:
+		var p := Region.new(sd); ok(p.stadium.x > 0 and int(p.town_at(p.stadium).get("rank", -1)) == 3, "in the biggest city %s" % p.stadium)
+		if sd == 5: continue
+		var tiles := {}; var foes := 0; var asleep := 0; var piles := 0; var slow := 0; var at := {}; var o: Vector2i = p.stadium * 64
+		for id in Stadium.PART:
+			var k: Vector2i = p.stadium + Stadium.PART[id]; ok(p.places.get(k, "") == id, id); var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, k); slow = maxi(slow, Time.get_ticks_msec() - t0)
+			for i in 4096: tiles[Vector2i(s.ox + i % 64, s.oy + i / 64)] = s.tiles[i]
+			foes += s.foes.size(); asleep += s.foes.filter(func(f): return String(f[2]).ends_with("~")).size(); piles += s.loot.size()
+			for f in s.foes: if String(f[2]).ends_with("~"): at[Vector2i(f[0], f[1])] = true
+		ok(asleep > 200 and asleep < 560, "%d asleep, %d in all" % [asleep, foes]); ok(piles > 25, "%d piles of relief" % piles); ok(slow < 900, "%d ms at worst" % slow)
+		var gates: Array = [Vector2i(64, 27), Vector2i(116, 66), Vector2i(64, 112), Vector2i(18, 66)]; var mid := o + Vector2i(64, 66); var got: Array = []
+		for g in gates:
+			var seen := {mid: true}; var queue := [mid]; var hit := false
+			while not queue.is_empty():
+				var c: Vector2i = queue.pop_back(); hit = hit or c == o + g
+				for d in WorldMap.DIRS:
+					var nb: Vector2i = c + d
+					# 다른 문으로 돌아가지 않게, 이 문 쪽이 아닌 바깥은 막아 둬요
+					if seen.has(nb) or not ".,:fod".contains(tiles.get(nb, " ")) or (Stadium.out_of(nb.x - o.x, nb.y - o.y) > 1.0 and Vector2(nb - o - Stadium.MID).normalized().dot(Vector2(g - Stadium.MID).normalized()) < 0.8): continue
+					seen[nb] = true; queue.append(nb)
+			got.append(hit)
+		ok(got == [false, true, true, false], "north and west are walled up %s" % [got])
+		ok(at.keys().all(func(c): return Stadium.out_of(c.x - o.x, c.y - o.y) < 1.0), "asleep on the field")
+	await process_frame
+## 자는 떼: 조용하면 안 깨고, 옆에서 걷거나 총을 쏘면 깨요. 멀어졌다 돌아와도 그대로 자고 있어요
+func sleepers(m) -> void:
+	await create_timer(0.4).timeout; var w = m.world; var p = m.player; var o: Vector2i = w.plan.stadium * 64; p.position = w.center_of(o + Vector2i(64, 100)); w.focus(p.position)
+	for i in 80:
+		await create_timer(0.1).timeout; p.health = 100.0
+		if m.zombies.get_children().filter(func(z): return z.dozing).size() > 180: break
+	var down: Array = m.zombies.get_children().filter(func(z): return z.dozing); ok(down.size() > 180, "%d asleep" % down.size()); m.set_process(false); m.cycle.set_process(false); w.darkness = 0.0
+	for z in m.zombies.get_children(): if not z.dozing: z.queue_free()
+	var z: Zombie = down[0]; p.position = z.position + Vector2(0, 90); await create_timer(0.5).timeout; ok(z.dozing and z.lurking() and z.health > 0.0, "sleeps while I stand by"); ok(down.filter(func(q): return is_instance_valid(q) and q.dozing).size() > down.size() - 6, "so do the others")
+	w.make_noise(p.position, 100.0); ok(z.dozing, "a soft step"); w.make_noise(p.position, 200.0); ok(not z.dozing and z.rise > 0.0, "a loud one"); z.hurt(1.0, p.position); await create_timer(3.0).timeout; ok(z.state == Zombie.State.CHASE or z.state == Zombie.State.INVESTIGATE, "up and after me"); p.health = 100.0
+	var n: int = down.filter(func(q): return is_instance_valid(q) and q.dozing).size(); w.make_noise(w.center_of(o + Vector2i(64, 66)), 2600.0); var up: int = down.filter(func(q): return is_instance_valid(q) and not q.dozing).size(); ok(up > 250, "a gunshot wakes them all (%d)" % up); p.health = 100.0
+	var one: Zombie = m.make_zombie_at(w.center_of(o + Vector2i(66, 66))); var key: Vector2i = w.sector_key(w.cell_of(one.position)); one.dozing = true; one.set_meta("nest", key); m._nests[key] = []; m._zactive[key] = true
+	p.position = w.center_of(w.start_cell); m._stream_zombies(); ok(m._nests[key].any(func(f): return String(f[2]) == "walker~"), "remembered asleep")
 ## 지은 모양: 담에는 철문 말고 틈이 없고, 안은 다 걸어서 닿아요
 func jail(m) -> void:
 	for sd in [777, 5]:
