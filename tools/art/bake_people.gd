@@ -107,6 +107,7 @@ func _initialize() -> void:
 	var out: String = args[0]
 	var only: Array = Array(args[1].split(",")) if args.size() > 1 else []       # 이 사람들만
 	var some: Array = Array(args[2].split(",")) if args.size() > 2 else []       # 이 동작들만
+	var half := PI / 8.0 if args.size() > 3 and args[3] == "half" else 0.0      # 8방향의 사이 방향만 구워요 (turns.py)
 	var shader := Shader.new()
 	shader.code = FileAccess.get_file_as_string(get_script().resource_path.get_base_dir() + "/body.gdshader")
 	var view := SubViewport.new()
@@ -147,7 +148,7 @@ func _initialize() -> void:
 					var r := rects[d * 8 + i]
 					r.visible = i < n
 					if i < n:
-						_pose(look, anim, float(i) / n, d * PI / 4.0 + i * fine)
+						_pose(look, anim, float(i) / n, d * PI / 4.0 + i * fine + half)
 						_send(r.material, look)
 			for k in 2:
 				await process_frame

@@ -663,7 +663,7 @@ func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void
 	if to.length() < 2.0:
 		_repath = 0.0   # 중간 지점에 도착했으니 바로 다음 길을 찾아요
 		return
-	var step := to.normalized() * minf(speed * delta, to.length())
+	var step := WorldMap.steer(self, to, delta) * minf(speed * delta, to.length())
 	var before := position
 	if world.can_stand(position + Vector2(step.x, 0), RADIUS, level):
 		position.x += step.x

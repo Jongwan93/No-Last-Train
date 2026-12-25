@@ -126,6 +126,7 @@ func _ready() -> void:
 		both.shader = Shader.new()
 		both.shader.code = BOTH
 		both.set_shader_parameter("beasts", Art.beasts)
+		both.set_shader_parameter("turns", Art.turns)
 		material = both
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world.changed.connect(_forget)
@@ -138,9 +139,10 @@ func _ready() -> void:
 
 const BOTH := """shader_type canvas_item;
 uniform sampler2D beasts : filter_linear_mipmap;
+uniform sampler2D turns : filter_linear_mipmap;
 varying vec4 own;
 void vertex() { own = COLOR; }
-void fragment() { if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
+void fragment() { if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
 
 
 ## 쓰러져 있는 것들의 자리 (까마귀가 모여요)
@@ -287,6 +289,7 @@ func _process(delta: float) -> void:
 	_booms = _booms.filter(func(b: Dictionary) -> bool: return b["age"] < BOOM_TIME)
 	_update_view_range()
 	_update_ground()
+	_turn_all(delta)
 	_update_sight(delta)
 	queue_redraw()
 
@@ -299,11 +302,41 @@ const RINGS := 5
 static var _shade_order := PackedInt32Array()
 
 
+## 몸을 돌리는 빠르기: [남은 각도에 곱하는 수, 적어도 이만큼(라디안/초)]
+const TURN_ME := [15.0, 4.5]
+const TURN_FAST := [28.0, 9.0]           # 겨누거나 휘두를 때
+const TURN_FOLK := [9.0, 3.2]
+const TURN_DEAD := [6.0, 2.0]            # 좀비는 굼뜨게 돌아요
+
+
+## 규칙에서 바라보는 쪽(look)은 바로 바뀌지만, 보이는 몸은 그쪽으로 부드럽게 돌아가요
+func _turn_all(delta: float) -> void:
+	_turn(player, TURN_FAST if player.aiming or player.swing_t > 0.0 else TURN_ME, delta)
+	for group: Node in [zombies, raiders, customers, residents, animals]:
+		if group == null:
+			continue
+		for n: Node2D in group.get_children():
+			if n.visible:
+				_turn(n, TURN_DEAD if n is Zombie and n.attack_t < 0.0 else TURN_FOLK, delta)
+
+
+func _turn(n: Node2D, how: Array, delta: float) -> void:
+	var want: float = n.look.angle()
+	var now: float = n.get_meta("yaw", want)
+	var off := angle_difference(now, want)
+	n.set_meta("yaw", now + signf(off) * minf(absf(off), maxf(absf(off) * how[0], how[1]) * delta))
+
+
+## 지금 보이는 몸의 방향 (화면 기준)
+func yaw(n: Node2D) -> Vector2:
+	return Vector2.from_angle(n.get_meta("yaw")) if n.has_meta("yaw") else n.look
+
+
 func _update_sight(delta: float) -> void:
 	sight.on = not player.dead and not player.flying
 	_murk = move_toward(_murk, 1.0 if sight.on else 0.0, delta * 3.0)
 	# 탈것 안에서는 거울이 있으니까 뒤도 보여요. look은 화면 기준이라 게임 좌표로 바꿔요.
-	var l := player.look
+	var l := yaw(player)
 	var facing := Vector2(l.x + l.y, l.y - l.x) if player.vehicle == null else Vector2.ZERO
 	if world.floors.now != _sight_floor:
 		_sight_floor = world.floors.now
@@ -4512,9 +4545,9 @@ func _draw_player() -> void:
 		_player_art(player.lying, BED_TOP, Vector2(1, -0.5), "down", 1.0, false)
 		return
 	if Art.ready():
-		_player_art(player.position, player.lift, player.look, pose, 1.0 - player.swing_t / 0.22, player.moving)
+		_player_art(player.position, player.lift, yaw(player), pose, 1.0 - player.swing_t / 0.22, player.moving)
 	else:
-		_draw_person(player.position, player.lift, player.look, player.anim_phase,
+		_draw_person(player.position, player.lift, yaw(player), player.anim_phase,
 			player.moving, player.sprinting, pose, _player_look(), player.hurt_flash / 0.3)
 	# 바로 옆에 아직 안 뒤진 가구가 있으면 작은 빛으로만 알려 줘요.
 	if player.near_furniture.x >= 0 and player.level == 0:
@@ -4609,11 +4642,11 @@ func _draw_zombie(z: Zombie) -> void:
 			var burnt := z.kind == "walker" and world.ash_near(world.cell_of(z.position)) > 0.6      # 불탄 마을의 놈들은 다 까맣게 탔어요
 			own = _zombie_tint(z.kind, z.salt - z.salt % BODIES.size() + BODIES.size() - 1 if burnt else z.salt)
 			z.set_meta("look", own)
-		_person_art([own[0]], own[1], z.position, z.lift, z.look, z.anim_phase, z.moving, true, pose, t, z.hurt_flash / 0.2)
+		_person_art([own[0]], own[1], z.position, z.lift, yaw(z), z.anim_phase, z.moving, true, pose, t, z.hurt_flash / 0.2)
 		if z.has_meta("mask") and pose != "down":
-			Funfair.draw_mask(self, _iso(z.position) - Vector2(-z.look.normalized().x * 2.0 + z.look.normalized().y * 2.0, z.lift * WorldMap.LOW_H + 47.0), z.look, z.get_meta("mask"), 1.0)
+			Funfair.draw_mask(self, _iso(z.position) - Vector2(-yaw(z).x * 2.0 + yaw(z).y * 2.0, z.lift * WorldMap.LOW_H + 47.0), yaw(z), z.get_meta("mask"), 1.0)
 		return
-	_draw_person(z.position, z.lift, z.look, z.anim_phase, z.moving,
+	_draw_person(z.position, z.lift, yaw(z), z.anim_phase, z.moving,
 		z.state == Zombie.State.CHASE and (z.runs or z.kind != "walker"),
 		pose, pal, z.hurt_flash / 0.2, z.size())
 
@@ -4642,7 +4675,7 @@ func _draw_animal(a: Animal) -> void:
 		anim = "stalk" if anim == "stalk" else "run" if a.fast else "walk"
 	elif anim in ["", "stalk"]:
 		anim = "idle"
-	var f := Art.beast(a.art(), a.look, anim, a.anim_phase, a.anim_t, _time + float(a.get_instance_id() % 97))
+	var f := Art.beast(a.art(), yaw(a), anim, a.anim_phase, a.anim_t, _time + float(a.get_instance_id() % 97))
 	var hurt := clampf(a.hurt_flash / 0.2, 0.0, 1.0) * 0.6
 	for lay: Array in Art.layers(a.art(), f[0], f[1]):
 		var c := a.tint[lay[0]]
@@ -4659,10 +4692,10 @@ func _draw_raider(r: Raider) -> void:
 	var pose := ("aim" if r.weapon == "gun" else "swing") if r.swing_t > 0.0 else ("air" if r.lift > 0.2 else "")
 	if Art.ready():
 		var arm: String = {"gun": "w_pistol", "blade": "w_knife"}.get(r.weapon, "w_club")
-		_person_art(["human", "pack", arm], _raider_tint(), r.position, r.lift, r.look, r.anim_phase, r.moving, r.state == Raider.State.FLEE,
+		_person_art(["human", "pack", arm], _raider_tint(), r.position, r.lift, yaw(r), r.anim_phase, r.moving, r.state == Raider.State.FLEE,
 			pose if pose != "" else "one", 1.0 - r.swing_t / 0.25, r.hurt_flash / 0.2)
 		return
-	_draw_person(r.position, r.lift, r.look, r.anim_phase, r.moving, r.state == Raider.State.FLEE,
+	_draw_person(r.position, r.lift, yaw(r), r.anim_phase, r.moving, r.state == Raider.State.FLEE,
 		pose, pal, r.hurt_flash / 0.2)
 
 
@@ -4673,7 +4706,7 @@ func _draw_survivor(s: Survivor) -> void:
 		return
 	if s.kid > 0:
 		_person_art(["kid" if s.kid == 1 else "kidl"], Art.tints(s.coat, Color("dcb396").darkened(0.05 * (salt % 5)), s.pants, Color("3a3532"), HAIR[salt % HAIR.size()]),
-			s.position, 0.0, s.look, s.anim_phase, s.moving, s.running, "sit" if s.sitting else "", 0.0, 0.0, 1.0, s.tall)
+			s.position, 0.0, yaw(s), s.anim_phase, s.moving, s.running, "sit" if s.sitting else "", 0.0, 0.0, 1.0, s.tall)
 		return
 	var who: Array = ["human"]
 	if s.bag:
@@ -4696,11 +4729,11 @@ func _draw_survivor(s: Survivor) -> void:
 	if s.perch > 0.0:
 		# 감시탑 위에 선 사람. 앞쪽 난간이 다리를 가려요
 		_prop_art("j_mtower/0", _iso(s.position), Color.WHITE)
-		_person_art(who, tint, s.position, s.perch / WorldMap.LOW_H, s.look, 0.0, false, false, pose, 1.0 - s.stab_t / 0.25, 0.0)
+		_person_art(who, tint, s.position, s.perch / WorldMap.LOW_H, yaw(s), 0.0, false, false, pose, 1.0 - s.stab_t / 0.25, 0.0)
 		_prop_art("j_mtowerf/0", _iso(s.position), Color.WHITE)
 		return
 	_person_art(who, tint,
-		s.position, 0.0, s.look, s.anim_phase, s.moving, false, pose, 1.0 - s.stab_t / 0.25, s.hurt_flash / 0.2)
+		s.position, 0.0, yaw(s), s.anim_phase, s.moving, false, pose, 1.0 - s.stab_t / 0.25, s.hurt_flash / 0.2)
 
 
 ## 거점 주민. 초록 옷을 입고, 경비는 창을 들어요.
@@ -4722,7 +4755,7 @@ func _draw_friend(f: Friend) -> void:
 		who.append("w_" + String(Gear.WEAPONS[f.weapon].get("held", f.weapon) if f.weapon != "" else "pipe"))
 	var coat: Color = [Color("7a5a8a"), Color("a8703a"), Color("4a7a8a"), Color("8a4a4a"), Color("5a6a4a")][salt % 5]
 	_person_art(who, Art.tints(coat, Color("d2a88c").darkened(0.05 * (salt % 4)), Color("4a4a56"), Color("33302e"), HAIR[salt % HAIR.size()], Color("5a5a4a")),
-		f.position, 0.0, f.look, f.anim_phase, f.moving, f.moving and f.position.distance_to(player.position) > 190.0, "swing" if f.stab_t > 0.0 else ("one" if who.size() > 2 else ""), 1.0 - f.stab_t / 0.25, f.hurt_flash / 0.2)
+		f.position, 0.0, yaw(f), f.anim_phase, f.moving, f.moving and f.position.distance_to(player.position) > 190.0, "swing" if f.stab_t > 0.0 else ("one" if who.size() > 2 else ""), 1.0 - f.stab_t / 0.25, f.hurt_flash / 0.2)
 
 
 func _draw_resident(r: Resident) -> void:
@@ -4746,12 +4779,12 @@ func _draw_resident(r: Resident) -> void:
 		var armed := r.role() == 1 or r.stab_t > 0.0 or r._rally > 0.0
 		if r.sitting:
 			# 엎어 놓은 나무 상자에 걸터앉아요
-			var c := r.position / WorldMap.TILE - Vector2(r.look.x + r.look.y, r.look.y - r.look.x).normalized() * -0.09
+			var c := r.position / WorldMap.TILE - Vector2(yaw(r).x + yaw(r).y, yaw(r).y - yaw(r).x).normalized() * -0.09
 			Funfair.box(self, c.x - 0.2, c.y - 0.2, c.x + 0.2, c.y + 0.2, 0.0, 14.0, Color("7d6243"))
 		_person_art(["human", "w_pipe"] if armed else ["human"], Art.tints(look["coat"], skin, look["pants"], Color("33302e"), look["hair"]),
-			r.position, 0.0, r.look, r.anim_phase, r.moving, false, "sit" if r.sitting else (pose if pose != "" else ("one" if armed else "")), 1.0 - r.stab_t / 0.25, r.hurt_flash / 0.2)
+			r.position, 0.0, yaw(r), r.anim_phase, r.moving, false, "sit" if r.sitting else (pose if pose != "" else ("one" if armed else "")), 1.0 - r.stab_t / 0.25, r.hurt_flash / 0.2)
 		return
-	_draw_person(r.position, 0.0, r.look, r.anim_phase, r.moving, false, pose, pal, r.hurt_flash / 0.2)
+	_draw_person(r.position, 0.0, yaw(r), r.anim_phase, r.moving, false, pose, pal, r.hurt_flash / 0.2)
 
 
 ## 내 가게에 오는 손님. 옷 색이 저마다 달라요.
@@ -4763,9 +4796,9 @@ func _draw_customer(c: Customer) -> void:
 	if Art.ready():
 		var salt := int(c.get_instance_id() / 64 % 9973)
 		_person_art(["human", "pack"], Art.tints(_faded(c.shirt, 0.55, 0.92), Color("d0a88c").darkened(0.05 * (salt % 4)), RAGS[salt % RAGS.size()][1].lightened(0.1), Color("33302e"), HAIR[salt % HAIR.size()], Color("6a6450")),
-			c.position, 0.0, c.look, c.anim_phase, c.moving, c.scared, "", 0.0, c.hurt_flash / 0.2)
+			c.position, 0.0, yaw(c), c.anim_phase, c.moving, c.scared, "", 0.0, c.hurt_flash / 0.2)
 		return
-	_draw_person(c.position, 0.0, c.look, c.anim_phase, c.moving, c.scared, "", pal, c.hurt_flash / 0.2)
+	_draw_person(c.position, 0.0, yaw(c), c.anim_phase, c.moving, c.scared, "", pal, c.hurt_flash / 0.2)
 
 
 static func _raider_tint() -> PackedColorArray:

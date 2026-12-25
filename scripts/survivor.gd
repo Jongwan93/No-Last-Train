@@ -244,7 +244,7 @@ func _step(delta: float, goal: Vector2, speed: float) -> void:
 	if to.length() < 2.0:
 		_repath = minf(_repath, 0.1)
 		return
-	var step := to.normalized() * minf(speed * world.mire(position) * delta, to.length())
+	var step := WorldMap.steer(self, to, delta) * minf(speed * world.mire(position) * delta, to.length())
 	var before := position
 	if world.can_stand(position + Vector2(step.x, 0), RADIUS, 0):
 		position.x += step.x

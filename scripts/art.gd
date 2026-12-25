@@ -13,6 +13,9 @@ static var _px := Vector2.ONE         # 그림의 점 하나가 무늬 좌표로
 static var beasts: Texture2D           # 짐승 그림 (animals.png). 무늬 자리의 x에 2를 더해서 구분해요 (iso_view.gd의 셰이더)
 static var _second := {}               # "누구/동작" → 짐승 그림 쪽에 있는 것
 static var _px2 := Vector2.ONE
+static var turns: Texture2D            # 8방향의 사이 방향 그림 (turns.png). 무늬 자리의 x에 4를 더해요
+static var _halves := {}               # 누구 → 동작 → 사이 방향의 장들
+static var _px3 := Vector2.ONE
 static var _signs := {}               # 가게 종류 → 간판이 몇 가지인지
 
 
@@ -43,14 +46,18 @@ static func ready() -> bool:
 					for anim: String in more[who]:
 						_people.get_or_add(who, {})[anim] = more[who][anim]
 						_second[who + "/" + anim] = true
+			if ResourceLoader.exists("res://assets/art/turns.png"):
+				turns = load("res://assets/art/turns.png")
+				_px3 = Vector2.ONE / turns.get_size()
+				_halves = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/turns.json"))
 	return on and tex != null
 
 
 ## 자리표의 일곱 숫자(자리, 크기, 기준점, 배율)를 그리기 좋은 모양으로. from = 어디서부터인지
-static func _entry(e: Array, from: int, second := false) -> Array:
+static func _entry(e: Array, from: int, second := false, third := false) -> Array:
 	var k: float = e[from + 6]
-	var px := _px2 if second else _px
-	return [Vector2(e[from], e[from + 1]) * px + (Vector2(2, 0) if second else Vector2.ZERO), Vector2(e[from + 2], e[from + 3]) * px,
+	var px := _px3 if third else (_px2 if second else _px)
+	return [Vector2(e[from], e[from + 1]) * px + (Vector2(4, 0) if third else (Vector2(2, 0) if second else Vector2.ZERO)), Vector2(e[from + 2], e[from + 3]) * px,
 		Vector2(e[from + 2], e[from + 3]) / k, Vector2(e[from + 4], e[from + 5]) / k, px * k]
 
 
@@ -112,7 +119,12 @@ static func tints(shirt: Color, skin: Color, pants: Color, shoes: Color, hair: C
 
 ## 한 사람의 한 장을 이루는 조각들: [재질 번호, 그림] 여러 개. 그런 동작이 없으면 빈 목록
 static func layers(who: String, anim: String, i: int) -> Array:
-	var all: Array = _people[who].get(anim, [])
+	var half := i >= HALF
+	var all: Array = _halves.get(who, {}).get(anim, []) if half else _people[who].get(anim, [])
+	if half and all.is_empty():
+		all = _people[who].get(anim, [])      # 사이 방향이 없는 그림은 가까운 방향으로
+		half = false
+	i %= HALF
 	if i >= all.size():
 		return []
 	var f: Array = all[i]
@@ -120,10 +132,21 @@ static func layers(who: String, anim: String, i: int) -> Array:
 		# 처음 쓰는 장은 여기서 그리기 좋은 모양으로 바꿔 둬요.
 		var made := []
 		for e: Array in f:
-			made.append([int(e[0]), _entry(e, 1, _second.has(who + "/" + anim))])
+			made.append([int(e[0]), _entry(e, 1, _second.has(who + "/" + anim), half)])
 		all[i] = made
 		f = made
 	return f
+
+
+const HALF := 100000                   # 장 번호에 이만큼 더하면 사이 방향(22.5도 돌아간 쪽)의 그림이에요
+
+
+## 보는 쪽 → [8방향 가운데 하나, 사이 방향이면 HALF]. whole = 사이 방향이 없는 그림
+static func _way(who: String, look: Vector2, anim: String) -> Array:
+	if not _halves.get(who, {}).has(anim):
+		return [posmod(roundi(look.angle() / (PI / 4.0)), 8), 0]
+	var d := posmod(roundi(look.angle() / (PI / 8.0)), 16)
+	return [d / 2, HALF if d % 2 == 1 else 0]
 
 
 ## 짐승의 모습 → [동작 이름, 몇 번째 장]
@@ -139,6 +162,9 @@ static func beast(who: String, look: Vector2, anim: String, ph: float, t: float,
 		i = int(fposmod(ph, TAU) / TAU * n)
 	elif anim == "bite":
 		i = clampi(int(t * n), 0, n - 1)
+	if dirs == 8:
+		var way := _way(who, look, anim)
+		return [anim, way[0] * n + i % n + way[1]]
 	return [anim, posmod(roundi(look.angle() / (TAU / dirs)), dirs) * n + i % n]
 
 
@@ -146,7 +172,6 @@ static func beast(who: String, look: Vector2, anim: String, ph: float, t: float,
 ## who = 누구, t = 동작이 얼마나 지났는지 (0~1. 때리기처럼 한 번 하고 끝나는 동작)
 ## pose "one" = 한 손에 무기를 들고, "long" = 긴 총을 들고 서 있거나 걷는 중
 static func frame(who: String, look: Vector2, ph: float, moving: bool, fast: bool, pose: String, t: float, time: float) -> Array:
-	var d := posmod(roundi(look.angle() / (PI / 4.0)), 8)
 	var anim := pose
 	var i := 0
 	match pose:
@@ -178,4 +203,5 @@ static func frame(who: String, look: Vector2, ph: float, moving: bool, fast: boo
 	var n := all.size() / 8
 	if pose == "swing" or pose == "lunge":
 		i = clampi(int(t * n), 0, n - 1)
-	return [anim, d * n + i % n]
+	var way := _way(who, look, anim)
+	return [anim, way[0] * n + i % n + way[1]]

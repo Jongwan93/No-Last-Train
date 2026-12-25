@@ -313,6 +313,7 @@ var _step_sound := 0.0
 var lift := 0.0                   # 화면에 보이는 높이 (0 = 지상, 1 = 지붕)
 
 # 그리기용 정보 (iso_view.gd가 읽어요)
+var _pace := Vector2.ZERO        # 지금 걷는 속도 (지도 방향)
 var look := Vector2(0, 1)         # 화면 기준으로 바라보는 방향
 var aiming := false               # 오른쪽 버튼으로 조준하는 중인지
 var aim_time := 0.0               # 조준한 지 얼마나 됐는지 (오래 겨눌수록 총이 정확해요)
@@ -326,6 +327,7 @@ var _aim_far := INF               # 마우스가 가리킨 곳까지의 거리 (
 var _tuned := {}                  # 부착물까지 셈한 총의 수치 (다시 셈하지 않게)
 const KICK_CALM := 0.3            # 1초에 가라앉는 반동
 const KICK_MAX := 0.4
+const EASE := 0.13               # 멈췄다가 제 속도가 나기까지 걸리는 시간 (초)
 const AIM_WALK := 0.7             # 조준하면서 걸을 때의 속도 배율
 var light_on := true              # 손전등 (U키). 밤에 앞을 비추지만 좀비 눈에도 잘 띄어요
 var moving := false
@@ -988,7 +990,11 @@ func _move(delta: float) -> void:
 		building = false
 	if _stair.x >= 0 and not _stair_done:
 		speed *= 0.95 if has_skill("climber") else STAIR_WALK
-	var step := dir.normalized() * speed * delta
+	# 발이 바로 멈추거나 꺾이지 않게 속도를 짧게 이어 줘요 (0.1초쯤)
+	_pace = _pace.move_toward(dir.normalized() * speed, maxf(speed, SPRINT_SPEED) * delta / EASE)
+	if not moving and _pace.length() < 8.0:
+		_pace = Vector2.ZERO
+	var step := _pace * delta
 
 	# 가로와 세로를 따로 시도해서, 벽에 비스듬히 닿아도 미끄러지듯 움직여요.
 	var before := position
@@ -1004,6 +1010,10 @@ func _move(delta: float) -> void:
 			position.y += step.y
 		else:
 			blocked_y = true
+	if blocked_x:
+		_pace.x = 0.0
+	if blocked_y:
+		_pace.y = 0.0
 	# 닫힌 문으로 걸어 들어가면 문이 열려요.
 	if (blocked_x or blocked_y) and level == 0:
 		var here := world.cell_of(position)
@@ -1135,6 +1145,7 @@ func _fall_off(step: Vector2) -> void:
 	var down := world.roof_of(land)
 	var drop := level - down
 	_busy = true
+	_pace = Vector2.ZERO
 	_t = 0.0
 	_dur = 0.3 * sqrt((world.lift_of(level) - world.lift_of(down)))
 	_from = position

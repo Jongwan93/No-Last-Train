@@ -727,6 +727,16 @@ func remove_bridge(cell: Vector2i, dir: Vector2i, level: int) -> int:
 	return n
 
 
+## to 쪽으로 몸을 부드럽게 틀면서 갈 방향 (걷는 이마다 지난 방향을 기억해요). 다 와 가면 곧장 가요
+static func steer(who: Node2D, to: Vector2, delta: float) -> Vector2:
+	var want := to.normalized()
+	var had: Vector2 = who.get_meta("way", want)
+	var way := want if to.length() < 20.0 else had.lerp(want, 1.0 - exp(-11.0 * delta))
+	way = want if way.length() < 0.2 else way.normalized()
+	who.set_meta("way", way)
+	return way
+
+
 func can_stand(pos: Vector2, radius: float, level: int) -> bool:
 	# 원의 네 귀퉁이가 전부 걸을 수 있는 칸 위에 있어야 해요.
 	for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:

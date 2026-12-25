@@ -1056,7 +1056,7 @@ func _follow_path(delta: float, speed: float, goal: Vector2, shared := false) ->
 	if to.length() < 2.0:
 		_repath = 0.0
 		return
-	_go(delta, minf(speed, to.length() / delta), to.normalized())
+	_go(delta, minf(speed, to.length() / delta), WorldMap.steer(self, to, delta))
 
 
 func _flee(delta: float) -> void:

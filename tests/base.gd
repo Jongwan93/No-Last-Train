@@ -402,6 +402,24 @@ func goals(m) -> void:
 	g.finish("sleep"); g.finish("shop"); ok(g.current().get("id", "") == "pet", "then an animal"); g.finish("pet"); ok(g.current().is_empty() and g.note() == "", "all done, line gone")
 	g.done = {}; Difficulty.show_goals = false; ok(g.note() == "", "can be hidden"); Difficulty.show_goals = true
 ## 몸 상태: 다치고, 피가 나고, 붕대를 감고, 배가 고파져요
+## 몸은 휙 돌지 않고 부드럽게 돌아서요. 걸음도 단번에 꺾이지 않아요
+func turning(m) -> void:
+	var c := yard(m, 12, 10); var p = m.player; var v = m.view; p.position = m.world.center_of(c + Vector2i(5, 5)); p.set_process(false); p.look = Vector2(1, 0); await wait(0.6)
+	ok(v.yaw(p).dot(Vector2(1, 0)) > 0.99, "facing right"); p.look = Vector2(-1, 0.01); var seen := {}; var last: Vector2 = v.yaw(p); var most := 0.0
+	for i in 60:
+		await process_frame; var now: Vector2 = v.yaw(p); most = maxf(most, absf(last.angle_to(now))); last = now; seen[Art.frame("human", now, 0.0, false, false, "", 0.0, 0.0)[1]] = true
+	ok(last.dot(Vector2(-1, 0)) > 0.95 and most < 2.0, "turns round step by step (%.2f)" % most); if Art.ready(): ok(seen.size() >= 4, "through the poses between (%d)" % seen.size())
+	if Art.ready():
+		for who in ["human", "zombie", "brute", "w_club", "hat", "pack"]:
+			var n := 0
+			for i in 16: n += int(Art.frame(who, Vector2.from_angle(i * TAU / 16.0), 0.0, true, true, "bwalk" if who == "w_club" else ("shamble" if who in ["zombie", "brute"] else "one"), 0.0, 0.0)[1] >= Art.HALF)
+			ok(n == 8, "%s has sixteen directions" % who)
+	for q in m.zombies.get_children(): q.free()
+	var z = m.make_zombie_at(p.position + Vector2(130, 0)); z.set_process(false); var way := Vector2.RIGHT; z.set_meta("way", way)
+	for i in 6: way = WorldMap.steer(z, Vector2(0, 100), 0.016)
+	ok(way.x > 0.2 and way.y > 0.3, "a zombie curves into a corner %s" % way)
+	for i in 60: way = WorldMap.steer(z, Vector2(0, 100), 0.016)
+	ok(way.y > 0.99, "and ends up on course")
 func body(m) -> void:
 	# 모형의 부위와 오른쪽 목록이 같은 곳을 가리켜요
 	var panel = m.hud.body; ok(Body.PARTS.keys().all(func(id): return Figure.part_at(Figure.spot(id, panel.FOOT, panel.ZOOM)[0], panel.FOOT, panel.ZOOM) == id), "every part of the figure can be pointed at")

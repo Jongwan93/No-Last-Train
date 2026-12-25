@@ -118,7 +118,7 @@ func _initialize() -> void:
 					continue
 				r.size = cell * SS
 				r.position = Vector2(j * cell.x, d * cell.y) * SS
-				var ang := d * TAU / dirs
+				var ang := (d + (0.5 if args.size() > 3 and args[3] == "half" else 0.0)) * TAU / dirs
 				_f = Vector3(cos(ang), 0, sin(ang))
 				_s = Vector3(-_f.z, 0, _f.x)
 				_prims = []
