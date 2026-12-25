@@ -487,6 +487,12 @@ func _adjacent_with(test: Callable) -> Vector2i:
 	var best_d := INF
 	for dir: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 		var c := here + dir
+		if world.edge_of(here) > 0:
+			var leaf := world.door_beside(here, dir)
+			if leaf.x >= 0:
+				c = leaf                    # 얇은 벽에 달린 문짝은 내가 선 칸의 것일 수도 있어요
+			elif world.barred(here, dir):
+				continue
 		if not test.call(c):
 			continue
 		var d := world.center_of(c).distance_squared_to(player.position)
@@ -730,7 +736,8 @@ func _update_siege() -> void:
 func _do_siege(delta: float) -> void:
 	var here := world.cell_of(position)
 	var gap := (here - _siege).abs()
-	if gap.x + gap.y != 1:
+	var by_door := WorldMap.DIRS.any(func(d: Vector2i) -> bool: return world.door_on(here, d) == _siege)
+	if gap.x + gap.y != 1 and not by_door or gap.x + gap.y == 1 and world.barred(here, _siege - here) and not by_door:
 		_walk(delta, chase_speed(), world.center_of(_siege), false)
 		return
 	_bash_at(delta, _siege)
@@ -739,7 +746,8 @@ func _do_siege(delta: float) -> void:
 ## 바로 옆 칸의 바리케이드나 울타리를 쳐요.
 func _bash_at(delta: float, cell: Vector2i) -> void:
 	bashing = true
-	_face(world.center_of(cell) - position)
+	var k := Sector.leaf_of(world.edge_of(cell))
+	_face(world.center_of(cell) + (Vector2(WorldMap.DIRS[k]) * WorldMap.TILE * 0.5 if k >= 0 else Vector2.ZERO) - position)
 	_bash -= delta
 	if _bash <= 0.0:
 		_bash = BASH_INTERVAL

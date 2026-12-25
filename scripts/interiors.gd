@@ -372,7 +372,12 @@ static func lift_of(b: Dictionary) -> Vector2i:
 ## 승강기 앞에 서는 칸
 static func lift_front(b: Dictionary) -> Vector2i:
 	var c := lift_of(b)
-	return c if c.x < 0 else c + (Vector2i.RIGHT if turned(Vector2i(b["w"], b["h"])) else Vector2i.DOWN)
+	return c if c.x < 0 or b.get("thin", false) else c + lift_way(b)
+
+
+## 승강기 문에서 나오는 쪽
+static func lift_way(b: Dictionary) -> Vector2i:
+	return Vector2i.RIGHT if turned(Vector2i(b["w"], b["h"])) else Vector2i.DOWN
 
 
 static func lift_works(b: Dictionary) -> bool:
@@ -433,7 +438,7 @@ static func _side(w: Sector, room: Rect2i, wall: String) -> Array[Vector2i]:
 	for i in room.size.x if dir.x == 0 else room.size.y:
 		var c := Vector2i(room.position.x + i, room.position.y if wall == "N" else room.end.y - 1) if dir.x == 0 \
 			else Vector2i(room.position.x if wall == "W" else room.end.x - 1, room.position.y + i)
-		if w.tile_at(c + dir) == "w":
+		if w.tile_at(c + dir) == "w" or w.walled(c, WorldMap.DIRS.find(dir)):
 			out.append(c)
 	return out
 

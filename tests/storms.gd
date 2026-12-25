@@ -55,7 +55,9 @@ func blizzard(m) -> void:
 	await air(m, {"blizzard": 1.0, "rain": 1.0, "drift": 0.8}); var w = m.world; var p = m.player; p.position = w.center_of(road(m, 0.0, false)); p.chill = 0.0; await wait(1.5); var one: float = p.chill; ok(one > 0.15, "getting cold: %.2f" % one)
 	p.chill = 60.0; var shown := []; p.vit.moods(shown); ok(shown.any(func(x): return x[0] == "cold"), "it shows"); ok(w.mire(p.position) < 0.75, "knee deep"); ok(p._floor_sound() == "step_snow", "crunch")
 	p.chill = 99.0; p.health = 100.0; await wait(1.5); ok(p.health < 100.0, "freezing to death slowly"); w.blizzard = 0.0; w.deep = true; one = p.chill; await wait(1.0); ok(p.chill < one, "thaws underground"); w.deep = false; w.blizzard = 1.0
-	m.storms.auto = true; var near = m.make_zombie_at(p.position + Vector2(100, 0)); var far = m.make_zombie_at(w._free_spot(p.position + Vector2(760, 0)))
+	m.storms.auto = true; var near = m.make_zombie_at(p.position + Vector2(100, 0)); var spot: Vector2 = w._free_spot(p.position + Vector2(760, 0))
+	for i in 40: if w.roof_of(w.cell_of(spot)) > 0: spot = w._free_spot(p.position + Vector2(760, 0).rotated(0.15 * i))
+	var far = m.make_zombie_at(spot)
 	for z in [near, far]: z.set_process(false); z.state = Zombie.State.WANDER
 	for i in 900: m.storms._lie_low()
 	ok(near.under == "" and far.under == "snow" and far.dozing, "they lie under the snow, out of sight"); far.wake(); ok(far.under == "", "until something wakes them")

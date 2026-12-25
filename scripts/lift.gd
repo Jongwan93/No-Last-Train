@@ -162,7 +162,7 @@ func _arrive() -> void:
 		player.message.emit("문 앞이 막혀서 내릴 수 없다")
 	else:
 		player.position = world.center_of(front)
-		player.look = Vector2(front - Interiors.lift_of(world.buildings[_bid]))
+		player.look = Vector2(Interiors.lift_way(world.buildings[_bid]))
 	inside = false
 	visible = false
 	_open_doors()

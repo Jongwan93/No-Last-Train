@@ -43,6 +43,7 @@ var _oy := 0.0
 var _open := -1   # 지금 플레이어가 들어가 있는 건물 번호 (지붕을 걷어내고 안을 보여줘요)
 
 var lift_open := Vector2i(-1, -1)  # 문이 열려 있는 승강기 (lift.gd가 정해요)
+var rooms: Rooms                  # 들어가 있는 건물의 방과 얇은 벽
 var _looks := {}                   # 들어가 있는 층의 칸 → 생김새 (Interiors.LOOKS의 이름)
 var _looks_of := Vector2i(-1, -1)  # 그것이 어느 건물의 몇 층인지
 var _soft: GradientTexture2D       # 불과 연기를 그리는 부드러운 동그라미
@@ -119,6 +120,7 @@ const FURN_ART := {
 
 
 func _ready() -> void:
+	rooms = Rooms.new(self, world)
 	add_to_group("fx_view")
 	if Art.ready() and Art.beasts != null:
 		# 짐승 그림은 다른 장에 있어요. 무늬 자리의 x가 2부터면 그쪽에서 가져와요 (한 번에 다 그릴 수 있게)
@@ -342,6 +344,7 @@ func _update_sight(delta: float) -> void:
 		_sight_floor = world.floors.now
 		sight.forget()
 	sight.update(world, player.position, facing, player.level)
+	rooms.update(delta)
 	for group: Node in [zombies, raiders, customers, residents, animals]:
 		for n: Node2D in group.get_children():
 			var lift: float = n.get("lift") if "lift" in n else 0.0
@@ -471,6 +474,7 @@ func _hidden(pos: Vector2, lift: float) -> bool:
 func _draw() -> void:
 	_update_view_range()
 	_find_cutaway()
+	rooms.check()
 	_redo = BLOCK_BUDGET
 	if world.floors.now == 0:
 		_draw_layer()
@@ -503,15 +507,23 @@ func _draw_storey() -> void:
 		u.draw_on(self)
 	_flush()
 	_draw_shade()
+	rooms.draw_fog()
+	_flush()
 	_draw_build_cursor()
 	var actors := _line_up()
 	var next := 0
-	for d in range(r.position.x + r.position.y, r.end.x + r.end.y - 1):
+	for d in range(r.position.x + r.position.y, r.end.x + r.end.y):
+		while next < actors.size() and actors[next]["depth"] <= d + 0.5:
+			_draw_actor(actors[next]["node"], actors[next])
+			next += 1
+		rooms.draw_row(d)
 		while next < actors.size() and actors[next]["depth"] <= d + 1:
 			_draw_actor(actors[next]["node"], actors[next])
 			next += 1
 		for x in range(maxi(r.position.x, d - r.end.y + 1), mini(r.end.x - 1, d - r.position.y) + 1):
 			var cell := Vector2i(x, d - x)
+			if rooms.on and rooms.light(cell) < 0.06:
+				continue
 			var t := world.tile_at(cell)
 			if PROPS.contains(t):
 				_put_prop(cell, t, 1.0)
@@ -532,7 +544,7 @@ func _line_up() -> Array[Dictionary]:
 	var up := world.floors.now > 0
 	var actors: Array[Dictionary] = []
 	if (not up or _within) and not (player.asleep and player.vehicle != null):
-		actors.append({"depth": _depth(player.lying, 0.0) + 0.6 if player.asleep else _depth(player.position, player.lift), "node": player})
+		actors.append({"depth": _depth(player.lying, 0.0) + 0.6 if player.asleep else _depth(player.position, player.lift) + rooms.nudge(player.position), "node": player})
 	for group: Node in [zombies, residents, raiders, customers, animals]:
 		for n: Node2D in group.get_children():
 			if not n.visible or n.get_meta("seen", 1.0) <= 0.02:
@@ -540,7 +552,7 @@ func _line_up() -> Array[Dictionary]:
 			var high: float = n.lift if (n is Zombie or n is Raider or n is Animal) else 0.0
 			if _view.has_point(_iso(n.position) - Vector2(0, high * WorldMap.LOW_H)) and not _hidden(n.position, high) \
 					and (not up or world.floors.has(world.cell_of(n.position)) == _within):
-				actors.append({"depth": 1e12 if n is Animal and high > 1.0 else _depth(n.position, high) - (0.4 if n is Animal and n.dead() else 0.0), "node": n})
+				actors.append({"depth": 1e12 if n is Animal and high > 1.0 else _depth(n.position, high) - (0.4 if n is Animal and n.dead() else 0.0) + rooms.nudge(n.position), "node": n})
 	if funfair != null and not up:
 		funfair.line_up(self, actors)
 		zoo.line_up(self, actors)
@@ -603,6 +615,8 @@ func _draw_layer() -> void:
 	_draw_drops()
 	if world.floors.now == 0:
 		_draw_shade()
+		rooms.draw_fog()
+		_flush()
 	_draw_camp()
 	_draw_build_cursor()
 	_flush()
@@ -615,11 +629,18 @@ func _draw_layer() -> void:
 	for t: Rect2i in talls:
 		last = maxi(last, t.end.x + t.end.y - 2)
 	var player_drawn := false
+	var inside := rooms.on and world.floors.now == 0
 	var next := 0
 	_gather_marks()
 	for d in range(_d0, last + 1):
 		if _marks.has(d):
 			_draw_marks(d)
+		if inside:
+			while next < actors.size() and actors[next]["depth"] <= d + 0.5:
+				player_drawn = player_drawn or actors[next]["node"] == player
+				_draw_actor(actors[next]["node"], actors[next])
+				next += 1
+			rooms.draw_row(d)
 		while next < actors.size() and actors[next]["depth"] <= d + 1:
 			var node: Node2D = actors[next]["node"]
 			if node == player:
@@ -873,6 +894,8 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 				if not _see_all():
 					_dim_from(from, 1.0 - 0.7 * _dusk())
 			return
+		if rooms.on and rooms.light(cell) < 0.06:
+			return                         # 안 보이는 방
 	if not world.bridges.is_empty():
 		_draw_bridge(cell)
 	if PROPS.contains(t):
@@ -1926,6 +1949,8 @@ func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 			return
 		_draw_tree(cell, alpha)
 		return
+	if (t == "d" or t == "o") and world.edge_of(cell) > 15:
+		return                             # 얇은 벽의 문은 벽과 같이 그려요 (rooms.gd)
 	var look := 0
 	match t:
 		"t", "R", "k", "l", "x":
@@ -1975,6 +2000,10 @@ func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 	else:
 		made.rebase(Vector2(_ox, _oy))
 	_join(made)
+	if rooms.has(cell):
+		var lit := rooms.light(cell)
+		_batch.cols.append_array(made.cols if lit >= 1.0 else made.dimmed(lit))
+		return
 	_batch.cols.append_array(made.cols if _see_all() or sight.cell_seen(cell) or (t in "wdo" and _wall_seen(cell)) or (t == "J" and _high_of(world.thing_at(cell)) > 0.0 and _wall_seen(cell)) else made.dimmed(0.5 - 0.3 * _dusk()))
 
 

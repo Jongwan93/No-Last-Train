@@ -18,7 +18,7 @@ var reach := PackedFloat32Array()    # 방향마다 막히는 거리 (칸)
 var back := PackedFloat32Array()     # 방향마다 등 뒤인 정도 (0 = 보임, 1 = 안 보임)
 
 static var _dirs := PackedVector2Array()
-var _wall := PackedByteArray()       # 0 = 아직 모름, 1 = 트임, 2 = 막힘
+var _wall := PackedByteArray()       # 0 = 아직 모름, 1 = 트임, 2 = 막힘. 그 위의 네 비트는 칸 둘레의 얇은 벽 (WorldMap.DIRS 차례)
 var _seen := PackedInt32Array()      # 칸마다 마지막으로 보인 때
 var _stamp := 0
 var _corner := Vector2i(-99999, -99999)
@@ -81,32 +81,49 @@ func _cast(world: WorldMap, d: Vector2, c: Vector2i) -> float:
 	var i := c.y * G + c.x
 	_seen[i] = _stamp
 	var t := 0.0
+	var side_x := 32 if d.x > 0.0 else 16      # 옆으로 넘어갈 때 걸리는 벽
+	var side_y := 8 if d.y > 0.0 else 4
+	var w := _wall[i]
+	if w == 0:
+		w = _learn(world, i)
 	while true:
 		if tx < ty:
 			t = tx
+			if w & side_x:
+				return minf(t, RANGE)
 			tx += dx
 			i += sx
 		else:
 			t = ty
+			if w & side_y:
+				return minf(t, RANGE)
 			ty += dy
 			i += sy
 		if t >= RANGE:
 			return RANGE
 		_seen[i] = _stamp
-		var w := _wall[i]
+		w = _wall[i]
 		if w == 0:
-			w = 2 if _blocks(world, _corner + Vector2i(i % G, i / G)) else 1
-			_wall[i] = w
-		if w == 2:
+			w = _learn(world, i)
+		if w & 2:
 			return t
 	return t
+
+
+func _learn(world: WorldMap, i: int) -> int:
+	var c := _corner + Vector2i(i % G, i / G)
+	var w := 2 if _blocks(world, c) else 1
+	if _level == 0:
+		w |= (world.edge_of(c) & 15) << 2
+	_wall[i] = w
+	return w
 
 
 func _blocks(world: WorldMap, cell: Vector2i) -> bool:
 	if _level > 0:
 		return world.roof_of(cell) > _level
 	var t := world.tile_at(cell)
-	return WALLS.contains(t) and not world.grilles.has(cell) or t == "J" and world.hides(cell)
+	return WALLS.contains(t) and not world.grilles.has(cell) and not (t == "d" and world.edge_of(cell) > 15) or t == "J" and world.hides(cell)
 
 
 ## 이 칸이 지금 보이는지 (벽이면 내 쪽을 향한 면이 보이는지)

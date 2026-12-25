@@ -103,7 +103,7 @@ func _back() -> void:
 
 ## 지금 이 자리에 놓인 것을 전부 거둬들여요.
 func _take() -> Dictionary:
-	var rec := {"tiles": PackedStringArray(), "furniture": {}, "loot": {}}
+	var rec := {"tiles": PackedStringArray(), "edge": PackedByteArray(), "furniture": {}, "loot": {}}
 	var from := _tables()
 	for name in TABLES:
 		rec[name] = {}
@@ -111,6 +111,7 @@ func _take() -> Dictionary:
 		for x in range(rect.position.x, rect.end.x):
 			var c := Vector2i(x, y)
 			rec["tiles"].append(_s.tile_at(c))
+			rec["edge"].append(world.edge_of(c))
 			for i in TABLES.size():
 				if from[i].has(c):
 					rec[TABLES[i]][c] = from[i][c]
@@ -132,8 +133,19 @@ func _lay(rec: Dictionary) -> void:
 	var i := 0
 	for y in range(rect.position.y, rect.end.y):
 		for x in range(rect.position.x, rect.end.x):
-			_s.set_tile(Vector2i(x, y), rec["tiles"][i])
+			var at := (y - _s.oy) * 64 + x - _s.ox
+			_s.tiles[at] = rec["tiles"][i]
+			_s.edge[at] = rec["edge"][i]
 			i += 1
+	# 바깥 칸에서 본 벽도 이 층의 것으로 (땅 층의 문이 있던 데가 위층에서는 벽이에요)
+	for y in range(rect.position.y, rect.end.y):
+		for k: int in [2, 3]:
+			var c := Vector2i(rect.position.x if k == 2 else rect.end.x - 1, y)
+			world.bar(c, k, world.edge_of(c) & 1 << k != 0)
+	for x in range(rect.position.x, rect.end.x):
+		for k: int in [0, 1]:
+			var c := Vector2i(x, rect.position.y if k == 0 else rect.end.y - 1)
+			world.bar(c, k, world.edge_of(c) & 1 << k != 0)
 	for n in TABLES.size():
 		into[n].merge(rec[TABLES[n]], true)
 	world.furniture.merge(rec["furniture"], true)
@@ -153,13 +165,34 @@ func _make(k: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Region._hash(rect.position.x * 31 + k, rect.position.y * 17 + world.seed)
 	Buildings.plan_floor(tmp, rng, world.buildings[bid], k)
-	var rec := {"tiles": PackedStringArray(), "furniture": tmp.furniture, "loot": {}}
+	var rec := {"tiles": PackedStringArray(), "edge": PackedByteArray(), "furniture": tmp.furniture, "loot": {}}
 	for name in TABLES:
 		rec[name] = {}
 	for y in range(rect.position.y, rect.end.y):
 		for x in range(rect.position.x, rect.end.x):
 			rec["tiles"].append(tmp.tile_at(Vector2i(x, y)))
+			rec["edge"].append(tmp.edge[(y - tmp.oy) * 64 + x - tmp.ox])
 	return rec
+
+
+## 벽이 한 칸 두께이던 때에 적은 위층을 얇은 벽으로 바꿔요
+static func thin_record(s: Sector, rec: Dictionary, b: Dictionary) -> void:
+	var r := Buildings.rect_of(b)
+	var tmp := Sector.new(s.key)
+	var i := 0
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			tmp.set_tile(Vector2i(x, y), rec["tiles"][i])
+			i += 1
+	if Buildings.thin(b["type"]):
+		tmp.thin_walls(r)
+	rec["edge"] = PackedByteArray()
+	i = 0
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			rec["tiles"][i] = tmp.tile_at(Vector2i(x, y))
+			rec["edge"].append(tmp.edge[(y - s.oy) * 64 + x - s.ox])
+			i += 1
 
 
 ## 구역을 적는 동안만 땅 층으로 되돌려 놓아요.
@@ -189,7 +222,7 @@ static func pack(upper: Dictionary) -> Array:
 		var piles: Array = []
 		for c: Vector3i in rec["loot"]:
 			piles.append([c.x, c.y, rec["loot"][c]["searched"], rec["loot"][c]["items"]])
-		var d := {"i": id.x, "k": id.y, "tiles": "".join(rec["tiles"]), "furniture": furn, "loot": piles}
+		var d := {"i": id.x, "k": id.y, "tiles": "".join(rec["tiles"]), "edge": rec["edge"].hex_encode(), "furniture": furn, "loot": piles}
 		for name in TABLES:
 			var list: Array = []
 			for c: Vector2i in rec[name]:
@@ -205,6 +238,8 @@ static func unpack(list: Array) -> Dictionary:
 		var rec := {"tiles": PackedStringArray(), "furniture": {}, "loot": {}}
 		for t: String in String(d["tiles"]):
 			rec["tiles"].append(t)
+		if d.has("edge"):
+			rec["edge"] = String(d["edge"]).hex_decode()
 		for f: Array in d["furniture"]:
 			rec["furniture"][Vector2i(int(f[0]), int(f[1]))] = {"type": String(f[2]), "rot": int(f[3]), "searched": bool(f[4]), "items": Sector._items(f[5])}
 		for c: Array in d["loot"]:
@@ -233,7 +268,7 @@ func rezone() -> bool:
 	for y in range(rect.position.y, rect.end.y):
 		for x in range(rect.position.x, rect.end.x):
 			var start := Vector2i(x, y)
-			if seen.has(start) or not WorldMap.GROUND.contains(world.tile_at(start)):
+			if seen.has(start) or not _floor(start):
 				continue
 			seen[start] = true
 			var cells: Array[Vector2i] = [start]
@@ -247,12 +282,16 @@ func rezone() -> bool:
 				for dir in WorldMap.DIRS:
 					var nb := c + dir
 					var t := world.tile_at(nb)
-					if t == "^" or t == "v":
+					if world.barred(c, dir):
+						var leaf := world.door_on(c, dir)
+						if leaf.x >= 0:
+							walls[leaf] = true
+					elif t == "^" or t == "v":
 						open = true
-					elif t == "B" or t == "d":
+					elif t == "B" or t == "d" and not _floor(nb):
 						walls[nb] = true
 						mine = mine or t == "B"
-					elif rect.has_point(nb) and not seen.has(nb) and WorldMap.GROUND.contains(t):
+					elif rect.has_point(nb) and not seen.has(nb) and _floor(nb):
 						seen[nb] = true
 						cells.append(nb)
 			if open:
@@ -266,6 +305,11 @@ func rezone() -> bool:
 			for c in cells:
 				_zone_of[c] = id
 	return _zone_ids.size() > had
+
+
+## 발 디딜 데인지 (얇은 문짝이 달린 칸은 닫혀 있어도 그래요)
+func _floor(c: Vector2i) -> bool:
+	return WorldMap.GROUND.contains(world.tile_at(c)) or world.tile_at(c) == "d" and world.edge_of(c) > 15
 
 
 func _drop_zones() -> void:
@@ -361,7 +405,7 @@ func climb_time(z: Zombie, p: Player) -> float:
 ## 계단 옆에 내려설 칸. 없으면 (-1, -1)
 func landing(stair: Vector2i, level: int) -> Vector2i:
 	for dir: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP]:
-		if world.walkable(stair + dir, level):
+		if world.walkable(stair + dir, level) and (level > 0 or not world.barred(stair, dir)):
 			return stair + dir
 	return NO
 
@@ -418,7 +462,7 @@ func _arrive(z: Zombie, p: Player) -> bool:
 			return true
 	for stair in stairs:
 		for dir in WorldMap.DIRS:
-			if stair.x >= 0 and world.tile_at(stair + dir) == "B":
+			if stair.x >= 0 and world.tile_at(stair + dir) == "B" and not world.barred(stair, dir):
 				Sfx.play("bash", world.center_of(stair))
 				world.damage_barrier(stair + dir, 18.0)
 				return false
@@ -434,7 +478,7 @@ func _find_ways() -> void:
 			if not "do".contains(world.tile_at(c)):
 				continue
 			for dir in WorldMap.DIRS:
-				if not rect.has_point(c + dir) and world.walkable(c + dir, 0):
+				if not rect.has_point(c + dir) and world.walkable(c + dir, 0) and world.door_beside(c + dir, -dir) == c:
 					_ways.append(c + dir)
 
 
@@ -447,12 +491,18 @@ func _door_open() -> bool:
 			if x > 0 and y > 0 and x < rect.size.x - 1 and y < rect.size.y - 1:
 				continue
 			var t: String = rec["tiles"][y * rect.size.x + x]
+			var k := Sector.leaf_of(rec["edge"][y * rect.size.x + x])
+			if k >= 0 and Rect2i(Vector2i.ZERO, rect.size).has_point(Vector2i(x, y) + WorldMap.DIRS[k]):
+				continue                       # 바깥벽 가까이에 있는 방문
 			if t == "o":
 				return true
 			if t == "d":
 				shut = Vector2i(x, y)
 	if shut != NO:
-		rec["tiles"][shut.y * rect.size.x + shut.x] = "o"
+		var i := shut.y * rect.size.x + shut.x
+		rec["tiles"][i] = "o"
+		if rec["edge"][i] > 15:
+			rec["edge"][i] &= ~(1 << Sector.leaf_of(rec["edge"][i]))
 		rec["broken"][rect.position + shut] = true
 		world.touch(rect.position)
 		_rev = -1   # 내려갈 때 안전 구역을 다시 따져요

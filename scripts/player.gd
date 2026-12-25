@@ -1023,8 +1023,9 @@ func _move(delta: float) -> void:
 	if (blocked_x or blocked_y) and level == 0:
 		var here := world.cell_of(position)
 		var push := Vector2i(signi(int(signf(step.x))), 0) if blocked_x else Vector2i(0, signi(int(signf(step.y))))
-		if world.tile_at(here + push) == "d":
-			open_door(here + push)
+		var door := world.door_beside(here, push) if push != Vector2i.ZERO else Vector2i(-1, -1)
+		if door.x >= 0 and world.tile_at(door) == "d":
+			open_door(door)
 	var dist := position.distance_to(before)
 	if glide:
 		return                         # admin.gd가 옮기는 중이에요
@@ -1083,7 +1084,7 @@ func _can_step(pos: Vector2) -> bool:
 				return false
 		elif world.roof_of(c) > level or world.tile_at(c) == " " or not world.inside(c):
 			return false
-	return true
+	return level > 0 or world._clear_of_walls(pos, RADIUS)
 
 
 ## 이 칸이 지금 층의 계단인지 (옥상에서는 내려가는 문)
@@ -1253,6 +1254,10 @@ func _find_action() -> Dictionary:
 	var cell := world.cell_of(position)
 	var front := cell + facing
 	var t := world.tile_at(front)
+	if level == 0 and world.edge_of(cell) | world.edge_of(front) != 0:
+		# 얇은 벽 앞: 문만 있어요
+		var leaf := world.door_beside(cell, facing)
+		return {"hint": "E: 문 열기"} if leaf.x >= 0 and world.tile_at(leaf) == "d" else {}
 	var surf := world.surface_of(front)
 	var heavy := {"kind": "blocked", "msg": "짐이 너무 무거워서 줄에 매달릴 수 없다", "hint": "짐이 너무 무겁다"}
 
@@ -2205,7 +2210,8 @@ func skill_menu_text(tab: int = 0) -> String:
 
 ## 짓거나 걷는 칸 (바라보는 방향의 바로 앞 칸)
 func build_cell() -> Vector2i:
-	return world.cell_of(position) + facing
+	var cell := world.cell_of(position)
+	return cell + facing if level > 0 or not world.barred(cell, facing) else Vector2i(-1, -1)      # 벽 너머에는 못 지어요
 
 
 func _has_cost(cost: Dictionary) -> bool:
@@ -2497,11 +2503,11 @@ func use_door() -> bool:
 		return true
 	# 문간에 누가 서 있으면 못 닫아요.
 	if world.tile_at(near_door) == "o":
-		if world.cell_of(position) == near_door:
+		if world.in_doorway(near_door, position, RADIUS):
 			return true
 		for group in ["zombies", "residents", "kids", "customers", "raiders"]:
 			for n: Node2D in get_tree().get_nodes_in_group(group):
-				if world.cell_of(n.position) == near_door:
+				if world.in_doorway(near_door, n.position, RADIUS):
 					message.emit("문간에 누가 있어서 닫을 수 없다")
 					return true
 	if locks != null and locks.locked(near_door) and not locks.from_inside(near_door):
@@ -2555,20 +2561,24 @@ func _look_around() -> void:
 		elif a.rec.is_empty() and gap < stray_gap and a.state != Animal.State.FLEE:
 			stray_gap = gap
 			near_stray = a
-	for c: Vector2i in [cell, cell + facing]:
+	for c: Vector2i in [cell, build_cell()]:
 		if near_note.x < 0 and world.floors.now == 0 and world.thing_at(c).has("text"):
 			near_note = c
 	var b := world.building_at(cell)
 	near_lift = b >= 0 and Interiors.lift_front(world.buildings[b]) == cell
 	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if near_door.x < 0:
+			near_door = world.door_beside(cell, dir)
+		if world.barred(cell, dir):
+			continue
 		var t := world.tile_at(cell + dir)
-		if near_door.x < 0 and (t == "d" or t == "o"):
-			near_door = cell + dir
 		if near_furniture.x < 0 and t == "u":
 			near_furniture = cell + dir
 		if near_bed.x < 0 and t == "u" and Sleep.BEDS.has(world.furniture.get(cell + dir, {}).get("type", "")):
 			near_bed = cell + dir
 	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if world.barred(cell, dir):
+			continue
 		var t := world.tile_at(cell + dir)
 		if t == "T" or t == "W" or t == "G" or t == "P" or t == "S" or t == "D" or t == "A" or t == "L" or t == "K" or Homestead.BLANK.has(t):
 			near_kind = t
@@ -2825,14 +2835,14 @@ func load_ratio() -> float:
 ## 상자가 있는 칸에 서서 F를 누르고 있으면 뒤져요. 움직이면 취소돼요.
 ## 앞에 뜯어낼 수 있는 더미가 있는지
 func can_tear() -> bool:
-	return level == 0 and vehicle == null and world.tile_at(world.cell_of(position) + facing) == "J"
+	return level == 0 and vehicle == null and world.tile_at(build_cell()) == "J"
 
 
 ## 앞을 막은 더미를 X를 눌러서 뜯어내요. 시끄럽고 시간이 걸려요. 뜯는 중이면 true
 func _tear(delta: float) -> bool:
 	if not can_tear():
 		return false
-	var cell := world.cell_of(position) + facing
+	var cell := build_cell()
 	var t := world.thing_at(world.thing_root(cell))
 	if t.is_empty() or t.has("owner") or Traces.THINGS[t["id"]].has("fixed"):
 		return false

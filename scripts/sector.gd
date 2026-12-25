@@ -52,6 +52,7 @@ var whole := false                # 반쯤 탄 집의 남은 쪽을 짓는 중
 var tiles := PackedStringArray()
 var roof := PackedByteArray()     # 칸마다 그 자리 건물의 층수. 0 = 건물 없음
 var bid := PackedInt32Array()     # 칸마다 (이 구역 안에서의) 건물 번호 + 1
+var edge := PackedByteArray()     # 칸마다 둘레의 얇은 벽. 아래 네 비트 = 그 쪽이 막힘 (WorldMap.DIRS 차례), 위 네 비트 = 이 문 칸의 문짝이 달린 쪽
 var paving := PackedByteArray()   # 바닥에 칠해진 것: 위의 ASPHALT, WALK... (그리기용)
 var _paint: Array[Array] = []     # 다 지은 뒤에 칠할 것들 [네모, 무엇]
 var buildings: Array[Dictionary] = []
@@ -86,6 +87,7 @@ func _init(p_key: Vector2i) -> void:
 	roof.resize(S * S)
 	bid.resize(S * S)
 	paving.resize(S * S)
+	edge.resize(S * S)
 
 
 func has(cell: Vector2i) -> bool:
@@ -99,7 +101,75 @@ func tile_at(cell: Vector2i) -> String:
 
 
 func set_tile(cell: Vector2i, t: String) -> void:
-	tiles[(cell.y - oy) * S + cell.x - ox] = t
+	var i := (cell.y - oy) * S + cell.x - ox
+	tiles[i] = t
+	if edge[i] > 15:
+		bar(cell, leaf_of(edge[i]), t == "d")      # 얇은 벽의 문은 문짝만 길을 막아요
+
+
+## 이 칸의 k쪽(WorldMap.DIRS 차례)을 막거나 터요. 맞은편 칸에도 적어요
+func bar(cell: Vector2i, k: int, on: bool) -> void:
+	for side in 2:
+		var c: Vector2i = cell if side == 0 else cell + WorldMap.DIRS[k]
+		if has(c):
+			var i := (c.y - oy) * S + c.x - ox
+			var bit := 1 << (k if side == 0 else k ^ 1)
+			edge[i] = edge[i] | bit if on else edge[i] & ~bit
+
+
+## 이 문 칸의 문짝이 달린 쪽. 문짝이 없으면 -1
+static func leaf_of(mask: int) -> int:
+	for k in 4:
+		if mask & 16 << k:
+			return k
+	return -1
+
+
+## 이 칸의 k쪽이 벽인지. 문짝은 닫혀 있어도 벽으로 안 쳐요 (건물을 지을 때 써요)
+func walled(cell: Vector2i, k: int) -> bool:
+	if not has(cell):
+		return false
+	var m := edge[(cell.y - oy) * S + cell.x - ox]
+	if m & 1 << k == 0:
+		return false
+	var c := cell + WorldMap.DIRS[k]
+	return m & 16 << k == 0 and not (has(c) and edge[(c.y - oy) * S + c.x - ox] & 16 << (k ^ 1) != 0)
+
+
+## r 자리에 "w"로 그려 둔 칸 두께의 벽을, 칸과 칸 사이의 얇은 벽으로 바꿔요. 벽이 있던 칸은 방이 돼요.
+## 벽은 그 칸의 북쪽이나 서쪽 끝에 서고, 건물의 남쪽과 동쪽 끝에서만 바깥쪽 끝에 서요.
+func thin_walls(r: Rect2i) -> void:
+	var solid := {}
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if tile_at(Vector2i(x, y)) in ["w", "d", "o"]:
+				solid[Vector2i(x, y)] = true
+	for c: Vector2i in solid:
+		var joins: Array = []                      # 위, 아래, 왼쪽, 오른쪽에 벽이 이어지는지
+		for d in WorldMap.DIRS:
+			joins.append(solid.has(c + d))
+		var up := 1 if c.y == r.end.y - 1 else 0   # 가로 벽이 서는 쪽
+		var side := 3 if c.x == r.end.x - 1 else 2 # 세로 벽이 서는 쪽
+		var t := tile_at(c)
+		if t != "w":
+			var flat: bool = joins[2] or joins[3]
+			if joins[0] and joins[1] or c.x == r.position.x or c.x == r.end.x - 1:
+				flat = false
+			if c.y == r.position.y or c.y == r.end.y - 1:
+				flat = true
+			var i := (c.y - oy) * S + c.x - ox
+			edge[i] = edge[i] & 15 | 16 << (up if flat else side)
+			set_tile(c, t)
+			continue
+		set_tile(c, "f")
+		if int(joins[0]) + int(joins[1]) + int(joins[2]) + int(joins[3]) == 1:
+			# 벽의 끝: 이어진 쪽으로 곧게
+			bar(c, up if joins[2] or joins[3] else side, true)
+			continue
+		if joins[3] or joins[2] and side == 3:
+			bar(c, up, true)
+		if joins[1] or joins[0] and up == 1:
+			bar(c, side, true)
 
 
 func is_open(cell: Vector2i) -> bool:
@@ -155,8 +225,9 @@ func find_zones() -> void:
 	var done := PackedByteArray()   # 1 = 훑은 칸
 	done.resize(S * S)
 	var step: Array[int] = [1, -1, S, -S]
+	const SIDE: Array[int] = [3, 2, 1, 0]       # WorldMap.DIRS로 치면 몇 번째인지
 	for start in S * S:
-		if done[start] == 1 or not WorldMap.GROUND.contains(tiles[start]):
+		if done[start] == 1 or not (WorldMap.GROUND.contains(tiles[start]) or tiles[start] == "d" and edge[start] > 15):
 			continue
 		var at := PackedInt32Array([start])
 		var mine_at := {start: true}
@@ -164,7 +235,7 @@ func find_zones() -> void:
 		var trader := false
 		var mine := false
 		var open := false
-		var edge := false
+		var spills := false
 		var head := 0
 		done[start] = 1
 		while head < at.size() and not open:
@@ -177,13 +248,19 @@ func find_zones() -> void:
 				break
 			for d in 4:
 				if (d == 0 and x == S - 1) or (d == 1 and x == 0) or (d == 2 and y == S - 1) or (d == 3 and y == 0):
-					edge = true
+					spills = true
 					continue
 				var nb := i + step[d]
+				if edge[i] & 1 << SIDE[d]:
+					# 얇은 벽이나 닫힌 문짝
+					for c: int in [i, nb]:
+						if tiles[c] == "d" and edge[c] & 16 << (SIDE[d] if c == i else SIDE[d] ^ 1):
+							walls[_cell(c)] = true
+					continue
 				if mine_at.has(nb):
 					continue
 				var t := tiles[nb]
-				if WorldMap.GROUND.contains(t):
+				if WorldMap.GROUND.contains(t) or t == "d" and edge[nb] > 15:
 					if done[nb] == 1 or at.size() >= WorldMap.ZONE_MAX_CELLS:
 						open = true
 						break
@@ -199,7 +276,7 @@ func find_zones() -> void:
 					walls[_cell(nb)] = true
 		if open:
 			continue
-		if edge:
+		if spills:
 			loose.append(_cell(start))
 			continue
 		var cells: Array[Vector2i] = []
@@ -1093,6 +1170,8 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 		s.add_building(Rect2i(int(b["x"]), int(b["y"]), int(b["w"]), int(b["h"])), String(b["type"]), int(b["roof"]), bool(b.get("st", false)))
 		if b.has("ash"):
 			s.buildings[-1]["ash"] = int(b["ash"])
+		if b.get("thin", false):
+			s.buildings[-1]["thin"] = true
 		var rooms := {}
 		for k: String in b.get("rooms", {}):
 			rooms[k] = b["rooms"][k].map(func(r: Array) -> Array: return [int(r[0]), int(r[1]), int(r[2]), int(r[3]), String(r[4])])
@@ -1107,6 +1186,20 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 		s.tops[Vector2i(int(one["x"]), int(one["y"]))] = one
 	s.foes = d.get("foes", [])
 	s.upper = Floors.unpack(d.get("upper", []))
+	if d.has("edge"):
+		s.edge = Marshalls.base64_to_raw(String(d["edge"])).decompress(S * S, FileAccess.COMPRESSION_DEFLATE)
+	else:
+		# 벽이 한 칸 두께이던 때에 적은 구역: 이제 얇게 바꿔요
+		for b in s.buildings:
+			if Buildings.thin(b["type"]):
+				s.thin_walls(Buildings.rect_of(b))
+				for k: String in b["rooms"]:
+					b["rooms"][k] = b["rooms"][k].map(func(q: Array) -> Array:
+						var wide := Buildings._widen(Rect2i(q[0], q[1], q[2], q[3]), Buildings.rect_of(b))
+						return [wide.position.x, wide.position.y, wide.size.x, wide.size.y, q[4]])
+	for id: Vector2i in s.upper:
+		if not s.upper[id].has("edge"):
+			Floors.thin_record(s, s.upper[id], s.buildings[id.x])
 	var fac := {}
 	for f: Dictionary in d["facilities"]:
 		var cell := Vector2i(int(f["x"]), int(f["y"]))

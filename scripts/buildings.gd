@@ -265,11 +265,18 @@ static func roll_floors(rng: RandomNumberGenerator, type: String) -> int:
 	return rng.randi_range(span[0], span[1])
 
 
+## 벽을 얇게 세우는 건물인지. 감방은 두꺼운 콘크리트 그대로예요
+static func thin(type: String) -> bool:
+	return type != "cellblock"
+
+
 ## 계단 두 칸의 자리. 층마다 번갈아 써요: 0층에서 첫째 칸으로 올라가면 1층의 그 칸이 내려가는 계단이고, 둘째 칸이 올라가는 계단이에요.
-static func stairs_of(r: Rect2i, type: String) -> Array[Vector2i]:
+static func stairs_of(r: Rect2i, type: String, slim := true) -> Array[Vector2i]:
 	var room := r.grow(-1)
 	if room.size.x < 3 or room.size.y < 3:
 		return []
+	if slim and thin(type):
+		room.position = r.position           # 얇은 벽에 바로 붙어요
 	if (TYPES[type].has("plan") or Interiors.PLANS.has(type)) and Interiors.turned(room.size):
 		return [room.position, room.position + Vector2i(0, 2)]   # 복도가 서쪽 벽을 따라 나요
 	return [room.position, room.position + Vector2i(2, 0)]
@@ -279,13 +286,13 @@ static func stairs_of(r: Rect2i, type: String) -> Array[Vector2i]:
 static func stair_up(b: Dictionary, k: int) -> Vector2i:
 	if not b.get("st", false) or k >= int(b["roof"]) or (k == int(b["roof"]) - 1 and TYPES[b["type"]].get("pitched", false)):
 		return Vector2i(-1, -1)
-	return stairs_of(rect_of(b), b["type"])[k % 2]
+	return stairs_of(rect_of(b), b["type"], b.get("thin", false))[k % 2]
 
 
 static func stair_down(b: Dictionary, k: int) -> Vector2i:
 	if not b.get("st", false) or k <= 0:
 		return Vector2i(-1, -1)
-	return stairs_of(rect_of(b), b["type"])[(k + 1) % 2]
+	return stairs_of(rect_of(b), b["type"], b.get("thin", false))[(k + 1) % 2]
 
 
 static func rect_of(b: Dictionary) -> Rect2i:
@@ -296,9 +303,12 @@ static func rect_of(b: Dictionary) -> Rect2i:
 static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: int) -> void:
 	var r := rect_of(b)
 	var type: String = b["type"]
+	if k == 0 and thin(type):
+		b["thin"] = true
 	# 바깥벽과 바닥
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
+			w.edge[(y - w.oy) * Sector.S + x - w.ox] = 0
 			var edge := x == r.position.x or y == r.position.y or x == r.end.x - 1 or y == r.end.y - 1
 			w.set_tile(Vector2i(x, y), "w" if edge else "f")
 
@@ -307,8 +317,10 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 	var named: Array[Array] = []   # 방 종류까지 정해진 것들: [네모, 방 종류]
 	var gaps := {}   # 방과 방 사이의 문 자리
 	if b["st"]:
-		for c in stairs_of(r, type):
+		for c in stairs_of(r, type, b.get("thin", false)):
 			gaps[c] = true
+		for c in stairs_of(r, type, false):
+			gaps[c] = true               # 계단에서 내려서는 자리에는 벽을 안 세워요
 	var lift := Interiors.lift_of(b)
 	if lift.x >= 0:
 		gaps[Interiors.lift_front(b)] = true
@@ -318,10 +330,6 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 		_split_flats(w, rng, r.grow(-1), rooms, gaps)
 	elif plan.is_empty() or not Interiors.split(w, rng, r.grow(-1), plan, k, named, gaps):
 		_split_rooms(w, rng, r.grow(-1), rooms, gaps, TYPES[type].get("split", 0))
-	if stair_up(b, k).x >= 0:
-		w.set_tile(stair_up(b, k), "^")
-	if stair_down(b, k).x >= 0:
-		w.set_tile(stair_down(b, k), "v")
 	if k == 0:
 		var public: Array[Rect2i] = []
 		for e in named:
@@ -331,6 +339,14 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 
 	if named.is_empty():
 		_name_rooms(rng, b, k, flats, rooms, named)
+	if b.get("thin", false):
+		w.thin_walls(r)
+		for e in named:
+			e[0] = _widen(e[0], r)
+	if stair_up(b, k).x >= 0:
+		w.set_tile(stair_up(b, k), "^")
+	if stair_down(b, k).x >= 0:
+		w.set_tile(stair_down(b, k), "v")
 	var notes: Array = []
 	for e in named:
 		_furnish(w, rng, r, e[0], e[1], gaps)
@@ -339,6 +355,17 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 	if not b.has("rooms"):
 		b["rooms"] = {}
 	b["rooms"][str(k)] = notes
+
+
+## 벽을 얇게 바꾸면 그 자리만큼 방이 넓어져요 (sector.gd의 thin_walls와 같은 셈)
+static func _widen(room: Rect2i, r: Rect2i) -> Rect2i:
+	var from := room.position - Vector2i.ONE
+	var to := room.end
+	if to.x == r.end.x - 1:
+		to.x += 1
+	if to.y == r.end.y - 1:
+		to.y += 1
+	return Rect2i(from, to - from)
 
 
 ## 나눈 방마다 방 종류를 정해요. 큰 방부터 차례로 붙고, 화장실은 방이 셋 이상일 때 가장 작은 방이에요.
@@ -374,7 +401,7 @@ static func _front_doors(w: Sector, rng: RandomNumberGenerator, r: Rect2i, gaps:
 		for x in range(r.position.x, r.end.x):
 			var c := Vector2i(x, y)
 			for dir: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				if w.tile_at(c) == "w" and w.is_open(c + dir) and w.tile_at(c - dir) == "f" and c != lift:
+				if w.tile_at(c) == "w" and w.is_open(c + dir) and w.tile_at(c - dir) == "f" and c != lift and not gaps.has(c):
 					spots.append(c)
 	var good := spots.filter(func(c: Vector2i) -> bool:
 		for room in public:
@@ -409,24 +436,28 @@ static func _back_door(w: Sector, rng: RandomNumberGenerator, r: Rect2i, gaps: D
 	var shut := {lift: true}
 	for b in w.buildings:
 		shut[Interiors.lift_of(b)] = true
+		for k in 2:
+			shut[stair_up(b, k)] = true
 	var spots: Array[Array] = []
 	var tight: Array[Array] = []   # 옆 건물의 가구를 치워야 하는 자리
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
 			var c := Vector2i(x, y)
 			for dir: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				if w.tile_at(c) == "w" and w.tile_at(c - dir) == "f" and not r.has_point(c + dir) and w.tile_at(c + dir) == "w" \
-						and "fu".contains(w.tile_at(c + dir * 2)) and not shut.has(c) and not shut.has(c + dir):
-					(spots if w.tile_at(c + dir * 2) == "f" else tight).append([c, c + dir, c + dir * 2])
+				var on := c + dir
+				if w.tile_at(c) != "w" or w.tile_at(c - dir) != "f" or r.has_point(on) or w.roof_of(on) == 0 or shut.has(c) or shut.has(on) or gaps.has(c):
+					continue
+				if "fu".contains(w.tile_at(on)):
+					(spots if w.tile_at(on) == "f" else tight).append([c, on, dir])
 	if spots.is_empty():
 		spots = tight
 	if spots.is_empty():
 		return
 	var pick: Array = spots[rng.randi_range(0, spots.size() - 1)]
 	w.set_tile(pick[0], "o")
-	w.set_tile(pick[1], "o")
-	w.set_tile(pick[2], "f")
-	w.furniture.erase(pick[2])
+	w.set_tile(pick[1], "f")
+	w.furniture.erase(pick[1])
+	w.bar(pick[0], WorldMap.DIRS.find(pick[2]), false)
 	gaps[pick[0]] = true
 
 
@@ -529,7 +560,7 @@ static func _furnish(w: Sector, rng: RandomNumberGenerator, building: Rect2i, ro
 			var by_wall := false
 			var by_door := false
 			for dir in dirs:
-				if w.tile_at(c + dir) == "w":
+				if w.tile_at(c + dir) == "w" or w.walled(c, WorldMap.DIRS.find(dir)):
 					by_wall = true
 				if gaps.has(c + dir):
 					by_door = true
@@ -571,7 +602,7 @@ static func _place(w: Sector, rng: RandomNumberGenerator, building: Rect2i, c: V
 		rot = 0
 		var sides: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 		for k in 4:
-			if w.tile_at(c + sides[k]) == "w":
+			if w.tile_at(c + sides[k]) == "w" or w.walled(c, WorldMap.DIRS.find(sides[k])):
 				rot = k
 				break
 	var loot_kind: String = FURNITURE[id]["loot"]
@@ -589,19 +620,23 @@ static func _still_joined(w: Sector, c: Vector2i) -> bool:
 	var free: Array[bool] = []
 	for d in RING:
 		free.append("fod".contains(w.tile_at(c + d)))
-	# 둘레를 한 바퀴 돌면서 끊긴 토막을 세요. 네 방향 칸이 든 토막이 하나면 돼요.
-	var start := free.find(false)
+	# 둘레를 한 바퀴 돌면서 끊긴 토막을 세요. 이 칸에서 바로 갈 수 있던 칸이 든 토막이 하나면 돼요. 얇은 벽도 토막을 끊어요.
+	var next: Array[bool] = []           # i번째에서 다음 칸으로 이어지는지
+	for i in 8:
+		var j := (i + 1) % 8
+		next.append(free[i] and free[j] and not w.walled(c + RING[i], WorldMap.DIRS.find(RING[j] - RING[i])))
+	var start := next.find(false)
 	if start < 0:
 		return true
 	var parts := 0
 	var used := false
 	for i in range(1, 9):
 		var k := (start + i) % 8
-		if not free[k]:
-			used = false
-		elif k % 2 == 0 and not used:
+		if k % 2 == 0 and free[k] and not used and not w.walled(c, WorldMap.DIRS.find(RING[k])):
 			used = true
 			parts += 1
+		if not next[k]:
+			used = false
 	return parts == 1
 
 
@@ -622,9 +657,9 @@ static func _all_reachable(w: Sector, r: Rect2i) -> bool:
 	while head < queue.size():
 		var c := queue[head]
 		head += 1
-		for dir: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-			var nb := c + dir
-			if not seen.has(nb) and r.has_point(nb) and "fod".contains(w.tile_at(nb)):
+		for k in 4:
+			var nb: Vector2i = c + WorldMap.DIRS[k]
+			if not seen.has(nb) and r.has_point(nb) and "fod".contains(w.tile_at(nb)) and not w.walled(c, k):
 				seen[nb] = true
 				queue.append(nb)
 	return queue.size() == total

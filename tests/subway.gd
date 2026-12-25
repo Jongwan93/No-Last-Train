@@ -108,7 +108,7 @@ func walk(m) -> void:
 	# 노선도
 	var c := Vector2i(-1, -1)
 	for x in w._sector_at(w.cell_of(p.position)).things: if w.thing_at(x)["id"] == "mmap": c = x
-	p.position = w.center_of(c); await wait(0.3); ok(p.near_note == c, "a map on the wall"); m.read_note(); ok(U.known and w.plan.stops[key]["name"] in m.page, "read it"); m.close_text(); m.hud.toggle_world_map(); await wait(0.2); ok(m.hud._wm_root != null, "the lines are on my map"); m.hud.toggle_world_map()
+	p.position = w.center_of(c); await wait(0.3); ok(p.near_note == c, "a map on the wall"); m.read_note(); ok(U.known and w.plan.stops[key]["name"] in m.page, "read it"); m.close_text(); m.hud.toggle_world_map(); await wait(0.2); ok(m.hud.map.visible, "the lines are on my map"); m.hud.toggle_world_map()
 	# 선로를 따라 다음 구역으로
 	var way: int = Subway.E if int(w.plan.rails[key]) & Subway.E else Subway.W; var next: Vector2i = Subway.down(key) + Subway.STEP[way]
 	p.position = w.center_of(next * 64 + Vector2i(31, 31)); await wait(0.6); ok(w.tile_at(w.cell_of(p.position)) == "f" and w.can_stand(p.position, 14.0, 0), "the tunnel goes on"); clear_out(m)

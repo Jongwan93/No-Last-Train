@@ -785,7 +785,7 @@ func lift(m) -> void:
 	for z in m.zombies.get_children(): z.queue_free()
 	await wait(0.1)
 	var id: int = w.building_at(w.cell_of(p.position)); var b = w.buildings[id]; var front := Interiors.lift_front(b); var top: int = b["roof"]
-	ok(w.tile_at(front) == "f" and w.tile_at(Interiors.lift_of(b)) == "w" and p.near_lift, "standing at the lift door")
+	ok(w.tile_at(front) == "f" and w.barred(front, -Interiors.lift_way(b)) and p.near_lift, "standing at the lift door")
 	hold(KEY_E, true); hold(KEY_E, false); await wait(0.1)
 	ok(l._state == "coming" and not l.inside, "called"); l._left = 0.0; await wait(0.1)
 	ok(l._state == "here" and m.view.lift_open == Interiors.lift_of(b), "door open")
@@ -801,7 +801,7 @@ func lift(m) -> void:
 	# 문 앞이 막힌 층에서는 내릴 수 없어요
 	l.press(); l.choose(1); l._left = 0.0; await wait(0.15);
 	ok(fl.now == 1, "second floor"); var under: String = w.tile_at(front); w.set_tile(front, "u") if w.has_method("set_tile") else w._sector_at(front).set_tile(front, "u")
-	p.position = w.center_of(front + (front - Interiors.lift_of(b))); fl.go(id, 0); p.position = w.center_of(front); await wait(0.1)
+	p.position = w.center_of(front + Interiors.lift_way(b)); fl.go(id, 0); p.position = w.center_of(front); await wait(0.1)
 	l._reset(); l._bid = id; l._state = "here"; l._left = 5.0; l.press(); l.choose(1); l._left = 0.0; await wait(0.15)
 	ok(fl.now == 0 and w.cell_of(p.position) == front and under == "f", "blocked door sends you back")
 	# 모든 층에서 승강기 앞이 비어 있는지, 고장 난 승강기도 있는지
@@ -815,7 +815,7 @@ func lift(m) -> void:
 		all += 1; broken += int(not Interiors.lift_works(e))
 		for k in 6:
 			if k > 0: s.furniture.clear(); Buildings.plan_floor(s, rng, e, k)
-			if s.tile_at(Interiors.lift_front(e)) != "f" or s.tile_at(Interiors.lift_of(e)) != "w" or not Buildings._all_reachable(s, r): bad += 1
+			if s.tile_at(Interiors.lift_front(e)) != "f" or not s.walled(Interiors.lift_of(e), WorldMap.DIRS.find(-Interiors.lift_way(e))) or not Buildings._all_reachable(s, r): bad += 1
 	ok(bad == 0 and broken > 0 and broken < all, "lift doors clear on every floor (%d bad, %d of %d out of order)" % [bad, broken, all])
 ## 좀비가 계단으로 쫓아오고, 계단 앞을 막으면 안전해요
 func stairchase(m) -> void:

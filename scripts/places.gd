@@ -344,7 +344,7 @@ static func _do(s: Sector, rng: RandomNumberGenerator, op: Array) -> void:
 		_link(s, s.buildings[op[1]], s.buildings[op[2]])
 		return
 	if op[0] == "gate":
-		_open_wall(s, Vector2i(s.ox + op[1], s.oy + op[2]), Vector2i(op[3], op[4]))
+		_open_wall(s, Vector2i(s.ox + op[1], s.oy + op[2]), -Vector2i(op[3], op[4]))
 		return
 	var r := Rect2i(s.ox + op[1], s.oy + op[2], op[3], op[4])
 	match op[0]:
@@ -358,12 +358,14 @@ static func _do(s: Sector, rng: RandomNumberGenerator, op: Array) -> void:
 				s.set_tile(Vector2i(s.ox + g[0], s.oy + g[1]), ".")
 
 
-## 벽 한 칸을 트인 문으로. 안쪽 칸에 가구가 있으면 치워요
-static func _open_wall(s: Sector, c: Vector2i, inward: Vector2i) -> void:
+## 바깥벽 한 칸을 out 쪽으로 열린 문으로. 그 자리에 가구가 있으면 치워요
+static func _open_wall(s: Sector, c: Vector2i, out: Vector2i) -> void:
+	for at: Vector2i in [c] if s.tile_at(c) != "w" else [c, c - out]:
+		if s.tile_at(at) == "u":
+			s.set_tile(at, "f")
+			s.furniture.erase(at)
 	s.set_tile(c, "o")
-	if s.tile_at(c + inward) == "u":
-		s.set_tile(c + inward, "f")
-		s.furniture.erase(c + inward)
+	s.bar(c, WorldMap.DIRS.find(out), false)
 
 
 ## 맞닿은 두 건물을 이어요. 복도나 넓은 홀끼리 만나는 자리를 먼저 고르고, 되면 두 칸 폭으로 터요
@@ -378,7 +380,8 @@ static func _link(s: Sector, a: Dictionary, b: Dictionary) -> void:
 			for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 				if ra.has_point(c + d) or not rb.has_point(c + d) or not ra.grow(-1).has_point(c - d) or not rb.grow(-1).has_point(c + d * 2):
 					continue
-				if c in shut or c + d in shut or not "fu".contains(s.tile_at(c - d)) or not "fu".contains(s.tile_at(c + d * 2)):
+				if c in shut or c + d in shut or not "fu".contains(s.tile_at(c - d)) or not "fu".contains(s.tile_at(c + d * 2)) \
+						or not "fuw".contains(s.tile_at(c)) or not "fuw".contains(s.tile_at(c + d)):
 					continue
 				spots.append([_hall_at(a, c - d) + _hall_at(b, c + d * 2), c, d])
 	if spots.is_empty():
@@ -389,8 +392,8 @@ static func _link(s: Sector, a: Dictionary, b: Dictionary) -> void:
 	for e: Array in spots.slice(from, from + 2):
 		if e[1].distance_to(spots[from][1]) > 1.1:
 			break
-		_open_wall(s, e[1], -e[2])
-		_open_wall(s, e[1] + e[2], e[2])
+		_open_wall(s, e[1], e[2])
+		_open_wall(s, e[1] + e[2], -e[2])
 
 
 static func _hall_at(b: Dictionary, c: Vector2i) -> int:

@@ -108,7 +108,7 @@ func heap(m) -> void:
 	ok(m.world.cell_of(m.player.position) == c + Vector2i(2, -1), "climbed over")
 	m.player.facing = Vector2i(0, 1)
 	var had: int = m.player.planks
-	Input.parse_input_event(key(KEY_X, true)); await wait(3.3); Input.parse_input_event(key(KEY_X, false)); await wait(0.1)
+	Input.parse_input_event(tap(KEY_X, true)); await wait(3.3); Input.parse_input_event(tap(KEY_X, false)); await wait(0.1)
 	ok(m.world.tile_at(c + Vector2i(2, 0)) != "J" and m.player.planks > had, "tore it down (%d planks)" % (m.player.planks - had))
 	ok(m.world.zone_of(mid) < 0, "the ring is open now")
 	m.world.place_barricade(c + Vector2i(2, 0)); ok(m.world.is_my_zone(mid), "plugging the hole makes it mine")
@@ -120,7 +120,7 @@ func heap(m) -> void:
 	ok(SaveGame.write(m) and SaveGame.read(m), "saved"); await wait(0.3)
 	ok(m.world.tile_at(c + Vector2i(4, 4)) == "J" and m.world.thing_at(c + Vector2i(4, 4))["id"] == "heap_boards", "still there after loading")
 	m.world.take_thing(c + Vector2i(4, 4)); ok(m.world.tile_at(c + Vector2i(4, 4)) == ".", "the ground came back")
-func key(k: int, down: bool) -> InputEventKey:
+func tap(k: int, down: bool) -> InputEventKey:
 	var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; return e
 ## 버려진 마을: 한쪽이 뚫려 있고, 메우면 거점이 돼요
 func village(m) -> void:
@@ -161,7 +161,7 @@ func sites(m) -> void:
 	for d in WorldMap.DIRS: if m.world.walkable(sign + d, 0): here = sign + d
 	m.player.position = m.world.center_of(here); m.player.facing = sign - here; await wait(0.2)
 	ok(m.player.near_note == sign and m.player.hint.contains("읽기"), "can read the sign: " + m.player.hint)
-	m._unhandled_input(key(KEY_E, true)); await wait(0.1)
+	m._unhandled_input(tap(KEY_E, true)); await wait(0.1)
 	ok(m.page != "" and m.hud.page.visible, "reading"); m.player.position += Vector2(150, 0); await wait(0.1); ok(m.page == "", "walked away")
 	var ammo := 0
 	for l in m.world._sectors[k].loot.values(): for i in l["items"]: if i.begins_with("ammo"): ammo += l["items"][i]

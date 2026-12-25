@@ -436,6 +436,7 @@ func _install(s: Sector) -> void:
 	_sectors[s.key] = s
 	_beds_far.erase(s.key)
 	_last_key = Vector2i(-9999, -9999)
+	_stitch(s)
 	s.bid_base = _next_bid
 	_next_bid += s.buildings.size()
 	for i in s.buildings.size():
@@ -470,6 +471,16 @@ func _install(s: Sector) -> void:
 		changed.emit()
 	if beds:
 		residents_changed.emit()
+
+
+## 구역 끝에 선 얇은 벽을 이웃 구역의 맞은편 칸에도 적어요
+func _stitch(s: Sector) -> void:
+	for k in 4:
+		var from := Vector2i(s.ox + (s.w - 1 if k == 3 else 0), s.oy + (s.h - 1 if k == 1 else 0))
+		for i in s.h if k > 1 else s.w:
+			var c := from + (Vector2i(0, i) if k > 1 else Vector2i(i, 0))
+			if edge_of(c) & 1 << k or edge_of(c + DIRS[k]) & 1 << (k ^ 1):
+				bar(c, k, true)
 
 
 func _evict(key: Vector2i) -> void:
@@ -559,10 +570,89 @@ func tile_at(cell: Vector2i) -> String:
 func set_tile(cell: Vector2i, t: String) -> void:
 	var s := _sector_at(cell)
 	if s != null:
-		s.tiles[(cell.y & 63) * 64 + (cell.x & 63)] = t
+		var i := (cell.y & 63) * 64 + (cell.x & 63)
+		s.tiles[i] = t
+		if s.edge[i] > 15:
+			bar(cell, Sector.leaf_of(s.edge[i]), t == "d")
 		_forget_paths()
 		s.dirty = true
 		s.stale = true
+
+
+## 칸 둘레의 얇은 벽 (sector.gd의 edge)
+func edge_of(cell: Vector2i) -> int:
+	var s := _sector_at(cell)
+	return s.edge[(cell.y & 63) * 64 + (cell.x & 63)] if s != null else 0
+
+
+func bar(cell: Vector2i, k: int, on: bool) -> void:
+	for side in 2:
+		var c: Vector2i = cell if side == 0 else cell + DIRS[k]
+		var s := _sector_at(c)
+		if s != null:
+			var i := (c.y & 63) * 64 + (c.x & 63)
+			var bit := 1 << (k if side == 0 else k ^ 1)
+			s.edge[i] = s.edge[i] | bit if on else s.edge[i] & ~bit
+
+
+## 이 칸에서 옆 칸(dir)으로 가는 길이 얇은 벽이나 닫힌 문짝에 막혀 있는지
+func barred(cell: Vector2i, dir: Vector2i) -> bool:
+	return edge_of(cell) & 1 << DIRS.find(dir) != 0
+
+
+## 이 칸과 옆 칸(dir) 사이에 달린 문의 칸. 열려 있어도 돼요. 없으면 (-1, -1)
+func door_on(cell: Vector2i, dir: Vector2i) -> Vector2i:
+	var k := DIRS.find(dir)
+	if edge_of(cell) & 16 << k and "do".contains(tile_at(cell)):
+		return cell
+	if edge_of(cell + dir) & 16 << (k ^ 1) and "do".contains(tile_at(cell + dir)):
+		return cell + dir
+	return Vector2i(-1, -1)
+
+
+## 이 칸에서 문을 열거나 두드릴 수 있는 옆의 문. 문짝이 바로 옆에 없으면, 벽을 안 거치고 닿는 문 칸도 쳐요
+func door_beside(cell: Vector2i, dir: Vector2i) -> Vector2i:
+	var on := door_on(cell, dir)
+	if on.x >= 0:
+		return on
+	return cell + dir if "do".contains(tile_at(cell + dir)) and not barred(cell, dir) else Vector2i(-1, -1)
+
+
+## 문짝이 지나갈 자리에 이 사람의 몸이 걸치는지
+func in_doorway(cell: Vector2i, pos: Vector2, radius: float) -> bool:
+	var k := Sector.leaf_of(edge_of(cell))
+	if k < 0:
+		return cell_of(pos) == cell
+	var off := pos - center_of(cell) - Vector2(DIRS[k]) * TILE * 0.5
+	if DIRS[k].x != 0:
+		off = Vector2(off.y, off.x)
+	return absf(off.y) < radius + 1.0 and absf(off.x) < TILE * 0.5 + radius
+
+
+## 이웃한 두 칸 사이가 얇은 벽에 막히지 않았는지. 비스듬히 붙은 칸이면 어느 쪽으로든 돌아갈 수 있으면 돼요
+func joined(a: Vector2i, b: Vector2i) -> bool:
+	var d := b - a
+	if d.x == 0 or d.y == 0:
+		return d == Vector2i.ZERO or not barred(a, d.sign())
+	var h := Vector2i(signi(d.x), 0)
+	var v := Vector2i(0, signi(d.y))
+	return not barred(a, h) and not barred(a + h, v) or not barred(a, v) and not barred(a + v, h)
+
+
+## 이 자리에 선 몸이 얇은 벽에 걸치지 않는지
+func _clear_of_walls(pos: Vector2, radius: float) -> bool:
+	var c := cell_of(pos)
+	var lo := cell_of(pos - Vector2(radius, radius))
+	var hi := cell_of(pos + Vector2(radius, radius))
+	if lo == hi:
+		return true
+	# 몸이 걸친 칸들 사이에 벽이 하나라도 있으면 안 돼요
+	for y in range(lo.y, hi.y + 1):
+		for x in range(lo.x, hi.x + 1):
+			var m := edge_of(Vector2i(x, y))
+			if m & 8 and x < hi.x or m & 2 and y < hi.y:
+				return false
+	return true
 
 
 func cell_of(pos: Vector2) -> Vector2i:
@@ -688,7 +778,8 @@ static func height_of(n: int) -> float:
 ## 그 층에서 이 칸을 걸을 수 있는지. 0 = 맨땅과 건물 안 바닥, 1부터 = 그 층수짜리 건물의 옥상과 거기 걸친 다리
 func walkable(cell: Vector2i, level: int) -> bool:
 	if level == 0:
-		return GROUND.contains(tile_at(cell)) and inside(cell) and not parked.has(cell)
+		var t := tile_at(cell)
+		return (GROUND.contains(t) or t == "d" and edge_of(cell) > 15) and inside(cell) and not parked.has(cell)
 	return inside(cell) and (roof_of(cell) == level and not _tops_block.has(cell) or bridges.has(Vector3i(cell.x, cell.y, level)))
 
 
@@ -731,8 +822,11 @@ func remove_bridge(cell: Vector2i, dir: Vector2i, level: int) -> int:
 static func steer(who: Node2D, to: Vector2, delta: float) -> Vector2:
 	var want := to.normalized()
 	var had: Vector2 = who.get_meta("way", want)
-	var way := want if to.length() < 20.0 else had.lerp(want, 1.0 - exp(-11.0 * delta))
-	way = want if way.length() < 0.2 else way.normalized()
+	var way := want
+	if to.length() >= 20.0 and had != Vector2.ZERO:
+		# 각도로 돌아요. 정반대로 돌아설 때도 멈칫하지 않아요
+		var turn := had.angle_to(want)
+		way = had.rotated(signf(turn) * minf(absf(turn), maxf(absf(turn) * (1.0 - exp(-11.0 * delta)), 4.0 * delta)))
 	who.set_meta("way", way)
 	return way
 
@@ -742,7 +836,7 @@ func can_stand(pos: Vector2, radius: float, level: int) -> bool:
 	for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		if not walkable(cell_of(pos + off * radius), level):
 			return false
-	return true
+	return level != 0 or _clear_of_walls(pos, radius)
 
 
 func set_view_level(level: int) -> void:
@@ -776,7 +870,7 @@ func can_pass_over(pos: Vector2, radius: float) -> bool:
 	for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		if not passable_over(cell_of(pos + off * radius)):
 			return false
-	return true
+	return _clear_of_walls(pos, radius)
 
 
 ## next_step과 같지만 울타리를 넘어갈 수 있는 사람용이에요.
@@ -802,7 +896,7 @@ func next_step_over(from_pos: Vector2, target_pos: Vector2) -> Vector2:
 			best = c
 		for dir in DIRS:
 			var nb := c + dir
-			if not came.has(nb) and passable_over(nb):
+			if not came.has(nb) and passable_over(nb) and not barred(c, dir):
 				came[nb] = c
 				queue.append(nb)
 	if best == start:
@@ -877,10 +971,18 @@ func snowing() -> bool:
 ## 두 지점 사이에 건물이 시야를 가리는지 확인해요. 울타리는 시야를 안 가려요.
 func sight_clear(a: Vector2, b: Vector2, over := false) -> bool:
 	var steps := maxi(1, ceili(a.distance_to(b) / 12.0))
-	for i in range(1, steps):
+	var last := cell_of(a)
+	for i in range(1, steps + 1):
 		var c := cell_of(a.lerp(b, float(i) / steps))
+		if c == last:
+			continue
+		if not joined(last, c):
+			return false
+		last = c
+		if i == steps:
+			break
 		var t := tile_at(c)
-		if "#Hwd".contains(t) and not grilles.has(c) or t == "J" and not over and hides(c):
+		if "#Hwd".contains(t) and not grilles.has(c) and not (t == "d" and edge_of(c) > 15) or t == "J" and not over and hides(c):
 			return false
 	return true
 
@@ -896,8 +998,13 @@ func reach_clear(a: Vector2, b: Vector2, level: int = 0) -> bool:
 	var steps := maxi(1, ceili(a.distance_to(b) / 6.0))
 	var from := cell_of(a)
 	var to := cell_of(b)
-	for i in range(1, steps):
+	var last := from
+	for i in range(1, steps + 1):
 		var c := cell_of(a.lerp(b, float(i) / steps))
+		if level == 0 and c != last:
+			if not joined(last, c):
+				return false
+			last = c
 		# 서 있는 칸은 계단이라도 트여 있어요.
 		if c != from and c != to and not walkable(c, level) and not (level == 0 and grilles.has(c)):
 			return false
@@ -938,9 +1045,10 @@ func _search(start: Vector2i, goal: Vector2i, level: int) -> Array[Vector2i]:
 		if d < best_d:
 			best_d = d
 			best = c
-		for dir in DIRS:
-			var nb := c + dir
-			if not came.has(nb) and walkable(nb, level):
+		var shut := edge_of(c) if level == 0 else 0
+		for k in 4:
+			var nb := c + DIRS[k]
+			if shut & 1 << k == 0 and not came.has(nb) and walkable(nb, level):
 				came[nb] = c
 				queue.append(nb)
 
@@ -1050,9 +1158,10 @@ func _spread(f: Flow, start: Vector2i) -> bool:
 		while f.head < f.queue.size() and f.head < FLOW_MAX and _spent + f.head - was < PATH_BUDGET:
 			var c := f.queue[f.head]
 			f.head += 1
-			for dir in DIRS:
-				var nb := c + dir
-				if not f.came.has(nb) and walkable(nb, f.level):
+			var shut := edge_of(c) if f.level == 0 else 0
+			for k in 4:
+				var nb := c + DIRS[k]
+				if shut & 1 << k == 0 and not f.came.has(nb) and walkable(nb, f.level):
 					f.came[nb] = c
 					f.queue.append(nb)
 			if f.came.has(start):
@@ -1067,7 +1176,7 @@ func _spread(f: Flow, start: Vector2i) -> bool:
 
 func place_barricade(cell: Vector2i) -> bool:
 	var t := tile_at(cell)
-	if not walkable(cell, 0):
+	if not walkable(cell, 0) or t == "d":
 		return false
 	_under[cell] = "f" if t == "o" else t
 	set_tile(cell, "B")
@@ -1199,7 +1308,7 @@ func damage_barricade(cell: Vector2i, amount: float) -> bool:
 ## 자기 안전 구역 안의 빈 칸에 시설을 지어요.
 func place_facility(cell: Vector2i, type: String) -> bool:
 	var t := tile_at(cell)
-	if not walkable(cell, 0) or t == "o":
+	if not walkable(cell, 0) or t == "o" or t == "d":
 		return false
 	_under[cell] = t
 	set_tile(cell, type)
@@ -1293,7 +1402,7 @@ func things_moved(cell: Vector2i) -> void:
 ## 하나를 새로 놓아요. 놓았으면 true
 func put_thing(cell: Vector2i, one: Dictionary) -> bool:
 	var s := _sector_at(cell)
-	if s == null or s.things.has(cell) or not walkable(cell, 0):
+	if s == null or s.things.has(cell) or not walkable(cell, 0) or tile_at(cell) == "d":
 		return false
 	if Traces.THINGS[one["id"]].get("solid", false):
 		one["under"] = tile_at(cell)
@@ -1439,10 +1548,16 @@ func door_toward(from: Vector2, goal: Vector2) -> Vector2i:
 		head += 1
 		for dir in DIRS:
 			var nb := c + dir
+			if barred(c, dir):
+				var leaf := door_on(c, dir)
+				if leaf.x >= 0 and center_of(leaf).distance_squared_to(goal) < best_d:
+					best_d = center_of(leaf).distance_squared_to(goal)
+					best = leaf
+				continue
 			if seen.has(nb):
 				continue
 			seen[nb] = true
-			if tile_at(nb) == "d":
+			if tile_at(nb) == "d" and edge_of(nb) < 16:
 				var d := center_of(nb).distance_squared_to(goal)
 				if d < best_d:
 					best_d = d
@@ -1587,6 +1702,11 @@ func _flood_zone(start: Vector2i, open: Dictionary) -> int:
 		head += 1
 		for dir in DIRS:
 			var nb := c + dir
+			if barred(c, dir):
+				var leaf := door_on(c, dir)
+				if leaf.x >= 0:
+					walls[leaf] = true
+				continue
 			if seen.has(nb):
 				continue
 			var t := tile_at(nb)
@@ -1594,7 +1714,7 @@ func _flood_zone(start: Vector2i, open: Dictionary) -> int:
 				walls[nb] = true
 				if parked[nb].used:
 					mine = true   # 내가 쓰는 차로 막았으면 내 거점이에요
-			elif GROUND.contains(t):
+			elif GROUND.contains(t) or t == "d" and edge_of(nb) > 15:
 				if open.has(nb) or cells.size() >= ZONE_MAX_CELLS or _on_border(nb):
 					is_open_land = true
 					break
@@ -1658,7 +1778,7 @@ func _zone_pass(s: Sector) -> void:
 		return
 	for ly in s.h:
 		for lx in s.w:
-			if GROUND.contains(s.tiles[ly * 64 + lx]):
+			if GROUND.contains(s.tiles[ly * 64 + lx]) or s.tiles[ly * 64 + lx] == "d" and s.edge[ly * 64 + lx] > 15:
 				var cell := Vector2i(s.ox + lx, s.oy + ly)
 				if not _zone_of.has(cell) and not open.has(cell) and not parked.has(cell):
 					_flood_zone(cell, open)
@@ -1814,7 +1934,7 @@ func _write_down(s: Sector) -> Dictionary:
 		for c: Vector2i in side:
 			side[c]["x"] = c.x
 			side[c]["y"] = c.y
-	return {"kind": s.kind, "tier": s.tier, "things": s.things.values().duplicate(true), "tops": s.tops.values().duplicate(true), "foes": s.foes, "pave": Marshalls.raw_to_base64(s.paving.compress(FileAccess.COMPRESSION_DEFLATE)), "w": s.w, "h": s.h, "vehicles": s.vehicles.duplicate(true), "rows": rows, "buildings": s.buildings.duplicate(true), "furniture": furn,
+	return {"kind": s.kind, "tier": s.tier, "edge": Marshalls.raw_to_base64(s.edge.compress(FileAccess.COMPRESSION_DEFLATE)), "things": s.things.values().duplicate(true), "tops": s.tops.values().duplicate(true), "foes": s.foes, "pave": Marshalls.raw_to_base64(s.paving.compress(FileAccess.COMPRESSION_DEFLATE)), "w": s.w, "h": s.h, "vehicles": s.vehicles.duplicate(true), "rows": rows, "buildings": s.buildings.duplicate(true), "furniture": furn,
 		"loot": crates, "facilities": fac, "traps": trap_list, "bhp": bhp, "under": under, "broken": broken,
 		"upper": Floors.pack(s.upper), "left": pending_left.get(s.key, now)}
 

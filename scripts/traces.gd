@@ -469,7 +469,7 @@ static func on_wall(s: Sector, cell: Vector2i, side: int, id: String, wide: int,
 	for i in wide:
 		var c := from + along * i
 		var wall := c - (Vector2i(0, 1) if side == 0 else Vector2i(1, 0))
-		if not s.has(c) or s.sealed(c) or not s.has(wall) or not s.is_open(c) or s.things.has(c) or s.roof_of(wall) == 0 or not "w#".contains(s.tile_at(wall)):
+		if not s.has(c) or s.sealed(c) or not s.has(wall) or not s.is_open(c) or s.things.has(c) or s.roof_of(wall) == 0 or not ("w#".contains(s.tile_at(wall)) or s.walled(wall, 1 if side == 0 else 3)):
 			return false
 	var one := {"id": id, "side": side, "wide": wide}
 	one.merge(more, true)
@@ -488,9 +488,10 @@ static func walls(s: Sector) -> Array[Array]:
 		for lx in range(1, Sector.S):
 			if not Sector.OPEN.contains(s.tiles[ly * 64 + lx]) or s.roof[ly * 64 + lx] > 0:
 				continue
-			if s.roof[(ly - 1) * 64 + lx] > 0 and "w#".contains(s.tiles[(ly - 1) * 64 + lx]):
+			var here := Vector2i(s.ox + lx, s.oy + ly)
+			if s.roof[(ly - 1) * 64 + lx] > 0 and ("w#".contains(s.tiles[(ly - 1) * 64 + lx]) or s.walled(here + Vector2i.UP, 1)):
 				out.append([Vector2i(s.ox + lx, s.oy + ly), 0])
-			elif s.roof[ly * 64 + lx - 1] > 0 and "w#".contains(s.tiles[ly * 64 + lx - 1]):
+			elif s.roof[ly * 64 + lx - 1] > 0 and ("w#".contains(s.tiles[ly * 64 + lx - 1]) or s.walled(here + Vector2i.LEFT, 3)):
 				out.append([Vector2i(s.ox + lx, s.oy + ly), 1])
 	return out
 
@@ -1032,7 +1033,7 @@ static func _alleys(s: Sector, rng: RandomNumberGenerator, want: int) -> void:
 				if s.is_open(c) and s.is_open(c + way) and s.is_open(c - way) and s.is_open(c + way * 2) and s.is_open(c - way * 2):
 					run += 1
 					continue
-				if run >= 1 and run <= 5 and s.roof_of(c) > 0 and s.roof_of(c - along * (run + 1)) > 0 and "w#".contains(s.tile_at(c)) and "w#".contains(s.tile_at(c - along * (run + 1))):
+				if run >= 1 and run <= 5 and s.roof_of(c) > 0 and s.roof_of(c - along * (run + 1)) > 0 and "w#fu".contains(s.tile_at(c)) and "w#fu".contains(s.tile_at(c - along * (run + 1))):
 					spots.append([c - along * run, run, turn])
 				run = 0
 	var made: Array[Vector2i] = []
@@ -1092,10 +1093,13 @@ static func _last_home(s: Sector, rng: RandomNumberGenerator) -> void:
 						s.set_tile(c, "d")
 						if s.tile_at(c + d) == "f":
 							put(s, c + d, _any(rng, HEAPS), 0 if d.x == 0 else 1)
-			elif t == "f":
+				continue
+			if t == "f":
 				floor_cells.append(c)
-			elif edge and t == "w":
+			if edge:
 				for side in 2:
+					if not s.walled(c, 1 if side == 0 else 3) or r.has_point(c + WorldMap.DIRS[1 if side == 0 else 3]):
+						continue
 					# 창문이 그려지는 칸에만 (iso_view.gd의 _block_art와 같은 셈이에요)
 					var phase := x - r.position.x if side == 0 else r.end.y - 1 - y
 					if not b["type"] in ["house", "lodge"]:

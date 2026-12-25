@@ -514,12 +514,12 @@ func _window_seat(key: Vector2i) -> Array:
 		var r := Buildings.rect_of(b)
 		for x in range(r.position.x + 1, r.end.x - 1):
 			var c := Vector2i(x, r.end.y - 1)
-			if world.tile_at(c) == "w" and world.tile_at(c - Vector2i(0, 1)) == "f" and world.is_open(c + Vector2i(0, 1)):
-				spots.append([c - Vector2i(0, 1), c])
+			if world.tile_at(c) == "f" and world.barred(c, Vector2i.DOWN) and world.is_open(c + Vector2i(0, 1)):
+				spots.append([c, c + Vector2i(0, 1)])
 		for y in range(r.position.y + 1, r.end.y - 1):
 			var c := Vector2i(r.end.x - 1, y)
-			if world.tile_at(c) == "w" and world.tile_at(c - Vector2i(1, 0)) == "f" and world.is_open(c + Vector2i(1, 0)):
-				spots.append([c - Vector2i(1, 0), c])
+			if world.tile_at(c) == "f" and world.barred(c, Vector2i.RIGHT) and world.is_open(c + Vector2i(1, 0)):
+				spots.append([c, c + Vector2i(1, 0)])
 	return spots[rng.randi_range(0, spots.size() - 1)] if not spots.is_empty() else []
 
 
