@@ -143,6 +143,8 @@ func _process(delta: float) -> void:
 		_prowl(passed)
 	# 밤에는 날이 밝을 때까지, 낮에는 피로가 풀릴 때까지 자요.
 	if world.darkness < 0.5 and not cycle.is_night and (player.tired <= 0.0 or world.now - _since > 200.0 and cycle.clock < 200.0 and player.tired < 30.0):
+		if player.tired < 5.0:
+			player.vit.rested()
 		wake("푹 잤다" if player.tired < 5.0 else "날이 밝았다")
 
 

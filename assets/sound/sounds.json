@@ -23,6 +23,7 @@
   "chatter": 8,
   "squelch": 2,
   "cough": 2,
+  "sneeze": 2,
   "pant": 3,
   "step": 5,
   "step_grass": 4,

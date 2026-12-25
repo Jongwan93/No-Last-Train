@@ -136,6 +136,8 @@ func eat(id: String) -> String:
 	if e[0] >= 25:
 		player.stamina = player.max_stamina()
 		player.exhausted = false
+	if id in ["soup", "hotramen"]:
+		player.vit.warm_up()
 	if it.has("left"):
 		player.add_item(it["left"], 1)
 	if it.has("drunk"):

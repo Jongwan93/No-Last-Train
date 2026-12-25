@@ -174,6 +174,13 @@ def cough(g, i):
         put(out, voice(g, 0.24, [(0, 210), (0.3, 150), (1, 105)], ["x", "a"], [(0, 1), (0.25, 0.8), (1, 0)], 1.0, 0.8, 0.85, 0.3, 0.3, 3), at, k)
     return out
 
+def sneeze(g, i):          # 숨을 들이켰다가 터뜨려요
+    out = np.zeros(int(1.1 * R)); at = (0.36, 0.3)[i]
+    put(out, band(noise(g, int(at * R)), 900, 3800) * env(int(at * R), (0, 0), (0.8, 1), (1, 0.2)), 0, 0.22)
+    put(out, voice(g, 0.3, [(0, (250, 215)[i]), (0.25, 190), (1, 110)], ["x", "u"], [(0, 1), (0.2, 0.9), (1, 0)], 1.0, 0.8, 0.8, 0.3, 0.3, 3), at + 0.02, 1.0)
+    put(out, burst(g, 0.26, 1800, 8000, 5), at + 0.03, 0.75)
+    return out
+
 def chatter(g, i):         # 무전기 너머로 웅얼거리는 말소리. 알아들을 수는 없어요
     she = i % 2; hz = g.uniform(175, 205) if she else g.uniform(98, 128); x = np.zeros(int(2.4 * R)); at = 0.12
     while at < 1.9:
@@ -494,7 +501,7 @@ def death(g, i):
 ONE = {  # 이름: (만드는 함수, 몇 가지, 크기)
     "groan": (groan, 9, 0.55), "wheeze": (wheeze, 2, 0.45), "gurgle": (gurgle, 3, 0.6), "alert": (snarl, 4, 0.8), "lunge": (lunge, 4, 0.7), "zdie": (zdie, 4, 0.65), "cry": (cry, 3, 0.7), "click": (clicker, 3, 0.6),
     "roar": (roar, 2, 0.95), "stomp": (stomp, 3, 0.95), "far": (far, 5, 0.6), "far_scream": (far_scream, 2, 0.55), "far_shots": (far_shots, 3, 0.6), "far_dog": (far_dog, 2, 0.5), "far_metal": (far_metal, 3, 0.5),
-    "far_door": (far_door, 2, 0.6), "far_siren": (far_siren, 1, 0.45), "thunder": (rumble, 2, 0.95), "hurt": (person, 3, 0.6), "shout": (shout, 2, 0.6), "chatter": (chatter, 8, 0.45), "squelch": (squelch, 2, 0.4), "cough": (cough, 2, 0.5), "pant": (pant, 3, 0.4),
+    "far_door": (far_door, 2, 0.6), "far_siren": (far_siren, 1, 0.45), "thunder": (rumble, 2, 0.95), "hurt": (person, 3, 0.6), "shout": (shout, 2, 0.6), "chatter": (chatter, 8, 0.45), "squelch": (squelch, 2, 0.4), "cough": (cough, 2, 0.5), "sneeze": (sneeze, 2, 0.55), "pant": (pant, 3, 0.4),
     "step": (step_road, 5, 0.4), "step_grass": (step_grass, 4, 0.32), "step_wood": (step_wood, 4, 0.42), "step_snow": (step_snow, 3, 0.36), "drag": (drag, 5, 0.42),
     "hit": (hit, 5, 0.8), "gore": (gore, 3, 0.8), "bite": (bite, 2, 0.65), "swing": (swing, 3, 0.32), "shove": (shove, 2, 0.6), "bash": (bash, 4, 0.85), "break": (splinter, 2, 0.85), "glass": (glass, 3, 0.6), "door": (door, 3, 0.45),
     "creak": (creak, 5, 0.35), "page": (page, 2, 0.25), "hammer": (hammer, 2, 0.5), "gunshot": (gunshot, 3, 0.9), "rifle": (rifle, 3, 0.95), "shotgun": (shotgun, 2, 0.97), "quiet": (quiet, 2, 0.4), "cannon": (cannon, 1, 0.98), "boom": (boom, 2, 0.98)}

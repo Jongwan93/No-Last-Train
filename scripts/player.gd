@@ -51,6 +51,7 @@ const SOAK_TIME := 400.0          # 퍼붓는 비를 그냥 맞으면 흠뻑 젖
 const SNOW_SOAK := 0.35           # 눈은 비보다 덜 젖어요
 const DRY_TIME := 800.0           # 지붕 아래에서 흠뻑 젖은 옷이 마르기까지 (초). 한데서는 두 배 걸려요
 const CHILL: Array[float] = [0.3, 0.1, 0.3, 0.5]   # 흠뻑 젖었을 때 스태미나가 덜 차는 정도 (봄, 여름, 가을, 겨울)
+const FULL := 15.0                 # 배고픔이 이보다 적으면 든든해서 상한 몸이 더 빨리 나아요
 const NATURAL_REGEN := 0.12       # 피가 안 나고 배가 안 고프면 어디서든 조금씩 회복돼요 (1초마다)
 const FOOD_BOOST_TIME := 20.0     # 음식을 먹으면 이 시간 동안 스태미나가 2배로 회복돼요
 const ZONE_REGEN := 3.0           # 안전 구역 안에서 초당 체력 회복
@@ -2906,7 +2907,7 @@ func _update_body(delta: float) -> void:
 		if health <= 0.0:
 			_die()
 	elif hunger < 70.0 and vit.thirst < 80.0 and health < health_cap():
-		health = minf(health_cap(), health + NATURAL_REGEN * delta)
+		health = minf(health_cap(), health + NATURAL_REGEN * (1.4 if hunger < FULL else 1.0) * delta)
 
 
 ## 화면 오른쪽에 뜨는 몸 상태 그림들 (moodles.gd). [이름, 세기 1~3, 설명]
@@ -2933,6 +2934,9 @@ func moods() -> Array:
 	var load := load_ratio()
 	if load > 0.75:
 		out.append(["load", 1 if load <= 1.0 else (2 if load < 1.3 else 3), "짐이 묵직하다" if load <= 1.0 else ("짐이 너무 무겁다" if pack.spill <= 0 else "가방이 넘쳐서 두 팔에 안고 있다")])
+	if hunger < FULL or food_boost > 0.0:
+		out.append(["full", 0, "배가 든든하다" if hunger < FULL else "먹고 나니 기운이 돈다"])
+	vit.boons(out)
 	return out
 
 

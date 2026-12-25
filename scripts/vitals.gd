@@ -22,6 +22,10 @@ const BELLY_TIME := 1500.0        # 배탈이 가는 시간
 const GLOOM_TIME := 26000.0       # 가만두면 마음이 바닥까지 가라앉는 시간
 const DIRT_TIME := 24000.0        # 안 씻으면 아주 더러워지는 시간
 const FILTER_TIME := 700.0        # 정화통 하나로 버티는 시간
+const FRESH_TIME := 1800.0        # 푹 자고 나서 개운함이 가는 시간
+const SOAKED := 800.0             # 흠뻑 젖은 채로 이만큼 있으면 감기에 걸려요 (초). 말리면 도로 풀려요
+const SOAK_SEASON: Array[float] = [1.0, 0.4, 1.1, 1.8]   # 철마다 감기에 걸리기 쉬운 정도 (봄, 여름, 가을, 겨울)
+const FLU_TIME := 9000.0          # 심한 감기가 떨어지는 시간. 잘 먹고 푹 쉬면 훨씬 빨라요
 const SOBER_TIME := 1300.0        # 만취에서 깨는 시간
 
 ## 잘라 낼 수 있는 곳 → 같이 없어지는 곳
@@ -40,6 +44,10 @@ var beaten := 0                   # 병을 이겨 낸 횟수. 이겨 낸 사람�
 var shield := 0.0                 # 예방약이 남은 시간
 var anti := 0.0                   # 항생제가 남은 시간
 var dull := 0.0                   # 진통제가 남은 시간
+var pill := 0.0                   # 진통제를 먹은 지 얼마 안 된 시간 (술로 둔해진 것과 달라요)
+var fresh := 0.0                  # 푹 자고 개운한 시간
+var soaked := 0.0                 # 젖은 몸이 식은 정도 0 ~ 100. 다 차면 감기에 걸려요
+var flu := 0.0                    # 감기 0 ~ 100. 죽지는 않지만 숨이 차고, 재채기 소리에 놈들이 와요
 var thirst := 12.0                # 0 = 안 마름, 100 = 바싹 마름
 var belly := 0.0                  # 배탈이 남은 시간
 var gloom := 10.0                 # 가라앉은 마음 0 ~ 100. 혼자 오래 지내고, 젖고 굶고, 볕을 못 보면 쌓여요
@@ -65,6 +73,7 @@ var _cut_t := 0.0
 var _cut_need := 1.0
 var _cut_hp := 0.0
 var _cough := 30.0
+var _sneeze := 20.0
 
 
 func reset() -> void:
@@ -75,6 +84,10 @@ func reset() -> void:
 	shield = 0.0
 	anti = 0.0
 	dull = 0.0
+	pill = 0.0
+	fresh = 0.0
+	soaked = 0.0
+	flu = 0.0
 	missing = {}
 	cutting = ""
 	thirst = 12.0
@@ -139,6 +152,9 @@ func update(delta: float) -> float:
 	shield = maxf(0.0, shield - delta)
 	anti = maxf(0.0, anti - delta)
 	dull = maxf(0.0, dull - delta)
+	pill = maxf(0.0, pill - delta)
+	fresh = maxf(0.0, fresh - delta)
+	_catch_cold(delta)
 	var lost := _daily(delta)
 	for part: String in p.wounds:
 		var w: Dictionary = p.wounds[part]
@@ -175,6 +191,52 @@ func update(delta: float) -> float:
 				Sfx.play("cough", p.position)
 				p.world.make_noise(p.position, 110.0)
 	return lost
+
+
+## 감기. 젖은 채로 오래 있으면 걸리고, 계속 젖어 있거나 못 자면 심해지고, 쉬면 떨어져요
+func _catch_cold(delta: float) -> void:
+	var freezing: bool = p.world.spell == "cold" and not p.sheltered()
+	if flu <= 0.0:
+		if p.wet > 50.0:
+			soaked += 100.0 / SOAKED * (p.wet - 30.0) / 70.0 * SOAK_SEASON[p.world.season] * (1.6 if freezing else 1.0) * delta
+		else:
+			soaked = maxf(0.0, soaked - 100.0 / 2400.0 * delta)
+		if soaked >= 100.0:
+			soaked = 0.0
+			flu = 36.0
+			_sneeze = 6.0
+			p.message.emit("코끝이 시큰하고 몸이 으스스하다")
+		return
+	if p.wet > 50.0 or p.tired > 85.0 or freezing:
+		flu = minf(100.0, flu + 100.0 / 2600.0 * delta)
+	else:
+		flu -= 100.0 / FLU_TIME * (0.5 + 1.6 * care()) * delta
+		if flu <= 0.0:
+			flu = 0.0
+			p.message.emit("막혔던 코가 뚫렸다. 감기가 다 나았다")
+			return
+	if p.asleep:
+		return
+	# 재채기: 심할수록 잦아요. 입을 가리면 덜 들리고, 진통제를 먹으면 덜 나와요.
+	_sneeze -= delta * (0.5 if pill > 0.0 else 1.0)
+	if _sneeze <= 0.0:
+		_sneeze = randf_range(0.7, 1.3) * lerpf(110.0, 35.0, flu / 100.0)
+		var hush := 0.5 if p.masked() else 1.0
+		Sfx.play("sneeze", p.position, -3.0 if hush == 1.0 else -10.0)
+		p.world.make_noise(p.position, lerpf(120.0, 210.0, flu / 100.0) * hush)
+
+
+## 뜨끈한 것을 먹었을 때: 식은 몸이 풀리고 감기도 조금 나아요
+func warm_up() -> void:
+	soaked = 0.0
+	if flu > 0.0:
+		flu = maxf(1.0, flu - 12.0)
+
+
+## 푹 자고 일어났을 때
+func rested() -> void:
+	if p.wet < 40.0:
+		fresh = FRESH_TIME
 
 
 ## 자르는 중. 움직이거나 맞으면 멈춰요 (자는 동안 시간이 빨라지는 것과는 상관없어요)
@@ -255,7 +317,7 @@ func _daily(delta: float) -> float:
 	if _chased > 0:
 		stress = minf(100.0, stress + (3.0 + 2.2 * _chased) * p.perk_f("panic", 1.0) * (0.5 if drunk > 25.0 else 1.0) * delta)
 	else:
-		stress = maxf(0.0, stress - (5.0 if p.in_safe_zone else 2.2) * (1.0 - 0.55 * doubt / 100.0) * delta)
+		stress = maxf(0.0, stress - (5.0 if p.in_safe_zone else 2.2) * (1.0 - 0.55 * doubt / 100.0) * (1.4 if fresh > 0.0 else 1.0) * delta)
 	return (0.05 if thirst >= 99.0 and p.health > 4.0 else 0.0) * delta + (out_hp * delta if p.health > 15.0 else 0.0)
 
 
@@ -508,6 +570,7 @@ func use(id: String) -> String:
 			anti = ANTI_TIME
 		"painkiller":
 			dull = DULL_TIME
+			pill = DULL_TIME
 		"booster":
 			if infected:
 				antibody = minf(100.0, antibody + 14.0)
@@ -547,7 +610,7 @@ func clean(part: String) -> String:
 
 
 func _temperature() -> String:
-	var t := 36.5 + (virus / 100.0 * 4.4 if infected else 0.0) + minf(1.4, festering() / 70.0)
+	var t := 36.5 + (virus / 100.0 * 4.4 if infected else 0.0) + minf(1.4, festering() / 70.0) + maxf(0.0, flu - 40.0) / 45.0
 	return "%d도 %d부. %s" % [int(t), int(fmod(t, 1.0) * 10.0), "열은 없다" if t < 37.2 else ("미열이 있다" if t < 38.0 else ("열이 높다" if t < 39.5 else "펄펄 끓는다"))]
 
 
@@ -562,24 +625,24 @@ func festering() -> float:
 ## 스태미나가 도는 정도 (1 = 멀쩡함)
 func vigor() -> float:
 	var dry := clampf((thirst - 60.0) / 40.0, 0.0, 1.0)
-	return (1.0 - 0.35 * dry) * (0.75 if belly > 0.0 else 1.0) * (0.85 if gloom > 75.0 else 1.0) - (0.45 * virus / 100.0 if infected else 0.0) - 0.15 * clampf((festering() - 40.0) / 60.0, 0.0, 1.0)
+	return (1.0 - 0.35 * dry) * (0.75 if belly > 0.0 else 1.0) * (0.85 if gloom > 75.0 else 1.0) - (0.45 * virus / 100.0 if infected else 0.0) - 0.15 * clampf((festering() - 40.0) / 60.0, 0.0, 1.0) - 0.22 * flu / 100.0 + (0.15 if fresh > 0.0 else 0.0)
 
 
 func moods(out: Array) -> void:
 	if thirst > 45.0:
 		out.append(["thirst", 1 if thirst < 70.0 else (2 if thirst < 90.0 else 3), "목이 마르다" if thirst < 70.0 else ("목이 탄다" if thirst < 90.0 else "입안이 바싹 말라서 어지럽다")])
 	if p.world.spell == "heat" and p.world.darkness < 0.3 and not p.sheltered():
-		out.append(["thirst", 1 if thirst < 75.0 else 3, "햇볕이 살을 태운다. 그늘로 가야 한다"])
+		out.append(["heat", 1 if thirst < 75.0 else 3, "햇볕이 살을 태운다. 그늘로 가야 한다"])
 	elif p.world.spell == "cold" and not p.sheltered():
-		out.append(["wet", 1 if p.wet < 35.0 else 3, "숨이 얼어붙는다" if p.wet < 35.0 else "젖은 옷이 얼어붙고 있다"])
+		out.append(["cold", 1 if p.wet < 35.0 else 3, "숨이 얼어붙는다" if p.wet < 35.0 else "젖은 옷이 얼어붙고 있다"])
 	if belly > 0.0:
 		out.append(["belly", 2, "배탈이 났다"])
 	if guts > 0.0:
 		out.append(["guts", 1 if guts > 25.0 else 2, "죽은 자의 냄새가 난다" if guts > 25.0 else "바른 것이 거의 말라 떨어졌다"])
 	if rot > 40.0:
-		out.append(["belly", 1 if rot < 75.0 else 2, "썩는 냄새에 속이 울렁거린다"])
+		out.append(["stench", 1 if rot < 75.0 else 2, "썩는 냄새에 속이 울렁거린다"])
 	if air > 20.0:
-		out.append(["fever", 1 if air < 60.0 else 3, "공기가 이상하다. 목이 따갑다" if air < 60.0 else "가슴이 조여 온다. 여기서 나가야 한다"])
+		out.append(["air", 1 if air < 60.0 else 3, "공기가 이상하다. 목이 따갑다" if air < 60.0 else "가슴이 조여 온다. 여기서 나가야 한다"])
 	if stress > 35.0:
 		out.append(["panic", 1 if stress < 60.0 else (2 if stress < 85.0 else 3), "가슴이 두근거린다" if stress < 60.0 else ("손이 떨린다" if stress < 85.0 else "머릿속이 하얗다")])
 	if gloom > 50.0:
@@ -588,8 +651,6 @@ func moods(out: Array) -> void:
 		out.append(["guilt", 1 if guilt < 35.0 else (2 if guilt < 65.0 else 3), why.get("guilt", "내가 한 일이 자꾸 생각난다")])
 	if doubt > 15.0:
 		out.append(["doubt", 1 if doubt < 55.0 else 2, why.get("doubt", "뭔가 찜찜하다")])
-	if proud > 12.0:
-		out.append(["proud", 0, why.get("proud", "잘한 일 같다")])
 	if drunk > 25.0:
 		out.append(["drunk", 1 if drunk < 60.0 else 2, "알딸딸하다" if drunk < 60.0 else "세상이 빙빙 돈다"])
 	if dirt > 75.0:
@@ -597,9 +658,22 @@ func moods(out: Array) -> void:
 	var g := festering()
 	if g > 30.0:
 		out.append(["germ", 1 if g < 60.0 else 2, "상처가 욱신거린다" if g < 60.0 else "상처가 곪아서 열이 난다"])
+	if flu > 0.0:
+		out.append(["flu", 1 if flu < 40.0 else (2 if flu < 75.0 else 3), "콧물이 난다" if flu < 40.0 else ("재채기가 자꾸 나온다" if flu < 75.0 else "머리가 지끈거리고 온몸이 쑤신다")])
 	if infected and virus > 10.0:
 		out.append(["fever", 1 if virus < 35.0 else (2 if virus < 70.0 else 3),
 			"몸이 으슬으슬하다" if virus < 35.0 else ("열이 오르고 기침이 난다" if virus < 70.0 else "정신이 흐릿하다. 배가 고픈데 음식 생각은 없다")])
+
+
+
+## 좋은 상태들. 초록 그림으로 맨 아래에 떠요 (세기 0)
+func boons(out: Array) -> void:
+	if proud > 12.0:
+		out.append(["proud", 0, why.get("proud", "잘한 일 같다")])
+	if fresh > 0.0:
+		out.append(["rested", 0, "푹 자서 몸이 가볍다"])
+	if pill > 0.0 or anti > 0.0 or shield > 0.0:
+		out.append(["meds", 0, "약 덕분에 아픈 데가 멀다" if pill > 0.0 else ("항생제가 듣고 있다" if anti > 0.0 else "약 기운이 남아 있다")])
 
 
 func to_save() -> Dictionary:
@@ -607,7 +681,8 @@ func to_save() -> Dictionary:
 		"shield": shield, "anti": anti, "dull": dull, "missing": missing,
 		"thirst": thirst, "belly": belly, "gloom": gloom, "stress": stress, "dirt": dirt, "drunk": drunk,
 		"guilt": guilt, "proud": proud, "doubt": doubt, "why": why,
-		"guts": guts, "rot": rot, "air": air, "filter": filter}
+		"guts": guts, "rot": rot, "air": air, "filter": filter,
+		"pill": pill, "fresh": fresh, "soaked": soaked, "flu": flu}
 
 
 func from_save(d: Dictionary) -> void:
@@ -633,6 +708,10 @@ func from_save(d: Dictionary) -> void:
 	rot = float(d.get("rot", 0.0))
 	air = float(d.get("air", 0.0))
 	filter = float(d.get("filter", 0.0))
+	pill = float(d.get("pill", 0.0))
+	fresh = float(d.get("fresh", 0.0))
+	soaked = float(d.get("soaked", 0.0))
+	flu = float(d.get("flu", 0.0))
 	for part: String in d.get("missing", {}):
 		if Body.PARTS.has(part):
 			missing[part] = String(d["missing"][part])
