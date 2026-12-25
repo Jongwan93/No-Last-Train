@@ -847,7 +847,7 @@ var _marks := {}                  # 대각선 → 벽에 붙은 것의 조각들
 var _tops := {}                   # 옥상의 칸 → 거기 놓인 것. 크게 쓴 글씨는 걸친 칸마다 조각으로 나눠요
 var _marks_rev := -1
 var _parts := {}                  # 구역 → 거기서 모은 것 (_gather_part)
-const SCENES := {"dead": true, "smear": true, "scorch": true, "glass": true, "steps": true, "oil": true, "skid": true}
+const SCENES := {"dead": true, "smear": true, "scorch": true, "glass": true, "steps": true, "oil": true, "skid": true, "crack": true, "crater": true, "fissure": true}
 const SMALL := {"arrow": 0.62, "arrowback": 0.62, "cross": 0.72, "help": 0.95}
 
 
@@ -959,7 +959,7 @@ func _draw_flat(key: Vector2i) -> void:
 			var at := _iso_t(x + 0.5, y + 0.5).round()
 			match String(t["id"]):
 				"note": _draw_note(cell, Vector2.ZERO, 1.0)
-				"dead", "smear", "scorch", "glass", "steps", "oil", "skid": pass      # _draw_aftermath
+				"dead", "smear", "scorch", "glass", "steps", "oil", "skid", "crack", "crater", "fissure", "blaze": pass      # _draw_aftermath
 				"blood": _m.sprite(Art.at("blood%d" % (int(t.get("n", 0)) % 4)), at, Color(1, 1, 1, 0.8))
 				_:
 					var e := Art.at(t["id"])
@@ -2101,6 +2101,15 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 	if not inside:
 		# 넓은 얼룩. 옆 칸과 부드럽게 이어져요.
 		tint = tint.darkened(0.03 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.015)
+	var ash := 0.0 if inside else world.ash_near(Vector2i(x, y))
+	var cold := world.paving_at(x, y) == Sector.ASH and not inside       # 다 탄 집의 바닥
+	if ash > 0.0:
+		tint = tint.lerp((Color(0.4, 0.33, 0.32) if world.ash_near(Vector2i(x, y)) > 0.9 else Color(0.44, 0.38, 0.33)) if kind == "grass" else Color(0.7, 0.67, 0.64), ash)
+	if cold:
+		kind = "floor_bare"
+		tint = Color(0.4, 0.37, 0.35)
+	if inside and world.buildings[_open].has("ash"):
+		tint = tint.darkened(0.82 * Ashes.burn(world.buildings[_open], x, y))
 	if world.is_settlement(Vector2i(x, y)):
 		tint = tint.lerp(Color("9fc4e8"), 0.25)
 	elif world.is_my_zone(Vector2i(x, y)):
@@ -2114,8 +2123,14 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 	_m.tiled(Art.at(kind), pts, from, tint)
 	if world.season == 3:
 		_m.tiled(Art.at("snow" if tile in [",", "t", "R", ":"] else "slush"), pts, from, Color.WHITE)
-	if tile == ".":
+	if tile == "." and not cold:
 		_draw_street(x, y, pts, paved, h)
+	if ash > 0.05 and world.season != 3:
+		# 내려앉은 재. 넓은 무늬로 얼룩덜룩하게
+		var thick := 0.42 + 0.26 * sin(x * 0.41 + y * 0.23 + 0.7) + 0.2 * sin(y * 0.57 - x * 0.19) + 0.1 * sin(x * 1.3 + y * 0.9) + (0.2 if cold else 0.0)
+		thick = clampf(thick, 0.0, 0.85) * ash
+		if thick > 0.04:
+			_m.tiled(Art.at("snow"), pts, from, Color(0.42, 0.4, 0.385, thick))
 	if paved:
 		_draw_curb(x, y, pts)
 	if _seen_growth > 0.02 and tile in [".", "k", "l", "x"]:
@@ -2124,7 +2139,7 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 		# 가로수가 심긴 네모난 흙
 		_m.poly(PackedVector2Array([_iso_t(x + 0.18, y + 0.18), _iso_t(x + 0.82, y + 0.18), _iso_t(x + 0.82, y + 0.82), _iso_t(x + 0.18, y + 0.82)]), Color("8c8c88"))
 		_m.poly(PackedVector2Array([_iso_t(x + 0.23, y + 0.23), _iso_t(x + 0.77, y + 0.23), _iso_t(x + 0.77, y + 0.77), _iso_t(x + 0.23, y + 0.77)]), Color("5d4b39"))
-	elif tile == "," and h % 3 == 0 and world.season != 3:
+	elif tile == "," and h % 3 == 0 and world.season != 3 and ash < 0.4:
 		_m.sprite(Art.at("weed%d" % (h % 5 % 3)), _iso_t(x + 0.2 + float(h % 7) * 0.1, y + 0.3 + float(h % 11) * 0.05).round(), Color.WHITE)
 	_draw_shadow(x, y, pts)
 
@@ -2326,7 +2341,9 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 		wall = Color.WHITE.lerp(wall, 0.45)
 	else:
 		wall = Color(1.0, 0.99 - float(mix >> 3 & 3) * 0.01, 0.98 - float(mix >> 5 & 3) * 0.015).darkened(float(mix >> 7 & 3) * 0.03)
-	if not pitched:
+	if b.has("ash"):
+		top = top.lerp(Color("14110f"), 0.94 * Ashes.burn(b, x, y))
+	if not pitched and not b.has("ash"):
 		top = _faded(top, 0.4, 1.0).lerp(Color("a9acae"), 0.55)
 	var is_door := t == "d" or t == "o"
 	var west := _iso_t(x, y + 1)
@@ -2356,11 +2373,19 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 				break
 			var hue := tint
 			var st := _glass(cell, x + (3 if right else 0) + k * 7, y + k * 5, k)
+			if b.has("ash"):
+				st = 4 if hash_c % 5 else 5        # 유리는 다 터졌어요
 			var e := Art.at("fac_%s_%s_%d_%d" % [mat, "g" if k == 0 else "u", st, (at + k if mat == "siding" else hash_c + k) & 1])
 			var tall := minf(WorldMap.height_of(k + 1), h) - z
 			_m.face(e, foot, slope, 0.0, z, hue, 0.0, 1.0, minf(tall, e[2].y))
 			if st == 3 and _seen_night > 0.0 and (world.mains or k == 0 and _my_wall(cell)):
 				_shine(e, "%s_%s" % [mat, "g" if k == 0 else "u"], foot, slope, z, tall, alpha, hash_c + k)
+			if b.has("ash"):
+				var soot := Art.at("soot%d" % ((hash_c + k) % 3))
+				var burnt := Ashes.burn(b, x, y)
+				_m.face(soot, foot, slope, 0.0, z, Color(1, 1, 1, alpha * clampf(burnt * 1.15, 0.0, 1.0)), 0.0, 1.0, minf(tall, soot[2].y))
+				if burnt > 0.55:
+					_m.face(soot, foot, slope, 0.0, z, Color(1, 1, 1, alpha * (burnt - 0.4)), 0.0, 1.0, minf(tall, soot[2].y))
 			if tall >= e[2].y - 1.0:
 				_storey_art(b, type, mat, right, foot, slope, z, k, at, span, mix, is_door, t == "d", floors, hue)
 		if not b.is_empty():
@@ -2491,6 +2516,12 @@ func _pitch_art(cell: Vector2i, b: Dictionary, h: float, top: Color, wall: Color
 	var moss := clampf((_fertile(x, y) + _seen_growth - 1.1) * 1.4, 0.0, 0.75)
 	if moss > 0.04:
 		_m.tiled(Art.at("grass"), pts, Vector2(256 + ((x & 7) - (y & 7)) * 32, ((x & 7) + (y & 7)) * 16), Color(0.7, 0.8, 0.55, moss))
+	if b.has("ash") and Ashes.burn(b, x, y) > 0.78:
+		# 지붕이 타서 뚫린 데: 시커먼 구멍 위로 숯이 된 서까래만
+		_m.poly(pts, Color("0b0908"))
+		for i in 3:
+			var u0 := (i + 0.5) / 3.0
+			_m.line(pts[0].lerp(pts[1], u0) if across_y else pts[0].lerp(pts[3], u0), pts[3].lerp(pts[2], u0) if across_y else pts[1].lerp(pts[2], u0), Color("2c2623"), 3.0)
 	if south:
 		_m.line(pts[3], pts[2], top.darkened(0.55), 3.0)
 	if east:
@@ -2854,6 +2885,10 @@ func _draw_tree(cell: Vector2i, alpha: float) -> void:
 	var k := 0.85 + float(h % 40) / 100.0
 	var foot := _iso_t(cell.x + 0.5, cell.y + 0.5)
 	_m.poly(_ellipse(foot + Vector2(4, 2), 20.0 * k, 9.0 * k), Color(0, 0, 0, 0.28 * alpha))
+	if Art.ready() and world.ash_near(cell) > 0.3 + float(h >> 7 & 31) * 0.014:
+		var soot := 0.2 + float(h >> 3 & 7) * 0.015       # 숯이 된 나무
+		_m.sprite(Art.at("bare%d" % (h & 3)), foot.round(), Color(soot, soot * 0.93, soot * 0.88, alpha), 1.0 if h % 3 else 1.25)
+		return
 	if Art.ready() and world.season == 3:
 		_m.sprite(Art.at("bare%d" % (h & 3)), foot.round(), Color(1, 1, 1, alpha), 1.0 if h % 3 else 1.25)
 		return
@@ -3995,7 +4030,8 @@ func _draw_zombie(z: Zombie) -> void:
 			pose = "down"
 		var own: Array = z.get_meta("look", [])
 		if own.is_empty():
-			own = _zombie_tint(z.kind, z.salt)
+			var burnt := z.kind == "walker" and world.ash_near(world.cell_of(z.position)) > 0.6      # 불탄 마을의 놈들은 다 까맣게 탔어요
+			own = _zombie_tint(z.kind, z.salt - z.salt % BODIES.size() + BODIES.size() - 1 if burnt else z.salt)
 			z.set_meta("look", own)
 		_person_art([own[0]], own[1], z.position, z.lift, z.look, z.anim_phase, z.moving, true, pose, t, z.hurt_flash / 0.2)
 		return

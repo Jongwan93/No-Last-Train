@@ -53,7 +53,7 @@ func groups() -> Array:
 		for x in range(floori((here.x - most) / 8.0), floori((here.x + most) / 8.0) + 1):
 			var h := absi(hash([x, y, day / 3, world.seed, "pair"]))
 			var key := Vector2i(x * 8 + h % 8, y * 8 + h / 8 % 8)
-			if h / 64 % 5 < 2 and world.plan.has(key) and world.plan.kind_at(key) != Region.WILD and Traces._cheb(key, here) <= most and not world.plan.sites.has(key):
+			if h / 64 % 5 < 2 and world.plan.has(key) and world.plan.kind_at(key) != Region.WILD and Traces._cheb(key, here) <= most and not world.plan.sites.has(key) and world.plan.ash_at(key) == 0:
 				out.append({"key": key, "kind": "pair", "far": Traces._cheb(key, here)})
 	for g: Dictionary in out:
 		g["slot"] = absi(hash([g["key"].x, g["key"].y, world.seed, "freq"])) % SLOTS

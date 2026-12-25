@@ -164,7 +164,7 @@ func _birds(delta: float) -> void:
 	if _next_bird > 0.0:
 		return
 	_next_bird = randf_range(4.0, 17.0) / SEASON_BIRDS[world.season]
-	if world.darkness > 0.3 or world.rain > 0.05 or _calm < 0.8 or (player.vehicle != null and player.flying):
+	if world.darkness > 0.3 or world.rain > 0.05 or _calm < 0.8 or world.ash_near(world.cell_of(player.position)) > 0.2 or (player.vehicle != null and player.flying):
 		return
 	var at := player.position + Vector2.from_angle(randf() * TAU) * 400.0
 	Sfx.play_toward("bird%d" % (randi() % 2), at, randf_range(-25.0, -17.0) - (9.0 if indoors() else 0.0))

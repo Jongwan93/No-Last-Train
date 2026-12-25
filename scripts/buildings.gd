@@ -223,6 +223,8 @@ static func _has_hall(b: Dictionary, k: int) -> bool:
 ## r 자리에 건물 한 채를 지어요. floors = 층수 (0이면 건물 종류에 맞게 골라요)
 ## 2층부터는 여기서 만들지 않아요. 누가 계단을 올라갈 때 plan_floor로 그때 만들어요 (floors.gd).
 static func build(w: Sector, rng: RandomNumberGenerator, r: Rect2i, type: String, floors: int) -> void:
+	if w.ash > 0 and not w.whole and Ashes.build(w, rng, r, type, floors):
+		return                       # 불탄 마을 (ashes.gd)
 	if floors <= 0:
 		floors = roll_floors(rng, type)
 	var climbs := stairs_of(r, type).size() == 2

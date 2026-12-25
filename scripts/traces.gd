@@ -55,6 +55,16 @@ const THINGS := {
 	"igate": {"name": "쇠문", "solid": true, "fixed": true, "sheer": true, "turn": true}, "igateopen": {"name": "열린 쇠문", "turn": true}, "igatepost": {"name": "열린 쇠문", "turn": true},
 	"bodybag": {"name": "시신 가방", "turn": true},
 	"patch": {"name": "텃밭", "solid": true, "give": {}, "art": "s_P/0"}, "laundry": {"name": "빨랫줄", "solid": true, "turn": true, "give": {"plank": 1}},
+	# 불탄 마을 (ashes.gd). "var" = 그림이 몇 가지인지
+	"stud": {"name": "타고 남은 벽", "solid": true, "turn": true, "var": 5, "give": {}}, "studpier": {"name": "숯이 된 기둥", "solid": true, "var": 2, "give": {}},
+	"brick": {"name": "그을린 벽", "solid": true, "high": true, "sheer": true, "fixed": true, "turn": true, "var": 3},
+	"bricklow": {"name": "무너진 벽", "solid": true, "fixed": true, "turn": true, "var": 2}, "brickpier": {"name": "무너진 벽", "solid": true, "fixed": true, "sheer": true, "var": 2},
+	"chimney": {"name": "홀로 남은 굴뚝", "solid": true, "fixed": true, "sheer": true, "turn": true},
+	"cinder": {"name": "잿더미", "solid": true, "var": 4, "give": {"scrap": 1}}, "rafters": {"name": "내려앉은 지붕", "solid": true, "fixed": true, "turn": true, "big": Vector2i(3, 2)},
+	"bath": {"name": "그을린 욕조", "solid": true, "turn": true, "give": {}}, "stove": {"name": "녹슨 화덕", "solid": true, "turn": true, "give": {"scrap": 2}},
+	"fridge": {"name": "타 버린 냉장고", "solid": true, "sheer": true, "turn": true, "give": {"scrap": 2}}, "bedframe": {"name": "침대 뼈대", "solid": true, "turn": true, "give": {"scrap": 1}},
+	"boiler": {"name": "녹슨 물탱크", "solid": true, "sheer": true, "turn": true, "give": {"scrap": 2}}, "slab": {"name": "들고 일어난 길바닥", "solid": true, "fixed": true, "var": 3},
+	"crack": {"flat": true, "of": 4}, "crater": {"flat": true, "of": 2}, "fissure": {"flat": true, "of": 2}, "blaze": {"flat": true},
 	"part": {"solid": true},                       # 두 칸짜리의 나머지 칸 ("of" = 본체의 칸)
 	"cone": {"name": "고깔"}, "cross": {"name": "무덤"}, "shrine": {"name": "추모 자리"}, "pot": {"name": "냄비"}, "offer": {"name": "상자"},
 	"dead": {"flat": true}, "smear": {"flat": true, "of": 2}, "scorch": {"flat": true, "of": 2}, "glass": {"flat": true, "of": 2},
@@ -103,7 +113,7 @@ static func art_of(t: Dictionary) -> String:
 		return "j_igatepost%d/0" % int(t.get("rot", 0))
 	if t["id"] == "gateopen":
 		return "j_gateopen%s%d/0" % ["b" if t.get("end", false) else "", int(t.get("rot", 0))]
-	return "j_%s%s/0" % [t["id"], str(int(t.get("rot", 0))) if THINGS[t["id"]].get("turn", false) else ""]
+	return "j_%s%s%s/0" % [t["id"], str(int(t.get("n", 0)) % int(THINGS[t["id"]]["var"])) if THINGS[t["id"]].has("var") else "", str(int(t.get("rot", 0))) if THINGS[t["id"]].get("turn", false) else ""]
 
 
 # ---------------------------------------------------------------- 어디에 둘지 (지도를 만들 때 한 번)

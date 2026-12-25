@@ -1165,6 +1165,10 @@ func remove_facility(cell: Vector2i) -> bool:
 
 
 ## 이 칸에 사람들이 남긴 것. 없으면 빈 Dictionary
+func ash_near(cell: Vector2i) -> float:
+	return plan.ash_near(cell) if plan != null and Era.traced() else 0.0
+
+
 func thing_at(cell: Vector2i) -> Dictionary:
 	var s := _sector_at(cell)
 	return s.things.get(cell, {}) if s != null else {}

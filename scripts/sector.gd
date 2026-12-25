@@ -13,7 +13,7 @@ const ALLEY := 2             # 구획 사이 길의 폭
 const AVENUE := 6            # 도심 구역의 대로 폭 (인도는 따로 두 칸)
 
 ## 바닥에 칠해진 것 (paving). 그리기에만 써요
-enum { ASPHALT, WALK, STALL, YELLOW_Y, YELLOW_X, YELLOW_Y0, YELLOW_X0, DASH_Y, DASH_X, ZEBRA_Y, ZEBRA_X }
+enum { ASPHALT, WALK, STALL, YELLOW_Y, YELLOW_X, YELLOW_Y0, YELLOW_X0, DASH_Y, DASH_X, ZEBRA_Y, ZEBRA_X, ASH }
 
 ## 작은 마을의 가게 거리: 낮은 가게와 집뿐이에요
 const VILLAGE := {"yard": 0.06, "park": 0.1, "empty": 0.1, "high": 0.0, "tall": [2, 3], "low": [1, 2], "types": ["shop", "shop", "house", "house", "house", "grocer", "garage", "bar", "restaurant", "convenience", "chinese", "cafe"]}
@@ -47,6 +47,8 @@ var h := S
 var kind := 0
 var town := -1                    # 속한 도시의 등급 (-1 야외, 0 마을 ~ 3 대도시. 만들 때만 써요)
 var tier := 0.0
+var ash := 0                      # 불탄 마을인지 (1 반쯤, 2 싹. ashes.gd). 만들 때만 써요
+var whole := false                # 반쯤 탄 집의 남은 쪽을 짓는 중
 var tiles := PackedStringArray()
 var roof := PackedByteArray()     # 칸마다 그 자리 건물의 층수. 0 = 건물 없음
 var bid := PackedInt32Array()     # 칸마다 (이 구역 안에서의) 건물 번호 + 1
@@ -219,6 +221,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	s.kind = plan.kind_at(p_key)
 	s.town = plan.rank_at(p_key)
 	s.tier = plan.tier_at(Vector2i(s.ox + 32, s.oy + 32))
+	s.ash = plan.ash_at(p_key) if Era.traced() else 0
 	s._terrain(plan)
 	s.place = plan.places.get(p_key, "")
 	var core := plan.dense_at(p_key)
@@ -269,7 +272,9 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	else:
 		s._park(rng, flags)
 	Aftermath.streets(s, flags)
-	if traced:
+	if s.ash > 0:
+		Ashes.finish(s)
+	elif traced:
 		Traces.sprinkle(s, own, site)
 		if site == "" or not whole:
 			own.seed = hash([p_key, plan.seed, "deaths"])
@@ -747,7 +752,7 @@ func _mark(r: Rect2i, what: int) -> void:
 	for y in range(maxi(r.position.y, oy), mini(r.end.y, oy + S)):
 		for x in range(maxi(r.position.x, ox), mini(r.end.x, ox + S)):
 			var i := (y - oy) * S + x - ox
-			if tiles[i] == ".":
+			if tiles[i] == "." or what == ASH and tiles[i] == "J":
 				paving[i] = what
 
 
@@ -1083,6 +1088,8 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 			"fuel": float(v["fuel"]), "hp": float(v["hp"]), "air": false, "tint": int(v["tint"]), "shells": int(v.get("shells", 0)), "cargo": _items(v.get("cargo", {})), "fate": String(v.get("fate", ""))})
 	for b: Dictionary in d["buildings"]:
 		s.add_building(Rect2i(int(b["x"]), int(b["y"]), int(b["w"]), int(b["h"])), String(b["type"]), int(b["roof"]), bool(b.get("st", false)))
+		if b.has("ash"):
+			s.buildings[-1]["ash"] = int(b["ash"])
 		var rooms := {}
 		for k: String in b.get("rooms", {}):
 			rooms[k] = b["rooms"][k].map(func(r: Array) -> Array: return [int(r[0]), int(r[1]), int(r[2]), int(r[3]), String(r[4])])

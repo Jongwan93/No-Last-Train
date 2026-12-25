@@ -28,6 +28,7 @@ func plan(m) -> void:
 	for i in range(0, p.kind.size()):
 		if keys.size() >= 130: break
 		if p.kind[i] != Region.WILD and i % 11 == 0: keys.append(Vector2i(i % Region.SW, i / Region.SW))
+	for a in p.ashes: keys.append_array([Vector2i(a["x"], a["y"]), Vector2i(a["x"] + 1, a["y"]), Vector2i(a["x"], a["y"] + 1)])
 	for key in keys:
 		var t0 := Time.get_ticks_usec()
 		var s := Sector.generate(p, key); took += Time.get_ticks_usec() - t0
@@ -218,3 +219,44 @@ func aftermath(m) -> void:
 	for i in range(0, pl.kind.size(), 23):
 		if pl.kind[i] == Region.COM and n < 9999: for q in Sector.generate(pl, Vector2i(i % Region.SW, i / Region.SW)).vehicles: n += int(q.get("fate", "") != "")
 	Era.id = "now"; print("first day wrecks ", n)
+## 불탄 마을 둘: 하나는 반쯤, 하나는 싹. 성한 차도 요새도 없고, 폐허마다 들어갈 수 있고, 아직 타는 데는 뜨거워요
+func ashes(m) -> void:
+	var w = m.world; var p = m.player; Art.ready()
+	for sd in [777, 5, 91]:
+		var q := Region.new(sd); var hows := []
+		for a in q.ashes: hows.append(a["how"])
+		ok(hows == [1, 2], "seed %d burnt two villages %s" % [sd, hows]); ok(Region.new(sd).ashes == q.ashes, "the same two")
+		for a in q.ashes:
+			var t: Dictionary = q.towns.filter(func(x): return x["x"] == a["x"] and x["y"] == a["y"])[0]; ok(t["rank"] == 0 and not t["start"], "a small one")
+		for k in q.sites: if q.ash_at(k) > 0: ok(false, "somebody lives in the ashes %s" % k)
+	var pl: Region = w.plan
+	for a in pl.ashes:
+		var houses := 0; var half := 0; var cars := 0; var alive := 0; var n := {}; var shut := 0; var cold := 0; var bad := 0; var hot := Vector2i(-1, -1); var done := 0
+		for dy in range(-a["r"], a["r"] + 1):
+			for dx in range(-a["r"], a["r"] + 1):
+				var key := Vector2i(a["x"] + dx, a["y"] + dy)
+				if pl.ash_at(key) != a["how"] or done >= 9: continue
+				done += 1; var s := Sector.generate(pl, key); var t := Sector.generate(pl, key); ok(t.things == s.things and t.tiles == s.tiles and str(t.vehicles) == str(s.vehicles), "same twice %s" % key)
+				houses += s.buildings.size(); for b in s.buildings: half += int(b.has("ash"))
+				for v in s.vehicles: cars += 1; alive += int(v["hp"] > 0.0 or not Aftermath.WRECKS[v["fate"]].has(v["kind"]))
+				for c in s.things:
+					var th: Dictionary = s.things[c]; n[th["id"]] = n.get(th["id"], 0) + 1; var info: Dictionary = Traces.THINGS[th["id"]]
+					if info.get("solid", false) != (s.tile_at(c) == "J") or th["id"] != "part" and info.get("solid", false) and not Art.has(Traces.art_of(th)): bad += 1; print(th)
+					if th["id"] == "blaze" and hot.x < 0 and s.is_open(c + Vector2i(1, 0)): hot = c
+				# 길에서 걸어 들어가 봐요
+				var seen := {}; var todo: Array[Vector2i] = []
+				for i in 64 * 64:
+					var c := Vector2i(s.ox + i % 64, s.oy + i / 64)
+					if s.is_open(c) and s.paving[i] != Sector.ASH and (i % 64 in [0, 63] or i / 64 in [0, 63]): todo.append(c); seen[c] = true
+				while not todo.is_empty():
+					var c: Vector2i = todo.pop_back()
+					for d in WorldMap.DIRS: if s.has(c + d) and not seen.has(c + d) and s.is_open(c + d): seen[c + d] = true; todo.append(c + d)
+				for i in 64 * 64: if s.paving[i] == Sector.ASH and s.is_open(Vector2i(s.ox + i % 64, s.oy + i / 64)): cold += 1; shut += int(not seen.has(Vector2i(s.ox + i % 64, s.oy + i / 64)))
+		print(a, " houses ", houses, " half ", half, " cars ", cars, " ", n, " floor ", cold, " shut ", shut)
+		ok(houses == 0 if a["how"] == 2 else (half == houses and houses > 10), "how the houses stand"); ok(cars > done * 3 and alive == 0, "every car burnt (%d)" % cars); ok(bad == 0, "things follow the rules")
+		for id in ["crack", "crater", "fissure", "scorch", "cinder"]: ok(n.has(id), "there is a " + id)
+		ok(cold > 60 and shut <= cold / 25, "ruins can be walked into (%d of %d shut)" % [shut, cold]); ok(hot.x >= 0, "still burning")
+		# 불 옆은 뜨거워요
+		p.level = 0; p.lift = 0.0; p.position = w.center_of(hot + Vector2i(1, 0)); await wait(2.0); clear_out(m)
+		ok(w.ash_near(hot) > 0.6 and m.fire.hot.size() > 0, "ash in the air, embers near"); p.position = w.center_of(hot); p.health = 100.0; await wait(1.2); ok(p.health < 100.0, "the fire bites (%.0f)" % p.health); p.health = 100.0
+	p.position = w.center_of(w.start_cell); await wait(1.0); ok(w.ash_near(w.start_cell) == 0.0, "clean air at home")

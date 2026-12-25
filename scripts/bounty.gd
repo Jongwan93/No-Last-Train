@@ -58,7 +58,7 @@ func _make(t: Trader) -> Dictionary:
 				continue
 			if world.plan.places.get(key, "") in FETCH_PLACES:
 				special.append(key)
-			elif world.plan.density_at(key) >= 0.6 and not world.plan.is_wet(key) and not world.plan.kind_at(key) in [Region.SETTLE, Region.START] \
+			elif world.plan.density_at(key) >= 0.6 and world.plan.ash_at(key) == 0 and not world.plan.is_wet(key) and not world.plan.kind_at(key) in [Region.SETTLE, Region.START] \
 					and (not Era.traced() or Traces._apart(world.plan.sites, key, 1)):      # 요새나 소굴 옆은 말고
 				spots.append(key)
 	var kind: String = ["clear", "camp", "fetch"][_rng.randi_range(0, 2)]

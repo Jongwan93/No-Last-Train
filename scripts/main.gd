@@ -42,6 +42,7 @@ var lift: Lift                    # 승강기
 var room_lamps: Array[PointLight2D] = []   # 노래방이나 술집처럼 조명이 있는 방의 빛
 var street_lamps: Array[PointLight2D] = []
 var home_lamps: Array[PointLight2D] = []   # 내 거점의 등불 (가까운 시설 몇 개만)
+var _ash := 0.0                    # 둘레의 매캐한 공기 (서서히 바뀌어요)
 var fire_lamp: PointLight2D       # 야영지 모닥불 빛
 var customers: Node
 var shop_open := false
@@ -588,6 +589,8 @@ func _process(delta: float) -> void:
 		torch.rotation = lerp_angle(torch.rotation, beam.angle(), minf(1.0, delta * 14.0))
 	mood.refresh(cam, world.fog, cycle.darkness)
 	mood.fall(cam, world, _roof_over_me())
+	_ash = move_toward(_ash, world.ash_near(world.cell_of(player.position)), delta * 0.25)
+	mood.smother(_ash)
 	mood.eyes(sleep.lids)
 	_update_home_lamps()
 	_update_street_lamps()

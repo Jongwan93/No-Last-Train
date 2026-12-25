@@ -14,6 +14,7 @@ uniform float bright = 1.3;           // 한낮을 얼마나 환하게 할지
 uniform float fade = 0.06;            // 색을 얼마나 뺄지
 uniform float vignette = 0.26;
 uniform float grain = 0.01;
+uniform float ash = 0.0;               // 불탄 마을의 매캐한 공기와 날리는 재
 uniform float lids = 0.0;             // 눈꺼풀이 감긴 정도 (1이면 감음)
 uniform float rain = 0.0;             // 비나 눈이 내리는 정도
 uniform float snow = 0.0;             // 1이면 비 대신 눈
@@ -79,6 +80,23 @@ void fragment() {
 		}
 		c = mix(c, mix(vec3(0.52, 0.56, 0.6), vec3(0.05, 0.07, 0.1), dark), rain * 0.2 * wet);   // 멀리가 뿌예져요
 	}
+	if (ash > 0.01) {
+		vec2 p = UV * span;
+		vec2 w = (origin + p) * vec2(1.0, 2.0);
+		float open_air = room.x > 0.0 ? 1.0 - 0.8 * inside(p) : 1.0;
+		float n = noise(w / 520.0 + vec2(TIME * 0.05, 0.0)) * 0.6 + noise(w / 170.0 + vec2(TIME * 0.09, TIME * 0.02)) * 0.4;
+		float g2 = dot(c, vec3(0.299, 0.587, 0.114));
+		c = mix(c, vec3(g2) * vec3(1.08, 0.97, 0.86), 0.42 * ash);
+		c = mix(c, mix(vec3(0.47, 0.40, 0.34), vec3(0.10, 0.07, 0.055), dark), ash * open_air * (0.1 + 0.34 * n * n + 0.2 * smoothstep(0.25, 0.7, length(UV - 0.5))));
+		vec2 q = origin + p; q.x -= TIME * 34.0;
+		float s = 0.0;
+		for (int i = 0; i < 3; i++) {
+			float cell = 34.0 + 19.0 * float(i); vec2 k = q; k.y -= TIME * (16.0 + 9.0 * float(i)); k.x += sin(TIME * 0.7 + float(i) * 2.0 + k.y / 90.0) * 16.0;
+			vec2 at = floor(k / cell); float r = hash(mod(at, 397.0) + float(i) * 7.0);
+			s += step(0.72, r) * smoothstep(1.0, 0.4, length((fract(k / cell) - vec2(0.3 + 0.4 * fract(r * 9.0), 0.3 + 0.4 * fract(r * 17.0))) * cell) / (1.0 + 0.9 * fract(r * 31.0)));
+		}
+		c = mix(c, mix(vec3(0.68, 0.66, 0.63), vec3(0.24, 0.22, 0.21), dark), clamp(s, 0.0, 1.0) * 0.75 * ash * open_air);
+	}
 	float v = length((UV - 0.5) * vec2(1.15, 1.0));
 	c *= 1.0 - vignette * smoothstep(0.28, 0.85, v);
 	c += (hash(FRAGCOORD.xy + fract(TIME) * 911.0) - 0.5) * grain;
@@ -117,6 +135,11 @@ func refresh(cam: Camera2D, fog: float, dark: float) -> void:
 	_mat.set_shader_parameter("span", span)
 	_mat.set_shader_parameter("fog", fog)
 	_mat.set_shader_parameter("dark", dark)
+
+
+## 불탄 마을의 공기 (0 ~ 1)
+func smother(k: float) -> void:
+	_mat.set_shader_parameter("ash", k)
 
 
 ## 눈꺼풀 (0 = 뜸, 1 = 감음)

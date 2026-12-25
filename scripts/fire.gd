@@ -15,6 +15,8 @@ var player: Player
 var burning := {}                 # Vector3i(칸, 층) → {"left": 남은 시간, "big": 불길 크기}
 var burnt := {}                   # Vector3i → true. 그을린 자리
 var lamps: Array[PointLight2D] = []
+var hot: Array = []               # 불탄 마을에서 꺼지지 않는 불 [칸, 크기] (ashes.gd). 번지지는 않아요
+var _look := 0.0
 var _beat := 0.0
 var _spread := 0.0
 var _snd := 0.0
@@ -111,6 +113,7 @@ func _process(delta: float) -> void:
 	if _beat > 0.0:
 		return
 	_beat = BEAT
+	_embers()
 	_hurt_all()
 	if burning.is_empty():
 		return
@@ -235,16 +238,46 @@ func _consume(cell: Vector2i, key: Vector3i) -> void:
 	world.touch(cell)
 
 
+## 내 둘레의 꺼지지 않는 불을 찾아 둬요
+func _embers() -> void:
+	_look -= BEAT
+	if _look <= 0.0:
+		_look = 1.5
+		hot.clear()
+		var here := world.cell_of(player.position)
+		if world.ash_near(here) > 0.0 and world.floors.now == 0:
+			for key: Vector2i in world.loaded_keys():
+				if Traces._cheb(key, world.sector_key(here)) > 1:
+					continue
+				var s := world._sector_at(key * 64)
+				for cell: Vector2i in s.things:
+					var id: String = s.things[cell]["id"]
+					if Ashes.HOT.has(id) and Traces._cheb(cell, here) < 34:
+						hot.append([cell, Ashes.HOT[id]])
+			hot.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] - here).length_squared() < (b[0] - here).length_squared())
+	if hot.is_empty() or player.dead or player.away or player.level != 0:
+		return
+	var at := world.center_of(hot[0][0])
+	if at.distance_to(player.position) < 30.0 and player.vehicle == null:
+		player.hurt(5.0, "", false, "fire")
+	_snd -= BEAT
+	if _snd <= 0.0 and burning.is_empty():
+		_snd = randf_range(0.6, 1.3)
+		Sfx.play("crackle", at, -5.0)
+
+
 ## 가까운 불 몇 군데에 빛을 둬요
 func _light(_delta: float) -> void:
-	if lamps.is_empty() and not burning.is_empty() and main.fire_lamp != null:
+	var keys := burning.keys()
+	if keys.is_empty():
+		keys = hot.slice(0, 4).map(func(e: Array) -> Vector3i: return Vector3i(e[0].x, e[0].y, 0))
+	if lamps.is_empty() and not keys.is_empty() and main.fire_lamp != null:
 		for i in 4:
 			var l: PointLight2D = main.fire_lamp.duplicate()
 			main.add_child(l)
 			lamps.append(l)
 	if lamps.is_empty():
 		return
-	var keys := burning.keys()
 	var step := maxi(1, keys.size() / 4)
 	for i in 4:
 		var on := i * step < keys.size() and world.darkness > 0.05
@@ -278,6 +311,15 @@ func draw_over(v: IsoView) -> void:
 			var r := 30.0 + i * 8.0
 			var p := c + Vector2(cos(a) * r, sin(a) * r * 0.5 - 20.0 + sin(v._time * 0.6 + i) * 12.0)
 			v._m.circle(p, 2.0 + i % 3, Color(0.72, 0.78, 0.5, 0.2 + 0.1 * sin(v._time + i)))
+	for e: Array in hot:
+		var at: Vector2 = v._iso(world.center_of(e[0]))
+		if not v._view.grow(60.0).has_point(at):
+			continue
+		var front: Vector2i = e[0] + Vector2i.ONE
+		if world.roof_of(front) == 0 or world.building_at(front) == v._open or v._cut.has(world.building_at(front)):
+			WorldEvents.flame(v, at + Vector2(0, 4), e[1])
+		if (e[0].x + e[0].y) % 2 == 0:
+			WorldEvents.smoke(v, at - Vector2(0, 24), Color(0.1, 0.095, 0.09, 0.42), 460.0, world.wind + 0.15)
 	var i := 0
 	for key: Vector3i in burning:
 		var cell := Vector2i(key.x, key.y)

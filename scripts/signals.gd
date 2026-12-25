@@ -68,6 +68,11 @@ func sources() -> Array:
 				out.append([at, "glow", 0.75])
 		elif id == "haven":
 			out.append([world.center_of(Traces.haven_plan(key)["door"]), "smoke", 0.4])
+	for a: Dictionary in world.plan.ashes:      # 아직도 타는 마을
+		if Era.id != "later" and Traces._cheb(Vector2i(a["x"], a["y"]), here) <= 11:
+			var at := world.center_of(Vector2i(a["x"], a["y"]) * 64 + Vector2i(32, 32))
+			out.append([at, "black", 0.8])
+			out.append([at, "glow", 1.0])
 	for e: Dictionary in main.events.live:
 		if e["step"] >= 2 and e["kind"] == "crash":
 			out.append([WorldEvents.spot(e), "black", 0.9])

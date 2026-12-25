@@ -41,6 +41,7 @@ var dense := PackedByteArray()     # 1 = 넓은 대로와 틈 없는 건물의 �
 var places := {}                   # 구역 → 특별한 장소 (places.gd)
 var sites := {}                    # 구역 → 사람들이 남긴 큰 곳 (traces.gd의 SITES)
 var river := PackedVector2Array()  # 강의 중심선 (칸 좌표)
+var ashes: Array = []              # 불탄 마을 {"x", "y", "r", "how"(1 반쯤, 2 싹), "name"} (ashes.gd)
 var start_key := Vector2i.ZERO     # 시작 구역
 var start_cell := Vector2i.ZERO    # 시작 칸 (시작 구역을 만든 뒤 정확한 값으로 바뀌어요)
 
@@ -70,6 +71,8 @@ func _init(p_seed: int) -> void:
 	_make_roads(rng)
 	places = Places.scatter(self)
 	sites = Traces.scatter(self)
+	ashes = Ashes.pick(self)
+	Ashes.clear(self)
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:
@@ -360,12 +363,31 @@ func rank_at(key: Vector2i) -> int:
 	return int(rank[key.y * SW + key.x]) - 1 if has(key) else -1
 
 
+## 이 구역이 불탄 마을인지: 0 아님, 1 반쯤 탐, 2 싹 탐
+func ash_at(key: Vector2i) -> int:
+	for a: Dictionary in ashes:
+		if Vector2(key.x - a["x"], key.y - a["y"]).length() < a["r"] + 1.7 and kind_at(key) != WILD:
+			return a["how"]
+	return 0
+
+
+## 이 칸 둘레가 얼마나 재에 덮였는지 0 ~ 1. 마을 밖으로 한 구역쯤 가면서 옅어져요
+func ash_near(cell: Vector2i) -> float:
+	var out := 0.0
+	for a: Dictionary in ashes:
+		var d: float = (Vector2(cell) / S - Vector2(a["x"] + 0.5, a["y"] + 0.5)).length() - a["r"]
+		out = maxf(out, clampf(1.7 - d, 0.0, 1.0) * (1.0 if a["how"] == 2 else 0.75))
+	return out
+
+
 ## 평소 좀비 밀도. 특별한 장소는 저마다 달라요.
 func density_at(key: Vector2i) -> float:
 	if places.has(key):
 		return Places.LIST[places[key]]["zombies"]
 	if sites.has(key) and Era.traced():
 		return Traces.SITES[sites[key]]["zombies"]
+	if Era.traced() and ash_at(key) > 0:
+		return 0.42
 	return DENSITY[kind_at(key)]
 
 
@@ -401,6 +423,8 @@ func place_name(key: Vector2i) -> String:
 	var t := town_at(key)
 	if spot == "" and sites.has(key) and Era.traced():
 		spot = Traces.SITES[sites[key]]["name"]
+	if spot == "" and Era.traced() and ash_at(key) > 0:
+		spot = "잿더미" if ash_at(key) == 2 else "타다 만 거리"
 	return "%s · %s" % [t.get("name", "?"), spot if spot != "" else KIND_NAMES[k]]
 
 
@@ -430,7 +454,7 @@ func map_image() -> Image:
 			else:
 				var k := kind[sy * SW + sx]
 				if k != WILD:
-					col = urban[k]
+					col = urban[k] if not Era.traced() or ash_at(Vector2i(sx, sy)) == 0 else Color("38332f")
 				else:
 					col = Color("7d8f5a").lerp(Color("3f5a37"), tree_density(x, y) / 36.0)
 					var rock := rockiness(x, y)

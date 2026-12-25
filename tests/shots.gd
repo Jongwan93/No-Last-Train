@@ -734,3 +734,16 @@ func crags(m, zoom: float) -> void:
 func shot_crags(m) -> void: await crags(m, 1.0)
 func shot_crags_far(m) -> void: await crags(m, 0.45)
 func shot_crags_snow(m) -> void: await crags(m, 1.4); m.cycle.set_process(false); m.world.season = 3; await create_timer(1.2).timeout
+## 불탄 마을 (ashes.gd). how = 1 반쯤, 2 싹
+func ashes(m, how: int, zoom: float, off := Vector2i(1, 0), night := false) -> void:
+	var a: Dictionary = m.world.plan.ashes.filter(func(e: Dictionary) -> bool: return e["how"] == how)[0]
+	if night: m.cycle.clock = 5000.0
+	var key := Vector2i(a["x"], a["y"]) + off
+	m.player.position = m.world.center_of(key * 64 + Vector2i(30, 30)); await create_timer(1.5).timeout
+	m.player.position = m.world._free_spot(m.player.position); await create_timer(1.5).timeout
+	m.player.health = 100.0; m.world.rain = 0.0; m._follow(); m.cam.reset_smoothing(); m.cam.zoom *= zoom; await create_timer(2.5).timeout; m.player.health = 100.0
+func shot_ash_full(m) -> void: await ashes(m, 2, 1.0)
+func shot_ash_far(m) -> void: await ashes(m, 2, 0.5)
+func shot_ash_half(m) -> void: await ashes(m, 1, 1.0)
+func shot_ash_half2(m) -> void: await ashes(m, 1, 0.6, Vector2i(0, 0))
+func shot_ash_night(m) -> void: await ashes(m, 2, 1.0, Vector2i(0, 1), true)
