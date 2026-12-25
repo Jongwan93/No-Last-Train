@@ -284,7 +284,7 @@ func _begin_bitten() -> bool:
 func secret(key: Vector2i) -> Survivor:
 	if forts.here.has(key):
 		for s: Variant in forts.here[key]["folk"]:
-			if is_instance_valid(s) and s.kid > 0 and int(s.get_meta("no")) == 2 + int(forts.of(key).get("gone", 0)):
+			if is_instance_valid(s) and s.kid > 0 and int(s.get_meta("no")) in forts.kid_slots(forts.of(key)).slice(0, 1):
 				return s
 	return null
 

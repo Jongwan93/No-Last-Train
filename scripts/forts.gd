@@ -243,8 +243,46 @@ func pass_day(key: Vector2i, day: int, luck: float) -> void:
 	news = news.filter(func(n: Array) -> bool: return day - int(n[0]) < 6)
 
 
+## 보육원에 지금 있는 아이들의 번호. 떠난 아이(gone)는 앞에서부터, 물린 아이(bit)는 제 번호가 비어요
+func kid_slots(f: Dictionary) -> Array[int]:
+	var out: Array[int] = []
+	var bit: Array = f.get("bit", []).map(func(n: Variant) -> int: return int(n))
+	var skip := int(f.get("gone", 0))
+	var n := 2
+	while out.size() < int(f.get("kids", 0)):
+		if not n in bit:
+			if skip > 0:
+				skip -= 1
+			else:
+				out.append(n)
+		n += 1
+	return out
+
+
+## 아이가 물려서 쓰러졌어요 (people.gd)
+func bitten(s: Survivor) -> void:
+	if not state.has(s.fort):
+		return
+	var f := of(s.fort)
+	if plan_of(s.fort)["kind"] == "orphan":
+		f["kids"] = maxi(0, int(f.get("kids", 0)) - 1)
+		var bit: Array = f.get("bit", [])
+		bit.append(int(s.get_meta("no")))
+		f["bit"] = bit
+		f["power"] = maxf(1.0, f["power"] - 7.0)
+	elif s.get_meta("taken", false):
+		f["took"] = maxi(0, int(f.get("took", 0)) - 1)
+	else:
+		lost(s)
+
+
 func fall(key: Vector2i, day: int) -> void:
 	of(key)["fallen"] = maxi(1, day)
+	if plan_of(key)["kind"] == "orphan" and Difficulty.kids_turn:
+		# 다 데리고 나가지는 못해요
+		var n := int(of(key).get("kids", 0))
+		of(key)["caught"] = clampi(roundi(n * 0.3), mini(1, n), n)
+		of(key)["kids"] = n - int(of(key)["caught"])
 	if int(of(key).get("kids", 0)) > 0:
 		_kids_leave(key)
 	news.append([day, "fall", key])
@@ -329,14 +367,15 @@ func _people(key: Vector2i) -> void:
 	var crew: Array = k.get("crew", [5, 7, 9])
 	var want: int = maxi(1, int(crew[int(f["size"]) - 1]) - int(f["dead"]))
 	var orphan: bool = p["kind"] == "orphan"
-	var away := int(f.get("gone", 0))        # 떠난 아이들 (앞에서부터)
+	var slots: Array[int] = []
 	if orphan:
 		# 어른 둘, 나머지는 다 아이예요
-		want = 2 + int(f.get("kids", KID_CROWD)) + away
+		slots = kid_slots(f)
+		want = 2 if slots.is_empty() else slots[-1] + 1
 		crew = [want]
 		for s: Survivor in folk.duplicate():
 			var no := int(s.get_meta("no"))
-			if no >= want or no >= 2 and no < 2 + away:
+			if no >= 2 and not no in slots:
 				s.queue_free()            # 줄어든 만큼 안 보여요
 				folk.erase(s)
 	var taken := 0 if orphan else mini(3, int(f.get("took", 0)))      # 맡아 키우는 아이들
@@ -362,7 +401,7 @@ func _people(key: Vector2i) -> void:
 			who = f["boss"]
 		if i >= want:
 			break
-		if orphan and i >= 2 and i < 2 + away:
+		if orphan and i >= 2 and not i in slots:
 			continue
 		if folk.any(func(s: Survivor) -> bool: return s.get_meta("no") == i):
 			continue
@@ -378,6 +417,7 @@ func _people(key: Vector2i) -> void:
 		if i > 0 and (i >= want - taken or not guard and not troop and (orphan or i % 4 == 0)):
 			guard = false
 			s.kid = 1 + absi(who.hash()) % 2      # 다른 요새에도 아이가 한둘 있어요
+			s.set_meta("taken", i >= want - taken)
 		s.duty = "boss" if i == 0 else ("guard" if guard else "folk")
 		s.coat = Color(k["coat"][i % k["coat"].size()])
 		s.pants = Color("5a6448") if troop else Color("4a4a56")
@@ -500,6 +540,17 @@ func _ruin(key: Vector2i) -> void:
 				main._nests[key] = []
 		else:
 			kinds.append([c.x, c.y, who])
+	# 못 빠져나간 아이들
+	for i in 40:
+		if int(f.get("lain", 0)) >= int(f.get("caught", 0)):
+			break
+		var c := Traces.spot(p, rng.randi_range(2, 14), rng.randi_range(4, 14))
+		if world.walkable(c, 0):
+			f["lain"] = int(f.get("lain", 0)) + 1
+			if main._zactive.has(key):
+				main._make_zombie(c, "kid").set_meta("nest", key)
+			else:
+				kinds.append([c.x, c.y, "kid"])
 	if not main._zactive.has(key):
 		main._nests[key] = kinds
 
@@ -510,7 +561,7 @@ func _last_words(key: Vector2i) -> String:
 		var went := "어디든 불빛이 있는 데로 가라고 했다."
 		if f.has("went"):
 			went = "%s까지 가라고 했다. 큰애가 길을 안다고 했다." % title(Vector2i(int(f["went"][0]), int(f["went"][1])))
-		return "보육원 생활 기록부. 마지막 장\n\n아이들은 뒷문으로 먼저 보냈다.\n%s\n둘씩 손을 잡고, 뒤돌아보지 않기로 약속했다.\n\n나는 문을 잡고 있기로 했다." % went
+		return "보육원 생활 기록부. 마지막 장\n\n아이들은 뒷문으로 먼저 보냈다.\n%s\n둘씩 손을 잡고, 뒤돌아보지 않기로 약속했다.\n\n%s나는 문을 잡고 있기로 했다." % [went, "%s 이미 열이 난다. 데리고 나갈 수가 없었다. 자장가를 불러 달라고 했다.\n\n" % ["", "한 아이는", "두 아이는", "세 아이는"][mini(3, int(f["caught"]))] if int(f.get("caught", 0)) > 0 else ""]
 	var tail := "길 건너에서 누가 우리를 보고만 있었다."
 	if not f["met"]:
 		tail = "아무도 오지 않았다. 연기를 그렇게 피웠는데."
@@ -581,7 +632,11 @@ func _hold(key: Vector2i) -> void:
 		return
 	fall(key, cycle.day)
 	for s: Variant in here[key]["folk"]:
-		if is_instance_valid(s):
+		if is_instance_valid(s) and not s.is_queued_for_deletion():
+			if s.kid > 0 and int(f.get("caught", 0)) > int(f.get("lain", 0)):
+				f["lain"] = int(f.get("lain", 0)) + 1
+				main.people.lie_down(s)
+				continue
 			if s.kid == 0:
 				get_tree().call_group("fx_view", "corpse", s.position, s.look, "person")
 			s.queue_free()

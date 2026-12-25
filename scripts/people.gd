@@ -149,12 +149,15 @@ func meet(kind: String, at := Vector2.INF) -> Survivor:
 
 
 ## 큰아이와 동생. 큰아이만 말을 해요
-func _siblings(at: Vector2) -> Survivor:
+func _siblings(at: Vector2, alone := false) -> Survivor:
 	var s := _make(at, "roam", "", 1 + randi() % 2)
 	s.tall = 1.02
 	s.mind = {"kind": "kids", "wait": STAY * 2.0, "said": false, "still": 0.0, "leave": false, "name": false, "fed": false}
 	s.go = Vector2.INF
-	_little(s)
+	if alone:
+		s.mind["alone"] = true
+	else:
+		_little(s)
 	return s
 
 
@@ -164,6 +167,43 @@ func _little(big: Survivor, who := "") -> Survivor:
 	t.mind = {"kind": "sib", "big": big, "leave": false, "said": true, "wait": 0.0, "name": false}
 	big.mind["sib"] = t
 	return t
+
+
+## 물린 아이가 쓰러졌어요. 그 자리에 한동안 누워 있다가 일어나요
+func turned(s: Survivor) -> void:
+	var m := s.mind
+	var near := s.position.distance_to(player.position) < 700.0
+	if near:
+		player.message.emit("%s 넘어져서 일어나지 않는다" % Items.ko(s.who, "이가"))
+	if m.get("follow", false) or m.has("big"):
+		player.vit.feel("guilt", 34.0, "%s 내 뒤에 있었다. 뒤를 안 돌아봤다" % Items.ko(s.who, "이가"))
+	elif near:
+		player.vit.feel("guilt", 18.0, "%s 왜 못 막았는지 자꾸 생각한다" % Items.ko(s.who, "을를"))
+	var sib: Variant = m.get("sib")
+	if sib != null and is_instance_valid(sib):
+		# 혼자 남은 아이는 그래도 따라와요
+		sib.mind = m.duplicate()
+		sib.mind.erase("sib")
+		sib.mind["alone"] = true
+	if m.has("big") and is_instance_valid(m["big"]):
+		m["big"].mind.erase("sib")
+		m["big"].mind["alone"] = true
+	if s.fort.x >= 0:
+		forts.bitten(s)
+	lie_down(s)
+
+
+func lie_down(s: Survivor) -> Zombie:
+	var z: Zombie = main.make_zombie_at(s.position, "kid")
+	z.rise = randf_range(11.0, 16.0)
+	z.look = s.look
+	z.set_meta("look", IsoView.dead_child(s.kid, s.coat, s.pants, absi(s.who.hash())))
+	var key := world.sector_key(world.cell_of(s.position))
+	z.set_meta("nest", key)
+	if not main._nests.has(key):
+		main._nests[key] = []
+	s.queue_free()
+	return z
 
 
 ## 동생은 큰아이 곁에 붙어 있어요
@@ -233,12 +273,13 @@ func _escort(s: Survivor, d: float) -> void:
 	for k: Vector2i in forts.here:
 		if s.inside or not forts.alive(k) or forts.gate_at(k).distance_to(s.position) > 300.0 or player.position.distance_to(s.position) > 400.0:
 			continue
-		forts.take_in(k, 2)
+		var alone: bool = s.mind.get("alone", false)
+		forts.take_in(k, 1 if alone else 2)
 		forts.like(k, 22.0, true)
 		forts.here[k]["say"] = 0.0
 		forts._hush(k, "애들이잖아… 문 열어요, 얼른! 거기 당신도 고마워요" if forts.mood(k) < 4 else "세상에, 어디서 데려왔어요? 이리 와, 얘들아", 6.0)
 		player.vit.cheer(14.0)
-		player.vit.feel("proud", 26.0, "아이 둘을 문 안까지 데려다줬다. 끝까지 손을 흔들었다")
+		player.vit.feel("proud", 26.0, "아이 둘을 문 안까지 데려다줬다. 끝까지 손을 흔들었다" if not alone else "혼자 남은 아이를 문 안까지 데려다줬다. 뒤를 돌아보지 않았다")
 		player.gain_tree_xp("trade", 12.0)
 		s.queue_free()
 		return
@@ -710,11 +751,11 @@ class RoamAsk extends Ask:
 				out.append(["%s까지 데려다주기" % home.forts.title(k), func() -> void:
 					home.forts.of(k)["told"] = true
 					m["follow"] = true
-					line = "진짜 거기 사람 있어요? …동생이 느려요. 천천히 가 주세요."])
+					line = "진짜 거기 사람 있어요? …동생이 느려요. 천천히 가 주세요." if not m.get("alone", false) else "…네."])
 			out.append(["혼자 가야 한다고 하기", func() -> void:
 				s.say("…네. 우리도 갈 데 있어요")
 				if not m["fed"]:
-					player.vit.feel("guilt", 9.0, "길에 두고 온 아이 둘이 자꾸 생각난다")
+					player.vit.feel("guilt", 9.0, "길에 두고 온 아이 둘이 자꾸 생각난다" if not m.get("alone", false) else "혼자 남은 아이를 길에 두고 왔다")
 				home.send_off(s, 85.0)
 				done = true])
 		else:
@@ -804,7 +845,9 @@ class RoamAsk extends Ask:
 			m["look"] = clue[m["clue"] % clue.size()]
 		if m["kind"] in ["kids", "sib"]:
 			m["look"] = "동생 손을 놓지 않는다. 둘 다 신발이 짝짝이다" if m["kind"] == "kids" else "내 가방만 빤히 본다"
-		var out: Array[String] = ["%s  ·  %s" % ["떠도는 사람" if s.kid == 0 else "아이 둘", s.who], "", "[ %s ]" % (m.get("look", "가방끈을 꼭 쥐고 있다") if m["kind"] != "rob" else "총구가 내 가슴을 보고 있다")]
+			if m.get("alone", false):
+				m["look"] = "아무 말도 안 한다. 양손으로 제 옷자락을 쥐고 있다"
+		var out: Array[String] = ["%s  ·  %s" % ["떠도는 사람" if s.kid == 0 else ("아이" if m.get("alone", false) else "아이 둘"), s.who], "", "[ %s ]" % (m.get("look", "가방끈을 꼭 쥐고 있다") if m["kind"] != "rob" else "총구가 내 가슴을 보고 있다")]
 		if line != "":
 			out.append_array(["", "\"%s\"" % line])
 		out.append("")
@@ -962,9 +1005,10 @@ func from_save(d: Dictionary) -> void:
 	_next = float(d.get("next", 240.0))
 	for e: Array in d.get("kids", []):
 		# 데려다주던 아이들
-		var s := _siblings(world._free_spot(player.position))
+		var s := _siblings(world._free_spot(player.position), String(e[2]) == "")
 		s.who = e[0]
-		s.mind["sib"].who = e[2]
+		if String(e[2]) != "":
+			s.mind["sib"].who = e[2]
 		s.mind["said"] = true
 		s.mind["follow"] = true
 	for key: Vector2i in world.loaded_keys():

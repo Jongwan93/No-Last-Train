@@ -151,18 +151,21 @@ class BodyAsk extends Ask:
 		home = h
 		c = body
 
+	func child() -> bool:
+		return c["kind"] == "kid"
+
 	func dead_one() -> bool:
 		return not Aftermath.PEOPLE.has(c["kind"])
 
 	func acts() -> Array:
 		var out := []
-		if not c["searched"]:
+		if not c["searched"] and not child():
 			out.append(["주머니 뒤지기", func() -> void: player.begin_chore(2.4, func() -> void: player.message.emit(home.pockets(c)), "")])
 		out.append(["끌어 옮기기", func() -> void:
 			home.dragging = c
 			done = true
 			player.message.emit("두 발을 잡았다. E를 누르면 내려놓는다")])
-		if dead_one() and not c["opened"]:
+		if dead_one() and not c["opened"] and not child():
 			out.append(["속을 꺼내 몸에 바르기", func() -> void:
 				if not (player.weapons.has("knife") or player.weapons.has("hatchet")):
 					player.message.emit("날붙이가 있어야 한다")
@@ -175,7 +178,11 @@ class BodyAsk extends Ask:
 			player.begin_chore(9.0, func() -> void:
 				home.list.erase(c)
 				player.vit.cheer(5.0 if not dead_one() else 1.0)
-				player.message.emit("흙을 덮었다"), "land")])
+				if child():
+					player.vit.guilt = maxf(0.0, player.vit.guilt - 6.0)
+				player.message.emit("흙을 덮었다" if not child() else "흙을 덮고, 신발을 나란히 놓았다"), "land")])
+		if child():
+			return out
 		out.append(["태우기", func() -> void:
 			if player.fire_starter() == "":
 				player.message.emit("불을 붙일 것이 없다 (라이터와 소주나 연료통)")
@@ -187,7 +194,7 @@ class BodyAsk extends Ask:
 	func text() -> String:
 		var old: float = world.now - c["at"]
 		var state := "아직 따뜻하다" if old < 900.0 else ("뻣뻣하다" if old < Corpses.ROTTEN else ("썩는 냄새가 난다" if old < 22000.0 else "형체만 남았다"))
-		var out: Array[String] = ["시체", "", "[ %s ]" % state]
+		var out: Array[String] = ["시체" if not child() else "작은 시체", "", "[ %s ]" % state]
 		out.append_array(Ask.list(acts()))
 		out.append_array(["", "E: 물러서기"])
 		return "\n".join(out)

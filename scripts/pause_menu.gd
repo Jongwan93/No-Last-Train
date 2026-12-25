@@ -53,7 +53,7 @@ func _hard_text() -> String:
 		var e: Array = Choices.LIST[i]
 		lines.append("  %d   %s: %s" % [(i + 1) % 10, e[1], "켬" if Choices.allowed(e[0]) else "끔"])
 		lines.append("        " + e[2])
-	lines.append_array(["", "  Esc   뒤로"])
+	lines.append_array(["", "  =   아이도 물리면 변한다: %s" % ("켬" if Difficulty.kids_turn else "끔"), "        끄면 아이와 갓난아이 좀비가 나오지 않는다", "", "  Esc   뒤로"])
 	return "\n".join(lines)
 
 
@@ -99,6 +99,9 @@ func press(key: int) -> void:
 			_page = ""
 		elif key == KEY_MINUS:
 			Difficulty.flip_choice()
+		elif key == KEY_EQUAL:
+			Difficulty.kids_turn = not Difficulty.kids_turn
+			Difficulty.save_settings()
 		elif key >= KEY_0 and key <= KEY_9:
 			Difficulty.flip_choice(Choices.LIST[posmod(key - KEY_1, 10)][0])
 		Sfx.play("ui")

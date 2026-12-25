@@ -1958,6 +1958,9 @@ func _day_kind(rng: RandomNumberGenerator, cell: Vector2i) -> String:
 	if world.plan.places.get(world.sector_key(cell), "") == "military" or site in ["fort_post", "fort_army"]:
 		return "soldier" if rng.randf() < 0.6 else kind
 	var r := rng.randf()
+	# 학교에는 그때 그 아이들이 남아 있어요
+	if Difficulty.kids_turn and r > 1.0 - (0.22 if world.plan.places.get(world.sector_key(cell), "") == "school" else (0.025 if world.plan.kind_at(world.sector_key(cell)) == Region.RES else 0.0)):
+		return "kid"
 	return "fat" if r < 0.07 else ("half" if r < 0.13 else ("soldier" if r < 0.15 else kind))
 
 

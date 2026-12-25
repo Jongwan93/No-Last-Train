@@ -39,7 +39,8 @@ var _think := 0.0
 var _idle := 0.0
 var _goal := Vector2.INF
 var _warned := false               # 첫 발은 발치에 쏴요
-## 아이 (0 어른, 1 짧은 머리, 2 긴 머리). 아무도 아이를 노리지 않고, 다치게 할 수도 없어요. 좀비를 보면 어른 뒤로 달아나요
+## 아이 (0 어른, 1 짧은 머리, 2 긴 머리). 사람은 아무도 아이를 노리지 않고, 다치게 할 수도 없어요. 좀비를 보면 어른 뒤로 달아나요.
+## 좀비한테 자꾸 물리면 쓰러졌다가 아이 좀비가 되어 일어나요 (bite)
 var kid := 0
 var tall := 1.0
 var running := false
@@ -261,6 +262,29 @@ func _step(delta: float, goal: Vector2, speed: float) -> void:
 
 func say(text: String) -> void:
 	player.message.emit("%s: %s" % [who, text])
+
+
+## 좀비가 노리는 아이인지: 보육원과 요새의 아이, 나를 따라오는 아이. 지나가던 아이는 알아서 잘 숨어요
+func at_risk() -> bool:
+	if inside or not Difficulty.kids_turn:
+		return false
+	var big: Variant = mind.get("big")
+	return fort.x >= 0 or mind.get("follow", false) or big != null and is_instance_valid(big) and big.mind.get("follow", false)
+
+
+## 아이가 물렸어요. 서너 번이면 못 버텨요
+func bite(amount: float) -> void:
+	if kid == 0 or inside or is_queued_for_deletion():
+		return
+	health -= amount * 2.4
+	hurt_flash = 0.2
+	Sfx.play("hurt", position, -5.0, 1.5)
+	if health > 0.0:
+		if health < 60.0 and not _warned and position.distance_to(player.position) < 700.0:
+			_warned = true
+			player.message.emit("아이가 소리를 지른다" if mind.is_empty() else "뒤에서 %s 내 이름을 부른다" % Items.ko(who, "이가"))
+		return
+	get_tree().call_group("people", "turned", self)
 
 
 func hurt(amount: float) -> void:

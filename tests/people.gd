@@ -402,8 +402,35 @@ func orphans(m) -> void:
 	ok(ask.acts().size() == 3 and ask.text().contains("(아이)"), "children talk"); ask.pressed(1, false); ok(p.get_item("can") == 0 or p.vit.gloom < gloom, "gave a can"); ask.pressed(1, false); ok(p.vit.gloom < gloom - 10.0, "a story helps me too")
 	F.of(key)["kids"] = 5; F._people(key); await wait(0.1); ok(F.here[key]["folk"].size() == 7, "fewer now (%d)" % F.here[key]["folk"].size())
 	# 무너지면 아이들은 가까운 요새로 가요
-	var to: Vector2i = F.pen_pal(key); F.leave(key); F.fall(key, 9); ok(F._last_words(key).contains(F.title(to)) and int(F.of(key)["kids"]) == 0 and int(F.of(to).get("took", 0)) == 5, "the children got away to the " + F.title(to))
+	var to: Vector2i = F.pen_pal(key); F.leave(key); F.fall(key, 9); ok(F._last_words(key).contains(F.title(to)) and int(F.of(key)["kids"]) == 0 and int(F.of(to).get("took", 0)) == 3 and int(F.of(key)["caught"]) == 2 and F._last_words(key).contains("두 아이"), "most got away to the %s, two did not" % F.title(to))
 	p.position = m.world.center_of(F.plan_of(to)["box"]); await wait(1.2); clear_out(m); ok(F.here[to]["folk"].filter(func(s): return s.kid > 0).size() >= 3, "and they live there")
+	# 못 나간 둘은 그 마당에서 일어나요
+	F.arrive(key); var nest: Array = m._nests.get(key, []).filter(func(e): return e[2] == "kid"); var up: Array = m.zombies.get_children().filter(func(x): return x.kind == "kid" and x.has_meta("nest") and x.get_meta("nest") == key); ok(nest.size() + up.size() == 2 or not F.of(key)["ruined"], "two small ones in the yard (%d, %d)" % [nest.size(), up.size()])
+## 물린 아이: 쓰러졌다가 일어나요. 끄면 아무도 안 변해요
+func turning(m) -> void:
+	m.cycle.clock = 600.0; m.people.auto = false; var F = m.forts; var P = m.people; var p = m.player; var w = m.world
+	for who in ["zkid", "zkidl"]: for pose in ["shamble", "reach", "lunge", "down"]: ok(not Art.layers(who, Art.frame(who, Vector2(1, 0.3), 1.0, true, true, pose, 0.5, 1.0)[0], 3).is_empty(), "%s %s" % [who, pose])
+	var key := await at_fort(m, "orphan", -6); clear_out(m); var kids: Array = F.here[key]["folk"].filter(func(s): return s.kid > 0); var one: Survivor = kids[3]; var no: int = one.get_meta("no"); var coat: Color = one.coat
+	Difficulty.kids_turn = false; ok(not one.at_risk(), "switched off, nobody turns"); Difficulty.kids_turn = true; ok(one.at_risk(), "switched on")
+	# 좀비가 진짜로 물어요
+	var z = m._make_zombie(w.cell_of(one.position), "walker"); z.position = one.position + Vector2(14, 0); one.set_process(false); p.position += Vector2(0, 0)
+	for i in 60:
+		await wait(0.1)
+		if one.health < Survivor.HP: break
+	ok(one.health < Survivor.HP, "the dead do hunt them now (%.0f)" % one.health); clear_out(m); one.hurt(500.0); ok(one.health > 30.0, "but people still cannot hurt them")
+	var spot := one.position; p.vit.guilt = 0.0; one.bite(99.0); await wait(0.1); var down: Array = m.zombies.get_children().filter(func(x): return x.kind == "kid")
+	ok(down.size() == 1 and down[0].rise > 5.0 and down[0].position.distance_to(spot) < 30.0 and down[0].lurking(), "falls, and lies there"); ok(int(F.of(key)["kids"]) == Forts.KID_CROWD - 1 and F.of(key)["bit"] == [no], "one fewer")
+	F._people(key); await wait(0.1); ok(F.here[key]["folk"].filter(func(s): return s.kid > 0).size() == Forts.KID_CROWD - 1 and not F.here[key]["folk"].any(func(s): return s.get_meta("no") == no), "that bed stays empty")
+	ok(down[0].get_meta("look")[0] in ["zkid", "zkidl"] and coat != Color.WHITE, "still in the same coat"); var at: Vector2 = down[0].position; down[0].rise = 0.2; await wait(0.8); ok(is_instance_valid(down[0]) and down[0].rise <= 0.0 and not down[0].lurking(), "then gets up"); ok(at.distance_to(down[0].position) < 200.0, "from there")
+	down[0].hurt(999.0, p.position); await wait(0.1); ok(m.corpses.list[-1]["kind"] == "kid", "a small body"); var c: Dictionary = m.corpses.list[-1]; p.position = c["pos"]; var ask := Corpses.BodyAsk.new(m.corpses, c); ask.player = p; ask.world = w; ok(ask.acts().size() == 2 and ask.text().contains("작은"), "nothing to take, only to bury"); clear_out(m); F.leave(key)
+	# 따라오던 아이
+	p.position = w.center_of(w.start_cell); await wait(1.2); clear_out(m); var s: Survivor = P.meet("kids", w._free_spot(p.position + Vector2(60, 0))); await wait(0.3); var sib: Survivor = s.mind["sib"]; ok(not s.at_risk() and not sib.at_risk(), "strangers know how to hide"); s.mind["follow"] = true; s.mind["near"] = true; ok(s.at_risk() and sib.at_risk(), "with me, they are in danger")
+	p.vit.guilt = 0.0; var called := s.who; s.bite(99.0); await wait(0.5); ok(p.vit.guilt > 25.0 and p.vit.why["guilt"].contains(called), "I did not look back: " + p.vit.why["guilt"]); ok(is_instance_valid(sib) and sib.mind["kind"] == "kids" and sib.mind.get("follow", false) and sib.mind.get("alone", false), "the other one still follows"); clear_out(m)
+	var d: Dictionary = P.to_save(); ok(d["kids"].size() == 1 and d["kids"][0][2] == "", "saved alone"); P.from_save(JSON.parse_string(JSON.stringify(d))); await wait(0.4); ok(P.folk().filter(func(x): return x.kid > 0).size() == 1, "and alone after loading")
+	# 어디서 만나나
+	var rng := RandomNumberGenerator.new(); var n := {}
+	for i in 4000: var k: String = m._day_kind(rng, w.start_cell); n[k] = n.get(k, 0) + 1
+	print(n); ok(n.get("kid", 0) < 200, "rare in the street")
 ## 길에서 만난 아이 둘
 func siblings(m) -> void:
 	m.cycle.clock = 600.0; m.people.auto = false; m.forts.auto = false

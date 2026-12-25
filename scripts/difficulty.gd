@@ -21,6 +21,7 @@ static var windows := {}          # 보조창 이름 → 끌어다 놓은 자리
 static var show_goals := true     # 수첩에 첫 목표를 적어 둘지
 static var hard := true           # 어려운 선택이 생기는지 (choices.gd)
 static var choices := {}          # 그 가운데 꺼 둔 것: 이름표 → false
+static var kids_turn := true      # 아이도 물리면 변하는지, 아이와 갓난아이 좀비가 나오는지
 static var show_hints := false    # 할 수 있는 일을 화면 아래에 글로 알려 줄지 (처음 배울 때만 켜세요)
 
 
@@ -82,6 +83,7 @@ static func load_settings() -> void:
 	show_goals = bool(d.get("show_goals", show_goals))
 	show_hints = bool(d.get("show_hints", show_hints))
 	hard = bool(d.get("hard", hard))
+	kids_turn = bool(d.get("kids_turn", kids_turn))
 	var off: Variant = d.get("choices", {})
 	choices.clear()
 	if typeof(off) == TYPE_DICTIONARY:
@@ -96,7 +98,7 @@ static func save_settings() -> void:
 	f.store_string(JSON.stringify({
 		"zombie_count": zombie_count, "runner_pct": runner_pct,
 		"special_pct": special_pct, "raid_pct": raid_pct, "loot_pct": loot_pct, "infect_pct": infect_pct,
-		"volume": volume, "bgm": bgm, "fullscreen": fullscreen, "ui_pct": ui_pct, "windows": windows, "show_goals": show_goals, "show_hints": show_hints, "hard": hard, "choices": choices,
+		"volume": volume, "bgm": bgm, "fullscreen": fullscreen, "ui_pct": ui_pct, "windows": windows, "show_goals": show_goals, "show_hints": show_hints, "hard": hard, "kids_turn": kids_turn, "choices": choices,
 	}))
 	f.close()
 

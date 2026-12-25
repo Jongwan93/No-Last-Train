@@ -184,7 +184,8 @@ func explode(at: Vector2, r: float) -> void:
 
 ## 쓰러진 좀비를 그 자리에 남겨요.
 func corpse(pos: Vector2, look: Vector2, kind: String, salt := -1) -> void:
-	_stain(pos, randf_range(13.0, 19.0) * (2.0 if kind == "giant" else 1.0))
+	if kind != "kid":
+		_stain(pos, randf_range(13.0, 19.0) * (2.0 if kind == "giant" else 1.0))
 	if bodies != null:
 		bodies.add(pos, look, kind, _floor_of(pos), salt)
 
@@ -4007,6 +4008,11 @@ const BODIES: Array[String] = ["zombie", "zombie2", "zombie", "ztall", "zarm", "
 
 
 ## 좀비의 [그림 이름, 재질 색들]. salt = 한 놈마다 다른 숫자
+## 변한 아이. 살아 있을 때 입던 옷 그대로예요
+static func dead_child(kid: int, coat: Color, pants: Color, salt: int) -> Array:
+	return ["zkid" if kid == 1 else "zkidl", Art.tints(coat.lerp(Color("6a6258"), 0.35), Color("9a9d88"), pants.darkened(0.1), Color("35302a"), HAIR[salt % HAIR.size()])]
+
+
 static func _zombie_tint(kind: String, salt: int) -> Array:
 	var rag: Array = RAGS[salt % RAGS.size()]
 	var skin := Color("8b967a").lerp(Color("a3958a"), float(salt / 7 % 5) * 0.2)
@@ -4017,6 +4023,8 @@ static func _zombie_tint(kind: String, salt: int) -> Array:
 			return ["zhalf", Art.tints(rag[0], skin, rag[1], Color("35302a"), HAIR[salt / 3 % HAIR.size()])]
 		"soldier":
 			return ["zsold", Art.tints(Color("5f6349"), skin, Color("55583f"), Color("2f2a22"), HAIR[0], Color("555b3e"), Color("575d42"))]
+		"kid":
+			return dead_child(1 + salt % 2, Survivor.KID_COATS[salt / 2 % Survivor.KID_COATS.size()], rag[1], salt)
 		"giant":
 			return ["zhulk", Art.tints(Color("5a5048"), Color("9a8a7c"), Color("3d3c40"), Color("2a2622"), HAIR[0])]
 		"listener":
@@ -4044,7 +4052,7 @@ func _draw_zombie(z: Zombie) -> void:
 		var t := clampf(z.attack_t / Zombie.ATTACK_WINDUP, 0.0, 1.0) if z.attack_t >= 0.0 else fposmod(_time * 1.6, 1.0)
 		if z.roar_t >= 0.0:
 			t = 0.35 + 0.06 * sin(_time * 34.0)      # 두 팔을 벌리고 소리를 질러요
-		if z.lurking() and z.state == Zombie.State.WANDER:
+		if z.rise > 0.0 or z.lurking() and z.state == Zombie.State.WANDER:
 			pose = "down"
 		var own: Array = z.get_meta("look", [])
 		if own.is_empty():
@@ -4227,7 +4235,7 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 	var surface := world.lift_of(world.roof_of(world.cell_of(pos))) * WorldMap.LOW_H if lift > 0.5 else 0.0
 	var height := lift * WorldMap.LOW_H
 	if not pose in ["down", "sit", "ride", "scoot", "cycle", "horse"]:
-		var shrink := clampf(1.0 - maxf(0.0, height - surface) / 160.0, 0.5, 1.0) * float({"brute": 1.45, "zfat": 1.2, "zhulk": 2.5, "kid": 0.74, "kidl": 0.7}.get(who[0], 1.0))
+		var shrink := clampf(1.0 - maxf(0.0, height - surface) / 160.0, 0.5, 1.0) * float({"brute": 1.45, "zfat": 1.2, "zhulk": 2.5, "kid": 0.74, "kidl": 0.7, "zkid": 0.74, "zkidl": 0.7}.get(who[0], 1.0))
 		_m.poly(_ellipse(ground - Vector2(-3, surface), 13.0 * shrink, 6.0 * shrink), Color(0, 0, 0, 0.38 * alpha))
 	var at := ground - Vector2(0, height)
 	var hurt := clampf(flash, 0.0, 1.0) * 0.6

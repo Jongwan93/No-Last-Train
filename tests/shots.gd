@@ -798,3 +798,10 @@ func shot_visit(m) -> void:
 			for z in m.zombies.get_children(): z.queue_free()
 			var s = m.visits.call_on("stay"); if s == null: continue
 			s.position = m.visits.now["out"]; m.cam.zoom = Vector2.ONE * 1.6; await create_timer(1.4).timeout; m.visits.talk(s); m.ask.pressed(1, false); m.ask.pressed(2, false); await create_timer(0.4).timeout; return
+## 물려서 변한 아이들: 하나는 막 쓰러졌고, 하나는 서 있고, 하나는 다가와요
+func shot_turned(m) -> void:
+	still(m); await orphans(m, 8, 1.9); var key: Vector2i = m.world.plan.sites.find_key("fort_orphan"); var kids: Array = m.forts.here[key]["folk"].filter(func(s): return s.kid > 0); var at: Vector2 = m.player.position
+	for i in 4:
+		var to: Vector2 = m.world._free_spot(at + [Vector2(-70, 30), Vector2(40, 60), Vector2(90, -20), Vector2(-20, -80)][i]); kids[i].position = to; var z = m.people.lie_down(kids[i]); z.set_process(false); z.look = Vector2(at.x - to.x - at.y + to.y, at.x - to.x + at.y - to.y)
+		if i > 0: z.rise = 0.0; z.state = [0, 0, 2, 2][i]
+	await create_timer(0.8).timeout

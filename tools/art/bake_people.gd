@@ -49,6 +49,12 @@ const LOOKS := {
 		"blood": Vector4(1.1, 1, 12, 0), "gore": Vector4(1.0, 0, 0, 0)},
 	"zhulk": {"anims": ZOMBIE, "zombie": true, "cell": Vector2i(192, 208), "foot": Vector2(96, 164), "thin": 1.6, "thick": 1.75, "wide": 1.75, "big": 2.1, "arms": 1.34, "legs": 0.94, "head": 0.74, "neck": 0.55, "gape": 1.2, "claw": 0.015, "hump": 1.0, "bare": true, "bald": true, "stoop": 0.24, "bulk": 1.9,
 		"blood": Vector4(1.1, 1, 55, 0), "gore": Vector4(1.2, 0, 2, 0)},
+	# 물려서 변한 아이. 살이 뜯기거나 피투성이로 그리지 않아요
+	"zkid": {"anims": ZOMBIE, "zombie": true, "bulk": 0.76, "head": 1.4, "legs": 0.84, "arms": 0.92, "thin": 0.86, "neck": 0.7, "gape": 0.35, "torn": 0.2, "gore": Vector4(0.02, 0, 0, 0)},
+	"zkidl": {"anims": ZOMBIE, "zombie": true, "bulk": 0.71, "head": 1.44, "legs": 0.82, "arms": 0.9, "thin": 0.84, "neck": 0.7, "long": true, "gape": 0.35, "torn": 0.2, "gore": Vector4(0.02, 0, 0, 0)},
+	# 포대기에 싼 아기를 아직도 안고 다니는 엄마 (cradle)와, 포대기에 싸인 갓난아이
+	"zmom": {"anims": ZOMBIE, "zombie": true, "thin": 0.84, "long": true, "gape": 0.5, "head": 1.05, "arms": 1.0, "torn": 0.3, "cradle": true, "gore": Vector4(0.02, 0, 0, 0)},
+	"infant": {"anims": {"cry": 4, "hush": 1}, "zombie": true, "infant": true, "bulk": 0.5, "head": 1.0, "gape": 0.4, "gore": Vector4(0.02, 0, 0, 0)},
 	# 돌아가신 분들. 엎드림, 바로 누움, 모로 웅크림, 벽에 기대앉음
 	"victim": {"anims": FALLEN, "zombie": true, "thin": 1.0, "gape": 0.35, "torn": 0.3, "blood": Vector4(1.3, 1, 61, 0), "gore": Vector4(0.45, 0.8, 0, 0)},
 	"victim2": {"anims": FALLEN, "zombie": true, "thin": 0.9, "long": true, "gape": 0.35, "torn": 0.3, "blood": Vector4(1.4, 1, 67, 0), "gore": Vector4(0.45, 0.0, 0, 0)},
@@ -209,6 +215,9 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	var long := anim.begins_with("g") or anim == "aiml"
 	var kind := anim.substr(1) if anim in ["bidle", "bwalk", "brun", "gidle", "gwalk", "grun"] else anim
 	var ph := t * TAU
+	if look.get("infant", false):
+		_infant(f, s, ph, kind == "hush")
+		return
 	var ride: Dictionary = RIDES.get("cyc" if kind.begins_with("cyc") else kind, {})
 	var lean := 0.05
 	var bob := 0.0
@@ -299,6 +308,9 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 			lean = 1.1 - 0.25 * k; al = [2.0 + 0.5 * k, 0.15, 0.3]; ar = [2.2 + 0.5 * k, 0.2, 0.4 - 0.4 * k]
 		elif kind == "idle":
 			lean = 1.42; al = [2.6, 0.5, 0.5]; ar = [2.2, 0.6, 0.9]; twist = 0.1; head = Vector3(0.0, 0.3 + 0.05 * sin(ph), 0)
+	if look.get("cradle", false) and kind != "down":
+		# 무슨 일이 있어도 두 팔은 안은 채예요
+		al = [0.62 + 0.04 * sin(ph), -0.3, 1.25]; ar = [0.5 + 0.04 * sin(ph), -0.3, 1.45]; lean = minf(lean, 0.3); head = Vector3(0.3, -0.1, 0)
 	if not ride.is_empty():
 		lean = ride["lean"]
 		bob = ride["seat"][1] - 0.9
@@ -504,6 +516,11 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		grip_dir = d2
 		side = 1.0
 
+	if look.get("cradle", false) and kind != "down":
+		var lap := pel + ut * 0.3 + fc * 0.21
+		_bone(lap + st * 0.13 - UP * 0.02, 0.075, lap - st * 0.08 + UP * 0.02, 0.09, 5, 0.06, 1.0)
+		_bone(lap - st * 0.15 + UP * 0.05, 0.062, lap - st * 0.16 + UP * 0.055, 0.062, 1, 0.02, 8.0)
+
 	var weapon: String = look.get("weapon", "")
 	if weapon != "" and not long:
 		var out := (fc * 0.8 + ut * 0.55 + st * 0.18).normalized()
@@ -556,6 +573,27 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	if kind == "down":
 		_chest_front = Vector3.ZERO      # 엎드려 있어서 가슴이 안 보여요
 		_lay(f, s)
+
+
+## 바닥에 놓인 포대기. 우는 동안에는 작은 두 팔을 허우적거려요. hush = 담요로 덮은 모습
+func _infant(f: Vector3, s: Vector3, ph: float, hush: bool) -> void:
+	_chest = UP * 0.1
+	_chest_up = -f
+	_chest_front = Vector3.ZERO
+	_bone(f * 0.16 + UP * 0.06, 0.06, -f * 0.04 + UP * 0.085, 0.09, 5, 0.06, 1.0)
+	_bone(f * 0.02 - s * 0.05 + UP * 0.05, 0.05, f * 0.02 + s * 0.05 + UP * 0.05, 0.05, 5, 0.05, 1.0)
+	if hush:
+		_bone(-f * 0.04 + UP * 0.085, 0.09, -f * 0.17 + UP * 0.08, 0.085, 5, 0.07, 1.0)
+		return
+	var shake := 0.02 * sin(ph)
+	var hc := -f * 0.18 + UP * 0.1 + s * shake
+	var hf := (UP + f * 0.35).normalized()
+	_bone(hc + f * 0.02, 0.066, hc - f * 0.02, 0.078, 1, 0.03, 9.0, 0.0, hf)
+	_bone(hc - f * 0.05 - UP * 0.02, 0.066, hc - f * 0.055 - UP * 0.02, 0.066, 4, 0.05)
+	for side: float in [-1.0, 1.0]:
+		var sh := -f * 0.07 + s * side * 0.075 + UP * 0.12
+		var hand := sh + UP * (0.1 + 0.03 * sin(ph + side)) + s * side * (0.03 + 0.03 * cos(ph + side * 2.0)) - f * 0.03 * sin(ph * 2.0 + side)
+		_bone(sh, 0.03, hand, 0.02, 1, 0.02, 7.0)
 
 
 ## 서 있는 몸을 바로 눕히거나 (back) 모로 눕혀요

@@ -9,6 +9,7 @@ extends Node2D
 ##   fat     부푼 놈. 느려요. 쓰러지면서 터지는데, 곁에 있으면 뒤집어써요.
 ##   soldier 군복을 입은 채 변한 놈. 방탄조끼와 철모 때문에 잘 안 쓰러져요.
 ##   half    허리 아래가 없는 놈. 시체처럼 엎드려 있다가 다가가면 기어 와요.
+##   kid     물려서 변한 아이. 가볍고 빨라요. 쓰러진 자리에 한동안 누워 있다가 일어나요 (people.gd의 turned).
 ##   giant   거인. 아주 드물어요. 걸을 때마다 땅이 울려요. 소리를 지르고 나면 곧장 달려와서 앞에 있는 것을 다 부숴요. 벽에 부딪히면 한동안 못 일어나요.
 ## 위층이나 옥상에 있는 사람은 계단으로 쫓아와요 (floors.gd).
 
@@ -23,6 +24,7 @@ const KINDS := {
 	"fat": {"speed": 128.0, "health": 210.0, "damage": 14.0, "bash": 22.0, "size": 1.12, "push": 0.45},
 	"soldier": {"speed": 160.0, "health": 130.0, "damage": 14.0, "bash": 16.0, "size": 1.0, "push": 0.8, "armor": 0.55},
 	"half": {"speed": 58.0, "health": 55.0, "damage": 11.0, "bash": 4.0, "size": 0.9, "push": 1.0},
+	"kid": {"speed": 186.0, "health": 45.0, "damage": 7.0, "bash": 5.0, "size": 0.72, "push": 1.4},
 	"giant": {"speed": 118.0, "health": 1500.0, "damage": 46.0, "bash": 150.0, "size": 2.1, "push": 0.03},
 }
 
@@ -68,6 +70,7 @@ var max_health := 100.0
 var health := 100.0
 var salt := 0                       # 생김새를 고르는 숫자
 var roar_t := -1.0                  # 0 이상이면 거인이 소리를 지르는 중
+var rise := 0.0                     # 물려서 쓰러진 뒤 다시 일어날 때까지 남은 시간
 var rush_t := 0.0                   # 거인이 달려드는 남은 시간
 var stun := 0.0                     # 맞거나 밀려서 비틀거리는 남은 시간
 var hurt_flash := 0.0
@@ -136,7 +139,7 @@ func heavy() -> bool:
 
 ## 목소리의 높낮이. 몸집이 클수록 낮고, 같은 놈은 늘 같은 목소리예요
 func throat() -> float:
-	return {"brute": 0.74, "fat": 0.92, "giant": 0.5, "runner": 1.1}.get(kind, 1.0) * (0.94 + 0.12 * float(salt % 7) / 6.0)
+	return {"brute": 0.74, "fat": 0.92, "giant": 0.5, "kid": 1.42, "runner": 1.1}.get(kind, 1.0) * (0.94 + 0.12 * float(salt % 7) / 6.0)
 
 
 ## 발을 끌며 걷는 소리. 가까이 있어야 들려요
@@ -149,9 +152,9 @@ func _shuffle(dist: float) -> void:
 		Sfx.play("drag", position, -9.0 if state == State.CHASE else -12.0, _rng.randf_range(0.85, 1.15))
 
 
-## 엎드려서 시체인 척하고 있는지
+## 엎드려서 시체인 척하고 있는지. 막 물려 쓰러진 아이도 아직은 누워 있어요
 func lurking() -> bool:
-	return kind == "half" and state == State.WANDER
+	return rise > 0.0 or kind == "half" and state == State.WANDER
 
 
 ## 사람을 쫓을 때의 속도
@@ -201,6 +204,13 @@ func _process(delta: float) -> void:
 	if player.dead:
 		return
 	if position.distance_squared_to(player.position) > ACTIVE_RANGE * ACTIVE_RANGE:
+		return
+	if rise > 0.0:
+		rise -= delta
+		if rise <= 0.0:
+			Sfx.play("groan", position, -4.0, throat(), salt)
+			state = State.WANDER
+			alert(player.position if position.distance_to(player.position) < 420.0 else position)
 		return
 	if stun > 0.0:
 		stun -= delta
@@ -363,9 +373,9 @@ func _hunt_people(delta: float) -> bool:
 		_people_check = 0.4
 		_prey = null
 		var best := PEOPLE_SIGHT
-		for group in ["customers", "residents", "raiders", "prey"]:
+		for group in ["customers", "residents", "raiders", "prey", "kids"]:
 			for p: Node2D in get_tree().get_nodes_in_group(group):
-				if p is Survivor and p.perch > 0.0:
+				if p is Survivor and (p.perch > 0.0 or p.kid > 0 and not p.at_risk()):
 					continue
 				var d := p.position.distance_to(position)
 				if d < best and world.sight_clear(position, p.position):
@@ -380,7 +390,7 @@ func _hunt_people(delta: float) -> bool:
 		bashing = true
 		if _people_cool <= 0.0:
 			_people_cool = ATTACK_COOLDOWN
-			_prey.call("hurt", _stats["damage"])
+			_prey.call("bite" if _prey is Survivor and _prey.kid > 0 else "hurt", _stats["damage"])
 		return true
 	if state == State.CHASE:
 		# 플레이어에게 못 가니 대신 이쪽으로 가요.
@@ -427,10 +437,13 @@ func _adjacent_with(test: Callable) -> Vector2i:
 func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> void:
 	health -= amount * float(_stats.get("armor", 1.0))
 	hurt_flash = 0.2
-	get_tree().call_group("fx_view", "burst", position, lift, Color("7a1f1f"), 7)
+	get_tree().call_group("fx_view", "burst", position, lift, Color("7a1f1f") if kind != "kid" else Color("6b6358"), 7 if kind != "kid" else 3)
 	if health <= 0.0:
-		Sfx.play("zdie", position, 0.0, throat())
-		Sfx.play("gore", position, -5.0)
+		Sfx.play("zdie", position, 0.0 if kind != "kid" else -7.0, throat())
+		if kind != "kid":
+			Sfx.play("gore", position, -5.0)
+		elif not has_meta("by_fort") and position.distance_to(player.position) < 500.0:
+			player.vit.feel("guilt", 5.0, "작았다. 신발 끈이 두 번 묶여 있었다")
 		get_tree().call_group("fx_view", "corpse", position, look, kind, salt)
 		if kind == "fat":
 			_burst()
