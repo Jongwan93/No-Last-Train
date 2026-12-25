@@ -107,6 +107,22 @@ func reset() -> void:
 	filter = 0.0
 
 
+## 관리자 모드의 무적: 나쁜 것만 씻어 내요
+func stay_well() -> void:
+	infected = false
+	virus = 0.0
+	missing = {}
+	thirst = minf(thirst, 15.0)
+	gloom = minf(gloom, 15.0)
+	dirt = minf(dirt, 15.0)
+	belly = 0.0
+	stress = 0.0
+	soaked = 0.0
+	flu = 0.0
+	rot = 0.0
+	air = 0.0
+
+
 # ---------------------------------------------------------------- 물리고 다치기
 
 ## 새 상처가 났을 때. by = "zombie"면 좀비에게 다친 거예요

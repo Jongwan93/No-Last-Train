@@ -216,6 +216,10 @@ var reload_t := 0.0               # 재장전이 남은 시간
 var taken: Array[int] = []        # 열린 창이 쓰는 중이라 내가 안 받는 글쇠 (main.gd가 정해요)
 var arrows_taken := false         # 화살표 글쇠로 창의 쪽을 넘기는 중
 var mouse_busy := false           # 마우스가 창 위에 있어요
+var admin := false                # 관리자 모드 (admin.gd). 짐이 무겁지 않아요
+var god := false                  # 무적
+var ghost := false                # 좀비가 못 봐요
+var glide := false                # 화살표로 벽을 뚫고 다니는 중
 var away := false                 # 움직이는 승강기 안에 있어요 (보이지도 맞지도 않아요)
 
 ## 예전 코드와 저장 파일을 위한 이름: 쇠파이프를 가졌는지
@@ -1007,6 +1011,8 @@ func _move(delta: float) -> void:
 		if world.tile_at(here + push) == "d":
 			open_door(here + push)
 	var dist := position.distance_to(before)
+	if glide:
+		return                         # admin.gd가 옮기는 중이에요
 	_on_stairs(before, delta)
 	if level > 0 and not world.walkable(world.cell_of(position), level):
 		_fall_off(step)
@@ -2688,6 +2694,8 @@ func _gear_weight() -> float:
 
 ## 0 = 빈손, 1 = 한계 무게. 1을 넘을 수도 있어요.
 func load_ratio() -> float:
+	if admin:
+		return 0.0
 	# 칸이 넘치면 두 팔에 안고 있는 셈이라 달릴 수 없어요.
 	pack.refresh()
 	return maxf(carried_weight() / carry_max(), 0.0 if pack.spill <= 0 else 1.02 + pack.spill * 0.01)
@@ -2967,6 +2975,9 @@ func _update_wet(delta: float) -> void:
 
 func _update_body(delta: float) -> void:
 	delta *= world.rush                # 자는 동안에는 몸의 시간도 같이 빨리 흘러요
+	if god:
+		_stay_well(delta)
+		return
 	hunger = minf(100.0, hunger + 100.0 / HUNGER_TIME * (0.5 if asleep else 1.0) * delta)
 	if not asleep:
 		tired = minf(100.0, tired + 100.0 / TIRE_TIME * delta)
@@ -2990,6 +3001,20 @@ func _update_body(delta: float) -> void:
 			_die()
 	elif hunger < 70.0 and vit.thirst < 80.0 and health < health_cap():
 		health = minf(health_cap(), health + NATURAL_REGEN * (1.4 if hunger < FULL else 1.0) * delta)
+
+
+## 무적일 때: 늘 말끔해요. 취기나 약 기운처럼 써 본 물건의 효과는 그대로 돌아가요
+func _stay_well(delta: float) -> void:
+	wounds.clear()
+	hunger = minf(hunger, 20.0)
+	tired = minf(tired, 15.0)
+	wet = 0.0
+	chill = 0.0
+	exhausted = false
+	vit.stay_well()
+	vit.update(delta)
+	health = max_health()
+	stamina = max_stamina()
 
 
 ## 화면 오른쪽에 뜨는 몸 상태 그림들 (moodles.gd). [이름, 세기 1~3, 설명]
@@ -3219,7 +3244,7 @@ func become(new_name: String, pos: Vector2) -> void:
 
 ## part = 맞은 부위 (비우면 아무 데나), blunt = 부딪히거나 떨어져서 다쳤는지, by = 누구한테 ("zombie"면 물릴 수 있어요)
 func hurt(amount: float, part: String = "", blunt: bool = false, by: String = "") -> void:
-	if dead or away:
+	if dead or away or god:
 		return
 	if vehicle != null and vehicle.stats()["cover"] and not vehicle.broken() and amount < 50.0:
 		# 차 안에 있으면 좀비는 차체를 두드려요.
@@ -3263,7 +3288,7 @@ func hurt(amount: float, part: String = "", blunt: bool = false, by: String = ""
 
 
 func _die() -> void:
-	if not dead:
+	if not dead and not god:
 		health = 0.0
 		dead = true
 		if vehicle != null:

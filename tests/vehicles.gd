@@ -84,7 +84,7 @@ func trade(m, p, car) -> void:
 	m.trade_open = false
 	var d: Dictionary = t.to_save().duplicate(true); d["buy_mult"].erase("fuel"); t.from_save(d)
 	ok(t.buy_price("fuel") > 0, "old trader save loads")
-	m._dev_key(0); ok(p.parts >= 10, "dev parts")
+	m.admin.give("part", 10); ok(p.parts >= 10, "dev parts")
 func save(m, p, car) -> void:
 	car.hp = 300.0; car.repair(); car.fuel = 10.0
 	p.fuel = 1; p.refuel()

@@ -46,6 +46,7 @@ var _wm_job: Label
 var _wm_root: UiWindow
 var _wm_me: ColorRect
 var _wm_me_label: Label
+var admin: AdminPanel              # 관리자 창 (F4)
 var page: TextWindow               # 거래, 작업대, 짐칸, 기술처럼 글로 된 창
 
 
@@ -69,6 +70,7 @@ func _ready() -> void:
 
 	body = BodyPanel.new()
 	bag = BagPanel.new()
+	admin = AdminPanel.new()
 	page = TextWindow.new()
 	page.id = "page"
 	page.home = Vector2(-84, 116)
@@ -77,7 +79,7 @@ func _ready() -> void:
 	_help.title = "조작 안내"
 	_help.home = Vector2(INF, 110)
 	_help.visible = false
-	for w: UiWindow in [body, bag, page, _help]:
+	for w: UiWindow in [body, bag, admin, page, _help]:
 		add_child(w)
 	var l := _make_label(Vector2(18, UiWindow.BAR + 10), Vector2(10, 10), 14)
 	l.text = HELP.replace("\r", "")      # 윈도에서 내려받으면 줄 끝에 \r이 붙어요

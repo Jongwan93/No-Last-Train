@@ -605,6 +605,8 @@ func push(from_pos: Vector2, distance: float, seconds: float) -> void:
 
 
 func _can_see(dist: float) -> bool:
+	if player.ghost:
+		return false
 	if kind == "listener":
 		# 숨소리가 들릴 만큼 가까워야 알아요. 가만히 서 있으면 코앞을 지나가기도 해요.
 		return level == player.level and not player.away and dist < (52.0 if player.moving or player.vehicle != null else 21.0) and world.sight_clear(position, player.position)

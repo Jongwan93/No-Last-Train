@@ -102,10 +102,8 @@ var vehicles: Node                # 탈것들 (지금 올라와 있는 구역의
 var _veh_used := {}               # 플레이어가 타거나 손댄 적 있는 탈것의 번호 (원래 자리에 다시 생기지 않게)
 var _made := 0
 var _veh_records := {}            # 탄 적 있는 탈것 중 먼 곳에 세워 둔 것들. 번호 → 상태
-var _dev_count := 0
-var _dev_gun := 0
 var books_open := false
-var dev_open := false
+var admin: Admin                   # 관리자 모드 (F4)
 var trunk_open := false
 var trunk_taking := false          # 짐칸 창에서 꺼내는 중인지 (아니면 싣는 중)
 var trunk_page := 0
@@ -468,6 +466,13 @@ func _ready() -> void:
 	hud.setup_minimap(world)
 	hud.underground = underground
 	hud.setup(player, cycle)
+	admin = Admin.new()
+	admin.main = self
+	admin.world = world
+	admin.player = player
+	add_child(admin)
+	hud.admin.admin = admin
+	hud.admin.closed.connect(func() -> void: hud.admin.visible = false)
 	lift = Lift.new()
 	lift.world = world
 	lift.player = player
@@ -591,7 +596,7 @@ func _process(delta: float) -> void:
 		ask = null
 	if player.dead:
 		books_open = false
-		dev_open = false
+		hud.admin.visible = false
 		bag_open = false
 		body_open = false
 		build_open = false
@@ -607,7 +612,8 @@ func _process(delta: float) -> void:
 		_close_trunk()
 	# 창이 떠 있어도 게임은 그대로예요. 창에서 쓰는 글쇠와 창 위에 있는 마우스만 플레이어가 안 받아요.
 	player.taken.assign([KEY_Q, KEY_C, KEY_V] if trade_open or trunk_open or diff_open or ask != null else [])
-	player.arrows_taken = build_open or ask != null or trunk_open or skills_open or craft_open or (trade_open and gear_page)
+	admin.paging = build_open or ask != null or trunk_open or skills_open or craft_open or (trade_open and gear_page)
+	player.arrows_taken = admin.paging or (admin.on and player.vehicle == null)     # 관리자 모드에서는 화살표가 admin.gd 거예요
 	player.mouse_busy = get_viewport().gui_get_hovered_control() != null
 	if not trade_open:
 		gear_page = false
@@ -637,13 +643,13 @@ func _process(delta: float) -> void:
 		hud.set_trade(player.build_menu_text(build_page))
 	elif note_open:
 		hud.set_trade(_notebook_text())
-	elif dev_open:
-		hud.set_trade(_dev_menu_text())
 	elif ask != null:
 		hud.set_trade(ask.text())
 	else:
 		hud.set_trade("")
 
+	if _want_save and admin.used:
+		_want_save = false             # 관리자 모드로 놀던 판은 적지 않아요
 	if _want_save and not player.dead and not player.is_busy():
 		_want_save = false
 		_since_save = 0.0
@@ -821,7 +827,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			note_open = not was
 		return
 	if key == KEY_P and not player.dead:
-		if player.in_safe_zone:
+		if admin.used:
+			hud.show_message("관리자 모드를 켠 판은 저장하지 않는다")
+		elif player.in_safe_zone:
 			_want_save = true
 			_save_note = "저장했다"
 		else:
@@ -983,10 +991,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		close_text()
 		books_open = not was
 		return
-	if key == KEY_F4 and not test_map:
-		var was := dev_open
-		close_text()
-		dev_open = not was
+	if key == KEY_F4:
+		_toggle_admin()
+		return
+	if admin.on and key in [KEY_PAGEUP, KEY_PAGEDOWN]:
+		var where := admin.step(1 if key == KEY_PAGEUP else -1)
+		if where != "":
+			hud.show_message(where, 1.5)
 		return
 	if key == KEY_F6:
 		view.swap_art()
@@ -1043,7 +1054,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			player.pick_build(build_page * 10 + (n + 9) % 10)
 			build_open = false
 		return
-	if n >= 0 and n <= 9 and (diff_open or skills_open or bed_open or shop_open or craft_open or trade_open or books_open or dev_open or trunk_open):
+	if n >= 0 and n <= 9 and (diff_open or skills_open or bed_open or shop_open or craft_open or trade_open or books_open or trunk_open):
 		Sfx.play("ui")
 	if diff_open:
 		if Difficulty.handle_key(n):
@@ -1061,9 +1072,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			hud.show_message(note, 3.5)
 			if player.reading == ids[n - 1]:
 				books_open = false
-		return
-	if dev_open:
-		hud.show_message(_dev_key(n), 3.0)
 		return
 	if trunk_open:
 		if n >= 0 and n <= 9 and trunk_of == player.trunk_vehicle():
@@ -1187,7 +1195,7 @@ func read_note() -> void:
 
 ## 글로 된 창(거래, 기술, 수첩 등)을 닫아요. 이 창들은 한 번에 하나만 떠요. 닫은 게 있으면 true
 func close_text() -> bool:
-	var any := build_open or note_open or trade_open or craft_open or shop_open or bed_open or skills_open or books_open or dev_open or diff_open or trunk_open or pet_of != null or ask != null or page != ""
+	var any := build_open or note_open or trade_open or craft_open or shop_open or bed_open or skills_open or books_open or diff_open or trunk_open or pet_of != null or ask != null or page != ""
 	pet_of = null
 	ask = null
 	page = ""
@@ -1199,7 +1207,6 @@ func close_text() -> bool:
 	bed_open = false
 	skills_open = false
 	books_open = false
-	dev_open = false
 	diff_open = false
 	_close_trunk()
 	return any
@@ -1208,7 +1215,8 @@ func close_text() -> bool:
 ## 열린 창을 모두 닫아요. 닫은 게 있으면 true
 func close_menus() -> bool:
 	var any := close_text()
-	any = hud.close_help() or bag_open or body_open or any
+	any = hud.close_help() or bag_open or body_open or hud.admin.visible or any
+	hud.admin.visible = false
 	bag_open = false
 	body_open = false
 	any = lift.step_out() or lock_panel.open or any
@@ -1216,8 +1224,18 @@ func close_menus() -> bool:
 	return hud.close_world_map() or any
 
 
+## 관리자 창을 여닫아요. 처음 열면 관리자 모드도 켜져요. 끄는 건 창 안의 단추예요
+func _toggle_admin() -> void:
+	Sfx.play("ui")
+	hud.admin.visible = not hud.admin.visible
+	if hud.admin.visible:
+		if not admin.used:
+			admin.switch(true)
+		hud.admin.show_tab(hud.admin.tab)
+
+
 func can_save() -> bool:
-	return player.in_safe_zone and not player.dead and not player.is_busy()
+	return player.in_safe_zone and not player.dead and not player.is_busy() and not admin.used
 
 
 func _close_trunk() -> void:
@@ -1317,78 +1335,6 @@ func mount_saved(id: String) -> void:
 			player.vehicle = v
 			player.position = v.position
 			return
-
-
-# ---------------------------------------------------------------- 개발용 (F4)
-
-func _dev_menu_text() -> String:
-	return "\n".join([
-		"개발용 시험 메뉴   (게임을 만들면서 시험해 보는 용도다. F4: 닫기)", "",
-		"  1   자전거 소환", "  2   오토바이 소환", "  3   자동차 소환 (누를 때마다 다른 차)",
-		"  4   보트 소환 (가까운 물 위에)", "  5   헬기 소환", "  6   경비행기 소환 (가까운 도로 위에)", "",
-		"  7   탈것 숙련도 전부 최고로, 교본 전부 받기", "  8   총 하나와 탄약, 맞는 부착물 받기 (누를 때마다 다음 총)", "  9   연료통 5개 받기",
-		"  0   부품 10개 받기",
-	])
-
-
-func _dev_key(n: int) -> String:
-	var kinds: Array[String] = ["bicycle", "motorcycle", "car", "boat", "helicopter", "plane"]
-	if n >= 1 and n <= 6:
-		var kind := kinds[n - 1]
-		if n == 3:
-			var cars: Array = Vehicle.KINDS.keys().filter(func(k: String) -> bool: return Vehicle.KINDS[k]["skill"] == "drive")
-			kind = cars[_dev_count % cars.size()]
-		var probe := Vehicle.new()
-		probe.kind = kind
-		probe.world = world
-		var here := world.cell_of(player.position)
-		var spot := Vector2i(-1, -1)
-		var best := INF
-		for dy in range(-60, 61):
-			for dx in range(-60, 61):
-				var d := Vector2(dx, dy).length_squared()
-				if d >= best or d < 2.0:
-					continue
-				if probe.fits(world.center_of(here + Vector2i(dx, dy))):
-					best = d
-					spot = here + Vector2i(dx, dy)
-		probe.free()
-		if spot.x < 0:
-			return "가까이에 %s을(를) 놓을 자리가 없다" % Vehicle.KINDS[kind]["name"]
-		_dev_count += 1
-		var id := "dev,%d,%d" % [Time.get_ticks_msec(), _dev_count]
-		var v := _make_vehicle({"id": id, "kind": kind, "x": world.center_of(spot).x, "y": world.center_of(spot).y,
-			"dir": 0.0, "fuel": Vehicle.KINDS[kind]["tank"], "hp": Vehicle.KINDS[kind]["hp"], "keyed": true, "air": false, "tint": _dev_count % 12,
-			"shells": Vehicle.GUNS[Vehicle.KINDS[kind]["gun"]]["rounds"] if Vehicle.KINDS[kind].has("gun") else 0})
-		v.used = true
-		_veh_used[id] = true
-		return "%s을(를) %d칸 떨어진 곳에 놓았다" % [v.label(), int(sqrt(best))]
-	if n == 7:
-		for skill: String in player.prof:
-			player.prof[skill] = Books.MAX_LEVEL
-		for skill in Books.ORDER:
-			for lv in range(1, Books.MAX_LEVEL + 1):
-				player.add_item("book:%s%d" % [skill, lv], 1)
-		return "탈것 숙련도를 전부 최고로 올리고 교본을 받았다"
-	if n == 8:
-		var guns := Arsenal.GUNS.keys()
-		var id: String = guns[_dev_gun % guns.size()]
-		_dev_gun += 1
-		player.give_weapon(id)
-		player.hold(id, false) if player.equipped != id else null
-		player.mags[id] = Gear.WEAPONS[id]["mag"]
-		player.add_item("ammo:" + Gear.WEAPONS[id]["ammo"], int(Gear.WEAPONS[id]["mag"]) * 3)
-		for mod: String in Arsenal.MODS:
-			if Arsenal.fits(id, mod) and player.get_item("mod:" + mod) == 0:
-				player.add_item("mod:" + mod, 1)
-		return "%s을(를) 들었다 (%d / %d)" % [Gear.WEAPONS[id]["name"], (_dev_gun - 1) % guns.size() + 1, guns.size()]
-	if n == 9:
-		player.add_item("fuel", 5)
-		return "연료통 5개를 받았다"
-	if n == 0:
-		player.add_item("part", 10)
-		return "부품 10개를 받았다"
-	return ""
 
 
 func _show_start(screen: StartScreen) -> void:

@@ -74,7 +74,7 @@ func text() -> String:
 		"  0   %s" % ("저장하고 끝내기" if main.can_save() else "끝내기"),
 	]
 	if not main.can_save():
-		lines.append("        안전 구역 밖이라 지금은 저장할 수 없다")
+		lines.append("        관리자 모드를 켠 판은 저장하지 않는다" if main.admin.used else "        안전 구역 밖이라 지금은 저장할 수 없다")
 	if _sure != "":
 		lines.append("")
 		lines.append("한 번 더 누르면 %s" % ("처음 화면으로 간다" if _sure == "title" else "끝낸다") + ". 마지막 저장 뒤에 한 일은 사라진다")
