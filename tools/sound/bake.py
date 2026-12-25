@@ -111,6 +111,15 @@ def wheeze(g, i):          # 숨만 남은 목소리
 def gurgle(g, i):          # 목에 물이 찬 뚱뚱한 놈
     return room(voice(g, g.uniform(1.4, 2.0), [(0, 58), (0.4, 76), (1, 44)], ["o", "u", "o"], SWELL, 0.74, 0.9, 0.35, 0.8, 1.0, 3.2), g, 0.4, 0.15)
 
+def cry(g, i):             # 갓난아이: 숨이 넘어가게 세 번. 목이 쉬어서 한 옥타브 아래가 섞여요
+    out = np.zeros(int(3.3 * R)); at = 0.05; hz = [430, 470, 395][i]
+    for k in range(3):
+        d = g.uniform(0.62, 0.95); top = hz * g.uniform(1.0, 1.12)
+        put(out, voice(g, d, [(0, top * 0.82), (0.18, top * 1.12), (0.6, top), (1, top * 0.72)], ["x", "a", "a", "x"], [(0, 0), (0.1, 1), (0.75, 0.85), (1, 0)], 1.32, 0.55, 0.25, 0.45, 0.25, 2.2, 0.03, 3600), at, 1 - 0.12 * k)
+        at += d + 0.06; m = int(0.2 * R)
+        put(out, band(noise(g, m), 900, 4200) * np.hanning(m), at, 0.16); at += g.uniform(0.2, 0.32)
+    return room(out, g, 0.7, 0.22)
+
 def snarl(g, i):           # 나를 봤을 때: 숨을 들이켜다 터지는 괴성
     hz = g.uniform(125, 170) * (1.45 if i == 2 else 1); d = g.uniform(0.95, 1.35)
     a = voice(g, 0.22, [(0, hz * 0.8), (1, hz * 1.4)], ["x", "i"], [(0, 0), (0.8, 0.45), (1, 0.2)], 1, 1, 1, 0.2, 0, 1.4)
@@ -483,7 +492,7 @@ def death(g, i):
 # ---------------------------------------------------------------- 무엇을 몇 개나. 크기는 제일 큰 값 기준
 
 ONE = {  # 이름: (만드는 함수, 몇 가지, 크기)
-    "groan": (groan, 9, 0.55), "wheeze": (wheeze, 2, 0.45), "gurgle": (gurgle, 3, 0.6), "alert": (snarl, 4, 0.8), "lunge": (lunge, 4, 0.7), "zdie": (zdie, 4, 0.65), "click": (clicker, 3, 0.6),
+    "groan": (groan, 9, 0.55), "wheeze": (wheeze, 2, 0.45), "gurgle": (gurgle, 3, 0.6), "alert": (snarl, 4, 0.8), "lunge": (lunge, 4, 0.7), "zdie": (zdie, 4, 0.65), "cry": (cry, 3, 0.7), "click": (clicker, 3, 0.6),
     "roar": (roar, 2, 0.95), "stomp": (stomp, 3, 0.95), "far": (far, 5, 0.6), "far_scream": (far_scream, 2, 0.55), "far_shots": (far_shots, 3, 0.6), "far_dog": (far_dog, 2, 0.5), "far_metal": (far_metal, 3, 0.5),
     "far_door": (far_door, 2, 0.6), "far_siren": (far_siren, 1, 0.45), "thunder": (rumble, 2, 0.95), "hurt": (person, 3, 0.6), "shout": (shout, 2, 0.6), "chatter": (chatter, 8, 0.45), "squelch": (squelch, 2, 0.4), "cough": (cough, 2, 0.5), "pant": (pant, 3, 0.4),
     "step": (step_road, 5, 0.4), "step_grass": (step_grass, 4, 0.32), "step_wood": (step_wood, 4, 0.42), "step_snow": (step_snow, 3, 0.36), "drag": (drag, 5, 0.42),

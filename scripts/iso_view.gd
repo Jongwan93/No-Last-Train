@@ -22,6 +22,7 @@ const STAINS_MAX := 160
 const BED_TOP := 0.22                  # 침대 위에 누웠을 때의 높이 (1층 높이를 1로 쳐서)
 const GROUND_WET := ".,:~"            # 빗방울이 튀는 칸
 var bodies: Corpses               # 쓰러져 있는 것들 (corpses.gd)
+var infants: Infants
 var under: Array = []                # 바닥에 놓인 것을 그리는 것들 (draw_on을 가진 노드. main.gd가 넣어요)
 var over: Array[Node] = []            # draw_over(self)를 가진 것들. 건물보다 나중에 그려요 (하늘에 뜬 것, 연기)
 var _booms: Array[Dictionary] = []   # 터지는 중인 것들
@@ -3120,6 +3121,10 @@ func _draw_furniture(cell: Vector2i) -> void:
 		# 다 뒤진 가구는 조금 어두워요.
 		var tone := 1.0 if not f["searched"] or Buildings.FURNITURE[f["type"]]["loot"] == "" else 0.84
 		_prop_art("f_%s/%d" % [f["type"], rot], _iso_t(cell.x + 0.5, cell.y + 0.5), Color(tone, tone, tone))
+		if infants != null and Infants.BEDS.has(f["type"]):
+			infants.draw_in(self, cell, f["type"])
+		return
+	if not FURN_ART.has(f["type"]):
 		return
 	# 조각마다 칸 안의 자리를 구한 다음, 뒤에 있는 것부터 그려요.
 	var parts: Array[Array] = []
@@ -4025,6 +4030,8 @@ static func _zombie_tint(kind: String, salt: int) -> Array:
 			return ["zsold", Art.tints(Color("5f6349"), skin, Color("55583f"), Color("2f2a22"), HAIR[0], Color("555b3e"), Color("575d42"))]
 		"kid":
 			return dead_child(1 + salt % 2, Survivor.KID_COATS[salt / 2 % Survivor.KID_COATS.size()], rag[1], salt)
+		"mother":
+			return ["zmom", Art.tints(rag[0].lightened(0.12), skin, rag[1].lightened(0.1), Color("35302a"), HAIR[salt / 3 % HAIR.size()], Infants.WRAPS[salt % 4])]
 		"giant":
 			return ["zhulk", Art.tints(Color("5a5048"), Color("9a8a7c"), Color("3d3c40"), Color("2a2622"), HAIR[0])]
 		"listener":

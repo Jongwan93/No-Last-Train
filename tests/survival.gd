@@ -517,3 +517,28 @@ func sound(m) -> void:
 	ok(m._walled(w.center_of(home)), "muffled through walls"); p.position = w.center_of(c + Vector2i(1, 1)); ok(not m._walled(w.center_of(c + Vector2i(6, 6))), "clear in the open"); ok(p._floor_sound() != "step_wood", "outside: " + p._floor_sound())
 	w.season = 1; w.darkness = 0.0; a._listen(); var none: float = a._flies; m.corpses.add(p.position + Vector2(40, 0), Vector2.RIGHT, "walker", 0); a._listen(); ok(a._flies <= none, "fresh: no flies"); m.corpses.list[-1]["at"] -= 4000.0; a._listen(); ok(a._flies > 0.5, "flies find the rot %.2f" % a._flies); w.season = 3; a._listen(); ok(a._flies == 0.0, "not in winter")
 	p.health = 12.0; ok(a.mix(false, false)["heart"] > 0.7, "badly hurt"); p.died.emit(); sc._feel(); await wait(0.1); p.dead = true; ok(sc.mix().values().max() == 0.0, "silence after death")
+## 갓난아이 좀비: 걷지 못하고 울어서 부르기만 해요. 엄마가 쓰러진 자리나 신생아실에만 있어요
+func infants(m) -> void:
+	quiet(m); var w = m.world; var p = m.player; var I: Infants = m.infants; p.set_process(false); w.darkness = 0.0; Art.ready(); clear_all(m)
+	ok(Art.layers("infant", "cry", 5).size() > 0 and Art.layers("infant", "hush", 5).size() > 0 and Art.has("f_incubator/0") and Art.has("f_crib/3") and Sfx.has("cry"), "pictures and a cry")
+	for pose in ["shamble", "reach", "lunge", "down"]: ok(not Art.layers("zmom", Art.frame("zmom", Vector2(1, 0.3), 1.0, true, true, pose, 0.5, 1.0)[0], 3).is_empty(), "a mother: " + pose)
+	var z = m.make_zombie_at(p.position + Vector2(400, 0), "mother"); z.set_process(false); await wait(0.4); ok(I.loose.is_empty() and I._spots.size() == 1, "still in her arms"); w.make_noise(z.position, 500.0); await wait(0.1); ok(I.awake.size() == 1, "a loud noise wakes it"); ok(I.near == "", "too far to reach")
+	z.position = p.position + Vector2(40, 0); z.hurt(9999.0, p.position); await wait(0.5); ok(I.loose.size() == 1 and I._spots.size() == 1, "left on the ground"); ok(m.zombies.get_children().filter(func(x): return x.kind == "mother" and not x.is_queued_for_deletion()).is_empty() and m.corpses.list[-1]["kind"] == "mother", "only her body")
+	p.position = I.loose[0]["pos"] + Vector2(30, 0); await wait(0.5); ok(I.awake.size() == 1 and I.near != "", "wakes when I come close"); ok(I.loose[0]["pos"].distance_to(p.position) < 31.0, "it cannot follow")
+	# 울음이 둘레를 불러요
+	var far = m.make_zombie_at(p.position + Vector2(0, 430), "walker"); far.set_process(false); for i in 60:
+		await wait(0.1)
+		if far.state != 0: break
+	ok(far.state != 0, "the cry brings them"); ok(p.vit.stress > 0.0, "hard to listen to")
+	p.set_process(true); ok(I.touch(), "a hand on the blanket"); await wait(3.2); ok(I.awake.is_empty() and I.near == "" and not I.touch(), "quiet now"); w.make_noise(p.position, 600.0); await wait(0.4); ok(I.awake.is_empty(), "stays quiet"); p.set_process(false)
+	var d: Dictionary = JSON.parse_string(JSON.stringify(I.to_save())); I.from_save({}); ok(I.loose.is_empty(), "none"); I.from_save(d); ok(I.loose.size() == 1 and I.hushed.size() == 1, "remembered"); w.now += Infants.QUIET + 10.0; p.position += Vector2(200, 0); w.make_noise(I.loose[0]["pos"], 600.0); await wait(0.3); ok(I.awake.size() == 1, "but not for ever")
+	Difficulty.kids_turn = false; await wait(0.4); ok(I._spots.is_empty() and I.awake.is_empty(), "switched off"); Difficulty.kids_turn = true
+	var beds := 0; for x in 70: for y in 10: beds += int(I.in_bed(Vector2i(x, y), 3))
+	ok(beds > 60 and beds < 140, "one bed in seven (%d of 700)" % beds); var n := 0; var rng := RandomNumberGenerator.new(); rng.seed = 5
+	if not w.test_map:
+		var res: Vector2i = Vector2i(-1, -1); for i in w.plan.kind.size():
+			if w.plan.kind[i] == Region.RES: res = Vector2i(i % Region.SW, i / Region.SW); break
+		for i in 20000: n += int(m._day_kind(rng, res * 64 + Vector2i(30, 30)) == "mother")
+		ok(n > 0 and n < 40, "almost never in the street (%d of 20000)" % n)
+func clear_all(m) -> void:
+	for z in m.zombies.get_children(): z.queue_free()

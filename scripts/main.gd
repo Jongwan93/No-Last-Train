@@ -61,6 +61,7 @@ var lock_panel: LockPanel
 var events: WorldEvents           # 헬기, 보급품, 떠도는 무리
 var radio: Radio
 var corpses: Corpses
+var infants: Infants
 var music: Music
 var garage: Garage
 var company: Company
@@ -329,6 +330,13 @@ func _ready() -> void:
 	corpses.player = player
 	add_child(corpses)
 	player.corpses = corpses
+	infants = Infants.new()
+	infants.main = self
+	infants.world = world
+	infants.player = player
+	add_child(infants)
+	view.under.append(infants)
+	view.infants = infants
 	ambience.corpses = corpses
 	view.bodies = corpses
 	fire = Fire.new()
@@ -509,7 +517,7 @@ func _process(delta: float) -> void:
 		fire_lamp.energy = cycle.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
 	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + radio.eaves.marks()
-	player.talk_hint = forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null else choices.hint())
+	player.talk_hint = forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null else (choices.hint() if infants.near == "" else infants.hint()))
 	hud.refresh(player)
 	_update_settlements(delta)
 	if not _raid_checked and not cycle.is_night and cycle.clock >= _raid_time:
@@ -792,7 +800,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						_touch_pet()
 					elif player.near_lift:
 						lift.press()
-					elif player.vehicle == null and (forts.touch() or story.touch() or people.touch() or choices.touch()):
+					elif player.vehicle == null and (infants.touch() or forts.touch() or story.touch() or people.touch() or choices.touch()):
 						pass
 					elif player.near_note.x >= 0:
 						read_note()
@@ -1958,6 +1966,9 @@ func _day_kind(rng: RandomNumberGenerator, cell: Vector2i) -> String:
 	if world.plan.places.get(world.sector_key(cell), "") == "military" or site in ["fort_post", "fort_army"]:
 		return "soldier" if rng.randf() < 0.6 else kind
 	var r := rng.randf()
+	# 아기를 안은 채 변한 엄마. 도시를 며칠 돌아다녀도 한 번 볼까 말까예요
+	if Difficulty.kids_turn and world.plan.kind_at(world.sector_key(cell)) in [Region.RES, Region.COM] and rng.randf() < 0.0007:
+		return "mother"
 	# 학교에는 그때 그 아이들이 남아 있어요
 	if Difficulty.kids_turn and r > 1.0 - (0.22 if world.plan.places.get(world.sector_key(cell), "") == "school" else (0.025 if world.plan.kind_at(world.sector_key(cell)) == Region.RES else 0.0)):
 		return "kid"

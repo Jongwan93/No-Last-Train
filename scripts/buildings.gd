@@ -65,6 +65,8 @@ const FURNITURE := {
 	"lectern": {"name": "교탁", "loot": "desk"},
 	"plant": {"name": "화분", "loot": ""},
 	"curtainbed": {"name": "병실 침대", "loot": ""},
+	"incubator": {"name": "인큐베이터", "loot": ""},
+	"crib": {"name": "아기 침대", "loot": ""},
 	"scanner": {"name": "검사 기계", "loot": ""},
 	"gondola": {"name": "상품 진열대", "loot": "goods"},
 	"opencase": {"name": "냉장 진열장", "loot": "snack"},

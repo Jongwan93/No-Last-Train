@@ -805,3 +805,11 @@ func shot_turned(m) -> void:
 		var to: Vector2 = m.world._free_spot(at + [Vector2(-70, 30), Vector2(40, 60), Vector2(90, -20), Vector2(-20, -80)][i]); kids[i].position = to; var z = m.people.lie_down(kids[i]); z.set_process(false); z.look = Vector2(at.x - to.x - at.y + to.y, at.x - to.x + at.y - to.y)
 		if i > 0: z.rise = 0.0; z.state = [0, 0, 2, 2][i]
 	await create_timer(0.8).timeout
+## 엄마 좀비와, 쓰러진 자리에 남은 포대기
+func shot_mother(m) -> void:
+	still(m); var w = m.world; var p = m.player; await create_timer(0.5).timeout
+	for z in m.zombies.get_children(): z.queue_free()
+	for i in 2:
+		var z = m.make_zombie_at(w._free_spot(p.position + [Vector2(70, 10), Vector2(-60, 60)][i]), "mother"); z.set_process(false); z.look = Vector2(0.3, 1) if i == 0 else Vector2(1, 0.4); z.state = 2
+	for i in 3: m.infants.loose.append({"pos": w._free_spot(p.position + [Vector2(20, 70), Vector2(100, 70), Vector2(-20, -60)][i]), "floor": 0, "salt": 11 + i * 7})
+	m.infants.hushed["l25"] = w.now + 9000.0; m.cam.zoom = Vector2.ONE * 2.4; await create_timer(1.2).timeout

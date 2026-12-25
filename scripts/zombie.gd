@@ -10,6 +10,7 @@ extends Node2D
 ##   soldier 군복을 입은 채 변한 놈. 방탄조끼와 철모 때문에 잘 안 쓰러져요.
 ##   half    허리 아래가 없는 놈. 시체처럼 엎드려 있다가 다가가면 기어 와요.
 ##   kid     물려서 변한 아이. 가볍고 빨라요. 쓰러진 자리에 한동안 누워 있다가 일어나요 (people.gd의 turned).
+##   mother  갓난아이를 안은 채 변한 엄마. 아주 드물어요. 품의 아이가 울어서 다른 놈들을 불러요 (infants.gd).
 ##   giant   거인. 아주 드물어요. 걸을 때마다 땅이 울려요. 소리를 지르고 나면 곧장 달려와서 앞에 있는 것을 다 부숴요. 벽에 부딪히면 한동안 못 일어나요.
 ## 위층이나 옥상에 있는 사람은 계단으로 쫓아와요 (floors.gd).
 
@@ -25,6 +26,7 @@ const KINDS := {
 	"soldier": {"speed": 160.0, "health": 130.0, "damage": 14.0, "bash": 16.0, "size": 1.0, "push": 0.8, "armor": 0.55},
 	"half": {"speed": 58.0, "health": 55.0, "damage": 11.0, "bash": 4.0, "size": 0.9, "push": 1.0},
 	"kid": {"speed": 186.0, "health": 45.0, "damage": 7.0, "bash": 5.0, "size": 0.72, "push": 1.4},
+	"mother": {"speed": 128.0, "health": 90.0, "damage": 10.0, "bash": 9.0, "size": 1.0, "push": 1.0},
 	"giant": {"speed": 118.0, "health": 1500.0, "damage": 46.0, "bash": 150.0, "size": 2.1, "push": 0.03},
 }
 
@@ -139,7 +141,7 @@ func heavy() -> bool:
 
 ## 목소리의 높낮이. 몸집이 클수록 낮고, 같은 놈은 늘 같은 목소리예요
 func throat() -> float:
-	return {"brute": 0.74, "fat": 0.92, "giant": 0.5, "kid": 1.42, "runner": 1.1}.get(kind, 1.0) * (0.94 + 0.12 * float(salt % 7) / 6.0)
+	return {"brute": 0.74, "fat": 0.92, "giant": 0.5, "kid": 1.42, "mother": 1.28, "runner": 1.1}.get(kind, 1.0) * (0.94 + 0.12 * float(salt % 7) / 6.0)
 
 
 ## 발을 끌며 걷는 소리. 가까이 있어야 들려요
@@ -445,6 +447,8 @@ func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> voi
 		elif not has_meta("by_fort") and position.distance_to(player.position) < 500.0:
 			player.vit.feel("guilt", 5.0, "작았다. 신발 끈이 두 번 묶여 있었다")
 		get_tree().call_group("fx_view", "corpse", position, look, kind, salt)
+		if kind == "mother":
+			get_tree().call_group("infants", "leave", self)
 		if kind == "fat":
 			_burst()
 		elif kind == "giant":

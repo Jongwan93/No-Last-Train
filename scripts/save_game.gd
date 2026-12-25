@@ -47,6 +47,7 @@ static func write(main: Node) -> bool:
 		"visits": main.visits.to_save(),
 		"story": main.story.to_save(),
 		"corpses": main.corpses.to_save(),
+		"infants": main.infants.to_save(),
 		"fire": main.fire.to_save(),
 		"events": main.events.to_save(),
 		"radio": main.radio.to_save(),
@@ -118,6 +119,7 @@ static func read(main: Node) -> bool:
 	main.visits.from_save(data.get("visits", {}))
 	main.story.from_save(data.get("story", {}))
 	main.corpses.from_save(data.get("corpses", []))
+	main.infants.from_save(data.get("infants", {}))
 	main.fire.from_save(data.get("fire", {}))
 	main.events.from_save(data.get("events", {}))
 	main.radio.from_save(data.get("radio", {}))

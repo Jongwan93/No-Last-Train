@@ -68,7 +68,7 @@ func thief(m) -> void:
 	await wait(0.2)
 	# 요새까지
 	Q.state["thief"] = {"day": m.cycle.day, "step": "nest", "took": {"can": 2}, "n": 1}; s = m.people._make(w._free_spot(p.position + Vector2(60, 0)), "roam", "", 1); s.mind = Q._mind("thief", ""); Q.cast["thief"] = s; Q._little_ones(s); a = Choices.CaseAsk.new(Q, s); m.open_ask(a)
-	var g: float = feels(m, "guilt"); ok(pick(a, m.forts.title(m.people.nearest_fort(true)) + "까지") and s.mind["kind"] == "kids" and s.mind["follow"], "come with me"); await wait(0.6); ok(is_instance_valid(s) and not Q.state.has("thief") and m.people.folk().size() == 3, "all three")
+	var g: float = feels(m, "guilt"); ok(pick(a, m.forts.title(m.people.nearest_fort(true)) + "까지") and s.mind["kind"] == "kids" and s.mind["follow"], "come with me"); await wait(0.6); ok(is_instance_valid(s) and not Q.state.has("thief") and m.people.folk().filter(func(x): return x.kid > 0).size() == 3, "all three")
 	Q.state["thief"] = {"day": m.cycle.day, "step": "nest", "took": {"can": 2}, "n": 1}; var t: Survivor = m.people._make(w._free_spot(p.position), "roam", "", 1); t.mind = Q._mind("thief", ""); Q.cast["thief"] = t; a = Choices.CaseAsk.new(Q, t); m.open_ask(a); c0 = p.get_item("can"); ok(pick(a, "도로") and p.get_item("can") == c0 + 2 and feels(m, "guilt") > g + 20.0, "took them back")
 
 func knock(m) -> void:

@@ -124,7 +124,7 @@ Some of the people you meet will come with you. They fight, carry things and nee
 
 Switch the radio to the handset band and turn the dial slowly. Raiders, soldiers and strangers are talking to each other, and they don't know you're listening. If raiders say they're coming tonight, they are. Climb a roof or wait for dark to hear farther.
 
-There are children out here too. One street is held by two adults and the eight orphans they look after, and they are always short of something. No person can hurt a child in this game, but the dead can: a child who is bitten too often lies still for a while, then gets up in the same coat. You can switch that off from the Esc menu.
+There are children out here too. One street is held by two adults and the eight orphans they look after, and they are always short of something. No person can hurt a child in this game, but the dead can: a child who is bitten too often lies still for a while, then gets up in the same coat. Very rarely you meet a mother who is still holding her baby. The baby cannot walk or bite. It only cries, and everything nearby comes to look. You can switch all of this off from the Esc menu.
 
 Stay in one hideout for a while and somebody may knock. Ask who it is, look through the gap, and decide whether to open. It could be a trader, a family asking for food, someone you helped weeks ago, or a man who is counting your windows.
 
