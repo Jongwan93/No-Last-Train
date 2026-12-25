@@ -240,7 +240,6 @@ func _process(delta: float) -> void:
 	if sees:
 		if state != State.CHASE:
 			Sfx.play("alert", position, 1.0, throat(), salt)
-			get_tree().call_group("score", "spotted", position)
 		state = State.CHASE
 		target = player.position
 		_lost = 0.0

@@ -499,17 +499,16 @@ func sound(m) -> void:
 	ok(list["one"].keys().all(func(id): return Sfx._sets[id].size() == int(list["one"][id])), "every take is loaded")
 	for z in m.zombies.get_children(): z.queue_free()
 	m.cycle.set_process(false); p.set_process(false); m.set_process(false); var c := yard(m, 9, 9); p.position = w.center_of(c + Vector2i(4, 4)); await wait(0.2)
-	# 음악: 고요 → 가까이 있다 → 쫓긴다 → 사그라든다
-	w.darkness = 0.0; sc._wave_on = false; sc._morning = 99.0; sc._was_hunted = 999.0; sc._feel(); var q: Dictionary = sc.mix(); ok(q.values().max() == 0.0, "a quiet day has no music %s" % q)
-	w.darkness = 1.0; sc._wave_on = true; q = sc.mix(); ok(q["dread"] > 0.8 and q["chase"] == 0.0, "night dread %s" % q)
-	var z = m.make_zombie_at(p.position + Vector2(200, 0)); z.set_process(false); z.set_meta("seen", 1.0); sc._feel(); q = sc.mix(); ok(q["tense"] > 0.25 and q["chase"] == 0.0, "one that has not seen me %s" % q)
-	z.set_meta("seen", 0.0); sc._feel(); ok(sc.mix()["tense"] == 0.0, "music does not tell on the hidden"); z.set_meta("seen", 1.0)
+	# 음악: 밤에는 밀려오지만, 좀비를 만나거나 쫓긴다고 나오지는 않아요
+	w.darkness = 0.0; sc._wave_on = false; sc._morning = 99.0; sc._feel(); var q: Dictionary = sc.mix(); ok(q.values().max() == 0.0, "a quiet day has no music %s" % q)
+	w.darkness = 1.0; sc._wave_on = true; q = sc.mix(); ok(q["dread"] > 0.8, "night dread %s" % q); var calm := q
+	var z = m.make_zombie_at(p.position + Vector2(200, 0)); z.set_process(false); z.set_meta("seen", 1.0); sc._feel(); ok(sc.danger and sc.mix() == calm, "meeting one plays nothing")
+	z.set_meta("seen", 0.0); sc._feel(); ok(not sc.danger, "music does not tell on the hidden"); z.set_meta("seen", 1.0)
 	var pack := [z]
 	for i in 3: pack.append(m.make_zombie_at(p.position + Vector2(150, 40 * i))); pack[-1].set_process(false)
 	for n in pack: n.state = Zombie.State.CHASE
-	sc._feel(); q = sc.mix(); ok(q["chase"] > 0.8, "drums when hunted %s" % q); await wait(0.8); ok(sc.level["chase"] > 0.4 and sc._play.playing, "they come in fast"); a._listen(); ok(a._fear > 0.5 and a.mix(false, false)["heart"] > 0.5, "my heart")
-	m.music.start("a", "left"); m.music.at = p.position; m.music.power = 99.0; ok(sc.mix()["dread"] == 0.0 and sc.mix()["chase"] > 0.3, "my tape comes first"); m.music.stop()
-	sc._sting = 0.0; sc._was_hunted = 99.0; ok(sc.spotted(p.position + Vector2(120, 0)) and not sc.spotted(p.position + Vector2(120, 0)), "a sting, once")
+	sc._feel(); ok(sc.mix() == calm, "nor does being hunted"); sc._wave_on = false; ok(sc.mix().values().max() == 0.0, "even in the quiet"); sc._wave_on = true; await wait(0.8); ok(sc._play.playing, "the night plays on"); a._listen(); ok(a._fear > 0.5 and a.mix(false, false)["heart"] > 0.5, "my heart")
+	m.music.start("a", "left"); m.music.at = p.position; m.music.power = 99.0; ok(sc.mix()["dread"] == 0.0, "my tape comes first"); m.music.stop()
 	ok(pack[0].throat() == pack[0].throat() and m.make_zombie_at(p.position, "brute").throat() < 0.9, "big ones are low")
 	for n in m.zombies.get_children(): n.queue_free()
 	# 벽 너머, 바닥, 파리

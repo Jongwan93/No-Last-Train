@@ -229,7 +229,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Barricaded streets, survivor groups that can thrive or fall, and traces to follow
 - [x] Army checkpoints, wrecked streets and new kinds of dead
 - [x] Burnt villages, an orphanage, and hard choices you can switch on and off
-- [x] Zombie voices, a score that follows the danger, and radios to listen in on
+- [x] Zombie voices, a sparse score for the night, and radios to listen in on
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 
