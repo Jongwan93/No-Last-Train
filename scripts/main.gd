@@ -65,6 +65,7 @@ var corpses: Corpses
 var infants: Infants
 var prison: Prison
 var funfair: Funfair
+var zoo: Zoo
 var music: Music
 var garage: Garage
 var company: Company
@@ -358,6 +359,12 @@ func _ready() -> void:
 	add_child(funfair)
 	view.funfair = funfair
 	ambience.funfair = funfair
+	zoo = Zoo.new()
+	zoo.main = self
+	zoo.world = world
+	zoo.player = player
+	add_child(zoo)
+	view.zoo = zoo
 	view.under.append(infants)
 	view.infants = infants
 	ambience.corpses = corpses

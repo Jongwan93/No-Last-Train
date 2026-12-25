@@ -36,6 +36,22 @@ const BEASTS := {
 	"dog": {"cell": Vector2i(84, 72), "foot": Vector2(42, 50), "anims": {"idle": 4, "walk": 8, "run": 8, "eat": 2, "bite": 4, "sit": 1, "lie": 1, "down": 1},
 		"high": 0.43, "long": 0.245, "chest": 0.125, "belly": 0.098, "rump": 0.108, "thin": 0.85, "neck": [0.19, 0.85, 0.088, 0.072], "head": [0.21, 0.082, 0.036],
 		"leg": [0.066, 0.032, 0.027], "ear": [0.1, 0.3, 0.034], "tail": [0.24, -0.5, 0.034, 0.024], "pale": true, "stride": 0.2, "paw": true},
+	# 동물원에서 나온 것들. stripe = [무늬 종류, 촘촘함, 굵기, 재질] (body.gdshader)
+	"tiger": {"cell": Vector2i(148, 112), "foot": Vector2(74, 74), "anims": {"idle": 2, "walk": 8, "stalk": 6, "run": 6, "eat": 1, "bite": 4, "sit": 1, "lie": 1, "down": 1},
+		"high": 0.64, "long": 0.47, "chest": 0.205, "belly": 0.185, "rump": 0.19, "thin": 0.82, "neck": [0.2, 0.55, 0.16, 0.135], "head": [0.17, 0.158, 0.09],
+		"leg": [0.115, 0.064, 0.056], "ear": [0.085, 0.62, 0.055], "tail": [0.78, 0.55, 0.036, 0.032], "pale": true, "stride": 0.3, "paw": true, "slack": 1.05, "stripe": [1, 7.0, 0.3, 2]},
+	"lioness": {"like": "tiger", "anims": {"idle": 2, "walk": 8, "run": 6, "bite": 4, "sit": 1, "lie": 1, "down": 1}, "stripe": [0, 0, 0, 0], "tuft": true},
+	"lion": {"like": "tiger", "anims": {"idle": 2, "walk": 8, "run": 6, "bite": 4, "sit": 1, "lie": 1, "down": 1}, "stripe": [0, 0, 0, 0], "tuft": true, "pale": false, "ruff": true, "chest": 0.22},
+	"bear": {"cell": Vector2i(148, 116), "foot": Vector2(74, 78), "anims": {"idle": 2, "walk": 8, "run": 6, "eat": 1, "sit": 1, "down": 1},
+		"high": 0.68, "long": 0.42, "chest": 0.29, "belly": 0.31, "rump": 0.3, "thin": 0.88, "neck": [0.2, 0.3, 0.23, 0.18], "head": [0.23, 0.165, 0.075], "muzzle": true,
+		"leg": [0.145, 0.1, 0.088], "ear": [0.06, 0.7, 0.055], "tail": [0.08, 0.6, 0.05, 0.04], "stride": 0.28, "paw": true, "slack": 1.03},
+	"zebra": {"like": "horse", "dirs": 8, "scale": 0.86, "anims": {"idle": 2, "walk": 8, "run": 6, "eat": 1, "down": 1}, "leg_mat": 0, "ear": [0.15, 0.3, 0.036], "stripe": [1, 8.5, 0.46, 2], "cell": Vector2i(136, 124), "foot": Vector2(68, 90)},
+	"giraffe": {"cell": Vector2i(196, 236), "foot": Vector2(98, 184), "anims": {"idle": 2, "walk": 6, "run": 4, "down": 1},
+		"high": 1.78, "long": 0.5, "chest": 0.35, "belly": 0.31, "rump": 0.28, "thin": 0.8, "neck": [1.7, 1.12, 0.21, 0.115], "head": [0.44, 0.13, 0.07], "leg_mat": 1,
+		"leg": [0.15, 0.075, 0.052], "ear": [0.17, 1.1, 0.036], "tail": [0.8, 1.35, 0.03, 0.02], "tuft": true, "knob": true, "stride": 0.5, "slack": 1.015, "stripe": [2, 4.6, 0.13, 1]},
+	"elephant": {"cell": Vector2i(248, 212), "foot": Vector2(124, 148), "anims": {"idle": 2, "walk": 6, "run": 4, "bite": 2, "down": 1},
+		"high": 1.62, "long": 0.68, "chest": 0.62, "belly": 0.7, "rump": 0.6, "thin": 0.84, "neck": [0.32, 0.4, 0.46, 0.4], "head": [0.3, 0.4, 0.24],
+		"leg": [0.3, 0.215, 0.19], "ear": [0.02, 0.4, 0.02], "tail": [0.8, 1.4, 0.05, 0.03], "trunk": true, "stride": 0.42, "paw": true, "slack": 1.012},
 	"cat": {"cell": Vector2i(56, 48), "foot": Vector2(28, 34), "anims": {"idle": 4, "walk": 8, "run": 8, "sit": 1, "down": 1},
 		"high": 0.235, "long": 0.155, "chest": 0.075, "belly": 0.072, "rump": 0.075, "thin": 0.88, "neck": [0.08, 0.7, 0.056, 0.05], "head": [0.075, 0.066, 0.04],
 		"leg": [0.04, 0.024, 0.021], "ear": [0.065, 0.3, 0.024], "tail": [0.32, -0.35, 0.022, 0.018], "pale": true, "patchy": 0.6, "stride": 0.12, "paw": true},
@@ -144,8 +160,12 @@ func _send(mat: ShaderMaterial, k: Dictionary, cell: Vector2i) -> void:
 			c = Color("26262a")
 		t.append(Vector4(c.r, c.g, c.b, 1.0 if i == 0 and k.get("wool", false) else e[1]))
 	for pair: Array in [["count", a.size()], ["pa", a], ["pb", b], ["pm", m], ["ps", s], ["tint", t], ["cell", Vector2(cell)], ["foot", k["foot"]],
-			["patchy", Vector4(k.get("patchy", 0.0), _f.x, _f.z, 5.3)], ["dust", 0.02]]:
+			["patchy", Vector4(k.get("patchy", 0.0), _f.x, _f.z, 5.3)], ["stripe", _four(k.get("stripe", [0, 0, 0, 0]))], ["dust", 0.02]]:
 		mat.set_shader_parameter(pair[0], pair[1])
+
+
+func _four(a: Array) -> Vector4:
+	return Vector4(a[0], a[1], a[2], a[3])
 
 
 func _bone(a: Vector3, ra: float, b: Vector3, rb: float, mat: int, k := 0.03, squash := 0.0, front := Vector3.ZERO) -> void:
@@ -199,6 +219,15 @@ func _beast(k: Dictionary, anim: String, t: float) -> void:
 			bob = 0.012 * h * cos(ph * 2.0)
 			up += 0.05 * cos(ph * 2.0)
 			wag = 0.15 * sin(ph)
+		"stalk":
+			# 배를 낮추고 소리 없이 다가가요
+			for i in 4:
+				feet[i] = _step(t + [0.75, 0.25, 0.0, 0.5][i], st * 0.6, h * 0.08, 0.7)
+			bob = -0.24 * h
+			up = 0.02
+			nod = -0.12
+			tail_at = 0.75
+			wag = 0.1 * sin(ph)
 		"run":
 			for i in 4:
 				feet[i] = _step(t + [0.42, 0.52, 0.0, 0.1][i], st * 1.25, h * 0.3, 0.4)
@@ -273,7 +302,35 @@ func _beast(k: Dictionary, anim: String, t: float) -> void:
 	var back: Vector3 = top + hd * float(head[1]) * 0.35 + hu * float(head[1]) * 0.15
 	var nose: Vector3 = back + hd * float(head[0])
 	_bone(back, head[1], back.lerp(nose, 0.45), lerpf(head[1], head[2], 0.55), hm, 0.03, 0.88)
-	_bone(back.lerp(nose, 0.45), lerpf(head[1], head[2], 0.6), nose, head[2], hm if not k.get("pale", false) else 1, 0.03, 0.9)
+	_bone(back.lerp(nose, 0.45), lerpf(head[1], head[2], 0.6), nose, head[2], hm if not (k.get("pale", false) or k.get("muzzle", false)) else 1, 0.03, 0.9)
+	if k.get("ruff", false):
+		# 사자의 갈기: 얼굴을 두르고 가슴까지 내려와요
+		for i in 8:
+			var a := TAU * i / 8.0
+			var c: Vector3 = back - hd * 0.09 + hu * cos(a) * 0.13 + _s * sin(a) * 0.14
+			_bone(c, 0.088, c - hd * 0.1 + hu * cos(a) * 0.03 - UP * 0.02, 0.07, 1, 0.05)
+		_bone(root + nd * 0.05, 0.215, root - nrm * 0.12, 0.17, 1, 0.08, 0.9)
+		_bone(top, 0.19, root, 0.2, 1, 0.08, 0.9)
+	if k.get("trunk", false):
+		# 코끼리: 늘어뜨린 코, 부채 같은 귀, 상아
+		var sway := sin(ph) * (0.1 if anim != "down" else 0.0)
+		var lift := 1.0 if anim == "bite" else 0.0
+		var p0: Vector3 = nose - hd * 0.05
+		var p1: Vector3 = p0 + _f * (0.2 + 0.2 * lift) - UP * (0.38 - 0.25 * lift)
+		var p2: Vector3 = p1 + _f * (0.02 + 0.3 * lift + sway * 0.5) - UP * (0.5 - 0.6 * lift) + _s * sway * 0.6
+		var p3: Vector3 = p2 + _f * (0.16 + sway * 0.5) - UP * (0.3 - 0.7 * lift) + _s * sway
+		_bone(p0, 0.2, p1, 0.15, 0, 0.06)
+		_bone(p1, 0.15, p2, 0.105, 0, 0.05)
+		_bone(p2, 0.105, p3, 0.075, 0, 0.05)
+		for e: float in [-1.0, 1.0]:
+			var e0: Vector3 = back - hd * 0.12 + hu * 0.12 + _s * e * 0.34
+			var flap := 0.25 + 0.2 * sin(ph + 0.5)
+			var way := (_s * e * (0.55 + flap) - _f * 0.55).normalized()
+			_bone(e0 + UP * 0.05, 0.26, e0 + way * 0.34 - UP * 0.2, 0.36, 1, 0.05, 0.34, (way.cross(UP)).normalized())
+			_bone(e0 + way * 0.3 - UP * 0.2, 0.3, e0 + way * 0.24 - UP * 0.52, 0.14, 1, 0.05, 0.34, (way.cross(UP)).normalized())
+			var u0: Vector3 = nose + _s * e * 0.17 - hu * 0.06
+			_bone(u0, 0.055, u0 + _f * 0.24 - UP * 0.16, 0.047, 3, 0.02)
+			_bone(u0 + _f * 0.24 - UP * 0.16, 0.047, u0 + _f * 0.5 - UP * 0.1, 0.02, 3, 0.02)
 	if wool:
 		_bone(back + hu * 0.05 - hd * 0.03, 0.08, back + hu * 0.055 + hd * 0.01, 0.07, coat, 0.03)
 	var nm := 4 if k.get("snout", false) else 2
@@ -289,6 +346,10 @@ func _beast(k: Dictionary, anim: String, t: float) -> void:
 			var b0 := back + hu * 0.1 + _s * e * 0.08
 			_bone(b0, 0.026, b0 + _s * e * 0.12 + hu * 0.03, 0.022, 3, 0.02)
 			_bone(b0 + _s * e * 0.12 + hu * 0.03, 0.022, b0 + _s * e * 0.15 + hu * 0.14, 0.009, 3, 0.02)
+		if k.get("knob", false):
+			var b5 := back + hu * 0.1 + _s * e * 0.055 - hd * 0.03
+			_bone(b5, 0.03, b5 + hu * 0.13 - hd * 0.03, 0.026, 0, 0.02)
+			_bone(b5 + hu * 0.13 - hd * 0.03, 0.036, b5 + hu * 0.15 - hd * 0.03, 0.034, 2, 0.01)
 		if k.get("tusk", false):
 			var b1: Vector3 = nose - hd * 0.05 + _s * e * 0.055
 			_bone(b1, 0.017, b1 + hu * 0.08 + _s * e * 0.025, 0.008, 3, 0.01)
@@ -315,6 +376,8 @@ func _beast(k: Dictionary, anim: String, t: float) -> void:
 	var t2 := t1 + (td - UP * 0.15 * signf(tail_at)).normalized() * float(tl[0]) * 0.6
 	_bone(t0, tl[2], t1, lerpf(tl[2], tl[3], 0.5), tm, 0.03)
 	_bone(t1, lerpf(tl[2], tl[3], 0.5), t2, tl[3], tm, 0.03)
+	if k.get("tuft", false):
+		_bone(t2, 0.045, t2 + (t2 - t1).normalized() * 0.07, 0.03, 1 if k.get("ruff", false) else 2, 0.02)
 	if anim != "sit" and k.get("udder", false):
 		_bone(t2, 0.045, t2 - UP * 0.08, 0.02, 1, 0.02)
 	# 안장
@@ -346,6 +409,8 @@ func _beast(k: Dictionary, anim: String, t: float) -> void:
 			foot = _f * (hip.dot(_f) + 0.24 * h) + _s * side * wide * 1.25 + UP * float(leg[2])
 			bend = (UP + _f * 0.3).normalized()
 		var full := (h - (chest if front else rump) * 0.22) * 1.04
+		if k.has("slack"):
+			full = (h - (chest if front else rump) * 0.22 - float(leg[2]) * 1.2) * float(k["slack"])      # 무거운 짐승은 다리를 곧게 펴요
 		var knee := _knee(j0, foot, full * 0.5, full * 0.5, bend)
 		_bone(j0, leg[0] * (1.0 if front else 1.18), knee, leg[1], lm if lm == 0 else 0, 0.04)
 		_bone(knee, leg[1], foot, leg[2], lm, 0.02)

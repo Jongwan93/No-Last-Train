@@ -115,7 +115,7 @@ func _populate() -> void:
 
 
 static func _group_of(kind: String) -> String:
-	return "deer" if kind == "doe" else kind
+	return {"doe": "deer", "lioness": "lion"}.get(kind, kind)
 
 
 ## 지금 이 짐승이 나타날 만한지 (0~1). 새는 낮에 맑을 때, 들개는 밤에 변두리에서
@@ -188,7 +188,7 @@ func release(kind: String, at: Vector2, n: int) -> Array[Animal]:
 			if world.can_stand(p, 10.0, 0):
 				pos = p
 				break
-		var a := make("doe" if kind == "deer" and i > 0 else kind, pos, _herd, {})
+		var a := make({"deer": "doe", "lion": "lioness"}.get(kind, kind) if i > 0 else kind, pos, _herd, {})
 		a.hungry = hungry
 		a.home = at
 		out.append(a)

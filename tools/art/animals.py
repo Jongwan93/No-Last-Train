@@ -17,7 +17,8 @@ def frames(path, dirs, n, cw, ch, foot, own, R=R):
     mat = np.where(mat == 11, -1, mat)
     lay = layers(rgb, mat, sorted(GAIN), R)
     polish(lay, 0.8)
-    fine = 5 if len(own) == 3 else 1      # 좀비는 장수가 많아서 색을 조금 거칠게 해요 (파일이 훨씬 작아져요)
+    big = os.path.basename(path).split("-")[0] in ("tiger", "lion", "lioness", "bear", "zebra", "giraffe", "elephant")
+    fine = 5 if len(own) == 3 or big else 1      # 좀비는 장수가 많아서 색을 조금 거칠게 해요 (파일이 훨씬 작아져요)
     out, w, h = {}, round(cw * R), round(ch * R)
     for k, (col, a) in stacked(lay).items():
         for d in range(dirs):
@@ -31,7 +32,7 @@ def frames(path, dirs, n, cw, ch, foot, own, R=R):
 
 def beast(path):
     who, anim, dirs, n, cw, ch, fx, fy = os.path.basename(path)[:-4].split("-")
-    return who, anim, int(dirs), int(n), frames(path, int(dirs), int(n), int(cw), int(ch), (int(fx), int(fy)), range(2, 9))
+    return who, anim, int(dirs), int(n), frames(path, int(dirs), int(n), int(cw), int(ch), (int(fx), int(fy)), range(2, 9), 1.25 if int(cw) > 190 else R)
 
 
 def ghoul(path):

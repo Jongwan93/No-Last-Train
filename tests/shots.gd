@@ -959,3 +959,31 @@ func shot_fair_mask(m) -> void:
 	for i in 4:
 		var z = m.make_zombie_at(o + Vector2(-60 + i * 40, -70 - i * 14)); var fur: Color = [Color("c88a4a"), Color("e8e2d4"), Color("d888a0"), Color("7f9fc8")][i]; z.set_process(false); z.set_physics_process(false); z.look = Vector2.from_angle(i * 1.2 + 0.4); z.set_meta("mask", fur); z.set_meta("look", ["zombie", Art.tints(fur, fur.darkened(0.12), fur.darkened(0.05), fur.darkened(0.3), fur)])
 	await create_timer(0.5).timeout
+
+## 동물원과 거기서 나온 것들
+func zoo(m, at: Vector2i, zoom: float, who := []) -> void:
+	m.zoo.set_process(false); await campus(m, "zoo", at, zoom); m.set_process(false); m.cycle.set_process(false)
+	for a in m.wildlife.get_children(): a.queue_free()
+	for z in m.zombies.get_children(): if z.position.distance_to(m.player.position) < 3000.0: z.queue_free()
+	m.player.set_process(false); m.player.set_physics_process(false); m.player.look = Vector2(0, -1); m.player.hurt_flash = 0.0
+	for e in who:
+		var a: Animal = m.wildlife.make(e[0], m.player.position + e[1], 77, {}); a.set_process(false); a.look = Vector2.from_angle(e[2]); a.anim = e[3]; a.anim_phase = 1.0; a.moving = e[3] in ["walk", "stalk"]; a.fast = false
+	m.player.health = 100.0; m._follow(); m.cam.reset_smoothing(); m.cam.zoom = Vector2.ONE * zoom; await create_timer(1.0).timeout; m.player.health = 100.0
+func shot_zoo_far(m) -> void: await zoo(m, Vector2i(31, 33), 0.34)
+func shot_zoo_mid(m) -> void: await zoo(m, Vector2i(31, 33), 0.75)
+func shot_zoo_gate(m) -> void: await zoo(m, Vector2i(9, 33), 1.0)
+func shot_zoo_pen(m) -> void: await zoo(m, Vector2i(17, 26), 1.6, [["tiger", Vector2(15, -315), 2.6, "walk"], ["tiger", Vector2(-190, -290), 0.9, "lie"]])
+func shot_zoo_lions(m) -> void: await zoo(m, Vector2i(44, 28), 1.5, [["lion", Vector2(-165, -345), 0.9, "lie"], ["lioness", Vector2(-45, -345), 2.4, "walk"], ["lioness", Vector2(-75, -465), 1.4, "sit"], ["lioness", Vector2(-270, -360), 0.2, ""]])
+func shot_zoo_giants(m) -> void: await zoo(m, Vector2i(30, 33), 1.0, [["elephant", Vector2(-190, -30), 0.7, "walk"], ["elephant", Vector2(-330, 60), 0.4, ""], ["giraffe", Vector2(190, -60), 2.3, ""], ["giraffe", Vector2(290, 30), 0.5, "walk"], ["zebra", Vector2(20, 120), 0.3, ""], ["zebra", Vector2(130, 150), 2.8, "walk"], ["bear", Vector2(-60, -130), 1.2, "sit"]])
+## 도심 한복판의 호랑이
+func shot_zoo_city(m) -> void:
+	m.zoo.set_process(false); still(m); var pl = m.world.plan; var key := Vector2i.ZERO; var best := 0
+	for i in range(pl.kind.size()):
+		var k := Vector2i(i % Region.SW, i / Region.SW)
+		if pl.kind[i] == Region.DOWN and pl.dense[i] > best and not pl.is_wet(k) and not pl.places.has(k): best = pl.dense[i]; key = k
+	m.player.position = m.world.center_of(key * 64 + Vector2i(1, 30)); await create_timer(3.0).timeout; m.player.position = m.world._free_spot(m.world.center_of(key * 64 + Vector2i(1, 30))); m.set_process(false)
+	for z in m.zombies.get_children(): if z.position.distance_to(m.player.position) < 600.0: z.queue_free()
+	m.player.set_process(false); m.player.set_physics_process(false); m.player.look = Vector2(0, -1)
+	for e in [["tiger", Vector2(60, -150), 1.9, "stalk"]]:
+		var a: Animal = m.wildlife.make(e[0], m.player.position + e[1], 77, {}); a.set_process(false); a.look = Vector2.from_angle(e[2]); a.anim = e[3]; a.moving = e[3] == "stalk"; a.anim_phase = 1.0
+	m.player.health = 100.0; m._follow(); m.cam.reset_smoothing(); m.cam.zoom = Vector2.ONE * 1.9; await create_timer(1.5).timeout; m.player.health = 100.0

@@ -24,6 +24,7 @@ const GROUND_WET := ".,:~"            # 빗방울이 튀는 칸
 var bodies: Corpses               # 쓰러져 있는 것들 (corpses.gd)
 var infants: Infants
 var funfair: Funfair
+var zoo: Zoo
 var under: Array = []                # 바닥에 놓인 것을 그리는 것들 (draw_on을 가진 노드. main.gd가 넣어요)
 var over: Array[Node] = []            # draw_over(self)를 가진 것들. 건물보다 나중에 그려요 (하늘에 뜬 것, 연기)
 var _booms: Array[Dictionary] = []   # 터지는 중인 것들
@@ -508,6 +509,7 @@ func _line_up() -> Array[Dictionary]:
 				actors.append({"depth": 1e12 if n is Animal and high > 1.0 else _depth(n.position, high) - (0.4 if n is Animal and n.dead() else 0.0), "node": n})
 	if funfair != null and not up:
 		funfair.line_up(self, actors)
+		zoo.line_up(self, actors)
 	if vehicles != null and not _within:
 		var around := _view.grow(220.0)
 		for car: Vehicle in vehicles.get_children():
@@ -1126,6 +1128,8 @@ func _draw_thing(cell: Vector2i, t: Dictionary, h: float, alpha: float) -> void:
 		Stadium.draw_wall(self, cell, t, alpha)
 		return
 	match t["id"]:
+		"zbar": Zoo.draw_bar(self, cell, t, alpha); return
+		"zgate": Zoo.draw_leaf(self, cell, t, alpha); return
 		"ride": return                  # 놀이기구는 통째로 줄 세워서 그려요 (funfair.gd의 line_up)
 		"fairbox": Funfair.draw_panel(self, cell, alpha); return
 		"fairlamp": Funfair.draw_lamp(self, cell, alpha); return
@@ -4575,8 +4579,8 @@ func _draw_animal(a: Animal) -> void:
 	elif a.state == Animal.State.FLY:
 		anim = "fly"
 	elif a.moving:
-		anim = "run" if a.fast else "walk"
-	elif anim == "":
+		anim = "stalk" if anim == "stalk" else "run" if a.fast else "walk"
+	elif anim in ["", "stalk"]:
 		anim = "idle"
 	var f := Art.beast(a.art(), a.look, anim, a.anim_phase, a.anim_t, _time + float(a.get_instance_id() % 97))
 	var hurt := clampf(a.hurt_flash / 0.2, 0.0, 1.0) * 0.6

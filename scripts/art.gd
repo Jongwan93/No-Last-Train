@@ -135,7 +135,7 @@ static func beast(who: String, look: Vector2, anim: String, ph: float, t: float,
 	var dirs := 16 if who == "horse" or who == "saddle" else 8
 	var n := frames.size() / dirs
 	var i := int(time * 1.6)
-	if anim in ["walk", "run", "fly"]:
+	if anim in ["walk", "run", "fly", "stalk"]:
 		i = int(fposmod(ph, TAU) / TAU * n)
 	elif anim == "bite":
 		i = clampi(int(t * n), 0, n - 1)

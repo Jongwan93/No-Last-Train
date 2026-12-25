@@ -51,7 +51,7 @@ func plan(m) -> void:
 	ok(bad == 0, "things follow the rules (%d)" % bad)
 	ok(stuck == 0, "nobody stands in a wall (%d)" % stuck)
 	for id in Traces.THINGS:
-		if not id in ["pwall", "ptower", "pgate", "pgateopen", "stand", "swall", "ride", "fairbox", "fairlamp", "stall", "cage", "offer", "bucket", "gate", "gateopen", "igateopen", "igatepost", "patch", "laundry", "alarm", "mrail", "msign", "mhole", "mup", "mstep", "mpillar", "mgate", "mticket", "mstop", "plate", "msignexit", "mmap"]: ok(kinds.has(id) or id == "paint", "there is a " + id)
+		if not id in ["pwall", "ptower", "pgate", "pgateopen", "stand", "swall", "ride", "fairbox", "fairlamp", "stall", "zbar", "zgate", "cage", "offer", "bucket", "gate", "gateopen", "igateopen", "igatepost", "patch", "laundry", "alarm", "mrail", "msign", "mhole", "mup", "mstep", "mpillar", "mgate", "mticket", "mstop", "plate", "msignexit", "mmap"]: ok(kinds.has(id) or id == "paint", "there is a " + id)
 ## 막은 골목: 동네 안에 있고, 담은 거의 다 집이고, 가구는 집과 집 사이와 골목 양 끝에만 있어요. 들판에는 없어요
 func blocks(m) -> void:
 	for sd in [777, 5]:

@@ -14,6 +14,7 @@ uniform float ppm = 35.0;           // 1미터가 몇 픽셀인지 (최종 그�
 uniform vec2 cell = vec2(96.0, 112.0);
 uniform vec2 foot = vec2(48.0, 90.0);
 uniform vec4 patchy = vec4(0.0);    // 짐승의 얼룩: x = 얼룩이 시작되는 정도(0이면 없음), yz = 몸이 향한 쪽, w = 씨앗
+uniform vec4 stripe = vec4(0.0);    // 짐승의 줄무늬: x = 1 줄무늬(호랑이, 얼룩말), 2 그물무늬(기린), y = 촘촘함, z = 굵기, w = 무늬의 재질
 uniform vec4 gore = vec4(0.0);       // 벌어진 입, 드러난 갈비뼈, 눈 (0 허연 눈, 1 없음, 2 붉은 눈), 불에 탄 정도
 uniform float torn = 0.0;           // 옷이 찢어진 정도
 uniform float head_k = 1.0;         // 머리의 크기
@@ -94,6 +95,22 @@ void fragment() {
 		if (patchy.x > 0.0 && mat == 0) {
 			vec3 o = vec3(dot(p.xz, patchy.yz), p.y, dot(p.xz, vec2(-patchy.z, patchy.y)));
 			if (noise(o * 3.4 + patchy.w) > patchy.x) mat = 1;
+		}
+		if (stripe.x == 1.0 && mat < 2) {
+			// 뼈대를 가로지르는 줄: 몸통에서는 세로로, 다리와 꼬리에서는 고리로 보여요
+			float w = q.y * stripe.y + 1.7 * noise(p * 5.0 + 3.0) + 0.5 * noise(p * 14.0);
+			float s1 = abs(fract(w) - 0.5) * 2.0;
+			if (s1 < stripe.z * (0.55 + 0.9 * noise(p * 7.0 + 11.0)) * (mat == 1 ? 0.6 : 1.0)) mat = int(stripe.w);
+		} else if (stripe.x == 2.0 && mat == 0) {
+			vec3 o = vec3(dot(p.xz, patchy.yz), p.y, dot(p.xz, vec2(-patchy.z, patchy.y))) * stripe.y;
+			o += 0.35 * vec3(noise(o * 1.7), noise(o * 1.7 + 5.0), noise(o * 1.7 + 9.0));
+			float d1 = 9.0; float d2 = 9.0; vec3 c0 = floor(o);
+			for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+				vec3 c = c0 + vec3(float(x), float(y), float(z));
+				float d = length(o - c - vec3(hash(c), hash(c + 7.1), hash(c + 13.7)));
+				if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+			}
+			if (d2 - d1 < stripe.z) mat = int(stripe.w);
 		}
 		int kind = int(pm[who].z);
 		vec3 qn = q + seed;

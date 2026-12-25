@@ -167,3 +167,65 @@ func fair(m) -> void:
 	var masks := 0; for i in 80: var z = m.make_zombie_at(w.center_of(o + Vector2i(30, 38))); z.set_meta("nest", key)
 	F._dress(key); for z in m.zombies.get_children(): masks += int(z.has_meta("mask"))
 	ok(masks > 0 or not Art.ready(), "%d in costume" % masks)
+
+## 동물원의 모양: 우리 넷이 모두 열려 있어서 안까지 걸어 들어가요
+func zooland(m) -> void:
+	for sd in [777, 5, 91]:
+		var p := Region.new(sd); var key: Vector2i = p.places.find_key("zoo"); var s := Sector.generate(p, key); var o := key * 64; var got := reach(s, o + Vector2i(1, 32)); var n := {}
+		for c in s.things: n[s.things[c]["id"]] = n.get(s.things[c]["id"], 0) + 1
+		print(n); ok(n.get("zbar", 0) > 230 and n.get("zgate", 0) == 4 and n.get("board", 0) >= 4 and n.get("note", 0) >= 3, "bars, gates and signs"); ok(s.buildings.size() == 2, "two buildings")
+		for q in Zoo.PENS:
+			var r: Rect2i = q["r"]; var walk := 0; var wet := 0; var rock := 0
+			for y in range(r.position.y + 1, r.end.y - 1): for x in range(r.position.x + 1, r.end.x - 1): walk += int(got.has(o + Vector2i(x, y))); wet += int(s.tile_at(o + Vector2i(x, y)) == "~"); rock += int(s.tile_at(o + Vector2i(x, y)) == "R")
+			ok(walk > 120 and wet > 15 and rock > 3, "%s: %d floor, %d water, %d rock" % [q["who"], walk, wet, rock]); s.set_tile(o + q["door"], "J"); s.set_tile(o + q["door"] + Vector2i(1, 0), "J")
+		var shut := reach(s, o + Vector2i(1, 32)); ok(Zoo.PENS.all(func(q): return not shut.has(o + q["r"].get_center() + Vector2i(0, 5))), "no other way in"); ok(got.has(o + Vector2i(38, 32)), "into the aviary")
+	await process_frame
+## 떼: 도시를 떠돌고, 내 가까이에서 풀려나고, 쓰러뜨리면 다시는 안 나와요
+func zoo(m) -> void:
+	await create_timer(0.4).timeout; var w = m.world; var p = m.player; var Z = m.zoo; m.wildlife.auto = false; m.wildlife.set_process(false); Z.set_process(false); Z.bands.clear(); Z._begin()
+	ok(Z.bands.size() == Zoo.HERDS.size(), "%d bands" % Z.bands.size()); var size := 64.0 * 48.0
+	for b in Z.bands: ok((b["at"] / size).distance_to(Z.city() if b["hunt"] else Vector2(Z.home())) < 7.0, "%s starts where it should" % b["kind"])
+	m.cycle.day = 3; var t: Dictionary = Z.bands[0]; t["at"] = p.position + Vector2(size * 6.0, 0); var came := 0
+	for i in 200: Z._aim(t); came += int(t["goal"].distance_to(p.position) < 800.0)
+	ok(came > 30 and came < 120, "now and then it comes for me (%d)" % came); t["goal"] = p.position; var far: float = t["at"].distance_to(p.position); for i in 30: Z._tick = 0.0; t["rest"] = 0.0; Z._process(1.0)
+	ok(t["at"].distance_to(p.position) < far - 800.0, "on its way")
+	for k in [2, 3, 5, 6, 7]:
+		var b: Dictionary = Z.bands[k]; var done := false
+		for i in 20:
+			done = Z.appear(b)
+			if done: break
+		ok(done and b["live"].size() == b["n"], "%s: %d" % [b["kind"], b["live"].size()]); ok(b["live"].all(func(a): return a.position.distance_to(p.position) > 900.0), "out of sight")
+		for a in b["live"]: ok(not Art.ready() or not Art.layers(a.art(), "idle", 0).is_empty(), a.kind + " has a face")
+	var lions: Dictionary = Z.bands[2]; ok(lions["live"][0].kind == "lion" and lions["live"][1].kind == "lioness", "a lion and his lionesses")
+	lions["live"][1].hurt(9999.0); Z._watch(lions); ok(lions["n"] == 3, "one lioness fewer"); var who: Animal = lions["live"][1]; ok(who.dead() and who.meat > 0, "and meat"); for a in lions["live"]: a.hurt(9999.0)
+	Z._watch(lions); ok(lions["n"] == 0 and lions["live"].is_empty(), "gone for good"); var elly: Dictionary = Z.bands[5]; for a in elly["live"]: a.queue_free()
+	await process_frame; Z._watch(elly); ok(elly["n"] == 2 and elly["live"].is_empty(), "the ones that wandered off are still out there")
+	var save: Dictionary = JSON.parse_string(JSON.stringify(Z.to_save())); Z.from_save(save); ok(Z.bands.size() == Zoo.HERDS.size() and Z.bands[2]["n"] == 0 and Z.bands[5]["n"] == 2, "remembered"); ok(m.wildlife._made.has("lion") or m.sfx._streams.has("lion"), "a roar")
+## 호랑이: 등을 보이면 다가와 덮치고, 눈을 마주치면 엎드려 멈추고, 큰 소리에 달아나요
+func hunted(m) -> void:
+	await create_timer(0.4).timeout; var w = m.world; var p = m.player; m.wildlife.auto = false; m.set_process(false); m.cycle.set_process(false); w.darkness = 0.0; m.zoo.set_process(false); clear_out(m); for a in m.wildlife.get_children(): a.queue_free()
+	var o := Vector2i(-1, -1)      # 탁 트인 들판
+	for y in range(2, w.height / 64 - 2):
+		for x in range(2, w.width / 64 - 2):
+			if w.plan.kind_at(Vector2i(x, y)) == Region.WILD and w.plan.places.get(Vector2i(x, y), "") == "zoo": o = Vector2i(x, y) * 64
+	p.position = w.center_of(o + Vector2i(12, 33)); w.focus(p.position); await create_timer(1.0).timeout; clear_out(m); p.position = w.center_of(o + Vector2i(12, 33)); p.set_process(false); p.set_physics_process(false); p.in_safe_zone = false
+	var away := Vector2(-1, -1); var toward := Vector2(1, 1)       # look는 화면 방향이에요: (세계 +x) = (1, 1)
+	var t: Animal = m.wildlife.make("tiger", p.position + Vector2(420, 0), 5, {}); t.hungry = true; p.look = away; p.moving = true; p.health = 100.0
+	for i in 40:
+		await create_timer(0.05).timeout
+		if t.state == Animal.State.STALK: break
+	ok(t.state == Animal.State.STALK, "it has seen me"); var d0 := t.position.distance_to(p.position); await create_timer(0.6).timeout; ok(t.position.distance_to(p.position) < d0 - 15.0 and t.anim == "stalk", "creeps up behind (%d)" % int(d0 - t.position.distance_to(p.position)))
+	p.look = toward; await create_timer(0.15).timeout; var at := t.position; await create_timer(0.5).timeout; ok(t.position == at and t.anim == "lie" and t.state == Animal.State.STALK, "freezes when I look")
+	p.look = away
+	for i in 160:
+		await create_timer(0.05).timeout
+		if p.health < 100.0: break
+	ok(p.health < 100.0 and p.health > 30.0, "and pounces when I do not (%d)" % p.health); await create_timer(0.7).timeout; ok(t.state == Animal.State.FLEE, "then slips away"); p.health = 100.0
+	t.state = Animal.State.STALK; t._foe = p; t._t = 0.2; t.position = p.position + Vector2(300, 0); p.look = toward; await create_timer(0.6).timeout; ok(t.state == Animal.State.FLEE, "stared down"); p.look = away
+	t._rest(); t._foe = null; t.position = p.position + Vector2(300, 0); t._fear = 0.0; w.make_noise(p.position, 700.0); w.make_noise(p.position, 700.0); await create_timer(0.15).timeout; ok(t.state == Animal.State.FLEE, "gunfire drives it off")
+	var b: Animal = m.wildlife.make("bear", p.position + Vector2(170, 0), 6, {}); var hp: float = b.health; await create_timer(0.8).timeout; ok(b.state in [Animal.State.STALK, Animal.State.HUNT], "the bear warns"); b.hurt(20.0, p.position); ok(b.health < hp and b.stun < 0.1, "hard to shove"); b.queue_free()
+	var e: Animal = m.wildlife.make("elephant", p.position + Vector2(260, 0), 7, {}); var z: Zombie = m.make_zombie_at(e.position + Vector2(70, 0)); z.set_physics_process(false); z.set_process(false); var zh: float = z.health
+	for i in 80:
+		await create_timer(0.05).timeout; p.health = 100.0
+		if not is_instance_valid(z) or z.health < zh: break
+	ok(not is_instance_valid(z) or z.health < zh, "the elephant tramples the dead")

@@ -7,6 +7,7 @@ extends Node2D
 ##   shy   사슴, 고라니. 풀을 뜯다가 기척이 나면 떼 지어 달아나요. 울타리도 뛰어넘어요.
 ##   boar  멧돼지. 가까이 가면 콧김을 뿜고, 그래도 안 물러서면 들이받아요.
 ##   pack  들개. 떼로 다녀요. 배고픈 떼는 따라오며 으르렁대다가 덤벼요. 큰 소리와 불빛을 싫어하고, 많이 다치면 다 달아나요.
+##   stalker 호랑이. 소리 없이 따라와요. 눈을 마주치면 엎드려 멈추고, 등을 보이거나 가까워지면 덮쳐요. 한 번 물고는 물러났다가 다시 와요.
 ##   farm  닭, 돼지, 양, 소, 말. 먹이를 주면 따라와요. 기르는 놈은 울타리 안에서 지내요 (ranch.gd).
 ##   dog   길 잃은 개. 음식을 나눠 주면 따라다녀요. 안 보이는 좀비를 먼저 알아채고, 덤비는 놈을 물어요.
 
@@ -23,6 +24,14 @@ const KINDS := {
 	"doe": {"name": "암사슴", "art": "doe", "mind": "shy", "hp": 80.0, "walk": 46.0, "run": 420.0, "wary": 330.0, "r": 11.0, "meat": 5, "hop": true, "body": 14.0},
 	"gorani": {"name": "고라니", "art": "doe", "size": 0.78, "mind": "shy", "hp": 55.0, "walk": 44.0, "run": 390.0, "wary": 260.0, "r": 9.0, "meat": 3, "hop": true, "body": 11.0},
 	"boar": {"name": "멧돼지", "art": "boar", "mind": "boar", "hp": 180.0, "walk": 40.0, "run": 325.0, "wary": 150.0, "r": 11.0, "meat": 6, "bite": 21.0, "body": 15.0},
+	# 동물원에서 나온 것들 (zoo.gd). deep = 목소리의 높낮이, heavy = 웬만큼 맞아서는 안 밀려요
+	"tiger": {"name": "호랑이", "art": "tiger", "mind": "stalker", "hp": 270.0, "walk": 62.0, "run": 405.0, "wary": 640.0, "r": 13.0, "meat": 8, "bite": 30.0, "body": 21.0, "deep": 0.62, "heavy": 0.4},
+	"lion": {"name": "사자", "art": "lion", "mind": "pack", "hp": 240.0, "walk": 58.0, "run": 330.0, "wary": 420.0, "r": 13.0, "meat": 8, "bite": 24.0, "body": 21.0, "deep": 0.6, "heavy": 0.4},
+	"lioness": {"name": "암사자", "art": "lioness", "mind": "pack", "hp": 170.0, "walk": 66.0, "run": 350.0, "wary": 420.0, "r": 12.0, "meat": 6, "bite": 18.0, "body": 19.0, "deep": 0.7, "heavy": 0.5},
+	"bear": {"name": "곰", "art": "bear", "mind": "boar", "hp": 420.0, "walk": 44.0, "run": 318.0, "wary": 215.0, "r": 15.0, "meat": 11, "bite": 34.0, "body": 24.0, "deep": 0.5, "heavy": 0.25},
+	"elephant": {"name": "코끼리", "art": "elephant", "mind": "boar", "hp": 1500.0, "walk": 40.0, "run": 275.0, "wary": 150.0, "r": 21.0, "meat": 24, "bite": 58.0, "body": 48.0, "deep": 0.4, "heavy": 0.0},
+	"zebra": {"name": "얼룩말", "art": "zebra", "mind": "shy", "hp": 170.0, "walk": 46.0, "run": 430.0, "wary": 300.0, "r": 12.0, "meat": 7, "body": 18.0},
+	"giraffe": {"name": "기린", "art": "giraffe", "mind": "shy", "hp": 320.0, "walk": 42.0, "run": 360.0, "wary": 230.0, "r": 13.0, "meat": 12, "body": 22.0},
 	"stray": {"name": "들개", "art": "dog", "mind": "pack", "hp": 52.0, "walk": 74.0, "run": 296.0, "wary": 340.0, "r": 8.0, "meat": 1, "bite": 9.0, "body": 10.0},
 	"dog": {"name": "개", "art": "dog", "mind": "dog", "hp": 85.0, "walk": 78.0, "run": 318.0, "wary": 170.0, "r": 8.0, "meat": 1, "bite": 13.0, "body": 10.0},
 	"chicken": {"name": "닭", "art": "chicken", "mind": "farm", "hp": 9.0, "walk": 24.0, "run": 205.0, "wary": 110.0, "r": 5.0, "meat": 1, "body": 6.0},
@@ -48,7 +57,10 @@ const COATS := {
 	"cow": [["efe9df", "2e2a28"], ["b0703c", "9a5f32"], ["efe9df", "8a4f2b"], ["3a332f", "2c2725"]],
 	"calf": [["efe9df", "2e2a28"], ["b97a46", "a2683a"], ["efe9df", "8a4f2b"], ["453d38", "332d2a"]],
 	"horse": [["8a5532", "2a211c"], ["3a2e28", "1f1a18"], ["b9804a", "e4d3b4"], ["c9c3b8", "8b867e"], ["6e3f28", "2a1d18"]],
+	"tiger": [["c9742c", "efe2cc"], ["c26a24", "ecdcc0"]], "lion": [["bd8f52", "4f3320"]], "lioness": [["bd9158", "dcc7a0"], ["b58850", "d6bf96"]],
+	"bear": [["3a302b", "8a6c50"], ["4a3a2e", "94765a"]], "elephant": [["8a8580", "7d7671"]], "zebra": [["e6e1d6", "2c2826"]], "giraffe": [["a2632f", "e6cfa0"], ["93582b", "e2cb9c"]],
 }
+const CATS: Array[String] = ["tiger", "lion", "lioness"]
 const LOST := 1050.0              # 따라오던 가축이 이보다 멀어지면 놓쳐요
 const CARCASS_TIME := 1500.0      # 쓰러진 짐승이 남아 있는 시간 (초)
 const FLAP_NOISE := 185.0         # 새 떼가 날아오르는 소리
@@ -148,7 +160,8 @@ func art() -> String:
 
 ## 털빛을 정해요
 func paint() -> void:
-	var c: Array = COATS[art()][coat % COATS[art()].size()]
+	var of: Array = COATS[art()]
+	var c: Array = of[coat % of.size()]
 	tint = PackedColorArray()
 	tint.resize(11)
 	tint.fill(Color.WHITE)
@@ -209,6 +222,7 @@ func _process(delta: float) -> void:
 		"shy": _shy(delta, looked)
 		"boar": _boar(delta, looked)
 		"pack": _pack(delta, looked)
+		"stalker": _stalker(delta, looked)
 		"farm": _farm(delta, looked)
 		"dog": _dog(delta, looked)
 	if _k.get("hop", false):
@@ -268,6 +282,9 @@ func hear(pos: Vector2, radius: float) -> void:
 			# 총소리나 폭발처럼 큰 소리에는 움찔해요
 			if radius >= 430.0 and d < 620.0:
 				_fear += 0.55 if d < 300.0 else 0.3
+		"stalker":
+			if radius >= 430.0 and d < 560.0:
+				_fear += 0.6 if d < 320.0 else 0.35
 		"farm":
 			if radius >= 430.0 and d < 520.0:
 				startle(pos)
@@ -423,7 +440,7 @@ func _threaten(who: Node2D, secs: float) -> void:
 	anim = ""
 	_foe = who
 	_t = secs
-	Sfx.play("snort", position)
+	_say("snort")
 
 
 func _after_charge() -> void:
@@ -441,7 +458,7 @@ func _after_charge() -> void:
 func _ram_into(foe: Node2D) -> void:
 	var hard: float = _k["bite"]
 	Sfx.play("hit", position)
-	Sfx.play("snort", position)
+	_say("snort")
 	if foe is Player:
 		if foe.vehicle != null and foe.vehicle.stats()["cover"]:
 			stun = 1.0
@@ -452,6 +469,108 @@ func _ram_into(foe: Node2D) -> void:
 	_t = 0.0
 	_after_charge()
 	_cool = 1.0
+
+
+## 짐승의 목소리. 큰 놈은 낮게 울고, 깽깽거리지 않아요
+func _say(id: String, db := 0.0) -> void:
+	var deep: float = _k.get("deep", 1.0)
+	if deep < 1.0:
+		if kind == "elephant":
+			id = "trumpet"
+			deep = 1.0
+		elif id in ["yelp", "squeal", "bark"]:
+			id = "growl"
+			db += 3.0
+		elif id == "growl":
+			db += 3.0
+	Sfx.play(id, position, db, deep * randf_range(0.94, 1.06))
+
+
+# ---------------------------------------------------------------- 호랑이
+
+## 내가 이쪽을 보고 있는지
+func _watched() -> bool:
+	if _dazzled():
+		return true
+	var gaze := Vector2(player.look.x + player.look.y, player.look.y - player.look.x).normalized()
+	var to := position - player.position
+	return to.length() < 640.0 and to.normalized().dot(gaze) > 0.62 and world.sight_clear(position, player.position)
+
+
+func _stalker(delta: float, looked: bool) -> void:
+	_fear = maxf(0.0, _fear - delta * 0.04)
+	if _bite >= 0.0:
+		_biting(delta)
+		if _bite < 0.0:
+			# 한 번 물고는 어둠 속으로 물러났다가 다시 와요
+			_run_from(player.position)
+			_t = randf_range(2.5, 4.5)
+		return
+	if state == State.FLEE:
+		_t -= delta
+		_flee(delta)
+		if _t <= 0.0:
+			home = position
+			_rest()
+		return
+	if _fear >= 1.0:
+		_say("growl")
+		_fear = 0.2
+		_foe = null
+		_run_from(player.position)
+		_t = randf_range(9.0, 14.0)
+		return
+	var open_to: bool = player.level == 0 and not player.dead and not player.away and not player.in_safe_zone and (player.vehicle == null or not player.vehicle.stats()["cover"])
+	var d := position.distance_to(player.position)
+	if looked and _foe == null:
+		var z := _zombie_near(70.0)
+		if z != null:
+			_foe = z
+			state = State.HUNT
+			_t = 4.0
+		elif open_to and hungry and _player_near(_k["wary"]) and world.sight_clear(position, player.position):
+			_foe = player
+			state = State.STALK
+			_t = randf_range(5.0, 9.0)      # 눈싸움을 견디는 시간
+	if _foe == null or not is_instance_valid(_foe) or _foe.is_queued_for_deletion() or (_foe is Player and (not open_to or d > 900.0)):
+		if _foe != null or state in [State.STALK, State.HUNT]:
+			_foe = null
+			home = position
+			_rest()
+		_loiter(delta, 460.0, 0.1)
+		return
+	if state == State.HUNT:
+		_t -= delta
+		if _t <= 0.0:
+			_foe = null
+			home = position
+			_run_from(player.position)
+			_t = 5.0
+			return
+		_chase(delta)
+		return
+	# 살금살금. 보고 있으면 엎드려서 꼼짝도 안 해요
+	var watched := _watched()
+	if d < 95.0 or (d < 250.0 and (not watched or player.sprinting)):
+		_say("growl")
+		state = State.HUNT
+		anim = ""
+		_t = 3.6
+		return
+	if watched:
+		_t -= delta
+		anim = "lie"
+		_face(player.position - position)
+		if _t <= 0.0:
+			# 눈을 피하지 않으면 물러가요
+			_foe = null
+			hungry = randf() < 0.5
+			_run_from(player.position)
+			_t = randf_range(3.0, 6.0)
+		return
+	anim = "stalk"
+	_follow_path(delta, 96.0, player.position)
+	anim = "stalk"
 
 
 # ---------------------------------------------------------------- 들개
@@ -522,7 +641,7 @@ func _choose_foe() -> void:
 					a.state = State.STALK
 					a.anim = ""
 					a._t = randf_range(2.5, 5.5)
-			Sfx.play("growl", position)
+			_say("growl")
 
 
 ## 거리를 두고 빙 돌면서 으르렁대요. 등을 보이고 달리면 바로 쫓아와요
@@ -532,7 +651,7 @@ func _circle(delta: float) -> void:
 	_voice -= delta
 	if _voice <= 0.0:
 		_voice = randf_range(1.5, 4.0)
-		Sfx.play("growl" if randf() < 0.6 else "bark", position, -2.0)
+		_say("growl" if randf() < 0.6 else "bark", -2.0)
 		if randf() < 0.25:
 			world.make_noise.call_deferred(position, 260.0)
 	var dazzled := _dazzled()
@@ -597,7 +716,7 @@ func _biting(delta: float) -> void:
 
 
 func _scatter() -> void:
-	Sfx.play("yelp", position)
+	_say("yelp")
 	for a: Animal in _mates():
 		a._fear = 0.0
 		a._foe = null
@@ -846,6 +965,9 @@ func _loiter(delta: float, roam: float, eats: float) -> void:
 			if randf() < eats:
 				anim = "eat"
 				_t = randf_range(2.0, 7.0)
+			elif kind in CATS and randf() < (0.75 if world.darkness < 0.4 else 0.35):
+				anim = "lie" if randf() < 0.7 else "sit"
+				_t = randf_range(6.0, 18.0)
 			elif kind == "cat" or (_k["art"] == "dog" and randf() < 0.4):
 				anim = "sit"
 				_t = randf_range(3.0, 10.0)
@@ -989,7 +1111,7 @@ func hurt(amount: float, from_pos: Vector2 = Vector2.INF, _alert: bool = true) -
 		push(from_pos, 8.0, 0.12)
 	match _k["mind"]:
 		"boar":
-			Sfx.play("squeal", position, -4.0)
+			_say("squeal", -4.0)
 			_angry = 16.0
 			if health < max_health * 0.25:
 				startle(from)
@@ -997,7 +1119,7 @@ func hurt(amount: float, from_pos: Vector2 = Vector2.INF, _alert: bool = true) -
 				for a: Animal in _mates():
 					a._angry = 12.0
 		"pack":
-			Sfx.play("yelp", position, -3.0)
+			_say("yelp", -3.0)
 			_fear += amount / max_health * 0.7
 			hungry = true
 			for a: Animal in _mates():
@@ -1005,6 +1127,14 @@ func hurt(amount: float, from_pos: Vector2 = Vector2.INF, _alert: bool = true) -
 			if health < max_health * 0.35:
 				_run_from(from)
 				_t = 8.0
+		"stalker":
+			_say("growl")
+			_fear += amount / max_health * 1.6
+			hungry = true
+			if health < max_health * 0.4:
+				_foe = null
+				_run_from(from)
+				_t = 16.0
 		"dog":
 			Sfx.play("yelp", position, -3.0)
 			if rec.is_empty() or health < max_health * 0.3:
@@ -1022,9 +1152,9 @@ func _fall() -> void:
 	if not rec.is_empty():
 		get_tree().call_group("ranch", "fell", self)
 	match _k["mind"]:
-		"pack", "dog": Sfx.play("yelp", position)
+		"pack", "dog", "stalker": _say("yelp")
 		"farm": Sfx.play(Ranch.FARM[kind]["call"], position)
-		"boar": Sfx.play("squeal", position)
+		"boar": _say("squeal")
 		_: Sfx.play("land", position, -6.0)
 	get_tree().call_group("fx_view", "stain", position, clampf(float(_k["body"]) * 1.1, 4.0, 18.0))
 	for a: Animal in _mates():
@@ -1037,11 +1167,23 @@ func _fall() -> void:
 		_age = CARCASS_TIME - 60.0
 
 
+## 처음부터 쓰러져 있던 것으로 (맹수가 먹다 남긴 것)
+func leave_dead() -> void:
+	state = State.DEAD
+	health = 0.0
+	remove_from_group("prey")
+	get_tree().call_group("fx_view", "stain", position, 12.0)
+
+
 func push(from_pos: Vector2, distance: float, seconds: float) -> void:
 	if state == State.DEAD or state == State.FLY:
 		return
+	var heavy: float = _k.get("heavy", 1.0)
+	distance *= heavy
+	seconds *= heavy
 	stun = maxf(stun, seconds)
-	_bite = -1.0
+	if heavy > 0.5:
+		_bite = -1.0
 	var away := (position - from_pos).normalized()
 	for i in 6:
 		var next := position + away * distance * clampf(10.0 / float(_k["r"]), 0.5, 1.4) / 6.0

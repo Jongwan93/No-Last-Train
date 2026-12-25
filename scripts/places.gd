@@ -38,6 +38,7 @@ const LIST := {
 	"stad_d": {"name": "종합운동장", "how": "layout", "zombies": 1.0},
 	"prison": {"name": "교도소", "how": "layout", "zombies": 1.1},      # prison.gd
 	"funfair": {"name": "놀이공원", "how": "layout", "zombies": 1.3},     # funfair.gd
+	"zoo": {"name": "동물원", "how": "layout", "zombies": 0.5},          # zoo.gd
 	"lodge": {"name": "산장", "how": "layout", "zombies": 0.1},
 	"complex": {"name": "아파트 단지", "how": "layout", "zombies": 1.5, "count": [0, 1, 3, 7], "on": [Region.RES]},
 	"flats": {"name": "아파트 거리", "how": "district", "zombies": 1.2, "count": [0, 2, 6, 16], "on": [Region.RES, Region.COM]},
@@ -242,6 +243,7 @@ static func scatter(plan: Region) -> Dictionary:
 const BEYOND := {
 	"prison": {"count": 2, "near": 9.0, "town": [1.0, 9.0], "apart": 30.0},
 	"funfair": {"count": 2, "near": 7.0, "town": [1.0, 5.0], "apart": 40.0, "rank": 2},
+	"zoo": {"count": 1, "near": 8.0, "town": [1.0, 6.0], "apart": 1.0, "rank": 2},
 }
 
 static func beyond(plan: Region) -> void:
@@ -327,6 +329,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
 		"lodge": _lodge(s, rng)
 		"prison": Prison.lay(s, rng)
 		"funfair": Funfair.lay(s, rng)
+		"zoo": Zoo.lay(s, rng)
 		"stad_a", "stad_b", "stad_c", "stad_d": Stadium.lay(s, rng, id)
 		_:
 			for op: Array in LAYOUTS[id]:
