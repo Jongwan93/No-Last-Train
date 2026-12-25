@@ -1,0 +1,61 @@
+No Last Train (막차 끊김)
+Copyright (c) 2026 Jongwan93. All rights reserved.
+
+This is a proprietary license, not an open source license. The source is
+public so that people can read it and play the game. Everything not
+expressly allowed below is reserved.
+
+"The Game" means everything in this repository: code, art, sound, music,
+text, maps, data, design notes and documentation, in whole or in part.
+
+1. What you may do
+
+   Free of charge and for your own personal, non-commercial use, you may:
+
+   a. read the source;
+   b. download the Game and run it, unmodified, on your own devices;
+   c. make and share screenshots, videos and live streams of you playing it.
+
+2. What you may not do without written permission from the copyright holder
+
+   a. copy, publish, re-upload, sell, rent or otherwise distribute the Game,
+      except for the downloads and personal copies allowed in section 1;
+   b. modify the Game, or make or distribute works based on it, including
+      ports, translations and other games built from its code;
+   c. use its code, art, sound, music or text in any other project;
+   d. use the Game commercially;
+   e. use the names "No Last Train" or "막차 끊김" or the Game's artwork in a
+      way that suggests your work is official or endorsed;
+   f. remove or change this notice.
+
+3. GitHub
+
+   This repository is hosted publicly on GitHub. Nothing here limits the
+   rights that the GitHub Terms of Service give other GitHub users, such as
+   viewing and forking a public repository within GitHub. Those rights do
+   not include any further permission to use the Game.
+
+4. Third-party material
+
+   Third-party material stays under its own license, and this license does
+   not restrict it:
+
+   - The music is played with instrument samples from VSCO 2 Community
+     Edition by Versilian Studios, released under CC0 1.0. The samples
+     themselves are not included in this repository.
+   - Godot Engine, needed to run the Game, is released under the MIT license
+     and is not included in this repository.
+
+5. Ending of permission
+
+   The permissions in section 1 end if you break these terms.
+
+6. No warranty
+
+   The Game is provided "as is", without warranty of any kind, express or
+   implied. To the extent the law allows, the copyright holder is not liable
+   for any claim, damage or other liability arising from the Game or its use.
+
+Nothing in this license limits rights that the law gives you and that cannot
+be waived. To ask for permission, open an issue at
+https://github.com/Jongwan93/No-Last-Train

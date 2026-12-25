@@ -14,6 +14,7 @@
   <img src="https://img.shields.io/badge/GDScript-355570?style=flat-square" alt="GDScript">
   <img src="https://img.shields.io/badge/service_status-in_development-c43a2c?style=flat-square" alt="In development">
   <img src="https://img.shields.io/badge/in--game_language-Korean-d6aa48?style=flat-square" alt="In-game language: Korean">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-all_rights_reserved-4a4f55?style=flat-square" alt="License: all rights reserved"></a>
 </p>
 
 <p align="center">
@@ -21,7 +22,8 @@
   <a href="#-survival-notices">Survival Notices</a> ·
   <a href="#-boarding">Boarding</a> ·
   <a href="#-controls">Controls</a> ·
-  <a href="#-planned-service">Planned Service</a>
+  <a href="#-planned-service">Planned Service</a> ·
+  <a href="#-license">License</a>
 </p>
 
 ---
@@ -258,6 +260,12 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
   ```
 
 </details>
+
+## 📄 License
+
+© 2026 Jongwan93. All rights reserved. This is not an open source project.
+
+You're welcome to read the source, play the game for yourself, and share screenshots, videos and streams of it. Please don't redistribute it, modify it, sell it, or reuse its code, art, sound or music without permission. The full terms are in [LICENSE](LICENSE).
 
 ---
 
