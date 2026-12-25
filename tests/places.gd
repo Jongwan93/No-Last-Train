@@ -11,6 +11,7 @@ func _initialize() -> void:
 	elif part == "game": await game()
 	elif part == "shops": shops()
 	elif part == "loot": loot()
+	elif part.begins_with("univ"): univ(int(part.trim_prefix("univ")))
 	else: build(int(part.trim_prefix("build")))
 	print("DONE FAILS ", fails)
 	quit(fails)
@@ -46,6 +47,40 @@ func plans() -> void:
 		if t != "clinic" and not Buildings.TYPES.has(t): ok(false, "tenant " + t)
 		for r in Buildings.TENANTS[t]: if not (Buildings.ROOMS.has(r) or Interiors.FIT.has(r)): ok(false, "tenant room " + r)
 	ok(true, "tables checked")
+## 대학병원: 구역 넷이 한 울타리, 건물 다섯이 안에서 이어져 있고, 신생아 병동이 커요
+func univ(sd: int) -> void:
+	var p := Region.new([777, 12, 99][sd]); var key: Vector2i = p.places.find_key("univ_a"); var world := {}; var all: Array = []; var slow := 0; var parts := {}
+	for id in Places.CAMPUS:
+		var k: Vector2i = key + Places.CAMPUS[id]; ok(p.places.get(k, "") == id and p.places.values().count(id) == 1, id + " in its place, only once"); ok(int(p.town_at(k).get("rank", -1)) == 3, "in the biggest city")
+		var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, k); slow = maxi(slow, Time.get_ticks_msec() - t0); parts[id] = s
+		for y in 64: for x in 64: world[Vector2i(s.ox + x, s.oy + y)] = s.tile_at(Vector2i(s.ox + x, s.oy + y))
+		for b in s.buildings: all.append([b, s])
+	ok(slow < 900, "each part in %d ms" % slow); var big: Array = all.filter(func(e): return String(e[0]["type"]).begins_with("uni")); ok(big.size() == 5, "five buildings: %s" % [big.map(func(e): return e[0]["type"])]); var area := 0
+	for e in big: area += int(e[0]["w"]) * int(e[0]["h"]) * int(e[0]["roof"])
+	ok(area > 30000, "enormous: %d cells of floor" % area)
+	# 바깥으로 안 나가고 본관에서 신생아센터까지
+	var inside := {}
+	for e in all: var r := Buildings.rect_of(e[0]); for y in range(r.position.y, r.end.y): for x in range(r.position.x, r.end.x): if "fod^v".contains(world[Vector2i(x, y)]): inside[Vector2i(x, y)] = e[0]["type"]
+	var first: Vector2i = inside.find_key("unimain"); var seen := {first: true}; var queue: Array = [first]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]: if inside.has(c + d) and not seen.has(c + d): seen[c + d] = true; queue.append(c + d)
+	var met := {}; for c in seen: met[inside[c]] = true
+	ok(["unimain", "uniward", "unicancer", "unier", "unibirth"].all(func(t): return met.has(t)), "all joined indoors: %s" % [met.keys()]); var lost := inside.keys().filter(func(c): return inside[c] != "convenience" and not seen.has(c)); ok(lost.is_empty(), "every room can be reached (%d of %d left out)" % [lost.size(), inside.size()])
+	# 안쪽에는 도로가 없어요
+	var lanes := 0; var rim := 0
+	for i in range(4, 60): lanes += int(parts["univ_b"].paving[i * 64 + 1] == Sector.YELLOW_Y) + int(parts["univ_c"].paving[64 + i] == Sector.YELLOW_X) + int(parts["univ_d"].paving[i * 64 + 1] == Sector.YELLOW_Y) + int(parts["univ_d"].paving[64 + i] == Sector.YELLOW_X); rim += int(parts["univ_a"].paving[i * 64 + 1] == Sector.YELLOW_Y)
+	ok(lanes == 0 and rim > 40, "no road through the middle, only around it (%d, %d)" % [lanes, rim])
+	# 층마다
+	for e in big:
+		var b: Dictionary = e[0]; var worst := 0; var beds := {}
+		for k in range(1, int(b["roof"])):
+			var tmp := Sector.new(e[1].key); tmp.tier = e[1].tier; var rng := RandomNumberGenerator.new(); rng.seed = k; var t0 := Time.get_ticks_msec(); var copy := b.duplicate(true); Buildings.plan_floor(tmp, rng, copy, k); worst = maxi(worst, Time.get_ticks_msec() - t0)
+			for c in tmp.furniture: if Infants.BEDS.has(tmp.furniture[c]["type"]): beds[k] = beds.get(k, 0) + 1
+			ok(Buildings._all_reachable(tmp, Buildings.rect_of(b)), "%s floor %d" % [b["type"], k + 1]) if k < 4 else null
+		print(b["type"], " floors ", b["roof"], " slowest ", worst, "ms, beds ", beds); ok(worst < 400, "%s floors are quick enough (%d ms)" % [b["type"], worst])
+		if b["type"] == "unibirth": ok(beds.get(2, 0) > 60 and beds.get(3, 0) > 60, "a big ward for newborns: %s" % beds)
+		else: ok(beds.is_empty(), "no newborns here")
 ## 업종마다 제 건물이 정말로 지어지는지, 안에 그 업종다운 물건이 있는지
 func shops() -> void:
 	const MARK := {"hospital": "curtainbed", "school": "schooldesk", "bookstore": "bookisland", "convenience": "gondola", "academy": "schooldesk", "restaurant": "dinetable",

@@ -36,6 +36,8 @@ static func ready() -> bool:
 				var more: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/animals.json"))
 				for id: String in more.get("@", {}):
 					_at[id] = _entry(more["@"][id], 0, true)      # 사람들이 남긴 것들 (traces.gd)
+					if id.begins_with("sign_"):
+						_signs[id.get_slice("_", 1)] = _signs.get(id.get_slice("_", 1), 0) + 1
 				more.erase("@")
 				for who: String in more:
 					for anim: String in more[who]:
@@ -77,7 +79,7 @@ const FACADES := {
 	"apt_korea": ["danji"],
 	"convenience": ["conv"], "cafe": ["cafe"], "bookstore": ["bookshop"], "restaurant": ["eatery"], "chinese": ["chinahouse"], "bbq": ["grillhouse"], "bar": ["pub"],
 	"hostess": ["hostclub"], "karaoke": ["singroom"], "pcbang": ["pczone"], "academy": ["tutor"], "grocer": ["greengrocer"], "mall": ["mixed"],
-	"hotel": ["hotel"], "motel": ["motel"], "hospital": ["hospital"], "department": ["department"],
+	"hotel": ["hotel"], "motel": ["motel"], "hospital": ["hospital"], "unimain": ["hospital"], "uniward": ["hospital"], "unicancer": ["glassgreen"], "unier": ["whitemodern"], "unibirth": ["whitemodern"], "passage": ["glassblue"], "department": ["department"],
 }
 const SHOPFRONTS: Array[String] = ["mixed", "brickwhite", "bricktan", "brickdark", "concrete", "whitemodern"]
 ## 1층에 간판을 달 띠가 있는 모양들

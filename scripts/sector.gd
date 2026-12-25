@@ -227,12 +227,13 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	var core := plan.dense_at(p_key)
 	var whole: bool = s.place != "" and Places.LIST[s.place]["how"] == "layout"
 	var flags := plan.roads_at(p_key)
+	var cut := ~int(Places.CUT.get(s.place, 0))      # 대학병원 안쪽에는 구역을 가르는 도로가 없어요
 	var traced := Era.traced()
 	var site: String = plan.sites.get(p_key, "") if traced else ""
 	var own := RandomNumberGenerator.new()      # 흔적은 난수를 따로 써서 건물 배치가 그대로예요
 	own.seed = rng.seed ^ 0x5a5a5a
 	if whole:
-		s._roads(flags if s.kind == Region.WILD else flags | 3)
+		s._roads(flags if s.kind == Region.WILD else (flags | 3) & cut)
 		Places.lay(s, rng, s.place)
 		s.built = true
 	elif s.kind == Region.WILD:
@@ -264,7 +265,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	s._crates(rng, 11 if busy else 2, 12 if busy else 1, 4)
 	if core == 0 or whole:
 		s._pave()
-		s._lanes(flags if s.kind == Region.WILD else flags | 3)
+		s._lanes(flags if s.kind == Region.WILD else (flags | 3) & cut)
 	for one in s._paint:
 		s._mark(one[0], one[1])
 	if whole:

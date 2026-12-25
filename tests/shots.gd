@@ -813,3 +813,32 @@ func shot_mother(m) -> void:
 		var z = m.make_zombie_at(w._free_spot(p.position + [Vector2(70, 10), Vector2(-60, 60)][i]), "mother"); z.set_process(false); z.look = Vector2(0.3, 1) if i == 0 else Vector2(1, 0.4); z.state = 2
 	for i in 3: m.infants.loose.append({"pos": w._free_spot(p.position + [Vector2(20, 70), Vector2(100, 70), Vector2(-20, -60)][i]), "floor": 0, "salt": 11 + i * 7})
 	m.infants.hushed["l25"] = w.now + 9000.0; m.cam.zoom = Vector2.ONE * 2.4; await create_timer(1.2).timeout
+## 대학병원
+func campus(m, part: String, at: Vector2i, zoom: float) -> void:
+	still(m); m.cycle.clock = 800.0; m.world.rain = 0.0; var key: Vector2i = m.world.plan.places.find_key(part); m.player.level = 0; m.player.lift = 0.0
+	m.player.position = m.world.center_of(key * 64 + at); await create_timer(2.6).timeout
+	m.player.position = m.world._free_spot(m.world.center_of(key * 64 + at)); m.player.health = 100.0
+	m._follow(); m.cam.reset_smoothing(); m.cam.zoom = Vector2.ONE * zoom; await create_timer(2.6).timeout; m.player.health = 100.0
+func shot_univ_far(m) -> void: await campus(m, "univ_d", Vector2i(6, 4), 0.3)
+func shot_univ_er(m) -> void: await campus(m, "univ_a", Vector2i(40, 61), 0.6)
+func shot_univ_yard(m) -> void: await campus(m, "univ_b", Vector2i(16, 34), 0.5)
+func shot_univ_birth(m) -> void: await campus(m, "univ_d", Vector2i(16, 58), 0.45)
+func campus_floor(m, part: String, type: String, k: int, kind: String, zoom: float) -> void:
+	await campus(m, part, Vector2i(6, 58) if part == "univ_a" else Vector2i(14, 32), 1.0); var w = m.world; var i := -1
+	for n in w.buildings: if w.buildings[n]["type"] == type: i = n
+	var b: Dictionary = w.buildings[i]; var stair: Vector2i = Buildings.stairs_of(Buildings.rect_of(b), type)[0]
+	m.player.position = w.center_of(w.floors.landing(stair, 0)); if k > 0: w.floors.go(i, k)
+	var best := Vector2i(-1, -1)
+	for r in b["rooms"][str(k)]: if r[4] == kind: best = Vector2i(r[0] + r[2] / 2, r[1] + r[3] / 2)
+	m.player.position = w._free_spot(w.center_of(best)); m.player.floor_changed.emit(); await create_timer(0.5).timeout
+	for z in m.zombies.get_children(): if z.position.distance_to(m.player.position) < 260.0: z.queue_free()
+	m.player.health = 100.0; m._follow(); m.cam.reset_smoothing(); m.cam.zoom = Vector2.ONE * zoom; await create_timer(2.2).timeout; m.player.health = 100.0
+func shot_univ_nicu(m) -> void: await campus_floor(m, "univ_d", "unibirth", 2, "nicu", 1.5)
+func shot_univ_nicu_far(m) -> void: await campus_floor(m, "univ_d", "unibirth", 2, "nursery", 0.75)
+func shot_univ_erbay(m) -> void: await campus_floor(m, "univ_a", "unier", 0, "erbay", 1.0)
+func shot_univ_pass(m) -> void: await campus_floor(m, "univ_b", "passage", 0, "corridor", 1.0)
+func shot_univ_baby(m) -> void:
+	await campus_floor(m, "univ_d", "unibirth", 2, "nicu", 3.0); var w = m.world
+	for c in w.furniture: if Infants.BEDS.has(w.furniture[c]["type"]) and m.infants.in_bed(c, 2):
+		m.player.position = w._free_spot(w.center_of(c + Vector2i(1, 1))); w.make_noise(m.player.position, 700.0); break
+	await create_timer(1.4).timeout; print(m.infants._spots.size(), " babies near, awake ", m.infants.awake.size()); m._follow(); m.cam.reset_smoothing(); await create_timer(0.3).timeout

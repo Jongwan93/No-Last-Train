@@ -48,7 +48,7 @@ const OPEN := ".,:"             # 그중 지붕 없는 맨땅 (짓거나 나타�
 const FENCE_HP := 120.0        # 울타리 내구도 (덩치 좀비만 부술 수 있어요)
 const TRAP_USES := 3
 const FOUL_FROM := 125          # 감염 위험(%)이 이만큼은 돼야 공기로도 옮아요
-const FOUL := {"hospital": 0.6, "factory": 0.2, "school": 0.18, "terminal": 0.4, "armory": 0.3, "department": 0.12}
+const FOUL := {"hospital": 0.6, "unimain": 0.5, "uniward": 0.8, "unicancer": 0.5, "unier": 0.9, "unibirth": 0.3, "factory": 0.2, "school": 0.18, "terminal": 0.4, "armory": 0.3, "department": 0.12}
 const NAMES: Array[String] = ["민준", "서연", "도윤", "하은", "지호", "수아", "태양", "유나", "건우", "지안", "현우", "소희", "준서", "나래", "성민", "보라",
 	"영숙", "재훈", "미경", "동현", "은정", "상우", "혜린", "기태", "정아", "용수", "가람", "선영", "태호", "윤슬", "경민", "주희"]
 const TRAP_DAMAGE := 60.0

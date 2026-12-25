@@ -14,6 +14,11 @@ const LIST := {
 	"fire": {"name": "소방서", "how": "feature", "type": "firehouse", "zombies": 1.0, "count": [0, 1, 1, 2], "on": [Region.COM]},
 	"museum": {"name": "박물관", "how": "feature", "type": "museum", "zombies": 1.2, "count": [0, 0, 1, 1], "on": [Region.COM, Region.DOWN]},
 	"hospital": {"name": "병원", "how": "layout", "zombies": 1.8, "count": [0, 1, 2, 4], "on": [Region.RES, Region.COM]},
+	# 대도시에 하나뿐인 대학병원. 구역 네 개를 한 울타리로 써요 (CAMPUS)
+	"univ_a": {"name": "대학병원", "how": "layout", "zombies": 2.0},
+	"univ_b": {"name": "대학병원", "how": "layout", "zombies": 2.0},
+	"univ_c": {"name": "대학병원", "how": "layout", "zombies": 1.4},
+	"univ_d": {"name": "대학병원", "how": "layout", "zombies": 1.8},
 	"department": {"name": "백화점", "how": "feature", "type": "department", "wide": true, "zombies": 1.6, "count": [0, 1, 1, 4], "on": [Region.COM, Region.DOWN]},
 	"hotel": {"name": "호텔", "how": "feature", "type": "hotel", "wide": true, "zombies": 1.3, "count": [0, 0, 1, 4], "on": [Region.COM, Region.DOWN]},
 	"nightlife": {"name": "유흥가", "how": "district", "zombies": 1.5, "count": [0, 1, 1, 3], "on": [Region.COM]},
@@ -31,6 +36,10 @@ const LIST := {
 	"flats": {"name": "아파트 거리", "how": "district", "zombies": 1.2, "count": [0, 2, 6, 16], "on": [Region.RES, Region.COM]},
 }
 
+## 여러 구역에 걸친 장소: 왼쪽 위 구역에서 얼마나 떨어진 조각인지. CUT = 그 조각에서 없애는 안쪽 도로 (1 서쪽, 2 북쪽)
+const CAMPUS := {"univ_a": Vector2i(0, 0), "univ_b": Vector2i(1, 0), "univ_c": Vector2i(0, 1), "univ_d": Vector2i(1, 1)}
+const CUT := {"univ_b": 1, "univ_c": 2, "univ_d": 3}
+
 const DISTRICTS := {
 	# 도심식 구역이면 sector.gd의 _city가 층수를 따로 정해요.
 	"chinatown": {"yard": 0.0, "park": 0.02, "empty": 0.03, "high": 0.08, "tall": [3, 5], "types": ["chinese", "chinese", "chinese", "grocer", "shop", "restaurant", "karaoke", "bar"]},
@@ -41,6 +50,8 @@ const DISTRICTS := {
 
 ## 구역 안 배치. 좌표는 구역 왼쪽 위에서 잰 칸이고, 도로(0~2)를 비워 4~61을 써요.
 ##   ["ground", x, y, 폭, 높이, 바닥]     ["fence", x, y, 폭, 높이, [[틈 x, 틈 y], ...]]   ["b", x, y, 폭, 높이, 건물 종류, 층수 (0 = 종류에 맞게)]
+##   ["hold", x, y, 폭, 높이]  나중에 건물이 설 자리 (먼저 짓는 건물이 그쪽으로 바깥문을 안 내게)
+##   ["link", 몇째 건물, 몇째 건물]  맞닿은 두 건물 사이에 문을 내요   ["gate", x, y, 안쪽 dx, dy]  옆 구역의 건물과 만나는 벽에 문을 내요
 ##   ["solid", x, y, 폭, 높이, "#" 또는 "H"]   ["trees", x, y, 폭, 높이, 비율]   ["v", 탈것, x, y, 방향, 망가졌을 확률]
 const LAYOUTS := {
 	"school": [
@@ -59,6 +70,36 @@ const LAYOUTS := {
 		["v", "ambulance", 23, 33, 1.57, 0.2], ["v", "ambulance", 27, 33, 1.57, 0.4], ["v", "ambulance", 43, 27, 0.0, 0.3], ["v", "police", 33, 33, 1.57, 0.3],
 		["v", "car", 26, 42, 1.57, 0.3], ["v", "suv", 30, 42, 1.57, 0.3], ["v", "compact", 34, 42, 1.57, 0.3], ["v", "taxi", 42, 42, 1.57, 0.3], ["v", "van", 46, 42, 1.57, 0.3],
 		["v", "car", 28, 52, 1.57, 0.3], ["v", "compact", 36, 52, 1.57, 0.3], ["v", "bus", 48, 52, 1.57, 0.4],
+	],
+	# 대학병원. 본관(a) → 통로 → 입원동(b) → 통로 → 암센터(b) → 통로 → 여성·신생아센터(d), 본관 → 통로 → 응급의료센터(a). c는 주차장과 정원이에요
+	"univ_a": [
+		["ground", 4, 4, 60, 60, "."], ["trees", 4, 4, 60, 4, 0.09], ["trees", 5, 34, 13, 24, 0.12], ["trees", 46, 33, 16, 4, 0.12],
+		["hold", 34, 32, 10, 6], ["hold", 22, 38, 38, 20],
+		["b", 16, 12, 48, 20, "unimain", 12], ["b", 22, 38, 38, 20, "unier", 4], ["b", 34, 32, 10, 6, "passage", 1],
+		["link", 0, 2], ["link", 2, 1], ["gate", 63, 14, -1, 0],
+		["v", "ambulance", 25, 60, 0.0, 0.2], ["v", "ambulance", 32, 60, 0.0, 0.4], ["v", "ambulance", 39, 60, 0.0, 0.3], ["v", "police", 46, 60, 0.0, 0.3], ["v", "ambulance", 53, 60, 0.0, 0.5],
+		["v", "taxi", 9, 14, 1.57, 0.3], ["v", "bus", 9, 24, 1.57, 0.4], ["v", "car", 13, 19, 1.57, 0.3], ["v", "ambulance", 24, 35, 0.0, 0.5],
+	],
+	"univ_b": [
+		["ground", 0, 4, 62, 60, "."], ["trees", 0, 4, 62, 4, 0.09], ["trees", 2, 21, 20, 36, 0.1], ["trees", 57, 10, 4, 50, 0.12],
+		["hold", 0, 13, 8, 5], ["hold", 26, 30, 10, 8], ["hold", 26, 38, 20, 26],
+		["b", 8, 12, 48, 18, "uniward", 11], ["b", 26, 38, 20, 26, "unicancer", 9], ["b", 0, 13, 8, 5, "passage", 1], ["b", 26, 30, 10, 8, "passage", 1],
+		["link", 2, 0], ["link", 0, 3], ["link", 3, 1], ["gate", 0, 14, 1, 0], ["gate", 28, 63, 0, -1],
+		["ground", 6, 30, 10, 12, "."], ["v", "van", 50, 36, 1.57, 0.3], ["v", "suv", 53, 36, 1.57, 0.3], ["v", "car", 50, 46, 1.57, 0.3], ["v", "ambulance", 53, 46, 1.57, 0.4],
+	],
+	"univ_c": [
+		["ground", 4, 0, 60, 62, "."], ["trees", 5, 3, 14, 12, 0.12], ["trees", 38, 4, 24, 16, 0.1], ["ground", 45, 8, 9, 7, "~"], ["ground", 43, 11, 2, 2, "."],
+		["trees", 5, 56, 56, 5, 0.12], ["b", 6, 44, 12, 8, "convenience", 1],
+		["v", "helicopter", 28, 12, 0.6, 0.15],
+		["v", "car", 26, 26, 1.57, 0.3], ["v", "suv", 30, 26, 1.57, 0.3], ["v", "compact", 34, 26, 1.57, 0.3], ["v", "van", 42, 26, 1.57, 0.3], ["v", "taxi", 46, 26, 1.57, 0.3], ["v", "car", 54, 26, 1.57, 0.5],
+		["v", "compact", 26, 36, 1.57, 0.3], ["v", "car", 34, 36, 1.57, 0.3], ["v", "sports", 38, 36, 1.57, 0.3], ["v", "suv", 46, 36, 1.57, 0.4], ["v", "car", 50, 36, 1.57, 0.3],
+		["v", "bus", 26, 48, 1.57, 0.4], ["v", "van", 34, 48, 1.57, 0.3], ["v", "ambulance", 42, 48, 1.57, 0.4], ["v", "car", 50, 48, 1.57, 0.3], ["v", "motorcycle", 22, 40, 0.0, 0.3], ["v", "bicycle", 20, 48, 0.0, 0.0],
+	],
+	"univ_d": [
+		["ground", 0, 0, 62, 62, "."], ["trees", 4, 4, 18, 14, 0.12], ["trees", 54, 2, 7, 58, 0.12], ["trees", 4, 54, 48, 6, 0.1],
+		["hold", 26, 0, 10, 8],
+		["b", 26, 8, 24, 44, "unibirth", 8], ["b", 26, 0, 10, 8, "passage", 1], ["link", 1, 0], ["gate", 28, 0, 0, 1],
+		["v", "car", 8, 24, 1.57, 0.3], ["v", "suv", 12, 24, 1.57, 0.3], ["v", "van", 16, 24, 1.57, 0.3], ["v", "compact", 8, 34, 1.57, 0.3], ["v", "ambulance", 16, 34, 1.57, 0.4], ["v", "taxi", 20, 44, 1.57, 0.3], ["v", "car", 12, 44, 1.57, 0.3],
 	],
 	"complex": [
 		["ground", 4, 4, 58, 58, "."],
@@ -155,6 +196,7 @@ static func scatter(plan: Region) -> Dictionary:
 					continue
 				out[key] = id
 				want -= 1
+	_campus(plan, out)
 	# 해변 가게: 대도시에서 가까운 바닷가
 	var metro: Dictionary = plan.towns[0]
 	var made := 0
@@ -186,6 +228,34 @@ static func scatter(plan: Region) -> Dictionary:
 			out[key] = "lodge"
 			lodges += 1
 	return out
+
+
+## 대학병원 자리: 제일 큰 도시에서 한복판에 가깝고, 네 구역이 다 비어 있는 곳
+static func _campus(plan: Region, out: Dictionary) -> void:
+	var t: Dictionary = plan.towns[0]
+	var c := Vector2i(t["x"], t["y"])
+	var r: int = t["r"]
+	var best := INF
+	var pick := Vector2i(-1, -1)
+	for sy in range(c.y - r, c.y + r):
+		for sx in range(c.x - r, c.x + r):
+			var key := Vector2i(sx, sy)
+			var fits := true
+			for id: String in CAMPUS:
+				var k: Vector2i = key + CAMPUS[id]
+				if out.has(k) or not plan.kind_at(k) in [Region.RES, Region.COM] or plan.is_wet(k):
+					fits = false
+					break
+			var d := absf((Vector2(key - c) + Vector2(0.5, 0.5)).length() - r * 0.5)
+			if fits and d < best:
+				best = d
+				pick = key
+	if pick.x < 0:
+		return
+	for id: String in CAMPUS:
+		var k: Vector2i = pick + CAMPUS[id]
+		out[k] = id
+		plan.roads[k.y * Region.SW + k.x] &= ~int(CUT.get(id, 0))
 
 
 ## 물과 땅이 알맞게 섞인 구역인지 (항구 자리)
@@ -223,8 +293,15 @@ static func _do(s: Sector, rng: RandomNumberGenerator, op: Array) -> void:
 	if op[0] == "v":
 		s._add_vehicle(rng, op[1], Vector2i(s.ox + op[2], s.oy + op[3]), op[4], op[5])
 		return
+	if op[0] == "link":
+		_link(s, s.buildings[op[1]], s.buildings[op[2]])
+		return
+	if op[0] == "gate":
+		_open_wall(s, Vector2i(s.ox + op[1], s.oy + op[2]), Vector2i(op[3], op[4]))
+		return
 	var r := Rect2i(s.ox + op[1], s.oy + op[2], op[3], op[4])
 	match op[0]:
+		"hold": s.fill_rect(r, "w")
 		"ground", "solid": s.fill_rect(r, op[5])
 		"b": Buildings.build(s, rng, r, op[5], op[6])
 		"trees": _trees(s, rng, r, op[5])
@@ -232,6 +309,48 @@ static func _do(s: Sector, rng: RandomNumberGenerator, op: Array) -> void:
 			s._fence(r)
 			for g: Array in op[5]:
 				s.set_tile(Vector2i(s.ox + g[0], s.oy + g[1]), ".")
+
+
+## 벽 한 칸을 트인 문으로. 안쪽 칸에 가구가 있으면 치워요
+static func _open_wall(s: Sector, c: Vector2i, inward: Vector2i) -> void:
+	s.set_tile(c, "o")
+	if s.tile_at(c + inward) == "u":
+		s.set_tile(c + inward, "f")
+		s.furniture.erase(c + inward)
+
+
+## 맞닿은 두 건물을 이어요. 복도나 넓은 홀끼리 만나는 자리를 먼저 고르고, 되면 두 칸 폭으로 터요
+static func _link(s: Sector, a: Dictionary, b: Dictionary) -> void:
+	var ra := Buildings.rect_of(a)
+	var rb := Buildings.rect_of(b)
+	var shut := [Interiors.lift_of(a), Interiors.lift_of(b)]
+	var spots: Array[Array] = []
+	for y in range(ra.position.y, ra.end.y):
+		for x in range(ra.position.x, ra.end.x):
+			var c := Vector2i(x, y)
+			for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				if ra.has_point(c + d) or not rb.has_point(c + d) or not ra.grow(-1).has_point(c - d) or not rb.grow(-1).has_point(c + d * 2):
+					continue
+				if c in shut or c + d in shut or not "fu".contains(s.tile_at(c - d)) or not "fu".contains(s.tile_at(c + d * 2)):
+					continue
+				spots.append([_hall_at(a, c - d) + _hall_at(b, c + d * 2), c, d])
+	if spots.is_empty():
+		return
+	spots.sort_custom(func(p: Array, q: Array) -> bool: return p[0] > q[0])
+	spots = spots.filter(func(p: Array) -> bool: return p[0] == spots[0][0])
+	var from := spots.size() / 2
+	for e: Array in spots.slice(from, from + 2):
+		if e[1].distance_to(spots[from][1]) > 1.1:
+			break
+		_open_wall(s, e[1], -e[2])
+		_open_wall(s, e[1] + e[2], e[2])
+
+
+static func _hall_at(b: Dictionary, c: Vector2i) -> int:
+	for r: Array in b["rooms"]["0"]:
+		if Rect2i(r[0], r[1], r[2], r[3]).has_point(c):
+			return 1 if r[4] in ["corridor", "waiting", "nurse"] else 0
+	return 0
 
 
 static func _trees(s: Sector, rng: RandomNumberGenerator, r: Rect2i, ratio: float) -> void:

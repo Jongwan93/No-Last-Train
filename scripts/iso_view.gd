@@ -2494,7 +2494,7 @@ func _storey_art(b: Dictionary, type: String, mat: String, right: bool, foot: Ve
 
 
 ## 꼭대기 층에도 큰 간판을 다는 건물
-const CROWNED: Array[String] = ["hotel", "motel", "hospital", "department"]
+const CROWNED: Array[String] = ["hotel", "motel", "hospital", "department", "unimain", "uniward", "unicancer", "unier", "unibirth"]
 const STREET_SHOPS: Array[String] = ["convenience", "cafe", "restaurant", "shop", "clinic"]
 
 

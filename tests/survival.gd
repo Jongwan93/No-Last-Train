@@ -533,7 +533,7 @@ func infants(m) -> void:
 	var d: Dictionary = JSON.parse_string(JSON.stringify(I.to_save())); I.from_save({}); ok(I.loose.is_empty(), "none"); I.from_save(d); ok(I.loose.size() == 1 and I.hushed.size() == 1, "remembered"); w.now += Infants.QUIET + 10.0; p.position += Vector2(200, 0); w.make_noise(I.loose[0]["pos"], 600.0); await wait(0.3); ok(I.awake.size() == 1, "but not for ever")
 	Difficulty.kids_turn = false; await wait(0.4); ok(I._spots.is_empty() and I.awake.is_empty(), "switched off"); Difficulty.kids_turn = true
 	var beds := 0; for x in 70: for y in 10: beds += int(I.in_bed(Vector2i(x, y), 3))
-	ok(beds > 60 and beds < 140, "one bed in seven (%d of 700)" % beds); var n := 0; var rng := RandomNumberGenerator.new(); rng.seed = 5
+	ok(beds > 25 and beds < 75, "one bed in fifteen (%d of 700)" % beds); var n := 0; var rng := RandomNumberGenerator.new(); rng.seed = 5
 	if not w.test_map:
 		var res: Vector2i = Vector2i(-1, -1); for i in w.plan.kind.size():
 			if w.plan.kind[i] == Region.RES: res = Vector2i(i % Region.SW, i / Region.SW); break

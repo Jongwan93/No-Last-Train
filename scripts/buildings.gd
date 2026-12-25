@@ -159,6 +159,19 @@ const TYPES := {
 		"roof": Color("8a7a62"), "wall": Color("cfc2a8"), "floor": Color("8a3f3a")},
 	"hospital": {"name": "병원", "sign": true, "most": 12, "bath": true, "rooms": ["waiting", "pharmacy", "clinic", "ward", "clinic", "staffroom"], "upper": ["ward", "clinic"], "floors": [6, 9],
 		"roof": Color("8fa0a8"), "wall": Color("e2e8ea"), "floor": Color("b8c8c8")},
+	# 대학병원: 다섯 채가 유리 통로로 이어져요
+	"unimain": {"name": "대학병원 본관", "sign": true, "most": 12, "bath": true, "rooms": ["waiting", "pharmacy", "clinic", "clinic", "staffroom"], "upper": ["ward", "clinic"], "floors": [12, 12],
+		"roof": Color("8fa0a8"), "wall": Color("e2e8ea"), "floor": Color("b8c8c8")},
+	"uniward": {"name": "대학병원 입원동", "sign": true, "most": 11, "bath": true, "rooms": ["waiting", "ward", "clinic"], "upper": ["ward", "clinic"], "floors": [11, 11],
+		"roof": Color("94a4aa"), "wall": Color("dfe6e8"), "floor": Color("b8c8c8")},
+	"unicancer": {"name": "암센터", "sign": true, "most": 9, "bath": true, "rooms": ["waiting", "scanroom", "clinic"], "upper": ["infusion", "clinic"], "floors": [9, 9],
+		"roof": Color("7d929c"), "wall": Color("cfdde2"), "floor": Color("b8c8c8")},
+	"unier": {"name": "응급의료센터", "sign": true, "most": 4, "bath": true, "rooms": ["waiting", "erbay", "surgery"], "upper": ["surgery", "icu"], "floors": [4, 4],
+		"roof": Color("a08a86"), "wall": Color("ece4e2"), "floor": Color("b8c8c8")},
+	"unibirth": {"name": "여성·신생아센터", "sign": true, "most": 8, "bath": true, "rooms": ["waiting", "clinic", "pharmacy"], "upper": ["nursery", "familyroom"], "floors": [8, 8],
+		"roof": Color("b09a92"), "wall": Color("f0e6de"), "floor": Color("b8c8c8")},
+	"passage": {"name": "연결 통로", "low": true, "rooms": ["waiting"],
+		"roof": Color("9fb0b6"), "wall": Color("c8d6da"), "floor": Color("b8c8c8")},
 	"chinese": {"name": "중국집", "sign": true, "most": 5, "split": 2, "rooms": ["chinaroom", "cookroom"], "upper": ["chinaroom", "oneroom"], "floors": [1, 3],
 		"roof": Color("8a2f2a"), "wall": Color("c9a24a"), "floor": Color("7a4a3a")},
 	"bbq": {"name": "고깃집", "sign": true, "most": 5, "split": 2, "rooms": ["grillroom", "cookroom"], "upper": ["grillroom", "oneroom"], "floors": [1, 3],
@@ -229,7 +242,7 @@ static func build(w: Sector, rng: RandomNumberGenerator, r: Rect2i, type: String
 		return                       # 불탄 마을 (ashes.gd)
 	if floors <= 0:
 		floors = roll_floors(rng, type)
-	var climbs := stairs_of(r, type).size() == 2
+	var climbs: bool = stairs_of(r, type).size() == 2 and not TYPES[type].get("low", false)
 	if not climbs:
 		floors = 1   # 계단 놓을 자리가 없을 만큼 좁아요
 	w.add_building(r, type, floors, climbs and (floors > 1 or not TYPES[type].get("pitched", false)))

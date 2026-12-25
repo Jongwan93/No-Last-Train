@@ -833,9 +833,16 @@ SIGNS = {
 }
 
 
-def signs():
+# 나중에 더한 간판. 첫 그림을 다시 굽지 않게 animals.py가 둘째 그림에 모아요
+MORE_SIGNS = {
+    "unimain": [("새벽대학교병원", "ffffff", "14508c")], "uniward": [("새벽대학교병원 입원동", "ffffff", "14508c")], "unicancer": [("암센터", "14508c", "ffffff")],
+    "unier": [("응급의료센터", "c4261e", "ffffff")], "unibirth": [("여성·신생아센터", "fff4ea", "b8485e")],
+}
+
+
+def signs(table=SIGNS):
     out = {}
-    for kind, rows in SIGNS.items():
+    for kind, rows in table.items():
         for i, (text, back, ink) in enumerate(rows):
             w, h = 96, 15
             im = Image.new("RGB", (w * Q, h * Q), "#" + back)

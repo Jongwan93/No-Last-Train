@@ -61,7 +61,7 @@ One sprawling metropolis, 8 big cities, 12 mid-sized cities and 30 villages, all
   </tr>
 </table>
 
-There are 40 kinds of buildings, each with its own rooms, furniture and loot. You climb stairs on foot; shopping blocks and hospitals have elevators. The dead know how to use stairs too.
+There are 40 kinds of buildings, each with its own rooms, furniture and loot. You climb stairs on foot; shopping blocks and hospitals have elevators. The dead know how to use stairs too. The biggest city has one university hospital: five buildings, up to twelve floors, joined by glass corridors, with two whole floors for newborns.
 
 ### Line 3 · Night
 
@@ -229,6 +229,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Barricaded streets, survivor groups that can thrive or fall, and traces to follow
 - [x] Army checkpoints, wrecked streets and new kinds of dead
 - [x] Burnt villages, an orphanage, and hard choices you can switch on and off
+- [x] People who knock on the door, a university hospital, and children among the dead
 - [x] Zombie voices, a sparse score for the night, and radios to listen in on
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor

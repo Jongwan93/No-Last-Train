@@ -2022,7 +2022,10 @@ func _on_floor_changed() -> void:
 		var c := fl.rect.position + Vector2i(rng.randi_range(1, fl.rect.size.x - 2), rng.randi_range(1, fl.rect.size.y - 2))
 		if world.tile_at(c) != "f" or Vector2(c - world.cell_of(player.position)).length() < 4.0:
 			continue
-		var z := _make_zombie(c, _day_kind(rng, c))
+		var kind := _day_kind(rng, c)
+		if Difficulty.kids_turn and rng.randf() < 0.1 and world.buildings.get(fl.bid, {}).get("type", "") == "unibirth":
+			kind = "mother"                 # 여성·신생아센터의 엄마들
+		var z := _make_zombie(c, kind)
 		z.floor_at = fl.now
 		n -= 1
 

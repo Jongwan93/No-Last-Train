@@ -31,6 +31,23 @@ const PLANS := {
 	"motel": [{"shape": "open", "hall": "motellobby", "rooms": ["staffroom", "storage"]}],
 	"hospital": [{"shape": "spine", "bw": 6, "bd": 5, "hall": "waiting", "rooms": ["clinic", "pharmacy", "scanroom", "clinic", "ward", "bath"]},
 		{"shape": "spine", "bw": 6, "bd": 6, "hall": "nurse", "rooms": ["ward", "ward", "surgery", "ward", "clinic", "bath"]}],
+	# 대학병원 (places.gd의 univ_a ~ univ_d). 층마다 하는 일이 달라요
+	"unimain": [{"shape": "spine", "bw": 7, "bd": 6, "hall": "waiting", "rooms": ["clinic", "pharmacy", "clinic", "cafehall", "clinic", "convroom", "scanroom", "clinic", "bath"]},
+		{"shape": "spine", "bw": 7, "bd": 6, "hall": "nurse", "rooms": ["clinic", "scanroom", "clinic", "surgery", "staffroom", "clinic", "bath"]},
+		{"shape": "spine", "bw": 7, "bd": 6, "hall": "nurse", "rooms": ["surgery", "icu", "surgery", "staffroom", "icu", "surgery", "bath"]},
+		{"shape": "spine", "bw": 7, "bd": 6, "hall": "nurse", "rooms": ["ward", "ward", "clinic", "ward", "staffroom", "ward", "bath"]}],
+	"uniward": [{"shape": "spine", "bw": 7, "bd": 6, "hall": "waiting", "rooms": ["clinic", "ward", "convroom", "ward", "staffroom", "clinic", "bath"]},
+		{"shape": "spine", "bw": 7, "bd": 6, "hall": "nurse", "rooms": ["ward", "ward", "ward", "clinic", "ward", "staffroom", "bath"]}],
+	"unicancer": [{"shape": "spine", "bw": 7, "bd": 6, "hall": "waiting", "rooms": ["scanroom", "clinic", "pharmacy", "clinic", "scanroom", "bath"]},
+		{"shape": "spine", "bw": 7, "bd": 6, "hall": "nurse", "rooms": ["infusion", "clinic", "infusion", "scanroom", "ward", "staffroom", "bath"]}],
+	"unier": [{"shape": "spine", "bw": 8, "bd": 7, "hall": "waiting", "rooms": ["erbay", "erbay", "surgery", "scanroom", "erbay", "pharmacy", "staffroom"]},
+		{"shape": "spine", "bw": 7, "bd": 6, "hall": "nurse", "rooms": ["surgery", "icu", "staffroom", "surgery", "icu", "bath"]}],
+	"unibirth": [{"shape": "spine", "bw": 7, "bd": 6, "hall": "waiting", "rooms": ["clinic", "pharmacy", "clinic", "scanroom", "convroom", "clinic", "bath"]},
+		{"shape": "spine", "bw": 7, "bd": 6, "hall": "nurse", "rooms": ["delivery", "delivery", "staffroom", "delivery", "surgery", "ward", "bath"]},
+		{"shape": "spine", "bw": 9, "bd": 10, "hall": "nurse", "rooms": ["nicu", "nicu", "nursery", "nicu", "familyroom", "nicu", "nicu", "nursery"]},
+		{"shape": "spine", "bw": 9, "bd": 10, "hall": "nurse", "rooms": ["nursery", "nicu", "nursery", "nursery", "infirmary", "nursery", "nicu", "nursery"]},
+		{"shape": "spine", "bw": 7, "bd": 6, "hall": "nurse", "rooms": ["familyroom", "ward", "familyroom", "staffroom", "familyroom", "ward", "bath"]}],
+	"passage": [{"shape": "bare", "hall": "waiting", "rooms": []}],
 	"office": [{"shape": "spine", "bw": 7, "bd": 5, "hall": "officelobby", "rooms": ["cubiclehall", "meeting", "cubiclehall", "staffroom", "bath"]},
 		{"shape": "open", "core": true, "hall": "cubiclehall", "rooms": ["meeting", "bath"]}],
 	"police": [{"shape": "spine", "bw": 6, "bd": 5, "hall": "policelobby", "rooms": ["cubiclehall", "armsroom", "cells", "cubiclehall", "armsroom"]}],
@@ -40,9 +57,9 @@ const PLANS := {
 const SHOP_FLOORS := {"shop": 1, "convenience": 1, "grocer": 1, "restaurant": 2, "chinese": 2, "bbq": 2, "bar": 2, "pcbang": 2, "cafe": 3, "hotel": 1, "motel": 1}
 
 ## 승강기가 있는 건물 → 몇 층부터
-const LIFTS := {"mall": 2, "department": 2, "hospital": 2, "hotel": 3, "motel": 4, "office": 4, "academy": 5, "apt_cement": 5, "apt_korea": 5, "karaoke": 5, "pcbang": 5}
+const LIFTS := {"unimain": 2, "uniward": 2, "unicancer": 2, "unier": 2, "unibirth": 2, "mall": 2, "department": 2, "hospital": 2, "hotel": 3, "motel": 4, "office": 4, "academy": 5, "apt_cement": 5, "apt_korea": 5, "karaoke": 5, "pcbang": 5}
 ## 비상 전기가 있어서 늘 움직이는 곳. 나머지는 셋에 하나가 멈춰 있어요
-const LIFT_SURE: Array[String] = ["mall", "department", "hospital", "hotel"]
+const LIFT_SURE: Array[String] = ["mall", "department", "hospital", "hotel", "unimain", "uniward", "unicancer", "unier", "unibirth"]
 
 ## 방의 생김새. floor = 바닥 무늬, tint = 바닥색, wall = 벽 그림, paint = 벽의 색, cap = 벽 윗면의 색
 ## trim = 낮은 벽 위에 두른 빛줄, glow = 바닥에 번지는 조명 색들, party = 조명이 돌아다녀요
@@ -61,6 +78,7 @@ const LOOKS := {
 	"china": {"floor": "floor_checker", "tint": "c86a54", "wall": "china", "paint": "a02a20", "cap": "4a120e", "trim": "e0b04a", "glow": ["ff5a2a"]},
 	"class": {"floor": "floor_wood", "tint": "d8bc90", "wall": "classroom", "paint": "d8dcc0", "cap": "6a6450"},
 	"hosp": {"floor": "floor_vinyl", "tint": "cfe4e0", "wall": "hosp", "paint": "e4f0ee", "cap": "6a9a98"},
+	"baby": {"floor": "floor_vinyl", "tint": "f0dcd0", "wall": "hosp", "paint": "f6e6d6", "cap": "c89a8a", "glow": ["ffe0b8"]},
 	"dept": {"floor": "floor_marble", "tint": "f0e4d0", "wall": "dept", "paint": "eee6d6", "cap": "8a7450", "trim": "e8c884"},
 	"hotel": {"floor": "floor_pattern", "tint": "a8443c", "wall": "hotel", "paint": "c8b48e", "cap": "4a2e1e", "glow": ["ffc070"]},
 	"hotellobby": {"floor": "floor_marble", "tint": "e8d8b8", "wall": "lobby", "paint": "d8cdb8", "cap": "6a5438", "trim": "d2a545", "glow": ["ffd090"]},
@@ -77,7 +95,8 @@ const LOOKS := {
 const ROOM_LOOK := {
 	"booth": "karaoke", "party": "karaoke", "karalobby": "karahall", "viproom": "vip", "viplobby": "vip", "pcroom": "pc", "pubroom": "pub", "cafehall": "cafe",
 	"convroom": "conv", "market": "market", "bookhall": "book", "eatroom": "eat", "foodcourt": "eat", "grillroom": "grill", "chinaroom": "china", "classroom": "class", "schoolhall": "class", "waitlobby": "class",
-	"waiting": "hosp", "nurse": "hosp", "ward": "hosp", "clinic": "hosp", "pharmacy": "hosp", "scanroom": "hosp", "surgery": "hosp", "infirmary": "hosp",
+	"waiting": "hosp", "nurse": "hosp", "ward": "hosp", "clinic": "hosp", "pharmacy": "hosp", "scanroom": "hosp", "surgery": "hosp", "infirmary": "hosp", "icu": "hosp", "erbay": "hosp", "infusion": "hosp",
+	"nicu": "baby", "nursery": "baby", "familyroom": "baby", "delivery": "baby",
 	"deptfirst": "dept", "bagroom": "dept", "fashion": "shop", "shop": "shop", "gallery": "dept", "hotellobby": "hotellobby", "motellobby": "motel",
 	"hotelroom": "hotel", "hotellounge": "hotel", "motelroom": "motel", "motellounge": "motel", "suitebath": "bath", "bath": "bath", "cookroom": "kitchen",
 	"storage": "store", "armsroom": "store", "cells": "store", "malllobby": "lobby", "officelobby": "lobby", "policelobby": "lobby",
@@ -86,7 +105,7 @@ const ROOM_LOOK := {
 ## 건물 종류 → 복도와 문간의 생김새 (없으면 예전처럼 건물 색으로)
 const BASE_LOOK := {
 	"karaoke": "karahall", "hostess": "vip", "pcbang": "pc", "bar": "pub", "cafe": "cafe", "convenience": "conv", "grocer": "market", "bookstore": "book", "restaurant": "eat",
-	"bbq": "grill", "chinese": "china", "academy": "class", "school": "class", "hospital": "hosp", "mall": "lobby", "department": "dept", "hotel": "hotel", "motel": "motel",
+	"bbq": "grill", "chinese": "china", "academy": "class", "school": "class", "hospital": "hosp", "unimain": "hosp", "uniward": "hosp", "unicancer": "hosp", "unier": "hosp", "unibirth": "baby", "passage": "hosp", "mall": "lobby", "department": "dept", "hotel": "hotel", "motel": "motel",
 	"office": "office", "police": "lobby", "shop": "shop", "warehouse": "store", "depot": "store", "factory": "store", "garage": "store", "museum": "dept", "terminal": "lobby",
 }
 
@@ -127,6 +146,13 @@ const FIT := {
 	"clinic": [["line", "N", ["desk", "firstaid", "cabinet"], 3], ["line", "W", ["curtainbed", "medcart"], 2], ["mid", "S", "bench"], ["mid", "E", "sink"], ["grid", ["medbed", "medcart"], 3, 3, 3, 0]],
 	"scanroom": [["mid", "N", "scanner"], ["line", "W", ["cabinet", "desk"], 2], ["mid", "E", "medcart"], ["line", "S", ["bench", "plant"], 3], ["center", "medbed"]],
 	"surgery": [["center", "medbed"], ["line", "N", ["firstaid", "medcart", "sink", "firstaid"], 4], ["line", "W", ["medcart", "scanner"], 2], ["mid", "S", "cabinet"]],
+	"icu": [["line", "N", ["medbed", "medcart"], 0], ["line", "S", ["medbed", "medcart"], 0], ["mid", "W", "cabinet"], ["mid", "E", "sink"], ["center", "cubicle"]],
+	"erbay": [["line", "N", ["curtainbed", "medcart", "curtainbed"], 0], ["line", "S", ["curtainbed", "curtainbed", "medcart"], 0], ["mid", "W", "firstaid"], ["pairs", "medbed"]],
+	"infusion": [["line", "N", ["loungesofa", "medcart"], 0], ["line", "S", ["loungesofa", "medcart"], 0], ["mid", "W", "tv"], ["mid", "E", "sink"], ["grid", ["loungesofa"], 2, 2, 2, 0]],
+	"delivery": [["center", "medbed"], ["line", "N", ["medcart", "crib", "firstaid"], 3], ["mid", "W", "sink"], ["mid", "S", "loungesofa"]],
+	"nicu": [["line", "N", ["incubator"], 0], ["line", "S", ["incubator"], 0], ["mid", "W", "cabinet"], ["mid", "E", "medcart"], ["grid", ["incubator", "incubator", "medcart"], 2, 2, 2, 0]],
+	"nursery": [["grid", ["crib"], 1, 2, 1, 0], ["line", "W", ["sink", "cabinet"], 2], ["mid", "E", "loungesofa"]],
+	"familyroom": [["line", "N", ["curtainbed", "crib", "loungesofa"], 0], ["line", "S", ["curtainbed", "crib", "medcart"], 0], ["mid", "W", "tv"], ["mid", "E", "sink"]],
 	"infirmary": [["line", "N", ["curtainbed"], 3], ["line", "W", ["firstaid", "desk"], 2], ["mid", "E", "sink"]],
 	"pharmacy": [["door", "register", 1], ["line", "N", ["firstaid"], 0], ["line", "W", ["firstaid", "cooler"], 4], ["rows", ["gondola"], 3], ["mid", "S", "bench"]],
 	"fashion": [["door", "register", 1], ["line", "N", ["clothesrack", "clothesrack", "mannequin"], 0], ["line", "W", ["fitting", "fitting", "bagshelf", "clothesrack"], 6], ["grid", ["clothesrack", "mannequin", "clothesrack"], 2, 2, 2, 0], ["mid", "S", "plant"]],
@@ -180,6 +206,9 @@ static func split(w: Sector, rng: RandomNumberGenerator, room: Rect2i, plan: Dic
 	var turn := turned(room.size)
 	var long := room.size.y if turn else room.size.x
 	var deep := room.size.x if turn else room.size.y
+	if plan["shape"] == "bare":
+		out.append([room, "corridor"])
+		return true
 	if plan["shape"] == "spine" and long >= 9 and deep >= 7:
 		_spine(w, rng, room, turn, long, deep, plan, k, out, gaps)
 		return true
