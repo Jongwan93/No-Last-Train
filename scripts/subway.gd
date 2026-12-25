@@ -140,6 +140,66 @@ static func lay_lines(plan: Region) -> void:
 		var bits: int = plan.rails[key]
 		if (bits == (E | W) or bits == (N | SO)) and not plan.stops.has(key) and posmod(hash([plan.seed, key.x, key.y, "shaft"]), 6) == 0 and _dry(plan, key):
 			plan.shafts[key] = true
+	_settle_folk(plan)
+	_park(plan)
+
+
+## 승강장을 막고 사는 사람들 (forts.gd의 KINDS). 시작한 곳에서 가까운 큰 역부터 종류를 돌아가며
+const FOLK: Array[String] = ["market", "crew", "dark", "market", "dark", "crew", "market", "crew", "dark"]
+const FOLK_NAME := {"market": "장터", "crew": "선로반", "dark": "불 끈 사람들"}
+
+static func _settle_folk(plan: Region) -> void:
+	var list: Array = plan.stops.keys().filter(func(k: Vector2i) -> bool: return plan.stops[k]["rank"] > 0 and int(plan.rails.get(k, 0)) & (E | W) == (E | W))
+	list.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var da := (a - plan.start_key).length_squared()
+		var db := (b - plan.start_key).length_squared()
+		return da < db or da == db and a < b)
+	var got: Array[Vector2i] = []
+	for key: Vector2i in list:
+		if got.size() >= FOLK.size():
+			break
+		if got.any(func(k: Vector2i) -> bool: return Vector2(k - key).length() < 14.0):
+			continue
+		plan.sites[down(key)] = "fort_" + FOLK[got.size()]
+		got.append(key)
+
+
+## 이 땅속 구역에 사는 사람들의 종류. 없으면 ""
+static func folk(plan: Region, key: Vector2i) -> String:
+	return String(plan.sites.get(key, "")).trim_prefix("fort_") if key.y < 0 and Era.traced() else ""
+
+
+## 멈춰 선 막차. plan.trains: 지상 구역 → 전동차가 놓인 첫 줄 (28 = 북쪽 선로, 32 = 남쪽 선로). 세 칸짜리예요
+const CAR := 18                       # 한 칸의 길이
+const CARS := 3
+const TRAIN_X := 4                    # 맨 앞 칸이 시작하는 칸
+const TRAIN_END := TRAIN_X + (CAR + 1) * CARS - 2
+const GATES: Array[int] = [3, 8, 13]  # 문이 시작하는 칸 (두 칸짜리)
+
+static func _park(plan: Region) -> void:
+	for key: Vector2i in plan.rails:
+		var bits: int = plan.rails[key]
+		if bits & (N | SO) or plan.shafts.has(key):
+			continue
+		var roll := posmod(hash([plan.seed, key.x, key.y, "train"]), 1000)
+		var row := 28 if roll % 2 == 0 else 32
+		if plan.sites.has(down(key)):
+			plan.trains[key] = 28             # 여기 사람들은 전동차 안에서 자요
+		elif plan.stops.has(key):
+			if roll < [240, 480, 560, 700][plan.stops[key]["rank"]]:
+				plan.trains[key] = row
+		elif bits == (E | W) and roll < 110:
+			plan.trains[key] = row
+
+
+## 이 땅속 칸에 멈춰 선 전동차의 첫 줄(구역 안의 줄). 전동차가 없는 칸이면 -1
+static func train_row(plan: Region, cell: Vector2i) -> int:
+	if cell.y >= 0 or plan == null:
+		return -1
+	var row: int = plan.trains.get(up(Vector2i(cell.x >> 6, cell.y >> 6)), -1)
+	var x := cell.x & 63
+	var y := cell.y & 63
+	return row if row >= 0 and y >= row and y < row + 4 and x >= TRAIN_X and x <= TRAIN_END else -1
 
 
 static func _far(plan: Region, a: int, b: int) -> float:
@@ -357,10 +417,15 @@ static func build(plan: Region, key: Vector2i) -> Sector:
 	rng.seed = Region._hash(over.x * 6007 + plan.seed, over.y * 90001 + 77)
 	var bits: int = plan.rails.get(over, 0)
 	_bore(s, bits)
+	var kind := folk(plan, key)
 	if plan.stops.has(over):
-		_station(s, rng, plan, over, bits)
+		_station(s, rng, plan, over, bits, kind)
 	else:
 		_tunnel(s, rng, plan, over, bits)
+	if plan.trains.has(over):
+		_train(s, rng, plan.trains[over], plan.stops[over]["rank"] if plan.stops.has(over) else -1, kind)
+	if kind != "":
+		_camp_in(s, rng, fort_plan(plan, key))
 	_shell(s)
 	return s
 
@@ -453,7 +518,7 @@ static func _dead(s: Sector, rng: RandomNumberGenerator, x: int, y: int) -> void
 	_put(s, x, y, "blood", 0, {"n": rng.randi_range(0, 3)})
 
 
-static func _station(s: Sector, rng: RandomNumberGenerator, plan: Region, over: Vector2i, bits: int) -> void:
+static func _station(s: Sector, rng: RandomNumberGenerator, plan: Region, over: Vector2i, bits: int, kind := "") -> void:
 	var stop: Dictionary = plan.stops[over]
 	var rank: int = stop["rank"]
 	var wide: int = PLATFORM[rank]
@@ -497,7 +562,7 @@ static func _station(s: Sector, rng: RandomNumberGenerator, plan: Region, over: 
 		_wall(s, 28, north + 1, "mmap", "metromap", 2, 38, {"text": text})
 		_wall(s, 34, north + 1, "msignexit", "exitsign", 1, 54)
 	else:
-		_hall(s, rng, plan, over, north, rank, plate, text)
+		_hall(s, rng, plan, over, north, rank, plate, text, kind != "")
 		for x in range(x0 + 5, x1 - 4, 14):
 			if not (x >= 17 and x <= 27 or x >= 34 and x <= 43):
 				plate.call(x, north + 1, true)
@@ -511,6 +576,8 @@ static func _station(s: Sector, rng: RandomNumberGenerator, plan: Region, over: 
 	if rank > 0:
 		_furn(s, rng, x0 + 1, north + 1, "drinkmachine", 0)
 		_furn(s, rng, x1 - 1, north + 1, "drinkmachine", 0)
+	if kind != "":
+		return
 	# 떠난 사람들의 자취
 	for i in 5 + rank * 3:
 		var x := rng.randi_range(x0, x1)
@@ -528,7 +595,7 @@ static func _station(s: Sector, rng: RandomNumberGenerator, plan: Region, over: 
 
 
 ## 개찰구가 있는 맞이방과 그 양옆의 방들
-static func _hall(s: Sector, rng: RandomNumberGenerator, plan: Region, over: Vector2i, north: int, rank: int, plate: Callable, text: String) -> void:
+static func _hall(s: Sector, rng: RandomNumberGenerator, plan: Region, over: Vector2i, north: int, rank: int, plate: Callable, text: String, lived := false) -> void:
 	var y0 := north - 10
 	var y1 := north - 1
 	_fill(s, 16, y0, 47, y1, HALL)
@@ -570,7 +637,7 @@ static func _hall(s: Sector, rng: RandomNumberGenerator, plan: Region, over: Vec
 	for one: Array in [[50, 0, "toolbench", 0], [52, 0, "rack", 0], [53, 0, "rack", 0], [56, 0, "machine", 0], [58, 2, "crates", 1]]:
 		_furn(s, rng, one[0], y0 + 6 + int(one[1]), one[2], one[3])
 	for at: Vector2i in [Vector2i(9, 2), Vector2i(53, 3), Vector2i(10, 8), Vector2i(54, 8)]:
-		if rng.randf() < 0.4 + 0.1 * rank:
+		if not lived and rng.randf() < 0.4 + 0.1 * rank:
 			s.foes.append([s.ox + at.x, s.oy + y0 + at.y, "walker"])
 
 
@@ -602,6 +669,9 @@ static func _tunnel(s: Sector, rng: RandomNumberGenerator, plan: Region, over: V
 			s.things[c] = {"id": "mup", "rot": 0, "n": 0}
 			_wall(s, c.x - s.ox - 1, c.y - s.oy + 1, "msignexit", "exitsign", 1, 50)
 		_litter(s, rng, 3)
+		return
+	if plan.trains.has(over):
+		_litter(s, rng, 5)
 		return
 	var roll := rng.randf()
 	if roll < 0.24:
@@ -710,6 +780,154 @@ static func _camp(s: Sector, rng: RandomNumberGenerator, wide: bool) -> void:
 		s.foes.append([s.ox + d.x, s.oy + d.y, "walker"])
 	var n: Vector2i = at.call(a + 8, 30)
 	_put(s, n.x, n.y, "note", 0, {"text": NOTES[[1, 2, 4][rng.randi_range(0, 2)]]})
+
+
+# ---------------------------------------------------------------- 멈춰 선 막차
+
+const TRAIN_NOTES: Array[String] = [
+	"기관사의 수첩\n\n0시 31분. 마지막 역 발차.\n0시 38분. 3호차에서 비상벨. 승객 한 명이 쓰러졌다고 한다.\n0시 41분. 3호차와 연락이 안 된다. 2호차 벨도 울린다.\n0시 44분. 정지. 문은 열지 않았다.\n\n열어 달라고 두드린다. 어느 쪽에서 두드리는지 모르겠다.",
+	"구겨진 영수증 뒤\n\n문 열지 마세요.\n저 물렸어요. 옆 사람도요.\n밖에 있는 분, 정말로 열지 마세요.",
+	"휴대폰 메모를 옮겨 적은 종이\n\n막차 탔어. 자리 있어. 금방 가.\n앞 칸에서 누가 소리를 질러.\n불 꺼졌다. 다들 조용해졌어.\n조용한 게 더 무서워.",
+]
+
+## 전동차 세 칸. 벽은 "w", 문은 "d"와 "o"이고 바닥의 종류는 모두 TRAIN이에요. 문은 바깥이 바닥인 데에만 있어요.
+## 닫힌 칸에는 막차를 탄 사람들이 그대로 있어요. kind = 여기서 사는 사람들이 있으면 그 종류
+static func _train(s: Sector, rng: RandomNumberGenerator, row: int, rank: int, kind: String) -> void:
+	for x in range(TRAIN_X, TRAIN_END + 1):
+		for b in 4:
+			var c := Vector2i(s.ox + x, s.oy + row + b)
+			if s.things.has(c):
+				s.things.erase(c)
+			s.loot.erase(Vector3i(c.x, c.y, 0))
+			s.tiles[(row + b) * S + x] = "w" if b == 0 or b == 3 else "f"
+			s.paving[(row + b) * S + x] = TRAIN
+	var pried := rng.randi_range(0, CARS - 1) if kind == "" and rng.randf() < 0.45 else -1      # 누가 벌써 억지로 연 칸
+	for car in CARS:
+		var x0 := TRAIN_X + car * (CAR + 1)
+		for x: int in [x0, x0 + CAR - 1]:
+			for b in [1, 2]:
+				s.tiles[(row + b) * S + x] = "w"
+			if car > 0 and x == x0 or car < CARS - 1 and x > x0:
+				s.tiles[(row + 2) * S + x] = "o" if kind != "" or rng.randf() < 0.5 else "d"
+		for g in GATES:
+			for out: Array in [[0, -1], [3, 1]]:
+				var y: int = row + out[0]
+				var open: bool = kind != "" and out[0] == 0 or car == pried and rng.randf() < 0.45
+				for i in 2:
+					if s.tiles[(y + out[1]) * S + x0 + g + i] in ["f", "J"] and not s.things.has(Vector2i(s.ox + x0 + g + i, s.oy + y + out[1])):
+						s.tiles[y * S + x0 + g + i] = "o" if open else "d"
+		if car == CARS - 1:
+			# 운전실
+			s.tiles[(row + 1) * S + x0 + 15] = "w"
+			s.tiles[(row + 2) * S + x0 + 15] = "d"
+			if kind == "":
+				_put(s, x0 + 16, row + 1, "note", 0, {"text": TRAIN_NOTES[0]})
+				s.foes.append([s.ox + x0 + 16, s.oy + row + 2, "walker"])
+		if kind != "":
+			for x in range(x0 + 2, x0 + 14, 4):
+				if rng.randf() < 0.8:
+					_put(s, x, row + 2, "mattress", 0)
+			continue
+		for i in rng.randi_range(2, 4):
+			_bag(s, rng, x0 + rng.randi_range(1, 14), row + rng.randi_range(1, 2))
+		for i in rng.randi_range(1, 3):
+			_put(s, x0 + rng.randi_range(1, 14), row + rng.randi_range(1, 2), ["luggage", "blood", "blood", "stroller"][rng.randi_range(0, 3)], 0, {"n": rng.randi_range(0, 3)})
+		if car < CARS - 1 and rng.randf() < 0.3:
+			_put(s, x0 + rng.randi_range(5, 12), row + 1, "note", 0, {"text": TRAIN_NOTES[rng.randi_range(1, 2)]})
+		var many: int = rng.randi_range(6, 10) + maxi(0, rank)
+		if car == pried:
+			many = rng.randi_range(1, 3)
+		for i in many:
+			var who := "walker"
+			var luck := rng.randf()
+			if luck < 0.06:
+				who = "half"
+			elif luck < 0.13:
+				who = "kid"
+			s.foes.append([s.ox + x0 + rng.randi_range(1, 14), s.oy + row + rng.randi_range(1, 2), who])
+
+
+# ---------------------------------------------------------------- 승강장 사람들
+
+## 역 하나를 통째로 막고 사는 사람들의 자리. forts.gd가 traces.gd의 fort_plan과 똑같이 써요.
+## 선로의 양 끝을 막고 문을 냈어요: "gate"(서쪽), "back"(동쪽). spot(deep, along)의 deep은 서쪽 벽에서, along은 맨 윗줄에서 세요
+static func fort_plan(plan: Region, key: Vector2i) -> Dictionary:
+	var kind := folk(plan, key)
+	var over := up(key)
+	if kind == "" or not plan.stops.has(over):
+		return {}
+	var wide: int = PLATFORM[plan.stops[over]["rank"]]
+	var top := 27 - wide - 11
+	var south := 36 + wide
+	var o := key * S
+	var rect := Rect2i(o + Vector2i(3, top), Vector2i(58, south - top + 1))
+	return {"kind": kind, "rect": rect, "hold": rect, "out": Vector2i.LEFT, "west": true, "deep": 58, "wide": rect.size.y - 4, "first": 0, "under": true, "top": top, "south": south,
+		"gate": [o + Vector2i(3, 33), o + Vector2i(3, 34)], "back": [o + Vector2i(60, 33), o + Vector2i(60, 34)], "box": o + Vector2i(1, 30), "box2": o + Vector2i(62, 30),
+		"mend": "heap_metal", "yard": [6, 28 - wide - top, 46, south - 29 + wide], "weak": [o + Vector2i(3, 32), o + Vector2i(3, 35), o + Vector2i(60, 32)], "note": o + Vector2i(31, 38),
+		"posts": [[o + Vector2i(5, 32), "", Vector2.LEFT], [o + Vector2i(58, 32), "", Vector2.RIGHT], [o + Vector2i(5, 35), "", Vector2.LEFT], [o + Vector2i(58, 35), "", Vector2.RIGHT]]}
+
+
+static func _camp_in(s: Sector, rng: RandomNumberGenerator, f: Dictionary) -> void:
+	var kind: String = f["kind"]
+	var south: int = f["south"]
+	var north: int = int(f["top"]) + 11
+	var walls: Array = {"market": ["heap_cart", "heap_fridge", "heap_metal", "heap_sofa"], "crew": ["heap_metal", "heap_metal", "heap_boards"], "dark": ["tall_doors", "tall_junk", "tall_closet", "tall_metal"]}[kind]
+	for x: int in [3, 60]:
+		for y in range(28, 36):
+			var c := Vector2i(s.ox + x, s.oy + y)
+			s.things.erase(c)
+			s.tiles[y * S + x] = "f"
+			_put(s, x, y, "gate" if c in f["gate"] or c in f["back"] else walls[rng.randi_range(0, walls.size() - 1)], 1)
+	for one: Array in [[1, 1], [62, -1]]:
+		_put(s, one[0], 30, "offer")
+		_put(s, one[0] + one[1], 35, "board", 1, {"word": {"market": "look", "crew": "check", "dark": "keepout"}[kind], "text": {
+			"market": "골판지에 쓴 글\n\n%s\n\n물건 바꿉니다. 사람은 안 바꿉니다.\n무기는 넣고 오세요. 외상 없음.",
+			"crew": "안전모에 테이프로 붙인 글\n\n%s\n\n선로 작업 중. 천천히 걸어올 것.\n레일을 뜯어 가는 사람은 다리를 뜯어 간다.",
+			"dark": "까맣게 칠한 판자에 긁은 글\n\n%s\n\n불을 꺼라.\n불을 끄면 사람으로 치고, 켜면 그것들로 친다."}[kind] % FOLK_LINE[kind]})
+	# 양쪽 승강장의 살림. 벽에서 한두 칸 떨어진 데에 놓고, 가운데 길은 비워 둬요
+	var goods: Array = {
+		"market": ["table", "table", "laundry", "table", "bucket", "tent"],
+		"crew": ["drum", "table", "tires", "bucket", "table"],
+		"dark": ["mattress", "cot", "tall_closet", "mattress", "shrine", "cot"]}[kind]
+	for x in range(8, 57, 4):
+		if x >= 27 and x <= 35:
+			continue
+		_put(s, x, north + 2, goods[rng.randi_range(0, goods.size() - 1)], 0)
+		_put(s, x + 1, south - 2, goods[rng.randi_range(0, goods.size() - 1)], 0)
+	# 맞이방: 장터는 좌판이 줄지어 있고, 선로반은 일터, 불 끈 사람들은 잠자리를 칸칸이 막아 뒀어요
+	var hall: Array = {
+		"market": ["table", "gondola", "table", "laundry", "shelf", "table", "crates", "opencase"],
+		"crew": ["toolbench", "table", "rack", "tires", "machine", "drum"],
+		"dark": ["tall_closet", "mattress", "cot", "tall_doors", "mattress"]}[kind]
+	for y: int in [int(f["top"]) + 4, int(f["top"]) + 8]:
+		for x in range(18, 47, 2 if kind == "market" else 3):
+			if x >= 29 and x <= 34 or rng.randf() < 0.2:
+				continue
+			var id: String = hall[(x + y + rng.randi_range(0, 2)) % hall.size()]
+			if Traces.THINGS.has(id) and id != "crates":
+				_put(s, x, y, id, 0)
+			else:
+				_furn(s, rng, x, y, id, 0)
+	for x: int in [24, 39]:
+		if kind != "dark":
+			_put(s, x, int(f["top"]) + 6, "barrel")
+	var shelves: Array = {
+		"market": ["gondola", "shelf", "opencase", "register", "crates", "icebox"],
+		"crew": ["toolbench", "rack", "machine", "crates", "locker"],
+		"dark": ["cabinet", "crates", "sofa"]}[kind]
+	for x in range(6, 58, 4):
+		if (x < 28 or x > 35) and rng.randf() < (0.85 if kind != "dark" else 0.4):
+			_furn(s, rng, x, south - 1, shelves[rng.randi_range(0, shelves.size() - 1)], 2)
+	if kind != "dark":
+		for x: int in [14, 48]:
+			_put(s, x, 38, "barrel")
+			_put(s, x + 1, 38, "pot")
+	for c: Vector2i in s.things:
+		if (f["rect"].has_point(c) or c == f["box"] or c == f["box2"]) and not Traces.THINGS[s.things[c]["id"]].get("wall", false):
+			s.things[c]["owner"] = 1
+
+
+const FOLK_LINE := {"market": "여기부터 장터", "crew": "여기부터 선로반", "dark": "여기부터 우리 어둠"}
 
 
 # ---------------------------------------------------------------- 땅 위의 입구
@@ -825,13 +1043,15 @@ static func _car_near(s: Sector, x: int, y: int, w: int) -> bool:
 static func place_name(plan: Region, key: Vector2i) -> String:
 	var at := up(key)
 	if plan.stops.has(at):
-		return plan.stops[at]["name"]
+		return plan.stops[at]["name"] + ("" if folk(plan, key) == "" else " " + FOLK_NAME[folk(plan, key)])
 	return "지하철 선로"
 
 
 ## 땅속의 좀비 밀도. 역에는 막차를 기다리던 사람이 많았고, 터널에는 드문드문 있어요
 static func density(plan: Region, key: Vector2i) -> float:
 	var at := up(key)
+	if folk(plan, key) != "":
+		return 0.0
 	if plan.stops.has(at):
 		return [0.4, 0.75, 1.1, 1.5][plan.stops[at]["rank"]]
 	if not plan.rails.has(at):

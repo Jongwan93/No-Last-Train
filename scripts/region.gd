@@ -45,6 +45,7 @@ var ashes: Array = []              # 불탄 마을 {"x", "y", "r", "how"(1 반�
 var rails := {}                    # 지하철 선로가 지나는 지상 구역 → 선로가 난 쪽 (subway.gd)
 var stops := {}                    # 지하철역이 있는 지상 구역 → {"name", "town", "sub", "rank"}
 var shafts := {}                   # 선로에서 올라오는 비상구가 있는 구역
+var trains := {}                   # 멈춰 선 막차가 있는 지상 구역 → 놓인 줄 (subway.gd의 _park)
 var start_key := Vector2i.ZERO     # 시작 구역
 var start_cell := Vector2i.ZERO    # 시작 칸 (시작 구역을 만든 뒤 정확한 값으로 바뀌어요)
 

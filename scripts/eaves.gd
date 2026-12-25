@@ -39,6 +39,8 @@ func groups() -> Array:
 	var here := world.sector_key(world.cell_of(player.position))
 	var most := reach()
 	for key: Vector2i in world.plan.sites:
+		if key.y < 0:
+			continue                  # 땅속까지는 전파가 안 닿아요
 		var far := Traces._cheb(key, here)
 		if far > most:
 			continue

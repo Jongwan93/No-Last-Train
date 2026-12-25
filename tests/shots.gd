@@ -872,3 +872,25 @@ func shot_tube_bend(m) -> void: await tube(m, func(k): return m.world.plan.rails
 func shot_tube_fork(m) -> void: await tube(m, func(k): return m.world.plan.rails[k] == (Subway.E | Subway.W | Subway.SO), Vector2i(32, 33), 0.7)
 func shot_tube_exit(m) -> void: await tube(m, func(k): return m.world.plan.shafts.has(k) and m.world.plan.rails[k] == (Subway.E | Subway.W), Vector2i(Subway.shaft_at(m.world.plan, m.world.plan.shafts.keys().filter(func(k): return m.world.plan.rails[k] == (Subway.E | Subway.W))[0]) + 1, 29), 1.0)
 func shot_metro_map(m) -> void: still(m); m.underground.known = true; m.hud.toggle_world_map(); await create_timer(0.4).timeout
+func train(m, want: Callable, at: Callable, zoom: float) -> void:
+	for k in m.world.plan.trains:
+		var row: int = m.world.plan.trains[k]
+		if not want.call(k, row): continue
+		still(m); m.people.auto = false; m.player.level = 0; m.player.lift = 0.0; m.player.light_on = true; var c: Vector2i = Subway.down(k) * 64 + at.call(row); m.player.position = m.world.center_of(c); m.cam.zoom = Vector2.ONE * zoom; await create_timer(1.6).timeout
+		m.player.position = m.world.center_of(c); m.player.health = 100.0; m._follow(); m.cam.reset_smoothing(); await create_timer(1.6).timeout; m.player.health = 100.0; return
+func shot_train_out(m) -> void: await train(m, func(k, r): return m.world.plan.stops.has(k) and r == 32 and m.world.plan.stops[k]["rank"] >= 1, func(_r): return Vector2i(40, 38), 0.6); await bright(m)
+func shot_train_dark(m) -> void: await train(m, func(k, r): return m.world.plan.stops.has(k) and r == 32 and m.world.plan.stops[k]["rank"] >= 1, func(_r): return Vector2i(40, 38), 1.0)
+func shot_train_in(m) -> void: await train(m, func(k, r): return Subway.folk(m.world.plan, Subway.down(k)) != "", func(r): return Vector2i(29, r + 1), 1.0); await bright(m)
+func shot_train_tube(m) -> void: await train(m, func(k, r): return not m.world.plan.stops.has(k) and r == 28, func(r): return Vector2i(56, r + 6), 0.6); await bright(m)
+func folk(m, kind: String, at: Vector2i, zoom: float, lit := true) -> void:
+	for k in m.world.plan.sites:
+		if m.world.plan.sites[k] != "fort_" + kind: continue
+		still(m); m.people.auto = false; m.forts.like(k, 60.0); m.player.light_on = kind != "dark"; m.player.position = m.world.center_of(k * 64 + at); m.cam.zoom = Vector2.ONE * zoom; await create_timer(2.0).timeout
+		m.player.position = m.world.center_of(k * 64 + at); m._follow(); m.cam.reset_smoothing(); await create_timer(1.6).timeout
+		if lit: await bright(m)
+		return
+func shot_folk_market(m) -> void: await folk(m, "market", Vector2i(26, 17), 0.75)
+func shot_folk_crew(m) -> void: await folk(m, "crew", Vector2i(20, 25), 0.8)
+func shot_folk_dark(m) -> void: await folk(m, "dark", Vector2i(26, 17), 0.75)
+func shot_folk_gate(m) -> void: await folk(m, "market", Vector2i(-3, 33), 0.8)
+func shot_folk_night(m) -> void: await folk(m, "market", Vector2i(24, 38), 1.0, false)

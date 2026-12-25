@@ -101,6 +101,9 @@ const SITES := {
 	"fort_faith": {"name": "기도원", "zombies": 0.3},
 	"fort_orphan": {"name": "햇살 보육원", "zombies": 0.3},
 	"fort_post": {"name": "군 검문소", "zombies": 0.12},
+	"fort_market": {"name": "승강장 장터", "zombies": 0.0},      # 지하철역에 사는 사람들 (subway.gd)
+	"fort_crew": {"name": "선로반", "zombies": 0.0},
+	"fort_dark": {"name": "불 끈 사람들", "zombies": 0.0},
 	"lair": {"name": "약탈자 소굴", "zombies": 0.3},
 	"haven": {"name": "", "zombies": 0.0},          # 지도에 안 나오는 산장 (story.gd)
 }
@@ -319,6 +322,8 @@ static func fort_plan(plan: Region, key: Vector2i) -> Dictionary:
 	var site: String = plan.sites.get(key, "")
 	if not site.begins_with("fort_"):
 		return {}
+	if key.y < 0:
+		return Subway.fort_plan(plan, key)
 	if site == "fort_post":
 		return post_plan(plan, key)
 	var f := block(plan, key, "fort", 22, 12, 10, 8)

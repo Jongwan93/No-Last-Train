@@ -430,6 +430,7 @@ func _hidden(pos: Vector2, lift: float) -> bool:
 
 func _draw() -> void:
 	_update_view_range()
+	_find_cutaway()
 	_redo = BLOCK_BUDGET
 	if world.floors.now == 0:
 		_draw_layer()
@@ -1818,6 +1819,8 @@ func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 			look = world.season
 		"w":
 			look = (_open * 64 + world.floors.now) * 2 + int(cell == lift_open)
+			if cell.y < 0:
+				look = int(_cutaway == Vector2i(cell.x >> 6, cell.y >> 6))
 		"^", "v":
 			look = 1 if world.thing_at(cell).is_empty() else 2
 		"u":
@@ -1829,6 +1832,8 @@ func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 			look = _rev * 4096 + int(world.barricade_hp.get(cell, WorldMap.BARRICADE_HP))
 		"J":
 			look = world.things_rev
+		"d", "o" when cell.y < 0 and Subway.train_row(world.plan, cell) >= 0:
+			look = 2 + int(_cutaway == Vector2i(cell.x >> 6, cell.y >> 6))
 		"d", "o":
 			look = (_rev * 2 + int(world.broken_doors.has(cell))) * 64 + world.floors.now
 		_:
@@ -3104,9 +3109,11 @@ func _wall_art(cell: Vector2i, col: Color) -> void:
 
 ## 땅속 바닥 한 칸. 승강장의 끝은 선로보다 높아 보이게 그 앞면을 그려요
 func _deep_ground(x: int, y: int, tile: String) -> void:
-	if tile == "w":
-		return
 	var code := world.paving_at(x, y)
+	if tile == "w":
+		if code != Subway.TRAIN:
+			return
+		code = Subway.BED if (y & 63) in [28, 31, 32, 35] and not (x & 63) in [Subway.TRAIN_X] else code      # 전동차 옆벽 밑은 선로 바닥이에요
 	var look := Subway.look(code)
 	var pts := PackedVector2Array([_iso_t(x, y), _iso_t(x + 1, y), _iso_t(x + 1, y + 1), _iso_t(x, y + 1)])
 	if look.is_empty() or not Art.ready():
@@ -3144,7 +3151,7 @@ func _deep_ground(x: int, y: int, tile: String) -> void:
 	# 벽 밑의 그늘
 	for i in 2:
 		var side: Vector2i = [Vector2i.UP, Vector2i.LEFT][i]
-		if world.tile_at(Vector2i(x, y) + side) == "w":
+		if world.tile_at(Vector2i(x, y) + side) == "w" and (code == Subway.TRAIN) == (world.paving_at(x + side.x, y + side.y) == Subway.TRAIN):
 			var q := [[pts[0], pts[1], pts[1].lerp(pts[2], 0.42), pts[0].lerp(pts[3], 0.42)], [pts[0], pts[3], pts[3].lerp(pts[2], 0.42), pts[0].lerp(pts[1], 0.42)]][i] as Array
 			_m.poly_c(PackedVector2Array(q), PackedColorArray([Color(0, 0, 0, 0.34), Color(0, 0, 0, 0.34), Color(0, 0, 0, 0), Color(0, 0, 0, 0)]))
 	if h % 61 == 0:
@@ -3174,7 +3181,8 @@ func _draw_rails(key: Vector2i) -> void:
 				# 옆 덩어리의 바닥이 덮지 않게, 토막마다 제 덩어리에서 그려요
 				for k in 4:
 					var from := -1.18 + 0.59 * k
-					if not box.has_point(c + side * (from + 0.295)):
+					var bit := c + side * (from + 0.295)
+					if not box.has_point(bit) or world.paving_at(int(o.x + bit.x), int(floorf(o.y + bit.y))) == Subway.TRAIN:
 						continue
 					var p := o + c
 					var q := PackedVector2Array()
@@ -3192,7 +3200,8 @@ func _draw_rails(key: Vector2i) -> void:
 				var b := line[i].lerp(line[i + 1], float(k + 1) / n)
 				var side := (b - a).normalized().orthogonal() * 0.72
 				for s: float in [-1.0, 1.0]:
-					if not box.has_point((a + b) * 0.5 + side * s):
+					var bit := (a + b) * 0.5 + side * s
+					if not box.has_point(bit) or world.paving_at(int(o.x + bit.x), int(floorf(o.y + bit.y))) == Subway.TRAIN:
 						continue
 					var p := _iso_t(o.x + a.x + side.x * s, o.y + a.y + side.y * s)
 					var q := _iso_t(o.x + b.x + side.x * s, o.y + b.y + side.y * s)
@@ -3204,18 +3213,136 @@ func _draw_rails(key: Vector2i) -> void:
 ## 땅속의 벽을 높이 그릴지: 뒤쪽(북쪽과 서쪽)에 방이 없는 벽만. 앞을 가리는 벽은 낮게 잘라요
 func _deep_tall(cell: Vector2i) -> bool:
 	for d: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i(-1, -1)]:
-		if not " w".contains(world.tile_at(cell + d)):
+		if not _rock(cell + d):
 			return false
 	for d: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i(1, 1)]:
-		if not " w".contains(world.tile_at(cell + d)):
+		if not _rock(cell + d):
 			return true
 	return false
 
 
+## 바위나 역의 벽인지 (전동차의 벽은 아니에요)
+func _rock(cell: Vector2i) -> bool:
+	var t := world.tile_at(cell)
+	return t == " " or t == "w" and world.paving_at(cell.x, cell.y) != Subway.TRAIN
+
+
+# ---------------------------------------------------------------- 멈춰 선 전동차
+
+const TRAIN_H := 68.0
+const TRAIN_CUT := 13.0           # 안을 들여다볼 때 남기는 앞벽
+var _cutaway := Vector2i(-9999, -9999)     # 지붕을 걷고 안을 보여 줄 전동차의 구역
+
+## 전동차 안이나 바로 뒤에 있으면 지붕을 걷어요
+func _find_cutaway() -> void:
+	_cutaway = Vector2i(-9999, -9999)
+	if player.position.y >= 0.0 or world.plan == null:
+		return
+	var c := world.cell_of(player.position)
+	var key := Vector2i(c.x >> 6, c.y >> 6)
+	var row: int = world.plan.trains.get(Subway.up(key), -1)
+	var y := c.y & 63
+	if row >= 0 and y >= row - 4 and y < row + 4:
+		_cutaway = key
+
+
+## 전동차의 한 칸. t = "w" 벽, "d" 닫힌 문, "o" 열린 문
+func _train(cell: Vector2i, t: String) -> void:
+	var row := Subway.train_row(world.plan, cell)
+	var b := (cell.y & 63) - row                   # 0 = 북쪽 벽, 3 = 남쪽 벽
+	var i := (cell.x & 63) - Subway.TRAIN_X
+	var at := i % (Subway.CAR + 1)                 # 그 칸에서 몇 번째인지. CAR이면 칸 사이의 주름막
+	var car := i / (Subway.CAR + 1)
+	var x := float(cell.x)
+	var y := float(cell.y)
+	var joint := at == Subway.CAR
+	var last := cell.x & 63 == Subway.TRAIN_END
+	var side := "o_" if t == "o" else "_"
+	if _cutaway != Vector2i(cell.x >> 6, cell.y >> 6):
+		# 지붕이 덮인 모습: 앞면과 지붕은 남쪽 벽 칸이 그려요
+		if last:
+			_m.face(Art.at("trfront_%d" % (3 - b)), _iso_t(x + 0.96, y + 1.0), -0.5, 0.0, 0.0, Color.WHITE.darkened(0.16))
+		elif at == Subway.CAR - 1:
+			_m.poly(PackedVector2Array([_iso_t(x + 1, y + 1) - Vector2(0, TRAIN_H), _iso_t(x + 1, y) - Vector2(0, TRAIN_H), _iso_t(x + 1, y), _iso_t(x + 1, y + 1)]), Color("3b4043"))
+		if b < 3:
+			return
+		var lid := Vector2(0, TRAIN_H - (6.0 if joint else 0.0))
+		var y0 := y - 3.0 + (0.3 if joint else 0.06)
+		var y1 := y + (0.66 if joint else 0.94)
+		if joint:
+			_m.poly(PackedVector2Array([_iso_t(x, y1) - lid, _iso_t(x + 1, y1) - lid, _iso_t(x + 1, y1), _iso_t(x, y1)]), Color("24272a"))
+			for k in 5:
+				var p := _iso_t(x + 0.1 + k * 0.2, y1)
+				_m.line(p, p - lid, Color("3a3f43"), 1.6)
+		else:
+			if t == "o":
+				_m.poly(PackedVector2Array([_iso_t(x, y + 0.5) - lid * 0.9, _iso_t(x + 1, y + 0.5) - lid * 0.9, _iso_t(x + 1, y + 0.9), _iso_t(x, y + 0.9)]), Color("0a0b0d"))
+			_m.face(Art.at("trout%s%d" % [side, at]), _iso_t(x, y1), 0.5, 0.0, 0.0, Color.WHITE)
+		# 지붕: 가운데가 높고 양옆이 둥글게 처져요
+		var tint := Color("2b2e31") if joint else Color("7f8689")
+		var bands := [[0.0, 0.1, -4.0, 0.0, -0.3], [0.1, 0.3, 0.0, 4.0, -0.06], [0.3, 0.7, 4.0, 4.0, 0.06], [0.7, 0.9, 4.0, 0.0, -0.02], [0.9, 1.0, 0.0, -4.0, -0.16]]
+		for one: Array in bands:
+			var v0 := lerpf(y0, y1, one[0])
+			var v1 := lerpf(y0, y1, one[1])
+			var h0 := lid + Vector2(0, one[2])
+			var h1 := lid + Vector2(0, one[3])
+			var col := tint.lightened(one[4]) if one[4] > 0.0 else tint.darkened(-one[4])
+			_m.poly(PackedVector2Array([_iso_t(x, v0) - h0, _iso_t(x + 1, v0) - h0, _iso_t(x + 1, v1) - h1, _iso_t(x, v1) - h1]), col)
+		if not joint and at % 3 == 0:
+			_m.line(_iso_t(x, lerpf(y0, y1, 0.1)) - lid, _iso_t(x, lerpf(y0, y1, 0.9)) - lid, Color(0, 0, 0, 0.22), 1.4)
+		if at in [4, 5, 6, 7, 11, 12, 13, 14]:
+			_slab(x, y - 2.0, x + 1.0, y - 0.05, TRAIN_H + 4.0, TRAIN_H + 12.0, Color("9aa0a2"))
+			if at in [5, 12]:
+				_m.poly(_ellipse(_iso_t(x + 1.0, y - 1.0) - Vector2(0, TRAIN_H + 12.5), 17.0, 8.5), Color("4d5356"))
+				_m.poly(_ellipse(_iso_t(x + 1.0, y - 1.0) - Vector2(0, TRAIN_H + 12.5), 13.0, 6.5), Color("2f3437"))
+		return
+	# 안을 보여 주는 모습
+	if joint:
+		if b == 0:
+			_slab(x, y + 0.3, x + 1.0, y + 0.55, 0.0, TRAIN_H - 8.0, Color("33383b"))
+		elif b == 3:
+			_slab(x, y + 0.45, x + 1.0, y + 0.7, 0.0, TRAIN_CUT, Color("33383b"))
+		return
+	var ends := at == 0 or at == Subway.CAR - 1 or at == 15 and car == Subway.CARS - 1
+	if ends and b in [1, 2]:
+		if t == "w" and i == 0:
+			# 맨 뒤 벽은 뒤쪽이라 높이 그대로 둬요
+			_m.poly(PackedVector2Array([_iso_t(x + 0.3, y + 1) - Vector2(0, TRAIN_H), _iso_t(x + 0.3, y) - Vector2(0, TRAIN_H), _iso_t(x + 0.3, y), _iso_t(x + 0.3, y + 1)]), Color("9da3a0"))
+			_m.poly(PackedVector2Array([_iso_t(x + 0.3, y + 0.8) - Vector2(0, 52), _iso_t(x + 0.3, y + 0.2) - Vector2(0, 52), _iso_t(x + 0.3, y + 0.2) - Vector2(0, 32), _iso_t(x + 0.3, y + 0.8) - Vector2(0, 32)]), Color("22292d"))
+			_m.poly(PackedVector2Array([_iso_t(x + 0.12, y) - Vector2(0, TRAIN_H), _iso_t(x + 0.3, y) - Vector2(0, TRAIN_H), _iso_t(x + 0.3, y + 1) - Vector2(0, TRAIN_H), _iso_t(x + 0.12, y + 1) - Vector2(0, TRAIN_H)]), Color("6d7376"))
+		elif t == "w":
+			_slab(x + 0.4, y, x + 0.6, y + 1.0, 0.0, TRAIN_CUT, Color("8d9391"))
+		elif t == "d":
+			_slab(x + 0.44, y + 0.06, x + 0.56, y + 0.94, 0.0, 38.0, Color("a4abac"))
+		else:
+			_slab(x + 0.44, y + 0.84, x + 0.56, y + 1.0, 0.0, 38.0, Color("a4abac"))
+		return
+	var bench: bool = t == "w" and not ends and not at in [3, 4, 8, 9, 13, 14] and not (car == Subway.CARS - 1 and at > 14)
+	if b == 0:
+		_m.face(Art.at("trin%s%d" % [side, at]), _iso_t(x, y + 0.3), 0.5, 0.0, 0.0, Color.WHITE, 0.0, 1.0, TRAIN_H)
+		_m.poly(PackedVector2Array([_iso_t(x, y + 0.08) - Vector2(0, TRAIN_H), _iso_t(x + 1, y + 0.08) - Vector2(0, TRAIN_H), _iso_t(x + 1, y + 0.3) - Vector2(0, TRAIN_H), _iso_t(x, y + 0.3) - Vector2(0, TRAIN_H)]), Color("6d7376"))
+		if bench:
+			_slab(x, y + 0.34, x + 1.0, y + 0.96, 4.0, 15.0, Color("3f6f8a"))
+			_m.line(_iso_t(x, y + 0.36) - Vector2(0, 30), _iso_t(x + 1, y + 0.36) - Vector2(0, 30), Color("4f86a4"), 7.0)
+			_m.line(_iso_t(x, y + 0.6) - Vector2(0, 15), _iso_t(x, y + 0.96) - Vector2(0, 15), Color(0, 0, 0, 0.25), 1.0)
+		return
+	if bench:
+		_slab(x, y + 0.04, x + 1.0, y + 0.66, 4.0, 15.0, Color("3f6f8a"))
+		_m.line(_iso_t(x, y + 0.06) - Vector2(0, 15), _iso_t(x, y + 0.6) - Vector2(0, 15), Color(0, 0, 0, 0.25), 1.0)
+	if t == "o":
+		return
+	_slab(x, y + 0.7, x + 1.0, y + 0.92, 0.0, TRAIN_CUT if t == "w" else TRAIN_CUT + 7.0, Color("aab1b3"))
+	_m.line(_iso_t(x, y + 0.92) - Vector2(0, 8), _iso_t(x + 1, y + 0.92) - Vector2(0, 8), Color("e2762c"), 2.0)
+
+
 func _deep_wall(cell: Vector2i) -> void:
+	if Subway.train_row(world.plan, cell) >= 0:
+		_train(cell, "w")
+		return
 	var looks: Array[Dictionary] = []
 	for d: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.UP, Vector2i.LEFT, Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
-		looks.append(Subway.look(world.paving_at(cell.x + d.x, cell.y + d.y)) if not " w".contains(world.tile_at(cell + d)) else {})
+		var code := world.paving_at(cell.x + d.x, cell.y + d.y)
+		looks.append(Subway.look(Subway.BED if code == Subway.TRAIN else code) if not _rock(cell + d) else {})
 	var own := {}
 	for one in looks:
 		if not one.is_empty():
@@ -3231,7 +3358,7 @@ func _deep_wall(cell: Vector2i) -> void:
 	for right: bool in [false, true]:
 		var beside := cell + (Vector2i(1, 0) if right else Vector2i(0, 1))
 		var other := world.tile_at(beside)
-		if other == "w" and (not tall or _deep_tall(beside)):
+		if other == "w" and _rock(beside) and (not tall or _deep_tall(beside)):
 			continue
 		var look := looks[int(right)]
 		var foot := q[2] if right else q[3]
@@ -3247,7 +3374,7 @@ func _deep_wall(cell: Vector2i) -> void:
 	_m.poly(PackedVector2Array([q[0] + up, q[1] + up, q[2] + up, q[3] + up]), cap)
 	for i in 4:
 		var dir: Vector2i = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][i]
-		if not " w".contains(world.tile_at(cell + dir)):
+		if not _rock(cell + dir):
 			_m.line(q[i] + up, q[(i + 1) % 4] + up, cap.lightened(0.28), 2.0)
 
 
@@ -3302,6 +3429,9 @@ func _metro_sign(cell: Vector2i, h: float, alpha: float) -> void:
 
 ## 들어가 있는 건물의 문. 닫힌 문은 문짝이 서 있고, 열린 문은 문틀만 있어요.
 func _draw_door(cell: Vector2i, closed: bool) -> void:
+	if cell.y < 0 and Subway.train_row(world.plan, cell) >= 0:
+		_train(cell, "d" if closed else "o")
+		return
 	var x := float(cell.x)
 	var y := float(cell.y)
 	# 양옆이 벽이면 문이 가로(x)로 놓인 거예요.

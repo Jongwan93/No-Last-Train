@@ -50,7 +50,7 @@ func sources() -> Array:
 		return out
 	var here := world.sector_key(world.cell_of(player.position))
 	for key: Vector2i in world.plan.sites:
-		if Traces._cheb(key, here) > 7:
+		if key.y < 0 or Traces._cheb(key, here) > 7:
 			continue
 		var id: String = world.plan.sites[key]
 		if id.begins_with("fort_"):

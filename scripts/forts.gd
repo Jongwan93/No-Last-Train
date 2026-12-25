@@ -55,6 +55,36 @@ const KINDS := {
 		"warm": ["또 오셨습니까. 무기만 넣어 주십시오.", "이상 없으면 통과입니다."],
 		"dear": ["문 열어! …들어오십시오.", "고생 많으십니다. 들어오십시오."],
 		"rule": "안에서는 무기를 꺼내지 마십시오. 장비와 차량에는 손대지 마십시오."},
+	# 승강장을 막고 사는 사람들 (subway.gd). 장터: 무기만 넣으면 아무나 들여요. 뭐든 있지만 싸지는 않아요
+	"market": {"trust": 22.0, "people": "장사꾼", "coat": ["8a6a4a", "6a5a7a", "4a6a6a", "9a7a4a"], "guns": 2, "rival": "dark", "crew": [9, 12, 15], "need": 2, "fade": 0.6, "stalls": 4,
+		"wants": {"battery": 9, "candle": 8, "can": 9, "soju": 12, "scrap": 8, "wool": 13, "ramen": 6, "painkiller": 14, "jerky": 14},
+		"gives": [["battery", 3, 30], ["can", 4, 40], ["ramen", 5, 34], ["bandage", 3, 40], ["ammo:9mm", 14, 34], ["ammo:shell", 6, 30], ["part", 2, 44], ["antibiotic", 1, 66], ["soju", 2, 28], ["candle", 4, 36], ["disinfect", 1, 22], ["w:pistol", 1, 110]],
+		"halt": ["거기! 총 내리고 천천히 와요!", "불 좀 내려요. 눈부셔서 못 쏘겠네."],
+		"last": ["장사 안 해요! 돌아가요!", "한 발만 더 오면 문 앞에 눕힙니다!"],
+		"cool": ["사러 왔어요, 팔러 왔어요? 구경은 공짜예요.", "무기 넣고 들어와요. 값은 안에서 봐요."],
+		"warm": ["아, 단골이네. 오늘 물건 괜찮아요.", "밖에 비 와요? 여긴 그런 거 몰라서."],
+		"dear": ["왔어요? 당신 건 따로 빼 놨어요.", "앉아요. 국부터 먹고 흥정해요."],
+		"rule": "무기는 넣고 다녀요. 훔치면 선로로 내보내요. 불 끄고요."},
+	# 선로반: 지하철을 고치던 사람들. 말수가 적고, 쓸모 있는 것을 알아봐요
+	"crew": {"trust": 9.0, "people": "선로반", "coat": ["b8702a", "a8682e", "8a5a2a"], "guns": 1, "rival": "", "crew": [6, 8, 10], "need": 3, "fade": 0.7,
+		"wants": {"part": 20, "scrap": 8, "battery": 9, "fuel": 25, "can": 9, "bandage": 12, "water": 7},
+		"gives": [["part", 3, 44], ["scrap", 8, 40], ["battery", 4, 30], ["butane", 2, 20], ["fuel", 1, 30], ["w:pipe", 1, 40], ["plank", 10, 38]],
+		"halt": ["정지! 선로에 사람 있다!", "멈춰! 거기 레일 밟고 서!"],
+		"last": ["경고했어. 뒤로 가.", "우린 두 번 말 안 해!"],
+		"cool": ["…사람이네. 거기서 말해.", "발소리 들으니까 산 사람이더라. 뭐가 필요해?"],
+		"warm": ["왔어? 앞 구간은 조용하던가?", "손 비면 이것 좀 잡아 줘."],
+		"dear": ["들어와. 문 열어!", "마침 잘 왔어. 물 끓었어."],
+		"rule": "레일에 물건 놓지 마. 언젠가 다시 뭐라도 굴릴 거니까."},
+	# 불 끈 사람들: 빛이 그것들을 부른다고 믿어요. 손전등을 끄고 다가가면 사람으로 쳐 줘요
+	"dark": {"trust": 2.0, "people": "불 끈 사람들", "coat": ["3a3a40", "44404a", "36403e"], "guns": 1, "rival": "market", "crew": [6, 8, 10], "need": 2, "fade": 0.6,
+		"wants": {"wool": 13, "can": 9, "jerky": 14, "water": 7, "bandage": 12, "soap": 8, "food": 6},
+		"gives": [["jerky", 3, 42], ["wool", 2, 26], ["painkiller", 2, 26], ["antibiotic", 1, 58], ["fruitwine", 1, 26], ["driedfruit", 3, 26]],
+		"halt": ["불 꺼! 당장 불 꺼!", "빛 치워! 다 불러올 셈이야?"],
+		"last": ["끄라고 했지!", "불 든 건 사람으로 안 쳐!"],
+		"cool": ["…그래. 그렇게 끄고 와. 발밑은 귀로 봐.", "껐네. 그럼 사람이지. 조용히 들어와."],
+		"warm": ["발소리로 알았어. 왼쪽 신발이 닳았지?", "어서 와. 눈은 금방 익어."],
+		"dear": ["왔구나. 네 자리 비워 뒀어.", "숨소리만 들어도 알아. 들어와."],
+		"rule": "불은 안 돼. 한 번도, 잠깐도. 우리가 몇 달을 산 까닭이 그거야."},
 }
 
 const HALT: Array[String] = ["거기 서! 더 오면 쏜다!", "멈춰! 손 보이게 해!", "돌아가! 빈자리 없어!", "한 발짝만 더 와 봐!"]
@@ -137,6 +167,8 @@ func need(key: Vector2i) -> int:
 
 
 func title(key: Vector2i) -> String:
+	if key.y < 0:
+		return Subway.place_name(world.plan, key)
 	return Traces.SITES["fort_" + plan_of(key)["kind"]]["name"]
 
 
@@ -147,10 +179,14 @@ func alive(key: Vector2i) -> bool:
 ## 태도 0 ~ 5
 func mood(key: Vector2i) -> int:
 	var t: float = of(key)["trust"]
+	var out := 5
 	for i in STEPS.size():
 		if t < STEPS[i]:
-			return i
-	return 5
+			out = i
+			break
+	if plan_of(key)["kind"] == "dark" and out < 3 and t > -30.0:
+		return 0 if player.has_light() and not inside(key, player.position) else 2      # 불을 끄면 사람으로 쳐요
+	return out
 
 
 ## 믿음이 바뀌어요. deed = 남들도 알 만한 일이면 사이가 나쁜 쪽이 싫어해요
@@ -197,7 +233,7 @@ func _refresh(key: Vector2i, day: int) -> void:
 	var k: Dictionary = KINDS[plan_of(key)["kind"]]
 	var gives: Array = k["gives"].duplicate()
 	f["stock"] = []
-	for i in 2 + int(f["size"]):
+	for i in 2 + int(f["size"]) + int(k.get("stalls", 0)):
 		if gives.is_empty():
 			break
 		var g: Array = gives.pop_at(r.randi_range(0, gives.size() - 1))
@@ -428,7 +464,7 @@ func _people(key: Vector2i) -> void:
 		s.spots = spots
 		var at := world.center_of(posts[i - 1][0]) if guard and i <= posts.size() else spots[r.randi_range(0, spots.size() - 1)]
 		if guard and i <= posts.size():
-			s.set_role(posts[i - 1][1], Vector2(p["out"]))
+			s.set_role(posts[i - 1][1], posts[i - 1][2] if posts[i - 1].size() > 2 else Vector2(p["out"]))
 		if not world.can_stand(at, Survivor.RADIUS, 0) and s.perch <= 0.0:
 			at = spots[(i * 7) % spots.size()]
 		if guard:
@@ -446,11 +482,18 @@ func _dress(key: Vector2i) -> void:
 		for y in range(r.position.y, r.end.y):
 			var c := Vector2i(x, y)
 			var edge := x == r.position.x or y == r.position.y or x == r.end.x - 1 or y == r.end.y - 1
-			if edge and not c in p["gate"] and world.walkable(c, 0) and _clear_of_people(c):
+			if edge and not c in p["gate"] and not c in p.get("back", []) and world.walkable(c, 0) and _clear_of_people(c):
 				world.put_thing(c, {"id": p.get("mend", "heap_boards"), "rot": 0 if y == r.position.y or y == r.end.y - 1 else 1, "owner": 1})
 	_keepsakes(key)
 	var size := int(of(key)["size"])
 	if p["kind"] == "post":
+		return
+	if p.has("under"):
+		# 커진 만큼 승강장에 잠자리와 불이 늘어요
+		for i in (size - 1) * 3:
+			var c: Vector2i = p["note"] + Vector2i([-22, -13, -8, 9, 14, 21][i], 1)
+			if world.walkable(c, 0) and _clear_of_people(c):
+				world.put_thing(c, {"id": "mattress" if i % 2 == 1 or p["kind"] == "dark" else "barrel", "rot": 0, "owner": 1})
 		return
 	if size >= 2:
 		_add(p, 2, 6, "tower")
@@ -513,13 +556,13 @@ func _ruin(key: Vector2i) -> void:
 			var t := world.thing_at(Vector2i(x, y))
 			t.erase("owner")
 	var big: bool = p["kind"] == "post"
-	for c: Vector2i in p["gate"] + ([Traces.spot(p, 0, 21), Traces.spot(p, 1, 21), Traces.spot(p, -2, 21), Traces.spot(p, -1, 21)] if big else [Traces.spot(p, 0, 11), Traces.spot(p, 0, 8)]):
+	for c: Vector2i in p["gate"] + p.get("back", []) + p.get("weak", []) + ([] if p.has("under") else [Traces.spot(p, 0, 21), Traces.spot(p, 1, 21), Traces.spot(p, -2, 21), Traces.spot(p, -1, 21)] if big else ([] if p.has("under") else [Traces.spot(p, 0, 11), Traces.spot(p, 0, 8)])):
 		world.take_thing(c)
 	for i in 50 if big else 14:
 		var c := Traces.spot(p, rng.randi_range(-4, 36 if big else 8), rng.randi_range(5, int(p["wide"]) + 2))
 		if world.walkable(c, 0):
 			world.put_thing(c, {"id": ["blood", "blood", "shells", "drag"][rng.randi_range(0, 3)], "rot": rng.randi_range(0, 1), "n": rng.randi_range(0, 3)})
-	var note := Traces.spot(p, 7, 20) if big else Traces.spot(p, 7, 5)
+	var note: Vector2i = p.get("note", Traces.spot(p, 7, 20) if big else Traces.spot(p, 7, 5))
 	if world.walkable(note, 0):
 		world.put_thing(note, {"id": "note", "rot": 0, "text": _last_words(key)})
 	# 여기 살던 사람들
@@ -601,7 +644,11 @@ func besiege(key: Vector2i) -> void:
 			break
 		var way := Vector2(p["out"]).rotated(randf_range(-1.0, 1.0) * (0.9 + i / 80.0))
 		var cell := world.cell_of(gate + way * randf_range(620.0, 1050.0))
-		if world.is_open(cell) and world.zone_of(cell) < 0:
+		if p.has("under"):
+			# 땅속에서는 선로를 따라 양쪽에서 와요
+			var out: Vector2i = p["gate"][0] + Vector2i(-randi_range(9, 24), randi_range(-4, 1)) if i % 2 == 0 else p["back"][0] + Vector2i(randi_range(9, 24), randi_range(-4, 1))
+			cell = out
+		if (world.is_open(cell) or p.has("under") and world.walkable(cell, 0)) and world.zone_of(cell) < 0:
 			var z: Zombie = main._make_zombie(cell, "brute" if made % 14 == 0 else "walker")
 			z.set_meta("siege", key)
 			z.alert(gate)
@@ -665,6 +712,8 @@ func on_kill(at: Vector2) -> void:
 
 func gate_at(key: Vector2i) -> Vector2:
 	var g: Array = plan_of(key)["gate"]
+	if plan_of(key).has("back") and world.center_of(plan_of(key)["back"][0]).distance_squared_to(player.position) < world.center_of(g[0]).distance_squared_to(player.position):
+		g = plan_of(key)["back"]          # 문이 둘이면 내 쪽의 문
 	return (world.center_of(g[0]) + world.center_of(g[-1])) * 0.5
 
 
@@ -681,11 +730,12 @@ func set_gate(key: Vector2i, open: bool) -> void:
 	var p := plan_of(key)
 	if gate_open(key) == open:
 		return
+	var all: Array = p["gate"] + p.get("back", [])
 	if not open:
-		for c: Vector2i in p["gate"]:
+		for c: Vector2i in all:
 			if not _clear_of_people(c):
 				return
-	for c: Vector2i in p["gate"]:
+	for c: Vector2i in all:
 		world.take_thing(c)
 		world.put_thing(c, {"id": leaf(p) + ("open" if open else ""), "rot": 1 if p["west"] else 0, "owner": 1, "end": c == p["gate"][-1]})
 	Sfx.play("door", gate_at(key), -4.0, 0.7)
@@ -707,6 +757,8 @@ func barred(key: Vector2i) -> String:
 			return "체온 이상. …뒤로 물러나십시오. 두 번 말 안 합니다"
 	if kind == "clinic" and player.vit.infected and player.vit.virus > 18.0:
 		return "잠깐만요. 얼굴이 벌겋네요… 열이 있으면 못 들여요. 미안해요"
+	if kind == "market" and player.equipped != "fists":
+		return "무기 넣고요. 다들 그렇게 해요. 저기 할머니도요"
 	if kind in ["army", "post"] and not player.equipped == "fists":
 		return "무기부터 집어넣으십시오. 그다음에 엽니다"
 	if kind == "post" and mood(key) < 5 and float(here[key].get("search", 0.0)) < INSPECT:
@@ -846,7 +898,7 @@ func _watch(key: Vector2i, dt: float) -> void:
 		want = true
 	if want != gate_open(key):
 		set_gate(key, want)
-	if not within and player.level == 0 and player.vehicle == null and world.center_of(p["box"]).distance_to(player.position) < 74.0:
+	if not within and player.level == 0 and player.vehicle == null and (world.center_of(p["box"]).distance_to(player.position) < 74.0 or p.has("box2") and world.center_of(p["box2"]).distance_to(player.position) < 74.0):
 		near_box = key
 
 
@@ -859,6 +911,12 @@ func _rules(key: Vector2i, dt: float) -> bool:
 		"army", "post":
 			if player.equipped != "fists":
 				bad = "무기 집어넣으십시오. 지금!"
+		"market":
+			if player.equipped != "fists":
+				bad = "총이든 칼이든 넣어요. 장사하는 데예요"
+		"dark":
+			if player.has_light():
+				bad = "불! 불 꺼!"
 		"faith":
 			if cycle.darkness > 0.5 and player.has_light():
 				bad = "불 꺼요! 불빛은 저들을 부릅니다"
@@ -1001,7 +1059,7 @@ func marks() -> Array:
 	for key: Vector2i in state:
 		var f: Dictionary = state[key]
 		if f["met"] or f.get("told", false) or f.get("known", false):
-			out.append([Vector2(plan_of(key)["gate"][0]), ("무너진 " if f["ruined"] else "") + title(key)])
+			out.append([Vector2(Subway.above(plan_of(key)["gate"][0])), ("무너진 " if f["ruined"] else "") + title(key)])
 	return out
 
 
@@ -1036,7 +1094,8 @@ class BoxAsk extends Ask:
 		return "%s 상자에 넣었다" % Items.ko(Gear.label(item), "을를")
 
 	func alive() -> bool:
-		return forts.world.center_of(forts.plan_of(key)["box"]).distance_to(player.position) < 100.0 and forts.alive(key)
+		var p := forts.plan_of(key)
+		return minf(forts.world.center_of(p["box"]).distance_to(player.position), forts.world.center_of(p.get("box2", p["box"])).distance_to(player.position)) < 100.0 and forts.alive(key)
 
 
 class FortAsk extends Ask:
@@ -1178,7 +1237,7 @@ class FortAsk extends Ask:
 	func _favors(kind: String, st: Dictionary, out: Array) -> void:
 		if int(st["talked"]) == forts.cycle.day:
 			return
-		var what: String = {"apt": "씻고 물 채우기", "army": "탄약 나눠 달라고 하기", "clinic": "진료받기", "farm": "밥 한 끼 얻어먹기", "faith": "같이 앉아 있기", "post": "보급품 나눠 달라고 하기", "orphan": "아이들과 놀아 주기"}[kind]
+		var what: String = {"apt": "씻고 물 채우기", "army": "탄약 나눠 달라고 하기", "clinic": "진료받기", "farm": "밥 한 끼 얻어먹기", "faith": "같이 앉아 있기", "post": "보급품 나눠 달라고 하기", "orphan": "아이들과 놀아 주기", "market": "국밥 한 그릇 얻어먹기", "crew": "공구 빌려 손보기", "dark": "어둠 속에 같이 앉아 있기"}[kind]
 		out.append([what, _favor.bind(kind, st)])
 
 	func _favor(kind: String, st: Dictionary) -> void:
@@ -1213,6 +1272,20 @@ class FortAsk extends Ask:
 				player.vit.cheer(24.0)
 				player.vit.stress = maxf(0.0, player.vit.stress - 45.0)
 				line = "애들이 저렇게 웃는 거, 오랜만에 들었어요. 담 밖까지 들릴까 봐 조마조마했지만요."
+			"market":
+				player.hunger = maxf(0.0, player.hunger - 48.0)
+				player.vit.warm_up()
+				player.vit.cheer(9.0)
+				line = "고기는 묻지 말고 먹어요. …농담이에요. 통조림이에요."
+			"crew":
+				player.add_item("part", 1)
+				player.add_item("scrap", 4)
+				player.gain_tree_xp("engineer", 20.0)
+				line = "연장은 쓰고 제자리에. 남은 쇳조각은 가져가."
+			"dark":
+				player.vit.stress = maxf(0.0, player.vit.stress - 55.0)
+				player.vit.cheer(12.0)
+				line = "들려? 아무 소리도 안 나지. 그 소리 들으러 다들 여기 있는 거야."
 			"farm":
 				player.hunger = maxf(0.0, player.hunger - 55.0)
 				player.vit.cheer(9.0)
@@ -1284,7 +1357,8 @@ class FortAsk extends Ask:
 
 ## 어느 쪽으로 얼마나 (화면에 보이는 방향으로 말해요)
 func bearing(from: Vector2, to: Vector2) -> String:
-	var v := to - from
+	var deep := Subway.DEEP * 64.0 * WorldMap.TILE      # 땅속은 바로 위의 자리로 쳐요
+	var v := to + Vector2(0, deep if to.y < 0.0 else 0.0) - from - Vector2(0, deep if from.y < 0.0 else 0.0)
 	var a := Vector2(v.x - v.y, (v.x + v.y) * 0.5).angle()
 	var way: String = ["동쪽", "남동쪽", "남쪽", "남서쪽", "서쪽", "북서쪽", "북쪽", "북동쪽"][posmod(roundi(a / (PI / 4.0)), 8)]
 	var far := v.length() / (WorldMap.TILE * 64.0)

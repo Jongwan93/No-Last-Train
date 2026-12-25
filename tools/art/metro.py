@@ -129,6 +129,120 @@ def metrologo():
     return f.out()
 
 
+CAR = 18                                        # 전동차 한 칸의 길이 (칸)
+DOORS = (3, 8, 13)                              # 문이 시작하는 칸 (두 칸짜리 미닫이)
+
+
+def smear(f, x, y, r, col="5a1512"):
+    """유리나 벽에 남은 손자국과 끌린 피"""
+    for i in range(4):
+        dx = (i - 1.5) * 0.95
+        f.poly([(x + dx, y), (x + dx + 0.7, y), (x + dx + 0.6 + r.random(), y + 5 + r.random() * 9), (x + dx + 0.2, y + 5 + r.random() * 9)], col, 150)
+    f.poly([(x - 1.8, y + 1), (x + 2.2, y + 1), (x + 1.8, y + 4), (x - 1.4, y + 4)], col, 170)
+
+
+def pane(f, x0, y0, x1, y1, seed, tone="2c3a40"):
+    f.rect(x0 - 0.8, y0 - 0.8, x1 + 0.8, y1 + 0.8, "23272a")
+    f.glass(x0, y0, x1, y1, 0, tone, seed, 0.35)
+
+
+def carside(inside, opened):
+    """전동차 한 칸의 옆면 전체. inside = 안에서 본 벽, opened = 문이 열린 모습"""
+    wide = CAR * W
+    f = Face(wide, H, seed=7 + inside)
+    r = np.random.default_rng(5 + inside)
+    top = 4 if not inside else 6
+    if inside:
+        f.rect(0, 0, wide, H, "c9ccc6"); f.speckle(0.05, 1.0)
+        f.rect(0, 0, wide, 6, "8d9392"); f.shade(0, 6, wide, 8, 0.7, 1.0)
+        for i in range(CAR // 2):                                    # 천장 밑의 광고
+            c = ["3c6a8a", "a8553a", "d9c06a", "4a7a5a", "8a4a6a"][int(r.random() * 5)]
+            f.rect(i * 64 + 4, 8.5, i * 64 + 30, 16, c); f.rect(i * 64 + 6, 10, i * 64 + 20, 11.4, "eeeae0", 0.8); f.rect(i * 64 + 6, 12.6, i * 64 + 26, 13.4, "eeeae0", 0.5)
+            if r.random() < 0.7:
+                f.rect(i * 64 + 34, 8.5, i * 64 + 60, 16, ["6a6f73", "c8854a", "5a7f9a"][int(r.random() * 3)]); f.rect(i * 64 + 37, 10.4, i * 64 + 54, 11.6, "eeeae0", 0.7)
+        f.rect(0, 17.6, wide, 18.4, "e8ebea"); f.shade(0, 18.4, wide, 19.4, 0.7)
+        f.rect(0, 48, wide, H, "a4aaa8"); f.shade(0, 48, wide, 49, 0.7)
+    else:
+        f.rect(0, 0, wide, H, "b3b9bc"); f.speckle(0.05, 0.6); f.speckle(0.07, 14, 3)
+        f.shade(0, 0, wide, 4, 0.55, 0.9)
+        for i in range(9):                                           # 주름진 강판
+            y = 44 + i * 1.8
+            f.shade(0, y, wide, y + 0.6, 0.8); f.shade(0, y + 0.6, wide, y + 1.1, 1.12)
+        f.rect(0, 39.4, wide, 42.6, LINE); f.shade(0, 42.6, wide, 43.2, 0.7); f.shade(0, 39.4, wide, 39.9, 1.2)
+        f.rect(0, 62, wide, H, "26282a"); f.speckle(0.06, 1.0, 5)     # 밑의 기계
+        for x in range(10, wide, 46):
+            f.rect(x, 63.5, x + 26, 70, "33373a"); f.shade(x, 63.5, x + 26, 64.3, 1.5)
+    for a, b in ((0.35, 2.75), (5.25, 7.75), (10.25, 12.75), (15.25, 17.65)):
+        x0, x1 = a * W, b * W
+        if b - a > 2.4 or True:
+            mid = (x0 + x1) / 2
+            for u0, u1 in ((x0 + 2, mid - 1.4), (mid + 1.4, x1 - 2)):
+                pane(f, u0, 20.5, u1, 37, int(u0))
+                if r.random() < 0.6:
+                    smear(f, u0 + 4 + r.random() * (u1 - u0 - 9), 23 + r.random() * 6, r)
+    for d in DOORS:
+        x0, mid, x1 = d * W + 4, (d + 1) * W, (d + 2) * W - 4
+        f.rect(x0 - 2, top + 4, x1 + 2, 62 if not inside else 70, "6f7679"); f.rect(x0 - 1.2, top + 5, x1 + 1.2, 62 if not inside else 70, "2a2e31")
+        low = 61.4 if not inside else 69
+        if opened:
+            # 문짝은 양옆으로 조금 남고, 가운데는 뚫려 있어요
+            f.a[f.box(x0 + 4, top + 6, x1 - 4, H)] = 0
+            leaves = ((x0, x0 + 4), (x1 - 4, x1))
+        else:
+            leaves = ((x0, mid - 0.4), (mid + 0.4, x1))
+        for u0, u1 in leaves:
+            f.rect(u0, top + 6, u1, low, "a9b0b2" if not inside else "b7bcb8"); f.shade(u0, top + 6, u0 + 0.6, low, 1.2); f.shade(u1 - 0.6, top + 6, u1, low, 0.75)
+            if u1 - u0 > 8:
+                pane(f, u0 + 4, 19, u1 - 4, 40, int(u0) + 3)
+                f.shade(u0, 39.4, u1, 42.6, 0.95)
+                if not inside:
+                    f.rect(u0, 41.5, u1, 43.4, LINE, 0.85)
+                if r.random() < 0.75:
+                    smear(f, u0 + 6 + r.random() * (u1 - u0 - 13), 24 + r.random() * 8, r)
+        if not opened:
+            f.rect(mid - 0.5, top + 6, mid + 0.5, low, "17191b")
+    for _ in range(26):
+        x = r.random() * wide
+        k = f.a[..., 3].copy()
+        f.shade(x, 4 + r.random() * 20, x + 0.6 + r.random() * 3, 50 + r.random() * 20, 1 - 0.22 * r.random())
+        f.a[..., 3] = k
+    f.shade(0, 52, wide, H, 1.0, 0.72)
+    return f.out()
+
+
+def front():
+    """맨 앞(운전실) 얼굴. 네 칸"""
+    wide = 4 * W
+    f = Face(wide, H, seed=12)
+    r = np.random.default_rng(3)
+    f.rect(0, 0, wide, H, "aab1b4"); f.speckle(0.06, 0.6); f.shade(0, 0, wide, 4, 0.6, 0.95)
+    f.rect(6, 5, wide - 6, 45, "1d2124"); f.rect(7, 6, wide - 7, 13, "111416"); text(f, wide / 2, 9.6, "운행종료", 6.2, "ff9a3a")
+    pane(f, 10, 15.5, 52, 40, 4, "26343a"); pane(f, 76, 15.5, wide - 10, 40, 9, "26343a"); pane(f, 55, 15.5, 73, 42, 6, "26343a")
+    smear(f, 30, 22, r); smear(f, 88, 26, r); smear(f, 63, 24, r)
+    f.rect(0, 46, wide, 51, LINE); f.shade(0, 46, wide, 46.6, 1.25); f.shade(0, 51, wide, 51.8, 0.7)
+    for x in (9, wide - 25):
+        f.rect(x, 53, x + 16, 59, "2a2d30"); f.rect(x + 1, 54, x + 7.4, 58, "d9d6c0"); f.rect(x + 8.6, 54, x + 15, 58, "8a2a22")
+    text(f, wide / 2, 56, "K-0417", 4.6, "33393c")
+    f.rect(0, 62, wide, H, "26282a"); f.rect(wide / 2 - 9, 62, wide / 2 + 9, 69, "3b4043"); f.shade(0, 52, wide, H, 1.0, 0.75)
+    return f.out()
+
+
+def cut(im, name, n):
+    w = im.shape[1] // n
+    return {f"{name}_{i}": im[:, i * w:(i + 1) * w].copy() for i in range(n)}
+
+
+def train_all():
+    """trout_0 ~ 17 = 바깥 옆면, trin_ = 안쪽 벽, 문 칸은 trouto_/trino_ 가 열린 모습, trfront_0 ~ 3 = 앞 얼굴"""
+    out = {}
+    for name, inside in (("trout", False), ("trin", True)):
+        out.update(cut(carside(inside, False), name, CAR))
+        opened = cut(carside(inside, True), name + "o", CAR)
+        out.update({k: v for k, v in opened.items() if int(k.split("_")[1]) in [d + e for d in DOORS for e in (0, 1)]})
+    out.update(cut(front(), "trfront", 4))
+    return {k: (v, 0, 0, 2) for k, v in out.items()}
+
+
 def all_of(region="scripts/region.gd"):
     src = open(region, encoding="utf8").read()
     names = re.findall(r'"([^"]+)"', src[src.index("const TOWN_NAMES"):].split("]", 2)[1])
@@ -143,7 +257,7 @@ def all_of(region="scripts/region.gd"):
     for i, n in enumerate(SUBS):
         out[f"platesub_{i}"] = plate(n, False)
     out["metromap"], out["exitsign"], out["metrologo"] = metromap(), exitsign(), metrologo()
-    return {k: (v, 0, 0, 2) for k, v in out.items()}
+    return {k: (v, 0, 0, 2) for k, v in out.items()} | train_all()
 
 
 if __name__ == "__main__":

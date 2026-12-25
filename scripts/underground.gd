@@ -16,6 +16,8 @@ var been := {}                        # 내려가 본 역 (지상 구역)
 var _coming: Array[Dictionary] = []   # 계단을 오르내리는 중인 좀비 {"z", "t", "at"}
 var _tick := 0.0
 var _black := false
+var _said := 0.0
+var _thump := 0.0
 var _spots: Array[Array] = []         # 지금 켜져 있는 불빛 [어디, 색, 세기, 크기]
 
 
@@ -43,6 +45,23 @@ func _process(delta: float) -> void:
 	_tick = 0.5
 	_ready_twin()
 	_light_up()
+	_stir()
+
+
+## 닫힌 전동차에 갇힌 것들. 곁을 지나가면 안에서 두드리는 소리가 나요
+func _stir() -> void:
+	if not world.deep or world.now < _thump:
+		return
+	var best := 420.0
+	var who: Zombie = null
+	for z: Zombie in main.zombies.get_children():
+		var d := z.position.distance_to(player.position)
+		if d < best and randf() < 0.5 and Subway.train_row(world.plan, world.cell_of(z.position)) >= 0 and not world.sight_clear(z.position, player.position):
+			best = d
+			who = z
+	_thump = world.now + randf_range(1.2, 5.0) * world.rush
+	if who != null:
+		Sfx.play("bash", who.position, -9.0, randf_range(0.6, 0.85))
 
 
 ## 이 칸이 땅속과 땅 위를 잇는 계단이면, 건너편 계단 칸. 아니면 (-1, -1)
@@ -87,6 +106,8 @@ func cross(stair: Vector2i) -> bool:
 	if to.x < 0:
 		player.message.emit("통로가 무너져서 더 갈 수 없다")
 		return false
+	if _barred(world.sector_key(to)):
+		return false
 	var from := player.position
 	world.focus(world.center_of(to))
 	var out := foot(to)
@@ -110,6 +131,21 @@ func cross(stair: Vector2i) -> bool:
 	if world.deep and world.plan.stops.has(key):
 		been[key] = true
 	_tick = 0.0
+	return true
+
+
+## 아래 승강장에 사람들이 살면 계단 밑을 막아 뒀어요. 얼굴을 익힌 뒤에는 열어 줘요. 안에서 나가는 사람은 안 막아요
+func _barred(key: Vector2i) -> bool:
+	if key.y >= 0:
+		return false
+	var kind := Subway.folk(world.plan, key)
+	if kind == "" or not main.forts.alive(key) or main.forts.mood(key) >= 3:
+		return false
+	if world.now >= _said:
+		_said = world.now + 5.0 * world.rush
+		Sfx.play("bash", player.position, -14.0, 1.2)
+		player.message.emit("계단 밑을 철판으로 막아 놨다. 안쪽에서 목소리가 난다. \"%s\"" % {"market": "위쪽은 안 열어요! 살 거 있으면 선로로 돌아와요!",
+			"crew": "여긴 막혔어. 선로로 걸어와.", "dark": "위에서 빛이 샌다. 닫아. 닫으라고."}[kind])
 	return true
 
 
@@ -170,6 +206,14 @@ func _light_up() -> void:
 				done[e[1]] = true
 				var mid := world.center_of(e[0]) + Vector2(WorldMap.TILE * 0.5, WorldMap.TILE * (1.2 if e[2] == 0 else -0.2))
 				_spots.append([mid, Color(0.75, 0.86, 1.0).lerp(Color(0.35, 0.95, 0.55), 1.0 - day), 0.35 + 0.75 * day, 1.1 + 0.9 * day])
+			var kind := Subway.folk(world.plan, k)
+			if kind != "" and main.forts.alive(k):
+				# 사는 사람들이 켜 둔 등. 불 끈 사람들은 전기가 와도 안 켜요
+				if kind != "dark":
+					for x in range(9, 58, 8):
+						for y: int in [23, 39]:
+							_spots.append([world.center_of(k * 64 + Vector2i(x, y)), Color(1.0, 0.8, 0.52), 0.62 + 0.1 * float(posmod(x * 7 + y, 4)), 1.5])
+				continue
 			if stop and world.mains:
 				var rank: int = world.plan.stops[up]["rank"]
 				var o := k * 64

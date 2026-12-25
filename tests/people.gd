@@ -32,7 +32,7 @@ func fortplan(m) -> void:
 		ok(close >= 3, "some within reach (%d)" % close)
 	var pl: Region = m.world.plan; var bad := 0; var seen := 0; var out := 0; var doors := 0
 	for key in pl.sites:
-		if not String(pl.sites[key]).begins_with("fort_") or seen >= 30: continue
+		if not String(pl.sites[key]).begins_with("fort_") or seen >= 30 or key.y < 0: continue
 		seen += 1
 		var s := Sector.generate(pl, key); var f := Traces.fort_plan(pl, key)
 		for c in f["gate"]: if s.things.get(c, {}).get("id", "") != Forts.leaf(f): bad += 1; print("gate ", key, s.tile_at(c))

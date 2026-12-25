@@ -33,6 +33,10 @@ func plan(m) -> void:
 	for k in m.world.plan.stops: names[m.world.plan.stops[k]["name"]] = true
 	ok(names.size() == m.world.plan.stops.size(), "every station has its own name")
 	var one: Vector2i = m.world.plan.stops.keys()[0]; print(Subway.map_text(m.world.plan, one)); ok(Subway.next_stops(m.world.plan, one, Subway.E).size() + Subway.next_stops(m.world.plan, one, Subway.W).size() > 0, "the map says where the line goes")
+## 무너진 돌무더기 사이나 가구 뒤에 낀 한두 칸은 갇혀 있어도 괜찮아요
+func rubble(s: Sector, x: int, y: int) -> bool:
+	for dy in range(-2, 3): for dx in range(-2, 3): if x + dx in range(64) and y + dy in range(64) and s.paving[(y + dy) * 64 + x + dx] == Subway.RUBBLE: return true
+	return false
 ## 땅속 구역: 규칙에 맞고, 출구에서 선로까지 걸어갈 수 있고, 양 끝이 이웃과 이어져요
 func dig(m) -> void:
 	var p: Region = m.world.plan; var took := 0; var slow := 0; var bad := 0; var stuck := 0; var kinds := {}; var looked := 0; var cut := 0; var doors := 0; var zones := 0
@@ -49,10 +53,11 @@ func dig(m) -> void:
 		# 어디든 닿는지: 선로에서 시작해서
 		var o := Vector2i(s.ox, s.oy); var seen := {}; var queue: Array[Vector2i] = []
 		for y in 64: for x in 64: if queue.is_empty() and s.tiles[y * 64 + x] == "f" and s.paving[y * 64 + x] == Subway.BED: queue.append(o + Vector2i(x, y)); seen[queue[0]] = true
+		if Subway.folk(p, Subway.down(k)) != "": for x in [31, 62]: queue.append(o + Vector2i(x, 34)); seen[o + Vector2i(x, 34)] = true      # 막고 사는 역은 안과 밖이 따로예요
 		while not queue.is_empty():
 			var c: Vector2i = queue.pop_back()
 			for d in WorldMap.DIRS: if not seen.has(c + d) and "fdo^".contains(s.tile_at(c + d)) and s.has(c + d): seen[c + d] = true; queue.append(c + d)
-		for y in 64: for x in 64: if "fdo^".contains(s.tiles[y * 64 + x]) and not seen.has(o + Vector2i(x, y)): cut += 1
+		for y in 64: for x in 64: if "fdo^".contains(s.tiles[y * 64 + x]) and not seen.has(o + Vector2i(x, y)) and not rubble(s, x, y): cut += 1
 		for y in 64: for x in 64: doors += int(s.tiles[y * 64 + x] == "d")
 		for e in Subway.exits(p, k): if s.tile_at(e[0]) != "^" or not seen.has(e[0]): ok(false, "a way up in %s" % k)
 		for way in Subway.STEP:
@@ -124,3 +129,86 @@ func keep(m) -> void:
 	w.furniture[box]["items"] = {"part": 7}; w.furniture[box]["searched"] = true; w.touch(box)
 	var pos: Vector2 = p.position; ok(SaveGame.write(m), "saved"); m.underground.known = false; m.underground.been.clear(); p.position = w.center_of(w.start_cell); await wait(0.4); ok(not w.deep, "elsewhere")
 	ok(SaveGame.read(m), "loaded"); await wait(0.6); ok(w.deep and p.position.distance_to(pos) < 60.0, "still down there"); ok(m.underground.known and m.underground.been.has(key), "what I know"); ok(w.furniture.get(box, {}).get("items", {}).get("part", 0) == 7, "what I left in the box")
+## 멈춰 선 막차: 안에 좀비가 가득하고, 옆 선로는 비어 있어서 지나갈 수 있어요
+func train(m) -> void:
+	var p: Region = m.world.plan; var n := 0; var full := 0; var shut := 0; var ways := 0; var blocked := 0; var crowd := 0; var at_stop := 0
+	for k in p.trains:
+		n += 1; at_stop += int(p.stops.has(k))
+		if Subway.folk(p, Subway.down(k)) != "": continue
+		var s := Sector.generate(p, Subway.down(k)); var o := Vector2i(s.ox, s.oy); var row: int = p.trains[k]; var inside := 0; var doors := 0
+		for f in s.foes: inside += int(Subway.train_row(p, Vector2i(f[0], f[1])) >= 0)
+		for x in range(Subway.TRAIN_X, Subway.TRAIN_END + 1): for y in [row, row + 3]: doors += int(s.tiles[y * 64 + x] in ["d", "o"]); shut += int(s.tiles[y * 64 + x] == "d")
+		if doors < 12: ok(false, "doors %d at %s" % [doors, k])
+		crowd += inside; full += int(inside >= 14)
+		# 옆 선로로 끝에서 끝까지
+		var free := 32 if row == 28 else 28; var queue: Array[Vector2i] = [o + Vector2i(4, free + 1)]; var seen := {queue[0]: true}
+		while not queue.is_empty():
+			var c: Vector2i = queue.pop_back()
+			for d in WorldMap.DIRS: if not seen.has(c + d) and s.has(c + d) and s.tile_at(c + d) == "f": seen[c + d] = true; queue.append(c + d)
+		blocked += int(not seen.has(o + Vector2i(59, free + 1)))
+	print(n, " trains, ", at_stop, " at stations, ", crowd / maxi(1, n), " in each"); ok(n > 25 and at_stop > 15, "trains stopped all over (%d, %d at stations)" % [n, at_stop]); ok(full >= n * 0.7, "packed (%d of %d)" % [full, n]); ok(blocked == 0, "one can walk past (%d blocked)" % blocked)
+	# 문을 열면 쏟아져 나와요
+	var key := Vector2i(-1, -1); var w = m.world; var pl = m.player
+	for k in p.trains: if key.x < 0 and p.stops.has(k) and p.trains[k] == 32 and Subway.folk(p, Subway.down(k)) == "": key = k
+	m.wildlife.auto = false; m.people.auto = false; pl.level = 0; pl.position = w.center_of(Subway.down(key) * 64 + Vector2i(31, 38)); await wait(1.5)
+	var held: Array = m.zombies.get_children().filter(func(z): return Subway.train_row(p, w.cell_of(z.position)) >= 0); ok(held.size() >= 8, "passengers inside (%d)" % held.size())
+	for z in m.zombies.get_children(): if not z in held: z.free()
+	pl.health = 100.0; m.view.queue_redraw(); await wait(0.2); ok(m.view._cutaway.x < 0, "a closed train keeps its roof")
+	var door := Vector2i(-1, -1); var o := Subway.down(key) * 64
+	for x in range(4, 60): if w.tile_at(o + Vector2i(x, 35)) == "d" and absi(x - 31) < absi(door.x - o.x - 31): door = o + Vector2i(x, 35)
+	ok(door.x > 0, "a door on the platform side"); pl.position = w.center_of(door + Vector2i(0, 1)); ok(w.toggle_door(door), "opens"); pl.position = w.center_of(door + Vector2i(0, -1)); await wait(0.3); ok(m.view._cutaway == Subway.down(key), "and shows the inside when I step in")
+	pl.position = w.center_of(door + Vector2i(0, 4)); w.make_noise(pl.position, 700.0); var out := 0
+	for i in 40:
+		await wait(0.25); pl.health = 100.0; out = held.filter(func(z): return is_instance_valid(z) and Subway.train_row(p, w.cell_of(z.position)) < 0).size()
+		if out >= 2: break
+	ok(out >= 2, "they pour out (%d)" % out)
+## 승강장을 막고 사는 사람들의 자리
+func folk(m) -> void:
+	for sd in [777, 5, 91]:
+		var p := Region.new(sd); var n := {}; var close := 0
+		for k in p.sites:
+			if k.y >= 0: continue
+			n[p.sites[k]] = n.get(p.sites[k], 0) + 1; close += int(Traces._cheb(Subway.up(k), p.start_key) <= 40)
+		ok(n.size() == 3 and close >= 1, "seed %d: %s, %d within reach" % [sd, n, close])
+	var p: Region = m.world.plan; var F = m.forts
+	for k in p.sites:
+		if k.y >= 0: continue
+		var s := Sector.generate(p, k); var f := Traces.fort_plan(p, k); var o := Vector2i(s.ox, s.oy)
+		for c in f["gate"] + f["back"]: if s.things.get(c, {}).get("id", "") != "gate": ok(false, "gate %s" % c)
+		for c in [f["box"], f["box2"]]: if s.things.get(c, {}).get("id", "") != "offer": ok(false, "box %s" % c)
+		var queue: Array[Vector2i] = [o + Vector2i(31, 34)]; var seen := {queue[0]: true}; var leak := false; var ups := 0
+		while not queue.is_empty():
+			var c: Vector2i = queue.pop_back(); leak = leak or not f["rect"].has_point(c); ups += int(s.tile_at(c) == "^")
+			for d in WorldMap.DIRS: if not seen.has(c + d) and s.has(c + d) and "fdo^".contains(s.tile_at(c + d)): seen[c + d] = true; queue.append(c + d)
+		if leak or ups < 4 or not s.foes.is_empty(): ok(false, "%s closed %s, stairs %d, foes %d" % [k, not leak, ups, s.foes.size()])
+		for e in f["posts"]: if s.tile_at(e[0]) != "f": ok(false, "guard stands at %s" % e[0])
+		ok(true, "%s: %s" % [F.title(k), Forts.KINDS[f["kind"]]["people"]])
+	ok(F.pen_pal(p.sites.keys().filter(func(k): return k.y >= 0 and String(p.sites[k]).begins_with("fort_"))[0]).y >= 0, "letters above stay above")
+## 다가가고, 들어가고, 지나가고, 무너지는 것까지
+func guests(m) -> void:
+	var p = m.player; var w = m.world; var F = m.forts; m.wildlife.auto = false; m.people.auto = false; F.auto = false; m.cycle.set_process(false); w.mains = false
+	for kind in ["market", "crew", "dark"]:
+		var k: Vector2i = w.plan.sites.find_key("fort_" + kind); var f: Dictionary = F.plan_of(k); p.level = 0; p.health = 100.0; p.equipped = "fists"; p.light_on = true
+		# 땅 위의 계단은 안쪽에서 막아 뒀어요
+		var over := Subway.up(k); p.position = w.center_of(over * 64 + Vector2i(32, 32)); await wait(0.6); clear_out(m); var top := hole(m, over); F.of(k)["trust"] = 10.0; ok(top.x >= 0 and not m.underground.cross(top) and p.position.y > 0.0, kind + ": stairs are shut")
+		p.position = w.center_of(k * 64 + Vector2i(-9, 33)); p.health = 100.0; await wait(1.6); clear_out(m); ok(w.deep and F.here.has(k) and F.here[k]["folk"].size() >= 5, "%d people" % (F.here[k]["folk"].size() if F.here.has(k) else 0))
+		F.of(k)["trust"] = Forts.KINDS[kind]["trust"]
+		if kind == "dark":
+			ok(F.mood(k) == 0, "a light makes me one of them"); p.light_on = false; ok(F.mood(k) >= 2, "dark is good manners")
+		elif kind == "crew":
+			ok(F.mood(k) < 3, "strangers wait"); F.of(k)["trust"] = 45.0
+		p.position = w.center_of(k * 64 + Vector2i(1, 33)); p.health = 100.0
+		for i in 20:
+			await wait(0.2); clear_out(m)
+			if F.gate_open(k): break
+		ok(F.gate_open(k), "%s opens: '%s'" % [kind, F.barred(k)]); ok(p.health >= 99.0, "nobody shot me")
+		p.position = w.center_of(k * 64 + Vector2i(31, 37)); await wait(0.8); ok(F.inside(k, p.position) and not F.gate_open(k), "shut behind me"); ok(p.health >= 99.0, "welcome inside")
+		var lit: int = m.underground.lamps().size(); ok((lit > 6) == (kind != "dark"), "%d lamps" % lit)
+		if kind == "dark": p.light_on = true; await wait(0.6); ok(F.here[k]["rule"] > 0.0, "lights bother them"); p.light_on = false
+		var ask = Forts.FortAsk.new(F, k, F._speaker(k)); ask.player = p; ok(ask.acts().size() >= 3 and ask.text().contains(F.title(k)), "talk"); F.of(k)["trust"] = 70.0; var labels := []
+		for a in ask.acts(): labels.append(a[0])
+		ok(ask.acts().size() > 4, "%s" % [labels])
+		p.position = w.center_of(k * 64 + Vector2i(58, 33)); await wait(0.6); ok(F.gate_open(k), "the far gate lets me through"); p.position = w.center_of(k * 64 + Vector2i(63, 33)); await wait(1.0); ok(not F.inside(k, p.position), "out the other side")
+		ok(F.bearing(Vector2(w.center_of(over * 64)), F.gate_at(k)).contains("조금"), "directions go by the street above")
+		F.besiege(k); var n: int = m.zombies.get_children().filter(func(z): return z.has_meta("siege")).size(); ok(n >= 8, "they come down the line (%d)" % n); clear_out(m)
+		F.here[k]["kills"] = 0; F.of(k)["siege"] = 0.0; w.soft_wards.erase(k); F.fall(k, 3); F.here.erase(k); F._ruin(k); ok(w.walkable(f["gate"][0], 0) and w.walkable(f["back"][0], 0), "after the end the way is open"); ok(w.zone_of(f["gate"][0] + Vector2i(5, 0)) < 0, "and not safe")

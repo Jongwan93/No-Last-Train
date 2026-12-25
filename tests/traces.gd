@@ -16,7 +16,7 @@ func plan(m) -> void:
 		var p := Region.new(sd); var n := {}
 		for k in p.sites: n[p.sites[k]] = n.get(p.sites[k], 0) + 1
 		print(sd, " ", n, " ", Time.get_ticks_msec() - t0, "ms")
-		for id in Traces.SITES: ok(n.get(id, 0) >= (1 if id == "haven" else 5), "seed %d has %s (%d)" % [sd, id, n.get(id, 0)])
+		for id in Traces.SITES: ok(n.get(id, 0) >= (1 if id == "haven" else (3 if id in ["fort_market", "fort_crew", "fort_dark"] else 5)), "seed %d has %s (%d)" % [sd, id, n.get(id, 0)])
 		ok(Region.new(sd).sites == p.sites, "same seed, same sites")
 		var close := 0
 		for k in p.sites:
@@ -59,7 +59,7 @@ func blocks(m) -> void:
 		var seen := {}
 		for k in p.sites:
 			var id: String = p.sites[k]; var kind := "fort" if id.begins_with("fort_") else id
-			if not kind in ["fort", "village", "lair"]: continue
+			if not kind in ["fort", "village", "lair"] or k.y < 0: continue   # 승강장 사람들은 tests/subway.gd가 봐요
 			if p.kind_at(k) == Region.WILD: wild += 1
 			if seen.get(kind, 0) >= 14: continue
 			seen[kind] = seen.get(kind, 0) + 1; n += 1
