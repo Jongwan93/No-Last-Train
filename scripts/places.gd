@@ -49,6 +49,19 @@ const LIST := {
 	"steel_a": {"name": "제철소", "how": "layout", "zombies": 1.1}, "steel_b": {"name": "제철소", "how": "layout", "zombies": 1.1},
 	"auto_a": {"name": "자동차 공장", "how": "layout", "zombies": 1.3}, "auto_b": {"name": "자동차 공장", "how": "layout", "zombies": 1.3},
 	"power_a": {"name": "발전소", "how": "layout", "zombies": 0.9}, "power_b": {"name": "발전소", "how": "layout", "zombies": 0.6},
+	# 도시마다 하나씩 있는 명물 (themes.gd)
+	"mirror": {"name": "거울 광장", "how": "layout", "zombies": 1.6}, "lighthouse": {"name": "등대 언덕", "how": "layout", "zombies": 0.6}, "casinos": {"name": "피라미드 카지노", "how": "layout", "zombies": 1.7},
+	"jazzsquare": {"name": "나팔 광장", "how": "layout", "zombies": 1.2}, "college": {"name": "대학교", "how": "layout", "zombies": 1.4}, "fortress": {"name": "옛 성문", "how": "layout", "zombies": 0.9},
+	"mills": {"name": "풍차 마을", "how": "layout", "zombies": 0.6}, "mine": {"name": "폐광", "how": "layout", "zombies": 0.9}, "skygarden": {"name": "하늘 정원", "how": "layout", "zombies": 0.8},
+	"sheriffs": {"name": "보안관 거리", "how": "layout", "zombies": 0.9}, "springs": {"name": "노천 온천", "how": "layout", "zombies": 0.7}, "alpsquare": {"name": "분수 광장", "how": "layout", "zombies": 0.9},
+	"ranch": {"name": "목장", "how": "layout", "zombies": 0.4}, "roadside": {"name": "길가 명물 거리", "how": "layout", "zombies": 0.9}, "hanokyard": {"name": "한옥 마당", "how": "layout", "zombies": 0.7},
+	"redbridge_a": {"name": "끊긴 붉은 다리", "how": "layout", "zombies": 0.5}, "redbridge_b": {"name": "끊긴 붉은 다리", "how": "layout", "zombies": 0.4},
+	"land_a": {"name": "꿈나라 랜드 · 질주 구역", "how": "layout", "zombies": 1.2}, "land_b": {"name": "꿈나라 랜드 · 하늘 구역", "how": "layout", "zombies": 1.2}, "land_c": {"name": "꿈나라 랜드 · 서커스 구역", "how": "layout", "zombies": 1.3},
+	"land_d": {"name": "꿈나라 랜드 · 공룡 구역", "how": "layout", "zombies": 1.0}, "land_e": {"name": "꿈나라 랜드 · 성", "how": "layout", "zombies": 1.5}, "land_f": {"name": "꿈나라 랜드 · 물놀이 구역", "how": "layout", "zombies": 1.0},
+	"land_g": {"name": "꿈나라 랜드 · 주차장", "how": "layout", "zombies": 0.8}, "land_h": {"name": "꿈나라 랜드 · 정문 거리", "how": "layout", "zombies": 1.6}, "land_i": {"name": "꿈나라 랜드 · 호텔", "how": "layout", "zombies": 1.2},
+	"souvenirs": {"name": "기념품 거리", "how": "district", "zombies": 1.4}, "strip": {"name": "네온 거리", "how": "district", "zombies": 1.6}, "frenchrow": {"name": "재즈 거리", "how": "district", "zombies": 1.3},
+	"uniquarter": {"name": "대학가", "how": "district", "zombies": 1.4}, "hanokrow": {"name": "한옥 거리", "how": "district", "zombies": 1.0}, "flowercanal": {"name": "꽃시장", "how": "district", "zombies": 1.1},
+	"fleamarket": {"name": "고물 거리", "how": "district", "zombies": 1.1}, "greenrow": {"name": "초록 거리", "how": "district", "zombies": 1.0},
 	"complex": {"name": "아파트 단지", "how": "layout", "zombies": 1.5, "count": [0, 1, 3, 7], "on": [Region.RES]},
 	"flats": {"name": "아파트 거리", "how": "district", "zombies": 1.2, "count": [0, 2, 6, 16], "on": [Region.RES, Region.COM]},
 }
@@ -56,13 +69,22 @@ const LIST := {
 ## 여러 구역에 걸친 장소: 왼쪽 위 구역에서 얼마나 떨어진 조각인지. CUT = 그 조각에서 없애는 안쪽 도로 (1 서쪽, 2 북쪽)
 const CAMPUS := {"univ_a": Vector2i(0, 0), "univ_b": Vector2i(1, 0), "univ_c": Vector2i(0, 1), "univ_d": Vector2i(1, 1)}
 const CUT := {"univ_b": 1, "univ_c": 2, "univ_d": 3, "stad_b": 1, "stad_c": 2, "stad_d": 3,
-	"refi_b": 1, "refi_c": 1, "refi_d": 2, "refi_e": 3, "refi_f": 3, "refi_h": 1, "chip_b": 1, "chip_c": 2, "chip_d": 3, "steel_b": 1, "auto_b": 1, "power_b": 1}
+	"refi_b": 1, "refi_c": 1, "refi_d": 2, "refi_e": 3, "refi_f": 3, "refi_h": 1, "chip_b": 1, "chip_c": 2, "chip_d": 3, "steel_b": 1, "auto_b": 1, "power_b": 1,
+	"land_b": 1, "land_c": 1, "land_d": 2, "land_g": 2, "land_e": 3, "land_f": 3, "land_h": 3, "land_i": 3, "redbridge_b": 3}
 
 const DISTRICTS := {
 	# 도심식 구역이면 sector.gd의 _city가 층수를 따로 정해요.
 	"chinatown": {"yard": 0.0, "park": 0.02, "empty": 0.03, "high": 0.08, "tall": [3, 5], "types": ["chinese", "chinese", "chinese", "grocer", "shop", "restaurant", "karaoke", "bar"]},
 	"flats": {"yard": 0.03, "park": 0.1, "empty": 0.03, "high": 0.0, "tall": [4, 6], "whole": true, "types": ["apt_brick", "apt_brick", "apt_cement", "apt_cement", "shop"]},
 	"koreatown": {"yard": 0.0, "park": 0.02, "empty": 0.03, "high": 0.12, "tall": [4, 6], "types": ["bbq", "bbq", "bbq", "grocer", "pcbang", "karaoke", "bar", "mall", "cafe"]},
+	"souvenirs": {"yard": 0.0, "park": 0.02, "empty": 0.03, "high": 0.0, "low": [1, 2], "tall": [2, 3], "types": ["shop", "shop", "shop", "restaurant", "cafe", "convenience", "karaoke"]},
+	"strip": {"yard": 0.0, "park": 0.0, "empty": 0.02, "high": 0.7, "low": [5, 9], "tall": [12, 20], "types": ["hotel", "hotel", "hotel", "bar", "hostess"]},
+	"frenchrow": {"yard": 0.0, "park": 0.02, "empty": 0.02, "high": 0.0, "low": [2, 3], "tall": [2, 3], "types": ["bar", "bar", "bar", "cafe", "restaurant", "hostess", "motel"]},
+	"uniquarter": {"yard": 0.0, "park": 0.03, "empty": 0.02, "high": 0.0, "low": [2, 4], "tall": [3, 5], "types": ["bookstore", "cafe", "pcbang", "karaoke", "bar", "restaurant", "convenience", "academy"]},
+	"hanokrow": {"yard": 0.0, "park": 0.04, "empty": 0.02, "high": 0.0, "low": [1, 2], "tall": [2, 2], "types": ["house", "house", "cafe", "restaurant", "shop", "bbq", "motel"]},
+	"flowercanal": {"yard": 0.0, "park": 0.04, "empty": 0.02, "high": 0.0, "low": [3, 4], "tall": [3, 4], "types": ["shop", "shop", "cafe", "cafe", "grocer", "restaurant", "apt_brick"]},
+	"fleamarket": {"yard": 0.0, "park": 0.0, "empty": 0.06, "high": 0.0, "low": [1, 3], "tall": [2, 3], "types": ["shop", "shop", "garage", "warehouse", "bar", "restaurant"]},
+	"greenrow": {"yard": 0.0, "park": 0.1, "empty": 0.02, "high": 0.2, "low": [2, 4], "tall": [6, 9], "types": ["grocer", "cafe", "restaurant", "shop", "office", "apt_brick"]},
 	"nightlife": {"yard": 0.0, "park": 0.0, "empty": 0.03, "high": 0.2, "tall": [4, 7], "types": ["motel", "motel", "bar", "bar", "hostess", "hostess", "karaoke", "karaoke", "pcbang", "bbq", "convenience"]},
 }
 
@@ -171,8 +193,11 @@ static func name_of(id: String) -> String:
 static func scatter(plan: Region) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = plan.seed + 90210
+	var own := RandomNumberGenerator.new()
+	own.seed = plan.seed + 90211
 	var out := {}
 	for t in plan.towns:
+		var dice := own if t.has("late") else rng
 		var c := Vector2i(t["x"], t["y"])
 		var r: int = t["r"]
 		var spots: Array[Vector2i] = []
@@ -187,8 +212,8 @@ static func scatter(plan: Region) -> Dictionary:
 					spots.append(key)
 				elif k != Region.DOWN and _half_water(plan, key):
 					shore.append(key)
-		_shuffle(rng, spots)
-		_shuffle(rng, shore)
+		_shuffle(dice, spots)
+		_shuffle(dice, shore)
 		for i in mini(shore.size(), [1, 1, 2, 3][t["rank"]]):
 			out[shore[i]] = "port"
 		for id: String in LIST:
@@ -273,6 +298,7 @@ static func beyond(plan: Region) -> void:
 			plan.places[key] = id
 			made.append(key)
 	Plants.scatter(plan)
+	Themes.scatter(plan)
 
 
 ## 네 구역짜리의 자리: 제일 큰 도시에서, 한복판에서 반지름의 ring배쯤 떨어지고 네 구역이 다 비어 있는 곳. 왼쪽 위 구역을 돌려줘요
@@ -334,6 +360,8 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
 		"funfair": Funfair.lay(s, rng)
 		"zoo": Zoo.lay(s, rng)
 		"stad_a", "stad_b", "stad_c", "stad_d": Stadium.lay(s, rng, id)
+		_ when Themes.LAYOUTS.has(id) or id.begins_with("redbridge"):
+			Themes.lay(s, rng, id)
 		_ when not LAYOUTS.has(id):
 			Plants.lay(s, rng, id)
 		_:

@@ -57,14 +57,15 @@ func _initialize() -> void:
 				continue
 			var size: Array = made.WIDE.get(id, [Vector2i(108, 120), Vector2i(54, 88)])
 			await _sheet("j_" + id, all[id], 1, size[0], size[1], 0)
-	if part == "plant":
-		# 공장의 큰 기계들. 가로(0)와 세로(1) 두 쪽으로 구워요. plant.py가 plant.png에 모아요
-		var made: Object = load(get_script().resource_path.get_base_dir() + "/plant_props.gd").new()
+	if part == "plant" or part == "town":
+		# 공장의 큰 기계들과 도시의 명물. 가로(0)와 세로(1) 두 쪽으로 구워요. plant.py와 town.py가 한 장에 모아요
+		var made: Object = load(get_script().resource_path.get_base_dir() + "/%s_props.gd" % part).new()
+		var sizes: Dictionary = load("res://scripts/plants.gd").SIZE if part == "plant" else load("res://scripts/themes.gd").SIZE
 		var all: Dictionary = made.all()
 		for id: String in all:
 			if args.size() > 2 and not args[2].split(",").has(id):
 				continue
-			var s: Array = made.SIZE[id.get_slice("_", 0)]
+			var s: Array = sizes[id.get_slice("_", 0)]
 			var shift := Vector2(0.5 - s[0] * 0.5, 0.5 - s[1] * 0.5)
 			var parts: Array = all[id].map(func(q: Array) -> Array:
 				var e := q.duplicate()
@@ -77,11 +78,14 @@ func _initialize() -> void:
 			var foot := Vector2i(ceili(side), ceili(s[2] + (s[0] + s[1]) * 8.0) + 8)
 			var cell := Vector2i(foot.x * 2 + 8, foot.y + ceili((s[0] + s[1]) * 8.0) + 10)
 			_far = 6.0 + s[2] / 60.0 + (s[0] + s[1]) * 0.7
-			for k in 2:
+			for k in 2 if part == "plant" or id in load("res://scripts/themes.gd").TURN else 1:
 				_lay = k
 				await _big("m_%s_%d" % [id, k], parts, cell, foot)
 		_far = 6.0
 		_lay = 0
+		if part == "town":
+			quit()
+			return
 		var few: Dictionary = made.small()
 		for id: String in few:
 			if args.size() <= 2 or args[2].split(",").has(id):
@@ -208,6 +212,8 @@ func _send(mat: ShaderMaterial, parts: Array, i: int, n: int, way: int) -> void:
 				1: mid = Vector2(-mid.y, mid.x); ang = PI * 0.5
 				2: mid = Vector2(mid.x, -mid.y); ang = PI
 				3: mid = Vector2(mid.y, mid.x); ang = PI * 0.5
+			if p.size() > 13:
+				ang += p[13] * (-1.0 if _lay == 1 else 1.0)
 		var z0: float = p[4] / ZPX
 		var z1: float = p[5] / ZPX
 		var kind: int = p[9] if p.size() > 9 else 0

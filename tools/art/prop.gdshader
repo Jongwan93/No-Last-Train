@@ -44,7 +44,7 @@ float one(vec3 p, int i) {
 	if (k == 0) { vec3 d = abs(q) - h + r; return (length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0) - r) * safe; }
 	if (k == 3) { float k0 = length(q / h); float k1 = length(q / (h * h)); return k0 * (k0 - 1.0) / max(k1, 0.001); }
 	vec2 e = k == 1 ? vec2(length(q.xz) - h.x, abs(q.y) - h.y) : (k == 2 ? vec2(length(q.xy) - h.x, abs(q.z) - h.z) : vec2(length(q.yz) - h.y, abs(q.x) - h.x));
-	e += r; return min(max(e.x, e.y), 0.0) + length(max(e, 0.0)) - r;
+	e += r; return (min(max(e.x, e.y), 0.0) + length(max(e, 0.0)) - r) * (k == 2 ? safe : 1.0);
 }
 bool bent() { return crush.y > 0.0 || crushb.y > 0.0 || roll.x != 0.0 || roll.w > 0.0 || roofk.y > 1.0; }
 vec3 bend(vec3 p) {

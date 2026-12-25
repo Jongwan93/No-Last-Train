@@ -105,7 +105,8 @@ static func lay_lines(plan: Region) -> void:
 	# 도시끼리는 가장 짧게 잇고, 가까운 이웃 몇 곳을 더 이어요.
 	var linked: Array[int] = [0]
 	var left: Array[int] = []
-	for i in range(1, of_town.size()):
+	var n := of_town.size() - (1 if plan.towns[-1].has("late") else 0)
+	for i in range(1, n):
 		left.append(i)
 	var done := {}
 	while not left.is_empty():
@@ -120,13 +121,19 @@ static func lay_lines(plan: Region) -> void:
 		linked.append(pick[1])
 		left.erase(pick[1])
 		done[Vector2i(pick[0], pick[1])] = true
-	for a in of_town.size():
+	for a in n:
 		var near := -1
-		for b in of_town.size():
+		for b in n:
 			if a != b and not done.has(Vector2i(a, b)) and not done.has(Vector2i(b, a)) and (near < 0 or _far(plan, a, b) < _far(plan, a, near)):
 				near = b
 		if near >= 0 and rng.randf() < 0.3:
 			done[Vector2i(a, near)] = true
+	if n < of_town.size():
+		var by := 0
+		for a in n:
+			if _far(plan, a, n) < _far(plan, by, n):
+				by = a
+		done[Vector2i(by, n)] = true          # 바닷가 도시는 맨 나중에, 가장 가까운 도시로
 	for e: Vector2i in done:
 		var from := Vector2i.ZERO
 		var to := Vector2i.ZERO

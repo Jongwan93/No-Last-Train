@@ -130,6 +130,7 @@ func _ready() -> void:
 		both.set_shader_parameter("beasts", Art.beasts)
 		both.set_shader_parameter("turns", Art.turns)
 		both.set_shader_parameter("plant", Art.plant)
+		both.set_shader_parameter("town", Art.town)
 		material = both
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world.changed.connect(_forget)
@@ -144,9 +145,10 @@ const BOTH := """shader_type canvas_item;
 uniform sampler2D beasts : filter_linear_mipmap;
 uniform sampler2D turns : filter_linear_mipmap;
 uniform sampler2D plant : filter_linear_mipmap;
+uniform sampler2D town : filter_linear_mipmap;
 varying vec4 own;
 void vertex() { own = COLOR; }
-void fragment() { if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
+void fragment() { if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
 
 
 ## 쓰러져 있는 것들의 자리 (까마귀가 모여요)
@@ -692,14 +694,17 @@ func _find_talls(body: Vector2, elevated: bool) -> Array[Rect2i]:
 		_ghosts.clear()
 		_mach_list.clear()
 		for key: Vector2i in world._sectors:
-			if not world._sectors[key].place.contains("_") and world._sectors[key].place != "factory":
-				continue
-			var things: Dictionary = world._sectors[key].things
-			for c: Vector2i in things:
-				if things[c]["id"] == "mach" and int(Plants.SIZE[things[c]["m"]][2]) > 100:
-					var size := Plants.span(things[c]["m"], int(things[c]["rot"]))
-					var from := c - size + Vector2i.ONE
-					_mach_list.append([Rect2i(from, size), world.iso_t(from.x, c.y + 1).x, world.iso_t(c.x + 1, from.y).x, world.iso_t(from.x, from.y).y, float(Plants.SIZE[things[c]["m"]][2])])
+			var sec: Sector = world._sectors[key]
+			if not sec.gauged:
+				# 큰 기계와 명물은 못 부수니까 구역마다 한 번만 찾아요
+				sec.gauged = true
+				var things := sec.things
+				for c: Vector2i in things:
+					if things[c].has("m") and int(Plants.box(things[c]["m"])[2]) > 100:
+						var size := Plants.span(things[c]["m"], int(things[c]["rot"]))
+						var from := c - size + Vector2i.ONE
+						sec.high.append([Rect2i(from, size), world.iso_t(from.x, c.y + 1).x, world.iso_t(c.x + 1, from.y).x, world.iso_t(from.x, from.y).y, float(Plants.box(things[c]["m"])[2])])
+			_mach_list.append_array(sec.high)
 		for id: int in world.buildings:
 			var b: Dictionary = world.buildings[id]
 			if b["roof"] >= 2:
@@ -949,6 +954,16 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 			_dim_from(from, 0.5 - 0.3 * _dusk())
 	elif not sec.things.is_empty() and sec.things.has(cell) and world.floors.now == 0 and not SCENES.has(sec.things[cell]["id"]):
 		var from := _m.cols.size()
+		if sec.things[cell]["id"] == "machover":
+			# 머리 위의 것 (패루, 성문, 등): 나를 가리면 비쳐 보이고, 밝기는 통째로 같아요
+			var main := world.thing_root(cell)
+			var one := world.thing_at(main)
+			var id: String = one.get("m", "")
+			if id != "":
+				var tall := float(Plants.box(id)[2])
+				_draw_thing(cell, one, 0.0, 0.4 if veil and tall > 120.0 and Plants.hides(self, main, id, int(one["rot"]), body) else 1.0)
+				_dim_from(from, _mach_light(main, Plants.span(id, int(one["rot"]))))
+			return
 		_draw_thing(cell, sec.things[cell], 0.0, 1.0)
 		if not _see_all() and not sight.cell_seen(cell):
 			_dim_from(from, 0.5 - 0.3 * _dusk())
@@ -1211,11 +1226,11 @@ func _draw_top(cell: Vector2i, roof: int, alpha: float) -> void:
 func _draw_thing(cell: Vector2i, t: Dictionary, h: float, alpha: float) -> void:
 	if t.is_empty():
 		return
-	if t["id"] == "part" or t.has("m"):
+	if t["id"] == "part" or t.has("m") or t["id"] == "machover":
 		var r := world.thing_root(cell)
 		var main := world.thing_at(r)
 		if main.has("m"):
-			Plants.draw(self, cell, r, main["m"], int(main["rot"]), Color(1, 1, 1, alpha))
+			Plants.draw(self, cell, r, main["m"], int(main["rot"]), Color(1, 1, 1, alpha), main)
 		return
 	var info: Dictionary = Traces.THINGS[t["id"]]
 	if info.has("flat") or info.has("wall"):
@@ -1315,9 +1330,9 @@ func _put_ghost(id: int) -> void:
 func _draw_stump(b: Dictionary) -> void:
 	const TALL := 20.0
 	var r := Buildings.rect_of(b)
-	var mat := Art.facade(b["type"], Region._hash(r.position.x, r.position.y))
+	var mat: String = b.get("face", Art.facade(b["type"], Region._hash(r.position.x, r.position.y)))
 	var look: Dictionary = Buildings.TYPES[b["type"]]
-	var paint := _faded(look["wall"], 0.1, 1.08) if mat == "siding" else Color.WHITE
+	var paint := _faded(look["wall"], 0.1, 1.08) if mat == "siding" else (_tint_of(mat, Region._hash(r.position.x, r.position.y)) if Themes.TINTS.has(mat) else Color.WHITE)
 	var ground := Color(look["floor"]).lerp(Color("d8d4cc"), 0.45).darkened(0.52)
 	var tex := Art.at(Art.FLOORS.get(b["type"], "floor_tile"))
 	var up := Vector2(0, -TALL)
@@ -2586,7 +2601,7 @@ func _draw_mach(cell: Vector2i, t: String, sec: Sector, body: Vector2, veil: boo
 		one = world.furniture.get(main, {})
 		id = one.get("type", "")
 	if id != "" and Plants.has(id):
-		var seen := 0.4 if veil and int(Plants.SIZE[id.get_slice("_", 0)][2]) > 50 and Plants.hides(self, main, id, int(one["rot"]), body) else 1.0
+		var seen := 0.4 if veil and int(Plants.box(id)[2]) > 50 and Plants.hides(self, main, id, int(one["rot"]), body) else 1.0
 		_put_prop(cell, t, seen, _mach_light(main, Plants.span(id, int(one["rot"]))))
 		if id == "flare" and cell == main:
 			Plants.draw_flame(self, main, _time)
@@ -2616,13 +2631,15 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 	var key := world.block_key(cell)
 	var type: String = b.get("type", "")
 	var mix := Region._hash(int(b.get("x", x >> 2)), int(b.get("y", y >> 2)))
-	var mat := Art.facade(type, mix) if type != "" else "plant"
+	var mat: String = b.get("face", Art.facade(type, mix)) if type != "" else "plant"
 	if b.is_empty():
 		wall = Color("8a919c")
 		top = Color("6d747f")
 	# 벽 그림에 이미 색이 있어서, 비늘판과 철판만 건물 색을 곱하고 나머지는 밝기만 조금 달리해요.
 	if mat == "siding":
 		wall = _faded(wall, 0.1, 1.08)
+	elif Themes.TINTS.has(mat):
+		wall = _tint_of(mat, mix)
 	elif mat == "metal":
 		wall = Color.WHITE.lerp(wall, 0.45)
 	else:
@@ -2643,7 +2660,7 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 		# 맞붙은 이웃 건물에 가려진 층은 그리지 않아요. 이웃이 낮게 잘려 있으면 다 그려요.
 		var near := world.building_at(beside)
 		var hidden := 0
-		if near >= 0 and near != _open and near != world.floors.bid and not _cut.has(near) and not world.buildings[near]["type"] in PITCHED:
+		if near >= 0 and near != _open and near != world.floors.bid and not _cut.has(near) and not world.buildings[near]["type"] in PITCHED and not world.buildings[near].get("pit", false):
 			hidden = world.roof_of(beside)
 		var slope := -0.5 if right else 0.5
 		var foot := south if right else west       # 이 면의 왼쪽 끝
@@ -2674,6 +2691,8 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 					_m.face(soot, foot, slope, 0.0, z, Color(1, 1, 1, alpha * (burnt - 0.4)), 0.0, 1.0, minf(tall, soot[2].y))
 			if tall >= e[2].y - 1.0:
 				_storey_art(b, type, mat, right, foot, slope, z, k, at, span, mix, is_door, t == "d", floors, hue)
+		if b.has("face") and not b.has("ash"):
+			_dress_wall(b, mat, right, foot, slope, h, at, span, mix, floors, tint, pitched)
 		if not b.is_empty():
 			_ivy(cell, right, foot, slope, h, mix, alpha)
 		# 처마 밑의 옅은 그늘
@@ -2725,16 +2744,18 @@ func _storey_art(b: Dictionary, type: String, mat: String, right: bool, foot: Ve
 		return
 	var lit := Color(1, 1, 1, tint.a).darkened(0.22 if right else 0.0)
 	if k > 0:
-		if mat.begins_with("brick") and type.begins_with("apt") and at % 5 == 2:
+		if (mat.begins_with("brick") or mat == "brownstone" or mat == "loft") and type.begins_with("apt") and at % 5 == 2:
 			_m.face(Art.at("escape"), foot, slope, 0.0, z, lit)
 		elif (mat == "villa" or mat == "concrete" or mat == "mixed") and (at * 3 + k * 5 + mix) % 7 == 0:
 			_m.face(Art.at("aircon"), foot, slope, 18.0, z + 1.0, lit)
 	elif is_door:
-		var door := "home" if mat == "siding" else ("steel" if mat in ["metal", "plant", "military"] else "glass")
+		var door := "home" if mat in ["siding", "victorian", "clapboard", "creole", "hanok", "gable", "western", "timber", "log", "brownstone"] else ("steel" if mat in ["metal", "plant", "military"] else "glass")
 		_m.face(Art.at("door_" + door + ("" if closed else "_open")), foot, slope, 6.0, 0.0, lit)
 	# 간판: 세 칸짜리라서 칸마다 3분의 1씩 그려요.
 	var many_shops := type == "mall"        # 가게가 여럿인 건물은 네 칸마다 하나씩 달아요
 	var kind := _sign_kind(b, mix, at / 4, k)
+	if b.has("th") and Themes.SIGN.has(b["th"]) and Themes.GROUP.get(type, "") == "shop" and (mix / 3 + at / 4 * 5 + k * 7) % 10 < 7 and Art.signs(Themes.SIGN[b["th"]]) > 0:
+		kind = Themes.SIGN[b["th"]]
 	var many := Art.signs(kind)
 	if many == 0:
 		return
@@ -2757,6 +2778,49 @@ func _storey_art(b: Dictionary, type: String, mat: String, right: bool, foot: Ve
 	if k >= 1 and not right and at == 0 and floors >= 2 and not type.begins_with("apt") and (k == 1 or (many_shops and k < mini(floors, 5))):
 		# 벽에서 튀어나온 세로 간판
 		_m.face(Art.at("blade_%s_%d" % [kind, which]), foot + Vector2(-11, 7.5), -0.5, 0.0, z + (0.0 if many_shops else 8.0), Color(1, 1, 1, tint.a))
+
+
+static func _tint_of(mat: String, mix: int) -> Color:
+	var all: Array = Themes.TINTS[mat]
+	return Color(all[(mix >> 6) % all.size()])
+
+
+## 벽 밖으로 나온 것들: 층마다의 기와 처마, 지붕 위로 솟은 앞면, 벽을 덮은 큰 화면
+func _dress_wall(b: Dictionary, mat: String, right: bool, foot: Vector2, slope: float, h: float, at: int, span: int, mix: int, floors: int, tint: Color, pitched: bool) -> void:
+	var rise := Vector2(32, 32.0 * slope)
+	if Themes.EAVES.has(mat) and not pitched:
+		var col := Color(Color(Themes.EAVES[mat]).darkened(0.24 if right else 0.0), tint.a)
+		var out := Vector2(13, 6.5) if right else Vector2(-13, 6.5)
+		var tex := Art.at("tiles" if Art.has("tiles") else "shingle")
+		for k in range(1, floors + 1):
+			if k < floors and k > 1 and mat == "hanok":
+				continue
+			var z := h if k == floors else WorldMap.height_of(k)
+			var a := foot - Vector2(0, z + (5.0 if k == floors else 1.0))
+			var low := out + Vector2(0, 9)
+			var u := Vector2((at & 1) * 32, 0)
+			_m.quad(tex, PackedVector2Array([a, a + rise, a + rise + low, a + low]), PackedVector2Array([u, u + Vector2(32, 0), u + Vector2(32, 20), u + Vector2(0, 20)]), col)
+			_m.line(a + low, a + rise + low, col.lightened(0.3) if mat != "chinared" else Color(Color("e0b040").darkened(0.2 if right else 0.0), tint.a), 2.0)
+	if Themes.CROWN.has(mat) and not pitched and span >= 3 and Art.has("crown_" + String(Themes.CROWN[mat])):
+		var i := at - (span & 1)
+		if i >= 0:
+			_m.face(Art.at("crown_" + String(Themes.CROWN[mat])), foot, slope, 0.0, h, tint, (i & 1) * 0.5, (i & 1) * 0.5 + 0.5)
+	if b.has("scr") and floors >= 6 and span >= 7:
+		var i := at - (span - 3) / 2
+		var id := (int(b["scr"]) + (3 if right else 0)) % 8
+		if i >= 0 and i < 3 and Art.has("screen_%d_a" % id):
+			# 도시에 전기가 있으면 밤에도 환해요
+			var on := 1.0 + 1.6 * _seen_night if world.mains else 0.62
+			var glow := Color(on, on, on, tint.a)
+			for part in 2:
+				var k := 2 + part
+				_m.face(Art.at("screen_%d_%s" % [id, "ab"[part]]), foot, slope, 0.0, WorldMap.height_of(k), glow, i / 3.0, (i + 1) / 3.0, WorldMap.height_of(k + 1) - WorldMap.height_of(k))
+
+
+## 도시 어귀의 큰 간판에 도시 이름을 얹어요 (plants.gd의 draw)
+func welcome(cell: Vector2i, town: int, col: Color) -> void:
+	if Art.has("welcome_%d" % town):
+		_m.face(Art.at("welcome_%d" % town), _iso_t(cell.x, cell.y + 0.62), 0.5, 0.0, 24.0, col)
 
 
 ## 꼭대기 층에도 큰 간판을 다는 건물
@@ -2784,6 +2848,8 @@ func _pitch_art(cell: Vector2i, b: Dictionary, h: float, top: Color, wall: Color
 	var east: bool = x == b["x"] + b["w"] - 1
 	var foot := Vector2(0, -h)
 	var e := Art.at("boards")
+	if Themes.GABLE.has(b.get("face", "")):
+		wall = Color(Themes.GABLE[b["face"]])
 	if across_y and east:
 		var lo := [_iso_t(x + 1, y + 1) + foot, _iso_t(x + 1, y) + foot]
 		_m.quad(e, PackedVector2Array([pts[2], pts[1], lo[1], lo[0]]), PackedVector2Array([Vector2(0, 0), Vector2(32, 0), Vector2(32, minf(64, _pitch_at(b, x + 1, y))), Vector2(0, minf(64, _pitch_at(b, x + 1, y + 1)))]), wall.darkened(0.3))
@@ -2798,7 +2864,7 @@ func _pitch_art(cell: Vector2i, b: Dictionary, h: float, top: Color, wall: Color
 	if not across_y:
 		o = Vector2(o.y, o.x)
 		u = PackedVector2Array([o, o + Vector2(0, 32), o + Vector2(32, 32), o + Vector2(32, 0)])
-	_m.quad(Art.at("shingle"), pts, u, col)
+	_m.quad(Art.at("tiles" if b.get("face", "") in ["hanok", "chinabrick"] and Art.has("tiles") else "shingle"), pts, u, col)
 	var moss := clampf((_fertile(x, y) + _seen_growth - 1.1) * 1.4, 0.0, 0.75)
 	if moss > 0.04:
 		_m.tiled(Art.at("grass"), pts, Vector2(256 + ((x & 7) - (y & 7)) * 32, ((x & 7) + (y & 7)) * 16), Color(0.7, 0.8, 0.55, moss))
@@ -2897,12 +2963,16 @@ func _draw_block(cell: Vector2i, floors: int, h: float, alpha: float) -> void:
 		top = look["roof"]
 		wall = look["wall"]
 		skin = look.get("skin", "")
-		pitched = look.get("pitched", false) and alpha > 0.99 and floors == int(b["roof"])
+		pitched = (look.get("pitched", false) or b.get("pit", false)) and alpha > 0.99 and floors == int(b["roof"])
 		# 같은 종류라도 집집마다 색이 조금씩 달라요.
 		var mix := Region._hash(b["x"], b["y"])
 		if skin == "siding":
 			wall = SIDING[mix % SIDING.size()]
 			top = ROOFING[(mix >> 4) % ROOFING.size()]
+		if (skin == "siding" or b.get("pit", false)) and Themes.ROOF.has(b.get("face", "")):
+			top = Color(Themes.ROOF[b["face"]])
+		elif skin == "siding":
+			pass
 		elif skin != "danji":
 			wall = wall.lightened(0.08 * float(mix % 3)) if mix & 8 else wall.darkened(0.06 * float(mix % 3))
 	elif floors > 1:
@@ -3169,6 +3239,16 @@ func _draw_street_thing(cell: Vector2i, t: String) -> void:
 	_prop_art("s_%s%d/0" % [id, turn], _iso_t(cell.x + 0.5, cell.y + 0.5))
 
 
+## 도시의 성격에 따라 다른 나무 (themes.gd). 심은 나무만 바뀌고 들의 나무는 그대로예요
+var _tree_kinds := {}
+func _tree_kind(cell: Vector2i) -> String:
+	var key := world.sector_key(cell)
+	if not _tree_kinds.has(key):
+		var id := Themes.tree(world.plan, key)
+		_tree_kinds[key] = id if Art.ready() and Art.has("m_%s_0/0" % id) else ""
+	return _tree_kinds[key]
+
+
 ## 나무: 칸 좌표에 따라 크기와 색이 조금씩 달라요. 겨울에는 잎이 지고 눈이 얹혀요.
 func _draw_tree(cell: Vector2i, alpha: float) -> void:
 	var h := Region._hash(cell.x, cell.y)
@@ -3179,8 +3259,13 @@ func _draw_tree(cell: Vector2i, alpha: float) -> void:
 		var soot := 0.2 + float(h >> 3 & 7) * 0.015       # 숯이 된 나무
 		_m.sprite(Art.at("bare%d" % (h & 3)), foot.round(), Color(soot, soot * 0.93, soot * 0.88, alpha), 1.0 if h % 3 else 1.25)
 		return
-	if Art.ready() and world.season == 3:
+	if Art.ready() and world.season == 3 and _tree_kind(cell) != "palm":
 		_m.sprite(Art.at("bare%d" % (h & 3)), foot.round(), Color(1, 1, 1, alpha), 1.0 if h % 3 else 1.25)
+		return
+	var kind := _tree_kind(cell)
+	if kind != "" and not (kind == "cherry" and world.season == 2):
+		var shade := 0.92 + float((h >> 6) % 10) * 0.012
+		_m.sprite(Art.at("m_%s_0/0" % kind), foot, Color(shade, shade, shade, alpha), (1.0 if kind == "palm" else 1.05) + float((h >> 4) % 5) * 0.06)
 		return
 	if Art.ready():
 		var tone := 0.86 + float((h >> 6) % 10) * 0.016

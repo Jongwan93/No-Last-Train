@@ -64,6 +64,7 @@ var vehicles: Array[Dictionary] = []   # 처음부터 여기 서 있는 탈것�
 var start_cell := Vector2i(-1, -1)
 var dirty := false                # 만들어진 뒤로 뭔가 바뀌었는지
 var stale := false                # 마지막으로 파일에 적은 뒤로 또 바뀌었는지
+var theme := ""                   # 도시의 성격 (themes.gd). 만들 때만 써요
 var place := ""                   # 특별한 장소 (places.gd). 없으면 빈 글자
 var built := false                # 건물이나 울타리가 있는지 (없으면 안전 구역을 찾아볼 필요가 없어요)
 var zoned := false                # 아래 두 가지를 미리 찾아 뒀는지
@@ -71,6 +72,8 @@ var shut: Array[Dictionary] = []  # 이 구역 안에서 완전히 닫힌 작은
 var loose: Array[Vector2i] = []   # 이웃 구역과 이어진 작은 땅들의 칸 하나씩 (이웃까지 봐야 닫혔는지 알 수 있어요)
 var upper := {}                   # 올라가 본 위층들. Vector2i(건물 번호, 층) → 그 층의 칸과 물건 (floors.gd)
 var things := {}                  # 칸 → 사람들이 남긴 것 (traces.gd)
+var high: Array = []              # 아주 높은 기계와 명물 (iso_view.gd의 _find_talls)
+var gauged := false
 var tops := {}                    # 칸 → 그 칸 건물의 옥상에 남긴 것
 var foes: Array = []              # 처음 다가갔을 때 여기 있는 좀비들 [x, y, 종류]
 var hold := Rect2i()              # 막은 골목이 차지한 땅 (traces.gd). 동네는 그 둘레에 지어요
@@ -303,6 +306,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	s.ash = plan.ash_at(p_key) if Era.traced() else 0
 	s._terrain(plan)
 	s.place = plan.places.get(p_key, "")
+	s.theme = Themes.at(plan, p_key)
 	var core := plan.dense_at(p_key)
 	var whole: bool = s.place != "" and Places.LIST[s.place]["how"] == "layout"
 	var flags := plan.roads_at(p_key)
@@ -325,6 +329,8 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 			s.built = true
 		elif flags != 0 and rng.randf() < 0.28:
 			s._roadside(rng, flags)
+		if s.place == "" and site == "":
+			Themes.welcome(s, plan, flags)
 	elif core > 0:
 		s._city(rng, plan.rank_at(p_key), core / 255.0)
 		s.built = true
@@ -339,6 +345,8 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		s.shut_hold = s.hold.has_area()
 		s._town(rng)
 		s.built = true
+		if site == "" and s.ash == 0:
+			Themes.lawn(s, own)
 	s.stamp_solid()
 	var busy := s.kind != Region.WILD or s.place == "military"
 	s._crates(rng, 11 if busy else 2, 12 if busy else 1, 4)
@@ -651,11 +659,14 @@ func _city(rng: RandomNumberGenerator, grade: int, core: float) -> void:
 	var d: Dictionary = CITY[["", "mid_", "big_", "metro_"][grade] + {Region.DOWN: "down", Region.COM: "com", Region.RES: "res"}.get(kind, "com")]
 	if Places.DISTRICTS.has(place):
 		d = Places.DISTRICTS[place].duplicate()
-		d["low"] = [2, 4 + grade]
+		if not d.has("low"):
+			d["low"] = [2, 4 + grade]
 		d["alley"] = 0.35
 		if place == "flats":
 			d["low"] = [4, 7]
 	d = d.duplicate()
+	if not Places.DISTRICTS.has(place):
+		Themes.city(self, d)
 	if kind == Region.DOWN:
 		# 한가운데로 갈수록 높아져요.
 		var up := clampf((core - 0.55) / 0.4, 0.0, 1.0)
@@ -667,7 +678,7 @@ func _city(rng: RandomNumberGenerator, grade: int, core: float) -> void:
 				paving[ly * S + lx] = WALK
 	fill_rect(Rect2i(ox, oy, AVENUE, S), ".")
 	fill_rect(Rect2i(ox, oy, S, AVENUE), ".")
-	var xs := _spans(rng)
+	var xs := _spans(rng, theme in ["china", "canal"])
 	var ys := _spans(rng)
 	if xs.size() == 1 and ys.size() == 1:
 		ys = [Vector2i(8, 24), Vector2i(37, 25)]
@@ -696,11 +707,15 @@ func _city(rng: RandomNumberGenerator, grade: int, core: float) -> void:
 		else:
 			_lots(rng, b, d, "")
 	_street_things(rng, grade)
+	if theme != "":
+		var own := RandomNumberGenerator.new()
+		own.seed = hash([key, "dress"])
+		Themes.dress(self, own, xs, ys)
 
 
 ## 구획의 (시작, 길이). 가운데에 길이 하나 나거나, 길게 통째로
-func _spans(rng: RandomNumberGenerator) -> Array[Vector2i]:
-	if rng.randf() < 0.28:
+func _spans(rng: RandomNumberGenerator, split := false) -> Array[Vector2i]:
+	if rng.randf() < 0.28 and not split:
 		return [Vector2i(8, S - 10)]
 	var c := rng.randi_range(31, 37)       # 안쪽 길의 첫 칸 (폭 3, 양옆 인도 1칸씩)
 	return [Vector2i(8, c - 9), Vector2i(c + 4, S - 2 - c - 4)]
@@ -1170,6 +1185,13 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 		s.add_building(Rect2i(int(b["x"]), int(b["y"]), int(b["w"]), int(b["h"])), String(b["type"]), int(b["roof"]), bool(b.get("st", false)))
 		if b.has("ash"):
 			s.buildings[-1]["ash"] = int(b["ash"])
+		for id: String in ["face", "th"]:
+			if b.has(id):
+				s.buildings[-1][id] = String(b[id])
+		if b.get("pit", false):
+			s.buildings[-1]["pit"] = true
+		if b.has("scr"):
+			s.buildings[-1]["scr"] = int(b["scr"])
 		if b.get("thin", false):
 			s.buildings[-1]["thin"] = true
 		var rooms := {}

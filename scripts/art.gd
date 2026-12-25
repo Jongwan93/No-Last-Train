@@ -18,7 +18,7 @@ static var _third := {}                # "누구/동작" → 온전한 방향도
 static var _halves := {}               # 누구 → 동작 → 사이 방향의 장들
 static var _px3 := Vector2.ONE
 static var plant: Texture2D            # 공장 기계 그림 (plant.png). 무늬 자리의 x에 6을 더해요
-static var _px4 := Vector2.ONE
+static var town: Texture2D             # 도시마다 다른 벽과 명물 (town.png). 무늬 자리의 x에 8을 더해요
 static var _signs := {}               # 가게 종류 → 간판이 몇 가지인지
 
 
@@ -51,14 +51,11 @@ static func ready() -> bool:
 						_second[who + "/" + anim] = true
 			if ResourceLoader.exists("res://assets/art/plant.png"):
 				plant = load("res://assets/art/plant.png")
-				_px4 = Vector2.ONE / plant.get_size()
-				var made: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/plant.json"))
-				for id: String in made:
-					var e: Array = made[id]
-					var k: float = e[6]
-					_at[id] = [Vector2(e[0], e[1]) * _px4 + Vector2(6, 0), Vector2(e[2], e[3]) * _px4, Vector2(e[2], e[3]) / k, Vector2(e[4], e[5]) / k, _px4 * k]
-					if id.begins_with("sign_"):
-						_signs[id.get_slice("_", 1)] = _signs.get(id.get_slice("_", 1), 0) + 1
+				_add_sheet(plant, "plant", 6.0)
+			if ResourceLoader.exists("res://assets/art/town.png"):
+				town = load("res://assets/art/town.png")
+				_add_sheet(town, "town", 8.0)
+				_lit.merge(JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/glow.json")))
 			if ResourceLoader.exists("res://assets/art/turns.png"):
 				turns = load("res://assets/art/turns.png")
 				_px3 = Vector2.ONE / turns.get_size()
@@ -70,6 +67,18 @@ static func ready() -> bool:
 							_third[who + "/" + anim.trim_suffix("+")] = true
 							_halves[who].erase(anim)
 	return on and tex != null
+
+
+## 따로 모은 그림 한 장의 자리표를 더해요. shift = 무늬 자리의 x에 더하는 수
+static func _add_sheet(sheet: Texture2D, name: String, shift: float) -> void:
+	var px := Vector2.ONE / sheet.get_size()
+	var made: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/%s.json" % name))
+	for id: String in made:
+		var e: Array = made[id]
+		var k: float = e[6]
+		_at[id] = [Vector2(e[0], e[1]) * px + Vector2(shift, 0), Vector2(e[2], e[3]) * px, Vector2(e[2], e[3]) / k, Vector2(e[4], e[5]) / k, px * k]
+		if id.begins_with("sign_"):
+			_signs[id.get_slice("_", 1)] = _signs.get(id.get_slice("_", 1), 0) + 1
 
 
 ## 자리표의 일곱 숫자(자리, 크기, 기준점, 배율)를 그리기 좋은 모양으로. from = 어디서부터인지

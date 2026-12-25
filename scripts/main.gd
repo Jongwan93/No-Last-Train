@@ -586,6 +586,7 @@ func _process(delta: float) -> void:
 	player.talk_hint = prison.hint() if prison.near != "" else funfair.hint() if funfair.near else forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null or bonds.near != null else (choices.hint() if infants.near == "" else infants.hint()))
 	hud.refresh(player)
 	_update_settlements(delta)
+	_greet_town()
 	if not _raid_checked and not cycle.is_night and cycle.clock >= _raid_time:
 		_raid_checked = true
 		_maybe_raiders()
@@ -1530,6 +1531,29 @@ func _ensure_trader(cell: Vector2i) -> void:
 ## 지금 옆에 있는 상인
 func near_trader() -> Trader:
 	return traders.get(player.near_cell, trader)
+
+
+## 가 본 도시들. 처음 들어설 때 한 번만 도시 이름과 인상을 한 줄로 알려요 (themes.gd의 LINES)
+var arrived := {}
+var _last_key := Vector2i(-1, -1)
+func _greet_town() -> void:
+	var key := world.sector_key(world.cell_of(player.position))
+	if key == _last_key or world.plan == null:
+		return
+	_last_key = key
+	var how := Themes.at(world.plan, key)
+	var name := "차이나타운" if how == "china" else "꿈나라 랜드" if world.plan.places.get(key, "").begins_with("land_") else ""
+	if name == "":
+		if world.plan.kind_at(key) == Region.WILD:
+			return
+		var town: Dictionary = world.plan.town_at(key)
+		name = town.get("name", "")
+		if name == "" or town.get("start", false):
+			return
+	if arrived.has(name):
+		return
+	arrived[name] = true
+	notify(name + ("" if not Themes.LINES.has(how) or how == "magic" and name != "애쉬포드" else ". " + String(Themes.LINES[how])))
 
 
 ## 거점들이 주변에 미치는 영향: 방어가 높은 거점은 근처 좀비를 정리하고, 인구가 많으면 내 가게에 손님이 늘어요.

@@ -12,6 +12,7 @@ func _initialize() -> void:
 	elif part == "shops": shops()
 	elif part == "loot": loot()
 	elif part == "layouts": layouts()
+	elif part.begins_with("themes"): themes([777, 12][int(part.trim_prefix("themes"))])
 	elif part.begins_with("plants"): plants([777, 12][int(part.trim_prefix("plants"))])
 	elif part.begins_with("univ"): univ(int(part.trim_prefix("univ")))
 	else: build(int(part.trim_prefix("build")))
@@ -23,6 +24,8 @@ func plans() -> void:
 		for k in p.places: n[p.places[k]] = n.get(p.places[k], 0) + 1
 		print(sd, " ", n)
 		var missing: Array = Places.LIST.keys().filter(func(id): return not n.has(id))
+		for t in p.towns:
+			if t["start"]: missing.erase("hanokyard" if Themes.of(t) == "hanok" else Themes.MARK.get(Themes.of(t), ""))      # 시작하는 마을에는 명물 구역이 없어요
 		ok(missing.is_empty() or missing == ["lodge"], "seed %d missing %s" % [sd, missing])
 		var q := Region.new(sd); ok(q.places == p.places, "same seed same places")
 		var near := {}
@@ -155,7 +158,7 @@ func build(half: int) -> void:
 		var again := Sector.generate(p, key)
 		ok(again.tiles == s.tiles and again.furniture == s.furniture, id + " same every time")
 		for b in s.buildings: types[b["type"]] = true
-		ok(not s.buildings.is_empty() or id in ["stad_c", "stad_d", "refi_a", "refi_b", "refi_c", "refi_e", "refi_f", "refi_h"], "%s has %d buildings, %d furniture, %d vehicles" % [id, s.buildings.size(), s.furniture.size(), s.vehicles.size()])
+		ok(not s.buildings.is_empty() or id in ["land_a", "land_e", "redbridge_a", "redbridge_b", "stad_c", "stad_d", "refi_a", "refi_b", "refi_c", "refi_e", "refi_f", "refi_h"], "%s has %d buildings, %d furniture, %d vehicles" % [id, s.buildings.size(), s.furniture.size(), s.vehicles.size()])
 		var bad := 0
 		# 문 안쪽에 기대어 둔 더미는 뜯고 들어갈 수 있으니까 바닥으로 쳐요
 		for c in s.things: if s.tile_at(c) == "J" and s.things[c]["under"] == "f": s.set_tile(c, "f")
@@ -219,6 +222,47 @@ func layouts() -> void:
 							var c := Vector2i(x, y)
 							for d in 4: if not room.has_point(c + WorldMap.DIRS[d]) and r.has_point(c + WorldMap.DIRS[d]) and s.edge[(y - s.oy) * 64 + x - s.ox] & (17 << d) == 0 and s.edge[(y - s.oy + WorldMap.DIRS[d].y) * 64 + x - s.ox + WorldMap.DIRS[d].x] & (16 << (d ^ 1)) == 0: open += 1
 		ok(same == 0 and cut == 0 and thick == 0 and open == 0, "%s: same as the floor below %d, cut off %d, thick walls %d, gaps %d" % [type, same, cut, thick, open])
+## 도시의 성격: 큰 도시마다 다르고, 명물이 다 서 있고, 벽 그림이 있고, 걸어 다닐 수 있는지
+func themes(sd: int) -> void:
+	Art.ready(); var p := Region.new(sd); var seen := {}; var big := 0
+	for t in p.towns:
+		if int(t["rank"]) >= 2: big += 1; seen[Themes.of(t)] = true
+	ok(seen.size() == big and big >= 9, "big cities %d, all different %d" % [big, seen.size()])
+	ok(p.towns[-1]["name"] == "포그헤이븐" and p.places.values().has("redbridge_a"), "harbor city with its bridge")
+	for id in Themes.LAND: ok(p.places.values().has(id), "park piece " + id)
+	var faces := {}; var spots := {}
+	for k in p.places:
+		var id: String = p.places[k]
+		if Themes.LAYOUTS.has(id) or id.begins_with("redbridge") or id == "chinatown" or id in Themes.ROW.values():
+			var s := Sector.generate(p, k); var want := 0; var got := 0; var cut := 0; var over := 0
+			for op in Themes.LAYOUTS.get(id, []): want += int(op[0] in ["m", "over"])
+			for c in s.things:
+				if s.things[c].has("m"): got += 1; if not Themes.TURN.has(s.things[c]["m"]) and int(s.things[c]["rot"]) == 1 or not Art.has("m_%s_0/0" % s.things[c]["m"]): ok(false, "no art " + s.things[c]["m"])
+				if s.things[c]["id"] == "machover":
+					over += 1
+					if s.tile_at(c) == "J" or not s.things[c].has("m") and s.things.get(Vector2i(s.things[c]["of"][0], s.things[c]["of"][1]), {}).get("m", "") == "": cut += 1; print("broken ", c, s.things[c])
+			for b in s.buildings:
+				var piled := false      # 안에서 문을 가구로 막은 "마지막 집"은 본디 막혀 있어요 (traces.gd)
+				for y in b["h"]: for x in b["w"]: piled = piled or s.tile_at(Vector2i(b["x"] + x, b["y"] + y)) == "J"
+				if not piled and not Buildings._all_reachable(s, Buildings.rect_of(b)): cut += 1; print("cut off ", b["type"], " ", Buildings.rect_of(b))
+				faces[b.get("face", "")] = true
+			if id == "chinatown": want = 8; got = over / 4
+			ok(got >= want and cut == 0, "%s %s: landmarks %d of %d, blocked %d" % [id, k, got, want, cut])
+			# 저장했다가 불러와도 같은 겉모습
+			if id in ["fortress", "strip"]:
+				var rows: Array = []
+				for y in 64: rows.append("".join(s.tiles.slice(y * 64, y * 64 + 64)))
+				for c in s.things: s.things[c]["x"] = c.x; s.things[c]["y"] = c.y
+				var q := Sector.from_snapshot(k, JSON.parse_string(JSON.stringify({"kind": s.kind, "tier": s.tier, "rows": rows, "buildings": s.buildings, "furniture": [], "loot": [], "facilities": [], "traps": [], "bhp": [], "under": [], "broken": [], "things": s.things.values()})))
+				ok(q.buildings.map(func(b): return [b.get("face", ""), b.get("th", ""), b.get("pit", false), b.get("st", false)]) == s.buildings.map(func(b): return [b.get("face", ""), b.get("th", ""), b.get("pit", false), b.get("st", false)]) and q.things.size() == s.things.size(), id + " keeps its looks")
+	for f in Themes.FACE.values(): for all in f.values(): for one in all: if one != "" and not Art.has("fac_%s_u_0_0" % one): ok(false, "no wall art " + one)
+	for one in Themes.SIGN.values(): ok(Art.signs(one) > 0, "signs " + one)
+	for i in Region.TOWN_NAMES.size(): if not Art.has("welcome_%d" % i): ok(false, "no board %d" % i)
+	# 이웃한 도시 구역의 길이 막히지 않았는지: 성문과 패루 밑으로 지나갈 수 있어요
+	for k in p.places: if p.places[k] == "fortress":
+		var s := Sector.generate(p, k); var free := 0
+		for x in range(27, 27 + Themes.SIZE["citygate"][0]): free += int(s.tile_at(Vector2i(s.ox + x, s.oy + 34)) != "J")
+		ok(free == 3, "gate is open %d" % free); break
 ## 공장: 큰 단지가 빠짐없이 있고, 어디든 걸어서 닿고, 기계와 벨트와 지게차와 창고가 있는지
 func plants(sd: int) -> void:
 	var p := Region.new(sd); var kinds := {}; var belts := 0; var lifts := 0

@@ -28,6 +28,7 @@ const TOWN_NAMES: Array[String] = [
 	"체스터필드", "버치우드", "마운트홀리", "리버사이드", "코퍼힐", "화이트록", "플레전트", "메도우브룩",
 	"이글네스트", "시더폴스", "윌로우크릭", "호손", "라임스톤", "베이커스필", "스프링데일", "노스필드",
 	"애플턴", "크레스트뷰", "서머셋", "월넛그로브", "다크할로우", "펜브룩", "헌팅턴", "올리브힐",
+	"포그헤이븐",      # 바닷가 도시 (_add_harbor). 늘 마지막이에요
 ]
 
 var seed := 0
@@ -73,8 +74,9 @@ func _init(p_seed: int) -> void:
 	_make_river(rng)
 	_mark_wet()
 	_place_towns(rng)
-	_mark_towns(rng)
+	_mark_towns(rng, towns)
 	_make_roads(rng)
+	_add_harbor()
 	places = Places.scatter(self)
 	sites = Traces.scatter(self)
 	ashes = Ashes.pick(self)
@@ -241,8 +243,8 @@ func _add_town(name: String, c: Vector2i, r: int, rank: int, rng: RandomNumberGe
 	towns.append({"name": name, "x": c.x, "y": c.y, "r": r, "rank": rank, "ind": rng.randf() * TAU, "start": false})
 
 
-func _mark_towns(rng: RandomNumberGenerator) -> void:
-	for t in towns:
+func _mark_towns(rng: RandomNumberGenerator, list: Array[Dictionary]) -> void:
+	for t in list:
 		var r: int = t["r"]
 		var grade: int = t["rank"]
 		var c := Vector2i(t["x"], t["y"])
@@ -287,14 +289,42 @@ func _mark_towns(rng: RandomNumberGenerator) -> void:
 			dense[c.y * SW + c.x] = 0
 
 
+## 바닷가의 큰 도시 하나. 난수를 따로 쓰고 맨 마지막에 넣어서, 다른 도시와 길의 자리가 달라지지 않아요
+func _add_harbor() -> void:
+	const R := 10
+	var best := -INF
+	var pick := Vector2i(-1, -1)
+	for x in range(R + 4, SW - R - 4):
+		var c := Vector2i(x, floori(coast_y(x * S + 32) / S) - 5)
+		var mid := c * S + Vector2i(32, 32)
+		if c.y > SH - 9 or water_at(mid.x, mid.y, segments_near(Rect2(mid, Vector2.ONE))) != 0:
+			continue
+		var gap := INF
+		for t in towns:
+			gap = minf(gap, Vector2(c - Vector2i(t["x"], t["y"])).length() - float(t["r"]) - R)
+		if gap < 3.0 or Vector2(c - start_key).length() < 34.0:
+			continue
+		# 이웃 도시와 너무 붙지도, 너무 외지지도 않은 곳
+		var score := minf(gap, 14.0) - Vector2(c - start_key).length() * 0.02
+		if score > best:
+			best = score
+			pick = c
+	if pick.x < 0:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed + 71071
+	var near: Array = range(towns.size())
+	near.sort_custom(func(a: int, b: int) -> bool: return Vector2(pick.x - towns[a]["x"], pick.y - towns[a]["y"]).length() < Vector2(pick.x - towns[b]["x"], pick.y - towns[b]["y"]).length())
+	_add_town("포그헤이븐", pick, R, 2, rng)
+	towns[-1]["late"] = true
+	_mark_towns(rng, [towns[-1]])
+	_edge_roads()
+	for i: int in near.slice(0, 2):
+		_lay(pick, Vector2i(towns[i]["x"], towns[i]["y"]), rng)
+
+
 func _make_roads(rng: RandomNumberGenerator) -> void:
-	# 도시 구역은 사방이 도로예요. 동쪽과 남쪽 도로는 옆 구역의 서쪽, 북쪽 변이에요.
-	for sy in SH - 1:
-		for sx in SW - 1:
-			if kind[sy * SW + sx] != WILD:
-				roads[sy * SW + sx] |= 3
-				roads[sy * SW + sx + 1] |= 1
-				roads[(sy + 1) * SW + sx] |= 2
+	_edge_roads()
 	# 마을들을 가장 짧게 잇는 길(최소 신장 트리)에, 가까운 이웃끼리 몇 개를 더 이어요.
 	var linked := {0: true}
 	var edges := {}
@@ -321,6 +351,16 @@ func _make_roads(rng: RandomNumberGenerator) -> void:
 			edges[Vector2i(a, near)] = true
 	for e: Vector2i in edges:
 		_lay(Vector2i(towns[e.x]["x"], towns[e.x]["y"]), Vector2i(towns[e.y]["x"], towns[e.y]["y"]), rng)
+
+
+## 도시 구역은 사방이 도로예요. 동쪽과 남쪽 도로는 옆 구역의 서쪽, 북쪽 변이에요.
+func _edge_roads() -> void:
+	for sy in SH - 1:
+		for sx in SW - 1:
+			if kind[sy * SW + sx] != WILD:
+				roads[sy * SW + sx] |= 3
+				roads[sy * SW + sx + 1] |= 1
+				roads[(sy + 1) * SW + sx] |= 2
 
 
 func _town_dist(a: int, b: int) -> float:

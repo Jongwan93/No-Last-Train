@@ -78,7 +78,7 @@ const THINGS := {
 	"boiler": {"name": "녹슨 물탱크", "solid": true, "sheer": true, "turn": true, "give": {"scrap": 2}}, "slab": {"name": "들고 일어난 길바닥", "solid": true, "fixed": true, "var": 3},
 	"crack": {"flat": true, "of": 4}, "crater": {"flat": true, "of": 2}, "fissure": {"flat": true, "of": 2}, "blaze": {"flat": true},
 	# 공장의 바깥 기계 (plants.gd). "m" = 종류
-	"mach": {"name": "기계 설비", "solid": true, "high": true, "sheer": true, "fixed": true}, "machlow": {"name": "기계 설비", "solid": true, "sheer": true, "fixed": true}, "machover": {"name": "배관 다리", "fixed": true},
+	"mach": {"name": "기계 설비", "solid": true, "high": true, "sheer": true, "fixed": true}, "machlow": {"name": "기계 설비", "solid": true, "sheer": true, "fixed": true}, "machover": {"name": "머리 위 구조물", "fixed": true},
 	"part": {"solid": true},                       # 두 칸짜리의 나머지 칸 ("of" = 본체의 칸)
 	"cone": {"name": "고깔"}, "cross": {"name": "무덤"}, "shrine": {"name": "추모 자리"}, "pot": {"name": "냄비"}, "offer": {"name": "상자"},
 	"dead": {"flat": true}, "smear": {"flat": true, "of": 2}, "scorch": {"flat": true, "of": 2}, "glass": {"flat": true, "of": 2},
@@ -145,9 +145,15 @@ static func art_of(t: Dictionary) -> String:
 static func scatter(plan: Region) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = plan.seed + 54054
+	var own := RandomNumberGenerator.new()
+	own.seed = plan.seed + 54055
+	var late := {}                     # 나중에 넣은 바닷가 도시 (region.gd의 _add_harbor)
 	var out := {}
 	# 도시마다 둘레의 도로 구역을 가까운 것부터 살펴봐요.
 	for t in plan.towns:
+		var dice := own if t.has("late") else rng
+		if t.has("late"):
+			late = t
 		var c := Vector2i(t["x"], t["y"])
 		var r: int = t["r"]
 		var grade: int = t["rank"]
@@ -168,9 +174,9 @@ static func scatter(plan: Region) -> Dictionary:
 					town = town or plan.kind_at(key + d) != Region.WILD
 				if town:
 					near.append(key)
-		Places._shuffle(rng, near)
-		Places._shuffle(rng, gates)
-		Places._shuffle(rng, inner)
+		Places._shuffle(dice, near)
+		Places._shuffle(dice, gates)
+		Places._shuffle(dice, inner)
 		var want := {"jam": [0, 1, 2, 4][grade], "fort_post": [1, 1, 2, 5][grade], "village": [1, 2, 2, 3][grade]}
 		for key in near:
 			if want["jam"] > 0 and _apart(out, key, 2):
@@ -183,9 +189,18 @@ static func scatter(plan: Region) -> Dictionary:
 					want[id] -= 1
 	# 학교와 병원 가운데 몇 곳은 대피소였어요.
 	for key: Vector2i in plan.places:
-		if plan.places[key] in ["school", "hospital"] and rng.randf() < 0.6 and _cheb(key, plan.start_key) > 1:
+		if plan.places[key] in ["school", "hospital"] and (own if not late.is_empty() and plan.town_at(key) == late else rng).randf() < 0.6 and _cheb(key, plan.start_key) > 1:
 			out[key] = "shelter"
 	_settle(plan, out, rng)
+	if not late.is_empty():
+		var left := 3
+		for i in 400:
+			var key := Vector2i(int(late["x"]), int(late["y"])) + Vector2i(own.randi_range(-9, 9), own.randi_range(-9, 9))
+			if left > 0 and street(plan, out, key) and _apart(out, key, 2):
+				out[key] = [FORTS[own.randi_range(0, 4)], "lair", FORTS[own.randi_range(0, 4)]][left - 1]
+				if out[key] == "fort_apt":
+					out[key] = "fort_orphan" if own.randf() < 0.5 else "fort_apt"
+				left -= 1
 	return out
 
 
@@ -200,6 +215,8 @@ static func _settle(plan: Region, out: Dictionary, rng: RandomNumberGenerator) -
 					home.append(plan.start_key + Vector2i(x, y))
 	var lists: Array = [[home, 4]]
 	for t in plan.towns:
+		if t.has("late"):
+			continue
 		var c := Vector2i(t["x"], t["y"])
 		var r: int = t["r"] + 8
 		var list: Array[Vector2i] = []

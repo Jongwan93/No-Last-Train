@@ -13,6 +13,9 @@ const MARKS := {
 	"museum": Color("b59ad6"), "department": Color("d98ab8"), "hotel": Color("9fb7c9"), "airport": Color("6fd0f0"), "port": Color("4a78e0"),
 	"beach": Color("f0a04a"), "military": Color("d8523f"), "prison": Color("c9b27a"), "funfair": Color("e88ad0"), "zoo": Color("8ec46a"),
 	"stad_a": Color("7fd0a8"), "factory": Color("b8aca0"), "refi_a": Color("f0b04a"), "refi_g": Color("f0b04a"), "chip_a": Color("6ab0f0"), "steel_a": Color("e08a5a"), "auto_a": Color("b8c4cc"), "power_a": Color("f0e07a"), "logistics": Color("b8aca0"), "chinatown": Color("e05a4a"), "koreatown": Color("e8885a"),
+	"land_e": Color("ff7ac8"), "casinos": Color("ffd24a"), "mirror": Color("9ad8f0"), "lighthouse": Color("f0f0e8"), "redbridge_a": Color("e8583a"), "jazzsquare": Color("d8a63a"), "college": Color("c87a5a"), "fortress": Color("8a9aa8"),
+	"mills": Color("d8b88a"), "mine": Color("a86a4a"), "skygarden": Color("7ad08a"), "sheriffs": Color("c89a5a"), "springs": Color("6ac8c8"), "alpsquare": Color("a8c0d8"), "ranch": Color("a8c86a"), "roadside": Color("f0a0c0"), "hanokyard": Color("8a9aa8"),
+	"souvenirs": Color("e88ad0"), "strip": Color("ffb84a"), "frenchrow": Color("c89ae0"), "uniquarter": Color("d0a07a"), "hanokrow": Color("8a9aa8"), "flowercanal": Color("6ab0d8"), "fleamarket": Color("b8907a"), "greenrow": Color("8ad09a"),
 	"nightlife": Color("d070d8"), "park": Color("7fb860"), "lodge": Color("b98a5a"),
 }
 

@@ -82,12 +82,17 @@ static func is_works(type: String) -> bool:
 
 ## 이 기계가 놓이는 칸 수. lay 1이면 가로세로를 바꿔요
 static func span(id: String, lay: int) -> Vector2i:
-	var s: Array = SIZE[id.get_slice("_", 0)]
+	var s := box(id)
 	return Vector2i(s[0], s[1]) if lay == 0 else Vector2i(s[1], s[0])
 
 
 static func has(id: String) -> bool:
-	return SIZE.has(id.get_slice("_", 0))
+	return SIZE.has(id.get_slice("_", 0)) or Themes.SIZE.has(id)
+
+
+## [폭, 깊이, 높이]. 도시의 명물은 themes.gd에 있어요
+static func box(id: String) -> Array:
+	return Themes.SIZE[id] if Themes.SIZE.has(id) else SIZE[id.get_slice("_", 0)]
 
 
 ## 가구 f가 큰 기계의 일부면 앞 모퉁이 칸
@@ -397,7 +402,7 @@ static func put(s: Sector, cell: Vector2i, id: String, lay := 0) -> bool:
 			if not s.is_open(c) or not ".,:".contains(s.tile_at(c)) or s.things.has(c) or s.loot.has(Vector3i(c.x, c.y, 0)) or s._vehicle_near(c, 2.0) or s.sealed(c):
 				return false
 	var main := cell + size - Vector2i.ONE
-	if not Traces.put(s, main, "mach" if int(SIZE[id][2]) > 60 else "machlow", lay, {"m": id}):
+	if not Traces.put(s, main, "mach" if int(box(id)[2]) > 60 else "machlow", lay, {"m": id}):
 		return false
 	for y in size.y:
 		for x in size.x:
@@ -721,7 +726,7 @@ static func _wall(w: Sector, rng: RandomNumberGenerator, home: Rect2i, room: Rec
 # ---------------------------------------------------------------- 그리기 (iso_view.gd)
 
 ## 앞 모퉁이가 main인 기계에서 cell 앞을 지나는 세로 띠만 그려요. at = 큰 그림의 가운데 바닥
-static func draw(v: IsoView, cell: Vector2i, main: Vector2i, id: String, lay: int, col: Color) -> void:
+static func draw(v: IsoView, cell: Vector2i, main: Vector2i, id: String, lay: int, col: Color, more := {}) -> void:
 	var name := "m_%s_%d/0" % [id, lay]
 	var size := span(id, lay)
 	var x := cell.x
@@ -729,7 +734,7 @@ static func draw(v: IsoView, cell: Vector2i, main: Vector2i, id: String, lay: in
 	var south := y == main.y
 	var east := x == main.x
 	if not Art.ready() or not Art.has(name):
-		v._draw_box(cell.x + 0.5, cell.y + 0.5, 0.46, minf(float(SIZE[id.get_slice("_", 0)][2]), 60.0), Color("7d8488"))
+		v._draw_box(cell.x + 0.5, cell.y + 0.5, 0.46, minf(float(box(id)[2]), 60.0), Color("7d8488"))
 		return
 	var from := main - size + Vector2i.ONE
 	var mid := v._iso_t((from.x + main.x + 1) * 0.5, (from.y + main.y + 1) * 0.5)
@@ -747,7 +752,13 @@ static func draw(v: IsoView, cell: Vector2i, main: Vector2i, id: String, lay: in
 	var k1 := 1.0 if east and y == from.y else clampf((hi - left) / e[2].x, 0.0, 1.0)
 	if k1 <= k0 or half <= 0.0:
 		return
-	v._m.sprite([e[0] + Vector2(e[1].x * k0, 0), Vector2(e[1].x * (k1 - k0), e[1].y), Vector2(e[2].x * (k1 - k0), e[2].y), Vector2(0, e[3].y)], Vector2(left + e[2].x * k0, mid.y), col)
+	_slice(v, e, left, mid.y, k0, k1, col)
+	if more.has("town") and cell == main:
+		v.welcome(from, int(more["town"]), col)      # 글씨는 맨 앞 칸을 그릴 때 한 번에
+
+
+static func _slice(v: IsoView, e: Array, left: float, y: float, k0: float, k1: float, col: Color) -> void:
+	v._m.sprite([e[0] + Vector2(e[1].x * k0, 0), Vector2(e[1].x * (k1 - k0), e[1].y), Vector2(e[2].x * (k1 - k0), e[2].y), Vector2(0, e[3].y)], Vector2(left + e[2].x * k0, y), col)
 
 
 ## 이 기계가 뒤에 선 point(화면 좌표)를 가리는지
@@ -756,7 +767,7 @@ static func hides(v: IsoView, main: Vector2i, id: String, lay: int, point: Vecto
 	var from := main - size + Vector2i.ONE
 	var mid := v._iso_t((from.x + main.x + 1) * 0.5, (from.y + main.y + 1) * 0.5)
 	var wide := (size.x + size.y) * 16.0
-	return absf(point.x - mid.x) < wide * 0.8 + 6.0 and point.y > mid.y - float(SIZE[id.get_slice("_", 0)][2]) - 10.0 and point.y < mid.y + wide * 0.25
+	return absf(point.x - mid.x) < wide * 0.8 + 6.0 and point.y > mid.y - float(box(id)[2]) - 10.0 and point.y < mid.y + wide * 0.25
 
 
 ## 굴뚝에서 타는 불꽃. 정유소의 불은 몇 달이 지나도 안 꺼져요

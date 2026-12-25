@@ -150,7 +150,7 @@ func fair(m) -> void:
 	ok(m.ambience.mix(false, false)["organ"] > 0.2, "heard outside"); var far: Zombie = m.make_zombie_at(w.center_of(o + Vector2i(1, 6))); w.make_noise(F._middle(key), Funfair.LOUD); ok(far.state == Zombie.State.INVESTIGATE, "it calls them")
 	# 둘레에서 끌려와요
 	p.position = w.center_of(o + Vector2i(56, 56)); var was: int = m.zombies.get_child_count(); var came := 0; for i in 60: came += int(F._pull(key))
-	ok(came > 10 and m.zombies.get_child_count() == was + came, "%d came" % came); var drained := 0; for k in m._zpop: if not m._zactive.has(k): drained += m._sector_target(k) - int(m._zpop[k][0])
+	ok(came > 10 and m.zombies.get_child_count() == was + came, "%d came" % came); var drained := 0; for k in m._zpop: if not m._zactive.has(k) and maxi(absi(k.x - key.x), absi(k.y - key.y)) <= 4: drained += m._sector_target(k) - int(m._zpop[k][0])
 	ok(drained >= came, "from the streets around (%d)" % drained); ok(m.zombies.get_children().slice(-came).all(func(z): return z.position.distance_to(p.position) >= m.view_reach()), "never before my eyes"); for z in m.zombies.get_children(): z.queue_free()
 	await process_frame; p.health = 100.0
 	# 떠나 있어도 모여요
@@ -224,7 +224,7 @@ func hunted(m) -> void:
 	ok(p.health < 100.0 and p.health > 30.0, "and pounces when I do not (%d)" % p.health); await create_timer(0.7).timeout; ok(t.state == Animal.State.FLEE, "then slips away"); p.health = 100.0
 	t.state = Animal.State.STALK; t._foe = p; t._t = 0.2; t.position = p.position + Vector2(300, 0); p.look = toward; await create_timer(0.6).timeout; ok(t.state == Animal.State.FLEE, "stared down"); p.look = away
 	t._rest(); t._foe = null; t.position = p.position + Vector2(300, 0); t._fear = 0.0; w.make_noise(p.position, 700.0); w.make_noise(p.position, 700.0); await create_timer(0.15).timeout; ok(t.state == Animal.State.FLEE, "gunfire drives it off")
-	var b: Animal = m.wildlife.make("bear", p.position + Vector2(170, 0), 6, {}); var hp: float = b.health; await create_timer(0.8).timeout; ok(b.state in [Animal.State.STALK, Animal.State.HUNT], "the bear warns"); b.hurt(20.0, p.position); ok(b.health < hp and b.stun < 0.1, "hard to shove"); b.queue_free()
+	var b: Animal = m.wildlife.make("bear", p.position + Vector2(120, 0), 6, {}); w.rain = 0.0; var hp: float = b.health; await create_timer(0.8).timeout; ok(b.state in [Animal.State.STALK, Animal.State.HUNT], "the bear warns"); b.hurt(20.0, p.position); ok(b.health < hp and b.stun < 0.1, "hard to shove"); b.queue_free()
 	var e: Animal = m.wildlife.make("elephant", p.position + Vector2(260, 0), 7, {}); var z: Zombie = m.make_zombie_at(e.position + Vector2(70, 0)); z.set_physics_process(false); z.set_process(false); var zh: float = z.health
 	for i in 80:
 		await create_timer(0.05).timeout; p.health = 100.0

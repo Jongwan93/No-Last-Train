@@ -32,6 +32,7 @@ const FURNITURE := {
 	"firerack": {"name": "소방 장비대", "loot": "fire"},
 	"toolbench": {"name": "공구대", "loot": "tools"},
 	"machine": {"name": "기계", "loot": "parts"},
+	"slot": {"name": "슬롯머신", "loot": "cash"}, "roulette": {"name": "룰렛판", "loot": "cash"},      # themes.gd의 casino
 	"pallet": {"name": "화물 더미", "loot": "cargo"},
 	"pc": {"name": "컴퓨터 자리", "loot": "seat"},
 	"karaoke": {"name": "노래방 기계", "loot": ""},
@@ -326,6 +327,7 @@ static func build(w: Sector, rng: RandomNumberGenerator, r: Rect2i, type: String
 	if not climbs:
 		floors = 1   # 계단 놓을 자리가 없을 만큼 좁아요
 	w.add_building(r, type, floors, climbs and (floors > 1 or not TYPES[type].get("pitched", false)))
+	Themes.mark(w, w.buildings[-1])
 	plan_floor(w, rng, w.buildings[w.buildings.size() - 1], 0)
 
 
@@ -353,7 +355,7 @@ static func stairs_of(r: Rect2i, type: String, slim := true) -> Array[Vector2i]:
 
 ## 이 건물 k층에서 올라가는 계단 칸. 없으면 (-1, -1). k = 0이 땅 층이에요. 맨 위층의 계단은 옥상으로 나가요.
 static func stair_up(b: Dictionary, k: int) -> Vector2i:
-	if not b.get("st", false) or k >= int(b["roof"]) or (k == int(b["roof"]) - 1 and TYPES[b["type"]].get("pitched", false)):
+	if not b.get("st", false) or k >= int(b["roof"]) or (k == int(b["roof"]) - 1 and (TYPES[b["type"]].get("pitched", false) or b.get("pit", false))):
 		return Vector2i(-1, -1)
 	return stairs_of(rect_of(b), b["type"], b.get("thin", false))[k % 2]
 
@@ -421,7 +423,9 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 		w.set_tile(stair_down(b, k), "v")
 	var notes: Array = []
 	for e in named:
-		if not Plants.fill(w, rng, b, e[0], e[1], gaps):
+		if e[1] == "casinohall":
+			Themes.casino(w, rng, r, e[0], gaps)
+		elif not Plants.fill(w, rng, b, e[0], e[1], gaps):
 			_furnish(w, rng, r, e[0], e[1], gaps)
 		notes.append([e[0].position.x, e[0].position.y, e[0].size.x, e[0].size.y, e[1]])
 	# 어느 방이 무엇인지 적어 둬요. 바닥과 벽과 조명을 방마다 다르게 그려요 (iso_view.gd).

@@ -28,6 +28,7 @@ static func write(main: Node) -> bool:
 		"version": VERSION,
 		"era": Era.id,
 		"maps": main.maps.to_save(),
+		"arrived": main.arrived.keys(),
 		"player": main.player.to_save(),
 		"world": main.world.to_save(),
 		"cycle": main.cycle.to_save(),
@@ -137,6 +138,9 @@ static func read(main: Node) -> bool:
 	main.radio.from_save(data.get("radio", {}))
 	main.underground.from_save(data.get("underground", {}))
 	main.maps.from_save(data.get("maps", {}))
+	main.arrived = {}
+	for id: String in data.get("arrived", []):
+		main.arrived[id] = true
 	for z: Node in main.zombies.get_children():
 		main.zombies.remove_child(z)
 		z.queue_free()

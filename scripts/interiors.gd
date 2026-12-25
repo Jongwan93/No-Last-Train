@@ -96,6 +96,7 @@ const LOOKS := {
 	"heat": {"floor": "floor_bare", "tint": "7a6e66", "wall": "store", "paint": "8a7e74", "cap": "3a302a", "trim": "d8682a", "glow": ["ff7a2a"]},
 	"clean": {"floor": "floor_vinyl", "tint": "e2ecee", "wall": "", "paint": "eef4f5", "cap": "8fa4ac", "trim": "4aa8e0"},
 	"yellow": {"floor": "floor_vinyl", "tint": "f0dc9a", "wall": "", "paint": "f2e2a8", "cap": "a8925a", "trim": "f0c040", "glow": ["ffd040"]},
+	"casino": {"floor": "floor_pattern", "tint": "9a2438", "wall": "lobby", "paint": "6a1e30", "cap": "2a0a12", "trim": "f0c040", "glow": ["ffd040", "ff3a6a", "3ac8ff"], "party": true},
 	"jail": {"floor": "floor_bare", "tint": "9a9f98", "wall": "store", "paint": "98a096", "cap": "3c4440"},
 	# 살림집. 벽 그림이 따로 없으면 민벽에 색만 입혀요
 	"sleep": {"floor": "floor_carpet", "tint": "b9a68e", "wall": "", "paint": "d9d2c4", "cap": "6e6254"},
@@ -106,7 +107,7 @@ const LOOKS := {
 
 ## 방 종류 → 생김새
 const ROOM_LOOK := {
-	"booth": "karaoke", "party": "karaoke", "karalobby": "karahall", "viproom": "vip", "viplobby": "vip", "pcroom": "pc", "pubroom": "pub", "cafehall": "cafe",
+	"casinohall": "casino", "booth": "karaoke", "party": "karaoke", "karalobby": "karahall", "viproom": "vip", "viplobby": "vip", "pcroom": "pc", "pubroom": "pub", "cafehall": "cafe",
 	"convroom": "conv", "market": "market", "bookhall": "book", "eatroom": "eat", "foodcourt": "eat", "grillroom": "grill", "chinaroom": "china", "classroom": "class", "schoolhall": "class", "waitlobby": "class",
 	"waiting": "hosp", "nurse": "hosp", "ward": "hosp", "clinic": "hosp", "pharmacy": "hosp", "scanroom": "hosp", "surgery": "hosp", "infirmary": "hosp", "icu": "hosp", "erbay": "hosp", "infusion": "hosp",
 	"nicu": "baby", "nursery": "baby", "familyroom": "baby", "delivery": "baby",
@@ -251,6 +252,8 @@ static func plan_of(b: Dictionary, k: int) -> Dictionary:
 	if not PLANS.has(type) or k >= int(SHOP_FLOORS.get(type, 99)):
 		return {}
 	var all: Array = PLANS[type]
+	if type == "hotel" and b.get("th", "") == "neon":
+		return {"shape": "open", "hall": "casinohall", "rooms": ["staffroom", "cookroom"]}
 	if type == "shop":
 		return all[Region._hash(int(b["x"]), int(b["y"])) / 3 % 2]
 	if type == "department":
