@@ -73,6 +73,8 @@ Sooner or later you have to sleep. Shut the door, lie down and hours slip by, un
 
 <img src="docs/images/rain.jpg" alt="Heavy rain on a shopping street" width="100%">
 
+No two of the dead look or sound alike. Some are starved thin, some crawl, some have lost an arm. Now and then something much bigger comes around the corner, and it charges. Walls muffle what's behind them, so listen at the door before you open it.
+
 Rain drowns your footsteps, and thunder can cover a gunshot. It also soaks your clothes and leaves you short of breath. Keep an ear out: when the crickets and birds stop, something is close.
 
 A bite may carry something worse than the wound. There is no meter for it: watch for the fever, rest, eat well, and hope. If you catch it early, there is a harder way out.
@@ -120,6 +122,8 @@ Some animals were left behind, and a little food goes a long way. Win over chick
 
 Some of the people you meet will come with you. They fight, carry things and need feeding, and they leave if you don't look after them. A battery radio picks up storm warnings, supply drops, a late-night host who is still on the air, and distress calls that may not be what they seem. What you hear is really happening somewhere on the map.
 
+Switch the radio to the handset band and turn the dial slowly. Raiders, soldiers and strangers are talking to each other, and they don't know you're listening. If raiders say they're coming tonight, they are. Climb a roof or wait for dark to hear farther.
+
 ### Line 9 · What They Left Behind
 
 <table>
@@ -131,9 +135,17 @@ Some of the people you meet will come with you. They fight, carry things and nee
     <td align="center"><sub>This street is still holding</sub></td>
     <td align="center"><sub>This one didn't</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/army.jpg" alt="An army checkpoint with tanks, tents and a wall across the whole street"></td>
+    <td width="50%"><img src="docs/images/wrecks.jpg" alt="Burnt, crashed and overturned cars in a parking lot"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>The army closed the whole block</sub></td>
+    <td align="center"><sub>Not everyone made it out of the parking lot</sub></td>
+  </tr>
 </table>
 
-People tried to hold on here. They dragged sofas and fridges into the gaps between houses, blocked the road at both ends and lived in the street between. Most of those streets are broken now. There are checkpoints, traffic jams that never moved, shelters locked from the outside, and notes that lead from one place to the next.
+People tried to hold on here. They dragged sofas and fridges into the gaps between houses, blocked the road at both ends and lived in the street between. Most of those streets are broken now. There are army checkpoints as big as a city block, burnt and overturned cars, traffic jams that never moved, shelters locked from the outside, and notes that lead from one place to the next.
 
 Some streets still hold, and the people inside don't want you there. Come too close and they will shoot. Leave food in the box by the gate, clear the road, bring in someone who's hurt, and one day the gate may open. Without help, a street can fall. Its radio message keeps playing either way.
 
@@ -209,6 +221,8 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Vehicle parts, trailers and life in a camper
 - [x] Three starting dates and a city that grows over
 - [x] Barricaded streets, survivor groups that can thrive or fall, and traces to follow
+- [x] Army checkpoints, wrecked streets and new kinds of dead
+- [x] Zombie voices, a score that follows the danger, and radios to listen in on
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 
@@ -219,7 +233,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 
 - The code lives in `scripts/`. The [design notes](docs/DESIGN.md) say what each file does. The notes and code comments are in Korean.
 - To add a gun, a building or a job, add a row to the tables in `scripts/arsenal.gd`, `scripts/buildings.gd` or `scripts/jobs.gd`.
-- The art is baked by the scripts in `tools/art/`. Sound effects are generated in code, with no audio files.
+- The art is baked by the scripts in `tools/art/`. The voices, footsteps, gunshots and music are synthesized by `tools/sound/bake.py`, and the remaining sound effects are generated in code. No recordings are used.
 - Run the tests from Git Bash, with `GODOT` set to your Godot executable:
   ```bash
   GODOT=/path/to/godot bash tests/run.sh
