@@ -321,6 +321,7 @@ func pausemenu(m) -> void:
 	var clock: float = m.cycle.clock; await wait(0.3); ok(m.cycle.clock == clock, "time stands still")
 	var v := Difficulty.volume; q.press(KEY_1); ok(Difficulty.volume == v - 10, "volume")
 	Difficulty.volume = 0; Difficulty.load_settings(); ok(Difficulty.volume == v - 10, "volume saved"); q.press(KEY_2)
+	v = Difficulty.bgm; q.press(KEY_MINUS); Difficulty.bgm = 0; Difficulty.load_settings(); ok(Difficulty.bgm == v - 10, "music has its own dial"); q.press(KEY_EQUAL)
 	m.player.in_safe_zone = false
 	q.press(KEY_0); ok(q.text().contains("한 번 더"), "asks before quitting unsaved")
 	q.press(KEY_3); ok(not q.text().contains("한 번 더"), "another key cancels"); q.press(KEY_3)
@@ -871,10 +872,7 @@ func weather(m) -> void:
 	for i in 100: p._update_wet(1.0)
 	ok(p.wet < was, "dries inside")
 	# 배경 소리
-	for i in 100:
-		if m.ambience._job < 0: break
-		await wait(0.1)
-	ok(m.ambience._job < 0 and Ambience._made.size() == 9, "sounds baked")
+	ok(Ambience.LOOPS.all(func(id): return m.ambience._loops[id].stream != null and m.ambience._loops[id].stream.loop), "loops are there")
 	var a = m.ambience
 	ok(a.mix(false, false)["rain"] > a.mix(true, true)["rain"] * 3.0 and a.mix(true, true)["roof"] > 0.5, "rain outside, patter inside")
 	w.rain = 0.0; w.darkness = 1.0; w.season = 1; a._calm = 1.0; ok(a.mix(false, false)["bugs"] > 0.8, "summer night bugs")

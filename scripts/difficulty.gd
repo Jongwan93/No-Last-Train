@@ -14,6 +14,7 @@ static var loot_pct := 100        # 물자 양(%). 가구에 물건이 남아 �
 static var infect_pct := 100      # 물려서 병이 옮을 위험(%). 0이면 아무도 안 옮아요
 
 static var volume := 80           # 소리 크기(%). Esc 창에서 바꿔요
+static var bgm := 70              # 배경음악 크기(%)
 static var fullscreen := false
 static var ui_pct := 100          # 보조창 크기(%). Esc 창에서 바꿔요
 static var windows := {}          # 보조창 이름 → 끌어다 놓은 자리 [x, y]
@@ -67,6 +68,7 @@ static func load_settings() -> void:
 	loot_pct = clampi(int(d.get("loot_pct", loot_pct)), 25, 200)
 	infect_pct = clampi(int(d.get("infect_pct", infect_pct)), 0, 200)
 	volume = clampi(int(d.get("volume", volume)), 0, 100)
+	bgm = clampi(int(d.get("bgm", bgm)), 0, 100)
 	fullscreen = bool(d.get("fullscreen", fullscreen))
 	ui_pct = clampi(int(d.get("ui_pct", ui_pct)), 80, 160)
 	var spots: Variant = d.get("windows", {})
@@ -86,7 +88,7 @@ static func save_settings() -> void:
 	f.store_string(JSON.stringify({
 		"zombie_count": zombie_count, "runner_pct": runner_pct,
 		"special_pct": special_pct, "raid_pct": raid_pct, "loot_pct": loot_pct, "infect_pct": infect_pct,
-		"volume": volume, "fullscreen": fullscreen, "ui_pct": ui_pct, "windows": windows, "show_goals": show_goals, "show_hints": show_hints,
+		"volume": volume, "bgm": bgm, "fullscreen": fullscreen, "ui_pct": ui_pct, "windows": windows, "show_goals": show_goals, "show_hints": show_hints,
 	}))
 	f.close()
 

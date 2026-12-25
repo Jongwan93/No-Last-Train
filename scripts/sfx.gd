@@ -1,19 +1,25 @@
 class_name Sfx
 extends Node
-## 효과음. 소리 파일 없이, 게임을 켤 때 코드로 파형을 만들어서 써요.
-## 어디서든 Sfx.play("이름", 위치)로 틀어요. 위치를 주면 플레이어에게서 멀수록 작게 들려요.
-## 나중에 진짜 녹음 파일로 바꾸려면 _build()에서 그 이름에 파일을 넣어주면 돼요.
+## 효과음. 어디서든 Sfx.play("이름", 위치)로 틀어요. 위치를 주면 플레이어에게서 멀수록 작게, 벽 너머면 먹먹하게 들려요.
+## 자주 듣는 소리는 tools/sound/bake.py로 구워 둔 assets/sound의 파일을 써요 (같은 소리도 여러 벌이라 번갈아 나와요).
+## 나머지 자잘한 소리는 게임을 켤 때 코드로 파형을 만들어요. 녹음 파일로 바꾸려면 그 폴더에 같은 이름으로 넣으면 돼요.
 
 const RATE := 22050
 const HEAR_RANGE := 760.0         # 이보다 먼 소리는 안 들려요
 const PANS: Array[float] = [-0.75, -0.4, 0.0, 0.4, 0.75]   # 소리가 나는 쪽 (왼쪽 ~ 오른쪽)
 
+const DIR := "res://assets/sound/"
+
 static var _inst: Sfx = null
+static var _sets := {}            # 이름 → 구워 둔 소리들 (장면을 다시 불러와도 그대로 써요)
 static var muted := false
 
 var listener := Vector2.ZERO      # 듣는 위치 (main.gd가 매 프레임 플레이어 위치로 맞춰요)
 
+var walled := Callable()          # 이 자리의 소리가 벽에 막히는지 (main.gd가 넣어요)
+
 var _streams := {}
+var _said := {}                   # 이름 → 지난번에 나온 번호 (같은 것이 이어 나오지 않게)
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
 var _loop: AudioStreamPlayer
@@ -21,9 +27,24 @@ var _last := {}
 var _rng := RandomNumberGenerator.new()
 
 
-static func play(sound: String, pos: Variant = null, db: float = 0.0, pitch: float = 1.0) -> void:
+## which = 여러 벌 가운데 몇 번째 (좀비마다 제 목소리가 있게). -1이면 아무거나
+static func play(sound: String, pos: Variant = null, db: float = 0.0, pitch: float = 1.0, which := -1) -> void:
 	if _inst != null and is_instance_valid(_inst) and not muted:
-		_inst._play(sound, pos, db, pitch)
+		_inst._play(sound, pos, db, pitch, which)
+
+
+## 구워 둔 소리 파일 하나
+static func file(name: String, loop: bool) -> AudioStream:
+	var path := DIR + name + ".ogg"
+	if not ResourceLoader.exists(path):
+		return null
+	var s: AudioStreamOggVorbis = load(path)
+	s.loop = loop
+	return s
+
+
+static func has(sound: String) -> bool:
+	return _sets.has(sound) or (_inst != null and is_instance_valid(_inst) and _inst._streams.has(sound))
 
 
 ## 아주 먼 곳의 소리: 거리로 작아지지 않고, 나는 쪽만 좌우로 들려요 (크기는 db로 정해요).
@@ -49,7 +70,17 @@ func _ready() -> void:
 			var fx := AudioEffectPanner.new()
 			fx.pan = PANS[i]
 			AudioServer.add_bus_effect(at, fx)
-	for i in 14:
+	# 벽 너머에서 나는 소리가 지나는 길: 높은 소리가 죽어요
+	for i in PANS.size():
+		if AudioServer.get_bus_index("wall%d" % i) < 0:
+			var at := AudioServer.bus_count
+			AudioServer.add_bus(at)
+			AudioServer.set_bus_name(at, "wall%d" % i)
+			AudioServer.set_bus_send(at, "pan%d" % i)
+			var low := AudioEffectLowPassFilter.new()
+			low.cutoff_hz = 620.0
+			AudioServer.add_bus_effect(at, low)
+	for i in 28:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
@@ -64,8 +95,8 @@ func _exit_tree() -> void:
 		_inst = null
 
 
-func _play(sound: String, pos: Variant, db: float, pitch: float) -> void:
-	if not _streams.has(sound):
+func _play(sound: String, pos: Variant, db: float, pitch: float, which: int) -> void:
+	if not _streams.has(sound) and not _sets.has(sound):
 		return
 	# 같은 소리가 한순간에 겹쳐 터지지 않게 해요.
 	var now := Time.get_ticks_msec()
@@ -77,7 +108,8 @@ func _play(sound: String, pos: Variant, db: float, pitch: float) -> void:
 		if d > HEAR_RANGE:
 			return
 		db -= d / HEAR_RANGE * 26.0
-	_start(sound, db, pitch, _side(pos) if pos != null else 2)
+	var shut: bool = pos != null and walled.is_valid() and walled.call(pos)
+	_start(sound, db, pitch, _side(pos) if pos != null else 2, which, shut)
 
 
 ## 이 자리가 화면에서 어느 쪽인지 (PANS의 번호)
@@ -86,15 +118,28 @@ func _side(pos: Vector2) -> int:
 	return clampi(roundi((d.x - d.y) / 260.0) + 2, 0, PANS.size() - 1)
 
 
-func _start(sound: String, db: float, pitch: float, side: int) -> void:
-	if not _streams.has(sound):
+func _start(sound: String, db: float, pitch: float, side: int, which := -1, shut := false) -> void:
+	var stream: AudioStream = _streams.get(sound)
+	if _sets.has(sound):
+		var all: Array = _sets[sound]
+		var i := which % all.size() if which >= 0 else _rng.randi() % all.size()
+		if which < 0 and i == int(_said.get(sound, -1)):
+			i = (i + 1) % all.size()
+		_said[sound] = i
+		stream = all[i]
+	if stream == null:
 		return
+	# 쉬고 있는 것부터 써요. 다 바쁘면 가장 오래된 것을 끊어요
+	for i in _players.size():
+		if not _players[(_next + i) % _players.size()].playing:
+			_next = (_next + i) % _players.size()
+			break
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
-	p.stream = _streams[sound]
-	p.volume_db = db
-	p.bus = "pan%d" % side
-	p.pitch_scale = _rng.randf_range(0.92, 1.08) * pitch
+	p.stream = stream
+	p.volume_db = db + (2.0 if shut else 0.0)
+	p.bus = ("wall%d" if shut else "pan%d") % side
+	p.pitch_scale = _rng.randf_range(0.95, 1.05) * pitch
 	p.play()
 
 
@@ -216,25 +261,16 @@ static func pack(samples: PackedFloat32Array, volume: float, rate: int, loop: bo
 
 
 func _build() -> void:
+	if _sets.is_empty() and FileAccess.file_exists(DIR + "sounds.json"):
+		var list: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "sounds.json"))
+		for id: String in list["one"]:
+			_sets[id] = range(int(list["one"][id])).map(func(i: int) -> AudioStream: return file("%s_%d" % [id, i], false)).filter(func(x: AudioStream) -> bool: return x != null)
 	Sounds.build(self)
-	_streams["step"] = _stream(_noise(0.06, 2.5, 0.25), 0.5)
 	_streams["whoosh"] = _stream(_whoosh(0.2, 0.5), 0.3)
 	_streams["climb"] = _stream(_mix(_noise(0.3, 1.0, 0.12), _tone(0.12, 180.0, 120.0, 2.0), 0.4), 0.35)
 	_streams["land"] = _stream(_mix(_tone(0.16, 95.0, 45.0, 2.0), _noise(0.08, 3.0, 0.3), 0.5), 0.6)
-	_streams["swing"] = _stream(_whoosh(0.13, 0.7), 0.3)
-	_streams["hit"] = _stream(_mix(_tone(0.14, 150.0, 55.0, 2.5), _noise(0.07, 3.0, 0.6), 0.8), 0.58)
-	_streams["shove"] = _stream(_mix(_tone(0.12, 110.0, 60.0, 2.0), _noise(0.1, 2.0, 0.15), 0.7), 0.55)
-	_streams["hurt"] = _stream(_mix(_tone(0.22, 240.0, 110.0, 1.5, 0.15), _noise(0.06, 3.0, 0.5), 0.6), 0.6)
-	_streams["groan"] = _stream(_groan(0.8, 82.0, 66.0), 0.4)
-	_streams["alert"] = _stream(_groan(0.45, 105.0, 150.0), 0.45)
-	_streams["zdie"] = _stream(_groan(0.7, 120.0, 48.0), 0.45)
-	_streams["hammer"] = _stream(_join(_mix(_tone(0.07, 320.0, 240.0, 3.0), _noise(0.03, 4.0, 0.8), 0.9),
-		_mix(_tone(0.09, 300.0, 220.0, 3.0), _noise(0.03, 4.0, 0.8), 0.9)), 0.5)
-	_streams["door"] = _stream(_mix(_tone(0.1, 210.0, 150.0, 2.5), _noise(0.12, 2.0, 0.2), 0.6), 0.4)
 	_streams["engine"] = _stream(_mix(_tone(0.3, 70.0, 64.0, 0.6, 0.05), _noise(0.3, 0.8, 0.1), 0.5), 0.3)
 	_streams["rotor"] = _stream(_mix(_tone(0.22, 46.0, 40.0, 1.2, 0.02), _noise(0.2, 1.5, 0.18), 0.8), 0.4)
-	_streams["bash"] = _stream(_mix(_tone(0.16, 120.0, 70.0, 2.0, 0.1), _noise(0.09, 2.5, 0.35), 0.8), 0.7)
-	_streams["break"] = _stream(_mix(_noise(0.4, 1.5, 0.5), _tone(0.25, 140.0, 50.0, 1.5), 0.6), 0.75)
 	_streams["pickup"] = _stream(_join(_tone(0.06, 660.0, 660.0, 1.0), _tone(0.1, 990.0, 990.0, 2.0)), 0.25)
 	_streams["coin"] = _stream(_join(_tone(0.05, 1250.0, 1250.0, 1.0), _tone(0.16, 1660.0, 1660.0, 2.5)), 0.22)
 	_streams["bell"] = _stream(_mix(_tone(0.5, 880.0, 880.0, 2.5), _tone(0.5, 1320.0, 1320.0, 3.5), 0.5), 0.25)
@@ -243,15 +279,8 @@ func _build() -> void:
 	_streams["ui"] = _stream(_tone(0.04, 520.0, 520.0, 1.5), 0.2)
 	_streams["levelup"] = _stream(_join(_join(_tone(0.09, 523.0, 523.0, 1.0), _tone(0.09, 659.0, 659.0, 1.0)),
 		_tone(0.25, 784.0, 784.0, 2.0)), 0.28)
-	_streams["night"] = _stream(_mix(_tone(1.4, 70.0, 52.0, 1.2, 0.05, 1), _groan(1.2, 60.0, 50.0), 0.6), 0.5)
 	_streams["trap"] = _stream(_mix(_tone(0.08, 900.0, 300.0, 2.0), _noise(0.12, 2.0, 0.7), 0.9), 0.55)
-	_streams["gunshot"] = _stream(_mix(_noise(0.22, 3.0, 0.75), _tone(0.16, 190.0, 50.0, 2.0), 0.9), 0.85)
-	_streams["shotgun"] = _stream(_mix(_noise(0.4, 2.2, 0.5), _tone(0.3, 120.0, 35.0, 1.6), 1.0), 0.9)
-	_streams["rifle"] = _stream(_mix(_noise(0.3, 2.6, 0.85), _tone(0.22, 240.0, 45.0, 1.8), 0.9), 0.9)
-	_streams["quiet"] = _stream(_mix(_noise(0.09, 3.0, 0.4), _tone(0.05, 900.0, 300.0, 3.0), 0.5), 0.35)
 	_streams["launch"] = _stream(_mix(_noise(0.7, 1.6, 0.3), _tone(0.3, 150.0, 60.0, 1.5), 0.8), 0.9)
-	_streams["cannon"] = _stream(_mix(_noise(0.7, 1.4, 0.35), _tone(0.6, 95.0, 24.0, 1.2), 1.1), 1.0)
-	_streams["boom"] = _stream(_mix(_noise(1.3, 1.0, 0.25), _tone(1.0, 70.0, 20.0, 1.0), 1.0), 1.0)
 	_streams["reload"] = _stream(_join(_mix(_tone(0.04, 700.0, 500.0, 3.0), _noise(0.03, 4.0, 0.9), 1.0), _noise(0.05, 3.0, 0.6)), 0.4)
 	_streams["empty"] = _stream(_mix(_tone(0.03, 900.0, 700.0, 3.0), _noise(0.02, 4.0, 0.9), 1.0), 0.3)
 	# 발전기: 낮게 웅웅거리며 덜덜 떨리는 소리가 끊김 없이 이어져요.

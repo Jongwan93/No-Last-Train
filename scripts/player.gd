@@ -1007,7 +1007,7 @@ func _move(delta: float) -> void:
 		_step_sound -= delta
 		if _step_sound <= 0.0:
 			_step_sound = 0.24 if sprinting else 0.36
-			Sfx.play("step", null, 0.0 if sprinting else -6.0)
+			Sfx.play(_floor_sound(), null, -1.0 if sprinting else -8.0)
 		_step_noise -= delta
 		if _step_noise <= 0.0:
 			_step_noise = 0.4
@@ -1431,6 +1431,18 @@ func attack(dir: Vector2) -> void:
 		Sfx.play("hit")
 		get_tree().call_group("fx_shake", "shake", 2.5)
 		_wear_weapon(id)
+
+
+## 밟고 있는 바닥에 맞는 발소리
+func _floor_sound() -> String:
+	var t := world.tile_at(world.cell_of(position))
+	if world.floors.now > 0 or t in ["f", "o"]:
+		return "step_wood"
+	if level > 0:
+		return "step"
+	if world.snowing() and world.rain > 0.0:
+		return "step_snow"
+	return "step_grass" if t in [",", ":"] else "step"
 
 
 ## 앞에 적이 없고 닫힌 문이 있으면 문을 때려요. 바리케이드나 울타리는 못 부숴요

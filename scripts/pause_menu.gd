@@ -17,6 +17,9 @@ func _ready() -> void:
 static func apply() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, Difficulty.volume / 100.0)))
 	AudioServer.set_bus_mute(0, Difficulty.volume <= 0)
+	var music := AudioServer.get_bus_index(Score.bus())
+	AudioServer.set_bus_volume_db(music, linear_to_db(maxf(0.0001, Difficulty.bgm / 100.0)))
+	AudioServer.set_bus_mute(music, Difficulty.bgm <= 0)
 	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	if full != Difficulty.fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if Difficulty.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED)
@@ -47,6 +50,7 @@ func text() -> String:
 		"잠깐 멈춤", "",
 		"  Esc   이어서 하기", "",
 		"  1 ◀  소리 크기  %d%%  ▶ 2" % Difficulty.volume,
+		"  - ◀  배경음악  %d%%  ▶ =" % Difficulty.bgm,
 		"  3   전체 화면: %s" % ("켬" if Difficulty.fullscreen else "끔"),
 		"  6 ◀  창 크기  %d%%  ▶ 7" % Difficulty.ui_pct,
 		"  4   수첩에 첫 목표 적기: %s" % ("켬" if Difficulty.show_goals else "끔"),
@@ -84,6 +88,10 @@ func press(key: int) -> void:
 			Difficulty.save_settings()
 			apply()
 			Sfx.play("ui")
+		KEY_MINUS, KEY_EQUAL:
+			Difficulty.bgm = clampi(Difficulty.bgm + (-10 if key == KEY_MINUS else 10), 0, 100)
+			Difficulty.save_settings()
+			apply()
 		KEY_3:
 			Difficulty.fullscreen = not Difficulty.fullscreen
 			Difficulty.save_settings()

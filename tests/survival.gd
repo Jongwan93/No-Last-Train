@@ -482,3 +482,34 @@ func eras(m) -> void:
 	ok(early.things.is_empty() and early.foes.is_empty() and late.things.size() > 20 and w.plan.density_at(key) != dull, "nobody has barricaded anything on day one: %d, %d" % [early.things.size(), late.things.size()]); Era.id = "now"; Era.today = 1; c.set_process(true)
 	var j: Vector2i = yard(m, 5, 5) + Vector2i(2, 2); ok(w.put_thing(j, {"id": "heap_boards", "rot": 0}) and m.fire.flam(j) > 0.0, "a heap of boards burns"); m.fire._consume(j, Vector3i(j.x, j.y, 0)); ok(w.tile_at(j) != "J" and w.thing_at(j).is_empty(), "and opens the way")
 	ok(w.place_facility(j, "O") and not p.can_tear() and w.thing_at(j).is_empty(), "a record player is not a heap")
+## 소리: 부르는 이름이 다 있고, 벽과 바닥과 형편에 따라 달라져요
+func sound(m) -> void:
+	var w = m.world; var p = m.player; var sc = m.score; var a = m.ambience
+	var re := RegEx.create_from_string("Sfx\\.play(?:_toward)?\\(\"([a-z0-9_]+)\""); var used := {}
+	for f in DirAccess.get_files_at("res://scripts"):
+		if f.ends_with(".gd"):
+			for hit in re.search_all(FileAccess.get_file_as_string("res://scripts/" + f)): used[hit.get_string(1)] = f
+	for id in ["gurgle", "wheeze", "groan", "step_wood", "step_grass", "step_snow", "far_dog", "far_metal", "far_door", "far_scream", "far_shots", "far_siren", "creak", "drag", "pant"]: used[id] = "picked"
+	var lost: Array = used.keys().filter(func(id): return not Sfx.has(id)); ok(lost.is_empty() and used.size() > 70, "%d sounds, none missing %s" % [used.size(), lost])
+	var list: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sound/sounds.json"))
+	ok(list["one"].keys().all(func(id): return Sfx._sets[id].size() == int(list["one"][id])), "every take is loaded")
+	for z in m.zombies.get_children(): z.queue_free()
+	m.cycle.set_process(false); p.set_process(false); m.set_process(false); var c := yard(m, 9, 9); p.position = w.center_of(c + Vector2i(4, 4)); await wait(0.2)
+	# 음악: 고요 → 가까이 있다 → 쫓긴다 → 사그라든다
+	w.darkness = 0.0; sc._wave_on = false; sc._morning = 99.0; sc._was_hunted = 999.0; sc._feel(); var q: Dictionary = sc.mix(); ok(q.values().max() == 0.0, "a quiet day has no music %s" % q)
+	w.darkness = 1.0; sc._wave_on = true; q = sc.mix(); ok(q["dread"] > 0.8 and q["chase"] == 0.0, "night dread %s" % q)
+	var z = m.make_zombie_at(p.position + Vector2(200, 0)); z.set_process(false); z.set_meta("seen", 1.0); sc._feel(); q = sc.mix(); ok(q["tense"] > 0.25 and q["chase"] == 0.0, "one that has not seen me %s" % q)
+	z.set_meta("seen", 0.0); sc._feel(); ok(sc.mix()["tense"] == 0.0, "music does not tell on the hidden"); z.set_meta("seen", 1.0)
+	var pack := [z]
+	for i in 3: pack.append(m.make_zombie_at(p.position + Vector2(150, 40 * i))); pack[-1].set_process(false)
+	for n in pack: n.state = Zombie.State.CHASE
+	sc._feel(); q = sc.mix(); ok(q["chase"] > 0.8, "drums when hunted %s" % q); await wait(0.8); ok(sc.level["chase"] > 0.4 and sc._play.playing, "they come in fast"); a._listen(); ok(a._fear > 0.5 and a.mix(false, false)["heart"] > 0.5, "my heart")
+	m.music.start("a", "left"); m.music.at = p.position; m.music.power = 99.0; ok(sc.mix()["dread"] == 0.0 and sc.mix()["chase"] > 0.3, "my tape comes first"); m.music.stop()
+	sc._sting = 0.0; sc._was_hunted = 99.0; ok(sc.spotted(p.position + Vector2(120, 0)) and not sc.spotted(p.position + Vector2(120, 0)), "a sting, once")
+	ok(pack[0].throat() == pack[0].throat() and m.make_zombie_at(p.position, "brute").throat() < 0.9, "big ones are low")
+	for n in m.zombies.get_children(): n.queue_free()
+	# 벽 너머, 바닥, 파리
+	var home: Vector2i = w.cell_of(p.position); m._wake_at_home(); var room: Vector2i = w.cell_of(p.position); ok(p._floor_sound() == "step_wood", "floorboards"); a._listen(); q = a.mix(true, false); ok(q["room"] > 0.5 and a.mix(false, false)["room"] == 0.0, "an empty house creaks")
+	ok(m._walled(w.center_of(home)), "muffled through walls"); p.position = w.center_of(c + Vector2i(1, 1)); ok(not m._walled(w.center_of(c + Vector2i(6, 6))), "clear in the open"); ok(p._floor_sound() != "step_wood", "outside: " + p._floor_sound())
+	w.season = 1; w.darkness = 0.0; a._listen(); var none: float = a._flies; m.corpses.add(p.position + Vector2(40, 0), Vector2.RIGHT, "walker", 0); a._listen(); ok(a._flies <= none, "fresh: no flies"); m.corpses.list[-1]["at"] -= 4000.0; a._listen(); ok(a._flies > 0.5, "flies find the rot %.2f" % a._flies); w.season = 3; a._listen(); ok(a._flies == 0.0, "not in winter")
+	p.health = 12.0; ok(a.mix(false, false)["heart"] > 0.7, "badly hurt"); p.died.emit(); sc._feel(); await wait(0.1); p.dead = true; ok(sc.mix().values().max() == 0.0, "silence after death")

@@ -4,9 +4,6 @@ extends RefCounted
 
 
 static func build(s: Sfx) -> void:
-	# 기침: 짧게 두 번
-	var one := s._mix(s._noise(0.12, 2.2, 0.35), s._tone(0.1, 190.0, 130.0, 2.0, 0.3), 0.7)
-	s.add("cough", s._stream(s._join(one, one), 0.5))
 	# 잠긴 문과 자물쇠
 	var clack := s._mix(s._tone(0.05, 420.0, 300.0, 3.0, 0.2), s._noise(0.04, 3.0, 0.7), 0.8)
 	s.add("rattle", s._stream(s._join(s._join(clack, clack), clack), 0.35))
@@ -14,7 +11,6 @@ static func build(s: Sfx) -> void:
 	s.add("snap", s._stream(s._mix(s._noise(0.05, 4.0, 0.95), s._tone(0.05, 1500.0, 700.0, 3.0), 0.5), 0.4))
 	s.add("pry", s._stream(s._tone(0.34, 170.0, 260.0, 0.8, 0.25, 1), 0.28))
 	s.add("wire", s._stream(s._noise(0.07, 2.0, 0.95), 0.2))
-	s.add("glass", s._stream(s._mix(s._noise(0.4, 2.6, 0.95), s._tone(0.3, 3100.0, 2300.0, 2.5, 0.3), 0.5), 0.55))
 	# 먹고 마시고 요리하기
 	var gulp := s._tone(0.09, 210.0, 330.0, 1.4)
 	s.add("gulp", s._stream(s._join(s._join(gulp, s._noise(0.06, 2.0, 0.05)), gulp), 0.4))
@@ -23,22 +19,12 @@ static func build(s: Sfx) -> void:
 	s.add("sizzle", s._stream(s._noise(0.9, 0.5, 0.95), 0.12))
 	s.add("crackle", s._stream(s._join(s._noise(0.05, 4.0, 0.8), s._join(s._noise(0.09, 1.0, 0.03), s._noise(0.05, 4.0, 0.9))), 0.4))
 	s.add("splash", s._stream(s._mix(s._noise(0.4, 1.8, 0.4), s._tone(0.2, 420.0, 180.0, 2.0), 0.3), 0.35))
-	# 거인: 땅이 울리는 발걸음과 고함
-	s.add("stomp", s._stream(s._mix(s._tone(0.42, 62.0, 27.0, 1.5, 0.06), s._noise(0.3, 2.2, 0.09), 1.6), 0.95))
-	s.add("roar", s._stream(s._mix(s._groan(1.7, 74.0, 41.0), s._mix(s._groan(1.7, 113.0, 58.0), s._whoosh(1.6, 0.35), 0.7), 0.9), 0.62))
-	# 불, 소화기, 눈먼 놈의 혀 차는 소리
+	# 불과 소화기
 	s.add("whoosh", s._stream(s._mix(s._noise(0.7, 1.5, 0.2), s._tone(0.4, 130.0, 60.0, 1.5, 0.5), 0.6), 0.9))
 	s.add("spray", s._stream(s._noise(0.8, 0.6, 0.9), 0.3))
-	var tock := s._tone(0.016, 1250.0, 700.0, 2.5, 0.15)
-	var hush := PackedFloat32Array()
-	hush.resize(int(0.055 * Sfx.RATE))
-	var clicks := s._join(tock, hush)
-	for i in 6:
-		clicks = s._join(clicks, s._join(tock, hush.slice(0, int(hush.size() * (1.0 - i * 0.1)))))
-	s.add("click", s._stream(clicks, 0.5))
 	# 재난 문자와 정전
 	var beep := s._join(s._mix(s._tone(0.16, 853.0, 853.0, 0.05), s._tone(0.16, 960.0, 960.0, 0.05), 0.5), s._noise(0.05, 0.0, 1.0))
-	s.add("alert", s._stream(s._join(s._join(beep, beep), s._join(beep, beep)), 0.3))
+	s.add("notice", s._stream(s._join(s._join(beep, beep), s._join(beep, beep)), 0.3))
 	s.add("blackout", s._stream(s._join(s._tone(0.5, 118.0, 118.0, 0.1), s._tone(0.9, 118.0, 24.0, 0.8)), 0.4))
 	# 악기와 글씨
 	var strum := PackedFloat32Array()

@@ -15,6 +15,7 @@ var mood: Mood
 var weather: Weather              # 비, 눈, 천둥번개
 var sleep: Sleep                  # 잠자기
 var ambience: Ambience            # 배경 소리
+var score: Score                  # 배경음악
 var trader: Trader                # 시작 지점에서 가장 가까운 거점의 상인
 var traders := {}                 # 상인이 있는 칸 → Trader
 var _cull := 0.0
@@ -177,6 +178,12 @@ func _ready() -> void:
 	ambience.player = player
 	ambience.sfx = sfx
 	add_child(ambience)
+	sfx.walled = _walled
+	score = Score.new()
+	score.main = self
+	score.world = world
+	score.player = player
+	add_child(score)
 	base = BaseSim.new()
 	base.world = world
 	base.player = player
@@ -298,6 +305,7 @@ func _ready() -> void:
 	corpses.player = player
 	add_child(corpses)
 	player.corpses = corpses
+	ambience.corpses = corpses
 	view.bodies = corpses
 	fire = Fire.new()
 	fire.main = self
@@ -1286,7 +1294,7 @@ func _alerts() -> void:
 	for a: Array in Era.ALERTS:
 		var at: float = (int(a[0]) - 1) * 7200.0 + float(a[1])
 		if at > from and at <= world.now:
-			Sfx.play("alert")
+			Sfx.play("notice")
 			hud.show_message(a[2], 7.0)
 			world.make_noise(player.position, 130.0)
 			return
@@ -1542,7 +1550,7 @@ func spawn_raiders(count: int) -> void:
 	if placed > 0:
 		sleep.wake("")
 		hud.show_message("거점 쪽에서 낯선 고함이 들려요!", 4.0)
-		Sfx.play("alert")
+		Sfx.play("shout")
 
 
 ## 화면 밖까지의 거리 (게임 좌표). 새로 나타나는 것은 이보다 멀리 두어서, 눈앞에서 튀어나오지 않게 해요.
@@ -1553,6 +1561,11 @@ func view_reach() -> float:
 ## 화면 흔들림. 맞거나 때리거나 뭔가 부서질 때 불러요.
 func shake(amount: float) -> void:
 	_shake = maxf(_shake, amount)
+
+
+## 이 자리에서 난 소리가 벽에 막혀 먹먹하게 들리는지. 다른 층이거나, 사이에 벽이 있을 때
+func _walled(pos: Vector2) -> bool:
+	return player.position.distance_to(pos) > 60.0 and not world.sight_clear(player.position, pos)
 
 
 func _update_fx(delta: float) -> void:

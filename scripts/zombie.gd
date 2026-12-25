@@ -134,6 +134,21 @@ func heavy() -> bool:
 	return kind == "brute" or kind == "giant"
 
 
+## 목소리의 높낮이. 몸집이 클수록 낮고, 같은 놈은 늘 같은 목소리예요
+func throat() -> float:
+	return {"brute": 0.74, "fat": 0.92, "giant": 0.5, "runner": 1.1}.get(kind, 1.0) * (0.94 + 0.12 * float(salt % 7) / 6.0)
+
+
+## 발을 끌며 걷는 소리. 가까이 있어야 들려요
+func _shuffle(dist: float) -> void:
+	var step := int(anim_phase / PI)
+	if step == _foot:
+		return
+	_foot = step
+	if dist < 330.0 and step % 2 == 0:
+		Sfx.play("drag", position, -9.0 if state == State.CHASE else -12.0, _rng.randf_range(0.85, 1.15))
+
+
 ## 엎드려서 시체인 척하고 있는지
 func lurking() -> bool:
 	return kind == "half" and state == State.WANDER
@@ -204,15 +219,16 @@ func _process(delta: float) -> void:
 			_groan *= 0.45
 			Sfx.play("click", position, -2.0)
 		elif kind == "giant":
-			Sfx.play("groan", position, 4.0, 0.5)
+			Sfx.play("groan", position, 5.0, 0.5, 0)
 		else:
-			Sfx.play("groan", position, -4.0, {"brute": 0.72, "fat": 0.8, "half": 1.2}.get(kind, 1.0))
+			Sfx.play({"fat": "gurgle", "half": "wheeze"}.get(kind, "groan"), position, -3.0, throat(), salt)
 	# 같은 높이에 있어야 때릴 수 있어요.
 	var same_level := player.level == level and absf(player.lift - lift) < 0.3
 	var sees := _can_see(dist)
 	if sees:
 		if state != State.CHASE:
-			Sfx.play("alert", position)
+			Sfx.play("alert", position, 1.0, throat(), salt)
+			get_tree().call_group("score", "spotted", position)
 		state = State.CHASE
 		target = player.position
 		_lost = 0.0
@@ -228,6 +244,7 @@ func _process(delta: float) -> void:
 		if attack_t >= ATTACK_WINDUP:
 			if dist < arm() + 10.0 and same_level and world.reach_clear(position, player.position, level):
 				player.hurt(_stats["damage"], "", false, "zombie")
+				Sfx.play("bite", position, -2.0)
 			attack_t = -1.0
 			_cooldown = ATTACK_COOLDOWN
 		return
@@ -235,6 +252,7 @@ func _process(delta: float) -> void:
 	if state == State.CHASE and sees and same_level and dist < arm() and _cooldown <= 0.0 \
 			and world.reach_clear(position, player.position, level):
 		attack_t = 0.0
+		Sfx.play("lunge", position, -3.0, throat())
 		_face(player.position - position)
 		return
 
@@ -245,6 +263,7 @@ func _process(delta: float) -> void:
 		else:
 			_on_ground(delta, dist, same_level)
 	_separate()
+	_shuffle(dist)
 
 
 ## 사람이 다른 층에 있으면 계단(이나 그 건물의 문)으로 가요. 그러는 중이면 true
@@ -410,7 +429,8 @@ func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> voi
 	hurt_flash = 0.2
 	get_tree().call_group("fx_view", "burst", position, lift, Color("7a1f1f"), 7)
 	if health <= 0.0:
-		Sfx.play("zdie", position)
+		Sfx.play("zdie", position, 0.0, throat())
+		Sfx.play("gore", position, -5.0)
 		get_tree().call_group("fx_view", "corpse", position, look, kind, salt)
 		if kind == "fat":
 			_burst()
@@ -433,7 +453,7 @@ func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> voi
 
 ## 부푼 몸이 터져요. 곁에 있으면 뒤집어써서 속이 뒤집혀요
 func _burst() -> void:
-	Sfx.play("splash", position, 2.0, 0.6)
+	Sfx.play("gore", position, 4.0, 0.7)
 	world.make_noise(position, 240.0)
 	for i in 5:
 		get_tree().call_group("fx_view", "stain", position + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(10.0, 52.0), _rng.randf_range(8.0, 17.0))

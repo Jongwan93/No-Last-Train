@@ -328,6 +328,7 @@ func _draw_new() -> void:
 func _settings() -> Array[Array]:
 	return [
 		["소리 크기", "%d%%" % Difficulty.volume],
+		["배경음악", "%d%%" % Difficulty.bgm],
 		["전체 화면", "켬" if Difficulty.fullscreen else "끔"],
 		["보조창 크기", "%d%%" % Difficulty.ui_pct],
 		["수첩에 할 만한 일 적기", "켬" if Difficulty.show_goals else "끔"],
@@ -338,10 +339,11 @@ func _settings() -> Array[Array]:
 func _change(i: int, by: int) -> void:
 	match i:
 		0: Difficulty.volume = clampi(Difficulty.volume + by * 10, 0, 100)
-		1: Difficulty.fullscreen = not Difficulty.fullscreen
-		2: Difficulty.ui_pct = clampi(Difficulty.ui_pct + by * 10, 80, 160)
-		3: Difficulty.show_goals = not Difficulty.show_goals
-		4: Difficulty.show_hints = not Difficulty.show_hints
+		1: Difficulty.bgm = clampi(Difficulty.bgm + by * 10, 0, 100)
+		2: Difficulty.fullscreen = not Difficulty.fullscreen
+		3: Difficulty.ui_pct = clampi(Difficulty.ui_pct + by * 10, 80, 160)
+		4: Difficulty.show_goals = not Difficulty.show_goals
+		5: Difficulty.show_hints = not Difficulty.show_hints
 	Difficulty.save_settings()
 	PauseMenu.apply()
 	Sfx.play("ui")
