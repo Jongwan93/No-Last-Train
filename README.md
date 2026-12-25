@@ -185,10 +185,12 @@ Begin on the day the last train ran, eleven days after, or ten years on. Start e
 
 ## 🎫 Boarding
 
-There's no packaged download yet, so you run the game from the Godot editor.
+There's no packaged download yet. The art and sound (the `assets/` folder) are too large to keep in this repository, so **a clone has the code but can't be played on its own**.
+
+If you have the `assets/` folder:
 
 1. Get [Godot 4.8](https://godotengine.org/download) (standard edition).
-2. Clone this repository. The art is large, so give it a minute.
+2. Clone this repository and put `assets/` in its top folder.
    ```bash
    git clone https://github.com/Jongwan93/No-Last-Train.git
    ```
