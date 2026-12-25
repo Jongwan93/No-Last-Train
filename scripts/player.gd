@@ -284,6 +284,9 @@ var swing_t := 0.0                # 휘두르거나 미는 동작이 남은 시�
 var swing_kind := ""              # "hit" 또는 "shove"
 var _act_cooldown := 0.0
 var in_safe_zone := false
+var storms: Storms = null          # 태풍, 홍수, 눈보라 (storms.gd)
+var chill := 0.0                   # 눈보라에 몸이 언 정도 0 ~ 100 (vitals.gd)
+var _snow_told := false
 var hurt_flash := 0.0             # 맞았을 때 잠깐 붉어지는 시간
 var exhausted := false
 var sprinting := false
@@ -969,10 +972,11 @@ func _move(delta: float) -> void:
 	var load := load_ratio()
 	# 짐이 한계를 넘으면 달릴 수 없고, 절반을 넘으면 달리기가 느려져요. 조준 중에는 달릴 수 없어요.
 	var legs := limp()
-	sprinting = moving and not aiming and not exhausted and load <= 1.0 and legs < 0.6 and Input.is_physical_key_pressed(KEY_SHIFT)
+	var mire := world.mire(position) if level == 0 and lift < 0.2 else 1.0
+	sprinting = moving and not aiming and not exhausted and load <= 1.0 and legs < 0.6 and mire > 0.72 and Input.is_physical_key_pressed(KEY_SHIFT)
 	var sprint_speed := SPRINT_SPEED * perk_f("sprint_speed", 1.0) * lerpf(1.0, 0.75, clampf((load - 0.5) / 0.5, 0.0, 1.0))
 	var speed := sprint_speed if sprinting else WALK_SPEED
-	speed *= 1.0 - 0.45 * legs
+	speed *= (1.0 - 0.45 * legs) * mire * (1.0 - 0.14 * maxf(world.gale, world.blizzard) * float(not sheltered()))
 	if corpses != null and not corpses.dragging.is_empty():
 		speed *= Corpses.DRAG_SPEED
 	if aiming:
@@ -1036,7 +1040,7 @@ func _move(delta: float) -> void:
 			regen *= 2.0
 		if hunger > 70.0:
 			regen *= 0.6 if hunger > 90.0 else 0.8
-		var cold: float = WorldMap.SEASON_REGEN[world.season] * (0.6 if world.spell in ["cold", "heat"] and not sheltered() else 1.0)   # 겨울에는 쉽게 지쳐요
+		var cold: float = WorldMap.SEASON_REGEN[world.season] * (0.6 if world.spell in ["cold", "blizzard", "heat"] and not sheltered() else 1.0)   # 겨울에는 쉽게 지쳐요
 		var warm := (0.5 if worn.get("neck", "") == "scarf" else 0.0) + (0.5 if body_armor == "fleece" else 0.0)
 		regen *= lerpf(cold, 1.0, warm) * vit.vigor()
 		regen *= (1.0 - CHILL[world.season] * wet / 100.0) * (1.0 - 0.45 * drowsy())
@@ -1469,7 +1473,9 @@ func _floor_sound() -> String:
 		return "step_wood"
 	if level > 0:
 		return "step"
-	if world.snowing() and world.rain > 0.0:
+	if world.depth_at(position) > 0.08:
+		return "wade"
+	if world.snowing() and world.rain > 0.0 or world.drift > 0.25 and not sheltered():
 		return "step_snow"
 	return "step_grass" if t in [",", ":"] else "step"
 
@@ -2333,6 +2339,11 @@ func open_door(cell: Vector2i) -> void:
 		return
 	if locks != null and locks.stops(cell):
 		return
+	if storms != null and storms.snowed_in(cell):
+		if not _snow_told:
+			_snow_told = true
+			message.emit("문이 눈에 막혀서 꿈쩍도 안 한다")
+		return
 	if world.toggle_door(cell):
 		Sfx.play("door", position)
 		world.make_noise(position, NOISE_DOOR * perk_f("step_noise", 1.0))
@@ -2347,6 +2358,10 @@ func bed_first() -> bool:
 func use_door() -> bool:
 	if near_door.x < 0 or level != 0:
 		return false
+	if storms != null and storms.snowed_in(near_door):
+		if _chore.is_empty():
+			storms.dig(near_door)
+		return true
 	if world.grilles.has(near_door):
 		get_tree().call_group("prisons", "bar", near_door)
 		return true

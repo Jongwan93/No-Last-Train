@@ -261,7 +261,7 @@ func happen(m) -> void:
 	# 날씨
 	var seen := {}
 	for day in range(1, 1200): var sp: String = Weather.spell_of(day, 777); seen[sp] = seen.get(sp, 0) + 1
-	print(seen); ok(seen.size() == 5 and seen[""] > 800, "strange weather now and then"); var t := 0
+	print(seen); ok(seen.size() == 6 and seen[""] > 800, "strange weather now and then"); var t := 0
 	for day in range(1, 1200):
 		if Weather.spell_of(day, 777) == "typhoon": t = day; break
 	ok(Weather.rain_at((t - 1) * 7200.0 + 3000.0, 777) > 0.7 and Weather.wind_at((t - 1) * 7200.0 + 3000.0, 777, 1.0) > 0.9, "a typhoon on day %d" % t)

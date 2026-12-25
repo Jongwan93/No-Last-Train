@@ -239,6 +239,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Abandoned amusement parks: put the power back on and the lights and the out-of-tune waltz draw the dead in from the streets around, which leaves those streets empty
 - [x] A zoo with every cage left open: two tigers, a pride of lions, bears, elephants, giraffes and zebras now roam the city and the fields, one of each and never replaced. The tiger stalks you and freezes when you look at it
 - [x] The people in your base have their own lives: they befriend, quarrel, fall in love and steal, and you learn it from who sits next to whom at the evening fire. Someone who was bitten may hide it until the night they turn
+- [x] Summer typhoons that flood the low streets, winter blizzards that bury doors and sleepers, and a subway that stays dry through both
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

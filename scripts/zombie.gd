@@ -75,6 +75,7 @@ var health := 100.0
 var salt := 0                       # 생김새를 고르는 숫자
 var roar_t := -1.0                  # 0 이상이면 거인이 소리를 지르는 중
 var tied := false                  # 침상에 묶인 채로 변했어요. 손이 닿는 데까지만 (bonds.gd)
+var under := ""                    # 자는 데가 어디 밑인지: "snow" 눈, "water" 물 (storms.gd)
 var dozing := false                # 쓰러져 자고 있어요. 바로 옆의 발소리나 큰 소리에 깨요 (stadium.gd)
 var rise := 0.0                     # 물려서 쓰러진 뒤 다시 일어날 때까지 남은 시간
 var rush_t := 0.0                   # 거인이 달려드는 남은 시간
@@ -210,6 +211,9 @@ func wake() -> void:
 	if dozing:
 		dozing = false
 		rise = _rng.randf_range(0.5, 2.6)
+		if under != "":
+			Sfx.play("wade" if under == "water" else "step_snow", position, 0.0, 0.7)
+			under = ""
 
 
 ## 이 지점을 확인하러 가게 해요 (소리를 들었을 때, 밤 습격으로 몰려올 때).
@@ -641,6 +645,8 @@ func _start_wander() -> void:
 
 
 func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void:
+	if level == 0:
+		speed *= world.mire(position) * (1.0 - 0.3 * world.blizzard)
 	_repath -= delta
 	if _repath <= 0.0:
 		var next := world.crowd_step(position, goal, level, state != State.WANDER)

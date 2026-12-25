@@ -35,6 +35,7 @@ static func bake(out: Dictionary) -> void:
 	out["neigh"] = _pack(_join(_voice(r, 1.15, [760.0, 1050.0, 420.0], 0.4, 10.5), _breath(r, 0.3, 0.3)), 0.4)
 	out["whine"] = _pack(_join(_voice(r, 0.32, [720.0, 1050.0, 800.0], 0.05, 6.0), _gap(0.12), _voice(r, 0.42, [760.0, 1100.0, 640.0], 0.05, 6.0)), 0.16)
 	out["hoof"] = _pack(_hooves(r), 0.5)
+	out["wade"] = _pack(_splash(r), 0.5)
 
 
 ## 말발굽: 짧게 이어지는 둔한 울림
@@ -52,6 +53,29 @@ static func _hooves(r: RandomNumberGenerator) -> PackedFloat32Array:
 			var t := float(i) / RATE
 			y += (r.randf_range(-1.0, 1.0) - y) * 0.3
 			out[from + i] += (sin(TAU * hz * t) * exp(-t * 46.0) + y * exp(-t * 130.0) * 1.3) * 0.7
+	return out
+
+
+## 물을 헤치는 발: 둔하게 가르는 소리와 뒤에 남는 방울
+static func _splash(r: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(0.42 * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var y := 0.0
+	var z := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		y += (r.randf_range(-1.0, 1.0) - y) * lerpf(0.34, 0.1, minf(1.0, t / 0.3))
+		z += (y - z) * 0.04
+		out[i] = (y - z) * minf(1.0, t / 0.03) * exp(-t * 9.0) * 1.6
+	for k in 7:
+		var from := int(r.randf_range(0.08, 0.34) * RATE)
+		var hz := r.randf_range(520.0, 1300.0)
+		for i in int(0.05 * RATE):
+			if from + i >= n:
+				break
+			var t := float(i) / RATE
+			out[from + i] += sin(TAU * hz * (1.0 + 5.0 * t) * t) * exp(-t * 70.0) * r.randf_range(0.10, 0.13)
 	return out
 
 

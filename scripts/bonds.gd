@@ -862,7 +862,7 @@ static func looks(who: String) -> Dictionary:
 # ---------------------------------------------------------------- 저녁 자리와 서성임
 
 func gathering() -> bool:
-	if world.now < feast:
+	if world.now < feast or world.gale > 0.4 or world.blizzard > 0.4:
 		return true
 	return cycle.clock > DayCycle.DAY_LEN - DUSK and cycle.clock < DayCycle.DAY_LEN + LATE
 

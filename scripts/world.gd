@@ -145,6 +145,11 @@ var player_zone := -1         # 플레이어가 지금 들어가 있는 안전 �
 var _sectors := {}            # 구역 좌표 → Sector (지금 올라와 있는 구역)
 ## 다녀온 사이에 시간이 흐른, 아직 정산 안 한 구역 → 떠난 시각 (base_sim.gd가 정산하고 지워요)
 var pending_left := {}
+var flood := 0.0             # 길에 찬 물의 높이, 쌓인 눈의 깊이, 태풍과 눈보라가 치는 정도 (weather.gd, storms.gd)
+var drift := 0.0
+var gale := 0.0
+var blizzard := 0.0
+var _hills: FastNoiseLite = null
 var spell := ""              # 오늘의 이상한 날씨 (weather.gd의 spell_of)
 var heat := 1.0               # 폭염이면 더 커요. 목이 그만큼 빨리 말라요 (events.gd)
 var now := 0.0                # 게임이 시작된 뒤 흐른 시간(초). day_cycle.gd가 갱신해요
@@ -822,6 +827,36 @@ func foul_at(pos: Vector2) -> bool:
 func foul(b: Dictionary) -> bool:
 	var odds: float = FOUL.get(b["type"], 0.0)
 	return odds > 0.0 and (absi(hash([seed, b["x"], b["y"], "foul"])) % 1000) / 1000.0 < odds
+
+
+## 땅의 높낮이 (0 = 제일 낮은 길, 1 = 언덕). 그림으로는 안 보이고, 물이 차면 드러나요
+func rise_at(cell: Vector2i) -> float:
+	if _hills == null:
+		_hills = FastNoiseLite.new()
+		_hills.seed = seed
+		_hills.frequency = 1.0 / 90.0
+		_hills.fractal_octaves = 3
+	var v := smoothstep(-0.42, 0.42, _hills.get_noise_2d(cell.x, cell.y))
+	return 0.1 + 0.85 * v + (0.0 if tile_at(cell) == "." else 0.045)
+
+
+## 이 자리의 물 깊이 (0 ~ 1. 1이면 가슴까지). 집 안과 땅속에는 안 차요. roofed = 지붕 밑도 셈하는지
+func depth_at(pos: Vector2, roofed := false) -> float:
+	if flood <= 0.0 or deep or pos.y < 0.0:
+		return 0.0
+	var c := cell_of(pos)
+	if not roofed and roof_of(c) > 0:
+		return 0.0
+	return clampf((flood * 0.62 - rise_at(c)) / 0.42, 0.0, 1.0)
+
+
+## 물이나 눈 때문에 걸음이 얼마나 느려지는지 (1 = 그대로)
+func mire(pos: Vector2) -> float:
+	if flood > 0.0:
+		return 1.0 - 0.6 * depth_at(pos)
+	if drift > 0.0 and not deep and roof_of(cell_of(pos)) <= 0:
+		return 1.0 - 0.4 * drift
+	return 1.0
 
 
 ## 내리는 것이 비가 아니라 눈인지

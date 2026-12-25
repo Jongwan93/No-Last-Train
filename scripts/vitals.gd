@@ -195,7 +195,7 @@ func update(delta: float) -> float:
 
 ## 감기. 젖은 채로 오래 있으면 걸리고, 계속 젖어 있거나 못 자면 심해지고, 쉬면 떨어져요
 func _catch_cold(delta: float) -> void:
-	var freezing: bool = p.world.spell == "cold" and not p.sheltered()
+	var freezing: bool = p.world.spell in ["cold", "blizzard"] and not p.sheltered()
 	if flu <= 0.0:
 		if p.wet > 50.0:
 			soaked += 100.0 / SOAKED * (p.wet - 30.0) / 70.0 * SOAK_SEASON[p.world.season] * (1.6 if freezing else 1.0) * delta
@@ -272,11 +272,19 @@ func _daily(delta: float) -> float:
 	if not p.sheltered() and p.level <= 0:
 		if p.world.spell == "heat" and p.world.darkness < 0.3 and thirst > 75.0:
 			out_hp = 0.05
-		elif p.world.spell == "cold" and p.wet > 35.0:
+		elif p.world.spell in ["cold", "blizzard"] and p.wet > 35.0:
 			out_hp = 0.07
 		elif p.world.spell == "dust" and p.world.darkness < 0.5 and not p.masked() and randf() < delta / 22.0:
 			Sfx.play("cough", p.position, -5.0)
 			p.world.make_noise(p.position, 150.0)
+	# 눈보라 속에서는 몸이 얼어요. 바람을 막으면 천천히, 불 옆이나 땅속에서는 금방 녹아요
+	var icy: float = p.world.blizzard if not p.sheltered() and not p.world.deep else 0.0
+	if icy > 0.05:
+		p.chill = minf(100.0, p.chill + 100.0 / 430.0 * icy * (1.0 + p.wet / 100.0) * (0.7 if p.worn.has("body") else 1.0) * delta)
+	else:
+		p.chill = maxf(0.0, p.chill - 100.0 / (150.0 if p.world.deep or p.in_safe_zone else 320.0) * delta)
+	if p.chill > 78.0:
+		out_hp = maxf(out_hp, 0.1 if p.chill < 97.0 else 0.32)
 	# 때는 날마다 끼고, 비를 맞으면 조금 씻겨요.
 	dirt = clampf(dirt + 100.0 / DIRT_TIME * delta - (p.world.rain * 0.06 * delta if not p.sheltered() and not p.world.snowing() else 0.0), 0.0, 100.0)
 	# 바른 것은 스무 분쯤이면 말라 떨어지고, 비를 맞으면 금방 씻겨요.
@@ -447,7 +455,7 @@ func wash() -> String:
 
 ## 겨눈 총구가 더 흔들리는 정도 (1 = 그대로)
 func shake_of() -> float:
-	return 1.0 + 0.5 * clampf((stress - 25.0) / 75.0, 0.0, 1.0) + 0.7 * drunk / 100.0
+	return 1.0 + 0.5 * clampf((stress - 25.0) / 75.0, 0.0, 1.0) + 0.7 * drunk / 100.0 + 0.6 * p.chill / 100.0
 
 
 # ---------------------------------------------------------------- 자르기
@@ -633,7 +641,9 @@ func moods(out: Array) -> void:
 		out.append(["thirst", 1 if thirst < 70.0 else (2 if thirst < 90.0 else 3), "목이 마르다" if thirst < 70.0 else ("목이 탄다" if thirst < 90.0 else "입안이 바싹 말라서 어지럽다")])
 	if p.world.spell == "heat" and p.world.darkness < 0.3 and not p.sheltered():
 		out.append(["heat", 1 if thirst < 75.0 else 3, "햇볕이 살을 태운다. 그늘로 가야 한다"])
-	elif p.world.spell == "cold" and not p.sheltered():
+	elif p.chill > 22.0:
+		out.append(["cold", 1 if p.chill < 50.0 else (2 if p.chill < 78.0 else 3), "손끝에 감각이 없다" if p.chill < 50.0 else ("이가 딱딱 부딪친다. 바람을 피해야 한다" if p.chill < 78.0 else "이상하게 졸리고 따뜻하다. 눕고 싶다")])
+	elif p.world.spell in ["cold", "blizzard"] and not p.sheltered():
 		out.append(["cold", 1 if p.wet < 35.0 else 3, "숨이 얼어붙는다" if p.wet < 35.0 else "젖은 옷이 얼어붙고 있다"])
 	if belly > 0.0:
 		out.append(["belly", 2, "배탈이 났다"])
@@ -682,12 +692,13 @@ func to_save() -> Dictionary:
 		"thirst": thirst, "belly": belly, "gloom": gloom, "stress": stress, "dirt": dirt, "drunk": drunk,
 		"guilt": guilt, "proud": proud, "doubt": doubt, "why": why,
 		"guts": guts, "rot": rot, "air": air, "filter": filter,
-		"pill": pill, "fresh": fresh, "soaked": soaked, "flu": flu}
+		"pill": pill, "fresh": fresh, "soaked": soaked, "flu": flu, "chill": p.chill}
 
 
 func from_save(d: Dictionary) -> void:
 	reset()
 	infected = bool(d.get("infected", false))
+	p.chill = float(d.get("chill", 0.0))
 	virus = float(d.get("virus", 0.0))
 	antibody = float(d.get("antibody", 0.0))
 	beaten = int(d.get("beaten", 0))

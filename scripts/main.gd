@@ -73,6 +73,7 @@ var forts: Forts                  # 사람이 사는 요새들
 var story: Story                  # 한 가족의 쪽지와 숨은 산장
 var signals: Signals              # 멀리서 보이는 연기와 불빛
 var visits: Visits                # 은신처로 찾아오는 사람
+var storms: Storms                # 태풍, 홍수, 눈보라
 var bonds: Bonds                  # 거점 사람들끼리의 관계
 var choices: Choices              # 어려운 선택
 var people: People                # 떠도는 사람, 갇힌 사람, 소굴
@@ -374,6 +375,16 @@ func _ready() -> void:
 	zoo.player = player
 	add_child(zoo)
 	view.zoo = zoo
+	storms = Storms.new()
+	storms.main = self
+	storms.world = world
+	storms.player = player
+	storms.cycle = cycle
+	storms.view = view
+	storms.auto = not skip_intro and not test_map
+	add_child(storms)
+	view.storms = storms
+	player.storms = storms
 	view.under.append(infants)
 	view.infants = infants
 	ambience.corpses = corpses
@@ -1424,6 +1435,9 @@ func _alerts() -> void:
 
 func _on_mains_out() -> void:
 	Sfx.play("blackout")
+	if Era.mains(cycle.day, cycle.clock):
+		hud.show_message("바람 소리 사이로 뭔가 끊어지는 소리가 나고, 동네의 불이 한꺼번에 나갔다", 6.0)
+		return
 	hud.show_message("웅 하던 소리가 멎고, 도시의 불이 한꺼번에 꺼졌다", 6.0)
 	player.vit.cheer(-10.0)
 

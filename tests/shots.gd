@@ -1016,3 +1016,36 @@ func shot_bonds_fire(m) -> void: await bonds(m, 2.6)
 func shot_bonds_dusk(m) -> void: await bonds(m, 2.0, 0.3)
 func shot_bonds_shout(m) -> void: await bonds(m, 1.7, 0.3, "shout")
 func shot_bonds_talk(m) -> void: await bonds(m, 1.7, 0.2, "talk")
+## 태풍, 홍수, 눈보라 (storms.gd). near = 그 칸 둘레에서 물이 깊은 길
+func stormy(m, zoom: float, air: Dictionary, dark := 0.25, car := "") -> void:
+	still(m); m.bonds.auto = false; m.storms.auto = false; var w = m.world; m.cycle.set_process(false); w.season = 3 if air.has("drift") or air.has("blizzard") else 1
+	for k in air: w.set(k, air[k])
+	w.darkness = dark; m.cycle.darkness = dark; w.fog = air.get("fog", 0.0)
+	var c0: Vector2i = w.start_cell; var best := Vector2i(-1, -1); var most := -1.0
+	for y in range(-60, 61, 2): for x in range(-60, 61, 2):
+		var c := c0 + Vector2i(x, y); if w.tile_at(c) != "." or not w.is_loaded(w.sector_key(c)): continue
+		var d: float = w.depth_at(w.center_of(c)); var walls := 0
+		for i in 8:
+			if w.roof_of(c + Vector2i(Vector2.from_angle(i * PI / 4) * 9.0)) > 0: walls += 1
+			if w.roof_of(c + Vector2i(Vector2.from_angle(i * PI / 4) * 4.0)) > 0 or w.roof_of(c + Vector2i(2, 2) + Vector2i(i, i)) > 0: walls -= 3
+		var v: float = -absf(d - 0.55) * 8.0 + walls + randf() * 0.1; if w.flood <= 0.0: v = walls
+		if best.x < 0 or v > most: best = c; most = v
+	m.player.position = w._free_spot(w.center_of(best)); w.focus(m.player.position); m.player.look = Vector2(1, 0.4); await create_timer(2.2).timeout
+	for z in m.zombies.get_children(): z.queue_free()
+	for i in 6:
+		var z = m.make_zombie_at(w._free_spot(m.player.position + Vector2.from_angle(i * 1.05) * (110.0 + 30.0 * i))); z.set_process(false)
+		if i % 2 == 1: z.dozing = true; z.under = "water" if w.flood > 0.0 else "snow"
+	if car != "":
+		var v := Vehicle.new(); v.world = w; v.kind = car; v.position = w._free_spot(m.player.position + Vector2(70, -50)); v.heading = Vector2(1, 0); m.vehicles.add_child(v)
+	m.player.health = 100.0; m.player.hurt_flash = 0.0; m._follow(); m.cam.reset_smoothing(); m.cam.zoom = Vector2.ONE * zoom; await create_timer(1.6).timeout
+	print("depth ", w.depth_at(m.player.position), " prints ", m.storms.prints.size()); m.player.hurt_flash = 0.0
+func shot_flood_near(m) -> void: await stormy(m, 3.0, {"flood": 0.9})
+func shot_flood_far(m) -> void: await stormy(m, 0.6, {"flood": 0.9})
+func shot_flood_boat(m) -> void: await stormy(m, 1.5, {"flood": 1.0}, 0.15, "boat")
+func shot_flood_storm(m) -> void: await stormy(m, 1.1, {"flood": 0.6, "gale": 1.0, "rain": 1.0, "wind": 1.0}, 0.45)
+func shot_blizzard(m) -> void: await stormy(m, 1.3, {"drift": 0.7, "blizzard": 1.0, "rain": 1.0, "wind": 1.0, "fog": 0.95}, 0.3)
+func shot_snow_far(m) -> void: await stormy(m, 0.6, {"drift": 1.0}, 0.1)
+func shot_snow_near(m) -> void:
+	await stormy(m, 1.8, {"drift": 0.9}, 0.1); var p: Vector2 = m.player.position
+	for i in 26: m.storms._print(p + Vector2(-17.0 * i, 46.0 * sin(i * 0.25)), Vector2(-1, 0), 1.0)
+	await create_timer(0.4).timeout

@@ -76,7 +76,7 @@ func _process(delta: float) -> void:
 	world.season = season()
 	world.growth = Era.growth(day)
 	Era.today = day
-	var mains := Era.mains(day, clock)
+	var mains := Era.mains(day, clock) and not Weather.cut_off((day - 1) * (DAY_LEN + NIGHT_LEN) + clock, world.seed)
 	if world.mains and not mains:
 		mains_out.emit()
 	world.mains = mains
@@ -93,11 +93,19 @@ func set_air() -> void:
 		world.fog = 0.18
 		world.rain = 0.0
 		world.wind = 0.1
+		world.flood = 0.0
+		world.drift = 0.0
+		world.gale = 0.0
+		world.blizzard = 0.0
 		return
+	world.flood = Weather.flood_at(world.now, world.seed)
+	world.drift = Weather.drift_at(world.now, world.seed)
+	world.gale = Weather.storm_at(world.now, world.seed)
+	world.blizzard = Weather.blizzard_at(world.now, world.seed)
 	world.darkness = darkness
 	world.spell = Weather.spell_of(day, world.seed)
 	world.heat = 1.0 + (0.8 * (1.0 - 0.6 * darkness) if world.spell == "heat" else 0.0)
-	world.fog = maxf(fog(), 0.85 * (1.0 - 0.5 * darkness) if world.spell == "dust" else 0.0)
+	world.fog = maxf(maxf(fog(), 0.85 * (1.0 - 0.5 * darkness) if world.spell == "dust" else 0.0), 0.95 * world.blizzard)
 	world.rain = Weather.rain_at(world.now, world.seed)
 	world.wind = Weather.wind_at(world.now, world.seed, world.rain)
 

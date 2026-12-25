@@ -184,7 +184,7 @@ func _walk(delta: float, goal: Vector2) -> void:
 	if to.length() < 2.0:
 		_repath = 0.0
 		return
-	var step := to.normalized() * minf(SPEED * delta, to.length())
+	var step := to.normalized() * minf(SPEED * world.mire(position) * delta, to.length())
 	var before := position
 	if world.can_stand(position + Vector2(step.x, 0), RADIUS, 0):
 		position.x += step.x

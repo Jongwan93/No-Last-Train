@@ -121,6 +121,11 @@ static func _group_of(kind: String) -> String:
 ## 지금 이 짐승이 나타날 만한지 (0~1). 새는 낮에 맑을 때, 들개는 밤에 변두리에서
 func likes(kind: String, wild: bool) -> float:
 	var night := world.darkness
+	if world.gale > 0.2 or world.blizzard > 0.2:
+		return 0.0
+	# 큰바람이 오기 하루 전부터 새가 안 보여요
+	if kind in ["pigeon", "crow"] and Weather.spell_of(int(world.now / 7200.0) + 2, world.seed) in ["typhoon", "blizzard"]:
+		return 0.0
 	match kind:
 		"pigeon": return (1.0 - night) * (1.0 - world.rain)
 		"crow": return (1.0 - night) * (1.0 - 0.7 * world.rain) * 0.6

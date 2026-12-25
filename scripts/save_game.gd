@@ -52,6 +52,7 @@ static func write(main: Node) -> bool:
 		"prison": main.prison.to_save(),
 		"funfair": main.funfair.to_save(),
 		"zoo": main.zoo.to_save(),
+		"storms": main.storms.to_save(),
 		"fire": main.fire.to_save(),
 		"events": main.events.to_save(),
 		"radio": main.radio.to_save(),
@@ -129,6 +130,7 @@ static func read(main: Node) -> bool:
 	main.prison.from_save(data.get("prison", {}))
 	main.funfair.from_save(data.get("funfair", {}))
 	main.zoo.from_save(data.get("zoo", {}))
+	main.storms.from_save(data.get("storms", {}))
 	main.fire.from_save(data.get("fire", {}))
 	main.events.from_save(data.get("events", {}))
 	main.radio.from_save(data.get("radio", {}))

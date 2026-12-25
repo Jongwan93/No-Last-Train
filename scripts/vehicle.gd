@@ -279,6 +279,8 @@ func drain(much: float) -> void:
 	cond["battery"] = clampf(part("battery") - much, 0.0, 1.0)
 
 
+var _drown_told := false
+
 func _wear(what: String, much: float) -> void:
 	cond[what] = maxf(0.0, part(what) - much)
 
@@ -383,7 +385,7 @@ func _ground_ok(c: Vector2i) -> bool:
 	var t := world.tile_at(c)
 	match kind:
 		"boat":
-			return t == "~"
+			return t == "~" or WorldMap.OPEN.contains(t) and world.depth_at(world.center_of(c)) > 0.3
 		"plane":
 			return t == "."
 		"horse":
@@ -492,6 +494,21 @@ func step(delta: float, gas: float, steer: float) -> void:
 			top *= st["rough"]
 		elif under == ":":
 			top *= st["rough"] * 0.75
+		# 물에 잠긴 길과 눈길. 물이 엔진까지 차면 서 버려요
+		if st["medium"] == "ground":
+			var depth := world.depth_at(position)
+			top *= 1.0 - 0.75 * depth
+			if world.drift > 0.0 and world.roof_of(world.cell_of(position)) <= 0:
+				top *= 1.0 - (0.62 if motor else 0.4) * world.drift
+			if motor and depth > Storms.STALL and top > 0.0:
+				_wear("engine", delta / 14.0)
+				_wear("battery", delta / 9.0)
+				if not _drown_told:
+					_drown_told = true
+					Sfx.play("wade", position, 2.0, 0.6)
+					rider.message.emit("보닛 밑으로 물이 들어온다. 엔진이 꿀럭거린다")
+			elif depth <= Storms.STALL * 0.6:
+				_drown_told = false
 		back = top * 0.35
 
 	# 가속, 브레이크, 후진. 젖거나 눈 쌓인 길에서는 잘 안 서고 덜 꺾여요.

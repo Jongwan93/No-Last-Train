@@ -25,6 +25,7 @@ var bodies: Corpses               # 쓰러져 있는 것들 (corpses.gd)
 var infants: Infants
 var funfair: Funfair
 var zoo: Zoo
+var storms: Storms
 var under: Array = []                # 바닥에 놓인 것을 그리는 것들 (draw_on을 가진 노드. main.gd가 넣어요)
 var over: Array[Node] = []            # draw_over(self)를 가진 것들. 건물보다 나중에 그려요 (하늘에 뜬 것, 연기)
 var _booms: Array[Dictionary] = []   # 터지는 중인 것들
@@ -221,7 +222,7 @@ func _draw_stains() -> void:
 		if s["floor"] != _floor_of(s["pos"]) or (s["floor"] > 0) != _within:
 			continue
 		var at := _iso(s["pos"])
-		if _view.has_point(at) and not _hidden(s["pos"], 0.0):
+		if _view.has_point(at) and not _hidden(s["pos"], 0.0) and world.depth_at(s["pos"]) < 0.12 and world.drift < 0.5:
 			_blood(at, s["size"], s["seed"], 0.6)
 	_flush()
 
@@ -558,6 +559,10 @@ func _draw_layer() -> void:
 		_draw_aftermath()
 	Stadium.draw_lines(self)
 	_draw_stains()
+	if storms != null and world.floors.now == 0:
+		_m = _batch
+		storms.draw_prints(self)
+		_flush()
 	_draw_corpses()
 	for u: Node in under:
 		u.draw_on(self)
@@ -1081,7 +1086,7 @@ func _draw_scene(one: Array) -> void:
 
 ## 시신 하나. rot = 흙빛으로 변한 정도
 func _draw_fallen(d: Dictionary, at: Vector2, alpha: float, rot: float) -> void:
-	if int(d.get("n", -1)) >= 0:
+	if int(d.get("n", -1)) >= 0 and world.depth_at(world.from_iso(at + Vector2(_ox, _oy))) < 0.12:
 		_m.sprite(Art.at("pool%d" % (int(d["n"]) % 4)), at, Color(1, 1, 1, 0.9 * alpha))
 	var own: Array = Aftermath.look_of(d["who"], int(d["salt"]), HAIR) if Aftermath.PEOPLE.has(d["who"]) else _zombie_tint(d["who"], int(d["salt"]))
 	var way := posmod(roundi(float(d["look"]) / (PI / 4.0)), 8)
@@ -1584,6 +1589,50 @@ class Mesh2:
 		c.fill(col)
 		cols.append_array(c)
 
+	## from부터 그린 것을 옮겨요
+	func shift(from: int, by: Vector2) -> void:
+		for i in range(from, pts.size()):
+			pts[i] += by
+
+	## from부터 그린 것에서 선(at을 지나고 out과 직각) 바깥쪽을 잘라내요 (물에 잠긴 아랫도리)
+	func cut(from: int, at: Vector2, out: Vector2) -> void:
+		pad()
+		var far := false
+		for i in range(from, pts.size()):
+			if (pts[i] - at).dot(out) > 0.0:
+				far = true
+				break
+		if not far:
+			return
+		var p := pts.slice(from)
+		var c := cols.slice(from)
+		var u := uvs.slice(from)
+		pts.resize(from)
+		cols.resize(from)
+		uvs.resize(from)
+		for i in range(0, p.size() - 2, 3):
+			var q := PackedVector2Array()
+			var e := PackedColorArray()
+			var w := PackedVector2Array()
+			for j in 3:
+				var a := i + j
+				var b := i + (j + 1) % 3
+				var da := (p[a] - at).dot(out)
+				var db := (p[b] - at).dot(out)
+				if da <= 0.0:
+					q.append(p[a])
+					e.append(c[a])
+					w.append(u[a])
+				if (da < 0.0 and db > 0.0) or (da > 0.0 and db < 0.0):
+					var t := da / (da - db)
+					q.append(p[a].lerp(p[b], t))
+					e.append(c[a].lerp(c[b], t))
+					w.append(u[a].lerp(u[b], t))
+			for j in range(2, q.size()):
+				pts.append_array([q[0], q[j - 1], q[j]])
+				cols.append_array([e[0], e[j - 1], e[j]])
+				uvs.append_array([w[0], w[j - 1], w[j]])
+
 	## 무늬가 없는 도형을 그린 만큼 무늬 자리를 채워요.
 	func pad() -> void:
 		var gap := pts.size() - uvs.size()
@@ -1909,13 +1958,16 @@ func _night() -> float:
 ## 화면에 보이는 땅 덩어리를 준비해요. 처음 보이는 것은 바로, 바뀐 것과 화면 밖의 것은 조금씩 만들어요.
 var _seen_growth := 0.0
 var _seen_mains := false
+var _snowed := 0.0               # 지붕에 쌓인 눈 (눈보라가 지나간 뒤)
 var _seen_night := 0.0           # 창문 불빛의 세기. 어두울수록 도드라져요
 
 func _update_ground() -> void:
 	var grown := snappedf(world.growth, 0.03)
-	if world.season != _seen_season or grown != _seen_growth or world.mains != _seen_mains or _night() != _seen_night:
+	var snowed := snappedf(world.drift, 0.25)
+	if snowed != _snowed or world.season != _seen_season or grown != _seen_growth or world.mains != _seen_mains or _night() != _seen_night:
 		_seen_season = world.season
 		_seen_growth = grown
+		_snowed = snowed
 		_seen_mains = world.mains
 		_seen_night = _night()
 		_forget()
@@ -2697,7 +2749,7 @@ func _draw_block(cell: Vector2i, floors: int, h: float, alpha: float) -> void:
 	elif floors > 1:
 		wall = Color("8a5f50")   # 굴뚝과 탱크
 	if world.season == 3:
-		top = top.lerp(Color("eef3f8"), 0.55)   # 겨울 지붕의 눈
+		top = top.lerp(Color("eef3f8"), 0.55 + 0.4 * _snowed)   # 겨울 지붕의 눈
 	var edge := Color(top.darkened(0.65), alpha)
 	var t := world.tile_at(cell) if world.floors.now == 0 or bid != world.floors.bid else "w"
 	var is_door := t == "d" or t == "o"
@@ -4040,10 +4092,14 @@ func _draw_actor(node: Node2D, how := {}) -> void:
 		return
 	if how.has("strip"):
 		_vehicle_strip(node, how["skin"], how["strip"], how["first"], how["last"])
+		if storms != null:
+			storms.wade(self, node, from)
 		if how["skin"][2]:
 			_dim_from(from, 0.5 - 0.3 * _dusk())
 	else:
 		_draw_actor_full(node)
+		if storms != null:
+			storms.wade(self, node, from)
 	if node is Vehicle and not how.has("strip") and node.rider == null and not sight.sees(node.position, true):
 		_dim_from(from, 0.5 - 0.3 * _dusk())
 	# 시야에서 벗어나는 중이면 서서히 사라져요.
@@ -4368,7 +4424,7 @@ func _strip_skin(car: Vehicle) -> Array:
 ## 긴 차의 한 조각. 가장 뒤 조각에서 그림자를, 마지막 조각에서 포탑을 그려요
 func _vehicle_strip(car: Vehicle, skin: Array, strip: Array, first: bool, last: bool) -> void:
 	var at := _iso(car.position)
-	if first and not skin[0].is_empty():
+	if first and not skin[0].is_empty() and world.depth_at(car.position) < 0.2:
 		_m.sprite(skin[0], at, Color.BLACK)
 	for layer: Array in skin[1]:
 		var e: Array = layer[0]
@@ -4394,7 +4450,7 @@ func _vehicle_art(car: Vehicle, ground: Vector2, up: float, col: Color) -> void:
 	if car.kind in ["helicopter", "plane"]:
 		var sh := 1.0 - car.alt * 0.45
 		_m.poly(_ellipse(ground + Vector2(4, 3), 50.0 * sh, 22.0 * sh), Color(0, 0, 0, 0.34 * sh))
-	_prop_art(id, _iso(car.position) - Vector2(0, up), own, _faded(col, 0.06, 1.12), 1.0, car.kind != "boat")
+	_prop_art(id, _iso(car.position) - Vector2(0, up), own, _faded(col, 0.06, 1.12), 1.0, car.kind != "boat" and world.depth_at(car.position) < 0.2)
 	var riding := Vector2(car.heading.x - car.heading.y, car.heading.x + car.heading.y)
 	if car.rider != null and SEATS.has(car.kind):
 		_player_art(car.position, 0.0, riding, SEATS[car.kind], 0.0, false)
@@ -4539,6 +4595,9 @@ func _draw_zombie(z: Zombie) -> void:
 		pal = CLIMBER_LOOK
 	elif z.kind == "brute":
 		pal = BRUTE_LOOK
+	if z.dozing and z.under != "":
+		storms.draw_under(self, z)
+		return
 	if Art.ready():
 		var t := clampf(z.attack_t / Zombie.ATTACK_WINDUP, 0.0, 1.0) if z.attack_t >= 0.0 else fposmod(_time * 1.6, 1.0)
 		if z.roar_t >= 0.0:
@@ -4687,7 +4746,7 @@ func _draw_resident(r: Resident) -> void:
 		var armed := r.role() == 1 or r.stab_t > 0.0 or r._rally > 0.0
 		if r.sitting:
 			# 엎어 놓은 나무 상자에 걸터앉아요
-			var c := r.position / WorldMap.TILE - Vector2(r.look.x + r.look.y, r.look.y - r.look.x).normalized() * 0.02
+			var c := r.position / WorldMap.TILE - Vector2(r.look.x + r.look.y, r.look.y - r.look.x).normalized() * -0.09
 			Funfair.box(self, c.x - 0.2, c.y - 0.2, c.x + 0.2, c.y + 0.2, 0.0, 14.0, Color("7d6243"))
 		_person_art(["human", "w_pipe"] if armed else ["human"], Art.tints(look["coat"], skin, look["pants"], Color("33302e"), look["hair"]),
 			r.position, 0.0, r.look, r.anim_phase, r.moving, false, "sit" if r.sitting else (pose if pose != "" else ("one" if armed else "")), 1.0 - r.stab_t / 0.25, r.hurt_flash / 0.2)

@@ -289,8 +289,13 @@ static func forecast(day: int, salt: int) -> String:
 	match spell:
 		"heat": return "폭염이 이어지겠습니다. 물을 자주 드시고 그늘에 머무르십시오."
 		"cold": return "강한 한파가 찾아옵니다. 젖은 옷은 위험합니다."
-		"typhoon": return "태풍이 지나갑니다. 밖에 나가지 마십시오."
+		"typhoon": return "태풍이 지나갑니다. 저녁부터 낮은 길이 물에 잠기겠습니다. 가까운 지하철역은 차수문이 닫혀 있어 안전합니다."
+		"blizzard": return "눈보라가 몰려옵니다. 한 치 앞이 안 보이겠습니다. 바람이 닿지 않는 지하에 머무르십시오."
 		"dust": return "짙은 먼지바람이 불겠습니다. 입과 코를 가리십시오."
+	if Weather.flood_at((day - 1) * 7200.0 + 1200.0, salt) > 0.35:
+		return "물에 잠긴 길이 아직 많습니다. 차를 몰고 들어가지 마십시오."
+	if Weather.drift_at((day - 1) * 7200.0 + 1200.0, salt) > 0.5:
+		return "쌓인 눈에 문이 막힌 집이 많습니다. 눈 밑을 조심하십시오."
 	var from := (day - 1) * 7200.0
 	var wet := 0
 	for i in 24:
