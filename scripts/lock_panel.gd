@@ -152,4 +152,4 @@ func _draw() -> void:
 	draw_line(c - along * 4.0, c + way * 128.0, Color("c8ccd0"), 2.6, true)
 	# 돌리개
 	draw_line(c + along * 24.0, c + along * 24.0 + side * 92.0, Color("9aa0a6"), 4.0, true)
-	text(Vector2(0, size.y - 16), "철사 따개 %d개" % player.stuff.get("pick", 0), 12, DIM, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	text(Vector2(0, size.y - 16), "철사 따개 %d개" % player.stuff.get("pick", 0), 14, DIM, HORIZONTAL_ALIGNMENT_CENTER, size.x)

@@ -2,8 +2,8 @@ class_name UiPanel
 extends Control
 ## 코드로 그리는 화면 조각들(계기판, 시계, 몸 상태, 소지품)이 같이 쓰는 그리기 도구.
 
-const INK := Color("e6e0d0")
-const DIM := Color(0.9, 0.88, 0.82, 0.55)
+const INK := Color("f4efe2")
+const DIM := Color(0.9, 0.88, 0.82, 0.8)
 const PAPER := Color(0.07, 0.075, 0.085, 0.94)
 const LINE := Color(0.9, 0.88, 0.82, 0.16)
 
@@ -19,11 +19,14 @@ static func font() -> SystemFont:
 		_font.font_names = PackedStringArray([
 			"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "sans-serif",
 		])
+		_font.font_weight = 600      # 작은 글씨도 또렷하게
 	return _font
 
 
 func text(at: Vector2, s: String, size_px: int = 16, col: Color = INK, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
-	draw_string(font(), at, s, align, width, size_px, col)
+	# 글자를 화면의 점에 딱 맞춰요. 창 크기나 화면 크기를 바꿔도 번지지 않아요
+	var to := get_screen_transform()
+	draw_string(font(), to.affine_inverse() * (to * at).round(), s, align, width, size_px, col, 3, TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL, to.get_scale().y)
 
 
 ## 모서리가 둥근 상자

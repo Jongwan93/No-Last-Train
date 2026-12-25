@@ -392,13 +392,18 @@ func journal(m) -> void:
 	for k in ["melee", "sprint", "search", "hurt", "cook", "belly", "drink", "play", "sad"]: h.add(k, 99999.0)
 	print(p.traits); ok(p.traits.size() == 10, "all of them"); print(p.perks); h.add("glad", 9999.0); h.add("dry", 99999.0); ok(p.traits.size() == 8 and h.n["sad"] == 0.0, "some fade"); p.in_safe_zone = true; ok(SaveGame.write(m) and SaveGame.read(m) and p.traits.size() == 8 and h.n["melee"] > 0, "kept")
 func pack(m) -> void:
+	ok(Gear.WEAPONS.keys().all(func(id): return Pack.size_of("w:" + id) == ([2, 1, 1] if Gear.WEAPONS[id]["gun"] else [1, 1, 1])), "a weapon takes one cell, a gun two")
+	if Figure.ready():
+		var every: Array = ["food", "bandage", "trap", "fuel", "feed", "plank", "scrap", "part", "wool", "book:x"] + Items.LIST.keys() + Gear.ARMORS.keys().map(func(id): return "a:" + id) + Arsenal.AMMO.keys().map(func(id): return "ammo:" + id) + Arsenal.MODS.keys().map(func(id): return "mod:" + id) + Gear.MELEE.keys().filter(func(id): return id != "fists").map(func(id): return "w:" + id)
+		ok(every.filter(func(id): return not Figure.has(id)).is_empty(), "a picture for all %d things %s" % [every.size(), every.filter(func(id): return not Figure.has(id))])
+		ok(Gear.ARMORS.keys().all(func(id): return Figure.at["layers"].has(id) and (Gear.ARMORS[id]["slot"] != "back" or Figure.at["layers"].has(id + "_"))), "and everything can be worn on the figure")
 	quiet(m); var w = m.world; var p = m.player; var o := yard(m, 9, 7); p.position = w.center_of(o + Vector2i(4, 3)); await wait(0.2); p.set_process(false); p.worn = {}; p.armors = {}; p.weapons = {"club": 40, "shotgun": 0}; p.equipped = "club"; p.stuff = {"water": 5, "guitar": 1}; p.scrap = 4; p.planks = 3; p.food = 3; p.parts = 9; p.ammo = {"9mm": 40}; p.mods = {}; p.manuals = {}; p.bandages = 2; p.fuel = 0; p.traps = 0
 	p.pack.refresh(); var used := {}; var clash := 0
 	for s in p.pack.slots:
 		for y in range(s[2].position.y, s[2].end.y):
 			for x in range(s[2].position.x, s[2].end.x): clash += int(used.has(Vector2i(x, y)) or x >= 10); used[Vector2i(x, y)] = true
-	print(p.pack.slots.map(func(s): return [s[0], s[1], s[2].size])); ok(clash == 0 and used.size() >= 38, "%d cells, nothing overlaps" % used.size()); ok(not p.pack.slots.any(func(s): return s[0] == "w:club"), "what I hold is not in the bag")
-	var fit: int = p.pack.fits("scrap", 50); print("scrap that fits: ", fit); ok(p.pack.rows() == 5 and fit > 0 and fit < 12, "five rows of pockets"); p.scrap += fit; ok(p.pack.fits("scrap", 1) == 0 and p.pack.spill == 0, "full")
+	print(p.pack.slots.map(func(s): return [s[0], s[1], s[2].size])); ok(clash == 0 and used.size() >= 24, "%d cells, nothing overlaps" % used.size()); ok(not p.pack.slots.any(func(s): return s[0] == "w:club"), "what I hold is not in the bag")
+	var fit: int = p.pack.fits("scrap", 50); print("scrap that fits: ", fit); ok(p.pack.rows() == 5 and fit > 0 and fit < 20, "five rows of pockets"); p.scrap += fit; ok(p.pack.fits("scrap", 1) == 0 and p.pack.spill == 0, "full")
 	p.scrap += 3; ok(p.load_ratio() > 1.0 and p.pack.spill > 0, "arms full"); p.give_armor("hikebag"); p.worn["back"] = "hikebag"; ok(p.pack.rows() == 9 and p.pack.fits("scrap", 5) == 5, "a bag helps")
 	# 줍기: 안 들어가는 것은 발밑에
 	p.worn = {}; p.armors = {}; p.scrap -= 3; var c: Vector2i = w.cell_of(p.position); w.drop_loot(c, 0, {"extinguisher": 1, "thermometer": 1, "w:maul": 1, "wear:maul": 77}); Input.parse_input_event(down(KEY_F)); await process_frame

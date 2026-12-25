@@ -1,0 +1,650 @@
+shader_type canvas_item;
+render_mode unshaded, blend_disabled;
+// 창에 나오는 큰 사람 그림. 해부학 비율의 몸을 거리 함수로 조각하고, 옷을 한 벌씩 따로 구워요 (bake_figure.gd).
+// 좌표: x = 화면 오른쪽, y = 위, z = 보는 사람 쪽. 단위는 미터이고 키는 1.78이에요.
+uniform int layer = 0;          // 무엇을 구울지. 0 맨몸, 1 모형, 2 모형의 부위 번호, 10부터 옷 (bake_figure.gd의 LAYERS)
+uniform bool alone = false;     // 옷만 따로 (칸에 넣을 그림)
+uniform float yaw = 0.0;        // 옷만 구울 때 돌려 보는 각도
+uniform float pitch = 0.0;
+uniform vec2 cell = vec2(1.0, 1.92);   // 담는 넓이 (미터)
+uniform vec2 mid = vec2(0.0, 0.93);    // 그 가운데
+
+float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec3 x) {
+	vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+		mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
+float smax(float a, float b, float k) { return -smin(-a, -b, k); }
+float ell(vec3 p, vec3 r) { float a = length(p / r); float b = length(p / (r * r)); return a * (a - 1.0) / max(b, 0.0001); }
+float cone(vec3 p, vec3 a, vec3 b, float r1, float r2) {
+	vec3 ba = b - a; float h = clamp(dot(p - a, ba) / dot(ba, ba), 0.0, 1.0);
+	return length(p - a - ba * h) - mix(r1, r2, h);
+}
+float rbox(vec3 p, vec3 h, float r) { vec3 d = abs(p) - h + r; return length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0) - r; }
+vec2 rot(vec2 v, float a) { float s = sin(a); float c = cos(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
+vec3 mirror(vec3 p) { p.x = abs(p.x); return p; }
+
+// ---------------------------------------------------------------- 몸
+
+const vec3 SHOULDER = vec3(0.186, 1.418, -0.012);
+const vec3 ELBOW = vec3(0.250, 1.140, -0.018);
+const vec3 WRIST = vec3(0.304, 0.905, 0.030);
+const vec3 HIP = vec3(0.086, 0.940, 0.0);
+const vec3 KNEE = vec3(0.103, 0.505, 0.012);
+const vec3 ANKLE = vec3(0.118, 0.088, -0.022);
+
+float hand(vec3 p, float fat) {
+	// 손목에서 손끝 쪽이 아래(-y), 손등이 바깥(+x)이에요
+	vec3 q = p - WRIST; q.xy = rot(q.xy, -0.17); q.yz = rot(q.yz, 0.10); q.xz = rot(q.xz, 0.55);
+	float d = ell(q - vec3(0.0, -0.045, 0.0), vec3(0.021, 0.052, 0.040) + fat);
+	d = smin(d, cone(q, vec3(0.0, 0.01, 0.0), vec3(0.0, -0.05, 0.0), 0.025 + fat, 0.024 + fat), 0.02);
+	for (int i = 0; i < 4; i++) {
+		float f = float(i); float z = 0.028 - f * 0.0185; float len = i == 1 ? 1.08 : (i == 3 ? 0.78 : 1.0);
+		vec3 a = vec3(0.004, -0.083 + 0.004 * abs(f - 1.0), z); vec3 b = a + vec3(-0.007, -0.040 * len, z * 0.10); vec3 c = b + vec3(-0.019, -0.026 * len, 0.0); vec3 e = c + vec3(-0.017, -0.014 * len, 0.0);
+		float g = cone(q, a, b, 0.0098 + fat, 0.0088 + fat); g = smin(g, cone(q, b, c, 0.0088 + fat, 0.0080 + fat), 0.004); g = smin(g, cone(q, c, e, 0.0080 + fat, 0.0070 + fat), 0.004);
+		d = smin(d, g, 0.008);
+	}
+	vec3 t0 = vec3(-0.008, -0.022, 0.030); vec3 t1 = vec3(-0.016, -0.060, 0.050); vec3 t2 = vec3(-0.022, -0.092, 0.052);
+	float th = smin(cone(q, t0, t1, 0.0155 + fat, 0.0115 + fat), cone(q, t1, t2, 0.0112 + fat, 0.0088 + fat), 0.006);
+	return smin(d, th, 0.016);
+}
+float arm(vec3 p) {
+	float d = cone(p, SHOULDER, ELBOW, 0.047, 0.036);
+	d = smin(d, ell(p - vec3(0.198, 1.395, -0.008), vec3(0.055, 0.085, 0.058)), 0.03);          // 어깨 세모근
+	d = smin(d, ell((p - vec3(0.216, 1.275, 0.014)), vec3(0.039, 0.082, 0.040)), 0.03);         // 위팔 두갈래근
+	d = smin(d, ell((p - vec3(0.232, 1.275, -0.030)), vec3(0.038, 0.095, 0.036)), 0.03);
+	float f = cone(p, ELBOW, WRIST, 0.036, 0.0235);
+	vec3 q = p - vec3(0.268, 1.078, -0.002); q.xy = rot(q.xy, -0.23);
+	f = smin(f, ell(q, vec3(0.043, 0.088, 0.038)), 0.03);
+	return smin(d, f, 0.025);
+}
+float torso(vec3 p) {
+	float d = ell(p - vec3(0.0, 1.275, -0.008), vec3(0.150, 0.185, 0.108));
+	d = smin(d, ell(p - vec3(0.0, 1.405, -0.022), vec3(0.150, 0.075, 0.072)), 0.06);
+	d = smin(d, ell(p - vec3(0.0, 1.090, 0.000), vec3(0.128, 0.165, 0.090)), 0.05);
+	d = smin(d, ell(p - vec3(0.0, 0.950, -0.006), vec3(0.158, 0.105, 0.100)), 0.07);
+	d = smin(d, cone(p, vec3(0.118, 1.345, -0.035), vec3(0.096, 1.150, -0.030), 0.052, 0.040), 0.05);   // 등 옆
+	vec3 q = p - vec3(0.076, 1.336, 0.050); q.xy = rot(q.xy, 0.16);
+	d = smin(d, rbox(q, vec3(0.074, 0.052, 0.030), 0.029), 0.055);                                             // 가슴근육
+	for (int i = 0; i < 3; i++) d = smin(d, ell(p - vec3(0.030, 1.195 - 0.058 * float(i), 0.074 - 0.004 * float(i)), vec3(0.034, 0.033, 0.019)), 0.026);
+	d = smin(d, ell(p - vec3(0.108, 1.055, 0.015), vec3(0.036, 0.085, 0.062)), 0.03);                   // 옆구리
+	d = smin(d, cone(p, vec3(0.012, 1.445, 0.040), vec3(0.150, 1.462, -0.004), 0.0105, 0.0120), 0.020);   // 빗장뼈
+	d = smin(d, cone(p, vec3(0.020, 1.545, -0.040), vec3(0.158, 1.448, -0.030), 0.030, 0.028), 0.05);     // 승모근
+	d = smax(d, -ell(p - vec3(0.0, 1.052, 0.099), vec3(0.006, 0.010, 0.012)), 0.008);
+	return d;
+}
+float neck(vec3 p) {
+	float d = cone(p, vec3(0.0, 1.450, -0.028), vec3(0.0, 1.610, -0.010), 0.056, 0.052);
+	d = smin(d, cone(p, vec3(0.054, 1.590, -0.012), vec3(0.014, 1.455, 0.034), 0.013, 0.010), 0.022);
+	return smin(d, ell(p - vec3(0.0, 1.527, 0.036), vec3(0.012, 0.018, 0.012)), 0.018);
+}
+float head(vec3 p, bool plain) {
+	float d = ell(p - vec3(0.0, 1.697, -0.012), vec3(0.0745, 0.088, 0.095));
+	float face = ell(p - vec3(0.0, 1.638, 0.022), vec3(0.0585, 0.082, 0.068));
+	d = smin(d, face, 0.040);
+	d = smin(d, cone(p, vec3(0.056, 1.622, 0.000), vec3(0.016, 1.570, 0.062), 0.016, 0.016), 0.030);     // 턱선
+	d = smin(d, ell(p - vec3(0.0, 1.568, 0.068), vec3(0.021, 0.014, 0.018)), 0.022);
+	d = smin(d, ell(p - vec3(0.047, 1.648, 0.052), vec3(0.020, 0.016, 0.022)), 0.026);                    // 광대
+	if (plain) {
+		d = smin(d, cone(p, vec3(0.0, 1.668, 0.082), vec3(0.0, 1.638, 0.098), 0.008, 0.011), 0.020);
+		d = smax(d, -ell(p - vec3(0.034, 1.668, 0.110), vec3(0.027, 0.016, 0.026)), 0.030);
+	} else {
+		d = smin(d, cone(p, vec3(0.010, 1.690, 0.078), vec3(0.050, 1.692, 0.058), 0.0085, 0.0080), 0.014);     // 눈썹뼈
+		d = smax(d, -ell(p - vec3(0.032, 1.671, 0.100), vec3(0.022, 0.0135, 0.022)), 0.014);
+		d = smin(d, cone(p, vec3(0.0, 1.680, 0.080), vec3(0.0, 1.640, 0.1035), 0.0072, 0.0098), 0.012);        // 코
+		d = smin(d, ell(p - vec3(0.0115, 1.6345, 0.0925), vec3(0.0085, 0.0075, 0.0100)), 0.007);
+		d = smax(d, -ell(p - vec3(0.0065, 1.6275, 0.1010), vec3(0.0036, 0.0030, 0.0060)), 0.003);
+		d = min(d, ell(p - vec3(0.0318, 1.6705, 0.0660), vec3(0.0145, 0.0125, 0.0135)));                       // 눈알
+		float lid = ell(p - vec3(0.0318, 1.6710, 0.0660), vec3(0.0168, 0.0142, 0.0152));
+		vec3 e = p - vec3(0.0318, 1.6705, 0.0660);
+		float slit = abs(e.y + 0.0004 + e.x * -0.06 + e.x * e.x * 16.0) - 0.0058;
+		d = smin(d, smax(lid, -slit, 0.0015), 0.005);
+		d = smin(d, ell(p - vec3(0.0, 1.6095, 0.0800), vec3(0.027, 0.013, 0.013)), 0.012);
+		d = smin(d, ell(p - vec3(0.006, 1.6045, 0.0905), vec3(0.0160, 0.0046, 0.0060)), 0.005);                // 입술
+		d = smin(d, ell(p - vec3(0.0, 1.5945, 0.0895), vec3(0.0205, 0.0058, 0.0072)), 0.006);
+		d = smax(d, -ell(p - vec3(0.0, 1.5998, 0.0965), vec3(0.0220, 0.0010, 0.0060)), 0.0025);
+	}
+	vec3 q = p - vec3(0.0765, 1.6590, -0.012); q.xy = rot(q.xy, 0.12); q.xz = rot(q.xz, -0.45);
+	float ear = ell(q, vec3(0.0095, 0.0310, 0.0190)); ear = smax(ear, -ell(q - vec3(0.008, 0.002, 0.004), vec3(0.0070, 0.0190, 0.0100)), 0.006);
+	return smin(d, ear, 0.008);
+}
+float leg(vec3 p) {
+	float d = cone(p, HIP, KNEE, 0.086, 0.050);
+	d = smin(d, ell(p - vec3(0.118, 0.745, 0.012), vec3(0.058, 0.175, 0.072)), 0.04);
+	d = smin(d, ell(p - vec3(0.062, 0.810, 0.000), vec3(0.052, 0.105, 0.070)), 0.04);
+	d = smin(d, ell(p - vec3(0.076, 0.572, 0.030), vec3(0.030, 0.058, 0.034)), 0.025);
+	d = smin(d, ell(p - vec3(0.132, 0.592, 0.028), vec3(0.028, 0.062, 0.034)), 0.025);
+	d = smin(d, ell(p - vec3(0.104, 0.500, 0.050), vec3(0.025, 0.030, 0.018)), 0.016);                         // 무릎뼈
+	d = smin(d, ell(p - vec3(0.105, 0.445, 0.044), vec3(0.016, 0.022, 0.016)), 0.018);
+	float s = cone(p, KNEE, ANKLE, 0.046, 0.0315);
+	s = smin(s, ell(p - vec3(0.128, 0.352, -0.026), vec3(0.036, 0.108, 0.046)), 0.03);
+	s = smin(s, ell(p - vec3(0.090, 0.340, -0.024), vec3(0.036, 0.100, 0.046)), 0.03);
+	s = smin(s, ell(p - vec3(0.144, 0.086, -0.026), vec3(0.012, 0.016, 0.014)), 0.014);
+	s = smin(s, ell(p - vec3(0.092, 0.096, -0.020), vec3(0.012, 0.016, 0.014)), 0.014);
+	return smin(d, s, 0.03);
+}
+float foot(vec3 p) {
+	vec3 q = p - vec3(0.118, 0.0, -0.030); q.xz = rot(q.xz, 0.20);
+	float d = cone(q, vec3(0.0, 0.085, 0.005), vec3(0.004, 0.034, 0.120), 0.034, 0.024);
+	d = smin(d, ell(q - vec3(0.0, 0.030, -0.018), vec3(0.030, 0.032, 0.040)), 0.03);
+	d = smin(d, ell(q - vec3(0.004, 0.022, 0.120), vec3(0.044, 0.021, 0.046)), 0.03);
+	for (int i = 0; i < 5; i++) {
+		float f = float(i); float x = -0.028 + f * 0.0165 + (i == 0 ? -0.003 : 0.0); float r = i == 0 ? 0.0135 : 0.0094 - f * 0.0006;
+		d = smin(d, cone(q, vec3(x * 0.9, 0.018, 0.140), vec3(x, 0.012, 0.176 - f * 0.0085), r, r), 0.007);
+	}
+	return smax(d, -q.y, 0.004);
+}
+float nude(vec3 p, bool plain) {
+	p = mirror(p);
+	float d = 1e3;
+	if (p.y > 1.38) d = min(d, head(p, plain));
+	d = smin(d, neck(p), 0.018);
+	float t = torso(p);
+	if (p.y < 1.15) {
+		float l = leg(p); t = smin(t, l, 0.035);
+		if (p.y < 0.30) t = smin(t, foot(p), 0.022);
+		t = smin(t, ell(p - vec3(0.0, 0.880, 0.020), vec3(0.050, 0.050, 0.050)), 0.05);
+	}
+	d = smin(d, t, 0.03);
+	float a = arm(p);
+	d = smin(d, a, p.y > 1.24 ? 0.028 : 0.004);
+	if (p.y < 1.05) d = smin(d, hand(p, 0.0), 0.014);
+	return d;
+}
+
+// ---------------------------------------------------------------- 부위 (body.gd의 PARTS)
+
+// 0 머리 1 목 2 가슴 3 배 4 팔 5 손 6 허벅지 7 정강이 8 발. 오른쪽 화면은 +16. cut = 가장 가까운 경계까지의 거리
+int part_of(vec3 w, out float cut) {
+	vec3 p = mirror(w); int side = w.x > 0.0 ? 16 : 0;
+	float ha = p.y - (1.603 - 0.55 * p.z); float ne = p.y - (1.480 + 0.10 * p.x + 0.2 * max(p.z, -0.02));
+	float ar = (p.x - (p.y > 1.31 ? 0.150 + 0.06 * (p.y - 1.31) : 0.150 + 0.26 * (1.31 - p.y))) * 0.97;
+	if (ar > 0.0 && p.y < 1.55) {
+		float wr = p.y - 0.898 - 0.25 * (p.x - 0.304);
+		cut = p.y > 1.25 ? min(ar, abs(wr)) : abs(wr); return (wr > 0.0 ? 4 : 5) + side;
+	}
+	if (ha > 0.0) { cut = ha; return 0; }
+	if (ne > 0.0 && p.x < 0.12) { cut = min(-ha, ne); return 1; }
+	float be = p.y - (1.158 + 0.10 * p.x); float th = p.y - (0.832 + 0.68 * p.x);
+	if (be > 0.0) { cut = min(-ne, be); if (p.y > 1.25) cut = min(cut, -ar); return 2; }
+	if (th > 0.0) { cut = min(-be, th * 0.83); return 3; }
+	float kn = p.y - 0.478; float an = p.y - 0.098 - 0.15 * p.z;
+	if (kn > 0.0) { cut = min(-th * 0.83, kn); return 6 + side; }
+	if (an > 0.0) { cut = min(-kn, an); return 7 + side; }
+	cut = -an; return 8 + side;
+}
+// ---------------------------------------------------------------- 옷
+
+float crease(vec3 p, vec3 k) {      // 옷 주름: 휘어진 골
+	vec3 w = p * k; w += 1.6 * vec3(noise(p * 9.0), noise(p * 9.0 + 7.0), noise(p * 9.0 + 13.0));
+	return abs(noise(w) - 0.5) * 2.0 - 0.4;
+}
+float fuzz(vec3 p) { p.xy = rot(p.xy, 0.6); p.yz = rot(p.yz, 0.7); return noise(p * 82.0) * 0.55 + noise(p.zxy * 141.0 + 3.0) * 0.45; }
+float tube(vec3 p, float y0, float y1, vec2 r0, vec2 r1) {      // 아래 y0에서 위 y1까지 납작한 통
+	float h = clamp((p.y - y0) / (y1 - y0), 0.0, 1.0); vec2 r = mix(r0, r1, h);
+	return (length(p.xz / r) - 1.0) * min(r.x, r.y) * 0.85;
+}
+float trunk(vec3 p, float g, float hem, vec2 low) {             // 몸통을 감싸는 옷. 가슴에서 옷단까지 곧게 떨어져요
+	float d = torso(p) - g;
+	d = smin(d, smax(tube(p, hem, 1.34, low, vec2(0.162, 0.114) + g), p.y - 1.37, 0.05), 0.07);
+	d = smax(d, hem - p.y, 0.010);
+	return d;
+}
+float sleeve(vec3 p, float a, float b, float c, float end) {    // end = 이 높이에서 끝나요
+	float d = cone(p, SHOULDER + vec3(0.004, 0.0, 0.0), ELBOW, 0.050 + a, 0.040 + b);
+	d = smin(d, arm(p) - min(a, 0.012), 0.012);
+	d = smin(d, cone(p, ELBOW, WRIST, 0.040 + b, 0.027 + c), 0.02);
+	return smax(d, end - p.y + 0.22 * (p.x - 0.25), 0.006);
+}
+float collar(vec3 p, float d, vec3 r) { return smax(d, -ell(p - vec3(0.0, 1.520, 0.022), r), 0.007); }
+float pant(vec3 p, float a, float b, float c, float end) {
+	float d = cone(p, HIP + vec3(0.0, 0.0, -0.004), KNEE, 0.090 + a, 0.056 + b);
+	d = smin(d, ell(p - vec3(0.116, 0.760, 0.008), vec3(0.060, 0.170, 0.076) + a), 0.05);
+	d = smin(d, cone(p, KNEE, ANKLE, 0.056 + b, 0.040 + c), 0.03);
+	d = smin(d, torso(p) - 0.010 - a * 0.5, 0.05); d = smin(d, leg(p) - 0.0065, 0.012); d = smin(d, ell(p - vec3(0.0, 0.880, 0.020), vec3(0.058, 0.058, 0.060)), 0.05);
+	d = smax(d, p.y - 0.995, 0.006);
+	return smax(d, end - p.y, 0.006);
+}
+vec3 shoe(vec3 p) { vec3 q = p - vec3(0.118, 0.0, -0.030); q.xz = rot(q.xz, 0.20); return q; }
+float upper(vec3 q, float g) {
+	float d = ell(q - vec3(0.002, 0.044, 0.115), vec3(0.043, 0.031, 0.074) + g);
+	d = smin(d, ell(q - vec3(0.0, 0.056, -0.012), vec3(0.037, 0.056, 0.050) + g), 0.04);
+	d = smin(d, cone(q, vec3(0.0, 0.110, 0.012), vec3(0.002, 0.052, 0.100), 0.036 + g, 0.030 + g), 0.03);
+	return smax(d, 0.012 - q.y, 0.004);
+}
+float sole(vec3 q, float w, float tall) {
+	float x = q.x - 0.002 * step(0.05, q.z); float z = q.z - 0.055;
+	float half_w = mix(0.036, 0.047, smoothstep(-0.06, 0.05, z)) + w;
+	vec2 e = vec2(abs(x) - half_w + 0.035, abs(z) - 0.140 - w + 0.035);
+	float o = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - 0.035;
+	return smax(o, abs(q.y - tall) - tall, 0.004);
+}
+float strap_x(float y) { return 0.088 + 0.030 * smoothstep(1.46, 1.28, y) + 0.075 * smoothstep(1.27, 1.09, y); }
+float skull(vec3 p, float g) { return ell(p - vec3(0.0, 1.700, -0.012), vec3(0.077, 0.090, 0.098) + g); }
+
+float wear(vec3 w) {
+	vec3 p = mirror(w); float d = 1e3;
+	if (layer < 20) {
+		if (p.y < 0.55 || p.y > 1.75) return 0.12;
+		if (layer == 10) {                                               // 셔츠
+			d = trunk(p, 0.011, 0.905, vec2(0.170, 0.112));
+			d = smin(d, sleeve(p, 0.011, 0.012, 0.012, 1.235), 0.030);
+			d = collar(p, d, vec3(0.078, 0.066, 0.092));
+			d -= 0.0045 * crease(w, vec3(9.0, 13.0, 9.0)) * (0.5 + smoothstep(1.25, 0.95, p.y));
+			d = min(d, smax(abs(ell(p - vec3(0.0, 1.520, 0.022), vec3(0.079, 0.067, 0.093))) - 0.0045, abs(trunk(p, 0.012, 0.905, vec2(0.170, 0.112))) - 0.006, 0.003));
+		} else if (layer == 11 || layer == 12 || layer == 13) {            // 가죽 재킷, 비옷, 양털 외투
+			float g = layer == 11 ? 0.019 : (layer == 12 ? 0.022 : 0.028); float hem = layer == 11 ? 0.905 : (layer == 12 ? 0.690 : 0.850);
+			d = trunk(p, g, hem, layer == 12 ? vec2(0.222, 0.142) : (layer == 11 ? vec2(0.172, 0.118) : vec2(0.190, 0.132)));
+			d = smin(d, sleeve(p, g, g * 0.8, layer == 12 ? 0.019 : 0.012, 0.915), 0.03);
+			d = collar(p, d, vec3(0.074, 0.074, 0.120));
+			float elbow = exp(-pow((p.y - 1.14) * 12.0, 2.0)) * smoothstep(0.17, 0.2, p.x);
+			d -= (layer == 13 ? 0.003 : 0.0050) * crease(w, vec3(8.0, 15.0, 8.0)) * (0.55 + 0.8 * elbow);
+			if (layer == 13) d -= 0.0050 * (fuzz(w) - 0.4);
+			// 앞섶과 깃
+			float front = smoothstep(0.0, 0.05, p.z);
+			d += 0.0030 * front * smoothstep(0.004, 0.0005, abs(w.x - 0.004)) * step(p.y, 1.47);
+			if (layer == 12) { vec3 c = p - vec3(0.0, 1.475, -0.055); d = smin(d, ell(c, vec3(0.128, 0.060, 0.075)), 0.02); d = collar(p, d, vec3(0.074, 0.080, 0.110)); }
+			else {
+				float tall = layer == 11 ? 1.522 : 1.535; float c = abs(cone(p, vec3(0.0, 1.430, -0.026), vec3(0.0, 1.600, -0.020), layer == 11 ? 0.098 : 0.102, layer == 11 ? 0.076 : 0.080)) - (layer == 11 ? 0.0042 : 0.0085);
+				c = smax(c, max(1.440 - p.y, p.y - tall + 0.35 * max(p.z, 0.0)), 0.004); if (p.z > 0.0) c = smax(c, 0.010 + 0.55 * max(p.y - 1.455, 0.0) - p.x, 0.004); d = smin(d, c, 0.008);
+			}
+			if (layer == 11) { d = smin(d, smax(trunk(p, 0.023, 0.905, vec2(0.170, 0.116)), p.y - 0.955, 0.004), 0.004); d = min(d, smax(sleeve(p, 0.02, 0.017, 0.0145, 0.915), p.y - 0.945, 0.004)); }
+		} else if (layer == 14) {                                         // 방검복
+			d = smax(torso(p) - 0.024, 0.985 - p.y, 0.012); d = smin(d, smax(tube(p, 0.985, 1.34, vec2(0.150, 0.112), vec2(0.170, 0.130)), max(p.y - 1.36, 0.985 - p.y), 0.012), 0.03);
+			d = smax(d, -cone(p, vec3(0.232, 1.40, 0.0), vec3(0.220, 1.250, 0.0), 0.086, 0.062), 0.010); d = collar(p, d, vec3(0.084, 0.100, 0.140));
+			d = min(d, smax(d - 0.008, rbox(p - vec3(0.0, 1.165, 0.12), vec3(0.128, 0.072, 0.08), 0.02), 0.005));
+			for (int i = 0; i < 2; i++) d = min(d, smax(d - 0.014, rbox(p - vec3(0.034 + 0.062 * float(i), 1.065, 0.12), vec3(0.026, 0.036, 0.08), 0.006), 0.005));
+		} else if (layer == 15) {                                         // 진압 방호복
+			float s = smin(trunk(p, 0.014, 0.915, vec2(0.170, 0.116)), sleeve(p, 0.013, 0.013, 0.010, 0.915), 0.025); s = collar(p, s, vec3(0.074, 0.072, 0.110));
+			d = s - 0.003 * crease(w, vec3(9.0, 15.0, 9.0));
+			float c = torso(p) - 0.032; float h = smax(c, max(1.215 - p.y - 0.10 * p.x, p.x - 0.148), 0.012); h = collar(p, h, vec3(0.088, 0.090, 0.160));
+			for (int i = 0; i < 3; i++) h = min(h, smax(tube(p, 0.95, 1.30, vec2(0.184, 0.142), vec2(0.182, 0.146)), max(abs(p.y - 1.172 + 0.066 * float(i)) - 0.029, p.x - 0.128), 0.010));
+			h = min(h, smax(ell(p - vec3(0.206, 1.405, -0.004), vec3(0.074, 0.084, 0.078)), 1.345 - p.y, 0.012));
+			h = min(h, smax(ell(p - vec3(0.230, 1.300, 0.0), vec3(0.068, 0.090, 0.070)), abs(p.y - 1.285) - 0.045, 0.010));
+			h = min(h, smax(cone(p, ELBOW + vec3(0.003, 0.0, 0.006), WRIST, 0.066, 0.050), max(p.y - 1.125, 0.950 - p.y), 0.012));
+			d = min(d, h);
+		} else if (layer == 16) {                                         // 타이어 갑옷
+			d = smax(tube(p, 0.95, 1.40, vec2(0.172, 0.130), vec2(0.182, 0.138)), max(p.y - 1.375, 0.950 - p.y), 0.012);
+			d += 0.010 * smoothstep(0.012, 0.0, abs(fract((p.y - 0.95) / 0.085) - 0.5) * 0.085 * 0.0 + abs(mod(p.y - 0.95, 0.085) - 0.0425 + 0.0425 * 0.0) * 0.0 + min(mod(p.y - 0.95, 0.085), 0.085 - mod(p.y - 0.95, 0.085)));
+			d = smax(d, -cone(p, vec3(0.250, 1.42, 0.0), vec3(0.250, 1.28, 0.0), 0.082, 0.060), 0.012);
+			float s = smax(torso(p) - 0.028, max(abs(p.x - 0.092) - 0.026, 1.33 - p.y), 0.008); d = min(d, s);
+			for (int i = 0; i < 3; i++) d = min(d, smax(cone(p, SHOULDER + vec3(0.010, 0.0, 0.0), ELBOW, 0.074 - 0.005 * float(i), 0.052), abs(p.y - 1.395 + 0.062 * float(i) + 0.35 * (p.x - 0.21)) - 0.026, 0.010));
+			float tread = step(0.42, fract(atan(p.x, p.z) * 9.0 + step(0.5, fract((p.y - 0.95) / 0.0425)) * 0.5)); d -= 0.0030 * tread;
+		} else if (layer == 17) {                                         // 표지판 흉갑
+			d = smax(tube(p, 0.98, 1.40, vec2(0.168, 0.134), vec2(0.176, 0.140)), max(abs(p.y - 1.200) - 0.170, p.x - 0.152), 0.008);
+			d = smax(d, -p.z + 0.02, 0.004); d = smax(d, -ell(p - vec3(0.0, 1.420, 0.12), vec3(0.075, 0.075, 0.16)), 0.006);
+			d += 0.0030 * crease(w, vec3(4.0, 4.0, 4.0));
+			float s = smax(abs(torso(p) - 0.022) - 0.005, max(abs(p.x - 0.100) - 0.017, 1.33 - p.y), 0.004);
+			s = min(s, smax(abs(torso(p) - 0.020) - 0.004, max(abs(p.y - 1.10) - 0.014, 0.13 - p.x), 0.004)); d = min(d, s);
+		}
+		return d;
+	}
+	if (layer < 25) {                                                    // 바지
+		if (p.y > 1.12) return 0.10;
+		if (layer == 20) d = pant(p, 0.004, 0.010, 0.017, 0.060); else if (layer == 21) d = pant(p, 0.011, 0.018, 0.022, 0.060); else d = pant(p, 0.001, 0.003, 0.009, 0.070);
+		float knee = exp(-pow((p.y - 0.49) * 9.0, 2.0)); float cuff = smoothstep(0.26, 0.08, p.y); float groin = exp(-pow((p.y - 0.84) * 9.0, 2.0)) * smoothstep(0.15, 0.03, p.x);
+		d -= 0.0062 * crease(w, vec3(10.0, 20.0, 10.0)) * (0.30 + 0.8 * knee + 1.1 * cuff + 0.7 * groin);
+		d += 0.0035 * groin * sin((p.y - 0.55 * p.x) * 130.0);
+		if (layer == 21) {
+			vec3 q = p - vec3(0.176, 0.655, 0.012); q.xy = rot(q.xy, -0.06); d = min(d, rbox(q, vec3(0.026, 0.080, 0.062), 0.010)); d = min(d, rbox(q - vec3(0.004, 0.062, 0.0), vec3(0.027, 0.024, 0.066), 0.006));
+		}
+		if (layer == 22) d -= 0.0016 * noise(w * 60.0);
+		return min(d, smax(torso(p) - 0.0165, abs(p.y - 0.975) - 0.020, 0.004));
+	}
+	if (layer < 30) {                                                    // 신발
+		if (p.y > 0.55) return 0.15;
+		vec3 q = shoe(p);
+		if (layer == 25) {
+			d = min(smax(foot(p) - 0.003, p.y - 0.085, 0.003), upper(q, 0.007)); d = min(d, sole(q, 0.004, 0.0145));
+			d = min(d, smax(upper(q, 0.0105), max(abs(q.x) - 0.021, 0.055 - q.z), 0.003));
+			for (int i = 0; i < 4; i++) d = min(d, cone(vec3(abs(q.x), q.yz), vec3(0.0, 0.112 - 0.0125 * float(i), 0.064 + 0.0155 * float(i)), vec3(0.021, 0.106 - 0.0125 * float(i), 0.058 + 0.0155 * float(i)), 0.0034, 0.0030));
+		} else {
+			float top = layer == 26 ? 0.205 : 0.315; float g = layer == 26 ? 0.012 : 0.009;
+			d = min(foot(p) - 0.003, upper(q, g)); d = smin(d, smax(cone(p, vec3(0.110, 0.36, -0.020), ANKLE, layer == 26 ? 0.074 : 0.071, 0.052), p.y - top, 0.008), 0.02);
+			if (layer == 26) d = smin(d, ell(q - vec3(0.002, 0.050, 0.130), vec3(0.054, 0.046, 0.064)), 0.012);
+			d = smax(d, 0.012 - q.y, 0.004); d -= 0.0022 * crease(w, vec3(12.0, 30.0, 12.0));
+			d = min(d, sole(q, 0.009, 0.0185)); d = min(d, smax(d - 0.004, abs(p.y - top + 0.010) - 0.010, 0.003));
+			float n = layer == 26 ? 5.0 : 9.0;
+			for (float i = 0.0; i < n; i += 1.0) {
+				float y = 0.105 + 0.0215 * i; float z = 0.075 - 0.030 * smoothstep(0.10, 0.16, y); vec3 a = vec3(0.0, y, z);
+				float body = layer == 26 ? 0.0 : 0.0; vec3 s = vec3(abs(q.x), q.y, q.z);
+				d = min(d, smax(cone(vec3(s.x, s.y, 0.0), vec3(0.0, y, 0.0), vec3(0.020, y + 0.008 * (mod(i, 2.0) - 0.5), 0.0), 0.0030, 0.0030), max(d - 0.0045, -q.z), 0.002));
+			}
+		}
+		return d;
+	}
+	if (layer < 35) {                                                    // 정강이
+		if (p.y > 0.75) return 0.12;
+		float s = cone(p, vec3(0.104, 0.50, 0.012), vec3(0.116, 0.10, -0.018), 0.082, 0.060);
+		if (layer == 30) {
+			d = smax(s, max(abs(p.y - 0.300) - 0.150, 0.012 - p.z), 0.012); d = min(d, smax(s - 0.006, max(abs(p.y - 0.300) - 0.125, abs(p.x - 0.110) - 0.014), 0.008));
+			d = min(d, smax(s + 0.006, min(abs(p.y - 0.225), abs(p.y - 0.385)) - 0.011, 0.003));
+		} else {
+			d = smax(s, max(abs(p.y - 0.290) - 0.165, 0.006 - p.z), 0.006); d = min(d, smax(ell(p - vec3(0.103, 0.500, 0.030), vec3(0.070, 0.062, 0.076)), -p.z, 0.006));
+			for (int i = 0; i < 2; i++) d = min(d, smax(s - 0.005, max(abs(p.y - 0.18 - 0.20 * float(i)) - 0.011, 0.006 - p.z), 0.003));
+			d = min(d, smax(s + 0.008, min(abs(p.y - 0.225), abs(p.y - 0.345)) - 0.010, 0.003));
+		}
+		return d;
+	}
+	if (layer < 40) {                                                    // 장갑과 시계
+		if (p.y > 1.2 || p.y < 0.6) return 0.12;
+		if (layer == 37) {
+			if (w.x < 0.0) return 0.1 + abs(w.x);
+			vec3 dir = normalize(WRIST - ELBOW); vec3 c = WRIST - dir * 0.022; float along = dot(p - c, dir);
+			float s = cone(p, ELBOW, WRIST, 0.041, 0.0285); d = smax(s, abs(along) - 0.0095, 0.002);
+			vec3 q = p - c - vec3(0.006, 0.0, 0.0275); q.xz = rot(q.xz, 0.25); d = min(d, smax(length(q.xy) - 0.0185, abs(q.z) - 0.0055, 0.002)); return min(d, smax(abs(length(q.xy) - 0.0175) - 0.0022, abs(q.z) - 0.0075, 0.0015));
+		}
+		d = hand(p, 0.0035); float c = smax(cone(p, ELBOW, WRIST, 0.046, 0.033), p.y - 0.965, 0.005); d = smin(d, smax(c, 0.895 - p.y, 0.004), 0.010);
+		if (layer == 35) { d -= 0.0014 * crease(w, vec3(30.0)); d = min(d, smax(c - 0.003, abs(p.y - 0.934 - 0.2 * (p.x - 0.30)) - 0.006, 0.002)); }
+		else d -= 0.0022 * step(0.5, fract((p.y + p.x * 0.35 + 0.004 * noise(w * 30.0)) * 42.0));
+		return d;
+	}
+	if (layer < 45) {                                                    // 어깨
+		if (p.y < 1.0 || p.y > 1.7) return 0.12;
+		vec3 q = p - vec3(0.196, 1.412, -0.004); q.xy = rot(q.xy, 0.42);
+		if (layer == 40) {
+			d = smax(ell(q, vec3(0.080, 0.078, 0.086)), -0.012 - q.y, 0.012); d = min(d, smax(ell(q - vec3(0.018, -0.040, 0.0), vec3(0.064, 0.072, 0.074)), abs(q.y + 0.052) - 0.030, 0.010));
+			d = min(d, smax(abs(torso(p) - 0.024) - 0.004, max(abs(p.y - 1.345 - 0.30 * p.x) - 0.013, -p.z), 0.003));
+		} else {
+			for (int i = 0; i < 3; i++) { float f = float(i); vec3 s = q - vec3(0.010 * f, -0.034 * f, 0.0); d = min(d, smax(abs(ell(s, vec3(0.094 - 0.008 * f, 0.086, 0.096 - 0.006 * f))) - 0.003, max(-0.014 - s.y, -0.075 - s.x), 0.003)); }
+			vec3 s = p - vec3(0.118, 1.500, 0.0); s.xy = rot(s.xy, 0.25); d = min(d, rbox(s, vec3(0.0045, 0.040, 0.075), 0.004));
+			d = min(d, smax(abs(torso(p) - 0.024) - 0.004, max(abs(p.y - 1.330 - 0.36 * p.x) - 0.013, -p.z), 0.003));
+		}
+		return d;
+	}
+	if (layer < 50) {                                                    // 목
+		if (p.y < 1.05 || p.y > 1.75) return 0.12;
+		if (layer == 45) {
+			for (int i = 0; i < 2; i++) { vec3 q = w - vec3(0.0, 1.488 + 0.036 * float(i), 0.006 - 0.004 * float(i)); q.yz = rot(q.yz, 0.22 - 0.30 * float(i)); q.xy = rot(q.xy, 0.10 - 0.20 * float(i)); float t = length(q.xz * vec2(1.0, 0.92)) - 0.076 + 0.010 * float(i); d = smin(d, length(vec2(t, q.y * 0.86)) - 0.0265, 0.006); }
+			vec3 a = w - vec3(0.040, 0.0, 0.0); float tail = cone(vec3(a.x * 0.55, a.y, a.z), vec3(0.0, 1.470, 0.082), vec3(0.010, 1.235, 0.134), 0.017, 0.019); tail = smax(tail, 1.232 - w.y, 0.004); d = smin(d, tail, 0.010);
+			d -= 0.0040 * crease(w, vec3(10.0, 34.0, 10.0)) + 0.0010 * sin(w.y * 900.0 + w.x * 300.0);
+		} else {
+			d = cone(p, vec3(0.0, 1.455, -0.022), vec3(0.0, 1.565, -0.008), 0.074, 0.066); d = smin(d, smax(torso(p) - 0.018, length(p.xz) - 0.128 + 0.25 * max(p.z, 0.0) * 0.0, 0.006), 0.02); d = smax(d, p.y - 1.560 + 0.25 * p.z, 0.005); d = smax(d, 1.372 - p.y, 0.005);
+			vec2 g = vec2(atan(w.x, w.z + 0.02) * 13.0, w.y * 120.0); g.x += step(0.5, fract(g.y * 0.5)) * 0.5; d -= 0.0022 * smoothstep(0.18, 0.02, abs(length(fract(g) - 0.5) - 0.30));
+		}
+		return d;
+	}
+	if (layer < 55) {                                                    // 머리에 쓰는 것
+		if (p.y < 1.40) return 0.12;
+		if (layer == 50) {
+			d = ell(p - vec3(0.0, 1.688, -0.004), vec3(0.116, 0.128, 0.138)); d = smin(d, ell(p - vec3(0.0, 1.610, 0.048), vec3(0.088, 0.062, 0.096)), 0.05); d = smax(d, 1.556 - p.y, 0.012);
+			float v = max(abs(p.y - 1.676 + 0.25 * max(p.x - 0.05, 0.0)) - 0.037, max(p.x - 0.100, -p.z)); d += 0.005 * smoothstep(0.004, -0.004, v); d = min(d, smax(d - 0.004, abs(v) - 0.0035, 0.002));
+			for (int i = 0; i < 3; i++) d += 0.004 * smoothstep(0.004, 0.001, max(abs(p.y - 1.592 + 0.011 * float(i)) - 0.002, p.x - 0.026)) * step(0.0, p.z);
+		} else if (layer == 51) {
+			d = smax(ell(p - vec3(0.0, 1.722, -0.008), vec3(0.100, 0.094, 0.122)), 1.720 - p.y, 0.006); vec3 q = p - vec3(0.0, 1.718 - 0.9 * p.x * p.x, 0.012); q.yz = rot(q.yz, 0.10);
+			d = min(d, smax((length(q.xz / vec2(0.114, 0.152)) - 1.0) * 0.11, abs(q.y) - 0.0042, 0.003)); d = smin(d, smax(ell(p - vec3(0.0, 1.724, -0.008), vec3(0.103, 0.101, 0.126)), max(abs(abs(p.x) - 0.022) - 0.007, 1.735 - p.y), 0.005), 0.005);
+			d = min(d, cone(p, vec3(0.080, 1.700, 0.004), vec3(0.036, 1.562, 0.046), 0.0035, 0.0035)); d = min(d, cone(p, vec3(0.036, 1.562, 0.046), vec3(0.0, 1.548, 0.062), 0.0035, 0.0035));
+		} else if (layer == 52) {
+			d = ell(p - vec3(0.0, 1.712, -0.010), vec3(0.106, 0.102, 0.130)); float edge = 1.700 - 0.045 * smoothstep(0.055, -0.02, p.z); d = smin(d, ell(p - vec3(0.0, edge + 0.004, -0.004), vec3(0.112, 0.016, 0.137)), 0.016); d = smax(d, edge - p.y, 0.004); d -= 0.0015 * crease(w, vec3(18.0));
+			d = min(d, smax(ell(p - vec3(0.0, 1.712, -0.010), vec3(0.1085, 0.1045, 0.1325)), abs(p.y - 1.728) - 0.0085, 0.002));
+			d = min(d, cone(p, vec3(0.082, 1.690, 0.010), vec3(0.040, 1.566, 0.048), 0.0050, 0.0045)); d = min(d, ell(p - vec3(0.0, 1.560, 0.074), vec3(0.030, 0.012, 0.014))); d = min(d, cone(p, vec3(0.040, 1.566, 0.048), vec3(0.020, 1.560, 0.074), 0.0042, 0.0042));
+		} else {
+			d = smax(ell(p - vec3(0.0, 1.665, 0.010), vec3(0.106, 0.150, 0.140)), max(1.548 - p.y, -0.030 - p.z), 0.008); d = smin(d, smax(ell(p - vec3(0.0, 1.720, -0.010), vec3(0.092, 0.092, 0.112)), 1.70 - p.y, 0.005), 0.008);
+			d = min(d, rbox(p - vec3(0.0, 1.672, 0.142), vec3(0.058, 0.034, 0.014), 0.006)); d = max(d, -rbox(p - vec3(0.0, 1.672, 0.160), vec3(0.047, 0.023, 0.012), 0.003)); d = min(d, ell(p - vec3(0.107, 1.700, 0.0), vec3(0.012, 0.018, 0.018))); d += 0.0012 * crease(w, vec3(7.0));
+		}
+		return d;
+	}
+	if (layer < 60) {                                                    // 얼굴에 쓰는 것
+		if (p.y < 1.40) return 0.12;
+		if (layer == 55) {
+			vec2 q = p.xy - vec2(0.0335, 1.6665); vec2 e = abs(q) - vec2(0.0225, 0.0165) + 0.010; float r = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - 0.010; float z = p.z - 0.1010 + 4.0 * p.x * p.x;
+			d = smax(abs(r) - 0.0020, abs(z) - 0.0024, 0.001); d = min(d, cone(p, vec3(0.0, 1.672, 0.1035), vec3(0.0115, 1.671, 0.1005), 0.0018, 0.0018)); return min(d, cone(p, vec3(0.056, 1.672, 0.088), vec3(0.0815, 1.668, -0.005), 0.0021, 0.0021));
+		} else if (layer == 56) {
+			float f = smax(ell(p - vec3(0.0, 1.670, 0.030), vec3(0.080, 0.110, 0.092)), max(abs(p.y - 1.672 + 0.012 * smoothstep(0.02, 0.0, p.x) * -1.0) - 0.0285, 0.020 - p.z), 0.008); d = f; float v = max(abs(p.y - 1.673) - 0.0195, p.x - 0.060); d += 0.004 * smoothstep(0.002, -0.002, v);
+			return min(d, smax(skull(p, 0.012), abs(p.y - 1.680) - 0.0125, 0.003));
+		} else if (layer == 57) {
+			d = ell(p - vec3(0.0, 1.606, 0.064), vec3(0.050, 0.046, 0.060)); d = smin(d, cone(p, vec3(0.0, 1.652, 0.094), vec3(0.0, 1.615, 0.116), 0.017, 0.016), 0.026); d -= 0.0012 * smoothstep(0.25, 0.0, abs(fract(p.y * 70.0) - 0.5));
+			float s = min(abs((p.y - 1.622) * 0.632 - (p.x - 0.040) * 0.775), abs((p.y - 1.592) * 0.885 - (p.x - 0.040) * 0.466)) - 0.0024;      // 귀에 거는 끈
+			return min(d, smax(abs(head(p, false) - 0.0025) - 0.0022, max(s, max(0.036 - p.x, -0.004 - p.z)), 0.001));
+		}
+		d = ell(p - vec3(0.0, 1.645, 0.018), vec3(0.079, 0.098, 0.096)); d = smin(d, ell(p - vec3(0.0, 1.592, 0.072), vec3(0.040, 0.036, 0.046)), 0.03); d = smax(d, p.y - 1.728, 0.008); d = smax(d, -0.004 - p.z, 0.006);
+		vec3 q = p - vec3(0.0345, 1.671, 0.100); q.xz = rot(q.xz, 0.30); d = smin(d, smax(length(q.xy) - 0.0290, abs(q.z) - 0.0120, 0.004), 0.004); d = max(d, -smax(length(q.xy) - 0.0220, abs(q.z - 0.012) - 0.0060, 0.001));
+		vec3 f = p - vec3(0.052, 1.578, 0.094); f.xz = rot(f.xz, 0.65); d = min(d, smax(length(f.xy) - 0.0300, abs(f.z) - 0.0190, 0.004)); d = min(d, smax(length(f.xy) - 0.0325, abs(f.z - 0.010) - 0.0035, 0.002)); d = min(d, smax(length(p.xy - vec2(0.0, 1.590)) - 0.0170, abs(p.z - 0.118) - 0.0100, 0.003));
+		return min(d, smax(skull(p, 0.011), min(abs(p.y - 1.695), abs(p.y - 1.640)) - 0.0070, 0.003));
+	}
+	if (layer == 60) {                                                   // 머리카락
+		if (p.y < 1.50) return 0.12;
+		d = skull(p, 0.013); d = smin(d, ell(w - vec3(0.010, 1.755, 0.010), vec3(0.070, 0.050, 0.085)), 0.04); d = smax(d, -ell(p - vec3(0.0, 1.640, 0.105), vec3(0.0760, 0.088, 0.086)), 0.010);
+		d = smax(d, 1.652 - p.y + 0.30 * min(p.z + 0.03, 0.0) + 1.50 * max(p.z - 0.002, 0.0), 0.008); d = smax(d, -ell(p - vec3(0.086, 1.655, 0.000), vec3(0.018, 0.030, 0.020)), 0.006);
+		for (int i = 0; i < 8; i++) {
+			float f = float(i) / 7.0; float x = mix(-0.060, 0.062, f); float j = hash(vec3(float(i), 3.0, 1.0));
+			vec3 a = vec3(x * 0.80 - 0.012, 1.768 - 0.10 * abs(x), 0.030); vec3 b = vec3(x * 1.02 - 0.006, 1.752 - 0.12 * abs(x), 0.080 - 5.0 * x * x); vec3 c = vec3(x * 1.08 + 0.010 + 0.008 * j, 1.722 - 0.016 * j - 0.10 * abs(x), 0.094 - 9.0 * x * x);
+			d = smin(d, smin(cone(w, a, b, 0.024, 0.0135), cone(w, b, c, 0.0135, 0.0030), 0.008), 0.007);
+		}
+		vec3 g = w; g.x += 0.25 * (w.z - 0.02); d -= 0.0042 * (noise(vec3(g.x * 150.0, w.y * 16.0, w.z * 34.0)) - 0.5) + 0.0045 * (noise(vec3(g.x * 60.0, w.y * 12.0, w.z * 20.0) + 5.0) - 0.5);
+		return d;
+	}
+	// 가방: 65~67 등 뒤의 짐, 68~70 앞으로 온 멜빵
+	if (layer < 68) {
+		vec3 q = p; q.z = -p.z;
+		if (layer == 65) {
+			d = rbox(q - vec3(0.0, 1.225, 0.185), vec3(0.150, 0.205, 0.070), 0.055); d = min(d, rbox(q - vec3(0.0, 1.135, 0.262), vec3(0.118, 0.090, 0.026), 0.022)); d -= 0.0020 * crease(w, vec3(9.0));
+			d += 0.0022 * smoothstep(0.004, 0.001, abs(q.y - 1.335 + 1.6 * q.x * q.x)); d += 0.0022 * smoothstep(0.004, 0.001, abs(q.y - 1.200)) * step(0.262, q.z);
+			d = min(d, length(vec2(length(vec2(q.x, q.y - 1.440)) - 0.026, q.z - 0.150)) - 0.0065);
+		} else {
+			bool army = layer == 67; vec3 h = army ? vec3(0.180, 0.255, 0.095) : vec3(0.150, 0.265, 0.090);
+			d = rbox(q - vec3(0.0, 1.265, 0.200), h, 0.060); d = smin(d, rbox(q - vec3(0.0, 1.545 - (army ? 0.020 : 0.0), 0.195), vec3(h.x - 0.006, 0.050, 0.098), 0.040), 0.012);
+			d = min(d, rbox(q - vec3(0.0, 1.160, 0.305), vec3(0.112, 0.105, 0.036), 0.026)); d = min(d, rbox(q - vec3(0.0, 1.250, 0.318), vec3(0.116, 0.022, 0.030), 0.010));
+			d = min(d, rbox(q - vec3(h.x + 0.022, 1.150, 0.195), vec3(0.036, army ? 0.110 : 0.085, 0.060), 0.026)); d -= 0.0028 * crease(w, vec3(9.0));
+			for (int i = 0; i < 2; i++) d = min(d, smax(d - 0.0040, max(abs(q.x - 0.075) - 0.0105, 0.02 - q.z), 0.002));
+			if (army) d = min(d, rbox(q - vec3(0.0, 1.420, 0.302), vec3(0.092, 0.045, 0.026), 0.018));
+			else { vec3 r = q - vec3(0.0, 0.952, 0.225); float c = smax(length(r.yz) - 0.066, abs(r.x) - 0.205, 0.016); c += 0.004 * smoothstep(0.004, 0.0, abs(fract(length(r.yz) * 62.0) - 0.5) * 0.016) * step(0.200, abs(r.x)); d = min(d, c); d = min(d, smax(length(r.yz) - 0.070, abs(abs(r.x) - 0.110) - 0.010, 0.003)); }
+		}
+		return d;
+	}
+	if (p.y < 0.95 || p.y > 1.7) return 0.12;
+	float wide = layer == 68 ? 0.0195 : 0.0255; float s = torso(p) - 0.0335; float side = abs(p.x - strap_x(p.y)) - wide;
+	d = smax(abs(s) - 0.0060, max(side, 1.090 - p.y), 0.005); d = smax(d, -p.z - 0.07, 0.005);
+	d = min(d, smax(abs(s) - 0.0085, max(side + 0.005, abs(p.y - 1.225) - 0.012), 0.003));
+	if (layer > 68) { d = min(d, smax(abs(s) - 0.0045, max(abs(p.y - 1.330) - 0.0090, p.x - 0.12), 0.003)); d = min(d, smax(abs(s) - 0.0100, max(abs(p.y - 1.330) - 0.0140, p.x - 0.020), 0.003)); d = min(d, smax(abs(torso(p) - 0.030) - 0.006, max(abs(p.y - 1.020) - 0.016, -0.06 - p.z), 0.004)); }
+	return d;
+}
+
+struct Skin { vec3 col; float spec; float gloss; };
+float band(float x, float w) { return smoothstep(w, w * 0.45, abs(x)); }
+float weave(vec3 p, float k) { return 0.93 + 0.14 * noise(vec3(p.x * k, p.y * k * 0.35, p.z * k)); }
+float dash(float x, float k) { return smoothstep(0.30, 0.42, abs(fract(x * k) - 0.5)); }
+
+Skin paint(vec3 w, vec3 n) {
+	vec3 p = mirror(w); Skin s; s.spec = 0.06; s.gloss = 12.0; s.col = vec3(0.6); float grime = noise(w * 7.0 + 3.0) * 0.6 + noise(w * 23.0) * 0.4;
+	bool front = n.z > -0.2;
+	if (layer == 10) {
+		s.col = vec3(0.70, 0.235, 0.185) * weave(w, 420.0) * (0.86 + 0.24 * grime); float c = ell(p - vec3(0.0, 1.520, 0.022), vec3(0.086, 0.074, 0.100)); s.col *= mix(0.72, 1.0, smoothstep(0.0, 0.0022, abs(c - 0.002)));
+		s.col *= 1.0 - 0.35 * band(p.y - 0.922, 0.0022); s.col *= 1.0 - 0.30 * band(p.x - 0.150 - 2.2 * pow(p.y - 1.360, 2.0), 0.0020) * step(1.28, p.y);
+	} else if (layer == 11) {
+		s.col = vec3(0.30, 0.200, 0.135) * (0.70 + 0.62 * grime); s.col = mix(s.col, vec3(0.44, 0.32, 0.23), 0.35 * smoothstep(0.60, 0.75, noise(w * 40.0) * 0.5 + grime * 0.5)); s.spec = 0.34; s.gloss = 22.0;
+		float z = abs(w.x - 0.004); if (front && z < 0.0055 && p.y < 1.462) { s.col = mix(vec3(0.62, 0.58, 0.48), vec3(0.25), step(0.5, fract(p.y * 190.0))); s.spec = 0.8; }
+		s.col *= 1.0 - 0.45 * band(p.x - 0.150 - 2.2 * pow(p.y - 1.350, 2.0), 0.0025) * step(1.27, p.y); s.col *= 1.0 - 0.5 * band(p.y - 0.957, 0.0022);
+		float pk = abs(p.y - 1.055 - 0.85 * (p.x - 0.09)); if (front && p.x > 0.062 && p.x < 0.122) { s.col = mix(s.col, vec3(0.55, 0.52, 0.44), band(pk, 0.0035)); s.col *= 1.0 - 0.5 * band(pk - 0.0060, 0.0025); }
+	} else if (layer == 12) {
+		s.col = vec3(0.86, 0.66, 0.17) * (0.90 + 0.16 * grime); s.spec = 0.42; s.gloss = 30.0; s.col *= 1.0 - 0.35 * band(w.x - 0.032, 0.0022) * step(p.y, 1.46) * float(front);
+		for (int i = 0; i < 6; i++) if (front && length(vec2(w.x - 0.012, p.y - 1.40 + 0.115 * float(i))) < 0.0085) { s.col = vec3(0.92, 0.90, 0.82); s.spec = 0.8; }
+		s.col *= 1.0 - 0.4 * band(p.x - 0.152 - 2.2 * pow(p.y - 1.350, 2.0), 0.0022) * step(1.27, p.y); if (front && p.x > 0.070 && p.x < 0.160) { s.col *= 1.0 - 0.45 * band(p.y - 0.930, 0.0025); s.col *= 1.0 - 0.3 * band(p.y - 0.905, 0.0018); }
+	} else if (layer == 13) {
+		s.col = vec3(0.86, 0.80, 0.68) * (0.80 + 0.32 * fuzz(w)) * (0.88 + 0.2 * grime); s.spec = 0.0; if (front && abs(w.x - 0.004) < 0.0050 && p.y < 1.462) s.col = mix(vec3(0.42, 0.33, 0.24), vec3(0.24, 0.18, 0.13), step(0.5, fract(p.y * 150.0)));
+		if (p.y < 0.872) s.col *= vec3(0.60, 0.50, 0.40); if (p.x > 0.24 && p.y < 0.945) s.col *= vec3(0.60, 0.50, 0.40);
+	} else if (layer == 14) {
+		s.col = vec3(0.185, 0.212, 0.262) * weave(w, 300.0) * (0.85 + 0.3 * grime); s.spec = 0.10; if (front && abs(p.y - 1.262) < 0.0145 && p.x < 0.070) { s.col = vec3(0.80, 0.82, 0.80); }
+		if (front && p.y < 1.235 && p.y > 1.10) s.col *= 1.0 - 0.35 * band(fract(p.y * 36.0) - 0.5, 0.10) * step(p.x, 0.125); s.col *= 1.0 - 0.4 * band(p.y - 1.082, 0.0022);
+		if (p.x > 0.070 && p.x < 0.118 && p.y > 1.375) s.col *= 0.72 + 0.4 * step(0.5, fract(p.y * 70.0));
+	} else if (layer == 15) {
+		s.col = vec3(0.135, 0.147, 0.172) * (0.85 + 0.3 * grime); s.spec = 0.45; s.gloss = 26.0; float cloth = smin(trunk(p, 0.0205, 0.915, vec2(0.176, 0.122)), sleeve(p, 0.019, 0.019, 0.016, 0.9), 0.025); if (cloth < 0.0) { s.col = vec3(0.115, 0.125, 0.150) * weave(w, 300.0); s.spec = 0.04; }
+		else { s.col *= mix(1.0, 1.7, smoothstep(0.62, 0.72, noise(w * vec3(60.0, 12.0, 60.0)))); if (front && abs(p.y - 1.348) < 0.0165 && p.x < 0.072) s.col = vec3(0.82, 0.83, 0.80); }
+	} else if (layer == 16) {
+		s.col = vec3(0.128, 0.128, 0.133) * (0.75 + 0.5 * grime); s.spec = 0.20; s.gloss = 14.0; s.col = mix(s.col, vec3(0.30, 0.27, 0.23), 0.45 * smoothstep(0.55, 0.75, grime));
+	} else if (layer == 17) {
+		s.col = vec3(0.110, 0.400, 0.255); s.spec = 0.40; s.gloss = 34.0; bool plate = p.z > 0.02 && torso(p) > 0.0290 && p.y > 1.026;
+		if (plate) {
+			vec2 q = vec2(w.x, p.y - 1.195); vec2 e = abs(q) - vec2(0.138, 0.158) + 0.02; float o = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - 0.02; float ink = band(o, 0.0045);
+			vec2 a = q - vec2(-0.045, -0.02); float shaft = max(abs(a.x) - 0.0105, max(a.y - 0.055, -0.085 - a.y)); float tip = max(abs(a.x) + (a.y - 0.092) * 0.85, 0.052 - a.y); ink = max(ink, step(min(shaft, tip), 0.0));
+			for (int i = 0; i < 3; i++) { vec2 b = q - vec2(0.058, 0.040 - 0.045 * float(i)); ink = max(ink, step(max(abs(b.x) - 0.052 + 0.012 * float(i), abs(b.y) - 0.0085 + 0.0025 * float(i)), 0.0) * step(0.18, fract(b.x * 58.0))); }
+			s.col = mix(s.col, vec3(0.88, 0.89, 0.85), ink); float worn = smoothstep(0.60, 0.68, noise(w * 13.0) * 0.6 + noise(w * 47.0) * 0.4); s.col = mix(s.col, vec3(0.40, 0.25, 0.16), worn * 0.85); s.spec *= 1.0 - worn;
+			for (int i = 0; i < 2; i++) if (length(vec2(p.x - 0.122, p.y - 1.055 - 0.285 * float(i))) < 0.0075) { s.col = vec3(0.62, 0.63, 0.62); s.spec = 0.9; }
+		} else { s.col = vec3(0.42, 0.33, 0.22) * (0.6 + 0.6 * step(0.5, fract((p.y + p.z) * 80.0))); s.spec = 0.03; }
+	} else if (layer < 25) {
+		float seam = band(p.x - 0.128 - 0.10 * (0.93 - p.y) * 0.0 - 0.012 * smoothstep(0.9, 0.5, p.y), 0.0020);
+		float pocket = length(vec2(p.x - 0.158, p.y - 0.972)) - 0.066;
+		if (layer == 20) {
+			s.col = vec3(0.225, 0.300, 0.440) * weave(w, 700.0); float fade = smoothstep(0.55, 0.95, noise(w * 5.0) * 0.4 + 0.75 * exp(-pow((p.x - 0.100) * 17.0, 2.0)) * smoothstep(0.35, 0.65, p.y) * smoothstep(0.95, 0.75, p.y)); s.col = mix(s.col, vec3(0.44, 0.53, 0.66) * weave(w, 700.0), 0.75 * fade);
+			s.col *= 0.82 + 0.30 * smoothstep(-0.2, 0.4, crease(w, vec3(10.0, 20.0, 10.0))); vec3 thread = vec3(0.74, 0.54, 0.28);
+			if (front) {
+				s.col = mix(s.col, thread, 0.8 * band(pocket - 0.004, 0.0013) * dash(p.y + p.x, 190.0) * step(p.y, 0.955)); s.col *= 1.0 - 0.45 * band(pocket, 0.0020) * step(p.y, 0.955);
+				float fly = abs(w.x - 0.026 + 6.0 * pow(max(0.895 - p.y, 0.0), 1.5)); s.col = mix(s.col, thread, 0.8 * band(fly, 0.0013) * dash(p.y, 190.0) * step(0.868, p.y) * step(p.y, 0.955) * step(0.0, w.x)); s.col *= 1.0 - 0.5 * band(w.x, 0.0020) * step(0.80, p.y);
+				if (length(vec2(w.x, p.y - 0.975)) < 0.0085) { s.col = vec3(0.70, 0.52, 0.30); s.spec = 0.9; }
+			}
+			s.col *= 1.0 - 0.45 * band(p.y - 0.956, 0.0022); s.col = mix(s.col, thread, 0.7 * band(p.y - 0.082, 0.0013) * dash(p.x, 190.0)); s.col *= 1.0 - 0.30 * band(p.y - 0.077, 0.0020);
+			for (int i = 0; i < 2; i++) if (abs(p.x - 0.045 - 0.075 * float(i)) < 0.0055 && p.y > 0.952) s.col *= 0.80;
+		} else if (layer == 21) {
+			s.col = vec3(0.385, 0.365, 0.275) * weave(w, 420.0) * (0.86 + 0.26 * grime); if (front) { s.col *= 1.0 - 0.45 * band(pocket, 0.0024) * step(p.y, 0.955); s.col *= 1.0 - 0.5 * band(w.x, 0.0020) * step(0.80, p.y); }
+			s.col *= 1.0 - 0.45 * band(p.y - 0.956, 0.0022); s.col *= 1.0 - 0.35 * max(band(p.y - 0.560, 0.0020), band(p.y - 0.430, 0.0020)); if (length(vec2(w.x, p.y - 0.975)) < 0.0080) s.col = vec3(0.16, 0.15, 0.12); s.col = mix(s.col, vec3(0.25, 0.20, 0.14), 0.45 * smoothstep(0.45, 0.10, p.y) * grime);
+		} else {
+			s.col = vec3(0.155, 0.130, 0.120) * (0.72 + 0.6 * grime); s.spec = 0.42; s.gloss = 20.0; s.col *= 1.0 - 0.4 * band(p.y - 0.956, 0.0022); if (front) { s.col *= 1.0 - 0.5 * band(pocket, 0.0022) * step(p.y, 0.955); s.col *= 1.0 - 0.5 * band(w.x, 0.0020) * step(0.80, p.y); }
+			s.col *= 1.0 - 0.45 * max(band(p.y - 0.575, 0.0022), band(p.y - 0.430, 0.0022)); if (length(vec2(w.x, p.y - 0.975)) < 0.0085) { s.col = vec3(0.60, 0.60, 0.58); s.spec = 0.9; }
+		}
+		s.col *= 1.0 - 0.22 * seam * float(layer != 20); s.col = mix(s.col, s.col * vec3(0.74, 0.66, 0.56), 0.5 * smoothstep(0.35, 0.05, p.y) * grime * 1.6);
+	} else if (layer < 30) {
+		vec3 q = shoe(p);
+		if (layer == 25) {
+			s.col = vec3(0.80, 0.81, 0.83) * (0.86 + 0.2 * grime); if (q.y < 0.0292) { s.col = vec3(0.88, 0.87, 0.83) * (0.85 + 0.2 * grime); if (abs(q.y - 0.019) < 0.0025) s.col = vec3(0.72, 0.22, 0.18); }
+			else { if (abs(q.x) > 0.022 && q.z < 0.10 && q.z > 0.0 && abs(fract((q.z + q.y * 0.8) * 28.0) - 0.5) < 0.17) s.col = vec3(0.24, 0.28, 0.36); if (q.z > 0.128) s.col *= 0.84; s.col *= 1.0 - 0.4 * band(q.z - 0.128, 0.0025); if (abs(q.x) < 0.0165 && q.y > 0.060) s.col *= 0.80; }
+		} else {
+			s.col = (layer == 26 ? vec3(0.520, 0.350, 0.205) : vec3(0.120, 0.118, 0.125)) * (0.72 + 0.55 * grime); s.spec = layer == 26 ? 0.10 : 0.40; s.gloss = 20.0; if (layer == 26 && q.z > 0.112 && q.y > 0.030) { s.col *= 0.72; s.spec = 0.25; }
+			if (q.y < 0.0372) { s.col = vec3(0.145, 0.135, 0.125) * (0.8 + 0.3 * grime); if (fract(atan(q.x, q.z - 0.055) * 9.0) > 0.62 && q.y < 0.020) s.col *= 0.45; } else if (q.y > 0.095 && abs(q.x) < 0.0235 && q.z > 0.0) { s.col *= 0.80; float r = abs(fract((q.y - 0.105) / 0.0215 + 0.5) - 0.5); if (r < 0.20) s.col = layer == 26 ? vec3(0.80, 0.70, 0.46) : vec3(0.060); if (r < 0.16 && abs(abs(q.x) - 0.0205) < 0.0030) { s.col = vec3(0.70, 0.62, 0.42); s.spec = 0.9; } }
+		}
+		s.col = mix(s.col, vec3(0.36, 0.30, 0.23), 0.45 * smoothstep(0.075, 0.0, p.y) * grime);
+	} else if (layer < 35) {
+		s.col = layer == 30 ? vec3(0.215, 0.255, 0.300) * (0.85 + 0.3 * grime) : vec3(0.52, 0.54, 0.56) * (0.62 + 0.6 * grime); s.spec = layer == 30 ? 0.32 : 0.65; s.gloss = 24.0; if (p.z < 0.012) { s.col = vec3(0.110, 0.110, 0.115); s.spec = 0.05; }
+		if (layer == 31) { float r = smoothstep(0.56, 0.68, noise(w * 15.0) * 0.6 + noise(w * 50.0) * 0.4); s.col = mix(s.col, vec3(0.42, 0.25, 0.15), 0.8 * r); s.spec *= 1.0 - r; for (int i = 0; i < 2; i++) if (min(length(vec2(p.x - 0.070, p.y - 0.18 - 0.20 * float(i))), length(vec2(p.x - 0.152, p.y - 0.18 - 0.20 * float(i)))) < 0.0060) { s.col = vec3(0.74); s.spec = 1.0; } }
+	} else if (layer < 40) {
+		if (layer == 35) { s.col = vec3(0.330, 0.250, 0.165) * (0.75 + 0.5 * grime); s.spec = 0.22; s.gloss = 18.0; if (abs(p.y - 0.934 - 0.2 * (p.x - 0.30)) < 0.006) s.col *= 0.55; }
+		else if (layer == 36) { s.col = vec3(0.62, 0.61, 0.58) * (0.78 + 0.36 * grime); float k = fract((p.y + p.x * 0.35 + 0.004 * noise(w * 30.0)) * 42.0); s.col *= mix(0.62, 1.0, smoothstep(0.0, 0.12, min(k, 1.0 - k))); s.spec = 0.32; s.gloss = 24.0; }
+		else { vec3 dir = normalize(WRIST - ELBOW); vec3 q = p - WRIST + dir * 0.022 - vec3(0.006, 0.0, 0.0275); q.xz = rot(q.xz, 0.25); s.col = vec3(0.115, 0.115, 0.125); s.spec = 0.15; float r = length(q.xy); if (q.z > 0.0035) { s.spec = 0.9; s.gloss = 40.0; if (r > 0.0150) s.col = vec3(0.68, 0.69, 0.70); else { s.col = vec3(0.90, 0.90, 0.86); if (max(abs(q.x) - 0.0010, abs(q.y - 0.005) - 0.006) < 0.0 || max(abs(q.y) - 0.0010, abs(q.x - 0.004) - 0.005) < 0.0) s.col = vec3(0.08); } } }
+	} else if (layer < 45) {
+		s.col = layer == 40 ? vec3(0.178, 0.190, 0.205) * (0.85 + 0.3 * grime) : vec3(0.52, 0.54, 0.56) * (0.62 + 0.6 * grime); s.spec = layer == 40 ? 0.36 : 0.65; s.gloss = 24.0;
+		if (torso(p) < 0.030 && p.x < 0.145) { s.col = vec3(0.24, 0.20, 0.15); s.spec = 0.05; } else if (layer == 41) { float r = smoothstep(0.56, 0.68, noise(w * 15.0) * 0.6 + noise(w * 50.0) * 0.4); s.col = mix(s.col, vec3(0.42, 0.25, 0.15), 0.8 * r); s.spec *= 1.0 - r; }
+	} else if (layer < 50) {
+		if (layer == 45) { s.col = vec3(0.66, 0.225, 0.215) * (0.80 + 0.32 * step(0.45, fract((w.y + 0.35 * abs(fract(w.x * 60.0) - 0.5) * 0.03) * 145.0))) * (0.86 + 0.22 * grime); s.spec = 0.0; if (w.y < 1.262 && w.x > 0.0) s.col = mix(s.col, vec3(0.86, 0.80, 0.68), step(0.5, fract(w.y * 62.0))); }
+		else { vec2 g = vec2(atan(w.x, w.z + 0.02) * 13.0, w.y * 120.0); g.x += step(0.5, fract(g.y * 0.5)) * 0.5; float r = smoothstep(0.17, 0.05, abs(length(fract(g) - 0.5) - 0.30)); s.col = mix(vec3(0.13, 0.13, 0.14), vec3(0.68, 0.70, 0.72), r) * (0.75 + 0.4 * grime); s.spec = 0.7 * r; s.gloss = 24.0; }
+	} else if (layer < 55) {
+		if (layer == 50) {
+			s.col = vec3(0.68, 0.205, 0.165) * (0.92 + 0.12 * grime); s.spec = 0.85; s.gloss = 60.0; float v = max(abs(p.y - 1.676 + 0.25 * max(p.x - 0.05, 0.0)) - 0.037, max(p.x - 0.100, -p.z)); if (v < -0.001) { s.col = mix(vec3(0.045, 0.055, 0.070), vec3(0.30, 0.38, 0.46), smoothstep(1.66, 1.715, p.y + 0.12 * w.x)); s.spec = 1.4; } else if (v < 0.0045) { s.col = vec3(0.075); s.spec = 0.2; }
+			else if (abs(p.x - 0.030) < 0.0085 && p.y > 1.71) s.col = vec3(0.88, 0.87, 0.84); if (p.y < 1.570) s.col = vec3(0.08); if (max(abs(p.y - 1.581) - 0.016, p.x - 0.029) < 0.0 && p.z > 0.0) s.col = vec3(0.10);
+		} else if (layer == 51) { s.col = vec3(0.90, 0.72, 0.22) * (0.88 + 0.18 * grime); s.spec = 0.50; s.gloss = 34.0; if (p.y < 1.700) { s.col = vec3(0.14); s.spec = 0.05; } if (length(vec2(w.x, p.y - 1.752)) < 0.014 && p.z > 0.0) { s.col = vec3(0.20, 0.42, 0.30); } }
+		else if (layer == 52) { s.col = vec3(0.315, 0.345, 0.235); float k = noise(w * 21.0); float j = noise(w * 24.0 + 21.0); s.col = k > 0.60 ? vec3(0.215, 0.185, 0.125) : (j > 0.60 ? vec3(0.150, 0.175, 0.120) : s.col); s.col *= weave(w, 300.0) * (0.9 + 0.2 * grime); s.spec = 0.03; if (abs(p.y - 1.728) < 0.0085) s.col = vec3(0.165, 0.170, 0.115); if (p.y < 1.655) s.col = vec3(0.205, 0.205, 0.140); }
+		else { s.col = vec3(0.44, 0.46, 0.48) * (0.60 + 0.65 * grime); s.spec = 0.45; s.gloss = 22.0; if (max(p.x - 0.0475, abs(p.y - 1.672) - 0.0235) < 0.0 && p.z > 0.12) { s.col = vec3(0.035, 0.085, 0.060) + 0.10 * smoothstep(1.665, 1.69, p.y + 0.3 * w.x); s.spec = 1.4; s.gloss = 50.0; } s.col = mix(s.col, vec3(0.36, 0.22, 0.14), 0.7 * smoothstep(0.60, 0.70, noise(w * 18.0) * 0.6 + noise(w * 60.0) * 0.4)); }
+	} else if (layer < 60) {
+		if (layer == 55) { s.col = vec3(0.27, 0.27, 0.30); s.spec = 0.8; s.gloss = 30.0; }
+		else if (layer == 56) { s.col = vec3(0.135, 0.140, 0.150); s.spec = 0.15; if (max(abs(p.y - 1.673) - 0.0200, p.x - 0.0605) < 0.0 && p.z > 0.02) { s.col = mix(vec3(0.14, 0.33, 0.52), vec3(0.62, 0.82, 0.95), smoothstep(1.660, 1.690, p.y + 0.18 * w.x)); s.spec = 1.4; s.gloss = 60.0; } }
+		else if (layer == 57) { s.col = vec3(0.90, 0.91, 0.91) * (0.90 + 0.12 * grime); if (abs(p.y - 1.640) < 0.0030 && p.x < 0.022 && p.z > 0.08) { s.col = vec3(0.60); s.spec = 0.8; } }
+		else { s.col = vec3(0.150, 0.162, 0.150) * (0.85 + 0.3 * grime); s.spec = 0.26; s.gloss = 18.0; vec3 q = p - vec3(0.0345, 1.671, 0.100); q.xz = rot(q.xz, 0.30); if (length(q.xy) < 0.0218 && q.z > 0.0) { s.col = mix(vec3(0.09, 0.12, 0.12), vec3(0.50, 0.60, 0.60), smoothstep(1.665, 1.69, p.y + 0.3 * w.x)); s.spec = 1.4; s.gloss = 60.0; } vec3 f = p - vec3(0.052, 1.578, 0.094); f.xz = rot(f.xz, 0.65); if (length(f.xy) < 0.0328 && abs(f.z) < 0.024 && f.z > -0.016) { s.col = vec3(0.34, 0.37, 0.30); if (f.z > 0.015 && fract(length(f.xy) * 130.0) > 0.6) s.col *= 0.45; } }
+	} else if (layer == 60) {
+		vec3 g = w; g.x += 0.25 * (w.z - 0.02); float st = noise(vec3(g.x * 230.0, w.y * 14.0, w.z * 40.0)); s.col = vec3(0.185, 0.130, 0.092) * (0.55 + 0.95 * st); s.spec = 0.20 * st + 0.05; s.gloss = 16.0;
+	} else {
+		int kind = (layer - 65) % 3; s.col = (kind == 0 ? vec3(0.225, 0.345, 0.530) : (kind == 1 ? vec3(0.355, 0.420, 0.225) : vec3(0.290, 0.320, 0.215))) * weave(w, 260.0) * (0.84 + 0.3 * grime); s.spec = 0.06;
+		if (layer < 68) {
+			if (kind == 1 && p.y < 1.022) { s.col = vec3(0.62, 0.36, 0.20) * (0.85 + 0.3 * grime); if (abs(p.x - 0.110) < 0.0110) s.col = vec3(0.13); } else if (kind > 0 && abs(p.x - 0.075) < 0.0110 && p.z < -0.02) s.col = kind == 1 ? vec3(0.155, 0.150, 0.130) : vec3(0.180, 0.185, 0.125);
+			if (kind == 0) { if (abs(p.y - 1.335 + 1.6 * p.x * p.x) < 0.0034 || (abs(p.y - 1.200) < 0.0034 && p.z < -0.262)) { s.col = vec3(0.82, 0.68, 0.32); s.spec = 0.6; } if (p.y < 1.062) s.col *= vec3(0.62, 0.56, 0.55); }
+			if (kind == 2) { float k = noise(w * 14.0); float j = noise(w * 15.0 + 21.0); if (abs(p.x - 0.075) > 0.011) s.col = (k > 0.61 ? vec3(0.225, 0.190, 0.130) : (j > 0.61 ? vec3(0.150, 0.180, 0.120) : s.col)) * weave(w, 260.0); }
+		} else {
+			float e = abs(abs(p.x - strap_x(p.y)) - 0.016); if (p.y > 1.10) s.col *= 0.82; s.col = mix(s.col, s.col * 1.45, band(e, 0.0016) * dash(p.y, 150.0)); if (abs(p.y - 1.225) < 0.012 && torso(p) > 0.040) { s.col = vec3(0.12); s.spec = 0.5; } if (kind > 0 && abs(p.y - 1.330) < 0.0145 && p.x < 0.021) { s.col = vec3(0.12); s.spec = 0.5; }
+		}
+	}
+	return s;
+}
+
+// 맨살과 얼굴, 그리고 늘 입고 있는 속바지
+Skin flesh(vec3 w, vec3 n) {
+	vec3 p = mirror(w); Skin s; s.spec = 0.16; s.gloss = 14.0; float g = noise(w * 9.0) * 0.6 + noise(w * 38.0) * 0.4;
+	s.col = vec3(0.905, 0.705, 0.575) * (0.93 + 0.11 * g);
+	if (p.y > 1.50) {
+		s.col = mix(s.col, vec3(0.86, 0.56, 0.46), 0.45 * exp(-pow(length((p - vec3(0.045, 1.635, 0.075)) * vec3(1.0, 1.0, 0.6)) * 38.0, 2.0)));                     // 볼
+		s.col = mix(s.col, vec3(0.84, 0.52, 0.43), 0.45 * exp(-pow(length(p - vec3(0.0, 1.638, 0.104)) * 60.0, 2.0)));
+		s.col *= mix(vec3(0.86, 0.85, 0.86), vec3(1.0), smoothstep(0.0, 0.018, length((p - vec3(0.0, 1.592, 0.080)) * vec3(0.62, 0.72, 0.55)) - 0.026)) ;                      // 푸릇한 수염 자국
+		float lip = length(vec2(p.x / 0.0225, (p.y - 1.5995) / 0.0100)); if (p.z > 0.07) s.col = mix(s.col, vec3(0.74, 0.42, 0.38), 0.75 * smoothstep(1.05, 0.75, lip)); s.col *= 1.0 - 0.55 * band(p.y - 1.5998 + 1.5 * p.x * p.x, 0.0016) * step(p.x, 0.0235) * step(0.06, p.z);
+		vec3 e = p - vec3(0.0318, 1.6705, 0.0660);
+		if (p.z > 0.05 && length(e) < 0.01465 && abs(e.y + 0.0004 + e.x * -0.06 + e.x * e.x * 16.0) < 0.0061) {
+			float r = length(vec2(e.x + (w.x > 0.0 ? 0.0004 : -0.0004), e.y)); s.col = vec3(0.86, 0.84, 0.81) * (1.0 - 0.35 * smoothstep(0.002, 0.0055, e.y)); s.spec = 0.5; s.gloss = 60.0; if (r < 0.0062) s.col = mix(vec3(0.24, 0.150, 0.085), vec3(0.08, 0.05, 0.03), smoothstep(0.0040, 0.0060, r)); if (r < 0.0027) s.col = vec3(0.02);
+		}
+		if (p.z > 0.045) {
+			float lash = abs(e.y - 0.0060 - e.x * 0.06 + e.x * e.x * 15.0); s.col *= 1.0 - 0.75 * smoothstep(0.0020, 0.0006, lash) * smoothstep(0.0165, 0.0140, abs(e.x));
+			vec2 b = vec2(p.x - 0.0325, p.y - 1.6925 + 9.0 * pow(p.x - 0.036, 2.0) - 0.05 * (p.x - 0.03)); float brow = smoothstep(0.0048, 0.0022, abs(b.y) + 0.0022 * smoothstep(0.008, 0.022, b.x)) * smoothstep(0.0225, 0.0170, abs(b.x)); s.col = mix(s.col, vec3(0.165, 0.115, 0.080), brow * (0.62 + 0.38 * noise(vec3(p.x * 900.0, p.y * 260.0 + p.x * 500.0, 1.0))));
+		}
+		s.col = mix(s.col, vec3(0.45, 0.34, 0.27), 0.55 * smoothstep(0.012, 0.0, skull(p, 0.004)) * smoothstep(1.700, 1.745, p.y + 0.35 * max(-p.z, 0.0)));                       // 머리카락이 난 두피
+	}
+	if (p.y < 1.000 && p.y > 0.700 && p.x < 0.24 && !(p.x > 0.205 && p.y < 0.93)) { s.col = vec3(0.215, 0.225, 0.245) * weave(w, 420.0); s.spec = 0.02; if (p.y > 0.972) s.col *= 1.35; }
+	return s;
+}
+
+// ---------------------------------------------------------------- 그리기. who: 0 몸과 옷, 1 몸만, 2 옷만
+
+float map(vec3 p, int who) {
+	if (layer <= 2) return nude(p, layer > 0);
+	if (who == 2) return wear(p);
+	if (who == 1) return nude(p, false);
+	if (alone) {
+		float d = wear(p);
+		if (layer == 51 || layer == 52) d = max(d, 1.683 - p.y);      // 모자는 턱끈을 빼고
+		return layer == 37 || layer >= 60 ? d : smax(d, -(nude(p, false) - 0.001), 0.001);
+	}
+	return min(nude(p, false), wear(p));
+}
+vec3 normal(vec3 p, float e, int who) {
+	vec2 k = vec2(e, -e);
+	return normalize(k.xyy * map(p + k.xyy, who) + k.yyx * map(p + k.yyx, who) + k.yxy * map(p + k.yxy, who) + k.xxx * map(p + k.xxx, who));
+}
+float shade(vec3 p, vec3 n, vec3 l, int who) {
+	float m = 1.0; float s = 0.010;
+	for (int i = 0; i < 34; i++) { float h = map(p + n * 0.004 + l * s, who); m = min(m, 9.0 * h / s); s += clamp(h * 0.7, 0.004, 0.05); if (h < 0.0004 || s > (who == 2 ? 0.10 : 0.8)) break; }
+	return clamp(m, 0.0, 1.0);
+}
+float hollow(vec3 p, vec3 n, int who) {
+	float o = 0.0; float k = 1.0;
+	for (int i = 1; i < 6; i++) { float h = 0.011 * float(i); o += max(h - map(p + n * h, who), 0.0) * k; k *= 0.78; }
+	return clamp(1.0 - 5.0 * o, 0.0, 1.0);
+}
+vec3 spin(vec3 v) { v.yz = rot(v.yz, -pitch); v.xz = rot(v.xz, yaw); return v; }
+
+void fragment() {
+	vec2 at = (UV - 0.5) * cell * vec2(1.0, -1.0);
+	vec3 o = vec3(0.0, mid.y, 0.0);
+	vec3 rd = spin(vec3(0.0, 0.0, -1.0)); vec3 ro = o + spin(vec3(at.x + mid.x, at.y, 1.2));
+	vec3 key = normalize(spin(vec3(-0.50, 0.66, 0.56))); vec3 eye = -rd;
+	vec3 cold = normalize(spin(vec3(0.85, 0.25, -0.35)));
+	float t = 0.0; bool hit = false;
+	for (int i = 0; i < 260; i++) { float d = map(ro + rd * t, 0); if (d < 0.00025) { hit = true; break; } t += d * 0.6; if (t > 2.4) break; }
+	COLOR = vec4(0.0);
+	if (hit) {
+		vec3 p = ro + rd * t;
+		if (layer > 2 && !alone && nude(p, false) < wear(p)) {
+			// 옷이 몸에 드리운 그늘
+			vec3 n = normal(p, 0.0012, 1); float dark = 1.0 - shade(p, n, key, 2) * 0.6 - 0.4; dark = max(dark, 1.0 - hollow(p, n, 2));
+			COLOR = vec4(0.03, 0.02, 0.03, clamp(dark, 0.0, 1.0) * 0.62);
+		} else {
+			vec3 n = normal(p, layer <= 2 ? 0.0012 : 0.0009, 0); float cut; int part = part_of(p, cut);
+			float face = max(dot(n, eye), 0.0); float rim = pow(1.0 - face, 3.0);
+			float dif = max(dot(n, key), 0.0) * shade(p, n, key, 0); float ao = hollow(p, n, 0);
+			float fill = 0.5 + 0.5 * dot(n, normalize(spin(vec3(0.6, 0.2, 0.7)))); vec3 halfway = normalize(key + eye);
+			if (layer == 2) COLOR = vec4(vec3(float(part) / 32.0), 1.0);
+			else if (layer == 1) {
+				float l = 0.50 * dif + 0.32 * fill * ao + 0.16 * ao + 0.10 * rim * ao + 0.10 * pow(max(dot(n, halfway), 0.0), 24.0);
+				vec3 q = mirror(p); int kind = part % 16;
+				l *= mix(0.32, 1.0, smoothstep(0.0010, 0.0026, abs(cut)));      // 부위의 경계와, 모형에 그어 둔 옅은 선
+				float thin = abs(q.x) + (q.y > 1.56 || q.y < 0.83 ? 1.0 : 0.0);
+				if (kind == 4) thin = min(thin, min(abs(q.y - 1.135), abs(q.y - 1.30 - 0.12 * q.x)));
+				if (kind == 6) thin = min(thin, abs(q.y - 0.70)); if (kind == 7) thin = min(thin, abs(q.y - 0.29));
+				l *= mix(0.78, 1.0, smoothstep(0.0006, 0.0018, thin));
+				COLOR = vec4(vec3(clamp(l, 0.0, 1.0)), 1.0);
+			} else {
+				Skin s = layer == 0 ? flesh(p, n) : paint(p, n);
+				vec3 lit = vec3(1.06, 1.00, 0.90) * dif + vec3(0.30, 0.33, 0.39) * fill * ao + vec3(0.10, 0.11, 0.13) * ao;
+				if (layer == 0) lit += vec3(0.10, 0.035, 0.02) * smoothstep(-0.25, 0.35, dot(n, key)) * (1.0 - dif);      // 살을 뚫고 번지는 빛
+				vec3 c = s.col * lit + s.spec * (0.55 * pow(max(dot(n, halfway), 0.0), s.gloss) * (0.25 + 0.75 * dif) + 0.30 * rim * ao * vec3(0.8, 0.9, 1.0));
+				c += vec3(0.16, 0.20, 0.26) * pow(max(dot(n, cold), 0.0), 2.0) * rim * ao * 2.0;
+				c = 1.0 - exp(-1.22 * c); c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.92);
+				COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
+			}
+		}
+	}
+}

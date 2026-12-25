@@ -4,8 +4,8 @@ extends UiWindow
 
 signal key_clicked(key: int, shift: bool)
 
-const FONT := 14
-const LINE_H := 20.0
+const FONT := 15
+const LINE_H := 21.0
 const GAP := 9.0                  # 빈 줄의 높이
 const KEYS := {"C": KEY_C, "E": KEY_E, "J": KEY_J, "K": KEY_K, "Q": KEY_Q, "V": KEY_V, "Y": KEY_Y, "Tab": KEY_TAB, "F2": KEY_F2, "F4": KEY_F4, "Esc": KEY_ESCAPE}
 
@@ -31,7 +31,7 @@ func show_text(s: String) -> void:
 	_hot.clear()
 	var rows := s.split("\n")
 	title = rows[0].strip_edges()
-	var wide := font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 60.0
+	var wide := font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 60.0
 	for i in range(1, rows.size()):
 		wide = maxf(wide, font().get_string_size(rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x + 28.0)
 	wide = maxf(wide, 260.0)

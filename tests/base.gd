@@ -403,6 +403,9 @@ func goals(m) -> void:
 	g.done = {}; Difficulty.show_goals = false; ok(g.note() == "", "can be hidden"); Difficulty.show_goals = true
 ## 몸 상태: 다치고, 피가 나고, 붕대를 감고, 배가 고파져요
 func body(m) -> void:
+	# 모형의 부위와 오른쪽 목록이 같은 곳을 가리켜요
+	var panel = m.hud.body; ok(Body.PARTS.keys().all(func(id): return Figure.part_at(Figure.spot(id, panel.FOOT, panel.ZOOM)[0], panel.FOOT, panel.ZOOM) == id), "every part of the figure can be pointed at")
+	ok(range(Body.PARTS.size()).all(func(i): return panel._part_at(panel._row(i).get_center()) == Body.PARTS.keys()[i] and panel._row(i).end.y < panel.size.y - 66), "and has its own line")
 	var p = m.player; p.set_process(false); m.cycle.set_process(false)
 	p.armors = {}; p.worn = {}; p.refresh_perks()
 	p.hurt(14.0, "l_arm"); ok(p.wounds["l_arm"]["kind"] == "cut" and p.bleeding() > 0.2 and is_equal_approx(p.health, 86.0), "cut bleeds")

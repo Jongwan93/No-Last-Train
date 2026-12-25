@@ -109,7 +109,7 @@ func _button(r: Rect2, label: String, act: Callable, lit := false) -> void:
 	_buttons.append([r, act])
 	var over := r.has_point(get_local_mouse_position())
 	box(r, Color(0.75, 0.6, 0.3, 0.42) if lit else Color(1, 1, 1, 0.16 if over else 0.07), 4, LINE)
-	text(r.position + Vector2(0, r.size.y * 0.5 + 5), label, 12, INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	text(r.position + Vector2(0, r.size.y * 0.5 + 5), label, 13, INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 
 func _row(y: float, list: Array) -> void:
@@ -130,7 +130,7 @@ func _draw() -> void:
 		["밤", 50.0, func() -> void: _say(admin.set_time(true))],
 		["다음 계절", 106.0, func() -> void: _say(admin.next_season())],
 	])
-	text(Vector2(12, 80), "화살표  벽을 뚫고 빠르게 (Shift  더 빠르게)      Page Up / Down  한 층 위, 아래      WASD  그냥 걷기", 12, DIM)
+	text(Vector2(12, 80), "화살표  벽을 뚫고 빠르게 (Shift  더 빠르게)    Page Up / Down  한 층 위, 아래    WASD  그냥 걷기", 13, DIM)
 	# 갈래 (두 줄)
 	for k in 2:
 		var line: Array = []
@@ -150,13 +150,13 @@ func _draw() -> void:
 		if r.position.y < LIST.position.y - 1.0 or r.end.y > LIST.end.y + 1.0:
 			continue
 		box(r, Color(1, 1, 1, 0.14 if i == over else 0.045), 4)
-		text(r.position + Vector2(8, 16), _rows[i][0], 12, INK, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 12)
+		text(r.position + Vector2(8, 16), _rows[i][0], 13, INK, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 12)
 	if _deepest() > 0.0:
 		var tall := LIST.size.y * LIST.size.y / (LIST.size.y + _deepest())
 		box(Rect2(LIST.end.x + 1, LIST.position.y + (LIST.size.y - tall) * _scroll / _deepest(), 4, tall), Color(1, 1, 1, 0.25), 2)
 	if tab < 8:
-		text(Vector2(12, 503), "누르면 하나, Shift를 누르고 누르면 열 개", 12, DIM)
+		text(Vector2(12, 503), "누르면 하나, Shift를 누르고 누르면 열 개", 13, DIM)
 		_button(Rect2(448, 487, 160, 24), "이 갈래 전부 받기", func() -> void: _say(admin.give_all(tab)))
 	else:
-		text(Vector2(12, 503), "누르면 가까운 빈자리에 놓인다" if tab == 8 else "누르면 바로 그곳으로 간다. 같은 곳이 여럿이면 가장 가까운 데", 12, DIM)
+		text(Vector2(12, 503), "누르면 가까운 빈자리에 놓인다" if tab == 8 else "누르면 바로 그곳으로 간다. 같은 곳이 여럿이면 가장 가까운 데", 13, DIM)
 	_button(Rect2(330 if tab < 8 else 496, 487, 112, 24), "기술 전부 익히기", func() -> void: _say(admin.learn_all() if admin.on else "관리자 모드를 먼저 켜야 한다"))
