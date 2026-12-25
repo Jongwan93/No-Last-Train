@@ -48,7 +48,6 @@
   "quiet": 2,
   "cannon": 1,
   "boom": 2,
-  "sting": 3,
   "night": 1,
   "death": 1
  },
@@ -62,11 +61,5 @@
   "flies",
   "room",
   "heart"
- ],
- "score": [
-  "score_dread",
-  "score_tense",
-  "score_chase",
-  "score_day"
  ]
 }

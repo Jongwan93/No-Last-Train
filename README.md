@@ -230,7 +230,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Army checkpoints, wrecked streets and new kinds of dead
 - [x] Burnt villages, an orphanage, and hard choices you can switch on and off
 - [x] People who knock on the door, a university hospital, and children among the dead
-- [x] Zombie voices, a sparse score for the night, and radios to listen in on
+- [x] Zombie voices, an orchestral score that swells when you are hunted, and radios to listen in on
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 
@@ -241,7 +241,8 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 
 - The code lives in `scripts/`. The [design notes](docs/DESIGN.md) say what each file does. The notes and code comments are in Korean.
 - To add a gun, a building or a job, add a row to the tables in `scripts/arsenal.gd`, `scripts/buildings.gd` or `scripts/jobs.gd`.
-- The art is baked by the scripts in `tools/art/`. The voices, footsteps, gunshots and music are synthesized by `tools/sound/bake.py`, and the remaining sound effects are generated in code. No recordings are used.
+- The art is baked by the scripts in `tools/art/`. The voices, footsteps and gunshots are synthesized by `tools/sound/bake.py`, and the remaining sound effects are generated in code.
+- The background score is written as notes in `tools/sound/music.py` and played with real instrument samples from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios (CC0 1.0). The script downloads the samples it needs. Nothing else in the game uses recordings.
 - Run the tests from Git Bash, with `GODOT` set to your Godot executable:
   ```bash
   GODOT=/path/to/godot bash tests/run.sh

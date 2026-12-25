@@ -1,4 +1,4 @@
-"""소리 굽기: 좀비 목소리, 때리고 부서지는 소리, 배경 소리, 음악을 코드로 만들어 assets/sound에 ogg로 넣어요.
+"""소리 굽기: 좀비 목소리, 때리고 부서지는 소리, 배경 소리를 코드로 만들어 assets/sound에 ogg로 넣어요. 배경음악은 music.py가 따로 구워요.
     pip install soundfile
     python tools/sound/bake.py [만들 폴더] [이름 앞글자 ...]      (이름을 주면 그것만 다시)
 이름 끝의 번호(_0, _1 ...)는 같은 소리의 다른 버전이에요. sounds.json에 몇 개씩 있는지 적어요."""
@@ -375,7 +375,7 @@ def loop_heart(g):
     return y
 
 
-# ---------------------------------------------------------------- 음악: 길이가 같은 겹들. 상황에 따라 겹의 크기만 바꿔요
+# ---------------------------------------------------------------- 짧은 음악 (밤이 올 때, 죽었을 때). 배경음악은 music.py가 구워요
 
 L = 64.0         # 초. 모든 겹이 같아요 (한 박 = 0.5초)
 NOTE = {n: i for i, n in enumerate(("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"))}
@@ -423,65 +423,6 @@ def drum(g, f, d=0.9, hard=0.4):
     n = int(d * M); t = np.arange(n) / M; p = np.cumsum(f * (1 + 1.3 * np.exp(-t * 34))) / M
     return squash((np.sin(TAU * p) + 0.4 * np.sin(TAU * p * 1.59) * np.exp(-t * 12)) * np.exp(-t * 5.5 / d) + hard * band(noise(g, n), 150, 2600, M) * np.exp(-t * 46), 1.8)
 
-def scrape(g, d, lo, hi):
-    """쇠와 줄을 긁는 소리"""
-    n = int(d * M); x = noise(g, n) * np.clip(0.2 + drift(g, n, 60, M), 0, 2); y = np.zeros(n)
-    for f in np.geomspace(lo, hi, 7): y += peak(x, f * g.uniform(0.94, 1.06), f * 0.012, M) * 5
-    return y * swell(n, 0.5, 0.3)
-
-def score_dread(g):        # 밤과 낯선 집: 발밑의 낮은 울림, 어긋난 피아노
-    s = Tape()
-    for at in range(0, 64, 16):
-        for f, k in ((hz("D1"), 1.0), (hz("D2") * 1.004, 0.7), (hz("A2") * 0.997, 0.34)): s.add(bow(g, f, 20, 340 if f < 80 else 620, 0, 0) * swell(20 * M, 0.3, 0.35), at, g.uniform(-0.5, 0.5), 0.85 * k, 0.25)
-        a, b = (("D4", "D#4"), ("C#4", "D4"), ("F4", "E4"), ("G#3", "A3"))[at // 16]
-        for nm, p in ((a, -0.6), (b, 0.6)): s.add(bow(g, hz(nm), 11, 1500, 0.15) * swell(11 * M, 0.55, 0.3), at + 4, p, 0.2, 0.8)
-    for at, nm, k in ((3, "D5", 1), (4.5, "A4", 0.7), (6, "G#4", 0.8), (19, "D5", 1), (20.5, "A#4", 0.8), (23, "A4", 0.6), (35, "F5", 0.9), (36.5, "E5", 0.8), (39, "C#5", 0.8), (51, "D5", 0.9), (53, "D#4", 0.7), (57, "D3", 0.9)):
-        s.add(piano(g, hz(nm), 6, 0.75, g.uniform(-22, 14)), at + g.uniform(-0.05, 0.05), g.uniform(-0.3, 0.3), 0.19 * k, 1.1)
-    for at in (12, 44): s.add(scrape(g, 7, 420, 1900), at, g.uniform(-0.8, 0.8), 0.10, 1.2)
-    return s.out(g, 6)
-
-def score_tense(g):        # 가까이에 있다: 심장, 떨리는 줄
-    s = Tape()
-    for k in range(32):
-        for off, v in ((0, 1.0), (0.32, 0.65)): s.add(drum(g, 46, 0.55, 0.12), k * 2 + off, 0, 0.8 * v, 0.12)
-    for at in range(0, 64, 8):
-        a, b = (("A4", "A#4"), ("A4", "B4"), ("G#4", "A4"), ("A#4", "B4"))[(at // 8) % 4]
-        for nm, p in ((a, -0.5), (b, 0.5)): n = int(8.5 * M); s.add(bow(g, hz(nm), 8.5, 3400, 0.35, 11) * env(n, (0, 0.05), (0.75, 0.9), (0.94, 1), (1, 0)), at, p, 0.2, 0.5)
-        s.add(bow(g, hz("D2"), 8.4, 700, 0.3, 0, 1.0 if at % 16 else 0) * swell(int(8.4 * M), 0.7, 0.15), at, 0, 0.5, 0.3)
-    for _ in range(46):    # 활대로 톡톡
-        at = g.integers(0, 256) * 0.25; x = piano(g, hz(("D6", "D#6", "A5", "G#5")[g.integers(4)]), 0.25, 0.25) * np.exp(-np.arange(int(0.25 * M)) / M * 24); s.add(x, at, g.uniform(-0.9, 0.9), g.uniform(0.03, 0.11), 0.7)
-    return s.out(g, 3)
-
-def score_chase(g):        # 쫓긴다: 북, 낮은 줄의 톱질, 비명 지르는 높은 줄
-    s = Tape()
-    for bar in range(32):  # 한 마디 2초, 여덟 칸
-        for i, v in enumerate(((1, 0, 0.35, 0.7, 0, 0.8, 0.3, 0.5), (1, 0.3, 0, 0.8, 0.4, 0.7, 0, 0.9))[bar % 2]):
-            if v: s.add(drum(g, 58 if v > 0.75 else 84, 0.6, 0.55), bar * 2 + i * 0.25, g.uniform(-0.25, 0.25), 0.75 * v, 0.22)
-        for i in range(16):
-            nm = ("D2", "D2", "D#2", "D2", "D2", "F2", "D#2", "D2")[i % 8] if bar % 8 < 6 else ("G#2", "G#2", "A2", "G#2", "G2", "G#2", "A2", "A#2")[i % 8]
-            m = int(0.15 * M); s.add(bow(g, hz(nm), 0.15, 1500, 0.8, 0, 0, 2) * np.exp(-np.arange(m) / M * 13) * np.clip(np.arange(m) / 90, 0, 1), bar * 2 + i * 0.125, (-0.35, 0.35)[i % 2], 1.0 if i % 4 == 0 else 0.62, 0.12)
-        if bar % 4 == 3: s.add(scrape(g, 1.6, 700, 4200), bar * 2 + 0.4, g.uniform(-0.6, 0.6), 0.3, 0.6)
-    for at in range(0, 64, 8):
-        up = (at // 8) % 2 == 0
-        for j, nm in enumerate(("A5", "A#5", "B5", "D6")): n = int(5.5 * M); s.add(bow(g, hz(nm), 5.5, 7000, 0.5, 13, (2.5 if up else -3) * (0.6 + 0.2 * j), 2) * env(n, (0, 0), (0.55, 0.8), (0.92, 1), (1, 0)), at + 2, -0.75 + 0.5 * j, 0.085, 0.5)
-    return s.out(g, 2.2)
-
-def score_day(g):          # 아무도 없는 낮: 먼 피아노 한 대
-    s = Tape()
-    for i, (root, notes) in enumerate((("D3", "A4 D5 F5 E5"), ("A#2", "F4 A#4 D5 C5"), ("G2", "D4 G4 A#4 A4"), ("A2", "E4 A4 C#5 E5"), ("D3", "A4 F5 E5 D5"), ("F2", "C5 A4 F4 G4"), ("G2", "A#4 D5 G5 F5"), ("A2", "E5 C#5 A4 A3"))):
-        at = i * 8; s.add(piano(g, hz(root), 8, 0.9, -8), at, -0.2, 0.32, 0.7)
-        for j, nm in enumerate(notes.split()): s.add(piano(g, hz(nm), 6, 0.8, g.uniform(-10, 8)), at + (1, 2.5, 4, 6)[j] + g.uniform(-0.06, 0.08), 0.25, 0.2 * (1, 0.8, 0.9, 0.65)[j], 0.9)
-        n = int(11 * M)
-        for nm, p in ((root, -0.4), (notes.split()[0], 0.5)): s.add(bow(g, hz(nm), 11, 900) * swell(n), at - 1, p, 0.13, 0.9)
-    y = s.out(g, 5); return y + 0.004 * band(noise(g, len(y)), 500, 5000, M)[:, None]      # 낡은 테이프의 쉭 소리
-
-def sting(g, i):           # 눈앞에 나타났을 때
-    s = Tape(4.2); n = int(2.2 * M)
-    s.add(drum(g, 44, 1.6, 0.8), 0.0, 0, 1.2, 0.5)
-    for j, nm in enumerate((("D5", "D#5", "G#5", "A5", "D6"), ("C#5", "D5", "G5", "G#5", "C#6"), ("A4", "A#4", "D#5", "E5", "A#5"))[i]):
-        s.add(bow(g, hz(nm), 2.2, 7500, 0.9, 15, (-1.5, 1.0, 2)[i], 2) * env(n, (0, 1), (0.1, 0.8), (0.5, 0.5), (1, 0)), 0, -0.8 + 0.4 * j, 0.42, 0.6)
-    s.add(scrape(g, 1.0, 900, 5200), 0, 0, 0.7, 0.6); y = s.out(g, 1.8); return y
-
 def dusk(g, i):            # 밤이 몰려올 때: 낮은 나팔과 무리의 목소리
     s = Tape(11.0); n = int(7 * M)
     for f, p in ((hz("D2"), -0.4), (hz("D2") * 1.006, 0.4), (hz("G#2"), 0.0), (hz("D1"), 0)): s.add(bow(g, f, 7, 900, 0.3, 0, -1.2, 4) * swell(n, 0.25, 0.5), 0, p, 0.8, 0.5)
@@ -506,30 +447,28 @@ ONE = {  # 이름: (만드는 함수, 몇 가지, 크기)
     "hit": (hit, 5, 0.8), "gore": (gore, 3, 0.8), "bite": (bite, 2, 0.65), "swing": (swing, 3, 0.32), "shove": (shove, 2, 0.6), "bash": (bash, 4, 0.85), "break": (splinter, 2, 0.85), "glass": (glass, 3, 0.6), "door": (door, 3, 0.45),
     "creak": (creak, 5, 0.35), "page": (page, 2, 0.25), "hammer": (hammer, 2, 0.5), "gunshot": (gunshot, 3, 0.9), "rifle": (rifle, 3, 0.95), "shotgun": (shotgun, 2, 0.97), "quiet": (quiet, 2, 0.4), "cannon": (cannon, 1, 0.98), "boom": (boom, 2, 0.98)}
 LOOP = {"wind": (loop_wind, 0.7), "howl": (loop_howl, 0.6), "rain": (loop_rain, 0.6), "roof": (loop_roof, 0.6), "bugs": (loop_bugs, 0.5), "crowd": (loop_crowd, 0.7), "flies": (loop_flies, 0.5), "room": (loop_room, 0.5), "heart": (loop_heart, 0.9)}
-SCORE = {"score_dread": (score_dread, 0.8), "score_tense": (score_tense, 0.8), "score_chase": (score_chase, 0.88), "score_day": (score_day, 0.7)}
-CUE = {"sting": (sting, 3, 0.9), "night": (dusk, 1, 0.9), "death": (death, 1, 0.8)}
+CUE = {"night": (dusk, 1, 0.9), "death": (death, 1, 0.8)}
 
 def make(job):
     import soundfile as sf
     out, name, i, kind = job; g = np.random.default_rng(zlib.crc32(("%s/%d" % (name, i)).encode())); r = R
     if kind == "one": f, _, top = ONE[name]; x = ends(f(g, i))
     elif kind == "loop": f, top = LOOP[name]; x = f(g)
-    elif kind == "score": f, top = SCORE[name]; x = f(g); r = M
     else: f, _, top = CUE[name]; x = f(g, i); k = np.clip((len(x) / M - np.arange(len(x)) / M) / 1.2, 0, 1); x = x * k[:, None]; r = M
     x = x - np.mean(x, axis=0)
     if kind in ("one", "cue"):         # 끝의 아주 작은 부분은 잘라요
         a = np.max(np.abs(x), axis=1) if x.ndim > 1 else np.abs(x); z = np.nonzero(a > 0.0025 * a.max())[0][-1] + 1; x = x[:z].copy(); m = min(len(x) // 4, int(0.03 * r)); w = np.linspace(1, 0, m); x[-m:] *= w[:, None] if x.ndim > 1 else w
-    x = norm(x, top); file = name if kind in ("loop", "score") else "%s_%d" % (name, i)
+    x = norm(x, top); file = name if kind == "loop" else "%s_%d" % (name, i)
     with sf.SoundFile(os.path.join(out, file + ".ogg"), "w", r, x.ndim, format="OGG", subtype="VORBIS") as f:
         for a in range(0, len(x), 4096): f.write(x[a:a + 4096].astype(np.float32))      # 한꺼번에 쓰면 긴 것에서 죽어요
     return file, len(x) / r, float(np.sqrt(np.mean(x ** 2)))
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "../../assets/sound"); only = sys.argv[2:]; os.makedirs(out, exist_ok=True)
-    jobs = [(out, n, 0, "score") for n in SCORE] + [(out, n, 0, "loop") for n in LOOP] + [(out, n, i, "cue") for n in CUE for i in range(CUE[n][1])] + [(out, n, i, "one") for n in ONE for i in range(ONE[n][1])]
+    jobs = [(out, n, 0, "loop") for n in LOOP] + [(out, n, i, "cue") for n in CUE for i in range(CUE[n][1])] + [(out, n, i, "one") for n in ONE for i in range(ONE[n][1])]
     if only: jobs = [j for j in jobs if any(j[1].startswith(o) for o in only)]
     with Pool(max(2, (os.cpu_count() or 4) * 3 // 4)) as p:
         for file, d, rms in p.imap_unordered(make, jobs): print("%-14s %5.1fs  rms %.3f" % (file, d, rms))
-    json.dump({"one": {n: ONE[n][1] for n in ONE} | {n: CUE[n][1] for n in CUE}, "loop": list(LOOP), "score": list(SCORE)}, open(os.path.join(out, "sounds.json"), "w"), indent=1)
+    json.dump({"one": {n: ONE[n][1] for n in ONE} | {n: CUE[n][1] for n in CUE}, "loop": list(LOOP)}, open(os.path.join(out, "sounds.json"), "w"), indent=1)
 
 if __name__ == "__main__": main()
