@@ -19,6 +19,8 @@ static var fullscreen := false
 static var ui_pct := 100          # 보조창 크기(%). Esc 창에서 바꿔요
 static var windows := {}          # 보조창 이름 → 끌어다 놓은 자리 [x, y]
 static var show_goals := true     # 수첩에 첫 목표를 적어 둘지
+static var hard := true           # 어려운 선택이 생기는지 (choices.gd)
+static var choices := {}          # 그 가운데 꺼 둔 것: 이름표 → false
 static var show_hints := false    # 할 수 있는 일을 화면 아래에 글로 알려 줄지 (처음 배울 때만 켜세요)
 
 
@@ -79,6 +81,12 @@ static func load_settings() -> void:
 				windows[id] = [float(spots[id][0]), float(spots[id][1])]
 	show_goals = bool(d.get("show_goals", show_goals))
 	show_hints = bool(d.get("show_hints", show_hints))
+	hard = bool(d.get("hard", hard))
+	var off: Variant = d.get("choices", {})
+	choices.clear()
+	if typeof(off) == TYPE_DICTIONARY:
+		for id: String in off:
+			choices[id] = bool(off[id])
 
 
 static func save_settings() -> void:
@@ -88,9 +96,27 @@ static func save_settings() -> void:
 	f.store_string(JSON.stringify({
 		"zombie_count": zombie_count, "runner_pct": runner_pct,
 		"special_pct": special_pct, "raid_pct": raid_pct, "loot_pct": loot_pct, "infect_pct": infect_pct,
-		"volume": volume, "bgm": bgm, "fullscreen": fullscreen, "ui_pct": ui_pct, "windows": windows, "show_goals": show_goals, "show_hints": show_hints,
+		"volume": volume, "bgm": bgm, "fullscreen": fullscreen, "ui_pct": ui_pct, "windows": windows, "show_goals": show_goals, "show_hints": show_hints, "hard": hard, "choices": choices,
 	}))
 	f.close()
+
+
+## 어려운 선택을 켜고 꺼요. id를 비우면 전부. 하나를 켜면 전체도 켜져요
+static func flip_choice(id := "") -> void:
+	if id == "":
+		hard = not hard
+	else:
+		choices[id] = not (hard and bool(choices.get(id, true)))
+		if choices[id] and not hard:
+			hard = true
+			for e: Array in Choices.LIST:
+				choices[e[0]] = e[0] == id
+	save_settings()
+
+
+static func choices_text() -> String:
+	var on := Choices.LIST.filter(func(e: Array) -> bool: return Choices.allowed(e[0])).size()
+	return "끔" if on == 0 else ("켬" if on == Choices.LIST.size() else "%d가지" % on)
 
 
 ## 난이도 창에서 번호를 눌렀을 때. 홀수 번호는 줄이고 짝수 번호는 늘려요.

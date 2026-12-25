@@ -248,6 +248,10 @@ func hurt(amount: float, from_pos: Vector2 = Vector2.INF, _alert: bool = true) -
 		return
 	if from_pos.is_finite():
 		push(from_pos, 12.0, 0.3)
+		if _alert and health < FLEE_HEALTH:
+			for c: Choices in get_tree().get_nodes_in_group("choices"):
+				if c.beaten(self):
+					return
 	if camp.is_finite():
 		if not from_pos.is_finite():
 			return               # 좀비나 짐승에게 물린 거예요. 멀리 있는 나에게 화낼 일이 아니에요

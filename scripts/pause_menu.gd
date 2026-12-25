@@ -5,6 +5,7 @@ extends Node
 
 var main: Node
 var hud: Hud
+var _page := ""                   # "hard" 어려운 선택을 하나씩 고르는 쪽
 var _sure := ""                   # 한 번 더 눌러야 하는 것 ("quit" 끝내기, "title" 처음 화면으로)
 
 
@@ -34,6 +35,7 @@ func open() -> void:
 		return
 	is_open = true
 	_sure = ""
+	_page = ""
 	get_tree().paused = true
 	Sfx.play("ui")
 	hud.set_trade(text())
@@ -45,7 +47,19 @@ func close() -> void:
 	hud.set_trade("")
 
 
+func _hard_text() -> String:
+	var lines: Array[String] = ["어려운 선택", "", "마주치면 어느 쪽이든 마음에 남는 일들이에요.", "끄면 앞으로 안 생기고, 벌어지던 일도 거기서 끝나요.", "", "  -   전부: %s" % ("켬" if Difficulty.hard else "끔"), ""]
+	for i in Choices.LIST.size():
+		var e: Array = Choices.LIST[i]
+		lines.append("  %d   %s: %s" % [(i + 1) % 10, e[1], "켬" if Choices.allowed(e[0]) else "끔"])
+		lines.append("        " + e[2])
+	lines.append_array(["", "  Esc   뒤로"])
+	return "\n".join(lines)
+
+
 func text() -> String:
+	if _page == "hard":
+		return _hard_text()
 	var lines: Array[String] = [
 		"잠깐 멈춤", "",
 		"  Esc   이어서 하기", "",
@@ -54,7 +68,8 @@ func text() -> String:
 		"  3   전체 화면: %s" % ("켬" if Difficulty.fullscreen else "끔"),
 		"  6 ◀  창 크기  %d%%  ▶ 7" % Difficulty.ui_pct,
 		"  4   수첩에 첫 목표 적기: %s" % ("켬" if Difficulty.show_goals else "끔"),
-		"  5   화면 아래 조작 힌트: %s" % ("켬" if Difficulty.show_hints else "끔"), "",
+		"  5   화면 아래 조작 힌트: %s" % ("켬" if Difficulty.show_hints else "끔"),
+		"  9   어려운 선택: %s" % Difficulty.choices_text(), "",
 		"  8   %s" % ("저장하고 처음 화면으로" if main.can_save() else "처음 화면으로"),
 		"  0   %s" % ("저장하고 끝내기" if main.can_save() else "끝내기"),
 	]
@@ -79,6 +94,16 @@ func _input(event: InputEvent) -> void:
 func press(key: int) -> void:
 	var asked := _sure
 	_sure = ""
+	if _page == "hard":
+		if key == KEY_ESCAPE:
+			_page = ""
+		elif key == KEY_MINUS:
+			Difficulty.flip_choice()
+		elif key >= KEY_0 and key <= KEY_9:
+			Difficulty.flip_choice(Choices.LIST[posmod(key - KEY_1, 10)][0])
+		Sfx.play("ui")
+		hud.set_trade(text())
+		return
 	match key:
 		KEY_ESCAPE:
 			close()
@@ -105,6 +130,9 @@ func press(key: int) -> void:
 		KEY_6, KEY_7:
 			Difficulty.ui_pct = clampi(Difficulty.ui_pct + (-10 if key == KEY_6 else 10), 80, 160)
 			Difficulty.save_settings()
+		KEY_9:
+			_page = "hard"
+			Sfx.play("ui")
 		KEY_8, KEY_0:
 			var how := "title" if key == KEY_8 else "quit"
 			if main.can_save():

@@ -124,6 +124,10 @@ Some of the people you meet will come with you. They fight, carry things and nee
 
 Switch the radio to the handset band and turn the dial slowly. Raiders, soldiers and strangers are talking to each other, and they don't know you're listening. If raiders say they're coming tonight, they are. Climb a roof or wait for dark to hear farther.
 
+There are children out here too. One street is held by two adults and the eight orphans they look after, and they are always short of something. Nobody can hurt a child in this game, but you can walk past one.
+
+Now and then you'll have to make a hard choice. Someone knocks at night with the dead close behind. A raider drops his gun and puts his hands up. There is one bottle of medicine and two people who need it. Nothing tells you which answer was right. You find out days later, and guilt, pride or doubt stays with you until then. There are ten of these, and you can switch each one off in the settings.
+
 ### Line 9 · What They Left Behind
 
 <table>
@@ -222,6 +226,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Three starting dates and a city that grows over
 - [x] Barricaded streets, survivor groups that can thrive or fall, and traces to follow
 - [x] Army checkpoints, wrecked streets and new kinds of dead
+- [x] Burnt villages, an orphanage, and hard choices you can switch on and off
 - [x] Zombie voices, a score that follows the danger, and radios to listen in on
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor

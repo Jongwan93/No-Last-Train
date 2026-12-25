@@ -43,6 +43,7 @@ static func write(main: Node) -> bool:
 		"company": main.company.to_save(),
 		"forts": main.forts.to_save(),
 		"people": main.people.to_save(),
+		"choices": main.choices.to_save(),
 		"story": main.story.to_save(),
 		"corpses": main.corpses.to_save(),
 		"fire": main.fire.to_save(),
@@ -112,6 +113,7 @@ static func read(main: Node) -> bool:
 	main.company.from_save(data.get("company", {}))
 	main.forts.from_save(data.get("forts", {}))
 	main.people.from_save(data.get("people", {}))
+	main.choices.from_save(data.get("choices", {}))
 	main.story.from_save(data.get("story", {}))
 	main.corpses.from_save(data.get("corpses", []))
 	main.fire.from_save(data.get("fire", {}))

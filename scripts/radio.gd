@@ -232,7 +232,7 @@ func lines(at: int) -> Array:
 
 ## 가까운 요새들의 방송과 소식. 군인들은 여기 안 나와요
 func _local() -> Array:
-	var out := []
+	var out: Array = main.choices.air()
 	var forts: Forts = main.forts
 	var here := world.sector_key(world.cell_of(player.position))
 	var near: Array = forts.all_keys().filter(func(k: Vector2i) -> bool: return Traces._cheb(k, here) <= 16 and LOCAL.has(forts.plan_of(k)["kind"]))

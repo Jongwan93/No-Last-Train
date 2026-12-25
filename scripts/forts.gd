@@ -329,12 +329,14 @@ func _people(key: Vector2i) -> void:
 	var crew: Array = k.get("crew", [5, 7, 9])
 	var want: int = maxi(1, int(crew[int(f["size"]) - 1]) - int(f["dead"]))
 	var orphan: bool = p["kind"] == "orphan"
+	var away := int(f.get("gone", 0))        # 떠난 아이들 (앞에서부터)
 	if orphan:
 		# 어른 둘, 나머지는 다 아이예요
-		want = 2 + int(f.get("kids", KID_CROWD))
+		want = 2 + int(f.get("kids", KID_CROWD)) + away
 		crew = [want]
 		for s: Survivor in folk.duplicate():
-			if int(s.get_meta("no")) >= want:
+			var no := int(s.get_meta("no"))
+			if no >= want or no >= 2 and no < 2 + away:
 				s.queue_free()            # 줄어든 만큼 안 보여요
 				folk.erase(s)
 	var taken := 0 if orphan else mini(3, int(f.get("took", 0)))      # 맡아 키우는 아이들
@@ -360,6 +362,8 @@ func _people(key: Vector2i) -> void:
 			who = f["boss"]
 		if i >= want:
 			break
+		if orphan and i >= 2 and i < 2 + away:
+			continue
 		if folk.any(func(s: Survivor) -> bool: return s.get_meta("no") == i):
 			continue
 		var s := Survivor.new()
@@ -404,6 +408,7 @@ func _dress(key: Vector2i) -> void:
 			var edge := x == r.position.x or y == r.position.y or x == r.end.x - 1 or y == r.end.y - 1
 			if edge and not c in p["gate"] and world.walkable(c, 0) and _clear_of_people(c):
 				world.put_thing(c, {"id": p.get("mend", "heap_boards"), "rot": 0 if y == r.position.y or y == r.end.y - 1 else 1, "owner": 1})
+	_keepsakes(key)
 	var size := int(of(key)["size"])
 	if p["kind"] == "post":
 		return
@@ -415,6 +420,24 @@ func _dress(key: Vector2i) -> void:
 		_add(p, 7, 13, "table")
 		_add(p, 14, 8, "laundry")
 		_add(p, 16, 8, "barrel")
+
+
+## 내 앞으로 남긴 쪽지는 문 앞에, 떠난 아이들의 자리는 마당 안쪽에 (choices.gd)
+func _keepsakes(key: Vector2i) -> void:
+	var p := plan_of(key)
+	var f := of(key)
+	var notes: Array = f.get("notes", [])
+	for d: int in [-2, -3, -4]:
+		for a in range(6, 14):
+			var c := Traces.spot(p, d, a)
+			if not notes.is_empty() and world.walkable(c, 0) and world.put_thing(c, {"id": "note", "rot": 0, "text": notes[0]}):
+				notes.pop_front()
+	for d in range(15, 21):
+		for a in range(8, 14):
+			if int(f.get("dug", 0)) >= int(f.get("graves", 0)):
+				return
+			if (d + a) % 2 == 0 and world.put_thing(Traces.spot(p, d, a), {"id": "cross", "rot": 0}):
+				f["dug"] = int(f.get("dug", 0)) + 1
 
 
 func _add(p: Dictionary, deep: int, along: int, id: String) -> void:
@@ -976,10 +999,14 @@ class FortAsk extends Ask:
 		var m := f.mood(k)
 		if one.kid > 0:
 			line = Forts.KID_SAYS[randi() % Forts.KID_SAYS.size()]
+			if f.main.choices.opening(k, one) != "":
+				line = f.main.choices.opening(k, one)
 			return
 		line = f.words(k, "cool" if m == 2 else ("warm" if m == 3 else "dear"))
 		if st["power"] < 20.0 and not f.plan_of(k).has("posts"):
 			line = ["며칠째 제대로 못 먹었어요. 망루 설 사람도 없고요.", "솔직히 말할게요. 오래 못 버텨요."][randi() % 2]
+		if f.main.choices.opening(k, one) != "":
+			line = f.main.choices.opening(k, one)
 
 	func label(item: String, n: int) -> String:
 		return Gear.label(item) + (" %d" % n if n > 1 else "")
@@ -989,8 +1016,10 @@ class FortAsk extends Ask:
 		var m := forts.mood(key)
 		var kind: String = forts.plan_of(key)["kind"]
 		var out := []
+		if side == "":
+			out = forts.main.choices.fort_acts(self)
 		if s.kid > 0:
-			return _kid_acts(st)
+			return out + _kid_acts(st)
 		if side == "trade":
 			for e: Array in st["stock"]:
 				out.append(["%s  →  %s" % [label(e[2], int(e[3])), label(e[0], int(e[1]))], _swap.bind(e), "가진 것 %d" % player.get_item(e[2])])

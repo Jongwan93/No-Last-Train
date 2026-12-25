@@ -1,13 +1,13 @@
 class_name StartScreen
 extends UiPanel
 ## 게임을 켜면 나오는 첫 화면, 새 사람 만들기, 도입 글. 떠 있는 동안 게임은 멈춰 있고, 뒤로 진짜 동네가 보여요.
-## mode: title 첫 화면, new 사람 만들기, set 설정, help 조작 안내, story 도입 글
+## mode: title 첫 화면, new 사람 만들기, set 설정, hard 어려운 선택, help 조작 안내, story 도입 글
 ## 저장된 이야기는 새 사람으로 정말 시작할 때만 지워요 (main.gd의 _ready가 next를 보고 지워요).
 
 const NAME := "막차 끊김"         # 게임 이름. 여기만 바꾸면 돼요
 const GOLD := Color("d8c9a4")
 const SOFT := Color(0.9, 0.88, 0.82, 0.72)
-const NEAR := {"title": 1.75, "new": 2.3, "set": 1.75, "help": 1.75, "story": 1.05}   # 뒤에 보이는 동네를 얼마나 가까이 볼지
+const NEAR := {"title": 1.75, "new": 2.3, "set": 1.75, "hard": 1.75, "help": 1.75, "story": 1.05}   # 뒤에 보이는 동네를 얼마나 가까이 볼지
 
 signal chosen(job: String, who: String)
 
@@ -91,7 +91,7 @@ func _process(delta: float) -> void:
 		var z: float = NEAR[mode]
 		cam.zoom = cam.zoom.lerp(Vector2.ONE * z, minf(1.0, delta * 4.0))
 		# 첫 화면에서는 글씨가 왼쪽에 있으니 사람이 오른쪽에 보이게 하고, 아주 천천히 흔들려요.
-		var side := Vector2(-size.x * 0.17 / z, 0.0) if mode in ["title", "set", "help"] else Vector2.ZERO
+		var side := Vector2(-size.x * 0.17 / z, 0.0) if mode in ["title", "set", "hard", "help"] else Vector2.ZERO
 		side += Vector2(sin(_age * 0.13) * 26.0, cos(_age * 0.1) * 14.0) / z
 		cam.offset = cam.offset.lerp(side, minf(1.0, delta * 3.0))
 	main.mood.refresh(cam, main.world.fog, main.cycle.darkness)
@@ -167,7 +167,9 @@ func press(key: int, echo: bool = false) -> void:
 		if not echo:
 			_skip()
 		return
-	if key == KEY_ESCAPE and mode != "title" and not heir:
+	if key == KEY_ESCAPE and mode == "hard":
+		open("set")
+	elif key == KEY_ESCAPE and mode != "title" and not heir:
 		open("title")
 	elif mode == "title":
 		var items := _items()
@@ -183,6 +185,10 @@ func press(key: int, echo: bool = false) -> void:
 		line = posmod(line + step, _settings().size())
 		if turn != 0 or enter:
 			_change(line, turn if turn != 0 else 1)
+	elif mode == "hard":
+		line = posmod(line + step, Choices.LIST.size() + 1)
+		if turn != 0 or enter:
+			_flip(line)
 	if step != 0:
 		Sfx.play("ui")
 
@@ -204,6 +210,7 @@ func _draw() -> void:
 		"title": _draw_title()
 		"new": _draw_new()
 		"set": _draw_settings()
+		"hard": _draw_hard()
 		"help": _draw_help()
 		"story": _draw_story()
 
@@ -333,6 +340,7 @@ func _settings() -> Array[Array]:
 		["보조창 크기", "%d%%" % Difficulty.ui_pct],
 		["수첩에 할 만한 일 적기", "켬" if Difficulty.show_goals else "끔"],
 		["화면 아래에 조작 힌트", "켬" if Difficulty.show_hints else "끔"],
+		["어려운 선택", Difficulty.choices_text()],
 	]
 
 
@@ -344,6 +352,10 @@ func _change(i: int, by: int) -> void:
 		3: Difficulty.ui_pct = clampi(Difficulty.ui_pct + by * 10, 80, 160)
 		4: Difficulty.show_goals = not Difficulty.show_goals
 		5: Difficulty.show_hints = not Difficulty.show_hints
+		6:
+			Sfx.play("ui")
+			open("hard")
+			return
 	Difficulty.save_settings()
 	PauseMenu.apply()
 	Sfx.play("ui")
@@ -366,6 +378,32 @@ func _draw_settings() -> void:
 		_button(Rect2(624, y + 5, 44, 38), "▶", false, _change.bind(i, 1), 14)
 		y += 54.0
 	_button(Rect2(122, y + 24, 130, 44), "뒤로", false, open.bind("title"))
+
+
+func _flip(i: int) -> void:
+	Difficulty.flip_choice("" if i == 0 else Choices.LIST[i - 1][0])
+	Sfx.play("ui")
+
+
+## 마주치기 싫은 일은 하나씩 꺼 둘 수 있어요
+func _draw_hard() -> void:
+	_side()
+	var y := size.y * 0.5 - 340.0
+	text(Vector2(118, y), "어려운 선택", 40, Color("efe8d8"))
+	text(Vector2(120, y + 34.0), "어느 쪽을 골라도 마음에 남는 일들이에요. 며칠 뒤에 결과를 보게 돼요.", 16, SOFT)
+	y += 60.0
+	for i in Choices.LIST.size() + 1:
+		var row: Array = ["", "전부", ""] if i == 0 else Choices.LIST[i - 1]
+		var on := Difficulty.hard if i == 0 else Choices.allowed(row[0])
+		if _over(Rect2(100, y, 620, 44)) and Input.get_last_mouse_velocity() != Vector2.ZERO:
+			line = i
+		if line == i:
+			draw_rect(Rect2(100, y + 9, 3, 26), GOLD)
+		text(Vector2(122, y + 29), row[1], 19, INK if line == i else SOFT)
+		text(Vector2(300, y + 29), row[2], 15, SOFT)
+		_button(Rect2(600, y + 3, 72, 36), "켬" if on else "끔", on, _flip.bind(i), 16)
+		y += 50.0 if i == 0 else 46.0
+	_button(Rect2(122, y + 18, 130, 44), "뒤로", false, open.bind("set"))
 
 
 func _draw_help() -> void:

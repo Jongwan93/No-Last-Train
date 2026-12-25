@@ -130,6 +130,7 @@ class TalkAsk extends Ask:
 			f.stay = not f.stay
 			f._home = f.position
 			f.say("알겠어요" if f.stay else "가요")]]
+		out = home.main.choices.friend_acts(f) + out
 		out.append(["가방 나눠 들기", func() -> void:
 			home.main.close_text()
 			player.chest = f

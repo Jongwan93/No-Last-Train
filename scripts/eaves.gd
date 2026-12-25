@@ -108,6 +108,8 @@ func _learn(g: Dictionary, what: Dictionary) -> void:
 		dens[what["den"]] = true
 	if what.has("fort"):
 		main.forts.of(what["fort"])["known"] = true
+	if what.has("warn"):
+		main.choices.learn_warn()
 	if what.has("event"):
 		what["event"]["known"] = true
 	if what.has("trapped"):
@@ -131,6 +133,9 @@ func talk(g: Dictionary, turn: int) -> Array:
 
 
 func _lair_talk(key: Vector2i, r: RandomNumberGenerator) -> Array:
+	var tonight: Array = main.choices.overheard(key)
+	if not tonight.is_empty():
+		return tonight
 	var l: Dictionary = main.people.of(key)
 	var where: String = radio.town(key)
 	var me := {"name": "소굴", "den": key}

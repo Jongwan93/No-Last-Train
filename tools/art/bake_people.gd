@@ -28,6 +28,7 @@ const LONG := {"gidle": 4, "gwalk": 8, "grun": 8, "aiml": 1}
 const LOOKS := {
 	"human": {"anims": HUMAN},
 	"humanp": {"anims": HUMAN, "pack": true},
+	"beg": {"anims": {"yield": 1}, "apart": true},      # 무릎 꿇고 두 손을 든 사람
 	# 아이들. 머리가 크고 팔다리가 짧아요 (apart = 둘째 장에 모아요)
 	"kid": {"anims": CHILD, "apart": true, "bulk": 0.76, "head": 1.4, "legs": 0.84, "arms": 0.92, "thin": 0.92, "neck": 0.7},
 	"kidl": {"anims": CHILD, "apart": true, "bulk": 0.71, "head": 1.44, "legs": 0.82, "arms": 0.9, "thin": 0.9, "neck": 0.7, "long": true},
@@ -245,6 +246,9 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		"sit":
 			fl = [0.24, 0.12, 0.0]; fr = [0.2, 0.12, 0.0]; lean = 0.3; bob = -0.3
 			al = [1.05, 0.1, 0.25]; ar = [1.05, 0.1, 0.25]
+		"yield":
+			fl = [-0.38, 0.03, -1.1]; fr = [-0.4, 0.03, -1.1]; lean = 0.03; bob = -0.4; spread = 0.12
+			al = [2.75, 0.34, 0.75]; ar = [2.7, 0.36, 0.8]; head = Vector3(0.22, 0.05, 0)
 		"air":
 			fl = [0.3, 0.38, 0.2]; fr = [-0.3, 0.22, -0.5]; lean = 0.3; bob = 0.0
 			al = [1.5, 0.35, 0.3]; ar = [1.1, 0.4, 0.4]

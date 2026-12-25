@@ -67,6 +67,7 @@ var company: Company
 var forts: Forts                  # 사람이 사는 요새들
 var story: Story                  # 한 가족의 쪽지와 숨은 산장
 var signals: Signals              # 멀리서 보이는 연기와 불빛
+var choices: Choices              # 어려운 선택
 var people: People                # 떠도는 사람, 갇힌 사람, 소굴
 var fire: Fire
 var home: Homestead               # 물, 요리, 보관함
@@ -295,6 +296,17 @@ func _ready() -> void:
 	people.auto = forts.auto
 	add_child(people)
 	cycle.day_started.connect(people.on_day)
+	choices = Choices.new()
+	choices.main = self
+	choices.world = world
+	choices.player = player
+	choices.cycle = cycle
+	choices.forts = forts
+	choices.people = people
+	choices.auto = forts.auto
+	add_child(choices)
+	cycle.day_started.connect(choices.on_day)
+	cycle.night_started.connect(choices.on_night)
 	story = Story.new()
 	story.main = self
 	story.world = world
@@ -487,7 +499,7 @@ func _process(delta: float) -> void:
 		fire_lamp.energy = cycle.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
 	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + radio.eaves.marks()
-	player.talk_hint = forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null else "")
+	player.talk_hint = forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null else choices.hint())
 	hud.refresh(player)
 	_update_settlements(delta)
 	if not _raid_checked and not cycle.is_night and cycle.clock >= _raid_time:
@@ -770,7 +782,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						_touch_pet()
 					elif player.near_lift:
 						lift.press()
-					elif player.vehicle == null and (forts.touch() or story.touch() or people.touch()):
+					elif player.vehicle == null and (forts.touch() or story.touch() or people.touch() or choices.touch()):
 						pass
 					elif player.near_note.x >= 0:
 						read_note()
@@ -1508,7 +1520,10 @@ func _maybe_raiders() -> void:
 ## 올지 말지는 아침에 정해져 있어서, 약탈자들의 무전을 엿들으면 미리 알 수 있어요
 func raid_count() -> int:
 	var wealth := base_wealth()
-	if wealth < RAID_MIN_WEALTH or _raid_luck >= clampf(0.15 + wealth / 1000.0 + shop.grudge / 100.0, 0.0, 0.95):
+	if cycle.day <= choices.truce:
+		return 0
+	var luck := 0.0 if choices.wrath == cycle.day else _raid_luck
+	if wealth < RAID_MIN_WEALTH or luck >= clampf(0.15 + wealth / 1000.0 + shop.grudge / 100.0, 0.0, 0.95):
 		return 0
 	return clampi(2 + wealth / 250 + int(shop.grudge / 40.0), 2, 6)
 

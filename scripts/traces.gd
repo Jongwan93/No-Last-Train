@@ -54,6 +54,7 @@ const THINGS := {
 	"genset": {"name": "발전차", "solid": true, "fixed": true, "sheer": true, "turn": true},
 	"igate": {"name": "쇠문", "solid": true, "fixed": true, "sheer": true, "turn": true}, "igateopen": {"name": "열린 쇠문", "turn": true}, "igatepost": {"name": "열린 쇠문", "turn": true},
 	"bodybag": {"name": "시신 가방", "turn": true},
+	"alarm": {"name": "비상 경보기", "solid": true, "sheer": true, "fixed": true, "art": "j_lightpost/0"},     # choices.gd
 	"hopscotch": {"flat": true},                   # 분필로 그린 사방치기
 	"patch": {"name": "텃밭", "solid": true, "give": {}, "art": "s_P/0"}, "laundry": {"name": "빨랫줄", "solid": true, "turn": true, "give": {"plank": 1}},
 	# 불탄 마을 (ashes.gd). "var" = 그림이 몇 가지인지

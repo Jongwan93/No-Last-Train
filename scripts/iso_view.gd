@@ -4127,6 +4127,9 @@ func _draw_survivor(s: Survivor) -> void:
 		pose = "aim" if s.aim or s.fire or s.stab_t > 0.0 else "long"
 	elif s.stab_t > 0.0:
 		pose = "swing"
+	elif s.sitting:
+		who = ["beg"]
+		pose = "yield"
 	var tint := Art.tints(s.coat.darkened(0.04 * (salt % 4)), Color("d2a88c").darkened(0.05 * (salt % 5)), s.pants, Color("33302e"), HAIR[salt % HAIR.size()], Color("5a5a4a"))
 	if s.helmet:
 		tint[10] = Color("4d573c")

@@ -762,3 +762,28 @@ func shot_siblings(m) -> void:
 	m.cycle.clock = 900.0; for z in m.zombies.get_children(): z.queue_free()
 	m.player.equipped = "fists"; var s = m.people.meet("kids", m.world._free_spot(m.player.position + Vector2(90, 30))); s.mind["near"] = true; s.mind["said"] = true
 	m.cam.zoom = Vector2.ONE * 1.7; await create_timer(2.0).timeout; m.open_ask(People.RoamAsk.new(m.people, s)); await create_timer(0.4).timeout
+## 어려운 선택들 (choices.gd)
+func still(m) -> void:
+	m.cycle.clock = 900.0; m.cycle.day = 6; m.choices.auto = false; m.people.auto = false; m.forts.auto = false; m.player.equipped = "fists"
+	for z in m.zombies.get_children(): z.queue_free()
+func shot_yield(m) -> void:
+	still(m); var r := Raider.new(); r.world = m.world; r.player = m.player; r.position = m.world._free_spot(m.player.position + Vector2(80, 20)); m.raiders.add_child(r); m.choices.give_up(r)
+	m.cam.zoom = Vector2.ONE * 1.7; await create_timer(1.6).timeout; m.choices.talk(m.choices.actor("surrender")); await create_timer(0.4).timeout
+func shot_deal(m) -> void:
+	still(m); var k: Vector2i = m.forts.all_keys()[0]; m.choices.state["deal"] = {"key": [k.x, k.y], "den": [0, 0], "day": 6, "at": 0.0}; m.choices.send_envoy(m.choices.state["deal"], m.world._free_spot(m.player.position + Vector2(90, 10)))
+	m.cam.zoom = Vector2.ONE * 1.7; await create_timer(1.6).timeout; m.choices.talk(m.choices.actor("deal")); await create_timer(0.4).timeout
+func shot_thief(m) -> void:
+	still(m); var Q = m.choices; var at: Vector2 = Q._nook(m.player.position); m.player.position = at; await create_timer(1.2).timeout; at = Q._nook(at); m.player.position = m.world._free_spot(at + Vector2(80, 30)); m.player.level = 0; await create_timer(0.8).timeout
+	var s = m.people._make(at, "roam", "", 1); s.mind = Q._mind("thief", ""); Q.cast["thief"] = s; Q.state["thief"] = {"day": 6, "step": "nest", "took": {"can": 2}, "n": 1, "at": [0, 0], "nest": [at.x, at.y], "seen": true}; Q._little_ones(s)
+	for z in m.zombies.get_children(): z.queue_free()
+	m.player.add_item("can", 4); m.cam.zoom = Vector2.ONE * 1.6; await create_timer(1.6).timeout; Q.talk(s); await create_timer(0.4).timeout
+func shot_hardwinter(m) -> void:
+	still(m); await orphans(m, 6, 1.4); m.choices.begin("winter"); m.player.add_item("antibiotic", 1); m.player.add_item("can", 6); m.player.vit.feel("guilt", 40.0, "x"); m.player.vit.feel("proud", 40.0, "x"); m.player.vit.feel("doubt", 40.0, "x")
+	var key: Vector2i = m.world.plan.sites.find_key("fort_orphan"); m.forts.of(key)["graves"] = 2; m.choices.note(key, "x"); m.player.position = m.forts.here[key]["folk"][0].position + Vector2(40, 0); m.open_ask(Forts.FortAsk.new(m.forts, key, m.forts.here[key]["folk"][0])); await create_timer(0.6).timeout
+func shot_seats(m) -> void:
+	still(m); await orphans(m, 6, 1.2); var key: Vector2i = m.world.plan.sites.find_key("fort_orphan"); var c := {"key": [key.x, key.y], "day": 6, "step": "ask", "took": []}; m.choices.state["seats"] = c
+	m.open_ask(Choices.SeatsAsk.new(m.choices, c)); m.ask.pressed(1, false); m.ask.pressed(3, false); await create_timer(0.5).timeout
+func shot_hardpage(m) -> void:
+	still(m); await create_timer(0.5).timeout; m.pause.open(); m.pause.press(KEY_9); m.pause.press(KEY_3); await create_timer(0.4).timeout
+func shot_harddoor(m) -> void:
+	var s := StartScreen.new(); m._show_start(s); await create_timer(1.0).timeout; s.open("hard"); s.line = 2; Difficulty.flip_choice("thief"); await create_timer(1.4).timeout

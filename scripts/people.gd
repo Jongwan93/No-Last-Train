@@ -201,8 +201,8 @@ func _kids(s: Survivor, dt: float) -> void:
 		send_off(s, 95.0)
 
 
-## 요새까지 데려다주는 길. 차에 타면 같이 타요
-func _escort(s: Survivor, d: float) -> void:
+## 나를 따라와요. 차에 타면 같이 타요
+func keep_up(s: Survivor, d: float) -> void:
 	var car := player.vehicle
 	var ride: bool = car != null and car.stats()["cover"]
 	if ride and not s.inside and d < 280.0:
@@ -216,6 +216,11 @@ func _escort(s: Survivor, d: float) -> void:
 			s.mind["sib"].position = world._free_spot(player.position)
 	s.go = player.position if d > 74.0 else Vector2.INF
 	s.pace = 245.0 if d > 230.0 or player.sprinting else (130.0 if d > 120.0 else 90.0)
+
+
+## 요새까지 데려다주는 길
+func _escort(s: Survivor, d: float) -> void:
+	keep_up(s, d)
 	if d > 1900.0 and not s.inside:
 		s.mind["follow"] = false
 		s.mind["wait"] = 200.0
@@ -251,6 +256,8 @@ func _roam(s: Survivor, dt: float) -> void:
 	if player.dead or player.vehicle != null and d > 200.0 and not m.get("follow", false):
 		return
 	var kind: String = m["kind"]
+	if kind == "case" and main.choices.moves(s, dt):
+		return
 	if kind == "kids":
 		_kids(s, dt)
 		return
@@ -296,6 +303,7 @@ func _roam(s: Survivor, dt: float) -> void:
 func _greet(s: Survivor) -> void:
 	var line := ""
 	match s.mind["kind"]:
+		"case": line = s.mind["hello"]
 		"trade": line = ["사람 맞죠? 바꿀 거 있어요?", "쏘지 마요. 그냥 지나가는 사람이에요. 물건 좀 볼래요?"][randi() % 2]
 		"need": line = s.mind["need"][2]
 		"tip", "lie": line = ["저기요! 혼자예요? 좋은 데를 아는데…", "잠깐만요. 할 이야기가 있어요."][randi() % 2]
@@ -508,6 +516,8 @@ func _open_room(key: Vector2i) -> void:
 		var c: Vector2i = out + [Vector2i(0, 1), Vector2i(1, 0), Vector2i(2, 2), Vector2i(-1, 2)][i]
 		if world.is_open(c):
 			main.add_nest(key, c, "walker")
+	if main.choices != null:
+		main.choices.by_window(key, out)
 
 
 func _open_lair(key: Vector2i) -> void:
@@ -604,6 +614,8 @@ func touch() -> bool:
 	var s := forts.near
 	if s == null or not is_instance_valid(s) or s.fort.x >= 0 or s.mind.get("leave", false):
 		return false
+	if s.mind.get("kind", "") == "case":
+		return main.choices.talk(s)
 	main.open_ask(RoamAsk.new(self, s) if s.duty == "roam" else CellAsk.new(self, s))
 	return true
 
@@ -904,7 +916,7 @@ func to_save() -> Dictionary:
 	return {"lairs": lairs.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y, lairs[k]]), "saved": saved.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
 		"heard": heard.keys().filter(func(k: Vector2i) -> bool: return heard[k]["known"]).map(func(k: Vector2i) -> Array: return [k.x, k.y]),
 		"crowd": crowd.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
-		"kids": folk().filter(func(s: Survivor) -> bool: return s.mind.get("follow", false)).map(func(s: Survivor) -> Array: return [s.who, s.kid, s.mind["sib"].who if is_instance_valid(s.mind.get("sib")) else ""]),
+		"kids": folk().filter(func(s: Survivor) -> bool: return s.mind.get("follow", false) and s.mind["kind"] == "kids").map(func(s: Survivor) -> Array: return [s.who, s.kid, s.mind["sib"].who if is_instance_valid(s.mind.get("sib")) else ""]),
 		"tips": tips, "sought": sought, "found": found, "next": _next}
 
 
