@@ -33,6 +33,7 @@ const FURNITURE := {
 	"toolbench": {"name": "공구대", "loot": "tools"},
 	"machine": {"name": "기계", "loot": "parts"},
 	"slot": {"name": "슬롯머신", "loot": "cash"}, "roulette": {"name": "룰렛판", "loot": "cash"},      # themes.gd의 casino
+	"throne": {"name": "옥좌", "loot": ""}, "armor": {"name": "갑옷 장식", "loot": ""}, "pillar": {"name": "돌기둥", "loot": ""},      # themes.gd의 castle
 	"pallet": {"name": "화물 더미", "loot": "cargo"},
 	"pc": {"name": "컴퓨터 자리", "loot": "seat"},
 	"karaoke": {"name": "노래방 기계", "loot": ""},
@@ -231,6 +232,8 @@ const TYPES := {
 		"roof": Color("3a4f78"), "wall": Color("aab4c4"), "floor": Color("6a707c")},
 	"firehouse": {"name": "소방서", "sign": true, "split": 1, "rooms": ["fireroom", "dorm", "infirmary"], "upper": ["dorm", "office"], "floors": [2, 2],
 		"roof": Color("8f3a30"), "wall": Color("c4a89a"), "floor": Color("6e6a66")},
+	"castle": {"name": "꿈나라 성", "most": 5, "rooms": ["thronehall", "castlehall", "banquet", "relics"], "upper": ["royalroom", "bookhall"], "floors": [5, 5],
+		"roof": Color("a49c8c"), "wall": Color("d8cbb2"), "floor": Color("c8bca4")},
 	"museum": {"name": "박물관", "sign": true, "split": 1, "rooms": ["gallery", "gallery", "office", "gallery"], "floors": [2, 2],
 		"roof": Color("8a8064"), "wall": Color("d4c9a8"), "floor": Color("8c7a62")},
 	"school": {"name": "학교", "sign": true, "bath": true, "rooms": ["classroom", "classroom", "classroom", "infirmary", "office", "classroom"], "floors": [3, 3],
@@ -409,7 +412,10 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 			for e in named:
 				if e[1] == "corridor" or e[1] == plan["hall"]:
 					public.append(e[0])
-		_front_doors(w, rng, r, gaps, public, lift)
+		if type == "castle":
+			Themes.doors(w, r, gaps)
+		else:
+			_front_doors(w, rng, r, gaps, public, lift)
 
 	if named.is_empty():
 		_name_rooms(rng, b, k, flats, rooms, named)
@@ -425,6 +431,8 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 	for e in named:
 		if e[1] == "casinohall":
 			Themes.casino(w, rng, r, e[0], gaps)
+		elif e[1] == "thronehall":
+			Themes.throne(w, rng, r, e[0], gaps)
 		elif not Plants.fill(w, rng, b, e[0], e[1], gaps):
 			_furnish(w, rng, r, e[0], e[1], gaps)
 		notes.append([e[0].position.x, e[0].position.y, e[0].size.x, e[0].size.y, e[1]])

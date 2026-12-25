@@ -1145,7 +1145,7 @@ static func _last_home(s: Sector, rng: RandomNumberGenerator) -> void:
 static func _roof_camp(s: Sector, rng: RandomNumberGenerator) -> void:
 	var all: Array[Dictionary] = []
 	for b in s.buildings:
-		if b.get("st", false) and int(b["roof"]) >= 2 and int(b["roof"]) <= 7 and mini(b["w"], b["h"]) >= 7 and Buildings.stair_up(b, int(b["roof"]) - 1).x >= 0:
+		if b.get("st", false) and b["type"] != "castle" and int(b["roof"]) >= 2 and int(b["roof"]) <= 7 and mini(b["w"], b["h"]) >= 7 and Buildings.stair_up(b, int(b["roof"]) - 1).x >= 0:
 			all.append(b)
 	if all.is_empty():
 		return

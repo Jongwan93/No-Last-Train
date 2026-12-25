@@ -356,7 +356,7 @@ func fire(m) -> void:
 	while not f.burning.is_empty() and t < 99: f._beat = 0.0; f._process(0.01); t += 1
 	ok(t < 8, "rain kills it: %d" % t); w.rain = 0.0; f.ignite(o + Vector2i(4, 2)); f.ignite(o + Vector2i(3, 2)); p.position = w.center_of(o + Vector2i(1, 2)); ok(f.spray(p.position, Vector2(1, 0)) == 2 and f.burning.is_empty(), "extinguished")
 	# 화염병
-	f.set_process(true); f.burnt.clear(); p.stuff = {"molotov": 1, "soju": 1}; var z = m.make_zombie_at(w.center_of(o + Vector2i(6, 2))); z.set_process(false); m.lures.throw("molotov", z.position); await wait(1.4); ok(f.burning.size() > 0 and z.get_meta("aflame", 0.0) > 0.0 and z.health < 100.0, "a molotov: %.0f hp" % z.health)
+	f.set_process(true); f.burnt.clear(); p.stuff = {"molotov": 1, "soju": 1}; var z = m.make_zombie_at(w.center_of(o + Vector2i(6, 2))); z.set_process(false); m.lures.throw("molotov", z.position); await wait(1.4); ok(f.burning.size() > 0 and z.get_meta("aflame", 0.0) > 0.0 and z.health < z.max_health, "a molotov: %.0f of %.0f hp" % [z.health, z.max_health])
 	p.health = 100.0; p.position = w.center_of(o + Vector2i(6, 2)); f.ignite(o + Vector2i(6, 2)); await wait(1.2); ok(p.health < 95.0, "burns me too"); p.set_process(true)
 	ok(p.fire_starter() == "", "no lighter"); p.stuff["lighter"] = 1; ok(p.fire_starter() == "soju", "lighter and soju")
 func music(m) -> void:

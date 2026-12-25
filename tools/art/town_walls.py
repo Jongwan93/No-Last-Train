@@ -292,6 +292,40 @@ def gothic(f, g, st):
     f.a[..., :3] = f.a[..., :3] * (1 - ivy) + leaf * ivy
 
 
+def palace(f, g, st):
+    """놀이동산의 성: 상아빛 다듬은 돌벽. 한 칸은 길고 둥근 창, 다음 칸은 버팀 기둥 (var로 갈려요)"""
+    odd = f.seed % 2 == 0
+    concrete(f, "d0c3a8", (), ())
+    r = np.random.default_rng(f.seed)
+    for j, y in enumerate(np.arange(0, f.h, 6)):
+        for x in np.arange((j % 2) * 5.33 - 5.33, W, 10.67):
+            f.shade(x, y, x + 10.67, y + 6, 0.88 + 0.2 * r.random()); f.shade(x, y, x + 0.5, y + 6, 0.74)
+        f.shade(0, y, W, y + 0.5, 0.72)
+    if odd:                                                    # 버팀 기둥
+        f.shade(24, 0, 28, f.h, 0.6, 1.0, False)
+        f.rect(9, 0, 24, f.h, "e0d4bb")
+        for j, y in enumerate(np.arange(0, f.h, 6)):
+            f.shade(9, y, 24, y + 6, 0.92 + 0.13 * r.random()); f.shade(9, y, 24, y + 0.5, 0.76); f.shade(9 + (5 if j % 2 else 10), y, 9.5 + (5 if j % 2 else 10), y + 6, 0.78)
+        f.shade(9, 0, 9.8, f.h, 1.14); f.shade(23, 0, 24, f.h, 0.8)
+    else:
+        y0, y1 = (26, 62) if g else (16, 46)
+        cx, half = 16, 9
+        def bow(grow, col, low):
+            f.poly([(cx - half - grow, low), (cx - half - grow, y0)] + [(cx - np.cos(a) * (half + grow), y0 - np.sin(a) * (half + grow)) for a in np.linspace(0, np.pi, 28)] + [(cx + half + grow, y0), (cx + half + grow, low)], col)
+        bow(3.2, "8d816b", y1 + 1.8); bow(2.6, "efe6d2", y1 + 1.2)
+        bow(0, {3: "ffd08a", 5: "8a6a44"}.get(st, "22354e"), y1)
+        f.glass(cx - half, y0, cx + half, y1, st, "2c4766", f.seed, 0.6)
+        if st != 5:
+            f.rect(cx - 0.6, y0 - half, cx + 0.6, y1, "e8deca")
+            for y in np.arange(y0, y1 - 2, 10):
+                f.rect(cx - half, y, cx + half, y + 0.8, "e8deca")
+        f.rect(cx - half - 3.6, y1 + 1.2, cx + half + 3.6, y1 + 3.6, "efe6d2"); f.shade(cx - half - 3.6, y1 + 3.6, cx + half + 3.6, y1 + 5.6, 0.62)
+    if g:
+        f.rect(0, 65, W, 72, "a5987e"); f.shade(0, 65, W, 65.7, 1.25); ground_line(f)
+        f.rect(0, 0, W, 2.6, "efe6d2"); f.rect(0, 2.6, W, 3.8, "c89a3c"); f.shade(0, 3.8, W, 7, 0.6, 1.0)
+    plain(f, 0.04)
+
+
 # ------------------------------------------------------------ 옛 성곽 도시
 def hanok(f, g, st):
     """흰 회벽과 나무 기둥, 한지를 바른 창살문"""
@@ -449,7 +483,7 @@ def log(f, g, st):
 
 
 STYLES = {"curtain": curtain, "bronze": bronze, "diagrid": diagrid, "garden": garden, "brownstone": brownstone, "chinared": chinared, "chinagold": chinagold, "chinabrick": chinabrick,
-          "victorian": victorian, "clapboard": clapboard, "creole": creole, "gothic": gothic, "hanok": hanok, "gable": gable, "resort": resort, "casino": casino, "loft": loft, "timber": timber, "western": western, "log": log}
+          "victorian": victorian, "clapboard": clapboard, "creole": creole, "gothic": gothic, "palace": palace, "hanok": hanok, "gable": gable, "resort": resort, "casino": casino, "loft": loft, "timber": timber, "western": western, "log": log}
 
 
 def one_style(name):
@@ -500,6 +534,13 @@ def crowns():
         f.rect(x + 1.6, 0, x + 8, 6.4, "c4b9a2"); f.rect(x + 1.2, 0, x + 8.4, 1.2, "ddd3bf")
     f.speckle(0.1, 0.6)
     out["crown_gothic"] = f.out()
+    # 성의 총안
+    f = Face(64, 26, clear=True)
+    f.rect(0, 11, 64, 26, "d2c5aa"); f.rect(0, 21, 64, 22.6, "c89a3c"); f.shade(0, 22.6, 64, 26, 0.62)
+    for x in np.arange(0, 64, 16):
+        f.rect(x + 2.5, 0, x + 12.5, 11.4, "dccfb6"); f.rect(x + 2, 0, x + 13, 2.2, "f4ecda"); f.shade(x + 2, 2, x + 13, 2.6, 0.7)
+    f.speckle(0.08, 0.6)
+    out["crown_palace"] = f.out()
     # 금빛 부챗살
     f = Face(64, 34, clear=True)
     f.poly([(0, 34), (0, 20), (12, 20), (18, 6), (32, 1), (46, 6), (52, 20), (64, 20), (64, 34)], "5e1420")

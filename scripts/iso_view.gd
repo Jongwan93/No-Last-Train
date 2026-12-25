@@ -710,7 +710,7 @@ func _find_talls(body: Vector2, elevated: bool) -> Array[Rect2i]:
 			if b["roof"] >= 2:
 				var at := Buildings.rect_of(b)
 				_tall_list.append([id, at, b["roof"], world.iso_t(at.position.x, at.end.y).x, world.iso_t(at.end.x, at.position.y).x,
-					world.iso_t(at.position.x, at.position.y).y, world.iso_t(at.end.x, at.end.y).y])
+					world.iso_t(at.position.x, at.position.y).y, world.iso_t(at.end.x, at.end.y).y, float(b.get("cap", 0))])
 	var see := Rect2(_view.position + Vector2(_ox, _oy), _view.size)
 	for e in _mach_list:
 		if e[2] > see.position.x and e[1] < see.end.x and e[3] - e[4] < see.end.y and e[0].end.x + e[0].end.y - 2 > _d1:
@@ -721,7 +721,7 @@ func _find_talls(body: Vector2, elevated: bool) -> Array[Rect2i]:
 		var n: int = t[2]
 		var high := WorldMap.height_of(n)
 		var id: int = t[0]
-		if t[5] - high > see.end.y or id == _open or id == world.floors.bid:
+		if t[5] - high - t[7] > see.end.y or id == _open or id == world.floors.bid:
 			continue
 		var r: Rect2i = t[1]
 		var left: float = t[3] - _ox
@@ -729,7 +729,7 @@ func _find_talls(body: Vector2, elevated: bool) -> Array[Rect2i]:
 		if not elevated and (r.end.x > here.x and r.end.y > here.y) and not r.has_point(here) \
 				and body.x > left - CUT_SIDE and body.x < right + CUT_SIDE and _roofline(r, clampf(body.x, left, right)) - high < body.y + CUT_DOWN:
 			_cut[id] = false
-		elif n > NEAR_FLOORS and r.end.x + r.end.y - 2 > _d1:
+		elif (n > NEAR_FLOORS or t[7] > 0.0) and r.end.x + r.end.y - 2 > _d1:
 			out.append(r)
 	return out
 
@@ -952,7 +952,7 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 		_draw_crate(cell, 0, 1.0)
 		if not _see_all() and not sight.cell_seen(cell):
 			_dim_from(from, 0.5 - 0.3 * _dusk())
-	elif not sec.things.is_empty() and sec.things.has(cell) and world.floors.now == 0 and not SCENES.has(sec.things[cell]["id"]):
+	elif not sec.things.is_empty() and sec.things.has(cell) and (world.floors.now == 0 or sec.things[cell]["id"] == "machover") and not SCENES.has(sec.things[cell]["id"]):
 		var from := _m.cols.size()
 		if sec.things[cell]["id"] == "machover":
 			# 머리 위의 것 (패루, 성문, 등): 나를 가리면 비쳐 보이고, 밝기는 통째로 같아요
@@ -961,7 +961,7 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 			var id: String = one.get("m", "")
 			if id != "":
 				var tall := float(Plants.box(id)[2])
-				_draw_thing(cell, one, 0.0, 0.4 if veil and tall > 120.0 and Plants.hides(self, main, id, int(one["rot"]), body) else 1.0)
+				_draw_thing(cell, one, 0.0, 0.4 if tall > 120.0 and _behind(main) and Plants.hides(self, main, id, int(one["rot"]), body) else 1.0)
 				_dim_from(from, _mach_light(main, Plants.span(id, int(one["rot"]))))
 			return
 		_draw_thing(cell, sec.things[cell], 0.0, 1.0)
@@ -1209,7 +1209,15 @@ func _draw_note(cell: Vector2i, up: Vector2, alpha: float) -> void:
 func _draw_top(cell: Vector2i, roof: int, alpha: float) -> void:
 	var t: Dictionary = _tops[cell]
 	var h := WorldMap.height_of(roof)
-	if t["id"] == "note":
+	var main := Vector2i(int(t["of"][0]), int(t["of"][1])) if t.has("of") else cell
+	var whole: Dictionary = _tops.get(main, {})
+	if whole.has("m"):
+		# 옥상에 얹은 첨탑과 큰 지붕: 내가 그 뒤에 있으면 비쳐 보여요
+		var here := world.cell_of(player.position)
+		if here.x <= main.x and here.y <= main.y and Plants.hides(self, main, whole["m"], 0, _iso(player.position) - Vector2(0, 22 + player.lift), h):
+			alpha *= 0.35
+		Plants.draw(self, cell, main, whole["m"], 0, Color(1, 1, 1, alpha), {}, h)
+	elif t["id"] == "note":
 		_draw_note(cell, Vector2(0, -h), alpha)
 	elif t["id"] == "paint":
 		var e := Art.at("t_" + String(t["word"]))
@@ -2560,6 +2568,14 @@ func _draw_street(x: int, y: int, pts: PackedVector2Array, paved: bool, h: int) 
 		_m.poly(PackedVector2Array([c, c + tilt, c + tilt + Vector2(-3, 3), c + Vector2(-3, 3)]), Color("8a8676") if h & 32 else Color("6a5232"))
 
 
+## 내가 앞 모퉁이가 main인 큰 것의 뒤에 있는지. 여러 칸짜리도 통째로 비치게, 칸이 아니라 모퉁이로 셈해요
+func _behind(main: Vector2i) -> bool:
+	if player.lift > 0.3 or world.floors.now > 0:
+		return false
+	var here := world.cell_of(player.position)
+	return here.x <= main.x and here.y <= main.y
+
+
 ## 큰 기계의 밝기. 앞쪽 칸이 하나라도 보이면 통째로 보여요. 한 화면에 한 번만 셈해요
 var _mach_lit := {}                # 앞 모퉁이 칸 → [몇 번째 화면인지, 밝기]
 func _mach_light(main: Vector2i, size: Vector2i) -> float:
@@ -2601,7 +2617,7 @@ func _draw_mach(cell: Vector2i, t: String, sec: Sector, body: Vector2, veil: boo
 		one = world.furniture.get(main, {})
 		id = one.get("type", "")
 	if id != "" and Plants.has(id):
-		var seen := 0.4 if veil and int(Plants.box(id)[2]) > 50 and Plants.hides(self, main, id, int(one["rot"]), body) else 1.0
+		var seen := 0.4 if int(Plants.box(id)[2]) > 50 and _behind(main) and Plants.hides(self, main, id, int(one["rot"]), body) else 1.0
 		_put_prop(cell, t, seen, _mach_light(main, Plants.span(id, int(one["rot"]))))
 		if id == "flare" and cell == main:
 			Plants.draw_flame(self, main, _time)
@@ -2678,10 +2694,10 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 			var st := _glass(cell, x + (3 if right else 0) + k * 7, y + k * 5, k)
 			if b.has("ash"):
 				st = 4 if hash_c % 5 else 5        # 유리는 다 터졌어요
-			var e := Art.at("fac_%s_%s_%d_%d" % [mat, "g" if k == 0 else "u", st, (at + k if mat == "siding" else hash_c + k) & 1])
+			var e := Art.at("fac_%s_%s_%d_%d" % [mat, "g" if k == 0 else "u", st, (at + k if mat == "siding" else (at if mat == "palace" else hash_c + k)) & 1])
 			var tall := minf(WorldMap.height_of(k + 1), h) - z
 			_m.face(e, foot, slope, 0.0, z, hue, 0.0, 1.0, minf(tall, e[2].y))
-			if st == 3 and _seen_night > 0.0 and (world.mains or k == 0 and _my_wall(cell)):
+			if st == 3 and _seen_night > 0.0 and not (mat == "palace" and at & 1) and (world.mains or k == 0 and _my_wall(cell)):
 				_shine(e, "%s_%s" % [mat, "g" if k == 0 else "u"], foot, slope, z, tall, alpha, hash_c + k)
 			if b.has("ash"):
 				var soot := Art.at("soot%d" % ((hash_c + k) % 3))
@@ -2733,7 +2749,7 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 		_draw_hatch(cell, h, wall, alpha)
 		if floors >= 6 and mat != "danji" and mix % 3 != 0:
 			_prop_art("s_tank/0", _iso_t(x + 0.5, y + 0.5) + up - Vector2(0, 34), Color(1, 1, 1, alpha), Color.WHITE, 1.0, false)
-	elif h > 50.0 and mix_c % 19 == 0 and not world.loot.has(Vector3i(x, y, floors)):
+	elif h > 50.0 and mix_c % 19 == 0 and type != "castle" and not world.loot.has(Vector3i(x, y, floors)):
 		_prop_art("s_%s/0" % ["vent", "hvac", "vent", "duct"][mix_c / 19 % 4], _iso_t(x + 0.5, y + 0.5) + up, Color(1, 1, 1, alpha))
 
 

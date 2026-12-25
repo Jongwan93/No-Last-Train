@@ -847,7 +847,7 @@ func _mark(r: Rect2i, what: int) -> void:
 	for y in range(maxi(r.position.y, oy), mini(r.end.y, oy + S)):
 		for x in range(maxi(r.position.x, ox), mini(r.end.x, ox + S)):
 			var i := (y - oy) * S + x - ox
-			if tiles[i] == "." or what == ASH and tiles[i] == "J":
+			if tiles[i] == "." or tiles[i] == "J" and (what == ASH or what == WALK and things.get(Vector2i(x, y), {}).get("under", "") == "."):
 				paving[i] = what
 
 
@@ -1065,7 +1065,7 @@ func _roof_open(i: int, cell: Vector2i) -> bool:
 		return false
 	var b: Dictionary = buildings[bid[i] - 1]
 	var hatch := Buildings.stair_up(b, int(b["roof"]) - 1)
-	return hatch.x >= 0 and hatch != cell
+	return hatch.x >= 0 and hatch != cell and not tops.has(cell)
 
 
 ## 층수 → 상자의 등급. 0 = 땅, 1 = 낮은 옥상, 2 = 높은 옥상

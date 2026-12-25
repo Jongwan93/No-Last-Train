@@ -158,7 +158,7 @@ func build(half: int) -> void:
 		var again := Sector.generate(p, key)
 		ok(again.tiles == s.tiles and again.furniture == s.furniture, id + " same every time")
 		for b in s.buildings: types[b["type"]] = true
-		ok(not s.buildings.is_empty() or id in ["land_a", "land_e", "redbridge_a", "redbridge_b", "stad_c", "stad_d", "refi_a", "refi_b", "refi_c", "refi_e", "refi_f", "refi_h"], "%s has %d buildings, %d furniture, %d vehicles" % [id, s.buildings.size(), s.furniture.size(), s.vehicles.size()])
+		ok(not s.buildings.is_empty() or id in ["land_a", "redbridge_a", "redbridge_b", "stad_c", "stad_d", "refi_a", "refi_b", "refi_c", "refi_e", "refi_f", "refi_h"], "%s has %d buildings, %d furniture, %d vehicles" % [id, s.buildings.size(), s.furniture.size(), s.vehicles.size()])
 		var bad := 0
 		# 문 안쪽에 기대어 둔 더미는 뜯고 들어갈 수 있으니까 바닥으로 쳐요
 		for c in s.things: if s.tile_at(c) == "J" and s.things[c]["under"] == "f": s.set_tile(c, "f")
@@ -222,6 +222,28 @@ func layouts() -> void:
 							var c := Vector2i(x, y)
 							for d in 4: if not room.has_point(c + WorldMap.DIRS[d]) and r.has_point(c + WorldMap.DIRS[d]) and s.edge[(y - s.oy) * 64 + x - s.ox] & (17 << d) == 0 and s.edge[(y - s.oy + WorldMap.DIRS[d].y) * 64 + x - s.ox + WorldMap.DIRS[d].x] & (16 << (d ^ 1)) == 0: open += 1
 		ok(same == 0 and cut == 0 and thick == 0 and open == 0, "%s: same as the floor below %d, cut off %d, thick walls %d, gaps %d" % [type, same, cut, thick, open])
+## 놀이동산의 성: 네 성문으로 들어와 본성에 들어가고, 옥상을 거닐 수 있고, 옥좌가 있는지
+func keep(s: Sector) -> void:
+	var b: Dictionary = s.buildings.filter(func(x): return x["type"] == "castle")[0]; var r := Buildings.rect_of(b); var o := Vector2i(s.ox, s.oy)
+	ok(r.get_area() > 700 and int(b["roof"]) == 5 and int(b.get("cap", 0)) > 600, "a huge castle: %d cells, %d floors, %d px more on top" % [r.get_area(), b["roof"], b.get("cap", 0)])
+	var seen := {o + Vector2i(32, 0): true}; var q: Array = seen.keys()
+	while not q.is_empty():
+		var c: Vector2i = q.pop_back()
+		for d in WorldMap.DIRS: if not seen.has(c + d) and ".,:o".contains(s.tile_at(c + d)) and s.tile_at(c + d) != "": seen[c + d] = true; q.append(c + d)
+	ok([Vector2i(32, 63), Vector2i(0, 32), Vector2i(63, 32)].all(func(e): return seen.has(o + e)), "in at one gate and out at every other")
+	ok([Vector2i(16, 21), Vector2i(17, 21), Vector2i(0, 10), Vector2i(33, 10)].all(func(e): return seen.has(r.position + e)), "every door can be walked up to")
+	var on := {}; q = [Buildings.stair_up(b, 4)]
+	while not q.is_empty():
+		var c: Vector2i = q.pop_back()
+		if on.has(c) or not r.has_point(c) or s.tops.get(c, {}).get("id", "") in ["mach", "part"]: continue
+		on[c] = true
+		for d in WorldMap.DIRS: q.append(c + d)
+	var free := r.get_area() - s.tops.values().filter(func(t): return t["id"] in ["mach", "part"]).size()
+	ok(on.size() == free and free > 150, "all of the open roof is one terrace: %d of %d cells" % [on.size(), free])
+	ok(s.loot.keys().all(func(k): return k.z != 5 or not r.has_point(Vector2i(k.x, k.y)) or on.has(Vector2i(k.x, k.y))), "no crate under a spire")
+	ok(s.furniture.values().any(func(f): return f["type"] == "throne"), "a throne inside")
+
+
 ## 도시의 성격: 큰 도시마다 다르고, 명물이 다 서 있고, 벽 그림이 있고, 걸어 다닐 수 있는지
 func themes(sd: int) -> void:
 	Art.ready(); var p := Region.new(sd); var seen := {}; var big := 0
@@ -248,8 +270,9 @@ func themes(sd: int) -> void:
 				faces[b.get("face", "")] = true
 			if id == "chinatown": want = 8; got = over / 4
 			ok(got >= want and cut == 0, "%s %s: landmarks %d of %d, blocked %d" % [id, k, got, want, cut])
+			if id == "land_e": keep(s)
 			# 저장했다가 불러와도 같은 겉모습
-			if id in ["fortress", "strip"]:
+			if id in ["fortress", "strip", "land_e"]:
 				var rows: Array = []
 				for y in 64: rows.append("".join(s.tiles.slice(y * 64, y * 64 + 64)))
 				for c in s.things: s.things[c]["x"] = c.x; s.things[c]["y"] = c.y

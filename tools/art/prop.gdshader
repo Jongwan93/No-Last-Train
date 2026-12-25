@@ -3,10 +3,10 @@ render_mode unshaded, blend_disabled;
 // 가구, 탈것, 시설 하나를 둥근 상자와 원통의 모임으로 그려요. bake_props.gd가 조각을 넣어 줘요.
 // 좌표: x, y = 지도 칸 (가운데가 0), z = 높이. 단위는 한 칸.
 uniform int count = 0;
-uniform vec4 c0[90];     // xyz = 가운데, w = 도는 각도
-uniform vec4 c1[90];     // xyz = 반 크기, w = 모서리 둥글기
-uniform vec4 c2[90];     // x = 모양 (0 상자, 1 옆으로 누운 원통, 2 선 원통, 3 공, 4 앞뒤 원통, 5 고리), y = 재질, z = 위로 갈수록 좁아짐, w = 좌우로 좁아짐
-uniform vec4 c3[90];     // rgb = 색, a = 앞으로 밀림
+uniform vec4 c0[250];     // xyz = 가운데, w = 도는 각도
+uniform vec4 c1[250];     // xyz = 반 크기, w = 모서리 둥글기
+uniform vec4 c2[250];     // x = 모양 (0 상자, 1 옆으로 누운 원통, 2 선 원통, 3 공, 4 앞뒤 원통, 5 고리, 6 아치로 뚫린 벽, 7 아치 테), y = 재질, z = 위로 갈수록 좁아짐, w = 좌우로 좁아짐
+uniform vec4 c3[250];     // rgb = 색, a = 앞으로 밀림
 uniform vec2 cell = vec2(80.0, 96.0);
 uniform vec2 foot = vec2(40.0, 72.0);
 uniform float far = 6.0;     // 얼마나 먼 데서부터 살피는지 (큰 기계)
@@ -36,6 +36,12 @@ float one(vec3 p, int i) {
 	vec3 q = into(p, i); vec3 h = c1[i].xyz; float r = c1[i].w; int k = int(c2[i].x);
 	float up = clamp((q.z + h.z) / max(2.0 * h.z, 0.001), 0.0, 1.0);
 	if (k == 5) return length(vec2(length(q.xz) - h.x + h.y, q.y)) - h.y;      // 바퀴 테두리
+	if (k >= 6) {
+		// z = 뚫린 폭의 절반, w = 둥글어지기 시작하는 높이 (바닥에서)
+		float z = q.z + h.z - c2[i].w; float hole = z > 0.0 ? length(vec2(q.x, z)) - c2[i].z : abs(q.x) - c2[i].z;
+		vec3 d = abs(q) - h; float box = length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0);
+		return k == 6 ? max(box, -hole) : max(box, abs(hole - 0.17) - 0.17);
+	}
 	if (k == 4) q.z -= c3[i].a * q.x / (2.0 * h.x); else q.x -= c3[i].a * up;   // 앞뒤 원통은 앞이 들려요
 	// 기울거나 좁아진 면은 거리가 부풀려져서, 그만큼 조심히 다가가요
 	float lean = (abs(c3[i].a) + c2[i].z * h.x + c2[i].w * h.y) / max(2.0 * h.z, 0.001);
@@ -104,7 +110,7 @@ void fragment() {
 		vec2 e = vec2(0.003, -0.003);
 		vec3 n = normalize(e.xyy * mapd(p + e.xyy) + e.yyx * mapd(p + e.yyx) + e.yxy * mapd(p + e.yxy) + e.xxx * mapd(p + e.xxx));
 		vec3 col = c3[who].rgb; float sd = float(who) * 3.7; float shine = 0.0;
-		vec3 h = c1[who].xyz;
+		vec3 h = c1[who].xyz; vec3 nq = into(n + c0[who].xyz, who);      // 조각을 따라 돈 겉면의 방향
 		if (m == 1) {
 			// 나무: 긴 쪽을 따라 결이 나요
 			vec3 k = h.x >= h.y && h.x >= h.z ? vec3(3.0, 34.0, 34.0) : (h.y >= h.z ? vec3(34.0, 3.0, 34.0) : vec3(34.0, 34.0, 3.0));
@@ -124,6 +130,20 @@ void fragment() {
 			col *= 0.8 + 0.4 * noise(q * 7.0 + sd);
 		} else if (m == 4) {
 			shine = 1.2; col *= 0.8 + 0.5 * smoothstep(-0.2, 0.3, q.z + q.x * 0.6 + 0.12 * noise(q * 8.0));
+		} else if (m == 12) {
+			// 다듬은 돌을 쌓은 벽: 줄눈이 어긋나게 물려요
+			float along = c2[who].x == 2.0 ? atan(q.y, q.x) * h.x : (abs(nq.x) > abs(nq.y) ? q.y : q.x);
+			float row = floor(p.z / 0.17); float w = along / 0.36 + mod(row, 2.0) * 0.5;
+			vec2 f = vec2(fract(w), fract(p.z / 0.17)); float gap = min(min(f.x, 1.0 - f.x) * 0.36, min(f.y, 1.0 - f.y) * 0.17);
+			col *= 0.9 + 0.16 * hash(vec3(floor(w), row, sd)); col *= 0.93 + 0.14 * noise(p * 7.0 + sd);
+			if (abs(n.z) < 0.7) col *= mix(0.74, 1.0, smoothstep(0.004, 0.02, gap));
+			col *= mix(vec3(0.86, 0.85, 0.82), vec3(1.0), smoothstep(0.25, 0.6, noise(vec3(along * 2.2, p.z * 0.5, sd))));      // 빗물이 흐른 자국
+		} else if (m == 13) {
+			// 비늘처럼 겹친 지붕 기와
+			float turnk = c2[who].x == 2.0 ? atan(q.y, q.x) * max(floor(h.x * 26.0), 8.0) / 6.2831853 : (abs(nq.x) > abs(nq.y) ? q.y : q.x) / 0.24;
+			float row = floor(q.z / 0.15); float w = turnk + mod(row, 2.0) * 0.5; vec2 f = vec2(fract(w) - 0.5, fract(q.z / 0.15));
+			float lip = f.y - 1.4 * f.x * f.x;
+			col *= 0.84 + 0.32 * hash(vec3(floor(w), row, 3.0)); col *= mix(0.6, 1.08, smoothstep(-0.12, 0.3, lip)); shine = 0.25;
 		} else if (m == 5) { col *= 0.55 + 0.9 * noise(q * 30.0 + sd); }
 		else col *= 0.9 + 0.2 * noise(q * 14.0 + sd);
 		if (glossy > 0.0 && m == 10) col *= 0.86;

@@ -92,7 +92,7 @@ static func has(id: String) -> bool:
 
 ## [폭, 깊이, 높이]. 도시의 명물은 themes.gd에 있어요
 static func box(id: String) -> Array:
-	return Themes.SIZE[id] if Themes.SIZE.has(id) else SIZE[id.get_slice("_", 0)]
+	return Themes.SIZE[id] if Themes.SIZE.has(id) else SIZE.get(id.get_slice("_", 0), [1, 1, 60])      # 없어진 것이 옛 저장에 남아 있기도 해요
 
 
 ## 가구 f가 큰 기계의 일부면 앞 모퉁이 칸
@@ -419,6 +419,7 @@ static func pool(b: Dictionary, k: int) -> Array:
 		"chipworks": return FLOOR_CHIP if k == 0 else FLOOR_CHIP_UP
 		"steelworks", "carworks": return FLOOR_STEEL if int(b["w"]) > 50 else (FLOOR if mini(b["w"], b["h"]) >= 24 else FLOOR_SMALL)
 		"powerhall": return FLOOR_POWER
+		"castle": return [Themes.CASTLE[mini(k, Themes.CASTLE.size() - 1)]]
 	if not is_works(b["type"]):
 		return []
 	return FLOOR if mini(b["w"], b["h"]) >= 24 else FLOOR_SMALL
@@ -726,7 +727,8 @@ static func _wall(w: Sector, rng: RandomNumberGenerator, home: Rect2i, room: Rec
 # ---------------------------------------------------------------- 그리기 (iso_view.gd)
 
 ## 앞 모퉁이가 main인 기계에서 cell 앞을 지나는 세로 띠만 그려요. at = 큰 그림의 가운데 바닥
-static func draw(v: IsoView, cell: Vector2i, main: Vector2i, id: String, lay: int, col: Color, more := {}) -> void:
+static func draw(v: IsoView, cell: Vector2i, main: Vector2i, id: String, lay: int, col: Color, more := {}, up := 0.0) -> void:
+	lay &= 1                         # 남쪽과 서쪽 벽에 기댄 것도 두 그림을 나눠 써요
 	var name := "m_%s_%d/0" % [id, lay]
 	var size := span(id, lay)
 	var x := cell.x
@@ -737,7 +739,7 @@ static func draw(v: IsoView, cell: Vector2i, main: Vector2i, id: String, lay: in
 		v._draw_box(cell.x + 0.5, cell.y + 0.5, 0.46, minf(float(box(id)[2]), 60.0), Color("7d8488"))
 		return
 	var from := main - size + Vector2i.ONE
-	var mid := v._iso_t((from.x + main.x + 1) * 0.5, (from.y + main.y + 1) * 0.5)
+	var mid := v._iso_t((from.x + main.x + 1) * 0.5, (from.y + main.y + 1) * 0.5) - Vector2(0, up)
 	if cell == from and Art.has(name + "s"):
 		v._m.sprite(Art.at(name + "s"), mid, Color(0, 0, 0, col.a))      # 그림자는 맨 뒤 칸을 그릴 때 한 번
 	if not south and not east:
@@ -762,10 +764,10 @@ static func _slice(v: IsoView, e: Array, left: float, y: float, k0: float, k1: f
 
 
 ## 이 기계가 뒤에 선 point(화면 좌표)를 가리는지
-static func hides(v: IsoView, main: Vector2i, id: String, lay: int, point: Vector2) -> bool:
+static func hides(v: IsoView, main: Vector2i, id: String, lay: int, point: Vector2, up := 0.0) -> bool:
 	var size := span(id, lay)
 	var from := main - size + Vector2i.ONE
-	var mid := v._iso_t((from.x + main.x + 1) * 0.5, (from.y + main.y + 1) * 0.5)
+	var mid := v._iso_t((from.x + main.x + 1) * 0.5, (from.y + main.y + 1) * 0.5) - Vector2(0, up)
 	var wide := (size.x + size.y) * 16.0
 	return absf(point.x - mid.x) < wide * 0.8 + 6.0 and point.y > mid.y - float(box(id)[2]) - 10.0 and point.y < mid.y + wide * 0.25
 

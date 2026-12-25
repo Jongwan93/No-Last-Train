@@ -28,6 +28,7 @@ const PLANS := {
 	"department": [{"shape": "open", "hall": "deptfirst", "rooms": ["storage", "bath"]}, {"shape": "open", "hall": "fashion", "rooms": ["storage", "bath"]},
 		{"shape": "open", "hall": "bagroom", "rooms": ["storage", "bath"]}, {"shape": "open", "hall": "foodcourt", "rooms": ["cookroom", "bath"]}],
 	"hotel": [{"shape": "open", "hall": "hotellobby", "rooms": ["staffroom", "cookroom"]}],
+	"castle": [{"shape": "open", "hall": "castlehall", "rooms": ["relics"]}],
 	"motel": [{"shape": "open", "hall": "motellobby", "rooms": ["staffroom", "storage"]}],
 	"hospital": [{"shape": "spine", "bw": 6, "bd": 5, "hall": "waiting", "rooms": ["clinic", "pharmacy", "scanroom", "clinic", "ward", "bath"]},
 		{"shape": "spine", "bw": 6, "bd": 6, "hall": "nurse", "rooms": ["ward", "ward", "surgery", "ward", "clinic", "bath"]}],
@@ -96,6 +97,8 @@ const LOOKS := {
 	"heat": {"floor": "floor_bare", "tint": "7a6e66", "wall": "store", "paint": "8a7e74", "cap": "3a302a", "trim": "d8682a", "glow": ["ff7a2a"]},
 	"clean": {"floor": "floor_vinyl", "tint": "e2ecee", "wall": "", "paint": "eef4f5", "cap": "8fa4ac", "trim": "4aa8e0"},
 	"yellow": {"floor": "floor_vinyl", "tint": "f0dc9a", "wall": "", "paint": "f2e2a8", "cap": "a8925a", "trim": "f0c040", "glow": ["ffd040"]},
+	"royal": {"floor": "floor_marble", "tint": "efe4cc", "wall": "hotel", "paint": "e8dcc4", "cap": "6a5438", "trim": "d2a545", "glow": ["ffd890"]},
+	"royalbed": {"floor": "floor_pattern", "tint": "4a6a94", "wall": "hotel", "paint": "dfd4bc", "cap": "6a5438", "trim": "d2a545", "glow": ["ffc880"]},
 	"casino": {"floor": "floor_pattern", "tint": "9a2438", "wall": "lobby", "paint": "6a1e30", "cap": "2a0a12", "trim": "f0c040", "glow": ["ffd040", "ff3a6a", "3ac8ff"], "party": true},
 	"jail": {"floor": "floor_bare", "tint": "9a9f98", "wall": "store", "paint": "98a096", "cap": "3c4440"},
 	# 살림집. 벽 그림이 따로 없으면 민벽에 색만 입혀요
@@ -107,7 +110,7 @@ const LOOKS := {
 
 ## 방 종류 → 생김새
 const ROOM_LOOK := {
-	"casinohall": "casino", "booth": "karaoke", "party": "karaoke", "karalobby": "karahall", "viproom": "vip", "viplobby": "vip", "pcroom": "pc", "pubroom": "pub", "cafehall": "cafe",
+	"thronehall": "royal", "castlehall": "royal", "banquet": "royal", "relics": "royal", "royalroom": "royalbed", "casinohall": "casino", "booth": "karaoke", "party": "karaoke", "karalobby": "karahall", "viproom": "vip", "viplobby": "vip", "pcroom": "pc", "pubroom": "pub", "cafehall": "cafe",
 	"convroom": "conv", "market": "market", "bookhall": "book", "eatroom": "eat", "foodcourt": "eat", "grillroom": "grill", "chinaroom": "china", "classroom": "class", "schoolhall": "class", "waitlobby": "class",
 	"waiting": "hosp", "nurse": "hosp", "ward": "hosp", "clinic": "hosp", "pharmacy": "hosp", "scanroom": "hosp", "surgery": "hosp", "infirmary": "hosp", "icu": "hosp", "erbay": "hosp", "infusion": "hosp",
 	"nicu": "baby", "nursery": "baby", "familyroom": "baby", "delivery": "baby",
@@ -123,7 +126,7 @@ const ROOM_LOOK := {
 ## 건물 종류 → 복도와 문간의 생김새 (없으면 예전처럼 건물 색으로)
 const BASE_LOOK := {
 	"karaoke": "karahall", "hostess": "vip", "pcbang": "pc", "bar": "pub", "cafe": "cafe", "convenience": "conv", "grocer": "market", "bookstore": "book", "restaurant": "eat",
-	"bbq": "grill", "chinese": "china", "academy": "class", "school": "class", "hospital": "hosp", "unimain": "hosp", "uniward": "hosp", "unicancer": "hosp", "unier": "hosp", "unibirth": "baby", "passage": "hosp", "mall": "lobby", "department": "dept", "hotel": "hotel", "motel": "motel",
+	"bbq": "grill", "chinese": "china", "academy": "class", "school": "class", "hospital": "hosp", "unimain": "hosp", "uniward": "hosp", "unicancer": "hosp", "unier": "hosp", "unibirth": "baby", "passage": "hosp", "mall": "lobby", "department": "dept", "hotel": "hotel", "motel": "motel", "castle": "royal",
 	"office": "office", "police": "lobby", "prisonhall": "lobby", "cellblock": "jail", "prisonmess": "jail", "prisonwork": "store", "shop": "shop", "warehouse": "store", "depot": "store", "factory": "works", "ramenworks": "works", "drinkworks": "works", "canworks": "works", "carworks": "works", "clothworks": "works", "woodworks": "works", "tvworks": "works", "steelworks": "heat", "pillworks": "clean", "partworks": "works", "chipworks": "clean", "powerhall": "works", "chipoffice": "lobby", "refinery": "lobby", "garage": "store", "museum": "dept", "terminal": "lobby",
 }
 
@@ -190,6 +193,11 @@ const FIT := {
 	"bagroom": [["door", "register", 1], ["line", "N", ["bagshelf", "bagshelf", "mannequin"], 0], ["line", "W", ["bagshelf", "loungesofa"], 0], ["grid", ["display", "mannequin", "display", "bagshelf", "display"], 3, 2, 2, 0]],
 	"hotellobby": [["door", "luggage", 1], ["line", "N", ["reception", "reception", "reception", "plant"], 4], ["line", "W", ["plant", "bench"], 4], ["set", "loungesofa", "cafetable", "loungesofa", 5, 3], ["line", "S", ["plant", "bookshelf"], 3]],
 	"motellobby": [["door", "reception", 2], ["line", "W", ["drinkmachine", "vipsofa", "vipsofa", "plant"], 4], ["mid", "E", "icebox"], ["set", "vipsofa", "cafetable", "vipsofa", 5, 4]],
+	"thronehall": [],
+	"castlehall": [["line", "N", ["armor", "plant"], 6], ["line", "S", ["armor", "bench"], 6]],
+	"banquet": [["line", "N", ["bar", "bar", "cabinet"], 4], ["rows", ["dinetable"], 3], ["line", "W", ["armor", "plant"], 4], ["mid", "E", "coffeebar"]],
+	"relics": [["line", "N", ["display"], 0], ["line", "W", ["armor", "display"], 6], ["grid", ["display", "armor"], 3, 3, 2, 0], ["line", "S", ["bench", "plant"], 4]],
+	"royalroom": [["mid", "N", "hotelbed"], ["line", "W", ["wardrobe", "wardrobe", "armor"], 3], ["center", "cafetable"], ["mid", "E", "desk"], ["line", "S", ["loungesofa", "bookshelf", "plant"], 3]],
 	"hotelroom": [["mid", "N", "hotelbed"], ["mid", "W", "wardrobe"], ["mid", "S", "tv"], ["mid", "E", "plant"]],
 	"hotellounge": [["mid", "N", "tv"], ["line", "W", ["loungesofa", "loungesofa"], 2], ["center", "cafetable"], ["line", "S", ["desk", "fridge", "plant"], 3], ["mid", "E", "luggage"]],
 	"motelroom": [["mid", "N", "hotelbed"], ["mid", "W", "wardrobe"], ["mid", "S", "tv"]],

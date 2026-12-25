@@ -405,10 +405,11 @@ func goals(m) -> void:
 ## 몸은 휙 돌지 않고 부드럽게 돌아서요. 걸음도 단번에 꺾이지 않아요
 func turning(m) -> void:
 	var c := yard(m, 12, 10); var p = m.player; var v = m.view; p.position = m.world.center_of(c + Vector2i(5, 5)); p.set_process(false); p.look = Vector2(1, 0); await wait(0.6)
-	ok(v.yaw(p).dot(Vector2(1, 0)) > 0.99, "facing right"); p.look = Vector2(-1, 0.01); var seen := {}; var last: Vector2 = v.yaw(p); var most := 0.0
+	ok(v.yaw(p).dot(Vector2(1, 0)) > 0.99, "facing right"); p.look = Vector2(-1, 0.01); var seen := {}; var last: Vector2 = v.yaw(p); var most := 0.0; var dt := 0.0
 	for i in 60:
-		await process_frame; var now: Vector2 = v.yaw(p); most = maxf(most, absf(last.angle_to(now))); last = now; seen[Art.frame("human", now, 0.0, false, false, "", 0.0, 0.0)[1]] = true
-	ok(last.dot(Vector2(-1, 0)) > 0.95 and most < 2.0, "turns round step by step (%.2f)" % most); if Art.ready(): ok(seen.size() >= 4, "through the poses between (%d)" % seen.size())
+		await process_frame; var now: Vector2 = v.yaw(p); var step := absf(last.angle_to(now)); most = maxf(most, step - maxf(PI * IsoView.TURN_ME[0], IsoView.TURN_ME[1]) * dt); last = now; dt = v.get_process_delta_time();      # 컴퓨터가 바빠서 한 장면이 길면 그만큼 더 돌아요. 이 신호는 몸이 돌기 전에 오니까 앞 장면의 시간으로 재요
+		seen[Art.frame("human", now, 0.0, false, false, "", 0.0, 0.0)[1]] = true
+	ok(last.dot(Vector2(-1, 0)) > 0.95 and most < 0.02, "turns round step by step (%.2f over)" % most); if Art.ready(): ok(seen.size() >= 4, "through the poses between (%d)" % seen.size())
 	if Art.ready():
 		for who in ["human", "zombie", "brute", "w_club", "hat", "pack"]:
 			var n := 0

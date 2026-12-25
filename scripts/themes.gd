@@ -5,7 +5,8 @@ const SIZE := {
 	"paifang": [5, 1, 158], "lanterns": [5, 1, 112], "stallc": [2, 1, 62], "stallf": [2, 1, 62], "lion": [1, 1, 52], "pagoda": [6, 6, 390],
 	"mirror": [6, 6, 190], "cart": [2, 1, 66],
 	"redtower": [9, 2, 440], "cable": [1, 16, 330], "lighthouse": [3, 3, 300], "tram": [4, 2, 76], "parasol": [1, 1, 52],
-	"castle": [12, 10, 560], "drop": [3, 3, 480], "ship": [6, 3, 190], "teacup": [6, 6, 58], "bigtop": [9, 9, 230], "slide": [8, 5, 190], "bigwheel": [12, 3, 480], "coaster": [22, 2, 330], "swing": [6, 6, 210], "balloon": [1, 1, 96],
+	"spire": [12, 12, 730], "keeproof": [10, 14, 214], "turret": [4, 4, 380], "bastion": [5, 5, 640], "guard": [5, 5, 400], "curtainwall": [5, 2, 94], "gatehouse": [15, 4, 480], "porch": [12, 4, 480], "topiary": [1, 1, 104], "banner": [1, 1, 152], "throne": [3, 2, 80], "armor": [1, 1, 74], "pillar": [1, 1, 72],
+	"drop": [3, 3, 480], "ship": [6, 3, 190], "teacup": [6, 6, 58], "bigtop": [9, 9, 230], "slide": [8, 5, 190], "bigwheel": [12, 3, 480], "coaster": [22, 2, 330], "swing": [6, 6, 210], "balloon": [1, 1, 96],
 	"cone": [1, 1, 124], "donut": [2, 1, 140], "dino": [5, 2, 170],
 	"pyramid": [14, 14, 330], "starsign": [2, 1, 260], "fountain": [6, 6, 70], "dice": [2, 2, 78],
 	"bandstand": [5, 5, 130], "horn": [2, 2, 130], "tomb": [2, 1, 52],
@@ -19,7 +20,7 @@ const SIZE := {
 	"rampart": [4, 1, 74], "welcome": [3, 1, 62], "slot": [1, 1, 58], "roulette": [2, 2, 34],
 }
 ## 가로와 세로 두 쪽으로 다 놓는 것들. 나머지는 가로(0)만 구워요
-const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot"]
+const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot", "curtainwall", "gatehouse", "armor"]
 
 ## 도시 이름 → 성격. 이름은 등급 차례로 붙어서 (region.gd) 처음 아홉은 늘 큰 도시예요
 const TOWN := {
@@ -68,7 +69,7 @@ const ROOF := {"hanok": "3e444a", "timber": "6e4438", "chinabrick": "3a5a4c", "g
 ## 층 위로 튀어나온 처마의 색 (중국식, 한옥)
 const EAVES := {"chinared": "2f7a5a", "chinagold": "a8661c", "chinabrick": "3f5a50", "hanok": "3a4046"}
 ## 지붕 위로 솟은 앞면 (crown_<이름>)
-const CROWN := {"victorian": "victorian", "gable": "gable", "western": "western", "gothic": "gothic", "casino": "casino"}
+const CROWN := {"palace": "palace", "victorian": "victorian", "gable": "gable", "western": "western", "gothic": "gothic", "casino": "casino"}
 const SIGN := {"china": "chinatown", "harbor": "surf", "magic": "souvenir", "neon": "casino", "jazz": "jazz", "campus": "campus", "hanok": "hanok", "canal": "canal", "rust": "rust", "garden": "garden", "western": "western", "alpine": "alpine", "spa": "spa", "diner": "souvenir"}
 const TREE := {"harbor": "palm", "magic": "palm", "neon": "palm", "diner": "palm", "hanok": "cherry", "canal": "cherry", "spa": "cherry"}
 
@@ -182,12 +183,27 @@ const LAYOUTS := {
 	"land_b": [["m", "bigwheel", 38, 16, 0], ["m", "swing", 10, 12, 0], ["m", "teacup", 44, 40, 0], ["m", "swing", 12, 42, 0], ["m", "stallc", 20, 24, 0], ["m", "stallc", 24, 24, 0], ["m", "balloon", 38, 36, 0], ["m", "cone", 24, 38, 0], ["b", 8, 24, 10, 7, "kiosk", 1]],
 	"land_c": [["m", "bigtop", 40, 12, 0], ["m", "ship", 12, 14, 0], ["m", "bigtop", 10, 40, 0], ["m", "stallc", 26, 36, 0], ["m", "stallc", 38, 36, 0], ["m", "cone", 24, 24, 0], ["b", 42, 42, 14, 10, "restaurant", 1]],
 	"land_d": [["trees", 4, 6, 24, 20, 0.12], ["trees", 38, 40, 22, 20, 0.12], ["m", "dino", 10, 38, 0], ["m", "dino", 18, 46, 0], ["m", "dino", 42, 20, 0], ["m", "dino", 10, 14, 0], ["ground", 38, 8, 20, 9, ":"], ["b", 38, 24, 12, 6, "kiosk", 1]],
-	"land_e": [["m", "castle", 26, 10, 0], ["m", "fountain", 29, 40, 0], ["trees", 4, 6, 16, 18, 0.09], ["trees", 44, 6, 16, 18, 0.09], ["trees", 6, 44, 14, 14, 0.09], ["trees", 44, 44, 14, 14, 0.09], ["m", "teacup", 8, 34, 0], ["m", "teacup", 50, 34, 0], ["m", "balloon", 24, 38, 0], ["m", "balloon", 40, 38, 0]],
+	"land_e": [      # 성. 해자, 성벽, 네 성문을 두르고 본성은 _castle이 지어요
+		["ground", 1, 1, 27, 3, "~"], ["ground", 36, 1, 27, 3, "~"], ["ground", 1, 61, 27, 2, "~"], ["ground", 36, 61, 27, 2, "~"], ["ground", 1, 1, 3, 27, "~"], ["ground", 1, 36, 3, 27, "~"], ["ground", 61, 1, 2, 27, "~"], ["ground", 61, 36, 2, 27, "~"],
+		["ground", 9, 9, 46, 46, "."], ["ground", 11, 41, 15, 12, ","], ["ground", 39, 41, 15, 12, ","],
+		["m", "guard", 5, 5, 0], ["m", "guard", 55, 5, 0], ["m", "guard", 5, 55, 0], ["m", "guard", 55, 55, 0],
+		["over", "gatehouse", 25, 5, 0, 4, 10], ["over", "gatehouse", 25, 55, 0, 4, 10], ["over", "gatehouse", 5, 25, 1, 4, 10], ["over", "gatehouse", 55, 25, 1, 4, 10],
+		["walls"], ["keep"],
+		["m", "fountain", 29, 44, 0], ["m", "topiary", 27, 41, 0], ["m", "topiary", 37, 41, 0], ["m", "topiary", 27, 46, 0], ["m", "topiary", 37, 46, 0], ["m", "topiary", 27, 51, 0], ["m", "topiary", 37, 51, 0], ["m", "topiary", 11, 41, 0], ["m", "topiary", 25, 41, 0], ["m", "topiary", 39, 41, 0], ["m", "topiary", 53, 41, 0], ["m", "topiary", 11, 52, 0], ["m", "topiary", 53, 52, 0],
+		["m", "banner", 28, 39, 0], ["m", "banner", 36, 39, 0], ["m", "banner", 28, 53, 0], ["m", "banner", 36, 53, 0], ["m", "founder", 18, 46, 0], ["m", "founder", 46, 46, 0], ["m", "cart", 14, 44, 0], ["m", "stallf", 48, 49, 0], ["m", "balloon", 22, 50, 0], ["m", "cherry", 13, 49, 0], ["m", "cherry", 23, 44, 0], ["m", "cherry", 43, 43, 0], ["m", "cherry", 50, 44, 0], ["m", "cherry", 42, 50, 0]],
 	"land_f": [["ground", 6, 8, 20, 18, ":"], ["ground", 9, 11, 14, 11, "~"], ["m", "slide", 38, 10, 0], ["m", "slide", 48, 10, 0], ["ground", 38, 16, 20, 8, "~"], ["m", "parasol", 6, 10, 0], ["m", "parasol", 6, 14, 0], ["m", "parasol", 6, 18, 0], ["m", "parasol", 25, 12, 0], ["m", "parasol", 25, 17, 0], ["m", "slide", 40, 42, 0], ["ground", 38, 48, 14, 8, "~"], ["b", 8, 42, 14, 9, "beachshop", 1]],
 	"land_g": [["ground", 6, 6, 52, 52, "."], ["b", 48, 42, 10, 7, "kiosk", 1], ["v", "bus", 12, 12, 0.0, 0.3], ["v", "bus", 12, 17, 0.0, 0.4], ["v", "bus", 24, 12, 0.0, 0.3], ["v", "car", 12, 30, 1.57, 0.3], ["v", "suv", 16, 30, 1.57, 0.3], ["v", "van", 20, 30, 1.57, 0.3], ["v", "compact", 28, 30, 1.57, 0.4], ["v", "car", 12, 42, 1.57, 0.3], ["v", "suv", 24, 42, 1.57, 0.5], ["v", "van", 28, 42, 1.57, 0.3], ["v", "camper", 12, 52, 0.0, 0.3], ["m", "donut", 40, 10, 0]],
 	"land_h": [["b", 8, 8, 18, 10, "shop", 2], ["b", 38, 8, 18, 10, "shop", 2], ["b", 8, 20, 18, 9, "cafe", 1], ["b", 38, 20, 18, 9, "restaurant", 1], ["b", 8, 38, 18, 9, "shop", 1], ["b", 38, 38, 18, 9, "kiosk", 1], ["m", "balloon", 28, 20, 0], ["m", "balloon", 36, 42, 0], ["m", "cart", 28, 46, 0], ["m", "cone", 28, 53, 0], ["m", "cone", 36, 53, 0]],
 	"land_i": [["b", 8, 8, 20, 16, "hotel", 9], ["b", 40, 8, 17, 16, "hotel", 12], ["ground", 12, 38, 34, 18, ":"], ["ground", 16, 41, 24, 11, "~"], ["m", "parasol", 13, 42, 0], ["m", "parasol", 13, 47, 0], ["m", "parasol", 42, 42, 0], ["m", "parasol", 42, 47, 0], ["m", "parasol", 22, 54, 0], ["m", "parasol", 32, 54, 0], ["b", 48, 40, 10, 8, "bar", 1]],
 }
+## 성 안의 평면, 층마다 (layouts.gd의 틀). 1층은 가운데가 통째로 옥좌의 방이에요
+const CASTLE := [
+	["x", 7, ["y", 4, "+castlehall", 1.0, "bookhall", 0.8, "cookroom"], 1.0, "+thronehall", 7, ["y", 1.0, "banquet", 1.0, "relics"]],
+	["y", 4, "+castlehall", 1.0, ["x", 1.0, "relics", 1.3, "banquet", 1.0, "bookhall"]],
+	["y", 3, "+castlehall", 1.0, ["x", 1.0, "royalroom", 1.0, "royalroom", 4, "suitebath", 1.0, "royalroom"], 2, "+corridor", 1.0, ["x", 1.4, "bookhall", 4, "suitebath", 1.0, "royalroom"]],
+	["y", 4, "+castlehall", 1.0, ["x", 1.5, "banquet", 0.6, "cookroom", 1.0, "relics"]],
+	["y", 4, "+castlehall", 1.0, ["x", 1.6, "royalroom", 5, "suitebath", 1.0, "bookhall"]],
+]
 const LAND := {"land_a": Vector2i(0, 0), "land_b": Vector2i(1, 0), "land_c": Vector2i(2, 0), "land_d": Vector2i(0, 1), "land_e": Vector2i(1, 1), "land_f": Vector2i(2, 1), "land_g": Vector2i(0, 2), "land_h": Vector2i(1, 2), "land_i": Vector2i(2, 2)}
 ## 조각마다 이웃 조각과 이어진 쪽 (1 서, 2 북, 4 동, 8 남)
 const JOIN := {"land_a": 12, "land_b": 13, "land_c": 9, "land_d": 14, "land_e": 15, "land_f": 11, "land_g": 6, "land_h": 7, "land_i": 3}
@@ -306,13 +322,20 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
 			"over":
 				_clear(s, op[1], Vector2i(s.ox + op[2], s.oy + op[3]), op[4])
 				over(s, Vector2i(s.ox + op[2], s.oy + op[3]), op[1], op[4], op[5], op[6])
+			"walls":
+				for i: int in [10, 15, 20, 40, 45, 50]:
+					for at: int in [6, 56]:
+						Plants.put(s, Vector2i(s.ox + i, s.oy + at), "curtainwall", 0)
+						Plants.put(s, Vector2i(s.ox + at, s.oy + i), "curtainwall", 1)
+			"keep": _castle(s, rng)
 			_: Places._do(s, rng, op)
 	if id == "land_g" or id in ["mine", "sheriffs", "ranch", "roadside"]:
 		pass
 	elif id.begins_with("land_"):
 		s._paint.append([Rect2i(s.ox, s.oy, 64, 64), Sector.WALK])
-		_fill(s, rng, ["teacup", "swing", "ship", "drop"], 2)
-		_fill(s, rng, ["stallc", "stallf", "cart", "balloon", "parasol", "cone", "stallc"], 9)
+		if id != "land_e":
+			_fill(s, rng, ["teacup", "swing", "ship", "drop"], 2)
+			_fill(s, rng, ["stallc", "stallf", "cart", "balloon", "parasol", "cone", "stallc"], 9)
 		for y in range(5, 60):
 			for x in range(5, 60):
 				var c := Vector2i(s.ox + x, s.oy + y)
@@ -391,6 +414,55 @@ static func _land(s: Sector, id: String) -> void:
 	s.fill_rect(Rect2i(s.ox + 24, s.oy + 24, 17, 17), ".")
 
 
+## 본성: 안에 들어갈 수 있는 다섯 층짜리 건물에 현관과 큰 탑들을 기대어 세우고, 옥상에 첨탑과 뾰족지붕을 얹어요
+static func _castle(s: Sector, rng: RandomNumberGenerator) -> void:
+	var r := Rect2i(s.ox + 15, s.oy + 12, 34, 22)
+	Buildings.build(s, rng, r, "castle", 5)
+	var b: Dictionary = s.buildings[-1]
+	if b["type"] != "castle" or int(b["roof"]) != 5:
+		return
+	over(s, Vector2i(s.ox + 26, s.oy + 34), "porch", 0, 4, 7)
+	for c: Vector2i in [Vector2i(15, 34), Vector2i(44, 34), Vector2i(49, 12), Vector2i(49, 29)]:
+		Plants.put(s, Vector2i(s.ox, s.oy) + c, "bastion", 0)
+	var high := 0
+	for e: Array in [["spire", 26, 16], ["keeproof", 15, 15], ["keeproof", 39, 15], ["turret", 15, 30], ["turret", 21, 30], ["turret", 39, 30], ["turret", 45, 30]]:
+		var size: Array = SIZE[e[0]]
+		var main := Vector2i(s.ox + e[1] + size[0] - 1, s.oy + e[2] + size[1] - 1)
+		for y in int(size[1]):
+			for x in int(size[0]):
+				s.tops[main - Vector2i(x, y)] = {"id": "part", "of": [main.x, main.y]}
+		s.tops[main] = {"id": "mach", "rot": 0, "m": e[0]}
+		high = maxi(high, size[2])
+	b["cap"] = high                  # 지붕 위로 얼마나 더 솟았는지 (iso_view.gd의 _find_talls)
+
+
+## 성의 문: 현관 아치 밑에 넓게 하나, 양옆에 작은 문
+static func doors(w: Sector, r: Rect2i, gaps: Dictionary) -> void:
+	for at: Vector2i in [Vector2i(16, 21), Vector2i(17, 21), Vector2i(0, 10), Vector2i(33, 10)]:
+		w.set_tile(r.position + at, "o")
+		gaps[r.position + at] = true
+
+
+## 옥좌의 방: 안쪽 가운데에 옥좌, 양쪽으로 돌기둥과 갑옷, 그 앞에 긴 의자들
+static func throne(w: Sector, rng: RandomNumberGenerator, home: Rect2i, room: Rect2i, gaps: Dictionary) -> void:
+	var mid := room.size.x / 2
+	Plants._set_one(w, rng, home, gaps, room.position + Vector2i(mid - 1, 1), "throne", 0)
+	var y := 3
+	while y < room.size.y - 2:
+		for x: int in [mid - 5, mid + 5]:
+			if x > 0 and x < room.size.x - 1:
+				Plants._set_one(w, rng, home, gaps, room.position + Vector2i(x, y), "pillar", 0)
+		for x: int in [0, room.size.x - 1]:
+			if rng.randf() < 0.85:
+				Plants._set_one(w, rng, home, gaps, room.position + Vector2i(x, y + 1), "armor", 1)
+		if y >= 6:
+			for x: int in [mid - 4, mid - 3, mid + 3, mid + 4]:
+				if rng.randf() < 0.8:
+					Plants._set_one(w, rng, home, gaps, room.position + Vector2i(x, y), "bench", 0)
+		y += 3
+	Interiors._line(w, rng, home, room, gaps, "N", ["armor", "plant", "bookshelf"], 6)
+
+
 ## 다리: 아홉 칸 폭의 상판이 바다로 나가다가 가운데에서 끊겨요. 양쪽 줄이 난간이에요
 static func _deck(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
 	const X := 28
@@ -423,6 +495,8 @@ static func _deck(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
 
 ## 방금 지은 건물에 이 도시의 겉모습을 적어 둬요 (buildings.gd의 build)
 static func mark(s: Sector, b: Dictionary) -> void:
+	if b["type"] == "castle":
+		b["face"] = "palace"
 	if s.theme == "":
 		return
 	var mix := Region._hash(int(b["x"]) + 5, int(b["y"]) * 3)
