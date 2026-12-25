@@ -2884,8 +2884,20 @@ func _draw_rock(cell: Vector2i) -> void:
 	var k := 0.8 + float(h % 50) / 100.0
 	var c := _iso_t(cell.x + 0.5, cell.y + 0.5)
 	if Art.ready():
-		var snow := 1.0 if world.season != 3 else 1.25
-		_prop_art("s_rock/0", c, Color(snow, snow, snow).darkened(float((h >> 5) % 10) * 0.02), Color.WHITE, k)
+		# 네 칸이 모두 바위면 큰 바위 하나예요. 맨 앞 칸에서 그려요
+		var id := "rock/%d" % ((h >> 9) % 6)
+		k = 0.88 + float(h % 50) / 170.0
+		var corner := Vector2i(cell.x & ~1, cell.y & ~1)
+		if world.tile_at(corner) == "R" and world.tile_at(corner + Vector2i.RIGHT) == "R" and world.tile_at(corner + Vector2i.DOWN) == "R" and world.tile_at(corner + Vector2i.ONE) == "R":
+			if cell != corner + Vector2i.ONE:
+				return
+			id = "crag/%d" % ((h >> 9) % 4)
+			c = _iso_t(cell.x, cell.y)
+			k = 0.9 + float(h % 50) / 200.0
+		var dim := 1.0 - float((h >> 5) % 10) * 0.018
+		_prop_art(id, c, Color(dim, dim * 0.99, dim * 0.97), Color.WHITE, k)
+		if world.season == 3:
+			_m.sprite(Art.at(id + "w"), c, Color.WHITE, k)
 		return
 	var base := Color("6d6a62").lerp(Color("57554f"), float((h >> 5) % 10) / 10.0)
 	if world.season == 3:

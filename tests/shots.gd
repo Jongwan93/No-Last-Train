@@ -721,3 +721,16 @@ func shot_eaves(m) -> void:
 	for g in E.groups():
 		if g["key"] == den: R.slot = g["slot"]; R.last = E.talk(g, 1)[3][0].strip_edges(); R._next = 99.0
 	m.open_ask(Radio.RadioAsk.new(R)); await create_timer(0.4).timeout; m.cam.reset_smoothing()
+## 바위산: 시작한 곳에서 가까운, 바위가 많은 들판
+func crags(m, zoom: float) -> void:
+	var pl = m.world.plan; var best := Vector2i(-1, -1)
+	for y in range(3, 330): for x in range(3, 330):
+		var k := Vector2i(x, y)
+		if pl.kind_at(k) == Region.WILD and pl.rockiness(x * 64 + 32, y * 64 + 32) >= 30 and not pl.is_wet(k) and (best.x < 0 or Traces._cheb(k, pl.start_key) < Traces._cheb(best, pl.start_key)): best = k
+	m.player.position = m.world.center_of(best * 64 + Vector2i(32, 32)); await create_timer(1.5).timeout
+	m.player.position = m.world._free_spot(m.player.position); await create_timer(1.0).timeout
+	for z in m.zombies.get_children(): z.queue_free()
+	m.player.health = 100.0; m.world.rain = 0.0; m._follow(); m.cam.reset_smoothing(); m.cam.zoom *= zoom; await create_timer(0.4).timeout
+func shot_crags(m) -> void: await crags(m, 1.0)
+func shot_crags_far(m) -> void: await crags(m, 0.45)
+func shot_crags_snow(m) -> void: await crags(m, 1.4); m.cycle.set_process(false); m.world.season = 3; await create_timer(1.2).timeout

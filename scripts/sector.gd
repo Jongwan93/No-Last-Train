@@ -427,6 +427,7 @@ func _terrain(plan: Region) -> void:
 	var wet := plan.is_wet(key)
 	var urban := kind != Region.WILD
 	var base := "." if urban else ","
+	var crags := {} if urban else _outcrops(plan)
 	for by in 16:
 		for bx in 16:
 			var dens := 0
@@ -445,11 +446,50 @@ func _terrain(plan: Region) -> void:
 							t = ":"
 					if t == ",":
 						var hh := Region._hash(ox + lx, oy + ly) & 255
-						if hh < rock:
+						if crags.has(ly * S + lx):
 							t = "R"
-						elif hh < rock + dens:
+						elif hh >= rock and hh < rock + dens:
 							t = "t"
 					tiles[ly * S + lx] = t
+
+
+## 바위는 들판에 고르게 흩어지지 않고, 땅속 바위가 드러난 자리마다 한 무리씩 솟아 있어요.
+## 큰 무리 둘레에는 굴러떨어진 돌이 몇 개 있고, 동네 가까이에서는 치워져서 드물어요. 구역의 경계를 넘어 이어져요.
+func _outcrops(plan: Region) -> Dictionary:
+	var out := {}
+	const G := 16
+	for gy in range(oy / G - 2, oy / G + S / G + 2):
+		for gx in range(ox / G - 2, ox / G + S / G + 2):
+			var a := Region._hash(gx * 7 + 3, gy * 11 + 5)
+			var b := Region._hash(gx * 13 + 1, gy * 5 + 9)
+			var mid := Vector2(gx * G + 3 + a % 11, gy * G + 3 + (a >> 8) % 11)
+			var rock := plan.rockiness(int(mid.x), int(mid.y)) * _far_from_town(plan, mid)
+			if (a >> 16) % 256 >= rock * 7.0:
+				continue
+			var big := (1.1 + (b % 100) / 100.0 * 2.6) * (0.6 + rock / 60.0)
+			var thin := 1.0 + ((b >> 8) % 100) / 90.0
+			var along := Vector2.from_angle(0.7 + 0.6 * sin(gx * 0.21 + gy * 0.13))      # 이웃한 무리끼리는 비슷한 쪽으로 누워요
+			var far := ceili(big * thin * 1.9)
+			for y in range(maxi(int(mid.y) - far, oy), mini(int(mid.y) + far + 1, oy + S)):
+				for x in range(maxi(int(mid.x) - far, ox), mini(int(mid.x) + far + 1, ox + S)):
+					var to := Vector2(x, y) - mid
+					var d := Vector2(to.dot(along) / (big * thin), to.dot(along.orthogonal()) / big).length()
+					var r := Region._hash(x * 3 + 1, y * 3 + 2) % 100
+					if d < 0.75 + r * 0.004 or (d < 1.9 and r < 6):
+						out[(y - oy) * S + x - ox] = true
+	return out
+
+
+## 동네와 맞닿은 데서 0, 마흔 칸 넘게 떨어지면 1
+func _far_from_town(plan: Region, at: Vector2) -> float:
+	var here := Vector2i((at / S).floor())
+	var near := 40.0
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var k := here + Vector2i(dx, dy)
+			if plan.kind_at(k) != Region.WILD:
+				near = minf(near, at.distance_to(at.clamp(Vector2(k * S), Vector2(k * S + Vector2i(S, S)))))
+	return near / 40.0
 
 
 ## 구역의 서쪽 변(1)과 북쪽 변(2)을 따라 도로를 깔아요. 물 위에서는 다리가 돼요.

@@ -1,7 +1,7 @@
 """bake_animals.gd가 구운 짐승을 줄여서 한 장(assets/art/animals.png)에 모아요. 말을 탄 사람(bake_people.gd의 horse 동작)도 여기에 넣어요.
   python animals.py <구운 그림 폴더> <assets/art 폴더>
 animals.json: 누구 -> 동작 -> [방향 * 장수 + 장] -> [재질, x, y, 너비, 높이, 기준점 x, 기준점 y, 배율]들
-"@"에는 사람들이 남긴 것들이 있어요 (bake_props.gd의 trace와 writing.py): 이름 -> atlas.json과 같은 일곱 숫자.
+"@"에는 사람들이 남긴 것들이 있어요 (bake_props.gd의 trace와 writing.py)과 바위(rocks.py): 이름 -> atlas.json과 같은 일곱 숫자.
 재질은 0 털, 1 둘째 색 털, 9 제 색 그대로예요. 사람은 people.json과 같아요."""
 import glob, json, os, sys
 from multiprocessing import Pool
@@ -64,8 +64,11 @@ if __name__ == "__main__":
         things = {}
         for one in pool.map(prop, sorted(p for p in all_of if os.path.basename(p)[:2] in ("j_", "w_"))):
             things.update(one)
-    import writing
+    import rocks, writing
     things.update(writing.all_of())
+    with Pool(6) as pool:
+        for one in pool.map(rocks.job, rocks.jobs()):
+            things.update(one)
     pieces = [(who, anim, d, i, k, one) for who, anim, _, _, f in got for (d, i, k), one in f.items()]
     pieces += [("@", name, 0, 0, 0, one) for name, one in things.items()]
     pieces.sort(key=lambda p: -p[5][0].shape[0])

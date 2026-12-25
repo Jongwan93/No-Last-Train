@@ -1,6 +1,6 @@
 extends SceneTree
 ## 지도를 끊김 없이 올리는 일과 좀비 떼의 길찾기 시험
-##   --headless --path . -s res://tests/stream.gd -- zones|crowd|spread
+##   --headless --path . -s res://tests/stream.gd -- zones|crowd|spread|rocks
 var bad := 0
 func ok(cond: bool, text: String) -> void:
 	print(("PASS " if cond else "FAIL ") + text)
@@ -124,3 +124,46 @@ func part_spread() -> void:
 	var far := w._sectors.keys().filter(func(k: Vector2i) -> bool: return not w._near(k))
 	ok(far.is_empty(), "먼 구역은 다 치웠어요")
 	ok(w.tile_at(w.start_cell) == " ", "처음 자리도 치워졌어요")
+
+## 바위는 산에서 무리 지어 솟고, 구역의 경계에서 끊기지 않고, 동네 옆에는 거의 없어요.
+func part_rocks() -> void:
+	var plan := make_world().plan
+	var hills: Array[Vector2i] = []; var edge: Array[Vector2i] = []
+	for y in range(2, 330): for x in range(2, 330):
+		var k := Vector2i(x, y)
+		if plan.kind_at(k) != Region.WILD or plan.is_wet(k) or plan.rockiness(x * 64 + 32, y * 64 + 32) < 20: continue
+		var town := false
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]: town = town or plan.kind_at(k + d) != Region.WILD
+		if town: edge.append(k)
+		else: hills.append(k)
+	ok(hills.size() >= 20, "바위산이 있어요 (구역 %d개, 동네 옆 %d개)" % [hills.size(), edge.size()])
+	var n := 0; var pals := 0; var most := 0
+	for i in 20:
+		var s := Sector.generate(plan, hills[i * hills.size() / 20]); var here := 0
+		for y in range(1, 63): for x in range(1, 63):
+			if s.tiles[y * 64 + x] != "R": continue
+			here += 1
+			for d: int in [-1, 1, -64, 64]: pals += int(s.tiles[y * 64 + x + d] == "R")
+		n += here; most = maxi(most, here)
+	ok(n > 20 * 30, "산에는 바위가 있어요 (구역마다 평균 %d칸)" % (n / 20))
+	ok(most < 62 * 62 / 3, "그래도 걸어 다닐 데가 넉넉해요 (가장 많은 곳 %d칸)" % most)
+	ok(pals > n * 1.6, "바위는 무리 지어 있어요 (바위 하나 옆에 평균 %.1f개)" % (float(pals) / n))
+	var close := 0; var by_town := 0
+	for i in mini(20, edge.size()):
+		var k := edge[i * edge.size() / mini(20, edge.size())]; var s := Sector.generate(plan, k)
+		for y in 64: for x in 64:
+			if s._far_from_town(plan, Vector2(k * 64 + Vector2i(x, y))) < 0.08: by_town += 1; close += int(s.tiles[y * 64 + x] == "R")
+	ok(edge.is_empty() or close * 100 < by_town, "동네와 맞닿은 데에는 바위가 거의 없어요 (%d칸 가운데 %d칸)" % [by_town, close])
+	# 경계를 넘는 무리: 양쪽에서 따로 만들어도 이어져요
+	var cross := 0; var line := 0; var cross_in := 0; var line_in := 0
+	for i in 60:
+		var k := hills[i * hills.size() / 60]
+		if plan.kind_at(k + Vector2i.RIGHT) != Region.WILD: continue
+		var a := Sector.new(k)._outcrops(plan); var b := Sector.new(k + Vector2i.RIGHT)._outcrops(plan)
+		for y in 64:
+			if a.has(y * 64 + 63):
+				line += 1; cross += int(b.has(y * 64))
+			if a.has(y * 64 + 31):
+				line_in += 1; cross_in += int(a.has(y * 64 + 32))
+	var at_edge := float(cross) / maxi(line, 1); var inside := float(cross_in) / maxi(line_in, 1)
+	ok(line > 200 and at_edge > inside - 0.1, "무리가 구역의 경계에서 끊기지 않아요 (이어진 비율: 경계 %.2f, 한가운데 %.2f, %d칸)" % [at_edge, inside, line])
