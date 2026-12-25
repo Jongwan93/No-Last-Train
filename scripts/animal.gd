@@ -104,6 +104,8 @@ var _cool := 0.0
 var _bite := -1.0                 # 0 이상이면 무는 중
 var _way := Vector2.RIGHT         # 달아나는 쪽
 var _fear := 0.0                  # 들개가 겁먹은 정도. 1이 넘으면 달아나요
+## 큰 짐승이 들이받으면 나자빠질 확률 (player.gd의 knock)
+const HEAVY := {"boar": 0.4, "bear": 0.5, "elephant": 0.95, "tiger": 0.45, "lion": 0.45, "lioness": 0.4, "deer": 0.2, "giraffe": 0.7, "zebra": 0.4}
 var _angry := 0.0
 var _foe: Node2D = null
 var _repath := 0.0
@@ -715,6 +717,7 @@ func _biting(delta: float) -> void:
 			Sfx.play("bite", position)
 			if _foe is Player:
 				_foe.hurt(_k["bite"])
+				_foe.knock(position, HEAVY.get(kind, 0.0))
 			elif _foe is Zombie:
 				_foe.hurt(float(_k["bite"]) * 1.6, position, false)
 				if mind() == "dog" and is_instance_valid(_foe):

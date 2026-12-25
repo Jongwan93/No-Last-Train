@@ -420,6 +420,31 @@ func turning(m) -> void:
 	ok(way.x > 0.2 and way.y > 0.3, "a zombie curves into a corner %s" % way)
 	for i in 60: way = WorldMap.steer(z, Vector2(0, 100), 0.016)
 	ok(way.y > 0.99, "and ends up on course")
+## 넘어지기: 발이 걸리거나 떠밀리면 나자빠졌다가 일어나요. 직업과 특성에 따라 안 넘어져요
+func tumble(m) -> void:
+	var c := yard(m, 12, 10); var p = m.player; p.position = m.world.center_of(c + Vector2i(5, 5)); p.traits = []; p.refresh_perks(); await wait(0.2)
+	for q in m.zombies.get_children(): q.free()
+	var at: Vector2 = p.position; ok(p.topple(Vector2.RIGHT, true) and p.is_busy() and p.pose == "trip", "tripped"); await wait(0.25); var part: float = p.down_part()
+	ok(part > 0.2 and part < 1.0, "falling (%.2f)" % part); await wait(0.3); ok(p.position.x > at.x + 6.0 and p.health < 100.0, "slides forward and scrapes a hand: %.0f" % (p.position.x - at.x))
+	p.attack(Vector2.LEFT); ok(p.swing_t <= 0.0, "cannot swing from the ground"); await wait(1.3); ok(not p.is_busy() and p.pose == "" and p.down_t < 0.0, "and gets up")
+	ok(not p.topple(Vector2.RIGHT, true), "not straight down again"); p._steady = 0.0
+	var z = m.make_zombie_at(p.position + Vector2(30, 0), "brute"); z.set_process(false); ok(p.knock(z.position, 1.0) and p.pose == "knock" and p.look.x > 0.0, "a big one knocks me back, facing it"); await wait(2.2); ok(not p.is_busy(), "up again")
+	z.set_process(true); var fell := 0
+	for i in 40:
+		p.health = 100.0; p._steady = 0.0; z.position = p.position + Vector2(24, 0); z._cooldown = 0.0; z.attack_t = 0.34; z.stun = 0.0; await process_frame; await process_frame
+		if p.down_t >= 0.0: fell += 1; p.down_t = -1.0; p._busy = false; p.pose = ""
+	ok(fell > 4 and fell < 32, "a brute's blow floors me sometimes: %d of 40" % fell); z.free()
+	p.traits = ["bouncer"]; p.refresh_perks(); p._steady = 0.0; ok(not p.knock(at, 1.0), "a guard never goes down")
+	p.traits = []; p.refresh_perks(); p.fr_level = 0; var plain: float = p.trip_chance(); p.traits = ["fast_feet"]; p.refresh_perks(); ok(plain > 0.05 and p.trip_chance() == 0.0, "an athlete never catches a foot (others %.2f)" % plain)
+	p.traits = []; p.refresh_perks(); p.stamina = 5.0; ok(p.trip_chance() > plain, "tired feet catch more"); p.stamina = 100.0; p._steady = 0.0; p._snag = true
+	p._busy = true; p._t = 0.0; p._dur = 0.1; p._from = p.position; p._to = p.position + Vector2(20, 0); p._h_from = 0.0; p._h_to = 0.0; p._end_level = 0; p._end_noise = 10.0; p._end_xp = 0.0; await wait(0.25); ok(p.pose == "trip", "a caught foot ends the vault on the ground")
+	if Art.ready():
+		for who in ["human", "pack", "hat", "w_club", "w_ak"]:
+			for how in ["trip", "knock", "rise", "riseb"]: ok(not Art.layers(who, how, Art.frame(who, Vector2.RIGHT, 0.0, false, false, how, 0.5, 0.0)[1]).is_empty() or who == "w_club", "%s %s drawn" % [who, how])
+	var got := {}
+	for i in 13:
+		var w = load("res://scripts/zombie.gd").new(); w.world = m.world; w.player = p; w.salt = i; w._build(); got[w.build] = [w.arm(), w._stats["damage"], w._stats["health"]]; w.free()
+	ok(got["ztall"][0] > got["zombie"][0] and got["zarm"][1] < got["zombie"][1] and got["zburn"][2] > got["zombie"][2], "bodies differ: %s" % got)
 func body(m) -> void:
 	# 모형의 부위와 오른쪽 목록이 같은 곳을 가리켜요
 	var panel = m.hud.body; ok(Body.PARTS.keys().all(func(id): return Figure.part_at(Figure.spot(id, panel.FOOT, panel.ZOOM)[0], panel.FOOT, panel.ZOOM) == id), "every part of the figure can be pointed at")
@@ -641,7 +666,7 @@ func brawl(m) -> void:
 			var z = m.make_zombie_at(p.position + Vector2(22 + i * 6, (i - 1) * 9)); z.set_process(false); z.set_physics_process(false); z.state = Zombie.State.CHASE; zs.append(z)
 		p.weapons[id] = 50; p.equipped = id; p.off_hand = ""; p.stamina = 100.0; p._act_cooldown = 0.0
 		p.attack(Vector2.RIGHT)
-		var lost: Array = zs.map(func(z): return snappedf((100.0 - z.health) / Gear.WEAPONS[id]["damage"], 0.01))
+		var lost: Array = zs.map(func(z): return snappedf((z.max_health - z.health) / Gear.WEAPONS[id]["damage"], 0.01))
 		ok(lost == [1.0, 1.0, 1.0], "%s cleaves %s" % [id, lost])
 		for z in zs: z.free()
 ## 총: 표가 맞는지, 모든 총이 나가는지, 반동과 연발과 부착물, 로켓

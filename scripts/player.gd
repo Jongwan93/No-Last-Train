@@ -368,6 +368,7 @@ func _process(delta: float) -> void:
 	_act_cooldown = maxf(0.0, _act_cooldown - delta)
 	kick = maxf(0.0, kick - KICK_CALM * delta)
 	drift = move_toward(drift, 0.0, KICK_CALM * 0.8 * delta)
+	_steady = maxf(0.0, _steady - delta)
 	if dead:
 		moving = false
 		hint = ""
@@ -391,7 +392,10 @@ func _process(delta: float) -> void:
 		return
 	if _busy:
 		repair_progress = 0.0
-		_advance_action(delta)
+		if down_t >= 0.0:
+			_lie(delta)
+		else:
+			_advance_action(delta)
 		hint = ""
 	else:
 		_move(delta)
@@ -1029,6 +1033,7 @@ func _move(delta: float) -> void:
 		return
 	var moved := dist > 0.0
 	anim_phase += dist * 0.045
+	_stumble()
 
 	# 발소리: 달리면 멀리까지 들리고, 걸으면 바로 옆에서만 들려요.
 	if moved:
@@ -1220,6 +1225,7 @@ func try_action() -> void:
 	stamina -= cost
 	if stamina <= 0.0:
 		exhausted = true
+	_snag = a["kind"] == "vault" and sprinting and randf() < trip_chance()
 	_busy = true
 	_t = 0.0
 	_dur = a["time"]
@@ -1397,6 +1403,109 @@ func _advance_action(delta: float) -> void:
 			else:
 				for part: String in ["l_shin", "r_shin", "l_thigh" if randf() < 0.5 else "r_thigh"]:
 					hurt(hit / 3.0, part, true)
+		if _snag:
+			_snag = false
+			topple((_to - _from).normalized(), true)
+
+
+# ---------------------------------------------------------------- 넘어지기
+
+const FALL_TIME := 0.42            # 바닥에 닿기까지
+const RISE_TIME := 0.75            # 일어나는 데
+const TRIP_LIE := 0.25             # 발이 걸려 엎어졌을 때 누워 있는 시간
+const KNOCK_LIE := 0.6             # 떠밀려 나자빠졌을 때
+const TRIP := 0.15                 # 달리다가 무언가를 넘을 때 발이 걸릴 확률 (몸 상태에 따라 늘어요)
+const STEADY_TIME := 3.5           # 일어나고 나서 이만큼은 다시 안 넘어져요 (계속 못 일어나지 않게)
+var down_t := -1.0                 # 0 이상이면 넘어져 있는 중
+var _down_front := true            # 앞으로 엎어졌는지
+var _down_way := Vector2.ZERO      # 몸이 밀려가는 쪽
+var _down_lie := 0.0
+var _steady := 0.0
+var _snag := false                 # 지금 넘는 것에 발이 걸렸어요
+var _stumble_cell := Vector2i(-1, -1)
+
+
+## 달리다가 무언가를 넘을 때 발이 걸릴 확률. 지치고, 짐이 많고, 다리가 아프고, 어두우면 커져요
+func trip_chance() -> float:
+	var k := TRIP + 0.16 * load_ratio() + 0.3 * limp() + 0.12 * drowsy()
+	if stamina < max_stamina() * 0.25:
+		k += 0.12
+	if world.darkness > 0.6 and not has_light():
+		k += 0.1
+	return clampf(k * (1.0 - 0.07 * fr_level) * (0.6 if has_skill("quick_vault") else 1.0) * perk_f("trip", 1.0), 0.0, 0.65)
+
+
+## 센 놈에게 맞았을 때. chance = 버티지 못하고 나자빠질 확률. 넘어졌으면 true
+func knock(from: Vector2, chance: float) -> bool:
+	var k := chance * perk_f("knock", 1.0) * (1.0 + 0.3 * limp())
+	if randf() >= k:
+		return false
+	return topple((position - from).normalized(), false)
+
+
+## 넘어져요. way = 몸이 쏠리는 쪽 (지도 방향), front = 앞으로 엎어지는지
+func topple(way: Vector2, front: bool) -> bool:
+	if dead or away or asleep or god or _busy or vehicle != null or _steady > 0.0 or is_stair(world.cell_of(position)):
+		return false
+	_busy = true
+	aiming = false
+	sprinting = false
+	moving = false
+	throwing = ""
+	_pace = Vector2.ZERO
+	down_t = 0.0
+	_down_front = front
+	_down_way = way
+	_down_lie = (TRIP_LIE if front else KNOCK_LIE) * perk_f("get_up", 1.0)
+	var face := way if front else -way      # 떠밀리면 때린 쪽을 보며 뒤로 넘어가요
+	if face != Vector2.ZERO:
+		look = Vector2(face.x - face.y, face.x + face.y).normalized()
+	pose = "trip" if front else "knock"
+	Sfx.play("whoosh")
+	return true
+
+
+## 지금 동작이 얼마나 지났는지 (0~1, 그리기용)
+func down_part() -> float:
+	if down_t < FALL_TIME + _down_lie:
+		return clampf(down_t / FALL_TIME, 0.0, 1.0)
+	return clampf((down_t - FALL_TIME - _down_lie) / (RISE_TIME * perk_f("get_up", 1.0)), 0.0, 1.0)
+
+
+func _lie(delta: float) -> void:
+	var was := down_t
+	down_t += delta
+	if down_t < FALL_TIME * 1.2:
+		# 쏠리던 대로 조금 미끄러져요
+		var step := _down_way * delta * (150.0 if _down_front else 95.0) * (1.0 - down_t / (FALL_TIME * 1.2))
+		for one: Vector2 in [Vector2(step.x, 0), Vector2(0, step.y)]:
+			if world.can_stand(position + one, RADIUS, level):
+				position += one
+	if was < FALL_TIME and down_t >= FALL_TIME:
+		Sfx.play("land", null, 2.0)
+		Sfx.play("break", null, -9.0)
+		world.make_noise(position, 110.0)
+		get_tree().call_group("fx_shake", "shake", 6.0)
+		if _down_front:
+			hurt(2.0, ["l_hand", "r_hand", "l_shin", "r_shin"].pick_random(), true)      # 까진 정도예요
+	var up_at := FALL_TIME + _down_lie
+	if down_t >= up_at:
+		pose = "rise" if _down_front else "riseb"
+	if down_t >= up_at + RISE_TIME * perk_f("get_up", 1.0):
+		down_t = -1.0
+		_busy = false
+		pose = ""
+		_steady = STEADY_TIME
+
+
+## 달리다가 바닥에 누운 것에 걸려요 (corpses.gd)
+func _stumble() -> void:
+	var cell := world.cell_of(position)
+	if not sprinting or cell == _stumble_cell:
+		return
+	_stumble_cell = cell
+	if corpses != null and corpses.lies_at(position, level) and randf() < trip_chance() * 0.6:
+		topple(Vector2(look.x + look.y, look.y - look.x).normalized(), true)
 
 
 # ---------------------------------------------------------------- 전투
@@ -3203,6 +3312,8 @@ func become(new_name: String, pos: Vector2) -> void:
 	lift = 0.0
 	pose = ""
 	_busy = false
+	down_t = -1.0
+	_snag = false
 	_chore = {}
 	throwing = ""
 	dead = false

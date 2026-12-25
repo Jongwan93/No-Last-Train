@@ -26,6 +26,15 @@ func add(pos: Vector2, look: Vector2, kind: String, floor_at: int, salt := -1) -
 		list.pop_front()
 
 
+## 발밑에 누운 시체가 있는지
+func lies_at(pos: Vector2, level: int) -> bool:
+	var here := world.floors.now if level == 0 else -9
+	for c: Dictionary in list:
+		if c["floor"] == here and c["pos"].distance_squared_to(pos) < 484.0:
+			return true
+	return false
+
+
 func _process(delta: float) -> void:
 	if not dragging.is_empty():
 		_drag()

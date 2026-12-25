@@ -120,7 +120,7 @@ static var _grid_world: WorldMap = null
 func _ready() -> void:
 	_rng.randomize()
 	salt = _rng.randi() % 9973
-	_stats = KINDS[kind]
+	_build()
 	max_health = _stats["health"]
 	health = max_health
 	add_to_group("zombies")
@@ -130,13 +130,35 @@ func _ready() -> void:
 	_wait = _rng.randf_range(0.0, 2.0)
 
 
+## 보통 좀비의 몸 (그림도 이대로 그려요): 마른 몸, 머리 긴 몸, 길쭉한 몸, 팔이 뜯긴 몸, 불에 탄 몸
+const BODIES: Array[String] = ["zombie", "zombie2", "zombie", "ztall", "zarm", "zombie2", "zombie", "zombie2", "zarm", "ztall", "zombie", "zombie2", "zburn"]
+## 몸마다 다른 점. speed, health, damage, push는 곱하고, reach는 팔이 닿는 거리, sight는 보는 거리, numb는 맞아도 덜 비틀거리는 정도
+const BUILDS := {
+	"ztall": {"reach": 1.45, "sight": 1.2, "damage": 0.9, "push": 1.15},
+	"zarm": {"damage": 0.65, "push": 1.5, "speed": 1.06},
+	"zburn": {"health": 1.35, "speed": 0.86, "sight": 0.7, "numb": 0.25},
+}
+## 맞으면 나자빠질 확률 (player.gd의 knock)
+const KNOCK := {"brute": 0.38, "giant": 0.9, "fat": 0.2, "soldier": 0.06}
+var build := ""
+
+
+func _build() -> void:
+	_stats = KINDS[kind]
+	build = BODIES[salt % BODIES.size()] if kind == "walker" else kind
+	if BUILDS.has(build):
+		_stats = _stats.duplicate()
+		for k: String in BUILDS[build]:
+			_stats[k] = float(_stats.get(k, 1.0)) * float(BUILDS[build][k])
+
+
 func size() -> float:
 	return _stats["size"]
 
 
 ## 팔이 닿는 거리
 func arm() -> float:
-	return ATTACK_RANGE * (1.0 if kind != "giant" else 1.75)
+	return ATTACK_RANGE * (float(_stats.get("reach", 1.0)) if kind != "giant" else 1.75)
 
 
 ## 울타리와 바리케이드를 부수는 놈인지
@@ -292,6 +314,7 @@ func _process(delta: float) -> void:
 		if attack_t >= ATTACK_WINDUP:
 			if dist < arm() + 10.0 and same_level and world.reach_clear(position, player.position, level):
 				player.hurt(_stats["damage"], "", false, "zombie")
+				player.knock(position, KNOCK.get(kind, 0.0))
 				Sfx.play("bite", position, -2.0)
 			attack_t = -1.0
 			_cooldown = ATTACK_COOLDOWN
@@ -565,6 +588,7 @@ func _charge(delta: float) -> void:
 		if player.vehicle != null:
 			player.vehicle.damage(170.0)      # 차째로 들이받아요
 		player.hurt(_stats["damage"] * (1.2 if player.vehicle == null else 0.5), "", true, "zombie")
+		player.knock(position, 1.0)
 		get_tree().call_group("fx_shake", "shake", 10.0)
 		rush_t = 0.0
 		_cooldown = 1.6
@@ -592,7 +616,7 @@ func _charge(delta: float) -> void:
 ## from_pos 반대쪽으로 밀려나고 seconds 동안 비틀거려요. 덩치는 거의 안 밀려요.
 func push(from_pos: Vector2, distance: float, seconds: float) -> void:
 	var resist: float = _stats["push"]
-	stun = maxf(stun, seconds * minf(1.0, resist))
+	stun = maxf(stun, seconds * minf(1.0, resist) * float(_stats.get("numb", 1.0)))
 	attack_t = -1.0
 	var away := (position - from_pos).normalized()
 	# 벽에 막히면 갈 수 있는 데까지만 밀려요.
@@ -622,7 +646,7 @@ func _can_see(dist: float) -> bool:
 		if kind == "climber":
 			return dist < SIGHT_RANGE
 		return dist < SIGHT_RANGE_ROOF
-	var sight := SIGHT_RANGE * lerpf(1.0, LIGHT_SIGHT if player.has_light() else NIGHT_SIGHT, world.darkness) * lerpf(1.0, FOG_SIGHT, world.fog) * lerpf(1.0, RAIN_SIGHT, world.rain) * (0.6 if player.asleep else 1.0) * player.perk_f("seen_range", 1.0)
+	var sight := SIGHT_RANGE * float(_stats.get("sight", 1.0)) * lerpf(1.0, LIGHT_SIGHT if player.has_light() else NIGHT_SIGHT, world.darkness) * lerpf(1.0, FOG_SIGHT, world.fog) * lerpf(1.0, RAIN_SIGHT, world.rain) * (0.6 if player.asleep else 1.0) * player.perk_f("seen_range", 1.0)
 	sight *= player.vit.hidden()
 	return not player.away and dist < sight and world.sight_clear(position, player.position)
 

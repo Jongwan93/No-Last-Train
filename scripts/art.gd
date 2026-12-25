@@ -14,6 +14,7 @@ static var beasts: Texture2D           # 짐승 그림 (animals.png). 무늬 자
 static var _second := {}               # "누구/동작" → 짐승 그림 쪽에 있는 것
 static var _px2 := Vector2.ONE
 static var turns: Texture2D            # 8방향의 사이 방향 그림 (turns.png). 무늬 자리의 x에 4를 더해요
+static var _third := {}                # "누구/동작" → 온전한 방향도 turns.png에 있는 것
 static var _halves := {}               # 누구 → 동작 → 사이 방향의 장들
 static var _px3 := Vector2.ONE
 static var _signs := {}               # 가게 종류 → 간판이 몇 가지인지
@@ -50,6 +51,12 @@ static func ready() -> bool:
 				turns = load("res://assets/art/turns.png")
 				_px3 = Vector2.ONE / turns.get_size()
 				_halves = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/turns.json"))
+				for who: String in _halves:
+					for anim: String in _halves[who].keys():
+						if anim.ends_with("+"):      # 여기에만 있는 동작 (넘어지고 일어나기)
+							_people.get_or_add(who, {})[anim.trim_suffix("+")] = _halves[who][anim]
+							_third[who + "/" + anim.trim_suffix("+")] = true
+							_halves[who].erase(anim)
 	return on and tex != null
 
 
@@ -132,7 +139,7 @@ static func layers(who: String, anim: String, i: int) -> Array:
 		# 처음 쓰는 장은 여기서 그리기 좋은 모양으로 바꿔 둬요.
 		var made := []
 		for e: Array in f:
-			made.append([int(e[0]), _entry(e, 1, _second.has(who + "/" + anim), half)])
+			made.append([int(e[0]), _entry(e, 1, _second.has(who + "/" + anim), half or _third.has(who + "/" + anim))])
 		all[i] = made
 		f = made
 	return f
@@ -201,7 +208,7 @@ static func frame(who: String, look: Vector2, ph: float, moving: bool, fast: boo
 		anim = "idle"
 		all = _people[who]["idle"]
 	var n := all.size() / 8
-	if pose == "swing" or pose == "lunge":
+	if pose in ["swing", "lunge", "trip", "knock", "rise", "riseb"]:
 		i = clampi(int(t * n), 0, n - 1)
 	var way := _way(who, look, anim)
 	return [anim, way[0] * n + i % n + way[1]]

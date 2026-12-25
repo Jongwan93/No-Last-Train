@@ -10,7 +10,7 @@ const UP := Vector3(0, 1, 0)
 const TINT := {0: ["b8b8b8", 1], 1: ["c4c4c4", 0], 2: ["b8b8b8", 1], 3: ["a8a8a8", 0], 4: ["a8a8a8", 0], 5: ["b4b4b4", 1], 6: ["34373c", 0], 7: ["7c5a38", 0], 8: ["73777b", 0], 9: ["5c6344", 0], 10: ["bcbcbc", 0]}
 const HUMAN := {"idle": 4, "walk": 8, "run": 8, "bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "gidle": 4, "gwalk": 8, "grun": 8,
 	"aim": 1, "aiml": 1, "lunge": 4, "air": 1, "climb": 4, "sit": 1, "down": 1,
-	"ride": 4, "scoot": 4, "cyca": 4, "cycb": 4, "cycc": 4, "cycd": 4, "horse": 4}
+	"trip": 8, "knock": 8, "rise": 8, "riseb": 8, "ride": 4, "scoot": 4, "cyca": 4, "cycb": 4, "cycc": 4, "cycd": 4, "horse": 4}
 ## 두 바퀴에 앉은 자세: 32방향이라, 네 장이 8방향 사이를 4로 나눈 방향이에요. 자리는 vehicles.gd의 두 바퀴와 맞춰요 (미터)
 ## seat = 엉덩이 [앞뒤, 높이], hands = [앞뒤, 좌우, 높이], feet = [앞뒤, 좌우, 높이], lean = 숙임
 const RIDES := {
@@ -21,9 +21,37 @@ const RIDES := {
 }
 const ZOMBIE := {"idle": 4, "shamble": 8, "reach": 8, "lunge": 6, "down": 1}
 const FALLEN := {"down": 1, "back": 1, "curl": 1, "slump": 1}
+## 넘어지고 일어나는 동작의 열쇠 자세들. 사이는 부드럽게 이어요
+## [때(0~1), 온몸이 기운 각도(앞이 +), 숙임, 엉덩이 높이, 왼팔 앞뒤, 벌어짐, 팔꿈치, 오른팔 셋, 왼발 앞뒤, 높이, 발끝, 오른발 셋, 고개]
+const TUMBLE := {
+	# 발이 걸려서 앞으로 엎어져요
+	"trip": [[0.0, 0.1, 0.3, -0.06, 0.6, 0.3, 0.9, -0.4, 0.3, 0.9, 0.3, 0.0, 0.0, -0.4, 0.22, -0.9, 0.1],
+		[0.35, 0.6, 0.35, -0.08, 1.7, 0.35, 0.5, 1.3, 0.4, 0.6, 0.1, 0.02, -0.3, -0.4, 0.3, -1.1, -0.2],
+		[0.65, 1.2, 0.15, -0.03, 2.2, 0.3, 0.5, 2.0, 0.35, 0.6, 0.0, 0.0, -0.6, -0.16, 0.2, -1.0, -0.4],
+		[1.0, 1.5, 0.0, 0.0, 2.3, 0.45, 0.9, 1.9, 0.6, 1.3, 0.0, 0.0, -0.9, -0.06, 0.1, -0.9, -0.1]],
+	# 떠밀려서 뒤로 나자빠져요
+	"knock": [[0.0, -0.15, -0.1, -0.03, 0.9, 0.5, 0.5, 0.8, 0.5, 0.6, 0.2, 0.05, 0.2, -0.1, 0.0, 0.0, 0.3],
+		[0.35, -0.65, 0.25, -0.12, 1.5, 0.6, 0.4, 1.3, 0.7, 0.4, 0.42, 0.25, 0.6, 0.15, 0.1, 0.3, 0.5],
+		[0.65, -1.25, 0.25, -0.06, 1.8, 0.9, 0.4, 1.0, 0.9, 0.5, 0.42, 0.4, 0.5, 0.26, 0.22, 0.4, 0.4],
+		[1.0, -1.5, 0.0, 0.0, 0.7, 1.0, 0.4, 0.5, 1.15, 0.35, 0.2, 0.16, 0.0, -0.04, 0.0, 0.0, 0.2]],
+	# 엎드렸다가 손을 짚고, 무릎을 세우고, 일어나요
+	"rise": [[0.0, 1.5, 0.0, 0.0, 2.3, 0.45, 0.9, 1.9, 0.6, 1.3, 0.0, 0.0, -0.9, -0.06, 0.1, -0.9, -0.1],
+		[0.2, 1.3, 0.0, 0.0, 1.4, 0.35, 0.5, 1.4, 0.35, 0.5, 0.0, 0.0, -1.1, 0.0, 0.02, -1.1, -0.2],
+		[0.38, 0.0, 1.2, -0.43, 1.25, 0.12, 0.1, 1.25, 0.12, 0.1, -0.42, 0.03, -1.1, -0.36, 0.03, -1.1, -0.2],
+		[0.62, 0.0, 0.8, -0.42, 0.9, 0.15, 0.6, 0.8, 0.2, 0.2, 0.24, 0.0, 0.0, -0.38, 0.03, -1.0, 0.1],
+		[0.82, 0.0, 0.45, -0.2, 0.4, 0.2, 0.6, 0.3, 0.2, 0.4, 0.16, 0.0, 0.0, -0.2, 0.0, -0.4, 0.1],
+		[1.0, 0.0, 0.1, -0.02, 0.05, 0.16, 0.25, 0.05, 0.16, 0.25, 0.06, 0.0, 0.0, -0.06, 0.0, 0.0, 0.0]],
+	# 누웠다가 앉고, 한 손을 짚고 일어나요
+	"riseb": [[0.0, -1.5, 0.0, 0.0, 0.7, 1.0, 0.4, 0.5, 1.15, 0.35, 0.2, 0.16, 0.0, -0.04, 0.0, 0.0, 0.2],
+		[0.18, -1.2, 0.4, -0.05, 0.3, 0.7, 0.6, 0.4, 0.7, 0.7, 0.3, 0.2, 0.0, 0.1, 0.05, 0.0, 0.5],
+		[0.36, 0.0, -0.15, -0.78, -0.3, 0.4, 0.1, -0.35, 0.4, 0.1, 0.6, 0.0, 0.4, 0.45, 0.0, 0.3, 0.3],
+		[0.6, 0.0, 0.7, -0.5, 0.8, 0.25, 0.5, 0.2, 0.4, 0.2, 0.26, 0.0, 0.0, -0.02, 0.0, 0.0, 0.1],
+		[0.82, 0.0, 0.45, -0.2, 0.4, 0.2, 0.6, 0.3, 0.2, 0.4, 0.14, 0.0, 0.0, -0.1, 0.0, -0.1, 0.1],
+		[1.0, 0.0, 0.1, -0.02, 0.05, 0.16, 0.25, 0.05, 0.16, 0.25, 0.06, 0.0, 0.0, -0.06, 0.0, 0.0, 0.0]],
+}
 const CHILD := {"idle": 4, "walk": 8, "run": 8, "sit": 1}
 const HAND := {"bidle": 4, "bwalk": 8, "brun": 8}
-const LONG := {"gidle": 4, "gwalk": 8, "grun": 8, "aiml": 1}
+const LONG := {"gidle": 4, "gwalk": 8, "grun": 8, "aiml": 1, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}
 ## 구울 것. only = 이 재질들만 남기는 덧그림 (무기, 모자)
 const LOOKS := {
 	"human": {"anims": HUMAN},
@@ -61,11 +89,11 @@ const LOOKS := {
 	"vsold": {"anims": FALLEN, "zombie": true, "helmet": true, "vest": true, "gape": 0.3, "torn": 0.15, "blood": Vector4(1.1, 1, 71, 0), "gore": Vector4(0.4, 0.0, 0, 0)},
 	"vburn": {"anims": FALLEN, "zombie": true, "thin": 0.82, "bald": true, "gape": 0.9, "torn": 0.9, "blood": Vector4(0.6, 1, 33, 0), "gore": Vector4(0.9, 0.7, 0, 1.0)},
 	"hat": {"anims": HUMAN, "hat": true, "only": true},
-	"w_club": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6}, "weapon": "club", "only": true},
-	"w_pipe": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6}, "weapon": "pipe", "only": true},
-	"w_hatchet": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6}, "weapon": "hatchet", "only": true},
-	"w_knife": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6}, "weapon": "knife", "only": true},
-	"w_pistol": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "aim": 1}, "weapon": "pistol", "only": true},
+	"w_club": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "club", "only": true},
+	"w_pipe": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "pipe", "only": true},
+	"w_hatchet": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "hatchet", "only": true},
+	"w_knife": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "knife", "only": true},
+	"w_pistol": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "aim": 1, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "pistol", "only": true},
 	"w_shotgun": {"anims": LONG, "weapon": "shotgun", "only": true},
 	"w_rifle": {"anims": LONG, "weapon": "rifle", "only": true},
 	"w_smg": {"anims": LONG, "weapon": "smg", "only": true}, "w_ar": {"anims": LONG, "weapon": "ar", "only": true},
@@ -278,6 +306,20 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 			fl = _step(t, 0.27, 0.1); fr = _step(t + 0.5, 0.2, 0.04)
 			lean = 0.34 + 0.05 * sin(ph); bob = -0.07 + 0.03 * cos(ph * 2.0); twist = 0.16 * cos(ph)
 			al = [1.4 + 0.14 * sin(ph), 0.12, 0.3]; ar = [1.2 - 0.16 * sin(ph), 0.18, 0.55]; head = Vector3(-0.15, 0.18, 0)
+	var fell := 0.0
+	if TUMBLE.has(kind):
+		var keys: Array = TUMBLE[kind]
+		var u := t * 8.0 / 7.0      # 마지막 장이 마지막 자세예요
+		var j := 1
+		while j < keys.size() - 1 and keys[j][0] < u:
+			j += 1
+		var w := smoothstep(0.0, 1.0, inverse_lerp(keys[j - 1][0], keys[j][0], u))
+		var q: Array = []
+		for c in 17:
+			q.append(lerpf(keys[j - 1][c], keys[j][c], w))
+		fell = q[1]; lean = q[2]; bob = q[3]
+		al = [q[4], q[5], q[6]]; ar = [q[7], q[8], q[9]]; fl = [q[10], q[11], q[12]]; fr = [q[13], q[14], q[15]]
+		head = Vector3(q[16], 0, 0)
 	match kind if FALLEN.has(kind) else "":
 		"back":
 			lean = 0.0; al = [0.5, 1.1, 0.3]; ar = [2.4, 0.7, 0.5]; fl = [0.22, 0.2, 0.0]; fr = [-0.08, 0.0, 0.0]; twist = 0.2; head = Vector3(0.0, 0.5, 0)
@@ -474,7 +516,7 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		var d2: Vector3 = (-ut * cos(a2) + fc * sin(a2) + st * side * (arm[1] * 0.3)).normalized()
 		var el := sh + d1 * 0.28 * reach
 		var wr := el + d2 * 0.235 * reach
-		if zombie and not kind in ["down", "back", "curl"]:
+		if (zombie or TUMBLE.has(kind) and fell == 0.0) and not kind in ["down", "back", "curl"]:
 			# 손이 땅을 뚫지 않게
 			wr.y = maxf(wr.y, 0.1 if not half else 0.05)
 			el.y = maxf(el.y, 0.07)
@@ -548,11 +590,14 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 			"pistol":
 				var aim_dir := fc if kind == "aim" else (fc * 0.8 - ut * 0.7).normalized()
 				_bone(grip + ut * 0.035, 0.022, grip + aim_dir * 0.19 + ut * 0.035, 0.019, 8, 0.01)
-	if weapon != "" and long and GUNS.has(weapon):
+	if weapon != "" and TUMBLE.has(kind):
+		gun_at = grip
+		gun_dir = (fc * 0.75 + st * 0.55 - ut * 0.2).normalized()
+	if weapon != "" and (long or TUMBLE.has(kind)) and GUNS.has(weapon):
 		var gu := (UP - gun_dir * UP.dot(gun_dir)).normalized()
 		for g: Array in GUNS[weapon]:
 			_bone(gun_at + gun_dir * float(g[0]) + gu * float(g[1]), g[2], gun_at + gun_dir * float(g[3]) + gu * float(g[4]), g[5], g[6], 0.01)
-	elif weapon != "" and long:
+	elif weapon in ["rifle", "shotgun"]:
 		var wood := weapon == "rifle"
 		_bone(gun_at + gun_dir * 0.12, 0.024, gun_at + gun_dir * (0.72 if wood else 0.6), 0.016 if wood else 0.022, 8, 0.01)
 		_bone(gun_at - gun_dir * 0.26 - UP * 0.035, 0.04, gun_at + gun_dir * 0.1, 0.028, 7, 0.01)
@@ -567,6 +612,12 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		for k: float in [-1.0, 1.0]:
 			_bone(pel + ut * 0.5 + st * k * 0.105 + fc * 0.03, 0.028, pel + ut * 0.3 + st * k * 0.12 + fc * 0.095, 0.02, 5, 0.01, 3.0)
 
+	if fell != 0.0:
+		_tip(f, fell)
+	if TUMBLE.has(kind):
+		for one: Array in _prims:      # 바닥을 뚫지 않게
+			one[0].y = maxf(one[0].y, one[1] * 0.8)
+			one[2].y = maxf(one[2].y, one[3] * 0.8)
 	if kind == "down" and half:
 		return
 	if kind == "back" or kind == "curl":
@@ -595,6 +646,21 @@ func _infant(f: Vector3, s: Vector3, ph: float, hush: bool) -> void:
 		var sh := -f * 0.07 + s * side * 0.075 + UP * 0.12
 		var hand := sh + UP * (0.1 + 0.03 * sin(ph + side)) + s * side * (0.03 + 0.03 * cos(ph + side * 2.0)) - f * 0.03 * sin(ph * 2.0 + side)
 		_bone(sh, 0.03, hand, 0.02, 1, 0.02, 7.0)
+
+
+## 온몸을 발끝을 축으로 기울여요 (앞이 +). 다 누우면 몸의 가운데가 제자리에 와요
+func _tip(f: Vector3, by: float) -> void:
+	var turn := func(v: Vector3, at: bool) -> Vector3:
+		var fwd := v.dot(f)
+		var out := v - f * fwd - UP * v.y + f * (fwd * cos(by) + v.y * sin(by)) + UP * (v.y * cos(by) - fwd * sin(by))
+		return out + (UP * 0.13 * absf(sin(by)) - f * 0.9 * sin(by) * absf(sin(by))) if at else out
+	for p: Array in _prims:
+		p[0] = turn.call(p[0], true)
+		p[2] = turn.call(p[2], true)
+		p[8] = turn.call(p[8], false).normalized()
+	_chest = turn.call(_chest, true)
+	_chest_up = turn.call(_chest_up, false).normalized()
+	_chest_front = turn.call(_chest_front, false).normalized()
 
 
 ## 서 있는 몸을 바로 눕히거나 (back) 모로 눕혀요

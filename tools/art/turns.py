@@ -1,7 +1,9 @@
 """돌아설 때 부드럽게 보이도록, 8방향의 사이 방향 그림을 한 장(assets/art/turns.png)에 모아요.
   godot --path . -s res://tools/art/bake_people.gd -- <폴더> "" "" half
   godot --path . -s res://tools/art/bake_animals.gd -- <폴더> "" "" half
+  godot --path . -s res://tools/art/bake_people.gd -- <폴더>/whole <사람과 무기> trip,knock,rise,riseb
   python turns.py <폴더> <assets/art 폴더>
+whole에 든 것은 atlas.png에 없는 동작의 온전한 8방향이에요. 동작 이름 뒤에 +를 붙여 적어요.
 turns.json: 누구 -> 동작 -> [방향 * 장수 + 장] -> people.json과 같은 [재질, 일곱 숫자]들. 게임은 두 그림을 번갈아 써서 16방향이 돼요 (art.gd)"""
 import glob, json, os, sys
 from multiprocessing import Pool
@@ -27,6 +29,10 @@ if __name__ == "__main__":
             for key, one in got.items():
                 who, anim, d, i, k = key[1:].split("/")
                 pieces.append((who, anim, int(d), int(i), int(k), 0, one))
+        for got in pool.map(folk, [(raw + "/whole", w) for w in sorted({os.path.basename(p).split("-")[0] for p in glob.glob(raw + "/whole/*.png")})], 1):
+            for key, one in got.items():
+                who, anim, d, i, k = key[1:].split("/")
+                pieces.append((who, anim + "+", int(d), int(i), int(k), 0, one))
     pieces.sort(key=lambda p: -p[6][0].shape[0])
     WIDE, GAP = 8192, 3
     x = y = tall = 0

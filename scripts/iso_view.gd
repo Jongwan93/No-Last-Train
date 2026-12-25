@@ -4545,10 +4545,10 @@ func _draw_player() -> void:
 		_player_art(player.lying, BED_TOP, Vector2(1, -0.5), "down", 1.0, false)
 		return
 	if Art.ready():
-		_player_art(player.position, player.lift, yaw(player), pose, 1.0 - player.swing_t / 0.22, player.moving)
+		_player_art(player.position, player.lift, yaw(player), pose, player.down_part() if player.down_t >= 0.0 and not player.dead else 1.0 - player.swing_t / 0.22, player.moving)
 	else:
 		_draw_person(player.position, player.lift, yaw(player), player.anim_phase,
-			player.moving, player.sprinting, pose, _player_look(), player.hurt_flash / 0.3)
+			player.moving, player.sprinting, pose if player.down_t < 0.0 else "down", _player_look(), player.hurt_flash / 0.3)
 	# 바로 옆에 아직 안 뒤진 가구가 있으면 작은 빛으로만 알려 줘요.
 	if player.near_furniture.x >= 0 and player.level == 0:
 		var f: Dictionary = world.furniture.get(player.near_furniture, {})
@@ -4582,7 +4582,7 @@ const HAIR: Array[Color] = [Color("2a221c"), Color("3d2f22"), Color("55452f"), C
 
 
 ## 보통 좀비의 몸: 마른 몸, 머리 긴 몸, 길쭉한 몸, 팔이 뜯긴 몸, 불에 탄 몸
-const BODIES: Array[String] = ["zombie", "zombie2", "zombie", "ztall", "zarm", "zombie2", "zombie", "zombie2", "zarm", "ztall", "zombie", "zombie2", "zburn"]
+const BODIES := Zombie.BODIES
 
 
 ## 좀비의 [그림 이름, 재질 색들]. salt = 한 놈마다 다른 숫자
