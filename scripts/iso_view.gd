@@ -129,6 +129,7 @@ func _ready() -> void:
 		both.shader.code = BOTH
 		both.set_shader_parameter("beasts", Art.beasts)
 		both.set_shader_parameter("turns", Art.turns)
+		both.set_shader_parameter("plant", Art.plant)
 		material = both
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world.changed.connect(_forget)
@@ -142,9 +143,10 @@ func _ready() -> void:
 const BOTH := """shader_type canvas_item;
 uniform sampler2D beasts : filter_linear_mipmap;
 uniform sampler2D turns : filter_linear_mipmap;
+uniform sampler2D plant : filter_linear_mipmap;
 varying vec4 own;
 void vertex() { own = COLOR; }
-void fragment() { if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
+void fragment() { if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
 
 
 ## 쓰러져 있는 것들의 자리 (까마귀가 모여요)
@@ -408,6 +410,7 @@ var _sunk := 0.0                  # 위층에 있을 때 바깥 땅이 아래로
 var _within := false              # 지금 위층의 안쪽을 그리는 중인지
 var _cut := {}                    # 나를 가려서 낮게 잘라 그리는 높은 건물들 → 이번 프레임에 벌써 그렸는지
 var _ghosts := {}                 # 그렇게 잘라 그린 모양 (한 번 만들어 두고 써요)
+var _mach_list: Array[Array] = [] # 바깥의 아주 높은 기계들: [자리, 화면에서 왼쪽, 오른쪽, 뒤, 앞, 높이]
 var _tall_list: Array[Array] = [] # 두 층 이상인 건물들: [번호, 자리, 층수, 화면에서 왼쪽, 오른쪽, 뒤, 앞]
 const CUT_SIDE := 330.0           # 나를 중심으로 이만큼의 가로 폭과
 const CUT_DOWN := 210.0           # 아래쪽 이만큼까지를 가리는 앞 건물은 낮게 잘라 보여요 (빽빽한 도심에서 길이 보이게)
@@ -492,12 +495,24 @@ func _draw() -> void:
 
 
 ## 지금 층의 바닥과, 그 위의 벽과 가구와 사람들
+var _storey: Mesh2 = null          # 지금 층의 바닥. 바뀔 때만 다시 만들어요
+var _storey_of := []
 func _draw_storey() -> void:
 	var r := world.floors.rect
+	var now := [world.floors.bid, world.floors.now, _rev, world._zone_rev, world.things_rev]
+	if _storey == null or now != _storey_of:
+		_storey_of = now
+		_storey = Mesh2.new()
+		_storey.base = Vector2(_ox, _oy)
+		_m = _storey
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				_ground_cell(x, y)
+	else:
+		_storey.rebase(Vector2(_ox, _oy))
 	_m = _batch
-	for y in range(r.position.y, r.end.y):
-		for x in range(r.position.x, r.end.x):
-			_ground_cell(x, y)
+	_join(_storey)
+	_batch.cols.append_array(_storey.cols)
 	_draw_glow()
 	_draw_traps()
 	_flush()
@@ -675,6 +690,16 @@ func _find_talls(body: Vector2, elevated: bool) -> Array[Rect2i]:
 	var here := world.cell_of(player.position)
 	if _tall_list.is_empty():
 		_ghosts.clear()
+		_mach_list.clear()
+		for key: Vector2i in world._sectors:
+			if not world._sectors[key].place.contains("_") and world._sectors[key].place != "factory":
+				continue
+			var things: Dictionary = world._sectors[key].things
+			for c: Vector2i in things:
+				if things[c]["id"] == "mach" and int(Plants.SIZE[things[c]["m"]][2]) > 100:
+					var size := Plants.span(things[c]["m"], int(things[c]["rot"]))
+					var from := c - size + Vector2i.ONE
+					_mach_list.append([Rect2i(from, size), world.iso_t(from.x, c.y + 1).x, world.iso_t(c.x + 1, from.y).x, world.iso_t(from.x, from.y).y, float(Plants.SIZE[things[c]["m"]][2])])
 		for id: int in world.buildings:
 			var b: Dictionary = world.buildings[id]
 			if b["roof"] >= 2:
@@ -682,6 +707,9 @@ func _find_talls(body: Vector2, elevated: bool) -> Array[Rect2i]:
 				_tall_list.append([id, at, b["roof"], world.iso_t(at.position.x, at.end.y).x, world.iso_t(at.end.x, at.position.y).x,
 					world.iso_t(at.position.x, at.position.y).y, world.iso_t(at.end.x, at.end.y).y])
 	var see := Rect2(_view.position + Vector2(_ox, _oy), _view.size)
+	for e in _mach_list:
+		if e[2] > see.position.x and e[1] < see.end.x and e[3] - e[4] < see.end.y and e[0].end.x + e[0].end.y - 2 > _d1:
+			out.append(e[0])
 	for t in _tall_list:
 		if t[4] < see.position.x or t[3] > see.end.x or t[6] < see.position.y:
 			continue
@@ -864,7 +892,10 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 	if top > 0:
 		var id := sec.bid_base + sec.bid[i] - 1 if sec.bid[i] > 0 else -1
 		if world.floors.now > 0 and id == world.floors.bid:
-			_draw_block(cell, world.floors.now, _sunk, 0.999)   # 내가 있는 층 아래만
+			# 내가 있는 층 아래만. 안쪽 칸은 지금 층의 바닥에 다 가려지니까 벽이 있는 가장자리만 그려요
+			var r := world.floors.rect
+			if x == r.end.x - 1 or cell.y == r.end.y - 1:
+				_draw_block(cell, world.floors.now, _sunk, 0.999)
 			return
 		if _open < 0 or id != _open:
 			var h := WorldMap.height_of(top)
@@ -902,8 +933,9 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 		var up := 0.0
 		if veil and t == "t":
 			up = 60.0
-		elif veil and t == "J" and absf(_iso_t(x + 0.5, cell.y + 0.5).x - body.x) < 50.0:
-			up = _high_of(sec.things.get(cell, {}))          # 높은 담 바로 뒤에 선 나도 비쳐 보여요
+		if t == "J" or t == "u":
+			_draw_mach(cell, t, sec, body, veil)
+			return
 		_put_prop(cell, t, 0.35 if up > 0.0 and _covers(cell, up, body) else 1.0)
 		return
 	if t == "T":
@@ -1177,7 +1209,13 @@ func _draw_top(cell: Vector2i, roof: int, alpha: float) -> void:
 
 ## 서 있는 것 하나. h = 놓인 바닥의 높이 (픽셀)
 func _draw_thing(cell: Vector2i, t: Dictionary, h: float, alpha: float) -> void:
-	if t.is_empty() or t["id"] == "part":
+	if t.is_empty():
+		return
+	if t["id"] == "part" or t.has("m"):
+		var r := world.thing_root(cell)
+		var main := world.thing_at(r)
+		if main.has("m"):
+			Plants.draw(self, cell, r, main["m"], int(main["rot"]), Color(1, 1, 1, alpha))
 		return
 	var info: Dictionary = Traces.THINGS[t["id"]]
 	if info.has("flat") or info.has("wall"):
@@ -1942,10 +1980,14 @@ func _drop_oldest(made: Dictionary, limit: int) -> void:
 
 
 ## 나무, 문, 가구 같은 것 하나를 그려요. 모습을 바꾸는 값들을 숫자 하나로 모아 두고, 그게 달라졌을 때만 다시 만들어요.
-func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
+## lit = 밝기를 밖에서 정해 줄 때 (큰 기계는 통째로 같은 밝기예요)
+func _put_prop(cell: Vector2i, t: String, alpha: float, lit := -1.0) -> void:
 	if alpha < 1.0:
 		if t == "J":
 			_draw_thing(cell, world.thing_at(cell), 0.0, alpha)
+			return
+		if t == "u":
+			_draw_furniture(cell, alpha)
 			return
 		_draw_tree(cell, alpha)
 		return
@@ -1965,7 +2007,9 @@ func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 			var f: Dictionary = world.furniture.get(cell, {})
 			if f.is_empty():
 				return
-			look = String(f["type"]).hash() * 8 + int(f["rot"]) * 2 + int(f["searched"])
+			var root := Plants.root(cell, f)
+			var main: Dictionary = world.furniture.get(root, {}) if root != cell else f
+			look = (String(main.get("type", "")).hash() * 8 + int(main.get("rot", 0)) * 2 + int(main.get("searched", true))) * 256 + (int(f["rot"]) if root != cell else 0)
 		"B":
 			look = _rev * 4096 + int(world.barricade_hp.get(cell, WorldMap.BARRICADE_HP))
 		"J":
@@ -2000,8 +2044,11 @@ func _put_prop(cell: Vector2i, t: String, alpha: float) -> void:
 	else:
 		made.rebase(Vector2(_ox, _oy))
 	_join(made)
+	if lit >= 0.0:
+		_batch.cols.append_array(made.cols if lit >= 1.0 else made.dimmed(lit))
+		return
 	if rooms.has(cell):
-		var lit := rooms.light(cell)
+		lit = rooms.light(cell)
 		_batch.cols.append_array(made.cols if lit >= 1.0 else made.dimmed(lit))
 		return
 	_batch.cols.append_array(made.cols if _see_all() or sight.cell_seen(cell) or (t in "wdo" and _wall_seen(cell)) or (t == "J" and _high_of(world.thing_at(cell)) > 0.0 and _wall_seen(cell)) else made.dimmed(0.5 - 0.3 * _dusk()))
@@ -2496,6 +2543,56 @@ func _draw_street(x: int, y: int, pts: PackedVector2Array, paved: bool, h: int) 
 		var c := _iso_t(x + 0.35 + float(h % 4) * 0.1, y + 0.5)
 		var tilt := Vector2(5, 2) if h & 64 else Vector2(5, -2)
 		_m.poly(PackedVector2Array([c, c + tilt, c + tilt + Vector2(-3, 3), c + Vector2(-3, 3)]), Color("8a8676") if h & 32 else Color("6a5232"))
+
+
+## 큰 기계의 밝기. 앞쪽 칸이 하나라도 보이면 통째로 보여요. 한 화면에 한 번만 셈해요
+var _mach_lit := {}                # 앞 모퉁이 칸 → [몇 번째 화면인지, 밝기]
+func _mach_light(main: Vector2i, size: Vector2i) -> float:
+	var frame := Engine.get_process_frames()
+	var was: Array = _mach_lit.get(main, [])
+	if not was.is_empty() and was[0] == frame:
+		return was[1]
+	if _mach_lit.size() > 600:
+		_mach_lit.clear()
+	var lit := 0.0
+	var inside := rooms.has(main)
+	for i in size.x + size.y:
+		var south := i < size.x
+		var c := main - (Vector2i(i, 0) if south else Vector2i(0, i - size.x))
+		if inside:
+			lit = maxf(lit, rooms.light(c))
+		elif _see_all() or sight.cell_seen(c) or sight.cell_seen(c + (Vector2i.DOWN if south else Vector2i.RIGHT)):
+			lit = 1.0
+			break
+	if not inside and lit < 1.0:
+		lit = 0.5 - 0.3 * _dusk()
+	_mach_lit[main] = [frame, lit]
+	return lit
+
+
+## 가구와 남긴 것 한 칸. 큰 기계가 나를 가리면 통째로 비쳐 보여요 (plants.gd)
+func _draw_mach(cell: Vector2i, t: String, sec: Sector, body: Vector2, veil: bool) -> void:
+	var one: Dictionary = (sec.things if t == "J" else world.furniture).get(cell, {})
+	var main := cell
+	var id := ""
+	if t == "J":
+		main = world.thing_root(cell)
+		var whole := world.thing_at(main) if main != cell else one
+		id = whole.get("m", "")
+		if id != "":
+			one = whole
+	elif not one.is_empty():
+		main = Plants.root(cell, one)
+		one = world.furniture.get(main, {})
+		id = one.get("type", "")
+	if id != "" and Plants.has(id):
+		var seen := 0.4 if veil and int(Plants.SIZE[id.get_slice("_", 0)][2]) > 50 and Plants.hides(self, main, id, int(one["rot"]), body) else 1.0
+		_put_prop(cell, t, seen, _mach_light(main, Plants.span(id, int(one["rot"]))))
+		if id == "flare" and cell == main:
+			Plants.draw_flame(self, main, _time)
+		return
+	var up := _high_of(one) if t == "J" and veil and absf(_iso_t(cell.x + 0.5, cell.y + 0.5).x - body.x) < 50.0 else 0.0
+	_put_prop(cell, t, 0.35 if up > 0.0 and _covers(cell, up, body) else 1.0)
 
 
 ## 남긴 것이 뒤에 선 사람을 가릴 만큼 높으면 그 높이
@@ -3641,11 +3738,17 @@ func _draw_door(cell: Vector2i, closed: bool) -> void:
 		_slab(x + 0.3, y + 0.88, x + 0.7, y + 1.0, 0.0, 40.0, frame)
 
 
-func _draw_furniture(cell: Vector2i) -> void:
+func _draw_furniture(cell: Vector2i, alpha := 1.0) -> void:
 	var f: Dictionary = world.furniture.get(cell, {})
 	if f.is_empty():
 		return
 	var rot: int = f["rot"]
+	var root := Plants.root(cell, f)
+	var whole: Dictionary = world.furniture.get(root, {}) if root != cell else f
+	if Plants.has(whole.get("type", "")):
+		var dull := 1.0 if not whole["searched"] or Buildings.FURNITURE[whole["type"]]["loot"] == "" else 0.88
+		Plants.draw(self, cell, root, whole["type"], int(whole["rot"]), Color(dull, dull, dull, alpha))
+		return
 	if Art.ready() and Art.has("f_%s/%d" % [f["type"], rot]):
 		# 다 뒤진 가구는 조금 어두워요.
 		var tone := 1.0 if not f["searched"] or Buildings.FURNITURE[f["type"]]["loot"] == "" else 0.84

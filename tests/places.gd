@@ -12,6 +12,7 @@ func _initialize() -> void:
 	elif part == "shops": shops()
 	elif part == "loot": loot()
 	elif part == "layouts": layouts()
+	elif part.begins_with("plants"): plants([777, 12][int(part.trim_prefix("plants"))])
 	elif part.begins_with("univ"): univ(int(part.trim_prefix("univ")))
 	else: build(int(part.trim_prefix("build")))
 	print("DONE FAILS ", fails)
@@ -33,7 +34,7 @@ func plans() -> void:
 		for r in Buildings.TYPES[t]["rooms"] + Buildings.TYPES[t].get("upper", []) + Buildings.TYPES[t].get("suite", []): if not (Buildings.ROOMS.has(r) or Interiors.FIT.has(r)): ok(false, "room " + r)
 	for r in Buildings.ROOMS:
 		for f in Buildings.ROOMS[r]: if not Buildings.FURNITURE.has(f): ok(false, "furniture " + f)
-	for f in Buildings.FURNITURE: if not (Art.ready() and Art.has("f_%s/0" % f) or IsoView.FURN_ART.has(f)): ok(false, "art " + f)
+	for f in Buildings.FURNITURE: if not (Art.ready() and (Art.has("f_%s/0" % f) or Art.has("m_%s_0/0" % f)) or IsoView.FURN_ART.has(f) or f == "mpart"): ok(false, "art " + f)
 	for t in Interiors.PLANS:
 		for pl in Interiors.PLANS[t]:
 			for r in [pl["hall"]] + pl["rooms"]: if not (Interiors.FIT.has(r) or Buildings.ROOMS.has(r)) or not Interiors.ROOM_LOOK.has(r): ok(false, "plan room " + r)
@@ -154,7 +155,7 @@ func build(half: int) -> void:
 		var again := Sector.generate(p, key)
 		ok(again.tiles == s.tiles and again.furniture == s.furniture, id + " same every time")
 		for b in s.buildings: types[b["type"]] = true
-		ok(not s.buildings.is_empty() or id in ["stad_c", "stad_d"], "%s has %d buildings, %d furniture, %d vehicles" % [id, s.buildings.size(), s.furniture.size(), s.vehicles.size()])
+		ok(not s.buildings.is_empty() or id in ["stad_c", "stad_d", "refi_a", "refi_b", "refi_c", "refi_e", "refi_f", "refi_h"], "%s has %d buildings, %d furniture, %d vehicles" % [id, s.buildings.size(), s.furniture.size(), s.vehicles.size()])
 		var bad := 0
 		# 문 안쪽에 기대어 둔 더미는 뜯고 들어갈 수 있으니까 바닥으로 쳐요
 		for c in s.things: if s.tile_at(c) == "J" and s.things[c]["under"] == "f": s.set_tile(c, "f")
@@ -218,3 +219,32 @@ func layouts() -> void:
 							var c := Vector2i(x, y)
 							for d in 4: if not room.has_point(c + WorldMap.DIRS[d]) and r.has_point(c + WorldMap.DIRS[d]) and s.edge[(y - s.oy) * 64 + x - s.ox] & (17 << d) == 0 and s.edge[(y - s.oy + WorldMap.DIRS[d].y) * 64 + x - s.ox + WorldMap.DIRS[d].x] & (16 << (d ^ 1)) == 0: open += 1
 		ok(same == 0 and cut == 0 and thick == 0 and open == 0, "%s: same as the floor below %d, cut off %d, thick walls %d, gaps %d" % [type, same, cut, thick, open])
+## 공장: 큰 단지가 빠짐없이 있고, 어디든 걸어서 닿고, 기계와 벨트와 지게차와 창고가 있는지
+func plants(sd: int) -> void:
+	var p := Region.new(sd); var kinds := {}; var belts := 0; var lifts := 0
+	for parts: Dictionary in [Plants.REFINERY, Plants.CHIPS, Plants.STEEL, Plants.AUTO, Plants.POWER]:
+		var ids: Array = parts.keys(); var first = p.places.find_key(ids[0]); var gone := 0; var cut := 0; var big := 0
+		for id: String in ids:
+			if first == null or p.places.get(first + parts[id], "") != id: gone += 1; continue
+			var s := Sector.generate(p, first + parts[id])
+			for b in s.buildings: cut += int(not Buildings._all_reachable(s, Buildings.rect_of(b)))
+			for c in s.things: big += int(s.things[c].has("m"))
+			for c in s.furniture: big += int(Plants.has(s.furniture[c]["type"]))
+		ok(gone == 0 and cut == 0 and big >= 20, "%s: parts missing %d, cut off %d, big machines %d" % [ids[0], gone, cut, big])
+	var spots: Array = p.places.keys().filter(func(k): return p.places[k] == "factory"); var bad := 0; var plain := 0
+	for i in mini(spots.size(), 24):
+		var s := Sector.generate(p, spots[i]); var b: Dictionary = {}
+		for one in s.buildings:
+			bad += int(not Buildings._all_reachable(s, Buildings.rect_of(one)))
+			if Plants.WORKS.has(one["type"]) and (b.is_empty() or one["w"] * one["h"] > b["w"] * b["h"]): b = one
+		if b.is_empty(): plain += 1; continue
+		kinds[b["type"]] = kinds.get(b["type"], 0) + 1
+		var rooms: Array = b["rooms"]["0"].map(func(r): return r[4]); var mach := 0
+		for c in s.furniture:
+			var f: Dictionary = s.furniture[c]; var root := Plants.root(c, f)
+			if f["type"] == "mpart" and not Plants.has(s.furniture.get(root, {}).get("type", "")): bad += 1
+			mach += int(Plants.has(f["type"])); belts += int(String(f["type"]).begins_with("conv")); lifts += int(String(f["type"]).begins_with("forklift"))
+		plain += int(not ("linehall" in rooms and "goodstore" in rooms and mach >= 10))
+	ok(bad == 0, "cut off or broken machines %d" % bad)
+	ok(plain == 0, "factories without a hall, a store and machines: %d" % plain)
+	ok(kinds.size() >= 6 and belts > 40 and lifts > 10, "%d kinds %s, belts %d, forklifts %d" % [kinds.size(), kinds, belts, lifts])

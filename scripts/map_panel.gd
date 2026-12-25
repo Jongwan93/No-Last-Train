@@ -12,7 +12,7 @@ const MARKS := {
 	"hospital": Color("e06a62"), "univ_a": Color("e06a62"), "police": Color("5d86d8"), "fire": Color("e2703a"), "school": Color("e8c25a"),
 	"museum": Color("b59ad6"), "department": Color("d98ab8"), "hotel": Color("9fb7c9"), "airport": Color("6fd0f0"), "port": Color("4a78e0"),
 	"beach": Color("f0a04a"), "military": Color("d8523f"), "prison": Color("c9b27a"), "funfair": Color("e88ad0"), "zoo": Color("8ec46a"),
-	"stad_a": Color("7fd0a8"), "factory": Color("b8aca0"), "logistics": Color("b8aca0"), "chinatown": Color("e05a4a"), "koreatown": Color("e8885a"),
+	"stad_a": Color("7fd0a8"), "factory": Color("b8aca0"), "refi_a": Color("f0b04a"), "refi_g": Color("f0b04a"), "chip_a": Color("6ab0f0"), "steel_a": Color("e08a5a"), "auto_a": Color("b8c4cc"), "power_a": Color("f0e07a"), "logistics": Color("b8aca0"), "chinatown": Color("e05a4a"), "koreatown": Color("e8885a"),
 	"nightlife": Color("d070d8"), "park": Color("7fb860"), "lodge": Color("b98a5a"),
 }
 
@@ -287,7 +287,7 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 			var kind: String = plan.places[key]
 			if not MARKS.has(kind):
 				continue
-			var at := to * (Vector2(key) + (Vector2.ONE if kind in ["univ_a", "stad_a"] else Vector2(0.5, 0.5)))
+			var at := to * (Vector2(key) + (Vector2.ONE if kind in ["univ_a", "stad_a", "chip_a"] else (Vector2(1.5, 1.0) if kind == "refi_a" else (Vector2(1.0, 0.5) if kind in ["refi_g", "steel_a", "auto_a", "power_a"] else Vector2(0.5, 0.5)))))
 			if not room.grow(20.0).has_point(at) or not maps.shows(key):
 				continue
 			_view.draw_circle(at, 5.5, Color(0.08, 0.08, 0.09, 0.85))

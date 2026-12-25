@@ -17,6 +17,8 @@ static var turns: Texture2D            # 8방향의 사이 방향 그림 (turns.
 static var _third := {}                # "누구/동작" → 온전한 방향도 turns.png에 있는 것
 static var _halves := {}               # 누구 → 동작 → 사이 방향의 장들
 static var _px3 := Vector2.ONE
+static var plant: Texture2D            # 공장 기계 그림 (plant.png). 무늬 자리의 x에 6을 더해요
+static var _px4 := Vector2.ONE
 static var _signs := {}               # 가게 종류 → 간판이 몇 가지인지
 
 
@@ -47,6 +49,16 @@ static func ready() -> bool:
 					for anim: String in more[who]:
 						_people.get_or_add(who, {})[anim] = more[who][anim]
 						_second[who + "/" + anim] = true
+			if ResourceLoader.exists("res://assets/art/plant.png"):
+				plant = load("res://assets/art/plant.png")
+				_px4 = Vector2.ONE / plant.get_size()
+				var made: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/plant.json"))
+				for id: String in made:
+					var e: Array = made[id]
+					var k: float = e[6]
+					_at[id] = [Vector2(e[0], e[1]) * _px4 + Vector2(6, 0), Vector2(e[2], e[3]) * _px4, Vector2(e[2], e[3]) / k, Vector2(e[4], e[5]) / k, _px4 * k]
+					if id.begins_with("sign_"):
+						_signs[id.get_slice("_", 1)] = _signs.get(id.get_slice("_", 1), 0) + 1
 			if ResourceLoader.exists("res://assets/art/turns.png"):
 				turns = load("res://assets/art/turns.png")
 				_px3 = Vector2.ONE / turns.get_size()
@@ -86,7 +98,8 @@ const FACADES := {
 	"house": ["siding"], "lodge": ["siding"], "beachshop": ["siding"], "kiosk": ["whitemodern"],
 	"shop": ["mixed", "brickwhite", "bricktan", "concrete", "whitemodern", "brickred", "mixed", "panel"],
 	"office": ["glassblue", "glassdark", "glassgreen", "panel", "officetel", "limestone", "glassblue", "whitemodern"],
-	"warehouse": ["metal"], "garage": ["metal"], "hangar": ["metal"], "depot": ["metal"], "gym": ["metal"], "factory": ["plant"],
+	"warehouse": ["metal"], "garage": ["metal"], "hangar": ["metal"], "depot": ["metal"], "gym": ["metal"], "factory": ["plant"], "ramenworks": ["plant"], "drinkworks": ["metal"], "canworks": ["metal"], "carworks": ["plant"], "clothworks": ["brickred"], "woodworks": ["metal"], "tvworks": ["whitemodern"], "steelworks": ["metal"],
+	"pillworks": ["whitemodern"], "partworks": ["plant"], "chipworks": ["whitemodern"], "powerhall": ["metal"], "chipoffice": ["glassblue"], "refinery": ["panel"],
 	"police": ["police"], "firehouse": ["fire"], "museum": ["culture"], "school": ["school"], "terminal": ["glassgreen"], "tower": ["glassdark"],
 	"cellblock": ["military"], "prisonmess": ["military"], "prisonwork": ["metal"], "prisonhall": ["police"],
 	"barracks": ["military"], "armory": ["military"],
@@ -104,7 +117,7 @@ const FLOORS := {
 	"house": "floor_wood", "lodge": "floor_wood", "museum": "floor_wood", "gym": "floor_wood", "bar": "floor_wood", "bbq": "floor_wood",
 	"chinese": "floor_wood", "beachshop": "floor_wood", "apt_brick": "floor_wood", "apt_cement": "floor_wood", "apt_korea": "floor_wood", "school": "floor_wood",
 	"bookstore": "floor_wood", "cafe": "floor_wood", "restaurant": "floor_wood", "motel": "floor_wood", "hotel": "floor_wood", "hostess": "floor_wood",
-	"warehouse": "floor_bare", "garage": "floor_bare", "hangar": "floor_bare", "depot": "floor_bare", "factory": "floor_bare", "firehouse": "floor_bare", "armory": "floor_bare",
+	"warehouse": "floor_bare", "garage": "floor_bare", "hangar": "floor_bare", "depot": "floor_bare", "factory": "floor_bare", "ramenworks": "floor_bare", "drinkworks": "floor_bare", "canworks": "floor_bare", "carworks": "floor_bare", "clothworks": "floor_bare", "woodworks": "floor_bare", "steelworks": "floor_bare", "partworks": "floor_bare", "powerhall": "floor_bare", "firehouse": "floor_bare", "armory": "floor_bare",
 }
 
 

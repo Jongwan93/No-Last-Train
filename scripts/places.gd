@@ -26,7 +26,7 @@ const LIST := {
 	"koreatown": {"name": "코리아타운", "how": "district", "zombies": 1.3, "count": [0, 0, 1, 2], "on": [Region.COM]},
 	"park": {"name": "공원", "how": "layout", "zombies": 0.5, "count": [0, 1, 2, 3], "on": [Region.RES]},
 	"airport": {"name": "공항", "how": "layout", "zombies": 1.2, "count": [0, 0, 1, 1], "on": [Region.RES]},
-	"factory": {"name": "공장", "how": "layout", "zombies": 1.0, "count": [0, 1, 2, 4], "on": [Region.IND]},
+	"factory": {"name": "공장", "how": "layout", "zombies": 1.0, "count": [0, 2, 4, 10], "on": [Region.IND]},      # plants.gd
 	"logistics": {"name": "물류센터", "how": "layout", "zombies": 1.0, "count": [0, 0, 1, 2], "on": [Region.IND]},
 	"port": {"name": "항구", "how": "layout", "zombies": 0.9},
 	"beach": {"name": "해변", "how": "layout", "zombies": 0.4},
@@ -40,13 +40,23 @@ const LIST := {
 	"funfair": {"name": "놀이공원", "how": "layout", "zombies": 1.3},     # funfair.gd
 	"zoo": {"name": "동물원", "how": "layout", "zombies": 0.5},          # zoo.gd
 	"lodge": {"name": "산장", "how": "layout", "zombies": 0.1},
+	# 여러 구역에 걸친 공장 단지 (plants.gd)
+	"refi_a": {"name": "정유 단지", "how": "layout", "zombies": 0.8}, "refi_b": {"name": "정유 단지", "how": "layout", "zombies": 0.8}, "refi_c": {"name": "정유 단지", "how": "layout", "zombies": 0.6},
+	"refi_d": {"name": "정유 단지", "how": "layout", "zombies": 1.0}, "refi_e": {"name": "정유 단지", "how": "layout", "zombies": 0.6}, "refi_f": {"name": "정유 단지", "how": "layout", "zombies": 0.6},
+	"refi_g": {"name": "정유소", "how": "layout", "zombies": 0.9}, "refi_h": {"name": "정유소", "how": "layout", "zombies": 0.7},
+	"chip_a": {"name": "반도체 공장", "how": "layout", "zombies": 1.4}, "chip_b": {"name": "반도체 공장", "how": "layout", "zombies": 1.4},
+	"chip_c": {"name": "반도체 공장", "how": "layout", "zombies": 1.1}, "chip_d": {"name": "반도체 공장", "how": "layout", "zombies": 0.8},
+	"steel_a": {"name": "제철소", "how": "layout", "zombies": 1.1}, "steel_b": {"name": "제철소", "how": "layout", "zombies": 1.1},
+	"auto_a": {"name": "자동차 공장", "how": "layout", "zombies": 1.3}, "auto_b": {"name": "자동차 공장", "how": "layout", "zombies": 1.3},
+	"power_a": {"name": "발전소", "how": "layout", "zombies": 0.9}, "power_b": {"name": "발전소", "how": "layout", "zombies": 0.6},
 	"complex": {"name": "아파트 단지", "how": "layout", "zombies": 1.5, "count": [0, 1, 3, 7], "on": [Region.RES]},
 	"flats": {"name": "아파트 거리", "how": "district", "zombies": 1.2, "count": [0, 2, 6, 16], "on": [Region.RES, Region.COM]},
 }
 
 ## 여러 구역에 걸친 장소: 왼쪽 위 구역에서 얼마나 떨어진 조각인지. CUT = 그 조각에서 없애는 안쪽 도로 (1 서쪽, 2 북쪽)
 const CAMPUS := {"univ_a": Vector2i(0, 0), "univ_b": Vector2i(1, 0), "univ_c": Vector2i(0, 1), "univ_d": Vector2i(1, 1)}
-const CUT := {"univ_b": 1, "univ_c": 2, "univ_d": 3, "stad_b": 1, "stad_c": 2, "stad_d": 3}
+const CUT := {"univ_b": 1, "univ_c": 2, "univ_d": 3, "stad_b": 1, "stad_c": 2, "stad_d": 3,
+	"refi_b": 1, "refi_c": 1, "refi_d": 2, "refi_e": 3, "refi_f": 3, "refi_h": 1, "chip_b": 1, "chip_c": 2, "chip_d": 3, "steel_b": 1, "auto_b": 1, "power_b": 1}
 
 const DISTRICTS := {
 	# 도심식 구역이면 sector.gd의 _city가 층수를 따로 정해요.
@@ -131,14 +141,6 @@ const LAYOUTS := {
 		["b", 7, 22, 5, 5, "tower", 5], ["solid", 16, 23, 3, 3, "#"], ["solid", 21, 23, 3, 3, "#"],
 		["v", "plane", 38, 25, 0.0, 0.3], ["v", "plane", 9, 50, 0.0, 0.0], ["v", "helicopter", 53, 30, 0.6, 0.2],
 		["v", "taxi", 26, 32, 0.0, 0.3], ["v", "taxi", 21, 32, 0.0, 0.3], ["v", "bus", 13, 32, 0.0, 0.3], ["v", "firetruck", 44, 34, 0.0, 0.2],
-	],
-	"factory": [
-		["ground", 4, 4, 58, 58, "."],
-		["fence", 5, 5, 56, 56, [[30, 60], [31, 60], [32, 60], [33, 60], [60, 30], [60, 31], [60, 32]]],
-		["b", 8, 8, 22, 14, "factory", 1], ["b", 35, 8, 20, 13, "factory", 1],
-		["b", 8, 27, 14, 11, "warehouse", 1], ["b", 8, 43, 12, 9, "office", 2],
-		["solid", 40, 27, 3, 3, "H"], ["solid", 46, 27, 4, 4, "#"], ["solid", 52, 27, 4, 4, "#"], ["solid", 46, 34, 4, 4, "#"], ["solid", 52, 34, 4, 4, "#"],
-		["v", "dump", 28, 45, 1.57, 0.3], ["v", "truck", 40, 45, 1.57, 0.3], ["v", "dump", 32, 45, 1.57, 0.4], ["v", "pickup", 24, 56, 0.0, 0.3],
 	],
 	"logistics": [
 		["ground", 4, 4, 58, 58, "."],
@@ -270,6 +272,7 @@ static func beyond(plan: Region) -> void:
 				continue
 			plan.places[key] = id
 			made.append(key)
+	Plants.scatter(plan)
 
 
 ## 네 구역짜리의 자리: 제일 큰 도시에서, 한복판에서 반지름의 ring배쯤 떨어지고 네 구역이 다 비어 있는 곳. 왼쪽 위 구역을 돌려줘요
@@ -331,6 +334,8 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
 		"funfair": Funfair.lay(s, rng)
 		"zoo": Zoo.lay(s, rng)
 		"stad_a", "stad_b", "stad_c", "stad_d": Stadium.lay(s, rng, id)
+		_ when not LAYOUTS.has(id):
+			Plants.lay(s, rng, id)
 		_:
 			for op: Array in LAYOUTS[id]:
 				_do(s, rng, op)

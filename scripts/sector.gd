@@ -904,9 +904,9 @@ func _fill_block(rng: RandomNumberGenerator, b: Rect2i, d: Dictionary) -> void:
 			fill_rect(b, ",")   # 풀이 자란 빈터
 		else:
 			_parking(rng, b)
-	elif kind == Region.IND and mini(b.size.x, b.size.y) >= 9 and rng.randf() < 0.3:
-		# 공장 한 채와 굴뚝
-		Buildings.build(self, rng, b.grow_side(SIDE_RIGHT, -3), "factory", 0)
+	elif kind == Region.IND and mini(b.size.x, b.size.y) >= 9 and rng.randf() < 0.55:
+		# 공장 한 채와 굴뚝. 구획을 통째로 써요
+		Buildings.build(self, rng, b.grow_side(SIDE_RIGHT, -3), Plants.SMALL[rng.randi_range(0, 7)] if b.get_area() >= 200 else "factory", 1)
 		fill_rect(Rect2i(b.end.x - 2, b.position.y + rng.randi_range(1, b.size.y - 4), 2, 2), "H")
 	elif d.get("whole", false):
 		_raise(rng, b, d)

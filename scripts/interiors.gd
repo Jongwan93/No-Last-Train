@@ -91,6 +91,11 @@ const LOOKS := {
 	"bath": {"floor": "floor_small", "tint": "b8d4dc", "wall": "bath", "paint": "c0dae0", "cap": "4a7080"},
 	"kitchen": {"floor": "floor_small", "tint": "d0d4d0", "wall": "kitchen", "paint": "e2e6e2", "cap": "6a7274"},
 	"store": {"floor": "floor_bare", "tint": "a8a69e", "wall": "store", "paint": "a6a69e", "cap": "4a4a46"},
+	# 공장: 칠한 콘크리트 바닥, 티 없는 청정실, 노란 불만 켜는 방
+	"works": {"floor": "floor_bare", "tint": "8f9a94", "wall": "store", "paint": "b4bab4", "cap": "4a5450", "trim": "d8a02a"},
+	"heat": {"floor": "floor_bare", "tint": "7a6e66", "wall": "store", "paint": "8a7e74", "cap": "3a302a", "trim": "d8682a", "glow": ["ff7a2a"]},
+	"clean": {"floor": "floor_vinyl", "tint": "e2ecee", "wall": "", "paint": "eef4f5", "cap": "8fa4ac", "trim": "4aa8e0"},
+	"yellow": {"floor": "floor_vinyl", "tint": "f0dc9a", "wall": "", "paint": "f2e2a8", "cap": "a8925a", "trim": "f0c040", "glow": ["ffd040"]},
 	"jail": {"floor": "floor_bare", "tint": "9a9f98", "wall": "store", "paint": "98a096", "cap": "3c4440"},
 	# 살림집. 벽 그림이 따로 없으면 민벽에 색만 입혀요
 	"sleep": {"floor": "floor_carpet", "tint": "b9a68e", "wall": "", "paint": "d9d2c4", "cap": "6e6254"},
@@ -110,13 +115,15 @@ const ROOM_LOOK := {
 	"bedroom": "sleep", "living": "den", "studio": "den", "oneroom": "den", "kitchen": "homekit",
 	"guardroom": "jail", "cellhall": "jail", "cell": "jail", "cellfar": "jail", "messhall": "jail",
 	"storage": "store", "armsroom": "store", "cells": "store", "malllobby": "lobby", "officelobby": "lobby", "policelobby": "lobby",
+	"linehall": "works", "linehalf": "works", "rawstore": "store", "goodstore": "store", "boilerroom": "heat", "subfab": "works", "cleanhall": "clean", "yellowbay": "yellow", "gownroom": "clean",
+	"ctrlroom": "office", "bigcontrol": "office", "lockerroom": "bath", "eathall": "eat", "worklobby": "lobby",
 	"cubiclehall": "office", "meeting": "office", "staffroom": "office", "office": "office",
 }
 ## 건물 종류 → 복도와 문간의 생김새 (없으면 예전처럼 건물 색으로)
 const BASE_LOOK := {
 	"karaoke": "karahall", "hostess": "vip", "pcbang": "pc", "bar": "pub", "cafe": "cafe", "convenience": "conv", "grocer": "market", "bookstore": "book", "restaurant": "eat",
 	"bbq": "grill", "chinese": "china", "academy": "class", "school": "class", "hospital": "hosp", "unimain": "hosp", "uniward": "hosp", "unicancer": "hosp", "unier": "hosp", "unibirth": "baby", "passage": "hosp", "mall": "lobby", "department": "dept", "hotel": "hotel", "motel": "motel",
-	"office": "office", "police": "lobby", "prisonhall": "lobby", "cellblock": "jail", "prisonmess": "jail", "prisonwork": "store", "shop": "shop", "warehouse": "store", "depot": "store", "factory": "store", "garage": "store", "museum": "dept", "terminal": "lobby",
+	"office": "office", "police": "lobby", "prisonhall": "lobby", "cellblock": "jail", "prisonmess": "jail", "prisonwork": "store", "shop": "shop", "warehouse": "store", "depot": "store", "factory": "works", "ramenworks": "works", "drinkworks": "works", "canworks": "works", "carworks": "works", "clothworks": "works", "woodworks": "works", "tvworks": "works", "steelworks": "heat", "pillworks": "clean", "partworks": "works", "chipworks": "clean", "powerhall": "works", "chipoffice": "lobby", "refinery": "lobby", "garage": "store", "museum": "dept", "terminal": "lobby",
 }
 
 ## 가구 놓는 차례. 자리가 없거나 문을 막으면 알아서 건너뛰어요.

@@ -77,6 +77,8 @@ const THINGS := {
 	"fridge": {"name": "타 버린 냉장고", "solid": true, "sheer": true, "turn": true, "give": {"scrap": 2}}, "bedframe": {"name": "침대 뼈대", "solid": true, "turn": true, "give": {"scrap": 1}},
 	"boiler": {"name": "녹슨 물탱크", "solid": true, "sheer": true, "turn": true, "give": {"scrap": 2}}, "slab": {"name": "들고 일어난 길바닥", "solid": true, "fixed": true, "var": 3},
 	"crack": {"flat": true, "of": 4}, "crater": {"flat": true, "of": 2}, "fissure": {"flat": true, "of": 2}, "blaze": {"flat": true},
+	# 공장의 바깥 기계 (plants.gd). "m" = 종류
+	"mach": {"name": "기계 설비", "solid": true, "high": true, "sheer": true, "fixed": true}, "machlow": {"name": "기계 설비", "solid": true, "sheer": true, "fixed": true}, "machover": {"name": "배관 다리", "fixed": true},
 	"part": {"solid": true},                       # 두 칸짜리의 나머지 칸 ("of" = 본체의 칸)
 	"cone": {"name": "고깔"}, "cross": {"name": "무덤"}, "shrine": {"name": "추모 자리"}, "pot": {"name": "냄비"}, "offer": {"name": "상자"},
 	"dead": {"flat": true}, "smear": {"flat": true, "of": 2}, "scorch": {"flat": true, "of": 2}, "glass": {"flat": true, "of": 2},

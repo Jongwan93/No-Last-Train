@@ -125,7 +125,8 @@ const LEAST := {
 	"erbay": Vector2i(3, 3), "icu": Vector2i(3, 3), "nicu": Vector2i(3, 3), "classroom": Vector2i(3, 4), "living": Vector2i(3, 3), "studio": Vector2i(2, 3), "cubiclehall": Vector2i(3, 3), "waiting": Vector2i(2, 3), "nurse": Vector2i(2, 3),
 }
 ## 이보다 넓으면 이상한 방 (칸 수)
-const MOST := {"bath": 16, "suitebath": 9, "bedroom": 32, "booth": 24, "viproom": 36, "office": 40, "cookroom": 44, "clinic": 50, "staffroom": 50, "meeting": 50, "storage": 60, "studio": 50, "oneroom": 40, "kitchen": 50}
+const MOST := {"bath": 16, "suitebath": 9, "bedroom": 32, "booth": 24, "viproom": 36, "office": 40, "cookroom": 44, "clinic": 50, "staffroom": 50, "meeting": 50, "storage": 60, "studio": 50, "oneroom": 40, "kitchen": 50,
+	"linehall": 4000, "linehalf": 2000, "cleanhall": 4000, "yellowbay": 2000, "subfab": 4000, "goodstore": 1200, "rawstore": 1200}
 
 var _rects: Array[Rect2i] = []
 var _kinds: Array[String] = []
@@ -191,6 +192,9 @@ static func _pool_of(b: Dictionary, k: int, spec: Dictionary) -> Array:
 	var type: String = b["type"]
 	var size := Vector2i(b["w"], b["h"]) - Vector2i(2, 2)
 	var small := mini(size.x, size.y)
+	var works := Plants.pool(b, k)
+	if not works.is_empty():
+		return works
 	if type == "house" or type == "lodge":
 		return (UPSTAIRS + (COTTAGE if small < 7 else [])) if k > 0 else ((HOUSE + COTTAGE.slice(0, 2)) if size.x * size.y >= 70 else COTTAGE + HOUSE.slice(4, 6))
 	var way: String = Buildings.TYPES[type].get("plan", "")

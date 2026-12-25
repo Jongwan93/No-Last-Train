@@ -3,12 +3,13 @@ render_mode unshaded, blend_disabled;
 // 가구, 탈것, 시설 하나를 둥근 상자와 원통의 모임으로 그려요. bake_props.gd가 조각을 넣어 줘요.
 // 좌표: x, y = 지도 칸 (가운데가 0), z = 높이. 단위는 한 칸.
 uniform int count = 0;
-uniform vec4 c0[72];     // xyz = 가운데, w = 도는 각도
-uniform vec4 c1[72];     // xyz = 반 크기, w = 모서리 둥글기
-uniform vec4 c2[72];     // x = 모양 (0 상자, 1 옆으로 누운 원통, 2 선 원통, 3 공, 4 앞뒤 원통, 5 고리), y = 재질, z = 위로 갈수록 좁아짐, w = 좌우로 좁아짐
-uniform vec4 c3[72];     // rgb = 색, a = 앞으로 밀림
+uniform vec4 c0[90];     // xyz = 가운데, w = 도는 각도
+uniform vec4 c1[90];     // xyz = 반 크기, w = 모서리 둥글기
+uniform vec4 c2[90];     // x = 모양 (0 상자, 1 옆으로 누운 원통, 2 선 원통, 3 공, 4 앞뒤 원통, 5 고리), y = 재질, z = 위로 갈수록 좁아짐, w = 좌우로 좁아짐
+uniform vec4 c3[90];     // rgb = 색, a = 앞으로 밀림
 uniform vec2 cell = vec2(80.0, 96.0);
 uniform vec2 foot = vec2(40.0, 72.0);
+uniform float far = 6.0;     // 얼마나 먼 데서부터 살피는지 (큰 기계)
 uniform float dirt = 1.0;
 uniform float glossy = 0.0;  // 탈것이 하늘을 얼마나 비추는지
 // 부서진 탈것: 앞뒤가 찌그러지고, 지붕이 내려앉고, 뒤집히고, 타요
@@ -79,13 +80,13 @@ vec3 turn(vec3 v) { return vec3((v.x + v.z) * R2, (v.z - v.x) * R2, v.y); }     
 void fragment() {
 	vec2 px = (UV * cell - foot) / 45.2548;
 	vec3 rd = turn(vec3(0.0, -0.5, -0.8660254));
-	vec3 ro = turn(vec3(px.x, 0.0, 0.0) - vec3(0.0, 0.8660254, -0.5) * px.y) - rd * 6.0;
+	vec3 ro = turn(vec3(px.x, 0.0, 0.0) - vec3(0.0, 0.8660254, -0.5) * px.y) - rd * far;
 	vec3 L = normalize(turn(vec3(-0.62, 0.85, 0.5)));
 	float t = 0.0; bool hit = false; int who = 0;
-	for (int i = 0; i < (bent() ? 260 : 110); i++) {
+	for (int i = 0; i < (bent() || far > 6.5 ? 260 : 110); i++) {
 		float d = map(ro + rd * t, who);
 		if (d < 0.001) { hit = true; break; }
-		t += d * 0.9; if (t > 12.0) break;
+		t += d * 0.9; if (t > far * 2.0) break;
 	}
 	float ground = -ro.z / rd.z;
 	if (!hit && reach <= 0.0) { COLOR = vec4(0.0); }

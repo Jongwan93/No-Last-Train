@@ -2573,7 +2573,7 @@ func _look_around() -> void:
 			continue
 		var t := world.tile_at(cell + dir)
 		if near_furniture.x < 0 and t == "u":
-			near_furniture = cell + dir
+			near_furniture = Plants.root(cell + dir, world.furniture.get(cell + dir, {}))
 		if near_bed.x < 0 and t == "u" and Sleep.BEDS.has(world.furniture.get(cell + dir, {}).get("type", "")):
 			near_bed = cell + dir
 	for dir: Vector2i in [facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:

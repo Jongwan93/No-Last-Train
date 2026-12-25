@@ -20,6 +20,8 @@ var _view: SubViewport
 var _rects: Array[ColorRect] = []
 var _shader := Shader.new()
 var _out := ""
+var _far := 6.0                    # 얼마나 먼 데서부터 살피는지 (큰 기계는 멀리서)
+var _lay := 0                      # 1이면 가로세로를 바꿔 찍어요 (큰 기계)
 var _harm := {}                    # 지금 굽는 차가 어떻게 부서졌는지 (prop.gdshader의 값들)
 const HARM := {"crush": Vector4.ZERO, "crushb": Vector4.ZERO, "roll": Vector4.ZERO, "roofk": Vector2(9.0, 1.0), "burn": 0.0, "bare": 0.0}
 
@@ -55,6 +57,35 @@ func _initialize() -> void:
 				continue
 			var size: Array = made.WIDE.get(id, [Vector2i(108, 120), Vector2i(54, 88)])
 			await _sheet("j_" + id, all[id], 1, size[0], size[1], 0)
+	if part == "plant":
+		# 공장의 큰 기계들. 가로(0)와 세로(1) 두 쪽으로 구워요. plant.py가 plant.png에 모아요
+		var made: Object = load(get_script().resource_path.get_base_dir() + "/plant_props.gd").new()
+		var all: Dictionary = made.all()
+		for id: String in all:
+			if args.size() > 2 and not args[2].split(",").has(id):
+				continue
+			var s: Array = made.SIZE[id.get_slice("_", 0)]
+			var shift := Vector2(0.5 - s[0] * 0.5, 0.5 - s[1] * 0.5)
+			var parts: Array = all[id].map(func(q: Array) -> Array:
+				var e := q.duplicate()
+				e[0] += shift.x
+				e[2] += shift.x
+				e[1] += shift.y
+				e[3] += shift.y
+				return e)
+			var side: float = (s[0] + s[1]) * 16.0 + 14.0
+			var foot := Vector2i(ceili(side), ceili(s[2] + (s[0] + s[1]) * 8.0) + 8)
+			var cell := Vector2i(foot.x * 2 + 8, foot.y + ceili((s[0] + s[1]) * 8.0) + 10)
+			_far = 6.0 + s[2] / 60.0 + (s[0] + s[1]) * 0.7
+			for k in 2:
+				_lay = k
+				await _big("m_%s_%d" % [id, k], parts, cell, foot)
+		_far = 6.0
+		_lay = 0
+		var few: Dictionary = made.small()
+		for id: String in few:
+			if args.size() <= 2 or args[2].split(",").has(id):
+				await _sheet("f_" + id, few[id], 4, Vector2i(88, 100), Vector2i(44, 76), 0)
 	if part in ["", "veh"]:
 		var one: String = args[2] if args.size() > 2 else ""      # 하나만 구울 때 그 이름
 		var others := _others()
@@ -118,7 +149,7 @@ func _sheet(id: String, parts: Array, n: int, cell: Vector2i, foot: Vector2i, wa
 			for key: String in HARM:
 				r.material.set_shader_parameter(key, _harm.get(key, HARM[key]))
 			for pair: Array in [["cell", Vector2(cell)], ["foot", Vector2(foot)], ["dirt", (0.1 if _harm.is_empty() else 0.75) if veh else 0.35], ["glossy", (1.0 if _harm.is_empty() else 0.35) if veh else 0.0],
-					["reach", 0.45 if id.begins_with("f_") else (0.9 if id.begins_with("s_") or id.begins_with("j_") else (3.2 if shadow else 0.0))]]:
+					["far", _far], ["reach", 0.45 if id.begins_with("f_") else (0.9 if id.begins_with("s_") or id.begins_with("j_") else (3.2 if shadow else 0.0))]]:
 				r.material.set_shader_parameter(pair[0], pair[1])
 		for k in 2:
 			await process_frame
@@ -127,6 +158,35 @@ func _sheet(id: String, parts: Array, n: int, cell: Vector2i, foot: Vector2i, wa
 		shot.convert(Image.FORMAT_RGBA8)
 		sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, shot.get_size()), Vector2i(0, row * cell.y * SS))
 	sheet.save_png("%s/%s-%d-%d-%d-%d-%d.png" % [_out, id, n, cell.x, cell.y, foot.x, foot.y])
+
+
+## 큰 기계 하나. 가로로 긴 띠로 나눠 찍어요 (한 번에 찍으면 그래픽 카드가 멈출 수 있어요)
+func _big(id: String, parts: Array, cell: Vector2i, foot: Vector2i) -> void:
+	const BAND := 40
+	_view.size = Vector2i(cell.x, BAND) * SS
+	for r in _rects:
+		r.visible = false
+	var r := ColorRect.new()
+	r.material = ShaderMaterial.new()
+	r.material.shader = _shader
+	r.size = cell * SS
+	_view.add_child(r)
+	_send(r.material, parts, 0, 1, 0)
+	for key: String in HARM:
+		r.material.set_shader_parameter(key, HARM[key])
+	for pair: Array in [["cell", Vector2(cell)], ["foot", Vector2(foot)], ["dirt", 0.35], ["glossy", 0.0], ["far", _far], ["reach", 0.9]]:
+		r.material.set_shader_parameter(pair[0], pair[1])
+	var sheet := Image.create_empty(cell.x * SS, cell.y * SS, false, Image.FORMAT_RGBA8)
+	for y in range(0, cell.y, BAND):
+		r.position = Vector2(0, -y * SS)
+		for k in 2:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var shot := _view.get_texture().get_image()
+		shot.convert(Image.FORMAT_RGBA8)
+		sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, shot.get_size()), Vector2i(0, y * SS))
+	r.queue_free()
+	sheet.save_png("%s/%s-%d-%d-%d-%d-%d.png" % [_out, id, 1, cell.x, cell.y, foot.x, foot.y])
 
 
 func _send(mat: ShaderMaterial, parts: Array, i: int, n: int, way: int) -> void:
@@ -144,7 +204,7 @@ func _send(mat: ShaderMaterial, parts: Array, i: int, n: int, way: int) -> void:
 			mid = mid.rotated(turn)
 			ang = turn + (p[13] if p.size() > 13 else 0.0)
 		else:
-			match i:
+			match 3 if _lay == 1 else i:
 				1: mid = Vector2(-mid.y, mid.x); ang = PI * 0.5
 				2: mid = Vector2(mid.x, -mid.y); ang = PI
 				3: mid = Vector2(mid.y, mid.x); ang = PI * 0.5
@@ -159,7 +219,7 @@ func _send(mat: ShaderMaterial, parts: Array, i: int, n: int, way: int) -> void:
 		var thin: float = p[10] if p.size() > 10 else 0.0
 		c.append(Vector4(kind, p[7], thin, p[12] if p.size() > 12 else thin))
 		d.append(Vector4(col.r, col.g, col.b, p[11] if p.size() > 11 else 0.0))
-	assert(a.size() <= 72, "조각이 너무 많아요")
+	assert(a.size() <= 90, "조각이 너무 많아요")
 	mat.set_shader_parameter("count", a.size())
 	mat.set_shader_parameter("c0", a)
 	mat.set_shader_parameter("c1", b)
