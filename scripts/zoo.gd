@@ -192,7 +192,6 @@ func appear(b: Dictionary) -> bool:
 	if not at.is_finite():
 		return false
 	for a: Animal in main.wildlife.release(b["kind"], at, b["n"]):
-		a.hungry = b["hunt"] and randf() < 0.75
 		b["live"].append(a)
 	# 맹수가 지나간 자리에는 먹다 남긴 것이 있어요
 	if b["hunt"] and randf() < 0.5:

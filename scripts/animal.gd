@@ -5,9 +5,10 @@ extends Node2D
 ##   bird  비둘기, 까마귀. 떼로 앉아 모이를 쪼다가 사람이나 좀비가 다가오면 한꺼번에 날아올라요. 그 소리에 좀비가 돌아봐요.
 ##   small 고양이, 쥐. 구석에서 튀어나와 달아날 뿐이에요.
 ##   shy   사슴, 고라니. 풀을 뜯다가 기척이 나면 떼 지어 달아나요. 울타리도 뛰어넘어요.
-##   boar  멧돼지. 가까이 가면 콧김을 뿜고, 그래도 안 물러서면 들이받아요.
-##   pack  들개. 떼로 다녀요. 배고픈 떼는 따라오며 으르렁대다가 덤벼요. 큰 소리와 불빛을 싫어하고, 많이 다치면 다 달아나요.
-##   stalker 호랑이. 소리 없이 따라와요. 눈을 마주치면 엎드려 멈추고, 등을 보이거나 가까워지면 덮쳐요. 한 번 물고는 물러났다가 다시 와요.
+##   boar  멧돼지. 가까이 가면 콧김을 뿜고 비켜 가요.
+##   pack  들개. 떼로 다녀요. 다가가면 으르렁대며 물러나요. 큰 소리와 불빛을 싫어하고, 많이 다치면 다 달아나요.
+##   stalker 호랑이. 멀리서 가만히 보다가, 가까워지면 슬그머니 자리를 떠요. 성이 나면 한 번 물고는 물러났다가 다시 와요.
+## 들짐승은 내가 먼저 때렸을 때만 덤벼요(_angry). 한 마리를 때리면 곁의 무리가 함께 성을 내요. 좀비에게는 먼저 덤비기도 해요.
 ##   farm  닭, 돼지, 양, 소, 말. 먹이를 주면 따라와요. 기르는 놈은 울타리 안에서 지내요 (ranch.gd).
 ##   dog   길 잃은 개. 음식을 나눠 주면 따라다녀요. 안 보이는 좀비를 먼저 알아채고, 덤비는 놈을 물어요.
 
@@ -18,21 +19,21 @@ enum State { IDLE, WANDER, FLEE, FLY, STALK, HUNT, DEAD }
 const KINDS := {
 	"pigeon": {"name": "비둘기", "art": "pigeon", "mind": "bird", "hp": 5.0, "walk": 22.0, "run": 330.0, "wary": 118.0, "r": 5.0, "meat": 1, "body": 5.0},
 	"crow": {"name": "까마귀", "art": "crow", "mind": "bird", "hp": 6.0, "walk": 26.0, "run": 340.0, "wary": 165.0, "r": 5.0, "meat": 1, "body": 6.0},
-	"cat": {"name": "고양이", "art": "cat", "mind": "small", "hp": 16.0, "walk": 42.0, "run": 330.0, "wary": 135.0, "r": 6.0, "meat": 1, "hop": true, "body": 7.0},
-	"rat": {"name": "쥐", "art": "rat", "mind": "small", "hp": 3.0, "walk": 60.0, "run": 215.0, "wary": 95.0, "r": 4.0, "meat": 0, "body": 4.0},
-	"deer": {"name": "사슴", "art": "deer", "mind": "shy", "hp": 95.0, "walk": 46.0, "run": 420.0, "wary": 330.0, "r": 11.0, "meat": 6, "hop": true, "body": 15.0},
-	"doe": {"name": "암사슴", "art": "doe", "mind": "shy", "hp": 80.0, "walk": 46.0, "run": 420.0, "wary": 330.0, "r": 11.0, "meat": 5, "hop": true, "body": 14.0},
-	"gorani": {"name": "고라니", "art": "doe", "size": 0.78, "mind": "shy", "hp": 55.0, "walk": 44.0, "run": 390.0, "wary": 260.0, "r": 9.0, "meat": 3, "hop": true, "body": 11.0},
-	"boar": {"name": "멧돼지", "art": "boar", "mind": "boar", "hp": 180.0, "walk": 40.0, "run": 325.0, "wary": 150.0, "r": 11.0, "meat": 6, "bite": 21.0, "body": 15.0},
+	"cat": {"name": "고양이", "art": "cat", "mind": "small", "hp": 16.0, "walk": 42.0, "run": 265.0, "wary": 135.0, "r": 6.0, "meat": 1, "hop": true, "body": 7.0},
+	"rat": {"name": "쥐", "art": "rat", "mind": "small", "hp": 3.0, "walk": 60.0, "run": 180.0, "wary": 95.0, "r": 4.0, "meat": 0, "body": 4.0},
+	"deer": {"name": "사슴", "art": "deer", "mind": "shy", "hp": 95.0, "walk": 46.0, "run": 335.0, "wary": 330.0, "r": 11.0, "meat": 6, "hop": true, "body": 15.0},
+	"doe": {"name": "암사슴", "art": "doe", "mind": "shy", "hp": 80.0, "walk": 46.0, "run": 335.0, "wary": 330.0, "r": 11.0, "meat": 5, "hop": true, "body": 14.0},
+	"gorani": {"name": "고라니", "art": "doe", "size": 0.78, "mind": "shy", "hp": 55.0, "walk": 44.0, "run": 310.0, "wary": 260.0, "r": 9.0, "meat": 3, "hop": true, "body": 11.0},
+	"boar": {"name": "멧돼지", "art": "boar", "mind": "boar", "hp": 180.0, "walk": 40.0, "run": 232.0, "wary": 150.0, "r": 11.0, "meat": 6, "bite": 21.0, "body": 15.0},
 	# 동물원에서 나온 것들 (zoo.gd). deep = 목소리의 높낮이, heavy = 웬만큼 맞아서는 안 밀려요
-	"tiger": {"name": "호랑이", "art": "tiger", "mind": "stalker", "hp": 270.0, "walk": 62.0, "run": 405.0, "wary": 640.0, "r": 13.0, "meat": 8, "bite": 30.0, "body": 21.0, "deep": 0.62, "heavy": 0.4},
-	"lion": {"name": "사자", "art": "lion", "mind": "pack", "hp": 240.0, "walk": 58.0, "run": 330.0, "wary": 420.0, "r": 13.0, "meat": 8, "bite": 24.0, "body": 21.0, "deep": 0.6, "heavy": 0.4},
-	"lioness": {"name": "암사자", "art": "lioness", "mind": "pack", "hp": 170.0, "walk": 66.0, "run": 350.0, "wary": 420.0, "r": 12.0, "meat": 6, "bite": 18.0, "body": 19.0, "deep": 0.7, "heavy": 0.5},
-	"bear": {"name": "곰", "art": "bear", "mind": "boar", "hp": 420.0, "walk": 44.0, "run": 318.0, "wary": 215.0, "r": 15.0, "meat": 11, "bite": 34.0, "body": 24.0, "deep": 0.5, "heavy": 0.25},
-	"elephant": {"name": "코끼리", "art": "elephant", "mind": "boar", "hp": 1500.0, "walk": 40.0, "run": 275.0, "wary": 150.0, "r": 21.0, "meat": 24, "bite": 58.0, "body": 48.0, "deep": 0.4, "heavy": 0.0},
-	"zebra": {"name": "얼룩말", "art": "zebra", "mind": "shy", "hp": 170.0, "walk": 46.0, "run": 430.0, "wary": 300.0, "r": 12.0, "meat": 7, "body": 18.0},
-	"giraffe": {"name": "기린", "art": "giraffe", "mind": "shy", "hp": 320.0, "walk": 42.0, "run": 360.0, "wary": 230.0, "r": 13.0, "meat": 12, "body": 22.0},
-	"stray": {"name": "들개", "art": "dog", "mind": "pack", "hp": 52.0, "walk": 74.0, "run": 296.0, "wary": 340.0, "r": 8.0, "meat": 1, "bite": 9.0, "body": 10.0},
+	"tiger": {"name": "호랑이", "art": "tiger", "mind": "stalker", "hp": 270.0, "walk": 62.0, "run": 272.0, "wary": 640.0, "r": 13.0, "meat": 8, "bite": 30.0, "body": 21.0, "deep": 0.62, "heavy": 0.4},
+	"lion": {"name": "사자", "art": "lion", "mind": "pack", "hp": 240.0, "walk": 58.0, "run": 240.0, "wary": 420.0, "r": 13.0, "meat": 8, "bite": 24.0, "body": 21.0, "deep": 0.6, "heavy": 0.4},
+	"lioness": {"name": "암사자", "art": "lioness", "mind": "pack", "hp": 170.0, "walk": 66.0, "run": 250.0, "wary": 420.0, "r": 12.0, "meat": 6, "bite": 18.0, "body": 19.0, "deep": 0.7, "heavy": 0.5},
+	"bear": {"name": "곰", "art": "bear", "mind": "boar", "hp": 420.0, "walk": 44.0, "run": 222.0, "wary": 215.0, "r": 15.0, "meat": 11, "bite": 34.0, "body": 24.0, "deep": 0.5, "heavy": 0.25},
+	"elephant": {"name": "코끼리", "art": "elephant", "mind": "boar", "hp": 1500.0, "walk": 40.0, "run": 200.0, "wary": 150.0, "r": 21.0, "meat": 24, "bite": 58.0, "body": 48.0, "deep": 0.4, "heavy": 0.0},
+	"zebra": {"name": "얼룩말", "art": "zebra", "mind": "shy", "hp": 170.0, "walk": 46.0, "run": 335.0, "wary": 300.0, "r": 12.0, "meat": 7, "body": 18.0},
+	"giraffe": {"name": "기린", "art": "giraffe", "mind": "shy", "hp": 320.0, "walk": 42.0, "run": 285.0, "wary": 230.0, "r": 13.0, "meat": 12, "body": 22.0},
+	"stray": {"name": "들개", "art": "dog", "mind": "pack", "hp": 52.0, "walk": 74.0, "run": 205.0, "wary": 340.0, "r": 8.0, "meat": 1, "bite": 9.0, "body": 10.0},
 	"dog": {"name": "개", "art": "dog", "mind": "dog", "hp": 85.0, "walk": 78.0, "run": 318.0, "wary": 170.0, "r": 8.0, "meat": 1, "bite": 13.0, "body": 10.0},
 	"chicken": {"name": "닭", "art": "chicken", "mind": "farm", "hp": 9.0, "walk": 24.0, "run": 205.0, "wary": 110.0, "r": 5.0, "meat": 1, "body": 6.0},
 	"pig": {"name": "돼지", "art": "pig", "mind": "farm", "hp": 120.0, "walk": 32.0, "run": 215.0, "wary": 130.0, "r": 10.0, "meat": 5, "body": 13.0},
@@ -65,6 +66,7 @@ const LOST := 1050.0              # 따라오던 가축이 이보다 멀어지�
 const CARCASS_TIME := 1500.0      # 쓰러진 짐승이 남아 있는 시간 (초)
 const FLAP_NOISE := 185.0         # 새 떼가 날아오르는 소리
 const BITE_RANGE := 27.0
+const WRATH := 24.0               # 맞은 짐승이 성나 있는 시간 (초)
 
 var world: WorldMap
 var player: Player
@@ -76,7 +78,6 @@ var health := 10.0
 var max_health := 10.0
 var meat := 0
 var coat := 0
-var hungry := false               # 배고픈 들개 떼인지
 var rec := {}                     # 내가 기르는 놈이면 그 기록 (ranch.gd). 비어 있으면 임자 없는 짐승
 var trust := 0                    # 먹이를 몇 번 받아먹었는지
 var fed := 0.0                    # 받은 먹이를 먹는 중 (남은 시간)
@@ -400,10 +401,14 @@ func _boar(delta: float, looked: bool) -> void:
 				return
 			_face(_foe.position - position)
 			if _t <= 0.0:
-				if _angry > 0.0 or position.distance_to(_foe.position) < 165.0:
+				if _angry > 0.0 or _foe is Zombie and position.distance_to(_foe.position) < 165.0:
 					state = State.HUNT
 					_way = (_foe.position - position).normalized()
 					_t = 1.5
+				elif position.distance_to(_foe.position) < float(_k["wary"]) * 1.1:
+					# 안 물러서면 제가 비켜 가요
+					_run_from(_foe.position)
+					_t = 1.6
 				else:
 					_rest()
 			return
@@ -528,11 +533,14 @@ func _stalker(delta: float, looked: bool) -> void:
 			_foe = z
 			state = State.HUNT
 			_t = 4.0
-		elif open_to and hungry and _player_near(_k["wary"]) and world.sight_clear(position, player.position):
+		elif open_to and _angry > 0.0 and d < 900.0:
 			_foe = player
 			state = State.STALK
 			_t = randf_range(5.0, 9.0)      # 눈싸움을 견디는 시간
-	if _foe == null or not is_instance_valid(_foe) or _foe.is_queued_for_deletion() or (_foe is Player and (not open_to or d > 900.0)):
+		elif open_to and d < 250.0 and world.sight_clear(position, player.position):
+			_give_way()
+			return
+	if _foe == null or not is_instance_valid(_foe) or _foe.is_queued_for_deletion() or (_foe is Player and (not open_to or d > 900.0 or _angry <= 0.0)):
 		if _foe != null or state in [State.STALK, State.HUNT]:
 			_foe = null
 			home = position
@@ -564,7 +572,7 @@ func _stalker(delta: float, looked: bool) -> void:
 		if _t <= 0.0:
 			# 눈을 피하지 않으면 물러가요
 			_foe = null
-			hungry = randf() < 0.5
+			_angry = 0.0
 			_run_from(player.position)
 			_t = randf_range(3.0, 6.0)
 		return
@@ -628,20 +636,29 @@ func _choose_foe() -> void:
 	var open_to: bool = player.level == 0 and not player.dead and not player.away and (player.vehicle == null or not player.vehicle.stats()["cover"])
 	var d := position.distance_to(player.position)
 	if state == State.STALK or state == State.HUNT:
-		if not open_to or d > 620.0 or player.in_safe_zone:
+		if not open_to or d > 620.0 or player.in_safe_zone or _angry <= 0.0:
 			_foe = null
 			home = position
 			_rest()
 		return
-	if open_to and _player_near(_k["wary"]) and world.sight_clear(position, player.position):
-		if hungry or d < 110.0:
-			for a: Animal in _mates():
-				if a.state != State.FLEE and a.position.distance_to(position) < 380.0:
-					a._foe = player
-					a.state = State.STALK
-					a.anim = ""
-					a._t = randf_range(2.5, 5.5)
-			_say("growl")
+	if open_to and _angry > 0.0:
+		_foe = player
+		state = State.STALK
+		anim = ""
+		_t = randf_range(0.6, 2.4)
+	elif open_to and _player_near(130.0) and world.sight_clear(position, player.position):
+		_give_way()
+
+
+## 때리지도 않은 사람과는 다투지 않아요. 으르렁거리고는 자리를 떠요
+func _give_way() -> void:
+	if _warned <= 0.0:
+		_say("growl", -4.0)
+	for a: Animal in _mates():
+		if a.position.distance_to(position) < 380.0 and a.state != State.FLEE:
+			a._warned = 9.0
+			a._run_from(player.position)
+			a._t = randf_range(1.6, 2.8)
 
 
 ## 거리를 두고 빙 돌면서 으르렁대요. 등을 보이고 달리면 바로 쫓아와요
@@ -663,12 +680,9 @@ func _circle(delta: float) -> void:
 	if not _go(delta, _k["walk"] * 1.6, step.normalized()):
 		_spin = -_spin
 	_face(player.position - position)
-	if (hungry and _t <= 0.0) or (d < 260.0 and player.sprinting) or d < 48.0:
+	if _t <= 0.0 or d < 48.0:
 		state = State.HUNT
 		_t = randf_range(4.0, 8.0)
-	elif not hungry and _t <= -3.0:
-		_foe = null
-		_rest()
 
 
 func _chase(delta: float) -> void:
@@ -1109,19 +1123,22 @@ func hurt(amount: float, from_pos: Vector2 = Vector2.INF, _alert: bool = true) -
 	var from := from_pos if from_pos.is_finite() else position + Vector2.from_angle(randf() * TAU)
 	if from_pos.is_finite():
 		push(from_pos, 8.0, 0.12)
+	# 내가 때렸으면 곁의 무리까지 성을 내요
+	if _k["mind"] in ["boar", "pack", "stalker"] and from_pos.is_finite() and from_pos.distance_to(player.position) < 60.0:
+		_angry = WRATH
+		for a: Animal in _mates():
+			if a.position.distance_to(position) < 520.0:
+				a._angry = maxf(a._angry, WRATH * 0.75)
 	match _k["mind"]:
 		"boar":
 			_say("squeal", -4.0)
-			_angry = 16.0
 			if health < max_health * 0.25:
 				startle(from)
-			elif from_pos.is_finite() and from_pos.distance_to(player.position) < 60.0:
-				for a: Animal in _mates():
-					a._angry = 12.0
+			elif _angry > 0.0 and state != State.HUNT:
+				_threaten(player, 0.5)      # 달아나던 중이라도 돌아서요
 		"pack":
 			_say("yelp", -3.0)
 			_fear += amount / max_health * 0.7
-			hungry = true
 			for a: Animal in _mates():
 				a._fear += 0.12
 			if health < max_health * 0.35:
@@ -1130,7 +1147,6 @@ func hurt(amount: float, from_pos: Vector2 = Vector2.INF, _alert: bool = true) -
 		"stalker":
 			_say("growl")
 			_fear += amount / max_health * 1.6
-			hungry = true
 			if health < max_health * 0.4:
 				_foe = null
 				_run_from(from)

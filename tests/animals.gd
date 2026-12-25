@@ -59,7 +59,7 @@ func hunt(m) -> void:
 	var g: Array = m.wildlife.release("gorani", at(m, o, 7, 5), 1)
 	m.world.place_trap(m.world.cell_of(g[0].position)); g[0]._go(0.02, 50.0, Vector2.RIGHT)
 	ok(g[0].health < g[0].max_health and g[0].stun > 1.0 or g[0].dead(), "a snare holds it: %.0f" % g[0].health)
-## 멧돼지: 경고하고, 물러서면 그만두고, 버티면 들이받아요
+## 멧돼지: 경고하고 비켜 가요. 먼저 때리면 들이받아요
 func boar(m) -> void:
 	var o := await field(m)
 	var b = m.wildlife.release("boar", at(m, o, 9, 5), 1)[0]
@@ -67,28 +67,34 @@ func boar(m) -> void:
 	m.player.moving = true; m.player.position = b.position - Vector2(110, 0)
 	await wait(0.7)
 	ok(b.state == Animal.State.STALK, "snorts a warning first")
-	m.player.position = b.position - Vector2(400, 0)
-	await wait(1.8)
-	ok(b.state in [Animal.State.IDLE, Animal.State.WANDER] and m.player.health == 100.0, "backs off if I do")
-	m.player.position = b.position - Vector2(100, 0)
 	await wait(3.2)
-	ok(m.player.health < 100.0, "charges if I stay: %.0f" % m.player.health)
-	b.hurt(60.0, m.player.position); ok(b._angry > 0.0, "wounded, it turns on me")
-## 들개: 배고픈 떼만 덤비고, 겁먹으면 다 달아나요
+	ok(m.player.health == 100.0 and b.position.distance_to(m.player.position) > 130.0, "then goes its own way: %.0f" % b.position.distance_to(m.player.position))
+	b._rest(); b.position = at(m, o, 8, 5); b.home = b.position; m.player.position = b.position - Vector2(90, 0)
+	b.hurt(30.0, m.player.position); ok(b._angry > 0.0, "struck, it turns on me")
+	for i in 60:
+		await wait(0.1)
+		if m.player.health < 100.0: break
+	ok(m.player.health < 100.0, "and charges: %.0f" % m.player.health)
+	for kind in Animal.KINDS:
+		if Animal.KINDS[kind]["mind"] in ["boar", "pack", "stalker"]: ok(Animal.KINDS[kind]["run"] <= Player.SPRINT_SPEED * 1.04, "%s cannot run me down at a sprint" % kind)
+## 들개: 먼저 때리지 않으면 안 덤비고, 겁먹으면 다 달아나요
 func pack(m) -> void:
 	var o := await field(m)
 	m.player.set_process(false); m.player.moving = true
 	var fed: Array = m.wildlife.release("stray", at(m, o, 9, 5), 3)
-	for a in fed: a.hungry = false
-	m.player.position = fed[0].position - Vector2(260, 0)
-	await wait(1.2)
-	ok(fed.all(func(a) -> bool: return a.state != Animal.State.HUNT), "a fed pack leaves me alone")
-	for a in fed: a.hungry = true
-	await wait(1.0)
-	ok(fed.any(func(a) -> bool: return a.state == Animal.State.STALK or a.state == Animal.State.HUNT), "a hungry one stalks me")
-	for a in fed: a._t = 0.0
-	await wait(3.5)
-	ok(m.player.health < 100.0, "and bites: %.0f" % m.player.health)
+	m.player.position = fed[0].position - Vector2(200, 0)
+	await wait(1.5)
+	ok(fed.all(func(a) -> bool: return not a.state in [Animal.State.HUNT, Animal.State.STALK]), "strays leave me alone")
+	m.player.position = fed[0].position - Vector2(70, 0)
+	await wait(2.5)
+	ok(m.player.health == 100.0 and fed.any(func(a) -> bool: return a.state == Animal.State.FLEE or a.position.distance_to(m.player.position) > 110.0), "even up close they only back away")
+	for a in fed: a._fear = 0.0; a._rest(); a.position = m.player.position + Vector2(80, 30 * fed.find(a)); a.home = a.position
+	fed[0].hurt(4.0, m.player.position)
+	ok(fed.all(func(a) -> bool: return a._angry > 0.0), "hit one and the pack is angry")
+	for i in 80:
+		await wait(0.1)
+		if m.player.health < 100.0: break
+	ok(m.player.health < 100.0, "and bites back: %.0f" % m.player.health)
 	m.player.health = 100.0
 	fed[0].hurt(500.0, m.player.position); m.world.make_noise(m.player.position, 700.0)
 	await wait(0.5)

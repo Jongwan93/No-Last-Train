@@ -210,7 +210,8 @@ func hunted(m) -> void:
 			if w.plan.kind_at(Vector2i(x, y)) == Region.WILD and w.plan.places.get(Vector2i(x, y), "") == "zoo": o = Vector2i(x, y) * 64
 	p.position = w.center_of(o + Vector2i(12, 33)); w.focus(p.position); await create_timer(1.0).timeout; clear_out(m); p.position = w.center_of(o + Vector2i(12, 33)); p.set_process(false); p.set_physics_process(false); p.in_safe_zone = false
 	var away := Vector2(-1, -1); var toward := Vector2(1, 1)       # look는 화면 방향이에요: (세계 +x) = (1, 1)
-	var t: Animal = m.wildlife.make("tiger", p.position + Vector2(420, 0), 5, {}); t.hungry = true; p.look = away; p.moving = true; p.health = 100.0
+	var t: Animal = m.wildlife.make("tiger", p.position + Vector2(420, 0), 5, {}); p.look = away; p.moving = true; p.health = 100.0
+	await create_timer(0.8).timeout; ok(t.state != Animal.State.STALK and t.state != Animal.State.HUNT, "a tiger does not hunt me unprovoked"); t.position = p.position + Vector2(420, 0); t._rest(); t.stun = 0.0; t._angry = 60.0
 	for i in 40:
 		await create_timer(0.05).timeout
 		if t.state == Animal.State.STALK: break

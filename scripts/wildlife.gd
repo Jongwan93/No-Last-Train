@@ -184,7 +184,6 @@ func _spot(kind: String, far: Array) -> Vector2:
 ## 한 무리를 풀어놔요
 func release(kind: String, at: Vector2, n: int) -> Array[Animal]:
 	_herd += 1
-	var hungry := _rng.randf() < 0.6
 	var out: Array[Animal] = []
 	for i in n:
 		var pos := at
@@ -194,7 +193,6 @@ func release(kind: String, at: Vector2, n: int) -> Array[Animal]:
 				pos = p
 				break
 		var a := make({"deer": "doe", "lion": "lioness"}.get(kind, kind) if i > 0 else kind, pos, _herd, {})
-		a.hungry = hungry
 		a.home = at
 		out.append(a)
 	return out

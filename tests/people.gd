@@ -222,6 +222,16 @@ func roam(m) -> void:
 	var had: int = m.player.food; m.ask.pressed(1, false); ok(m.player.food < had and s.mind["leave"], "robbed (%d → %d)" % [had, m.player.food]); s.queue_free()
 	s = P.meet("rob", m.player.position + Vector2(70, 0)); await wait(0.6); s.position = m.player.position + Vector2(50, 0); await wait(0.3); P.touch(); m.ask.pressed(2, false); await wait(0.1); ok(m.raiders.get_child_count() == 1, "say no and it is a fight")
 	for r in m.raiders.get_children(): r.queue_free()
+	# 들은 자리로 같이 가기
+	P.tips.clear(); s = P.meet("tip", m.player.position + Vector2(50, 0)); await wait(0.6); P.touch(); m.ask.pressed(1, false); ok(s.mind["kind"] == "told" and P.tips.size() == 1, "told me where"); print(m.ask.text())
+	ok(m.ask.acts()[0][0].contains("같이 가") and m.ask.acts().size() >= 5, "and I can answer"); m.ask.pressed(2, false); print(m.ask.line)
+	P.tips[0]["done"] = true; P.tips[0]["x"] = m.player.position.x + 150.0; P.tips[0]["y"] = m.player.position.y + 150.0; m.ask.pressed(1, false); ok(s.mind["kind"] == "guide", "leads the way")
+	for i in 30:
+		await wait(0.2)
+		if s.mind["kind"] != "guide": break
+		m.player.position = s.position + Vector2(40, 0) if s.position.distance_to(m.player.position) > 150.0 else m.player.position
+	ok(s.mind["kind"] == "done" and m.visits.known.has(s.who), "we got there together"); s.queue_free()
+	s = P.meet("lie", m.player.position + Vector2(50, 0)); await wait(0.6); P.touch(); m.ask.pressed(1, false); m.ask.pressed(1, false); s.mind["nerve"] = true; P.tips.back()["done"] = true; P.tips.back()["x"] = m.player.position.x + 400.0; P.tips.back()["y"] = m.player.position.y; await wait(0.7); ok(s.mind["leave"], "a liar can lose their nerve"); s.queue_free()
 	P.tips.clear(); ok(P.add_tip(false), "a tip"); P.tips[0]["x"] = m.player.position.x + 400.0; P.tips[0]["y"] = m.player.position.y; await wait(0.7); ok(m.raiders.get_child_count() >= 2, "that was a lie (%d)" % m.raiders.get_child_count())
 	ok(SaveGame.write(m) and SaveGame.read(m), "saved"); ok(P.found == ["민서"] and P.tips.size() == 1, "remembered")
 ## 갇힌 사람

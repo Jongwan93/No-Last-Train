@@ -306,6 +306,9 @@ func _roam(s: Survivor, dt: float) -> void:
 	if kind == "kids":
 		_kids(s, dt)
 		return
+	if kind == "guide":
+		_lead(s, d, dt)
+		return
 	if kind == "shy":
 		# 다가가면 달아나고, 무기를 넣고 가만히 있으면 제 발로 와요
 		if d < 360.0:
@@ -343,6 +346,54 @@ func _roam(s: Survivor, dt: float) -> void:
 		return
 	if m["wait"] <= 0.0:
 		send_off(s, Survivor.WALK)
+
+
+## 앞장서서 말하던 곳까지 데려가요. 뒤처지면 멈춰서 기다리고, 차에 타면 같이 타요.
+## 거짓말이었으면 가다가 털어놓기도 하고(mind["nerve"]), 아니면 다 와서 가면을 벗어요
+func _lead(s: Survivor, d: float, dt: float) -> void:
+	var m: Dictionary = s.mind
+	var tip: Dictionary = m["tip"]
+	var at := Vector2(tip["x"], tip["y"])
+	var left := s.position.distance_to(at)
+	var ride: bool = player.vehicle != null and player.vehicle.stats()["cover"]
+	if s.inside or ride and d < 280.0:
+		keep_up(s, d)
+	elif d > 240.0:
+		s.go = Vector2.INF
+		s.look = _toward(s, player.position)
+		m["lost"] = float(m.get("lost", 0.0)) + dt
+		if d > 1500.0 or m["lost"] > 150.0:
+			s.say("됐어요. 혼자 갈게요")
+			send_off(s, Survivor.WALK * 1.3)
+		return
+	else:
+		s.go = at
+		s.pace = 150.0 if player.sprinting or d < 80.0 else 118.0
+	m["lost"] = 0.0
+	m["chat"] = float(m.get("chat", 14.0)) - dt
+	if m["chat"] <= 0.0 and left > 300.0 and not s.inside:
+		m["chat"] = randf_range(16.0, 28.0)
+		s.say(["거의 다 왔어요", "이쪽이에요. 큰길 말고요", "혼자 다닐 때보다는 덜 무섭네요", "소리 내지 마요. 저 건물에 몇 있어요", "다리 아프면 말해요. 저도 아프거든요"][randi() % 5] if tip["good"] else ["…다 왔어요. 아마도요", "총은 넣어 두는 게 좋지 않아요?", "혼자 온 거 맞죠? 확실하죠?", "뒤는 안 봐도 돼요. 앞만 봐요"][randi() % 4])
+	if not tip["good"] and m["nerve"] and left < 900.0:
+		tips.erase(tip)
+		s.say("…가지 마요. 거기 사람들이 기다려요. 데려오라고 했어요. 미안해요")
+		player.message.emit("%s 걸음을 멈추고 고개를 떨군다" % Items.ko(s.who, "이가"))
+		player.vit.cheer(3.0)
+		send_off(s, 170.0)
+	elif left < 110.0:
+		if s.inside:
+			return                         # 차에서 내려야 이야기를 해요
+		if tip["good"]:
+			s.say("여기예요. 반은 가져가요. 둘이 들면 되는 걸 석 달을 못 들었네")
+			player.vit.cheer(9.0)
+			main.visits.known.append(s.who)
+			m["kind"] = "done"
+			m["wait"] = 45.0
+		elif randf() < 0.6:
+			turn_on(s)
+		else:
+			s.say("왔어요! 데려왔다고요! 이제 내 동생 돌려줘요!")
+			send_off(s, 215.0)
 
 
 func _greet(s: Survivor) -> void:
@@ -716,6 +767,14 @@ class RoamAsk extends Ask:
 				out.append(["%s %d 건네기      (가진 것 %d)" % [Gear.label(n[0]), n[1], player.get_item(n[0])], _help])
 			"tip", "lie":
 				out.append(["무슨 이야기인지 듣기", _listen])
+			"told":
+				out.append_array(_about(m))
+			"guide":
+				out.append(["여기서 헤어지자고 하기", func() -> void:
+					s.say("…그래요. 자리는 알려 줬으니까요")
+					home.send_off(s, Survivor.WALK)
+					done = true])
+				return out
 			"rob":
 				out.append(["가방을 열어 보이기", _yield])
 				out.append(["싫다고 말하기", func() -> void:
@@ -813,14 +872,47 @@ class RoamAsk extends Ask:
 		s.mind["kind"] = "done"
 		s.mind["wait"] = 40.0
 
+	## 들은 자리를 두고 할 수 있는 말들
+	func _about(m: Dictionary) -> Array:
+		var tip: Dictionary = m["tip"]
+		return [["같이 가 보자고 하기", func() -> void:
+				m["kind"] = "guide"
+				m["nerve"] = randf() < 0.45
+				s.say("좋아요. 제가 앞장설게요. 너무 떨어지지 마요" if tip["good"] else "…같이요? 그래요. 같이 가요. 이쪽이에요")
+				done = true],
+			["어디쯤인지 더 묻기", func() -> void:
+				var v := Vector2(tip["x"], tip["y"]) - player.position
+				var side: String = ["동", "남동", "남", "남서", "서", "북서", "북", "북동"][posmod(roundi(v.angle() / (PI / 4.0)), 8)]
+				line = "여기서 %s쪽으로 걸어서 %d분쯤이요. %s" % [side, maxi(2, roundi(v.length() / 480.0)), "수레 옆에 탁자를 세워 놨어요. 보면 알아요." if tip["good"] else "가면… 보여요. 그냥 가면 돼요."]],
+			["왜 직접 안 가져갔는지 묻기", func() -> void:
+				if tip["good"]:
+					line = ["수레 바퀴가 나갔어요. 등에 지고는 두 번도 못 왔다 갔다 하겠더라고요.", "허리를 다쳤어요. 봐요, 숙이지도 못해요."][randi() % 2]
+				else:
+					m["shaky"] = true
+					line = ["아니, 그게… 무거워서요. 무거운 건 아닌데, 많아서요.", "(대답이 한 박자 늦다) 저는 이미 많이 먹어서요."][randi() % 2]],
+			["거짓말 같다고 하기", func() -> void:
+				if tip["good"]:
+					line = "믿기 싫으면 마요. 저라도 안 믿었겠네."
+				elif m.get("shaky", false) or randf() < 0.5:
+					home.tips.erase(tip)
+					player.message.emit("눈을 피하더니 뒷걸음질을 친다. 거짓말이었다")
+					home.send_off(s, 200.0)
+					done = true
+				else:
+					line = "거짓말 아니에요! …왜 사람을 그렇게 봐요."
+				m["shaky"] = true]]
+
 	func _listen() -> void:
 		var good: bool = s.mind["kind"] == "tip"
 		if home.add_tip(good):
+			s.mind["kind"] = "told"
+			s.mind["tip"] = home.tips.back()
+			s.mind["wait"] = 60.0
 			line = ["저쪽에 물건을 쌓아 둔 데가 있어요. 혼자서는 못 옮겨서 두고 왔어요. 지도에 찍어 줄게요.", "통조림이 한가득이에요. 거짓말 아니에요. 가 보면 알아요."][randi() % 2]
 		else:
 			line = "음, 여기서는 설명하기가 어렵네요."
-		s.mind["kind"] = "done"
-		s.mind["wait"] = 40.0
+			s.mind["kind"] = "done"
+			s.mind["wait"] = 40.0
 
 	func _yield() -> void:
 		var lost: Array[String] = []
