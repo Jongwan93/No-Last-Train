@@ -1,6 +1,6 @@
 class_name Subway
 extends RefCounted
-## 도시와 마을을 전부 잇는 지하철: 터널, 역, 정비실, 비상구.
+## 도시와 마을을 전부 잇는 지하철: 터널, 역, 비상구, 사람이 판 자리 다섯 곳.
 ## 땅 밑은 지도 위쪽의 빈 자리(y가 음수인 구역)에 따로 있어요. 지상 구역 (x, y)의 바로 밑은 (x, y - DEEP)이에요.
 ## 노선은 지도를 만들 때 한 번 정하고(lay_lines), 땅속 구역은 가까이 가면 만들어요(build).
 ## 땅 위에는 역마다 계단 입구가 있어요(open_ways). 열차는 처음 며칠 만에 모두 멈췄어요.
@@ -14,7 +14,7 @@ const STEP := {N: Vector2i.UP, E: Vector2i.RIGHT, SO: Vector2i.DOWN, W: Vector2i
 const BACK := {N: SO, SO: N, E: W, W: E}
 
 ## 바닥의 종류 (Sector.paving). 순서는 LOOKS와 같아요
-enum { BED = 32, PLAT, EDGE_N, EDGE_S, HALL, OFFICE, TOILET, STORE, WORK, SHAFT, RUBBLE, TRAIN }
+enum { BED = 32, PLAT, EDGE_N, EDGE_S, HALL, OFFICE, TOILET, STORE, WORK, SHAFT, RUBBLE, TRAIN, DIRT, HOME, WARD, VAULT }
 const LOOKS := [
 	{"floor": "floor_bare", "tint": "6d6c6a", "wall": "tunnel", "paint": "5d5b57", "cap": "2a2927"},
 	{"floor": "floor_tile", "tint": "c9c6bd", "wall": "metro", "paint": "cfd2cc", "cap": "4a4f50"},
@@ -28,6 +28,11 @@ const LOOKS := [
 	{"floor": "floor_bare", "tint": "96938b", "wall": "tunnel", "paint": "66635d", "cap": "2f2d2a"},
 	{"floor": "floor_bare", "tint": "544f49", "wall": "tunnel", "paint": "5d5b57", "cap": "2a2927"},
 	{"floor": "floor_vinyl", "tint": "8d949a", "wall": "tunnel", "paint": "9aa4ab", "cap": "3b4247"},
+	# 사람들이 판 자리 (burrows.gd): 맨흙, 살림집, 진료소, 은행 금고
+	{"floor": "floor_bare", "tint": "7a6248", "wall": "tunnel", "paint": "6b543c", "cap": "2c241b"},
+	{"floor": "floor_wood", "tint": "d0b48c", "wall": "cafe", "paint": "e2cfae", "cap": "4a3a28"},
+	{"floor": "floor_vinyl", "tint": "c4d2ce", "wall": "hosp", "paint": "d6e2de", "cap": "4c5a58"},
+	{"floor": "floor_marble", "tint": "c8b98e", "wall": "lobby", "paint": "cdbf98", "cap": "4a422c"},
 ]
 
 ## 역 이름의 뒷부분. 마을에는 역이 하나, 큰 도시에는 여럿이에요
@@ -46,7 +51,7 @@ const NOTES: Array[String] = [
 	"구겨진 근무 일지\n\n6시 12분. 앞 역에서 신호가 안 온다.\n6시 40분. 승객들을 걸어서 내보내라는 지시.\n7시 5분. 앞쪽 터널에서 사람들이 되돌아온다. 뛰어온다.\n\n그 뒤로는 적혀 있지 않다.",
 	"벽에 붙은 종이\n\n선로를 따라 걸을 사람들에게.\n전기는 끊겼으니 레일을 밟아도 된다.\n불은 하나만 켜라. 둘이면 멀리서도 보인다.\n역이 보이면 불부터 꺼라.",
 	"수첩에서 찢은 장\n\n사흘째 땅 밑에 있다. 비도 안 오고 바람도 없다.\n밤이 와도 모른다. 그게 제일 좋다.\n\n어제부터 위쪽에서 발소리가 안 들린다.\n올라가 볼까 하다가 그만뒀다.",
-	"정비공의 쪽지\n\n공구는 정비실에 두고 간다. 자물쇠는 안 채웠다.\n누구든 필요한 사람이 써라.\n수동 궤도차 도면은 내 서랍에 있었는데, 누가 가져갔더라.",
+	"정비공의 쪽지\n\n궤도차는 선로에 두고 간다. 축만 맞추면 다시 굴러간다.\n누구든 필요한 사람이 써라.\n수동 궤도차 도면은 내 서랍에 있었는데, 누가 가져갔더라.",
 	"포장지 뒤에 쓴 글\n\n엄마, 다음 역까지 갔다가 안 열려 있으면 돌아올게.\n스물까지 다섯 번 세고 있어.\n\n옆에 작은 글씨로 줄이 그어져 있다. 다섯보다 훨씬 많다.",
 	"안내문\n\n열차 운행이 중단되었습니다.\n승강장에서 기다리지 마시고 가까운 출구로 나가 주시기 바랍니다.\n\n아래에 누가 덧썼다. 출구에 있어요. 위에 많아요.",
 ]
@@ -142,6 +147,7 @@ static func lay_lines(plan: Region) -> void:
 			plan.shafts[key] = true
 	_settle_folk(plan)
 	_park(plan)
+	Burrows.settle(plan)
 
 
 ## 승강장을 막고 사는 사람들 (forts.gd의 KINDS). 시작한 곳에서 가까운 큰 역부터 종류를 돌아가며
@@ -690,14 +696,16 @@ static func _tunnel(s: Sector, rng: RandomNumberGenerator, plan: Region, over: V
 	if plan.trains.has(over):
 		_litter(s, rng, 5)
 		return
-	var roll := rng.randf()
-	if roll < 0.24:
-		_workroom(s, rng, wide)
+	if plan.burrows.has(over):
 		_litter(s, rng, 3)
-	elif roll < 0.38:
+		Burrows.build(s, rng, plan.burrows[over])
+		return
+	var roll := rng.randf()
+	if roll < 0.16:
 		_collapse(s, rng, wide)
-	elif roll < 0.5:
-		_camp(s, rng, wide)
+	elif roll < 0.26:
+		_left_car(s, rng, wide)
+		_litter(s, rng, 3)
 	else:
 		_litter(s, rng, rng.randi_range(2, 7))
 
@@ -721,43 +729,19 @@ static func _litter(s: Sector, rng: RandomNumberGenerator, n: int) -> void:
 			_: _bag(s, rng, x, y)
 
 
-## 정비실. 문이 하나뿐이라 닫으면 숨을 돌릴 수 있어요
-static func _workroom(s: Sector, rng: RandomNumberGenerator, wide: bool) -> void:
-	var a := rng.randi_range(10, 44)
-	var set_of: Array = [["toolbench", 0], ["rack", 1], ["locker", 3], ["locker", 4], ["cabinet", 6], ["firstaid", 7]]
+## 선로 옆에 세워 둔 궤도차와, 그 위에 놓고 간 도면
+static func _left_car(s: Sector, rng: RandomNumberGenerator, wide: bool) -> void:
+	var a := rng.randi_range(12, 50)
 	if wide:
-		_fill(s, a, 21, a + 8, 25, WORK)
-		_fill(s, a + 4, 26, a + 4, 26, WORK)
-		_door(s, rng, a + 4, 27)
-		for one: Array in set_of:
-			_furn(s, rng, a + int(one[1]), 21, one[0], 0)
-		_furn(s, rng, a, 24, "bed" if rng.randf() < 0.4 else "crates", 3)
-		_furn(s, rng, a + 8, 24, "desk", 1)
-		s.foes.append([s.ox + a + 3, s.oy + 23, "walker"])
-		_put(s, a + 5, 23, "note", 0, {"text": _work_note(rng)})
-		if rng.randf() < 0.4:
-			_wreck(s, a + 2, 30, 0.0)
+		_wreck(s, a, 30, 0.0)
 	else:
-		_fill(s, 19, a, 25, a + 6, WORK)
-		_fill(s, 26, a + 3, 26, a + 3, WORK)
-		_door(s, rng, 27, a + 3)
-		for one: Array in set_of:
-			if int(one[1]) < 7:
-				_furn(s, rng, 19 + int(one[1]), a, one[0], 0)
-		_furn(s, rng, 19, a + 5, "bed" if rng.randf() < 0.4 else "crates", 3)
-		_furn(s, rng, 21, a + 6, "desk", 2)
-		s.foes.append([s.ox + 22, s.oy + a + 3, "walker"])
-		_put(s, 23, a + 4, "note", 0, {"text": _work_note(rng)})
-		if rng.randf() < 0.4:
-			_wreck(s, 30, a + 1, PI * 0.5)
+		_wreck(s, 30, a, PI * 0.5)
+	if rng.randf() < 0.5:
+		var c := Vector2i(a + 3, 28) if wide else Vector2i(28, a + 3)
+		_put(s, c.x, c.y, "note", 0, {"text": Railcar.DRAWING if rng.randf() < 0.6 else NOTES[3]})
 
 
-static func _work_note(rng: RandomNumberGenerator) -> String:
-	var roll := rng.randf()
-	return NOTES[3] if roll < 0.45 else (Railcar.DRAWING if roll < 0.7 else NOTES[2])
-
-
-## 정비실 앞 선로에 버려진, 축이 어긋난 궤도차. 고칠 줄 알면 다시 굴러가요
+## 선로에 버려진, 축이 어긋난 궤도차. 고칠 줄 알면 다시 굴러가요
 static func _wreck(s: Sector, x: int, y: int, dir: float) -> void:
 	s.vehicles.append({"id": "%d,%d,%d" % [s.key.x, s.key.y, s.vehicles.size()], "kind": "handcar", "x": (s.ox + x) * 48.0, "y": (s.oy + y) * 48.0,
 		"dir": dir, "fuel": 0.0, "hp": 0.0, "air": false, "tint": 0})
@@ -779,39 +763,6 @@ static func _collapse(s: Sector, rng: RandomNumberGenerator, wide: bool) -> void
 			if b < deep - 1.2 or (b < deep and rng.randf() < 0.6):
 				s.tiles[y * S + x] = "R"
 	_litter(s, rng, 3)
-
-
-## 땅 밑에서 버티던 사람들의 자리. 앞뒤로 굴을 막았는데, 한쪽이 뚫렸어요
-static func _camp(s: Sector, rng: RandomNumberGenerator, wide: bool) -> void:
-	var a := rng.randi_range(16, 36)
-	var at := func(along: int, across: int) -> Vector2i:
-		return Vector2i(along, across) if wide else Vector2i(across, along)
-	var broken := rng.randi_range(0, 1)
-	var hole: int = [30, 33][rng.randi_range(0, 1)]      # 한쪽 선로는 뚫려 있어요
-	for end in 2:
-		for b in range(28, 36):
-			if end == broken and absi(b - hole) < 2:
-				continue
-			if end != broken and b == hole:
-				continue                 # 드나들던 틈
-			var c: Vector2i = at.call(a + end * 12, b)
-			_put(s, c.x, c.y, Traces.HEAPS[rng.randi_range(0, Traces.HEAPS.size() - 1)], 1 if wide else 0)
-	for i in 3:
-		var c: Vector2i = at.call(a + 3 + i * 3, 28)
-		_put(s, c.x, c.y, "cot", 0 if wide else 1)
-		c = at.call(a + 3 + i * 3, 35)
-		if rng.randf() < 0.6:
-			_put(s, c.x, c.y, "mattress", 0 if wide else 1)
-	var mid: Vector2i = at.call(a + 6, 32)
-	_put(s, mid.x, mid.y, "drum")
-	for i in 2:
-		var c: Vector2i = at.call(a + 4 + i * 4, 31 + i)
-		Traces.pile(s, Vector2i(s.ox + c.x, s.oy + c.y), Buildings.roll(rng, ["food", "medicine", "tools", "parts"][rng.randi_range(0, 3)], s.tier))
-		var d: Vector2i = at.call(a + 5 + i * 3, 33 - i * 3)
-		_dead(s, rng, d.x, d.y)
-		s.foes.append([s.ox + d.x, s.oy + d.y, "walker"])
-	var n: Vector2i = at.call(a + 8, 30)
-	_put(s, n.x, n.y, "note", 0, {"text": NOTES[[1, 2, 4][rng.randi_range(0, 2)]]})
 
 
 # ---------------------------------------------------------------- 멈춰 선 막차
@@ -1076,7 +1027,7 @@ static func place_name(plan: Region, key: Vector2i) -> String:
 	var at := up(key)
 	if plan.stops.has(at):
 		return plan.stops[at]["name"] + ("" if folk(plan, key) == "" else " " + FOLK_NAME[folk(plan, key)])
-	return "지하철 선로"
+	return Burrows.LIST[plan.burrows[at]]["name"] if plan.burrows.has(at) else "지하철 선로"
 
 
 ## 땅속의 좀비 밀도. 역에는 막차를 기다리던 사람이 많았고, 터널에는 드문드문 있어요

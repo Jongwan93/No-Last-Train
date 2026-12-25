@@ -81,6 +81,29 @@ func ways(m) -> void:
 		lost += want - got
 		var again := s.things.size(); Subway.open_ways(s, p); if s.things.size() != again: ok(false, "opened twice")
 	print(took / 1000.0 / keys.size(), "ms each"); ok(lost == 0, "every way out has a mouth (%d of %d missing)" % [lost, n]); ok(shut == 0, "all can be walked into (%d)" % shut)
+## 굴의 벽을 뚫고 살던 자리: 꼭 다섯 곳, 서로 멀고, 크기도 물건도 다르고, 선로에서 구석까지 닿아요
+func burrows(_m) -> void:
+	for sd in [777, 5, 91]:
+		var p := Region.new(sd); var sizes := {}; var near := 1e9; var cut := 0; var notes := 0; var foes := 0; var kinds := {}
+		var keys: Array = p.burrows.keys()
+		for k in keys:
+			for q in keys: if q != k: near = minf(near, Vector2(k - q).length())
+			var s := Sector.generate(p, Subway.down(k)); var floors := 0; var queue: Array[Vector2i] = []; var seen := {}; var all := 0; var types := {}
+			for y in 64: for x in 64:
+				var i := y * 64 + x
+				if "fdo".contains(s.tiles[i]): all += 1
+				if s.paving[i] >= Subway.DIRT: floors += 1
+				if queue.is_empty() and s.tiles[i] == "f" and s.paving[i] == Subway.BED: queue.append(Vector2i(s.ox + x, s.oy + y)); seen[queue[0]] = true
+			var head := 0
+			while head < queue.size():
+				var c := queue[head]; head += 1
+				for d in WorldMap.DIRS: if not seen.has(c + d) and s.has(c + d) and "fdo".contains(s.tile_at(c + d)): seen[c + d] = true; queue.append(c + d)
+			cut += all - queue.size(); sizes[floors] = true; foes += s.foes.size()
+			for c in s.furniture: types[s.furniture[c]["type"]] = true
+			for c in s.things: types[s.things[c]["id"]] = true; notes += int(s.things[c].get("text", "") == Burrows.LIST[p.burrows[k]]["notes"][0])
+			kinds[p.burrows[k]] = types.size()
+		ok(keys.size() == 5 and kinds.size() == 5 and near >= 8.0, "seed %d: five of them, %.0f sectors apart at least" % [sd, near])
+		ok(cut < 12 and sizes.size() == 5 and notes == 5 and foes >= 15, "cut off %d, sizes %s, notes %d, dead %d, kinds of things %s" % [cut, sizes.keys(), notes, foes, kinds])
 ## 걸어서 내려갔다 올라와요
 func walk(m) -> void:
 	var p = m.player; var w = m.world; var key := Vector2i(-1, -1); var U = m.underground; m.wildlife.auto = false; m.people.auto = false
