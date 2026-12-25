@@ -2,11 +2,13 @@ class_name AdminPanel
 extends UiWindow
 ## 관리자 창 (F4). 켜고 끄기, 시간, 물건 꺼내기, 탈것 소환, 먼 곳으로 가기. 하는 일은 admin.gd에 있어요.
 
-const LIST := Rect2(12, 168, 596, 312)
+const BOX := Rect2(12, 168, 190, 26)      # 좌표를 적는 칸 (이동 갈래에만)
 const ROW := 26.0
 const COLS := 3
 
+var LIST := Rect2(12, 168, 596, 312)
 var admin: Admin
+var spot: LineEdit
 var tab := 0
 var _scroll := 0.0
 var _rows: Array = []
@@ -19,15 +21,51 @@ func _ready() -> void:
 	home = Vector2(24, 60)
 	size = Vector2(620, 520)
 	visible = false
+	spot = LineEdit.new()
+	spot.position = BOX.position
+	spot.size = BOX.size
+	spot.max_length = 20
+	spot.placeholder_text = "가로, 세로"
+	spot.visible = false
+	spot.add_theme_font_override("font", font())
+	spot.add_theme_font_size_override("font_size", 12)
+	spot.add_theme_constant_override("minimum_character_width", 0)
+	for look: String in ["normal", "focus"]:
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(1, 1, 1, 0.07)
+		s.border_color = LINE if look == "normal" else Color(0.75, 0.6, 0.3, 0.8)
+		s.set_border_width_all(1)
+		s.set_corner_radius_all(4)
+		s.content_margin_left = 8.0
+		s.content_margin_top = 2.0
+		s.content_margin_bottom = 2.0
+		s.draw_center = look == "normal"
+		spot.add_theme_stylebox_override(look, s)
+	spot.text_submitted.connect(func(_t: String) -> void: _travel(admin.go_to(spot.text)))
+	add_child(spot)
+
+
+## 좌표를 적는 중이면 화살표는 글자 사이를 오가요
+func typing() -> bool:
+	return visible and spot.has_focus()
+
+
+func _travel(said: String) -> void:
+	spot.release_focus()
+	_say(said)
+	_rows = admin.rows(tab)          # 가까운 곳이 달라져요
 
 
 func show_tab(n: int) -> void:
 	tab = n
+	spot.visible = Admin.TABS[tab] == "이동"
+	LIST = Rect2(12, 202, 596, 278) if spot.visible else Rect2(12, 168, 596, 312)
 	_scroll = 0.0
 	_rows = admin.rows(tab)
 
 
 func clicked(event: InputEventMouseButton) -> void:
+	spot.release_focus()
 	if event.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP]:
 		_scroll = clampf(_scroll + (ROW * 3.0 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -ROW * 3.0), 0.0, _deepest())
 		return
@@ -100,6 +138,11 @@ func _draw() -> void:
 			var n := k * 5 + i
 			line.append([Admin.TABS[n], 115.0, func() -> void: Sfx.play("ui"); show_tab(n), n == tab])
 		_row(94 + k * 28, line)
+	if spot.visible:
+		var me := admin.here()
+		_button(Rect2(207, 169, 50, 24), "가기", func() -> void: _travel(admin.go_to(spot.text)))
+		_button(Rect2(262, 169, 160, 24), "가까운 지하철역 입구", func() -> void: _travel(admin.go_gate()))
+		text(Vector2(432, 185), "지금  %d, %d%s" % [me.x, me.y, "  (땅속)" if me.y < 0 else ""], 12, INK)
 	var over := _at(get_local_mouse_position())
 	for i in _rows.size():
 		var r := _cell(i)

@@ -612,7 +612,7 @@ func _process(delta: float) -> void:
 		_close_trunk()
 	# 창이 떠 있어도 게임은 그대로예요. 창에서 쓰는 글쇠와 창 위에 있는 마우스만 플레이어가 안 받아요.
 	player.taken.assign([KEY_Q, KEY_C, KEY_V] if trade_open or trunk_open or diff_open or ask != null else [])
-	admin.paging = build_open or ask != null or trunk_open or skills_open or craft_open or (trade_open and gear_page)
+	admin.paging = build_open or ask != null or trunk_open or skills_open or craft_open or (trade_open and gear_page) or hud.admin.typing()
 	player.arrows_taken = admin.paging or (admin.on and player.vehicle == null)     # 관리자 모드에서는 화살표가 admin.gd 거예요
 	player.mouse_busy = get_viewport().gui_get_hovered_control() != null
 	if not trade_open:

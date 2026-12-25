@@ -199,14 +199,76 @@ func jump(key: Vector2i) -> String:
 	return world.place_name(player.position)
 
 
-func _move_to(pos: Vector2) -> void:
+## 지금 있는 칸. 땅속은 y가 음수예요
+func here() -> Vector2i:
+	return world.cell_of(player.position)
+
+
+## 적은 글에서 숫자 둘을 읽어 그 칸으로 가요: "10345, 1498" (쉼표나 빈칸으로 나눠요)
+func go_to(typed: String) -> String:
+	if not _able():
+		return "지금은 갈 수 없다" if on else "관리자 모드를 먼저 켜야 한다"
+	var found := RegEx.create_from_string("-?\\d+").search_all(typed)
+	if found.size() != 2 or found.any(func(f: RegExMatch) -> bool: return f.get_string().length() > 7):
+		return "가로와 세로를 숫자 둘로 적는다. 예: %d, %d" % [here().x, here().y]
+	var c := Vector2i(int(found[0].get_string()), int(found[1].get_string()))
+	if not world.inside(c) or world.plan != null and not world.plan.can_make(world.sector_key(c)):
+		return "지도 밖이다. 가로와 세로 모두 0부터 %d까지" % (world.width - 1) if c.y >= 0 else "그 밑에는 지하철이 없다"
+	return _arrive(c)
+
+
+## 그 칸이나 가장 가까운 설 자리로 가요. 없으면 제자리로 돌아와요
+func _arrive(c: Vector2i) -> String:
+	var from := player.position
+	if not _move_to(world.center_of(c)):
+		_move_to(from)
+		return "그 둘레에는 설 자리가 없다"
+	return "%s (%d, %d)" % [world.place_name(player.position), here().x, here().y]
+
+
+## 가장 가까운 지하철역 입구의 계단 앞 칸 (땅 위). 없으면 (-1, -1)
+func gate() -> Vector2i:
+	if world.plan == null:
+		return Vector2i(-1, -1)
+	var me := Subway.above(here())
+	var keys: Array = world.plan.stops.keys()
+	var far := func(k: Vector2i) -> float: return Vector2(k * 64 + Vector2i(32, 32) - me).length()
+	keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return far.call(a) < far.call(b))
+	var best := INF
+	var out := Vector2i(-1, -1)
+	for key: Vector2i in keys:
+		if far.call(key) - 46.0 > best:
+			break                     # 이 뒤의 역은 어디에 있어도 더 멀어요
+		for n in 2:
+			for stair: Vector2i in main.underground._side(key, n):
+				var c: Vector2i = main.underground.foot(stair)
+				if c.x >= 0 and Vector2(c - me).length() < best:
+					best = Vector2(c - me).length()
+					out = c
+	return out
+
+
+func go_gate() -> String:
+	if not _able():
+		return "지금은 갈 수 없다" if on else "관리자 모드를 먼저 켜야 한다"
+	var c := gate()
+	if c.x < 0:
+		return "지하철역이 없다"
+	_arrive(c)
+	var key := world.sector_key(c)
+	return "%s 입구 (%d, %d)%s" % [world.plan.stops[key]["name"], here().x, here().y, ". 사람들이 계단 밑을 막아 놨다. Page Down으로 내려간다" if main.underground.shut(Subway.down(key)) else ""]
+
+
+## 설 자리를 찾아 내려섰으면 true
+func _move_to(pos: Vector2) -> bool:
 	_to_ground()
 	player.position = pos
 	world.focus(pos)
 	world.deep = pos.y < 0.0
 	main.cycle.set_air()
-	_land(Rect2i())
+	var stood := _land(Rect2i())
 	player.floor_changed.emit()
+	return stood
 
 
 ## 갈 만한 곳들: [글, 구역]. 같은 이름은 가장 가까운 것만
@@ -225,7 +287,7 @@ func spots() -> Array:
 	for key: Vector2i in plan.sites:
 		add.call(Traces.SITES[plan.sites[key]]["name"], key)
 	for key: Vector2i in plan.stops:
-		add.call("지하철역", Subway.down(key))
+		add.call("지하철역 승강장", Subway.down(key))
 	for key: Vector2i in plan.trains:
 		add.call("멈춰 선 막차", Subway.down(key))
 	for a: Dictionary in plan.ashes:

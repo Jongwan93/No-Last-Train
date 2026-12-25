@@ -78,7 +78,23 @@ func places(m) -> void:
 		went += 1; a.jump(s[1]); await process_frame; await process_frame
 		if not p.can_stand_here() or w.sector_key(w.cell_of(p.position)) != s[1]: lost += 1; print("lost at ", s, " ", w.sector_key(w.cell_of(p.position)))
 	ok(lost == 0 and names.size() == list.size() and list.size() > 60, "%d places, went to %d, %d lost" % [list.size(), went, lost])
-	for n in ["교도소", "종합운동장", "놀이공원", "동물원", "대학병원", "지하철역", "멈춰 선 막차", "승강장 장터", "불탄 마을"]: if not names.has(n): ok(false, "no " + n)
+	for n in ["교도소", "종합운동장", "놀이공원", "동물원", "대학병원", "지하철역 승강장", "멈춰 선 막차", "승강장 장터", "불탄 마을"]: if not names.has(n): ok(false, "no " + n)
+## 좌표로 가기와 지하철역 입구
+func coords(m) -> void:
+	var p = m.player; var a = m.admin; var w = m.world; quiet(m); ok(a.go_to("5, 5").contains("먼저") and a.go_gate().contains("먼저"), "not without the mode"); var o: Vector2i = w.start_cell
+	await tapkey(KEY_F4); var panel = m.hud.admin; panel.show_tab(0); ok(not panel.spot.visible, "only on the travel tab"); panel.show_tab(9); await wait(0.1); ok(panel.spot.visible, "a box to type in")
+	# 진짜로 적고 Enter
+	var from: Vector2 = p.position; panel.spot.grab_focus(); await wait(0.1); send(KEY_RIGHT, true); await wait(0.3); send(KEY_RIGHT, false); ok(p.position == from and panel.typing(), "arrows move the caret, not me")
+	panel.spot.text = "%d, %d" % [o.x + 900, o.y]; await tapkey(KEY_ENTER); await wait(0.3); ok(Vector2(a.here() - o - Vector2i(900, 0)).length() < 40.0 and p.can_stand_here() and not panel.typing(), "typed and went to %s" % a.here())
+	for bad in ["", "12", "a, b", "1 2 3", "-5, 40", "999999, 5", "99999999999, 5", "5, -99999"]:
+		from = p.position; var said: String = a.go_to(bad); if p.position != from or said == "": ok(false, "moved for " + bad)
+	var c := yard(m, 3, 3); a.go_to("%d %d" % [c.x + 1, c.y + 1]); ok(a.here() == c + Vector2i(1, 1), "to the very cell")
+	# 입구: 땅 위 계단 앞이고, 정말로 그 역으로 내려가요
+	a.go_to("%d, %d" % [o.x, o.y]); print(a.go_gate()); await wait(0.3); var here: Vector2i = a.here(); var key: Vector2i = w.sector_key(here); ok(w.plan.stops.has(key) and not w.deep and p.can_stand_here() and here == a.gate(), "at an entrance %s" % here)
+	var stairs: Array = w._sectors[key].things.keys().filter(func(s): return w.thing_at(s)["id"] == "mhole" and Traces._cheb(s, here) <= 2); ok(not stairs.is_empty(), "stairs beside me")
+	ok(w.sector_key(m.underground.partner(stairs[0])) == Subway.down(key), "they lead to the platform"); var shut: bool = m.underground.shut(Subway.down(key)); ok(a.go_gate().contains("막아 놨다") == shut and m.underground.cross(stairs[0]) == not shut, "says so when the way is barred"); if not w.deep: a.step(-1)
+	var below: Vector2i = a.here(); a.go_to("%d, %d" % [o.x, o.y]); a.go_to("%d, %d" % [below.x, below.y]); ok(w.deep and p.can_stand_here(), "below by number too %s" % a.here())
+	a.go_gate(); ok(not w.deep and a.here().y > 0, "and up to the entrance from below")
 ## 물건, 탈것, 시간
 func items(m) -> void:
 	var p = m.player; var a = m.admin; quiet(m); await tapkey(KEY_F4); var panel = m.hud.admin; var had := 0; var wrong := 0

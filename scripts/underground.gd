@@ -134,13 +134,16 @@ func cross(stair: Vector2i) -> bool:
 	return true
 
 
+## 계단 밑이 막힌 승강장인지
+func shut(key: Vector2i) -> bool:
+	return key.y < 0 and Subway.folk(world.plan, key) != "" and main.forts.alive(key) and main.forts.mood(key) < 3
+
+
 ## 아래 승강장에 사람들이 살면 계단 밑을 막아 뒀어요. 얼굴을 익힌 뒤에는 열어 줘요. 안에서 나가는 사람은 안 막아요
 func _barred(key: Vector2i) -> bool:
-	if key.y >= 0:
+	if not shut(key):
 		return false
 	var kind := Subway.folk(world.plan, key)
-	if kind == "" or not main.forts.alive(key) or main.forts.mood(key) >= 3:
-		return false
 	if world.now >= _said:
 		_said = world.now + 5.0 * world.rush
 		Sfx.play("bash", player.position, -14.0, 1.2)
