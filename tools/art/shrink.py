@@ -111,7 +111,7 @@ def prop(path):
     r = 2 if name[0] not in "vw" else (1.5 if cw <= 140 else (1.25 if cw <= 240 else 1))      # 큰 차는 조금 작게
     if name[0] == "m" and max(cw, ch) >= 800 and name[2:].rsplit("_", 1)[0] in GIANT:
         r = 1.5
-    if re.match("m_(liner|cargojet|jetwreck)", name):
+    if re.match("m_(liner|cargojet|jetwreck|lifter)", name):
         r = 1.25      # 여객기는 종류와 방향이 많아서 조금 작게
     rgb, mat = load(path)
     dark = small((mat == 14).astype(np.float32), round(mat.shape[1] / SS), round(mat.shape[0] / SS))

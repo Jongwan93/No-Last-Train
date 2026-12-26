@@ -288,6 +288,15 @@ const TYPES := {
 		"roof": Color("4f6a80"), "wall": Color("9aa8b0"), "floor": Color("66686a")},
 	"barracks": {"name": "막사", "sign": true, "split": 1, "rooms": ["dorm", "dorm", "infirmary", "dorm"],
 		"roof": Color("4f5a3c"), "wall": Color("7a8262"), "floor": Color("62604e")},
+	# 초대형 군부대 (garrison.gd)
+	"armyhq": {"name": "사령부", "most": 5, "bath": true, "rooms": ["office", "armsroom", "office", "storage"], "floors": [3, 4],
+		"roof": Color("5a604e"), "wall": Color("b4b09a"), "floor": Color("76746a")},
+	"armyhall": {"name": "위병소", "low": true, "rooms": ["office", "armsroom"],
+		"roof": Color("4f5a3c"), "wall": Color("8a8e74"), "floor": Color("6a685c")},
+	"messhall": {"name": "취사장", "low": true, "rooms": ["messhall", "cookroom"],
+		"roof": Color("5a6248"), "wall": Color("a8a68e"), "floor": Color("7a786c")},
+	"armypx": {"name": "군 매점", "low": true, "rooms": ["storage"],
+		"roof": Color("55604a"), "wall": Color("b0ae98"), "floor": Color("7c7a70")},
 	"armory": {"name": "무기고", "sign": true, "split": 1, "rooms": ["armydepot", "armydepot", "office"],
 		"roof": Color("40482f"), "wall": Color("6a7050"), "floor": Color("54534a")},
 	# 교도소 (prison.gd). 수용동은 2층짜리 복도 양옆에 감방이 늘어서요

@@ -296,14 +296,14 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 		var at := to * (Vector2(plan.park["castle"]) + Vector2(0.5, 0.5)) - Vector2(wide * 0.5, 12.0)
 		taken.append(Rect2(at - Vector2(4, 17), Vector2(wide + 8, 23)))
 		_say(at, Park.NAME, 17, Color("ffd0ec"))
-	for one: Dictionary in plan.airports if zoom >= 4.5 else []:
+	for one: Dictionary in plan.airports + plan.bases if zoom >= 4.5 else []:
 		var spot := Vector2(one["at"]) + Vector2(one["size"]) * 0.5
 		if maps.shows(Vector2i(spot)):
 			var what := Airport.title(one)
 			var wide := font().get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 			var at := to * spot - Vector2(wide * 0.5, 0.0)
 			taken.append(Rect2(at - Vector2(4, 17), Vector2(wide + 8, 23)))
-			_say(at, what, 17, Color("bfe6ff"))
+			_say(at, what, 17, Color("bfe6ff") if one["kind"] == "port" else Color("ffc0a8"))
 	if zoom >= 5.0:
 		for key: Vector2i in plan.places:
 			var kind: String = plan.places[key]

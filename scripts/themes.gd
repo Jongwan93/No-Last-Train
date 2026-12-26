@@ -28,11 +28,16 @@ const SIZE := {
 	"linera0": [38, 38, 414], "linera0w": [38, 38, 170], "linerb0": [38, 38, 414], "linerb0w": [38, 38, 170], "linera1": [38, 38, 414], "linera1w": [38, 38, 170], "linerb1": [38, 38, 414], "linerb1w": [38, 38, 170], "linera2": [38, 38, 414], "linera2w": [38, 38, 170], "linerb2": [38, 38, 414], "linerb2w": [38, 38, 170], "linera3": [38, 38, 414], "linera3w": [38, 38, 170], "linerb3": [38, 38, 414], "linerb3w": [38, 38, 170],
 	"cargojet0": [38, 38, 414], "cargojet0w": [38, 38, 170], "cargojet1": [38, 38, 414], "cargojet1w": [38, 38, 170], "jetwreck": [38, 38, 414], "bridge0": [11, 4, 220], "bridge1": [4, 11, 220], "bridge2": [11, 4, 220], "bridge3": [4, 11, 220],
 	"atc": [8, 8, 1662], "radar": [5, 5, 456], "windsock": [2, 2, 218], "ilsmast": [12, 1, 68], "papi": [4, 1, 18], "bagtrain": [10, 2, 62], "airstairs": [6, 2, 162], "fueltruck": [8, 2, 88], "beltloader": [5, 2, 88], "airboxes": [4, 3, 60],
+	# 초대형 군부대 (garrison.gd)
+	"lifter0": [26, 26, 210], "lifter1": [26, 26, 210], "lifter2": [26, 26, 210], "lifter3": [26, 26, 210], "basegate": [22, 8, 214], "sentrybox": [2, 2, 108], "boomgate": [8, 1, 44], "guardtower": [3, 3, 364], "flagpole": [2, 2, 524], "oldtank": [9, 5, 128],
+	"howitzer": [8, 3, 122], "rocketrig": [9, 3, 124], "shellrack": [4, 2, 60], "igloo": [10, 14, 176], "berm": [16, 4, 110], "pillbox": [6, 5, 84], "hardshelter": [16, 14, 240], "radome": [8, 8, 354], "uplink": [6, 6, 290], "basetank": [6, 6, 642],
+	"climbtower": [6, 3, 348], "logbars": [7, 2, 60], "ropenet": [5, 1, 172], "targets": [2, 1, 82], "firingline": [16, 4, 124], "podium": [12, 6, 160],
 	"checkin": [12, 4, 106], "selfkiosk": [4, 1, 64], "flightboard": [8, 1, 174], "xray": [4, 6, 100], "bagbelt": [11, 6, 132], "gateseat": [6, 2, 40], "gatedesk": [4, 2, 152], "dutyfree": [7, 3, 108], "queue": [6, 3, 38], "airplanter": [4, 2, 58], "paperplanes": [6, 6, 306],
 }
 ## 가로와 세로 두 쪽으로 다 놓는 것들. 나머지는 가로(0)만 구워요
 const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot", "curtainwall", "gatehouse", "armor", "parkgate", "sboard", "dugout", "ticketbox", "foodstand",
-	"ilsmast", "papi", "bagtrain", "airstairs", "fueltruck", "beltloader", "airboxes", "checkin", "selfkiosk", "flightboard", "xray", "bagbelt", "gateseat", "gatedesk", "dutyfree", "queue", "airplanter"]
+	"ilsmast", "papi", "bagtrain", "airstairs", "fueltruck", "beltloader", "airboxes", "checkin", "selfkiosk", "flightboard", "xray", "bagbelt", "gateseat", "gatedesk", "dutyfree", "queue", "airplanter",
+	"basegate", "boomgate", "howitzer", "rocketrig", "shellrack", "igloo", "berm", "pillbox", "hardshelter", "climbtower", "logbars", "ropenet", "targets", "firingline", "podium", "oldtank"]
 
 ## 도시 이름 → 성격. 이름은 등급 차례로 붙어서 (region.gd) 처음 아홉은 늘 큰 도시예요
 const TOWN := {

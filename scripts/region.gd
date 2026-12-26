@@ -48,7 +48,8 @@ var stops := {}                    # 지하철역이 있는 지상 구역 → {"
 var stadium := Vector2i(-1, -1)     # 종합운동장의 왼쪽 위 구역 (stadium.gd)
 var venues := {}                    # 구역 → 거기 걸친 경기장이나 볼링장 (venue.gd)
 var airports: Array[Dictionary] = []   # 큰 도시마다 하나씩 있는 공항 (airport.gd)
-var ports := {}                     # 구역 → 거기 걸친 공항
+var bases: Array[Dictionary] = []      # 외딴 벌판의 초대형 군부대 다섯 곳 (garrison.gd)
+var ports := {}                     # 구역 → 거기 걸친 공항이나 군부대
 var burrows := {}                  # 굴의 벽을 뚫고 살던 자리가 있는 지상 구역 → 종류 (burrows.gd)
 var park := {}                     # 놀이동산: {"rect", "gate", "dir", "castle", "cells": 구역 → 배치} (park.gd)
 var shafts := {}                   # 선로에서 올라오는 비상구가 있는 구역
@@ -89,6 +90,7 @@ func _init(p_seed: int) -> void:
 	Places.beyond(self)
 	Venue.claim(self)
 	Airport.claim(self)
+	Garrison.claim(self)
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:

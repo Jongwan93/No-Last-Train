@@ -151,6 +151,8 @@ static func _way(plan: Region, one: Dictionary, t: Dictionary) -> Array:
 
 
 static func title(one: Dictionary) -> String:
+	if one["kind"] == "camp":
+		return Garrison.title(one)
 	return "%s 국제공항" % one["name"]
 
 
@@ -197,6 +199,8 @@ static func surf(one: Dictionary, u: int, v: int) -> int:
 	var row := v >> 6
 	var link := lu >= 22 and lu < 42 and (su % 3 == 1 or su == 0 or su == int(one["long"]) - 1) and u > 24 and u < end - 24
 	match String(one["rows"][row]):
+		"camp":
+			return Garrison.surf(one, u, v)
 		"land":
 			if v < 4:
 				return ROAD
@@ -339,6 +343,8 @@ static func pieces(one: Dictionary) -> Array:
 
 
 static func _set_out(one: Dictionary) -> Array:
+	if one["kind"] == "camp":
+		return Garrison.pieces(one)
 	var out: Array = []
 	var rows: Array = one["rows"]
 	var term := rows.find("term") * 64
@@ -453,7 +459,10 @@ static func lay(s: Sector, rng: RandomNumberGenerator, plan: Region) -> void:
 				if s.has(c) and s.tile_at(c) != "J":
 					var under := s.tile_at(c)
 					s.set_tile(c, "J")
-					s.things[c] = {"id": "airjet", "rot": 0, "under": under if under == "," else ".", "low": true}
+					s.things[c] = {"id": e.get("as", "airjet"), "rot": 0, "under": under if under == "," else ".", "low": true}
+	if one["kind"] == "camp":
+		Garrison.lay(s, rng, one)
+		return
 	_fences(s, one)
 	var mid := local(one, Vector2i(s.ox + 32, s.oy + 32))
 	var su := mid.x >> 6
@@ -847,6 +856,8 @@ static func ground(v: IsoView, x: int, y: int, tile: String, one: Dictionary) ->
 			v._m.tiled(Art.at("floor_tile"), pts, near, col)
 		return true
 	match what:
+		Garrison.DIRT:
+			v._m.tiled(Art.at("sand"), pts, near, Color("a08a66" if Garrison.zone(one, p.x >> 6, p.y >> 6) != "A" or one["fate"] != Garrison.BLAST else "5e5146").darkened(0.06 + blot * 2.0 + 0.03 * (Region._hash(x >> 2, y >> 2) % 3)))
 		APRON:
 			v._m.tiled(Art.at("floor_bare"), pts, near, Color("b3b1a8").darkened(0.03 + blot + 0.02 * (Region._hash(x >> 3, y >> 3) % 4)))
 			for e: Array in [[x & 7, 0, 3], [y & 7, 0, 1]]:      # 콘크리트 판 사이의 이음매
@@ -914,6 +925,8 @@ static func _lines(one: Dictionary) -> Dictionary:
 		for y in range(floori(r.position.y / 64.0), ceili(r.end.y / 64.0)):
 			for x in range(floori(r.position.x / 64.0), ceili(r.end.x / 64.0)):
 				out.get_or_add(Vector2i(x, y), []).append([r, col])
+	if one["kind"] == "camp":
+		Garrison.lines(one, add)
 	var end := int(one["long"]) * 64
 	var rows: Array = one["rows"]
 	for row in rows.size():
@@ -1013,7 +1026,7 @@ static func looks(v: IsoView) -> void:
 		return
 	var here := v.world.cell_of(v.player.position)
 	var up: bool = v.player.level > 0 or v.player.flying or v.world.floors.now > 0 or here.y < 0
-	for one: Dictionary in plan.airports:
+	for one: Dictionary in plan.airports + plan.bases:
 		var r := Rect2i(one["at"] * 64, one["size"] * 64)
 		if not r.grow(140).has_point(here):
 			continue
@@ -1244,6 +1257,8 @@ static func draw_row(v: IsoView, d: int) -> void:
 
 ## 지붕 위의 큰 글씨: 보는 사람 쪽의 긴 처마 한가운데. [시작점, 끝점, 대각선, 그림, 높이]
 static func sign_of(one: Dictionary) -> Array:
+	if one["kind"] == "camp":
+		return Garrison.sign_of(one)
 	var face: int = one["face"]
 	var term: int = one["rows"].find("term") * 64
 	var mid := (int(one["t0"]) + int(one["t1"])) * 32.0
@@ -1264,16 +1279,18 @@ static func _draw_sign(v: IsoView, s: Array) -> void:
 	var a := v._iso_t(s[0].x, s[0].y) - Vector2(0, s[4])
 	var b := v._iso_t(s[1].x, s[1].y) - Vector2(0, s[4])
 	var high: float = a.distance_to(b) * e[2].y / e[2].x
-	for i in 9:                          # 글씨를 받치는 쇠틀
+	for i in 9 if s.size() == 5 else 0:      # 글씨를 받치는 쇠틀
 		var p := a.lerp(b, i / 8.0)
 		v._m.line(p + Vector2(0, 40), p - Vector2(0, high + 4), Color("4a5358"), 3.0)
-	for z: float in [0.0, high]:
+	for z: float in [0.0, high] if s.size() == 5 else []:
 		v._m.line(a - Vector2(0, z), b - Vector2(0, z), Color("4a5358"), 2.5)
 	var size: Vector2 = e[2]
 	for k in 2:
 		var off := Vector2(3, 3) * (1 - k)
+		if s.size() == 6 and k == 0:
+			continue
 		v._m.quad(e, PackedVector2Array([a + off - Vector2(0, high), b + off - Vector2(0, high), b + off, a + off]),
-			PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]), Color("f4f4ee") if k == 0 else (Color("1d4a7c") if v._dusk() < 0.5 else Color("12304f")))
+			PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]), Color("f4f4ee") if k == 0 else Color("e8dfb8") if s.size() == 6 else (Color("1d4a7c") if v._dusk() < 0.5 else Color("12304f")))
 
 
 ## 화면 아래로 벗어나 있어도 솟은 데가 보이는 자리들 (iso_view.gd의 _find_talls)
@@ -1309,4 +1326,4 @@ static func talls(world: WorldMap, sec: Sector) -> Array:
 ## 지도의 한 점 (칸 좌표)
 static func tint(one: Dictionary, c: Vector2i) -> Color:
 	var p := local(one, c)
-	return [Color("7f9a5c"), Color("4c4f54"), Color("83868a"), Color("b4b2a9"), Color("e9ecee"), Color("d6cfb8"), Color("c4bfb0"), Color("9a978e")][surf(one, p.x, p.y)]
+	return [Color("7f9a5c"), Color("4c4f54"), Color("83868a"), Color("b4b2a9"), Color("e9ecee"), Color("d6cfb8"), Color("c4bfb0"), Color("9a978e"), Color("a8946e")][surf(one, p.x, p.y)]

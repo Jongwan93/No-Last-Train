@@ -356,7 +356,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		if site == "" and s.ash == 0:
 			Themes.lawn(s, own)
 	s.stamp_solid()
-	var busy := s.kind != Region.WILD or s.place == "military"
+	var busy := s.kind != Region.WILD or s.place == "military" or s.place.begins_with("mil_")
 	s._crates(rng, 11 if busy else 2, 12 if busy else 1, 4)
 	if core == 0 or whole:
 		s._pave()

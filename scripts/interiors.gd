@@ -54,6 +54,10 @@ const PLANS := {
 	"cellblock": [{"shape": "cells", "hall": "guardroom", "rooms": []}],
 	"prisonhall": [{"shape": "spine", "bw": 4, "bd": 4, "hall": "policelobby", "rooms": ["armsroom", "cubiclehall", "infirmary", "staffroom"]}],
 	"prisonmess": [{"shape": "open", "hall": "messhall", "rooms": ["cookroom", "storage"]}],
+	"armyhq": [{"shape": "spine", "bw": 7, "bd": 6, "hall": "officelobby", "rooms": ["cubiclehall", "meeting", "armsroom", "cubiclehall", "staffroom", "bath"]}],
+	"armyhall": [{"shape": "open", "hall": "policelobby", "rooms": ["armsroom", "bath"]}],
+	"messhall": [{"shape": "open", "hall": "messhall", "rooms": ["cookroom", "storage"]}],
+	"armypx": [{"shape": "open", "hall": "market", "rooms": ["storage", "bath"]}],
 	"police": [{"shape": "spine", "bw": 6, "bd": 5, "hall": "policelobby", "rooms": ["cubiclehall", "armsroom", "cells", "cubiclehall", "armsroom"]}],
 }
 
@@ -129,7 +133,7 @@ const ROOM_LOOK := {
 const BASE_LOOK := {
 	"karaoke": "karahall", "hostess": "vip", "pcbang": "pc", "bar": "pub", "cafe": "cafe", "convenience": "conv", "grocer": "market", "bookstore": "book", "restaurant": "eat",
 	"bbq": "grill", "chinese": "china", "academy": "class", "school": "class", "hospital": "hosp", "unimain": "hosp", "uniward": "hosp", "unicancer": "hosp", "unier": "hosp", "unibirth": "baby", "passage": "hosp", "mall": "lobby", "department": "dept", "hotel": "hotel", "motel": "motel", "castle": "royal",
-	"office": "office", "police": "lobby", "prisonhall": "lobby", "cellblock": "jail", "prisonmess": "jail", "prisonwork": "store", "shop": "shop", "warehouse": "store", "depot": "store", "factory": "works", "ramenworks": "works", "drinkworks": "works", "canworks": "works", "carworks": "works", "clothworks": "works", "woodworks": "works", "tvworks": "works", "steelworks": "heat", "pillworks": "clean", "partworks": "works", "chipworks": "clean", "powerhall": "works", "chipoffice": "lobby", "refinery": "lobby", "garage": "store", "museum": "dept", "terminal": "lobby",
+	"office": "office", "police": "lobby", "prisonhall": "lobby", "cellblock": "jail", "prisonmess": "jail", "armyhq": "office", "armyhall": "lobby", "messhall": "jail", "armypx": "market", "prisonwork": "store", "shop": "shop", "warehouse": "store", "depot": "store", "factory": "works", "ramenworks": "works", "drinkworks": "works", "canworks": "works", "carworks": "works", "clothworks": "works", "woodworks": "works", "tvworks": "works", "steelworks": "heat", "pillworks": "clean", "partworks": "works", "chipworks": "clean", "powerhall": "works", "chipoffice": "lobby", "refinery": "lobby", "garage": "store", "museum": "dept", "terminal": "lobby",
 }
 
 ## 가구 놓는 차례. 자리가 없거나 문을 막으면 알아서 건너뛰어요.

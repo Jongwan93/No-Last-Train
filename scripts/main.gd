@@ -2069,7 +2069,8 @@ func _day_kind(rng: RandomNumberGenerator, cell: Vector2i) -> String:
 		return kind
 	# 보통 놈들 사이에도 몸이 부푼 놈, 허리 아래가 없는 놈, 군복을 입은 놈이 섞여 있어요
 	var site: String = world.plan.sites.get(world.sector_key(cell), "")
-	if world.plan.places.get(world.sector_key(cell), "") == "military" or site in ["fort_post", "fort_army"]:
+	var spot: String = world.plan.places.get(world.sector_key(cell), "")
+	if spot == "military" or spot.begins_with("mil_") or site in ["fort_post", "fort_army"]:
 		return "soldier" if rng.randf() < 0.6 else kind
 	var r := rng.randf()
 	# 아기를 안은 채 변한 엄마. 도시를 며칠 돌아다녀도 한 번 볼까 말까예요

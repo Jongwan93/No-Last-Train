@@ -112,8 +112,58 @@ func ports(m) -> void:
 			for e in one["way"]: bad += int(p.roads_at(e[0]) & e[1] == 0)
 			for k in 200:         # 돌린 도면은 다시 돌리면 제자리예요
 				var c := Vector2i(one["at"]) * 64 + Vector2i(k * 7 % (one["size"].x * 64), k * 13 % (one["size"].y * 64)); var q := Airport.local(one, c); bad += int(Airport.area(one, Rect2i(q, Vector2i.ONE)).position != c)
-		for k in p.ports: bad += int(p.kind_at(k) != Region.WILD or not p.town_at(k).is_empty() or p.is_wet(k) or p.sites.has(k) or p.stops.has(k) or p.venues.has(k) or not String(p.places[k]).begins_with("air_"))
-		ok(names.size() == 10 and p.ports.size() == n and bad == 0, "outside the city, on dry land (%d bad)" % bad); ok(Region.new(sd).ports.keys() == p.ports.keys(), "same seed, same airports")
+		for k in p.ports: if p.ports[k]["kind"] == "port": bad += int(p.kind_at(k) != Region.WILD or not p.town_at(k).is_empty() or p.is_wet(k) or p.sites.has(k) or p.stops.has(k) or p.venues.has(k) or not String(p.places[k]).begins_with("air_"))
+		ok(names.size() == 10 and p.ports.values().filter(func(o): return o["kind"] == "port").size() == n and bad == 0, "outside the city, on dry land (%d bad)" % bad); ok(Region.new(sd).ports.keys() == p.ports.keys(), "same seed, same airports")
+	await process_frame
+## 초대형 군부대: 지도마다 다섯 곳, 모든 마을에서 멀찍이, 길로 이어져 있어요. 작은 군부대도 마을에 안 붙어요
+func bases(m) -> void:
+	for sd in [777, 5, 1, 42, 12, 99]:
+		var p := Region.new(sd); var bad := 0; var works := {}; var fates := {}; var near := 999.0; ok(p.bases.size() == 5, "seed %d: %d bases" % [sd, p.bases.size()])
+		for one in p.bases:
+			works[one["work"]] = true; fates[one["fate"]] = true; near = minf(near, Garrison.gap(p, Rect2i(one["at"], one["size"])))
+			for e in one["way"]: bad += int(p.roads_at(e[0]) & e[1] == 0)
+			for y in one["size"].y: for x in one["size"].x:
+				var k: Vector2i = one["at"] + Vector2i(x, y); bad += int(p.ports.get(k) != one or p.kind_at(k) != Region.WILD or not p.town_at(k).is_empty() or p.is_wet(k) or p.sites.has(k) or p.stops.has(k) or p.venues.has(k) or not String(p.places[k]).begins_with("mil_"))
+			var back: Vector2i = one["way"][-1][0]; var seen := {back: true}; var queue := [back]; var met := false      # 그 길을 따라가면 마을이 나와요
+			while not queue.is_empty() and not met:
+				var k: Vector2i = queue.pop_back(); met = not p.town_at(k).is_empty()
+				for e in [[Vector2i.RIGHT, 2, k], [Vector2i.LEFT, 2, k + Vector2i.LEFT], [Vector2i.DOWN, 1, k], [Vector2i.UP, 1, k + Vector2i.UP]]:
+					if p.has(k + e[0]) and p.roads_at(e[2]) & e[1] and not seen.has(k + e[0]): seen[k + e[0]] = true; queue.append(k + e[0])
+			ok(met, "%s is on a road to a town" % one["name"])
+		ok(works.size() == 5 and fates.size() == 5 and bad == 0 and near >= 7.0, "all different, %.0f sectors from any town (%d bad)" % [near, bad]); ok(Region.new(sd).bases == p.bases, "same seed, same bases")
+		var posts := p.places.keys().filter(func(k): return p.places[k] == "military"); var least: float = posts.map(func(k): return Garrison.gap(p, Rect2i(k, Vector2i.ONE))).min(); ok(posts.size() >= 3 and least >= 8.0, "%d small posts, %.1f sectors out" % [posts.size(), least])
+	await process_frame
+## 지은 모양: 정문으로 걸어 들어가 어느 구역이든 닿고, 전차와 헬기와 탄약고가 넉넉하고, 활주로는 비어 있어요
+func baseland0(m) -> void: await _camp([0, 1])
+func baseland1(m) -> void: await _camp([2, 3, 4])
+func _camp(which: Array) -> void:
+	var p := Region.new(777)
+	for no in which:
+		var one: Dictionary = p.bases[no]; var tiles := {}; var slow := 0; var foes := 0; var piles := 0; var blocked := 0; var kinds := {}; var props := {}; var types := {}
+		for y in one["size"].y: for x in one["size"].x:
+			var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, one["at"] + Vector2i(x, y)); slow = maxi(slow, Time.get_ticks_msec() - t0); foes += s.foes.size(); piles += s.loot.size()
+			for j in 4096: tiles[Vector2i(s.ox + j % 64, s.oy + j / 64)] = s.tiles[j]
+			for c in s.things: var id: String = s.things[c].get("m", s.things[c]["id"]); props[id] = props.get(id, 0) + 1
+			for v in s.vehicles: kinds[v["kind"]] = kinds.get(v["kind"], 0) + 1; blocked += int(Airport.surf(one, Airport.local(one, Vector2i(int(v["x"] / 48.0), int(v["y"] / 48.0))).x, Airport.local(one, Vector2i(int(v["x"] / 48.0), int(v["y"] / 48.0))).y) == Airport.RUNWAY)
+			for b in s.buildings: types[b["type"]] = types.get(b["type"], 0) + 1
+		var at := func(u: int, v: int) -> Vector2i: return Airport.area(one, Rect2i(u, v, 1, 1)).position
+		for v in range(7 * 64 + 10, 7 * 64 + 54): for u in range(40, 14 * 64 - 40): blocked += int(tiles[at.call(u, v)] != ".")
+		ok(blocked == 0 and slow < 900, "%s: runway clear (%d), %d ms at worst" % [one["name"], blocked, slow])
+		var from: Vector2i = at.call(6 * 64 + 24, 1); var seen := {from: true}; var queue := [from]
+		while not queue.is_empty():
+			var c: Vector2i = queue.pop_back()
+			for d in WorldMap.DIRS:
+				var nb: Vector2i = c + d
+				if not seen.has(nb) and ".,:fod".contains(tiles.get(nb, "#")): seen[nb] = true; queue.append(nb)
+		var shut := []
+		for row in range(1, 11): for su in 14:
+			var open := 0; var got := 0
+			for v in range(row * 64 + 8, row * 64 + 58, 3): for u in range(su * 64 + 8, su * 64 + 58, 3): var c: Vector2i = at.call(u, v); if ".,".contains(tiles[c]): open += 1; got += int(seen.has(c))
+			if open < 40 or got < open * 0.95: shut.append([su, row, open, got])
+		ok(shut.is_empty(), "every zone is reached from the gate %s" % [shut])
+		var tanks: int = kinds.get("tank", 0) + kinds.get("apc", 0) + kinds.get("spg", 0); ok(tanks > 8 and types.get("barracks", 0) >= 24 and types.has("armyhq") and types.has("messhall") and types.has("hospital"), "%d tanks and carriers, %s" % [tanks, types])
+		ok(foes > 200 and piles > 80 and Garrison.pieces(one).size() >= 5, "%d dead, %d piles, %d aircraft" % [foes, piles, Garrison.pieces(one).size() - 1])
+		ok(["guardtower", "igloo", "pillbox", "targets", "firingline", "climbtower", "radome", "bigtank", "oldtank", "podium", "twall", "hardshelter", "gatepost"].all(func(i): return props.has(i)) and props.get("igloo", 0) > 30, "all in place: %d magazines, %d towers %s" % [props.get("igloo", 0), props.get("guardtower", 0), ["guardtower", "igloo", "pillbox", "targets", "firingline", "climbtower", "radome", "bigtank", "oldtank", "podium", "twall", "hardshelter", "gatepost"].filter(func(i): return not props.has(i))])
 	await process_frame
 ## 지은 모양: 도시 쪽 길에서 터미널을 지나 활주로까지 걸어가고, 유리벽과 비행기는 못 지나가요. 활주로는 끝까지 비어 있어요
 func portland(m) -> void:
