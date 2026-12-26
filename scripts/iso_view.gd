@@ -1217,8 +1217,7 @@ func _draw_fallen(d: Dictionary, at: Vector2, alpha: float, rot: float) -> void:
 	if int(d.get("n", -1)) >= 0 and world.depth_at(world.from_iso(at + Vector2(_ox, _oy))) < 0.12:
 		_m.sprite(Art.at("pool%d" % (int(d["n"]) % 4)), at, Color(1, 1, 1, 0.9 * alpha))
 	var own: Array = Aftermath.look_of(d["who"], int(d["salt"]), HAIR) if Aftermath.PEOPLE.has(d["who"]) else _zombie_tint(d["who"], int(d["salt"]))
-	var way := posmod(roundi(float(d["look"]) / (PI / 4.0)), 8)
-	for lay: Array in Art.layers(own[0], d["pose"], way):
+	for lay: Array in Art.layers(own[0], d["pose"], Art.turned(own[0], d["pose"], Vector2.from_angle(float(d["look"])))):
 		var c: Color = own[1][lay[0]].lerp(Color("3d3a2c"), rot)
 		c.a = alpha
 		_m.sprite(lay[1], at, c)

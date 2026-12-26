@@ -227,7 +227,7 @@ static func layers(v: IsoView, id: String, main: Vector2i, o: Vector2, mid: Vect
 				for i in 7:
 					var a := TAU * i / 7.0 + 0.3 + turn * 0.55
 					if int(cos(a) + sin(a) > 0.0) == front:
-						_pic(out, "Rcup%d/%d" % [i, posmod(roundi((a + turn * (1.7 if i % 2 else -1.3)) / TAU * 8.0), 8)], _p(o, 3 + cos(a) * 1.95, 3 + sin(a) * 1.95, 7.4))
+						_pic(out, "Rcup%d/%d" % [i, posmod(roundi((a + turn * (1.7 if i % 2 else -1.3)) / TAU * 32.0), 32)], _p(o, 3 + cos(a) * 1.95, 3 + sin(a) * 1.95, 7.4))
 				if front == 0:
 					_pic(out, "Rteacup_m/0", mid)
 		"swing": _swing(out, o, mid, spin, turn)
@@ -327,7 +327,7 @@ static func _swing(out: Array, o: Vector2, mid: Vector2, spin: float, turn: floa
 				continue
 			var seat := _p(o, 3 + c * r, 3 + s * r, z)
 			_line(out, _p(o, 3 + c * 1.95, 3 + s * 1.95, 148), seat - Vector2(0, 12), Color(0.55, 0.57, 0.58), 1.2)
-			_pic(out, "Rchair%d/%d" % [i % 2, posmod(roundi((a + PI * 0.5) / TAU * 8.0), 8)], seat)
+			_pic(out, "Rchair%d/%d" % [i % 2, posmod(roundi((a + PI * 0.5) / TAU * 32.0), 32)], seat)
 
 
 ## 낙하탑의 의자가 지금 얼마나 올라가 있는지 (픽셀)

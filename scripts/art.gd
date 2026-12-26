@@ -192,6 +192,12 @@ static func _way(who: String, look: Vector2, anim: String) -> Array:
 	return [d / 2, HALF if d % 2 == 1 else 0]
 
 
+## 한 방향이 n장인 동작의 i번째 장. 사이 방향까지 열여섯 방향이에요
+static func turned(who: String, anim: String, look: Vector2, n := 1, i := 0) -> int:
+	var way := _way(who, look, anim)
+	return way[0] * n + i + way[1]
+
+
 ## 짐승의 모습 → [동작 이름, 몇 번째 장]
 static func beast(who: String, look: Vector2, anim: String, ph: float, t: float, time: float) -> Array:
 	var all: Dictionary = _people.get(who, {})

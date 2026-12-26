@@ -402,6 +402,26 @@ func goals(m) -> void:
 	g.finish("sleep"); g.finish("shop"); ok(g.current().get("id", "") == "pet", "then an animal"); g.finish("pet"); ok(g.current().is_empty() and g.note() == "", "all done, line gone")
 	g.done = {}; Difficulty.show_goals = false; ok(g.note() == "", "can be hidden"); Difficulty.show_goals = true
 ## 몸 상태: 다치고, 피가 나고, 붕대를 감고, 배가 고파져요
+## 어떤 자세도, 어떤 짐승과 놀이기구도 8방향으로만 돌지 않아요
+func round(_m) -> void:
+	if not Art.ready(): ok(true, "no art here"); return
+	var few := []; var gaps := []; var seen := 0
+	for who: String in Art._people:
+		for anim: String in Art._people[who]:
+			if who == "trough" or who in ["horse", "saddle"] or anim == "horse" or anim == "ride" or anim == "scoot" or anim.begins_with("cyc") or anim == "climb" and who != "human" and who != "pack" and who != "hat": continue      # 이미 16이나 32방향이거나 쓰지 않는 것
+			seen += 1; var half: Array = Art._halves.get(who, {}).get(anim, []); var all: Array = Art._people[who][anim]
+			if half.is_empty(): few.append(who + "/" + anim)
+			elif half.size() != all.size(): gaps.append(who + "/" + anim)
+			else: for i in all.size(): if all[i].is_empty() != half[i].is_empty() and not who.begins_with("w_") and not who in ["pack", "hat"]: gaps.append("%s/%s %d" % [who, anim, i])
+	ok(seen > 200 and few.is_empty(), "%d poses, all with sixteen directions %s" % [seen, few]); ok(gaps.is_empty(), "no missing frame %s" % [gaps.slice(0, 6)])
+	for who in ["horse", "saddle"]: ok(Art._people[who]["down"].size() == 16, who)
+	for id in ["Rcup0", "Rcup6", "Rchair0", "Rchair1"]: ok(Art.has(id + "/31") and Art.has(id + "/0"), id + " turns in thirty-two steps")
+	for id in ["v_car", "v_bus", "v_bicycle"]: ok(Art.has(id + "/31"), id)
+	for e in [["victim", "slump"], ["rat", "run"], ["infant", "cry"], ["human", "sit"]]:
+		var n: int = Art._people[e[0]][e[1]].size() / 8; var ways := {}; for d in 16: ways[Art.turned(e[0], e[1], Vector2.from_angle(d * TAU / 16.0), n)] = true
+		ok(ways.size() == 16, "%s %s" % e)
+
+
 ## 겨눈 채 걸으면 다리가 실제로 가는 쪽으로 디뎌요: 뒷걸음, 옆걸음
 func strafe(m) -> void:
 	var c := yard(m, 12, 10); var p = m.player; var v = m.view; p.set_process(false); v.set_process(false); p.moving = true; p.aiming = true

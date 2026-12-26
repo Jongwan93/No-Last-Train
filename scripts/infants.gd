@@ -146,13 +146,13 @@ const WRAPS: Array[Color] = [Color("d8dcd4"), Color("d9c3c4"), Color("bccad4"), 
 
 func _paint(v: IsoView, id: String, salt: int, at: Vector2, bed: bool) -> void:
 	var crying := awake.has(id)
-	var way := salt % 8
+	var way := Vector2.from_angle(salt % 16 * PI / 8.0)
 	var n := Art.layers("infant", "cry", 0).size()
 	if n == 0:
 		return
 	var tint := Art.tints(WRAPS[salt % 4], Color("a3a392"), WRAPS[salt % 4], WRAPS[salt % 4], Color("4a4038"), WRAPS[salt % 4].lightened(0.15))
 	var covered := float(hushed.get(id, -1.0)) > world.now
-	for lay: Array in Art.layers("infant", "hush" if covered else "cry", way if covered else way * 4 + (int(v._time * 7.0) % 4 if crying else 0)):
+	for lay: Array in Art.layers("infant", "hush" if covered else "cry", Art.turned("infant", "hush", way) if covered else Art.turned("infant", "cry", way, 4, int(v._time * 7.0) % 4 if crying else 0)):
 		v._m.sprite(lay[1], at, tint[lay[0]], 1.3 if bed else 1.85)
 
 

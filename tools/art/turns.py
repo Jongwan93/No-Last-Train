@@ -5,7 +5,8 @@
   godot --path . -s res://tools/art/bake_people.gd -- <폴더>/whole human legs0,legs1,legs2,legs3
   python turns.py <폴더> <assets/art 폴더>          (끝에 add를 붙이면 있던 turns.png의 아래에 이어 붙여요. 새 동작을 더할 때)
 whole에 든 것은 atlas.png에 없는 동작의 온전한 8방향이에요. 동작 이름 뒤에 +를 붙여 적어요.
-turns.json: 누구 -> 동작 -> [방향 * 장수 + 장] -> people.json과 같은 [재질, 일곱 숫자]들. 게임은 두 그림을 번갈아 써서 16방향이 돼요 (art.gd)"""
+turns.json: 누구 -> 동작 -> [방향 * 장수 + 장] -> people.json과 같은 [재질, 일곱 숫자]들. 게임은 두 그림을 번갈아 써서 16방향이 돼요 (art.gd).
+앉기, 눕기, 쓰러지기, 매달리기, 시신, 작은 새와 쥐까지 모두 여기에 있어야 해요. 8방향만 있는 그림을 남기지 않아요 (tests/base.gd의 round)"""
 import glob, json, os, sys
 from multiprocessing import Pool
 import numpy as np
