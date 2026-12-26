@@ -100,7 +100,7 @@ def person(raw, who):
 
 # ------------------------------------------------------------ 가구, 시설, 탈것: "이름/방향", 칠은 "이름/방향p", 그림자는 "이름/방향s"
 # 놀이동산의 아주 큰 놀이기구들 (park_props.gd). 한 장에 다 들어가게 사람과 같은 촘촘함으로 저장해요
-GIANT = {"parkgate", "megacoaster", "gianteye", "volcano", "flume", "goldhill", "geodome", "mansion"}
+GIANT = {"parkgate", "megacoaster", "gianteye", "volcano", "flume", "goldhill", "geodome", "mansion", "Rgianteye_a", "Rgianteye_b", "Rgianteye_r", "Rmegacoaster_a", "Rmegacoaster_b", "Rflume_a"}
 
 
 def prop(path):

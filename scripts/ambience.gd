@@ -34,6 +34,7 @@ var _breath := 0.0
 var _flies := 0.0                 # 가까운 시체에 끓는 파리
 var corpses: Corpses = null
 var funfair: Funfair = null
+var midway: Midway = null
 
 
 func _ready() -> void:
@@ -67,7 +68,7 @@ func _process(delta: float) -> void:
 		if id == "heart":
 			_loops[id].pitch_scale = 1.0 + 0.55 * level[id]
 		elif id == "organ" and funfair != null:
-			_loops[id].pitch_scale = funfair.music().y      # 전기가 끊기면 늘어져요
+			_loops[id].pitch_scale = _organ().y      # 전기가 끊기면 늘어져요
 		var p: AudioStreamPlayer = _loops[id]
 		if Sfx.muted or level[id] < 0.004 or p.stream == null:
 			p.stop()
@@ -104,7 +105,7 @@ func mix(inside: bool, shut: bool) -> Dictionary:
 		out["bugs"] = 0.0
 		out["howl"] = 0.1
 	out["heart"] = clampf(maxf((38.0 - player.health) / 30.0, _fear), 0.0, 1.0) if not player.dead and not player.asleep else 0.0
-	out["organ"] = funfair.music().x * lerpf(open, 1.0, 0.2) * drive if funfair != null and not world.deep else 0.0
+	out["organ"] = _organ().x * lerpf(open, 1.0, 0.2) * drive if funfair != null and not world.deep else 0.0
 	out["crowd"] = _crowd * lerpf(open, 1.0, 0.25) * (1.0 - 0.6 * rain) * drive
 	return out
 
@@ -236,3 +237,10 @@ static func _once(rate: int, secs: float, wave: Callable) -> AudioStreamWAV:
 	for i in raw.size():
 		raw[i] = wave.call(float(i) / rate, state) * minf(1.0, float(raw.size() - i) / (rate * 0.05))
 	return Sfx.pack(raw, 0.8, rate, false)
+
+
+## 놀이공원과 큰 놀이동산 가운데 더 크게 들리는 쪽의 오르간 [크기, 빠르기]
+func _organ() -> Vector2:
+	var a := funfair.music()
+	var b := midway.music() if midway != null else Vector2(0, 1)
+	return a if a.x >= b.x else b

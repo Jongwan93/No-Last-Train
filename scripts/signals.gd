@@ -68,6 +68,8 @@ func sources() -> Array:
 				out.append([at, "glow", 0.75])
 		elif id == "haven":
 			out.append([world.center_of(Traces.haven_plan(key)["door"]), "smoke", 0.4])
+	if main.midway.powered():                   # 불을 켠 놀이동산은 도시 어디서나 보여요
+		out.append([main.midway.beacon(), "glow", 1.0])
 	for a: Dictionary in world.plan.ashes:      # 아직도 타는 마을
 		if Era.id != "later" and Traces._cheb(Vector2i(a["x"], a["y"]), here) <= 11:
 			var at := world.center_of(Vector2i(a["x"], a["y"]) * 64 + Vector2i(32, 32))

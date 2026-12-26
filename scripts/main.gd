@@ -65,6 +65,7 @@ var corpses: Corpses
 var infants: Infants
 var prison: Prison
 var funfair: Funfair
+var midway: Midway
 var zoo: Zoo
 var music: Music
 var garage: Garage
@@ -368,6 +369,16 @@ func _ready() -> void:
 	add_child(funfair)
 	view.funfair = funfair
 	ambience.funfair = funfair
+	midway = Midway.new()
+	midway.main = self
+	midway.world = world
+	midway.player = player
+	midway.view = view
+	add_child(midway)
+	view.midway = midway
+	view.under.append(midway)
+	view.over.append(midway)
+	ambience.midway = midway
 	zoo = Zoo.new()
 	zoo.main = self
 	zoo.world = world
@@ -583,7 +594,7 @@ func _process(delta: float) -> void:
 		fire_lamp.energy = world.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
 	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + radio.eaves.marks()
-	player.talk_hint = prison.hint() if prison.near != "" else funfair.hint() if funfair.near else forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null or bonds.near != null else (choices.hint() if infants.near == "" else infants.hint()))
+	player.talk_hint = prison.hint() if prison.near != "" else funfair.hint() if funfair.near else midway.hint() if midway.near != "" else forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null or bonds.near != null else (choices.hint() if infants.near == "" else infants.hint()))
 	hud.refresh(player)
 	_update_settlements(delta)
 	_greet_town()
@@ -674,18 +685,19 @@ func _process(delta: float) -> void:
 	# 비나 눈이 오는 날은 하늘이 흐려서 어둑하고, 번개가 치면 온 동네가 잠깐 환해져요.
 	day_light *= Color.WHITE.lerp(Color(0.86, 0.9, 0.96) if world.snowing() else Color(0.68, 0.74, 0.82), world.rain)
 	night_tint.color = day_light.lerp(Color(0.085, 0.09, 0.115) if world.deep else Color(0.13, 0.155, 0.25), world.darkness).lerp(Color(1.05, 1.12, 1.25), weather.flash * weather.flash * 0.85)
-	lamp.energy = world.darkness * 0.55
+	var shine := 1.0 - 0.7 * midway.glare      # 둘레가 환하면 내 불빛은 묻혀요
+	lamp.energy = world.darkness * 0.55 * shine
 	lamp.texture_scale = 2.6 * player.perk_f("lamp", 1.0)
 	lamp.position = world.iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H + 20)
 	# 손전등은 바라보는 쪽을 비춰요. 탈것의 전조등은 더 멀리 가요.
 	var beam := Vector2(player.look.x, player.look.y * 0.5)
 	var driving := player.vehicle != null and not player.vehicle.kind in ["bicycle", "horse", "handcar"]
-	torch.energy = world.darkness * (1.5 if driving else 1.25) if player.has_light() else 0.0
+	torch.energy = world.darkness * (1.5 if driving else 1.25) * shine if player.has_light() else 0.0
 	torch.texture_scale = (7.0 if driving else 5.0) * player.perk_f("lamp", 1.0) * (1.3 if player.lamp_on_gun() else 1.0)
 	torch.position = lamp.position
 	if beam != Vector2.ZERO:
 		torch.rotation = lerp_angle(torch.rotation, beam.angle(), minf(1.0, delta * 14.0))
-	mood.refresh(cam, world.fog, world.darkness)
+	mood.refresh(cam, world.fog, world.darkness * (1.0 - 0.7 * midway.glare))
 	mood.fall(cam, world, _roof_over_me())
 	_ash = move_toward(_ash, world.ash_near(world.cell_of(player.position)), delta * 0.25)
 	mood.smother(_ash)
@@ -748,7 +760,7 @@ func _update_street_lamps() -> void:
 	var flood := forts.floodlights() if forts != null and world.darkness > 0.05 else ([] as Array[Vector2i])
 	on = flood + on
 	var below := underground.lamps()
-	var fairs := funfair.lights() if world.darkness > 0.05 and world.floors.now == 0 else ([] as Array[Array])
+	var fairs := midway.lights() + funfair.lights() if world.darkness > 0.05 and world.floors.now == 0 else ([] as Array[Array])
 	for i in STREET_LAMPS:
 		var l := street_lamps[i]
 		if world.deep:
@@ -889,7 +901,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						_touch_pet()
 					elif player.near_lift:
 						lift.press()
-					elif player.vehicle == null and (infants.touch() or prison.touch() or funfair.touch() or forts.touch() or story.touch() or people.touch() or choices.touch() or bonds.touch()):
+					elif player.vehicle == null and (infants.touch() or prison.touch() or funfair.touch() or midway.touch() or forts.touch() or story.touch() or people.touch() or choices.touch() or bonds.touch()):
 						pass
 					elif player.near_note.x >= 0:
 						read_note()

@@ -1,5 +1,6 @@
 extends "castle_props.gd"
 ## 꿈나라 랜드의 큰 놀이기구들 (park.gd). 테마마다 하나씩 있는 아주 큰 것과, 그 둘레를 채우는 것들
+const RIDES := preload("res://scripts/rides.gd")
 const RK := 14                     # 바위
 
 
@@ -16,32 +17,9 @@ func pipe(p: Vector3, q: Vector3, r: float, col: String, mat := M) -> Array:
 	return [c.x - long * 0.5, c.y - r, c.x + long * 0.5, c.y + r, c.z - r * Z, c.z + r * Z, col, mat, 0.01, 4, 0.0, (q.z - p.z) / Z, 0.0, turn]
 
 
-## 점들을 매끄럽게 이은 길을 n 토막으로 똑같이 나눠요
+## 점들을 매끄럽게 이은 길을 n 토막으로 똑같이 나눠요 (게임도 같은 길로 열차를 굴려요)
 func smooth(points: Array, n: int, closed := true) -> Array[Vector3]:
-	var fine: Array[Vector3] = []
-	var m := points.size()
-	for i in m if closed else m - 1:
-		var at := func(k: int) -> Vector3:
-			var p: Array = points[posmod(k, m) if closed else clampi(k, 0, m - 1)]
-			return Vector3(p[0], p[1], p[2] / Z)
-		for j in 12:
-			fine.append(at.call(i).cubic_interpolate(at.call(i + 1), at.call(i - 1), at.call(i + 2), j / 12.0))
-	if closed:
-		fine.append(fine[0])
-	var total := 0.0
-	for i in fine.size() - 1:
-		total += fine[i].distance_to(fine[i + 1])
-	var out: Array[Vector3] = []
-	var gone := 0.0
-	var next := 0.0
-	for i in fine.size() - 1:
-		var step := fine[i].distance_to(fine[i + 1])
-		while next <= gone + step + 0.0001 and out.size() <= n:
-			var p := fine[i].lerp(fine[i + 1], (next - gone) / maxf(step, 0.0001))
-			out.append(Vector3(p.x, p.y, p.z * Z))
-			next += total / n
-		gone += step
-	return out
+	return RIDES.smooth(points, n, closed)
 
 
 ## 두 줄 레일
@@ -123,16 +101,7 @@ func park() -> Dictionary:
 		row += [cz(u, 3.5, 0.32, 0, 16, TRIM, O), ball(u, 3.5, 0.42, 12, 40, "4a8a3a", L)]
 	out["parkgate"] = row
 	# ---------------------------------------------------------------- 질주: 한 구역을 다 쓰는 롤러코스터
-	var loop: Array = []
-	for i in range(0, 9):
-		var a := -PI * 0.5 + TAU * i / 8.0
-		loop.append([13.0 + cos(a) * 3.0, 9.2 - i * 0.16, 150 + sin(a) * 128])
-	var spin: Array = []
-	for i in range(0, 9):
-		var a := PI * 0.5 - TAU * i / 7.0
-		spin.append([27.2 + cos(a) * 4.0, 7.4 + sin(a) * 2.9, 58 + i * 12.0])
-	row = track([[5, 12.7, 18], [12, 12.8, 18], [20, 12.9, 18], [28, 12.7, 20], [32.4, 11.4, 30], [33.2, 7, 48], [32.4, 2.4, 84], [28, 1.2, 190], [23.4, 1.1, 330], [20.4, 1.1, 398], [18.2, 1.1, 396], [15.6, 1.1, 250], [13.4, 1.2, 74], [11.6, 1.2, 60], [9.6, 1.2, 150], [7.4, 1.3, 224], [5.2, 1.5, 176], [2.0, 2.6, 96], [0.8, 5.2, 74], [2.2, 8.2, 48], [6, 9.4, 26]] + loop
-		+ [[17.6, 8.2, 28], [21.4, 9.6, 40]] + spin + [[30.8, 9.4, 160], [26, 11.2, 112], [20, 11.3, 60], [15, 11.1, 108], [10, 11.2, 60], [4, 11.0, 84], [1.0, 11.4, 52], [1.6, 12.5, 24]], 108, 0.21, 0.075, "f0a01e", "2f62a8", 2, true, 0.11)
+	row = track(RIDES.mega(), 108, 0.21, 0.075, "f0a01e", "2f62a8", 2, true, 0.11)
 	row += [b(4.4, 11.9, 12.6, 13.6, 0, 12, "9a9488", O), [3.9, 11.7, 13.1, 13.9, 62, 96, "2f62a8", TL, 0.0, 0, 0.12, 0.0, 0.8], b(4.0, 11.8, 13.0, 13.8, 58, 63, "f4f0e6")]
 	for u: float in [4.6, 7.2, 9.8, 12.4]:
 		row.append(b(u - 0.09, 13.5, u + 0.09, 13.68, 0, 60, "f4f0e6"))
@@ -239,7 +208,7 @@ func park() -> Dictionary:
 	# ---------------------------------------------------------------- 물놀이: 통나무배가 떨어지는 바위산
 	row = crag(6.4, 4.0, 4.0, 0, 206, 0.4, "a8825c", 4, 9) + crag(6.4, 3.6, 2.5, 170, 282, 0.4, "98744f", 9, 7) + crag(13.8, 3.4, 3.0, 0, 130, 0.35, "a8825c", 6, 7)
 	row += [b(0.2, 8.2, 17.8, 11.8, 0, 12, "c8b490", O, 0.05), b(0.5, 8.5, 17.5, 11.5, 11, 13.5, "3aa4cc", G)]
-	var chute := smooth([[13.8, 3.6, 142], [10.6, 2.6, 190], [7.8, 2.8, 262], [6.6, 4.0, 294], [6.4, 5.6, 286], [6.4, 7.0, 212], [6.4, 8.6, 104], [6.4, 10.0, 18]], 18, false)
+	var chute := smooth(RIDES.CHUTE, 18, false)
 	for i in chute.size() - 1:
 		row += [pipe(chute[i], chute[i + 1], 0.62, "d8cbb0", O), pipe(chute[i] + Vector3(0, 0, 9), chute[i + 1] + Vector3(0, 0, 9), 0.48, "4ab4dc", G)]
 		if i % 2 == 0 and chute[i].x > 8.6 and chute[i].y < 6:

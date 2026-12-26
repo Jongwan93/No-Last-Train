@@ -168,6 +168,57 @@ func fair(m) -> void:
 	F._dress(key); for z in m.zombies.get_children(): masks += int(z.has_meta("mask"))
 	ok(masks > 0 or not Art.ready(), "%d in costume" % masks)
 
+## 꿈나라 랜드의 제어반: 구역마다 하나씩 있고, 걸어서 닿아요
+func midwayland(m) -> void:
+	for sd in [777, 5]:
+		var p := Region.new(sd); var all := Park.boxes(p); ok(all.size() == 11 and all.values().has("main"), "seed %d: %d boards" % [sd, all.size()])
+		for land in Park.RING: ok(all.values().has(land), "a breaker for " + land)
+		var some: Array = all.keys(); for c: Vector2i in ([some[0]] + some.slice(1 + sd % 4, 4 + sd % 4)):
+			var s := Sector.generate(p, Vector2i(c.x >> 6, c.y >> 6)); var id: String = s.things.get(c, {}).get("id", "nothing"); var o := Vector2i(s.ox, s.oy)
+			ok(id == ("parkbox" if all[c] == "main" else "fairbox"), "%s stands at %s (%s)" % [id, c - o, all[c]])
+			var got := reach(s, o + (Vector2i(32, 40))) if s.is_open(o + Vector2i(32, 40)) and all[c] == "main" else reach(s, o + Vector2i(32, 58)); ok([Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)].any(func(d): return got.has(c + d)), "within reach on foot")
+	for id in ["megacoaster", "flume", "coaster"]:
+		var w := Rides.way(id); ok(w["at"].size() > 100 and w["all"] > 10.0, "%s takes %.0f s" % [id, w["all"]]); var jump := 0.0; for i in range(1, w["at"].size()): jump = maxf(jump, w["at"][i].distance_to(w["at"][i - 1]))
+		ok(jump < 1.2, "no gaps (%.2f)" % jump)
+	var w2 := Rides.way("megacoaster"); ok(Rides.along(w2, Rides.mega_time(0.0))[0].z > 9.0, "the train begins stuck at the top"); ok(is_equal_approx(Rides.mega_time(999.0), Rides.mega_time(999.0 + w2["all"] + Rides.REST)), "round and round")
+	ok(Rides.lift(1.0) == 0.0 and Rides.lift(11.0) > 300.0 and Rides.lift(13.0) < 100.0, "the drop tower drops")
+	await process_frame
+## 꿈나라 랜드의 전기: 연료, 차례로 켜지기, 구역 차단기, 불빛, 음악, 몰려오는 놈들, 열차에서 내리는 이들, 불꽃놀이, 저장
+func midway(m) -> void:
+	await create_timer(0.4).timeout; var w = m.world; var p = m.player; var M = m.midway; var box: Vector2i = Park.boxes(w.plan).find_key("main"); var gate: Vector2i = w.plan.park["gate"]
+	m.cycle.set_process(false); w.mains = false; p.fuel = 0; p.ghost = true; p.position = w.center_of(box + Vector2i(0, 1)); w.focus(p.position)
+	for i in 60:
+		await create_timer(0.1).timeout; p.health = 100.0; p.position = w.center_of(box + Vector2i(0, 1))
+		if M.near == "main" and m._zactive.has(gate): break
+	ok(M.near == "main" and M.hint() != "", "at the main board"); m.set_process(false); clear_out(m); await process_frame
+	ok(M.touch() and m.ask != null, "it answers"); var a = m.ask; print(a.text()); ok(not a.text().contains("스위치를 올린다") and not M.turn_on(), "no power, no fuel"); p.fuel = 2; ok(M.pour() and p.fuel == 1 and M.left >= Midway.BURN and a.text().contains("중앙 스위치를 올린다"), "a can goes in")
+	ok(M.thirst() > 0.95, "all of it is thirsty"); for k in Park.RING: M.land(k)["cut"] = true
+	ok(M.thirst() < 0.3, "the castle alone is not"); for k in Park.RING: M.land(k)["cut"] = false
+	M.wait = 0.2; await create_timer(0.5).timeout; ok(M.up, "the clock starts it"); ok(M.land("")["spin"] >= 0.0 and M.land("world")["spin"] == 0.0, "one land after another")
+	for i in 260: M._process(0.1)
+	ok(Park.RING.all(func(k): return M.land(k)["spin"] == 1.0) and M.spin(box) == 1.0, "all awake"); ok(M.music().x > 0.4 and is_equal_approx(M.music().y, 1.0) and m.ambience.mix(false, false)["organ"] > 0.2, "music %s" % M.music()); ok(m.signals.sources().any(func(s): return s[0] == M.beacon()), "seen from afar")
+	w.darkness = 1.0; M._relight(); ok(M.level(box) == 4 and M.level(Vector2i(100, 100)) == 0 and M.tone(box).r > 2.0 and M.tone(Vector2i(100, 100)) == Color.WHITE, "flooded with light, the city is not")
+	# 차단기
+	var far: String = "speed"; M.throw(far, true); for i in 120: M._process(0.1)
+	ok(M.land(far)["spin"] == 0.0 and M.land("fairy")["spin"] == 1.0, "one land is dark"); var t: float = M.land(far)["turn"]; M._process(0.1); ok(M.land(far)["turn"] == t, "and stands still"); M.throw(far, false); M.land(far)["hold"] = 0.0
+	# 몰려와요
+	M.left = 9999.0; var lit: Vector2i = w.plan.park["cells"].keys().filter(func(k): return w.plan.park["cells"][k]["land"] == "fairy" and not m._zactive.has(k))[0]; m._zpop[lit] = [2, m.cycle.day]; var came := 0; for i in 40: came += int(M._pull(lit))
+	ok(came >= 5 and int(m._zpop[lit][0]) == 2 + came if not m._nests.has(lit) else came >= 5, "%d gather in the light" % came); for i in 80: M._pull(lit)
+	ok(M._count(lit) <= Midway.CROWD if not m._nests.has(lit) else m._nests[lit].size() <= Midway.CROWD, "but not without end")
+	var walker: Zombie = m.make_zombie_at(w.center_of(gate * 64 + Vector2i(32, 40))); w.make_noise(M._middle(gate), Midway.LOUD); ok(walker.state == Zombie.State.INVESTIGATE, "it calls them"); clear_out(m)
+	# 꼭대기의 열차
+	var top: Vector2i = w.plan.park["cells"].keys().filter(func(k): return w.plan.park["cells"][k]["land"] == "speed" and w.plan.park["cells"][k].has("grand"))[0]; M.let_off = false; M._was_top = true; M.land("speed")["turn"] = 0.0; M.land("speed")["spin"] = 1.0; m._zactive[top] = true
+	p.position = w.center_of(top * 64 + Vector2i(32, 52)); w.focus(p.position); await create_timer(1.0).timeout; clear_out(m); M.land("speed")["turn"] = 0.0; M.let_off = false; M._was_top = true
+	for i in 1200:
+		M.land("speed")["turn"] += 0.1; M._come_down()
+		if M.let_off: break
+	ok(M.let_off and m.zombies.get_child_count() >= 5, "%d get off the train" % m.zombies.get_child_count()); clear_out(m)
+	# 불꽃놀이
+	ok(M.begin_show() and M.shows == Midway.SHOWS - 1 and not M.begin_show(), "one show at a time"); for i in 60: M._process(0.1)
+	ok(M.bursts.size() > 0, "%d in the sky" % M.bursts.size()); ok(M.lights().size() > 0 or M.bursts.size() > 0, "and light"); M.show = 0.0
+	var save: Dictionary = JSON.parse_string(JSON.stringify(M.to_save())); M.throw("ghost", true); M.from_save(save); ok(M.up and M.let_off and M.shows == Midway.SHOWS - 1 and not M.land("ghost")["cut"] and M.land("fairy")["spin"] == 1.0, "remembered"); M.from_save({}); ok(not M.up and M.shows == Midway.SHOWS, "old saves start dark")
+	M.up = true; M.left = 0.01; M._process(0.1); ok(not M.up, "the fuel runs out"); w.mains = true; ok(M.turn_on(), "town power needs none"); M.turn_off(); w.darkness = 0.0; M._relight()
+
 ## 동물원의 모양: 우리 넷이 모두 열려 있어서 안까지 걸어 들어가요
 func zooland(m) -> void:
 	for sd in [777, 5, 91]:

@@ -417,6 +417,8 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
 			_ground(s, int(how.get("shape", 0)))
 			if int(how.get("shape", 0)) == 2:
 				_spot(s, rng, Vector2i(15, 15), GRAND[land] if how.has("grand") else LARGE[int(how.get("n", 0))], 34)
+				if how.has("grand"):
+					Traces.put(s, Vector2i(s.ox, s.oy) + BOX, "fairbox")
 				_scatter(s, rng, land)
 				_edge(s, rng, land)
 			else:
@@ -564,6 +566,25 @@ static func _edge(s: Sector, rng: RandomNumberGenerator, land: String) -> void:
 			s.tiles[i] = "t"
 
 
+const BOX := Vector2i(37, 52)      # 대표 구역에서 차단기가 서는 자리 (한 바퀴 도는 길의 남쪽)
+
+## 중앙 제어반이 서는 칸: 정문 마당의 매표소 옆
+static func _panel(gate: Vector2i, d: Vector2i) -> Vector2i:
+	return gate * 64 + _turned(18, 22, 1, 1, d.x != 0).position
+
+
+## 제어반이 있는 칸 → "main" 또는 테마 이름 (midway.gd)
+static func boxes(plan: Region) -> Dictionary:
+	var out := {}
+	if plan == null or plan.park.is_empty():
+		return out
+	out[_panel(plan.park["gate"], plan.park["dir"])] = "main"
+	for k: Vector2i in plan.park["cells"]:
+		if plan.park["cells"][k].has("grand"):
+			out[k * 64 + BOX] = plan.park["cells"][k]["land"]
+	return out
+
+
 ## 가로로 적은 자리를 정문이 난 쪽에 맞게 돌려요. across = 정문 길이 동서로 났는지
 static func _turned(x: int, y: int, w: int, h: int, across: bool) -> Rect2i:
 	return Rect2i(y, x, h, w) if across else Rect2i(x, y, w, h)
@@ -590,6 +611,7 @@ static func _gate(s: Sector, rng: RandomNumberGenerator) -> void:
 		s.fill_rect(r.grow(1), ".")
 		Buildings.build(s, rng, r, e[4], 1)
 	Plants.put(s, o + Vector2i(29, 29), "fountain", 0)
+	Traces.put(s, _panel(Vector2i(s.ox >> 6, s.oy >> 6), d), "parkbox")
 	for e: Array in [["lollipop", 21, 21], ["lollipop", 42, 21], ["lollipop", 21, 42], ["lollipop", 42, 42], ["balloon", 26, 24], ["balloon", 37, 39], ["cart", 38, 25], ["topiary", 25, 33], ["topiary", 38, 33], ["banner", 24, 18], ["banner", 39, 18], ["banner", 24, 45], ["banner", 39, 45]]:
 		Plants.put(s, o + Vector2i(e[1], e[2]), e[0], 0)
 	_edge(s, rng, "fairy")

@@ -748,6 +748,28 @@ static func draw(v: IsoView, cell: Vector2i, main: Vector2i, id: String, lay: in
 	var half := WorldMap.ISO_W * 0.5
 	var lo := v._iso_t(x, y + 1).x if south else v._iso_t(x + 1, y + 1).x
 	var hi := v._iso_t(x + 1, y).x if east else v._iso_t(x + 1, y + 1).x
+	if Rides.moves(id) and up == 0.0:
+		# 매 프레임 다시 그리니까 띠를 크게 묶어요. 기구의 두께의 두 배까지는 한 띠여도 뒤에 선 것과 앞뒤가 안 바뀌어요
+		var p := v.midway.phase(main, id) if v.midway != null else Vector2(0.0, 3.0)
+		for face in 2:
+			var i := x - from.x if face == 0 else y - from.y
+			var wide := 2 * (size.y if face == 0 else size.x) - 1 if p.x > 0.0 else 1      # 멈춰 있으면 칸마다 만들어 두고 써요
+			if not (south if face == 0 else east) or p.x > 0.0 and not Rides.first(main, face, i / wide):
+				continue
+			i -= i % wide
+			var a := -INF
+			var b := INF
+			if face == 0:
+				a = -INF if i == 0 else v._iso_t(from.x + i, y + 1).x
+				b = v._iso_t(mini(from.x + i + wide, main.x + 1), y + 1).x
+			else:
+				a = v._iso_t(x + 1, mini(from.y + i + wide, main.y + 1)).x
+				b = INF if i == 0 else v._iso_t(x + 1, from.y + i).x
+			if a < v._view.end.x and b > v._view.position.x:
+				Rides.paint(v, Rides.layers(v, id, main, v._iso_t(from.x, from.y), mid, p.x, p.y), a, b, col)
+		if cell == main:
+			Rides.bulbs(v, id, lay, v._iso_t(from.x, from.y), Color(1, 1, 1, col.a), p.x, p.y, main.x + main.y)
+		return
 	var e := Art.at(name)
 	var left: float = mid.x - e[3].x
 	var k0 := 0.0 if south and x == from.x else clampf((lo - left) / e[2].x, 0.0, 1.0)
@@ -755,6 +777,8 @@ static func draw(v: IsoView, cell: Vector2i, main: Vector2i, id: String, lay: in
 	if k1 <= k0 or half <= 0.0:
 		return
 	_slice(v, e, left, mid.y, k0, k1, col)
+	if cell == main and v.midway != null and v.midway.spin(main) > 0.0:
+		Rides.bulbs(v, id, lay, v._iso_t(from.x, from.y) - Vector2(0, up), Color(1, 1, 1, col.a), v.midway.spin(main), 0.0, main.x + main.y)
 	if more.has("town") and cell == main:
 		v.welcome(from, int(more["town"]), col)      # 글씨는 맨 앞 칸을 그릴 때 한 번에
 

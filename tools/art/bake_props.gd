@@ -1,5 +1,5 @@
 extends SceneTree
-## 가구, 탈것, 시설 그림을 구워요.  godot --path . -s <이 파일의 전체 경로> -- 저장할폴더 [furn | veh | site | trace]
+## 가구, 탈것, 시설 그림을 구워요.  godot --path . -s <이 파일의 전체 경로> -- 저장할폴더 [furn | veh | site | trace | plant | town | ride]
 ## 조각 하나 = [u0, v0, u1, v1, z0, z1, 색, 재질, 둥글기, 모양, 앞뒤로 좁아짐, 앞으로 밀림, 좌우로 좁아짐]
 ##   u = 벽을 따라 가로(0~1), v = 벽에서 방 안쪽으로(0~1), z = 높이(픽셀. 사람 키가 52쯤)
 ##   재질: 1 나무, 2 쇠, 3 천, 4 유리, 5 풀, 6 칠(게임에서 색을 곱해요), 7 빛, 8 그 밖, 9 천 (게임에서 색을 곱해요), 10 정해진 색의 칠, 11 얼룩무늬, 12 쌓은 돌, 13 지붕 기와, 14 바위
@@ -65,22 +65,7 @@ func _initialize() -> void:
 		for id: String in all:
 			if args.size() > 2 and not args[2].split(",").has(id):
 				continue
-			var s: Array = sizes[id.get_slice("_", 0)]
-			var shift := Vector2(0.5 - s[0] * 0.5, 0.5 - s[1] * 0.5)
-			var parts: Array = all[id].map(func(q: Array) -> Array:
-				var e := q.duplicate()
-				e[0] += shift.x
-				e[2] += shift.x
-				e[1] += shift.y
-				e[3] += shift.y
-				return e)
-			var side: float = (s[0] + s[1]) * 16.0 + 14.0
-			var foot := Vector2i(ceili(side), ceili(s[2] + (s[0] + s[1]) * 8.0) + 8)
-			var cell := Vector2i(foot.x * 2 + 8, foot.y + ceili((s[0] + s[1]) * 8.0) + 10)
-			_far = 6.0 + s[2] / 60.0 + (s[0] + s[1]) * 0.7
-			for k in 2 if part == "plant" or id in load("res://scripts/themes.gd").TURN else 1:
-				_lay = k
-				await _big("m_%s_%d" % [id, k], parts, cell, foot)
+			await _whole(id, all[id], sizes[id.get_slice("_", 0)], 2 if part == "plant" or id in load("res://scripts/themes.gd").TURN else 1)
 		_far = 6.0
 		_lay = 0
 		if part == "town":
@@ -90,6 +75,21 @@ func _initialize() -> void:
 		for id: String in few:
 			if args.size() <= 2 or args[2].split(",").has(id):
 				await _sheet("f_" + id, few[id], 4, Vector2i(88, 100), Vector2i(44, 76), 0)
+	if part == "ride":
+		# 움직이는 놀이기구의 층과 조각들. ride.py가 한 장에 모아요
+		var made: Object = load(get_script().resource_path.get_base_dir() + "/ride_parts.gd").new()
+		var sizes: Dictionary = load("res://scripts/themes.gd").SIZE
+		var all: Dictionary = made.whole()
+		for id: String in all:
+			if args.size() <= 2 or args[2].split(",").has(id.get_slice("_", 0)):
+				await _whole("R" + id, all[id][1], sizes[all[id][0]], 1)
+		_far = 6.0
+		var few: Dictionary = made.bits()
+		for id: String in few:
+			if args.size() <= 2 or args[2].split(",").has(id.rstrip("0123456789")):
+				await _sheet("m_R" + id, few[id][3], few[id][0], few[id][1], few[id][2], 1, false)
+		quit()
+		return
 	if part in ["", "veh"]:
 		var one: String = args[2] if args.size() > 2 else ""      # 하나만 구울 때 그 이름
 		var others := _others()
@@ -162,6 +162,26 @@ func _sheet(id: String, parts: Array, n: int, cell: Vector2i, foot: Vector2i, wa
 		shot.convert(Image.FORMAT_RGBA8)
 		sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, shot.get_size()), Vector2i(0, row * cell.y * SS))
 	sheet.save_png("%s/%s-%d-%d-%d-%d-%d.png" % [_out, id, n, cell.x, cell.y, foot.x, foot.y])
+
+
+## 큰 기계나 명물 하나를 제 크기(칸, 칸, 높이)에 맞는 그림으로. lays = 가로만(1) 또는 세로까지(2)
+func _whole(id: String, made: Array, s: Array, lays: int) -> void:
+	var shift := Vector2(0.5 - s[0] * 0.5, 0.5 - s[1] * 0.5)
+	var parts: Array = made.map(func(q: Array) -> Array:
+		var e := q.duplicate()
+		e[0] += shift.x
+		e[2] += shift.x
+		e[1] += shift.y
+		e[3] += shift.y
+		return e)
+	var side: float = (s[0] + s[1]) * 16.0 + 14.0
+	var foot := Vector2i(ceili(side), ceili(s[2] + (s[0] + s[1]) * 8.0) + 8)
+	var cell := Vector2i(foot.x * 2 + 8, foot.y + ceili((s[0] + s[1]) * 8.0) + 10)
+	_far = 6.0 + s[2] / 60.0 + (s[0] + s[1]) * 0.7
+	for k in lays:
+		_lay = k
+		await _big("m_%s_%d" % [id, k], parts, cell, foot)
+	_lay = 0
 
 
 ## 큰 기계 하나. 가로로 긴 띠로 나눠 찍어요 (한 번에 찍으면 그래픽 카드가 멈출 수 있어요)

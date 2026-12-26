@@ -18,6 +18,7 @@ static var _third := {}                # "누구/동작" → 온전한 방향도
 static var _halves := {}               # 누구 → 동작 → 사이 방향의 장들
 static var _px3 := Vector2.ONE
 static var plant: Texture2D            # 공장 기계 그림 (plant.png). 무늬 자리의 x에 6을 더해요
+static var ride: Texture2D             # 움직이는 놀이기구와 전구 (ride.png). 무늬 자리의 x에 10을 더해요
 static var town: Texture2D             # 도시마다 다른 벽과 명물 (town.png). 무늬 자리의 x에 8을 더해요
 static var _signs := {}               # 가게 종류 → 간판이 몇 가지인지
 
@@ -56,6 +57,9 @@ static func ready() -> bool:
 				town = load("res://assets/art/town.png")
 				_add_sheet(town, "town", 8.0)
 				_lit.merge(JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/glow.json")))
+			if ResourceLoader.exists("res://assets/art/ride.png"):
+				ride = load("res://assets/art/ride.png")
+				_add_sheet(ride, "ride", 10.0)
 			if ResourceLoader.exists("res://assets/art/turns.png"):
 				turns = load("res://assets/art/turns.png")
 				_px3 = Vector2.ONE / turns.get_size()

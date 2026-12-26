@@ -50,6 +50,21 @@
 
 One sprawling metropolis, 8 big cities, 12 mid-sized cities and 30 villages, all joined by road. The map is new every time you start over. Apartment complexes, suburbs, factories, ports, airports and army bases sit between rivers, forests and the sea.
 
+Every city has its own face. One has a Chinatown under red gates and paper lanterns, one looks out to sea from rows of pastel houses, and one gives up a quarter of its streets to an enormous theme park.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/castle.jpg" alt="Fireworks over a floodlit fairy-tale castle at night"></td>
+    <td width="50%"><img src="docs/images/circus.jpg" alt="Circus tents, food stalls and a giant wheel lit up at night"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>The castle in the middle of the park. You can walk through all of it</sub></td>
+    <td align="center"><sub>Ten themed lands, once somebody finds the fuel</sub></td>
+  </tr>
+</table>
+
+Throw the switch at the park gate and the whole place wakes up: the wheels turn, the coasters run and the music carries for blocks. So does everything that hears it. Light one side of the park, and leave by the other.
+
 ### Line 2 · Indoors
 
 <table>
@@ -213,7 +228,7 @@ All in-game text is currently in Korean, and the game has only been tested on Wi
 | `E` / `X` near an animal | Feed a stray, collect eggs, milk or wool, or mount a horse / look after it |
 | `I` / `H` | Inventory / body condition |
 | `B` | Build |
-| `J` / `M` / `N` | Notebook / local map / world map |
+| `J` / `M` / `N` | Notebook / full map / minimap |
 | `Esc` | Close a window, or pause |
 
 The full list is under **조작 안내** (Controls) on the title screen, or press `F1` in game. Opening your bag doesn't stop the world, so do it somewhere safe.
@@ -244,6 +259,8 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] A zoo with every cage left open: two tigers, a pride of lions, bears, elephants, giraffes and zebras now roam the city and the fields, one of each and never replaced. The tiger stalks you and freezes when you look at it
 - [x] The people in your base have their own lives: they befriend, quarrel, fall in love and steal, and you learn it from who sits next to whom at the evening fire. Someone who was bitten may hide it until the night they turn
 - [x] Summer typhoons that flood the low streets, winter blizzards that bury doors and sleepers, and a subway that stays dry through both
+- [x] Cities with their own character, from a Chinatown to a seaside town of pastel houses
+- [x] A theme park the size of a small town, with a castle you can explore and rides, floodlights and fireworks you can switch back on
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

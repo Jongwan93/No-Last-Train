@@ -24,6 +24,7 @@ const GROUND_WET := ".,:~"            # 빗방울이 튀는 칸
 var bodies: Corpses               # 쓰러져 있는 것들 (corpses.gd)
 var infants: Infants
 var funfair: Funfair
+var midway: Midway = null          # 꿈나라 랜드의 전기 (midway.gd)
 var zoo: Zoo
 var storms: Storms
 var under: Array = []                # 바닥에 놓인 것을 그리는 것들 (draw_on을 가진 노드. main.gd가 넣어요)
@@ -131,6 +132,7 @@ func _ready() -> void:
 		both.set_shader_parameter("turns", Art.turns)
 		both.set_shader_parameter("plant", Art.plant)
 		both.set_shader_parameter("town", Art.town)
+		both.set_shader_parameter("ride", Art.ride)
 		material = both
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world.changed.connect(_forget)
@@ -146,9 +148,10 @@ uniform sampler2D beasts : filter_linear_mipmap;
 uniform sampler2D turns : filter_linear_mipmap;
 uniform sampler2D plant : filter_linear_mipmap;
 uniform sampler2D town : filter_linear_mipmap;
+uniform sampler2D ride : filter_linear_mipmap;
 varying vec4 own;
 void vertex() { own = COLOR; }
-void fragment() { if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
+void fragment() { if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
 
 
 ## 쓰러져 있는 것들의 자리 (까마귀가 모여요)
@@ -371,8 +374,9 @@ func _draw_shade() -> void:
 				var a := i * RINGS + k
 				var b := ((i + 1) % n) * RINGS + k
 				_shade_order.append_array([a, b, b + 1, a, b + 1, a + 1])
-	var far := lerpf(DARK_FAR.x, DARK_FAR.y, world.darkness) * _murk
-	var rear := lerpf(DARK_BACK.x, DARK_BACK.y, world.darkness) * _murk
+	var murk := _murk * (1.0 - 0.78 * midway.glare * world.darkness) if midway != null else _murk      # 불이 환한 놀이동산에서는 그늘이 옅어요
+	var far := lerpf(DARK_FAR.x, DARK_FAR.y, world.darkness) * murk
+	var rear := lerpf(DARK_BACK.x, DARK_BACK.y, world.darkness) * murk
 	var pts := PackedVector2Array()
 	var cols := PackedColorArray()
 	pts.resize(n * RINGS)
@@ -843,13 +847,14 @@ func _put_slice(id: int, b: Dictionary, d: int, x0: int, x1: int) -> void:
 		made.take(right, 0, right.pts.size())
 		made.roof_from = made.pts.size()
 		made.take(roof, 0, roof.pts.size())
+		_bathe(made, 0, Vector2i(x0, d - x0))
 		_m = _batch
 		_slices[key] = made
 	else:
 		made.rebase(Vector2(_ox, _oy))
 	_join(made)
 	var k := 1.0 - 0.7 * _dusk()
-	var bright := k >= 1.0 or _see_all()
+	var bright := k >= 1.0 or _see_all() or _floodlit(Vector2i(x0, d - x0))
 	if bright:
 		_batch.cols.append_array(made.cols)
 	else:
@@ -922,7 +927,7 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 			if _tops.has(cell):
 				var at := _m.cols.size()
 				_draw_top(cell, top, alpha)
-				if not _see_all():
+				if not _see_all() and not _floodlit(cell):
 					_dim_from(at, 1.0 - 0.7 * _dusk())
 			if world.loot.has(Vector3i(x, cell.y, top)):
 				var from := _m.cols.size()
@@ -963,9 +968,11 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 				var tall := float(Plants.box(id)[2])
 				_draw_thing(cell, one, 0.0, 0.4 if tall > 120.0 and _behind(main) and Plants.hides(self, main, id, int(one["rot"]), body) else 1.0)
 				_dim_from(from, _mach_light(main, Plants.span(id, int(one["rot"]))))
+				_bathe(_m, from, cell)
 			return
 		_draw_thing(cell, sec.things[cell], 0.0, 1.0)
-		if not _see_all() and not sight.cell_seen(cell):
+		_bathe(_m, from, cell)
+		if not _see_all() and not _floodlit(cell) and not sight.cell_seen(cell):
 			_dim_from(from, 0.5 - 0.3 * _dusk())
 
 
@@ -1216,7 +1223,7 @@ func _draw_top(cell: Vector2i, roof: int, alpha: float) -> void:
 		var here := world.cell_of(player.position)
 		if here.x <= main.x and here.y <= main.y and Plants.hides(self, main, whole["m"], 0, _iso(player.position) - Vector2(0, 22 + player.lift), h):
 			alpha *= 0.35
-		Plants.draw(self, cell, main, whole["m"], 0, Color(1, 1, 1, alpha), {}, h)
+		Plants.draw(self, cell, main, whole["m"], 0, Color(1, 1, 1, alpha) * (midway.flood(cell) if midway != null else Color.WHITE), {}, h)
 	elif t["id"] == "note":
 		_draw_note(cell, Vector2(0, -h), alpha)
 	elif t["id"] == "paint":
@@ -1254,6 +1261,7 @@ func _draw_thing(cell: Vector2i, t: Dictionary, h: float, alpha: float) -> void:
 		"zgate": Zoo.draw_leaf(self, cell, t, alpha); return
 		"ride": return                  # 놀이기구는 통째로 줄 세워서 그려요 (funfair.gd의 line_up)
 		"fairbox": Funfair.draw_panel(self, cell, alpha); return
+		"parkbox": Midway.draw_panel(self, cell, alpha); return
 		"fairlamp": Funfair.draw_lamp(self, cell, alpha); return
 		"stall": Funfair.draw_stall(self, cell, alpha); return
 	var at := _iso_t(cell.x + 0.5, cell.y + 0.5) - Vector2(0, h)
@@ -1942,6 +1950,45 @@ func _forget_near(key: Vector2i) -> void:
 			_stale(key * 64 + c)
 
 
+## 이 구역에 놀이동산의 조명이 켜지거나 꺼졌을 때: 건물만 조금씩 다시 만들어요 (땅은 색만 곱하고, 서 있는 것은 저절로 바뀌어요)
+func relight(key: Vector2i) -> void:
+	for c: Vector2i in _blocks:
+		if c.x >> 6 == key.x and c.y >> 6 == key.y:
+			_blocks[c].rev = -1
+	for k: Vector2i in _slices:
+		var b: Dictionary = world.buildings.get(k.x, {})
+		if not b.is_empty() and int(b["x"]) >> 6 == key.x and int(b["y"]) >> 6 == key.y:
+			_slices[k].rev = -1
+
+
+## 놀이동산의 조명을 받는 칸인지
+func _floodlit(cell: Vector2i) -> bool:
+	return midway != null and midway.level(cell) > 0
+
+
+## from부터 그린 것에 그 자리의 조명을 입혀요
+func _bathe(made: Mesh2, from: int, cell: Vector2i) -> void:
+	if not _floodlit(cell):
+		return
+	var k := midway.tone(cell)
+	for i in range(from, made.cols.size()):
+		made.cols[i] *= k
+
+
+## 돌고 있는 놀이기구는 만들어 두지 않고 그때그때 그려요. 그렸으면 true
+func _running(cell: Vector2i, lit: float) -> bool:
+	if midway == null or midway.spin(cell) <= 0.0:
+		return false
+	var root := world.thing_root(cell)
+	var one := world.thing_at(root)
+	var id: String = one.get("m", "")
+	if not Rides.moves(id) and (cell != root or Rides.strings(id).is_empty()):
+		return false
+	var k := lit if lit >= 0.0 else 1.0
+	Plants.draw(self, cell, root, id, int(one["rot"]), Color(k, k, k) * midway.tone(cell), one)
+	return true
+
+
 ## 이 칸이 든 건물 모양을 다시 만들게 해요 (그때까지는 옛 모양을 보여 줘요).
 func _stale(cell: Vector2i) -> void:
 	var made: Mesh2 = _blocks.get(cell)
@@ -1967,6 +2014,7 @@ func _put_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
 		made.base = Vector2(_ox, _oy)
 		_m = made
 		_draw_block(cell, roof, h, 1.0)
+		_bathe(made, 0, cell)
 		_m = _batch
 		_blocks[cell] = made
 	else:
@@ -1974,7 +2022,7 @@ func _put_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
 	_join(made)
 	# 밤에는 지붕과, 내 쪽을 향하지 않은 벽에 손전등 빛이 안 닿아요.
 	var k := 1.0 - 0.7 * _dusk()
-	if k >= 1.0 or _see_all():
+	if k >= 1.0 or _see_all() or _floodlit(cell):
 		_batch.cols.append_array(made.cols)
 	else:
 		# 벽면마다 그 앞의 땅이 보이면 빛이 닿는 거예요.
@@ -2007,7 +2055,9 @@ func _drop_oldest(made: Dictionary, limit: int) -> void:
 func _put_prop(cell: Vector2i, t: String, alpha: float, lit := -1.0) -> void:
 	if alpha < 1.0:
 		if t == "J":
+			var from := _m.cols.size()
 			_draw_thing(cell, world.thing_at(cell), 0.0, alpha)
+			_bathe(_m, from, cell)
 			return
 		if t == "u":
 			_draw_furniture(cell, alpha)
@@ -2017,6 +2067,7 @@ func _put_prop(cell: Vector2i, t: String, alpha: float, lit := -1.0) -> void:
 	if (t == "d" or t == "o") and world.edge_of(cell) > 15:
 		return                             # 얇은 벽의 문은 벽과 같이 그려요 (rooms.gd)
 	var look := 0
+	var flood := midway.level(cell) if midway != null else 0
 	match t:
 		"t", "R", "k", "l", "x":
 			look = world.season
@@ -2036,14 +2087,16 @@ func _put_prop(cell: Vector2i, t: String, alpha: float, lit := -1.0) -> void:
 		"B":
 			look = _rev * 4096 + int(world.barricade_hp.get(cell, WorldMap.BARRICADE_HP))
 		"J":
-			look = world.things_rev
+			if _running(cell, lit):
+				return
+			look = world.things_rev * 64 + (midway.halts & 63 if midway != null else 0)
 		"d", "o" when cell.y < 0 and Subway.train_row(world.plan, cell) >= 0:
 			look = 2 + int(_cutaway == Vector2i(cell.x >> 6, cell.y >> 6))
 		"d", "o":
 			look = (_rev * 2 + int(world.broken_doors.has(cell))) * 64 + world.floors.now
 		_:
 			look = _rev
-	look = look * 128 + t.unicode_at(0)
+	look = (look * 128 + t.unicode_at(0)) * 8 + flood
 	var made: Mesh2 = _props.get(cell)
 	if made == null or made.rev != look:
 		if made == null:
@@ -2062,6 +2115,7 @@ func _put_prop(cell: Vector2i, t: String, alpha: float, lit := -1.0) -> void:
 			"^", "v": _draw_stairs(cell, t == "^")
 			"J": _draw_thing(cell, world.thing_at(cell), 0.0, 1.0)
 			_: _draw_fence(cell, t)
+		_bathe(made, 0, cell)
 		_m = _batch
 		_props[cell] = made
 	else:
@@ -2074,7 +2128,7 @@ func _put_prop(cell: Vector2i, t: String, alpha: float, lit := -1.0) -> void:
 		lit = rooms.light(cell)
 		_batch.cols.append_array(made.cols if lit >= 1.0 else made.dimmed(lit))
 		return
-	_batch.cols.append_array(made.cols if _see_all() or sight.cell_seen(cell) or (t in "wdo" and _wall_seen(cell)) or (t == "J" and _high_of(world.thing_at(cell)) > 0.0 and _wall_seen(cell)) else made.dimmed(0.5 - 0.3 * _dusk()))
+	_batch.cols.append_array(made.cols if flood > 0 or _see_all() or sight.cell_seen(cell) or (t in "wdo" and _wall_seen(cell)) or (t == "J" and _high_of(world.thing_at(cell)) > 0.0 and _wall_seen(cell)) else made.dimmed(0.5 - 0.3 * _dusk()))
 
 
 ## 어두운 정도를 네 단계로 나눠요 (조금 어두워질 때마다 색을 다시 만들지 않게).
@@ -2152,6 +2206,8 @@ func _update_ground() -> void:
 		if not keep.has(key):
 			_chunks[key].queue_free()
 			_chunks.erase(key)
+		elif midway != null:
+			_chunks[key].self_modulate = midway.ground(key * CHUNK)
 
 
 func _build_chunk(key: Vector2i) -> void:
@@ -2598,7 +2654,7 @@ func _mach_light(main: Vector2i, size: Vector2i) -> float:
 		return was[1]
 	if _mach_lit.size() > 600:
 		_mach_lit.clear()
-	var lit := 0.0
+	var lit := midway.spin(main) if midway != null else 0.0
 	var inside := rooms.has(main)
 	for i in size.x + size.y:
 		var south := i < size.x
@@ -2609,7 +2665,7 @@ func _mach_light(main: Vector2i, size: Vector2i) -> float:
 			lit = 1.0
 			break
 	if not inside and lit < 1.0:
-		lit = 0.5 - 0.3 * _dusk()
+		lit = maxf(lit, 0.5 - 0.3 * _dusk())
 	_mach_lit[main] = [frame, lit]
 	return lit
 
@@ -2710,7 +2766,9 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 			var e := Art.at("fac_%s_%s_%d_%d" % [mat, "g" if k == 0 else "u", st, (at + k if mat == "siding" else (at if mat == "palace" else hash_c + k)) & 1])
 			var tall := minf(WorldMap.height_of(k + 1), h) - z
 			_m.face(e, foot, slope, 0.0, z, hue, 0.0, 1.0, minf(tall, e[2].y))
-			if st == 3 and _seen_night > 0.0 and not (mat == "palace" and at & 1) and (world.mains or k == 0 and _my_wall(cell)):
+			var park := midway.level(cell) if midway != null else 0
+			if st == 3 and (_seen_night > 0.0 or park > 0) and not (mat == "palace" and at & 1) and (world.mains or park > 0 or k == 0 and _my_wall(cell)):
+				_glare = park / 4.0
 				_shine(e, "%s_%s" % [mat, "g" if k == 0 else "u"], foot, slope, z, tall, alpha, hash_c + k)
 			if b.has("ash"):
 				var soot := Art.at("soot%d" % ((hash_c + k) % 3))
@@ -2938,7 +2996,7 @@ func _glass(cell: Vector2i, x: int, y: int, row: int) -> int:
 	var h := Region._hash(x * 3 + row, y * 5 - row) % 100
 	if row == 0 and h > 3 and _my_wall(cell):
 		return 3      # 내 집 창문에는 불이 켜져 있어요
-	if world.mains and h < 34 and h % 3 != 0:
+	if (world.mains or _floodlit(cell)) and h < 34 and h % 3 != 0:
 		return 3      # 아직 사람이 있거나, 켜 둔 채 떠난 집
 	if h < 3:
 		return 5
@@ -2950,9 +3008,13 @@ func _glass(cell: Vector2i, x: int, y: int, row: int) -> int:
 
 
 ## 불 켜진 창문의 유리만 다시 밝게. 밤에는 화면 전체에 어두운 색이 곱해져서, 그만큼 1보다 큰 색으로 그려요.
+var _glare := 0.0                 # 놀이동산의 조명을 받는 벽이면 그 세기. 벽 전체에 곱해질 만큼 창문에서는 미리 나눠 둬요
+
 func _shine(e: Array, wall: String, foot: Vector2, slope: float, z: float, tall: float, alpha: float, salt: int) -> void:
 	var warm: Color = [Color(4.0, 2.45, 0.95), Color(3.6, 2.3, 1.0), Color(3.3, 2.6, 1.9), Color(2.6, 1.65, 0.65)][salt & 3]
-	var col := Color.WHITE.lerp(warm * (0.6 if wall.ends_with("_g") else 1.0), _seen_night)      # 1층은 가로등 빛도 받아요
+	var col := Color.WHITE.lerp(warm * (0.6 if wall.ends_with("_g") else 1.0), maxf(_seen_night, _glare))      # 1층은 가로등 빛도 받아요
+	if _glare > 0.0:
+		col = Color(col.r / (1.0 + 2.0 * _glare), col.g / (1.0 + 1.5 * _glare), col.b / (1.0 + 0.9 * _glare))
 	col.a = alpha
 	var size: Vector2 = e[2]
 	for r: Array in Art.panes(wall):
@@ -3266,6 +3328,8 @@ func _draw_street_thing(cell: Vector2i, t: String) -> void:
 	if t == "x":
 		id = STREET_THINGS[Region._hash(cell.x * 5 + 1, cell.y * 3) % STREET_THINGS.size()]
 	_prop_art("s_%s%d/0" % [id, turn], _iso_t(cell.x + 0.5, cell.y + 0.5))
+	if t == "l" and _floodlit(cell) and Art.has("bulb"):
+		midway.lamp_head(self, _iso_t(cell.x + 0.5, cell.y + 0.5), turn, cell)
 
 
 ## 도시의 성격에 따라 다른 나무 (themes.gd). 심은 나무만 바뀌고 들의 나무는 그대로예요
@@ -4379,6 +4443,8 @@ func _draw_actor(node: Node2D, how := {}) -> void:
 		_draw_actor_full(node)
 		if storms != null:
 			storms.wade(self, node, from)
+		if node != player and node.get("level") in [null, 0]:
+			_bathe(_m, from, world.cell_of(node.position))
 	if node is Vehicle and not how.has("strip") and node.rider == null and not sight.sees(node.position, true):
 		_dim_from(from, 0.5 - 0.3 * _dusk())
 	# 시야에서 벗어나는 중이면 서서히 사라져요.
