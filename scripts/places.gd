@@ -25,7 +25,7 @@ const LIST := {
 	"chinatown": {"name": "차이나타운", "how": "district", "zombies": 1.3, "count": [0, 0, 1, 2], "on": [Region.COM]},
 	"koreatown": {"name": "코리아타운", "how": "district", "zombies": 1.3, "count": [0, 0, 1, 2], "on": [Region.COM]},
 	"park": {"name": "공원", "how": "layout", "zombies": 0.5, "count": [0, 1, 2, 3], "on": [Region.RES]},
-	"airport": {"name": "공항", "how": "layout", "zombies": 1.2, "count": [0, 0, 1, 1], "on": [Region.RES]},
+	"airport": {"name": "경비행장", "how": "layout", "zombies": 1.2, "count": [0, 0, 1, 1], "on": [Region.RES]},
 	"factory": {"name": "공장", "how": "layout", "zombies": 1.0, "count": [0, 2, 4, 10], "on": [Region.IND]},      # plants.gd
 	"logistics": {"name": "물류센터", "how": "layout", "zombies": 1.0, "count": [0, 0, 1, 2], "on": [Region.IND]},
 	"port": {"name": "항구", "how": "layout", "zombies": 0.9},
@@ -68,6 +68,9 @@ const LIST := {
 	"minor_0": {"name": "2군 야구장", "how": "layout", "zombies": 0.7}, "minor_1": {"name": "2군 야구장", "how": "layout", "zombies": 0.7}, "minor_2": {"name": "2군 야구장", "how": "layout", "zombies": 0.7}, "minor_3": {"name": "2군 야구장", "how": "layout", "zombies": 0.7},
 	"hoop_0": {"name": "농구장", "how": "layout", "zombies": 1.1}, "hoop_1": {"name": "농구장", "how": "layout", "zombies": 1.1}, "hoop_2": {"name": "농구장", "how": "layout", "zombies": 1.1}, "hoop_3": {"name": "농구장", "how": "layout", "zombies": 1.1},
 	"alley": {"name": "볼링장", "how": "layout", "zombies": 1.2},
+	# 큰 도시 바깥의 국제공항. 한 줄이 한 구역이에요 (airport.gd)
+	"air_land": {"name": "주차장", "how": "layout", "zombies": 0.7}, "air_term": {"name": "터미널", "how": "layout", "zombies": 1.4}, "air_apron": {"name": "주기장", "how": "layout", "zombies": 0.7},
+	"air_taxi": {"name": "유도로", "how": "layout", "zombies": 0.2}, "air_run": {"name": "활주로", "how": "layout", "zombies": 0.12}, "air_mid": {"name": "화물 구역", "how": "layout", "zombies": 0.6}, "air_edge": {"name": "비행장 풀밭", "how": "layout", "zombies": 0.12},
 	"complex": {"name": "아파트 단지", "how": "layout", "zombies": 1.5, "count": [0, 1, 3, 7], "on": [Region.RES]},
 	"flats": {"name": "아파트 거리", "how": "district", "zombies": 1.2, "count": [0, 2, 6, 16], "on": [Region.RES, Region.COM]},
 }
@@ -368,6 +371,8 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String, plan: Region)
 		"stad_a", "stad_b", "stad_c", "stad_d": Stadium.lay(s, rng, id)
 		_ when Venue.KIND.has(id.get_slice("_", 0)) or id == "alley":
 			Venue.lay(s, rng, plan)
+		_ when id.begins_with("air_"):
+			Airport.lay(s, rng, plan)
 		_ when id.begins_with("park_"):
 			Park.lay(s, rng, id)
 		_ when Themes.LAYOUTS.has(id) or id.begins_with("redbridge"):

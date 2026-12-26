@@ -43,6 +43,8 @@ var _ox := 0.0     # 그리기 기준점 (화면 좌표)
 var _oy := 0.0
 var venue_mode := {}              # 경기장의 왼쪽 위 구역 → 지금 보여 주는 모습 (venue.gd)
 var venue_mesh := {}              # 여덟 칸 묶음마다 만들어 둔 관중석과 지붕
+var air_rows := {}                # 대각선 → 거기서 그릴 비행기와 탑승교의 띠들 (airport.gd)
+var air_shown: Array = []         # 지금 보이는 비행기들
 var venue_boards := {}            # 대각선 → 거기에 큰 간판이 선 경기장들
 var _open := -1   # 지금 플레이어가 들어가 있는 건물 번호 (지붕을 걷어내고 안을 보여줘요)
 
@@ -136,6 +138,7 @@ func _ready() -> void:
 		both.set_shader_parameter("plant", Art.plant)
 		both.set_shader_parameter("town", Art.town)
 		both.set_shader_parameter("ride", Art.ride)
+		both.set_shader_parameter("air", Art.air)
 		material = both
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world.changed.connect(_forget)
@@ -152,9 +155,10 @@ uniform sampler2D turns : filter_linear_mipmap;
 uniform sampler2D plant : filter_linear_mipmap;
 uniform sampler2D town : filter_linear_mipmap;
 uniform sampler2D ride : filter_linear_mipmap;
+uniform sampler2D air : filter_linear_mipmap;
 varying vec4 own;
 void vertex() { own = COLOR; }
-void fragment() { if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
+void fragment() { if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
 
 
 ## 쓰러져 있는 것들의 자리 (까마귀가 모여요)
@@ -666,6 +670,8 @@ func _draw_layer() -> void:
 	var elevated := player.lift > 0.3 or world.floors.now > 0
 	var body := _iso(player.position) - Vector2(0, 22)
 	Venue.looks(self)
+	Airport.looks(self)
+	Airport.shade(self)
 	var talls := _find_talls(body, elevated)
 	_refresh_neighbors()
 	var last := _d1
@@ -679,6 +685,8 @@ func _draw_layer() -> void:
 		if venue_boards.has(d - 1):
 			for one: Dictionary in venue_boards[d - 1]:
 				Venue.board(self, one)
+		if air_rows.has(d - 1):
+			Airport.draw_row(self, d - 1)
 		if _marks.has(d):
 			_draw_marks(d)
 		if inside:
@@ -729,6 +737,7 @@ func _find_talls(body: Vector2, elevated: bool) -> Array[Rect2i]:
 				sec.gauged = true
 				var things := sec.things
 				sec.high.append_array(Venue.talls(world, sec))
+				sec.high.append_array(Airport.talls(world, sec))
 				for c: Vector2i in things:
 					if things[c].has("m") and int(Plants.box(things[c]["m"])[2]) > 100:
 						var size := Plants.span(things[c]["m"], int(things[c]["rot"]))
@@ -1291,7 +1300,7 @@ func _draw_thing(cell: Vector2i, t: Dictionary, h: float, alpha: float) -> void:
 		return
 	match t["id"]:
 		"zbar": Zoo.draw_bar(self, cell, t, alpha); return
-		"bowl": return                  # 관중석은 여덟 칸씩 묶어서 그려요 (venue.gd)
+		"bowl", "airwall", "airjet": return                  # 관중석은 여덟 칸씩 묶어서 그려요 (venue.gd)
 		"zgate": Zoo.draw_leaf(self, cell, t, alpha); return
 		"ride": return                  # 놀이기구는 통째로 줄 세워서 그려요 (funfair.gd의 line_up)
 		"fairbox": Funfair.draw_panel(self, cell, alpha); return
@@ -2269,6 +2278,7 @@ func _build_chunk(key: Vector2i) -> void:
 	if key.y < 0:
 		_draw_rails(key)
 	Venue.paint(self, key)
+	Airport.paint(self, key)
 	_draw_flat(key)
 	_ox = ox
 	_oy = oy
@@ -2296,6 +2306,8 @@ func _ground_cell(x: int, y: int) -> bool:
 		return true
 	var arena: Dictionary = world.plan.venues.get(Vector2i(x >> 6, y >> 6), {}) if world.plan != null and not world.test_map else {}
 	if not arena.is_empty() and Venue.ground(self, x, y, tile, arena):
+		return true
+	if arena.is_empty() and world.plan != null and not world.test_map and world.plan.ports.has(Vector2i(x >> 6, y >> 6)) and Airport.ground(self, x, y, tile, world.plan.ports[Vector2i(x >> 6, y >> 6)]):
 		return true
 	var paved := world.is_sidewalk(x, y)
 	var pts := PackedVector2Array([

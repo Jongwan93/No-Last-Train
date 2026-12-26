@@ -1,6 +1,6 @@
 """크게 구운 그림을 게임 크기로 부드럽게 줄이는 함수들. finish.py가 여러 개를 한꺼번에 돌리려고 따로 두었어요.
 게임의 1픽셀을 그림의 R픽셀로 저장해서, 큰 화면에서도 또렷해요."""
-import glob, inspect, os, pickle, sys
+import glob, inspect, os, pickle, re, sys
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image
@@ -111,6 +111,8 @@ def prop(path):
     r = 2 if name[0] not in "vw" else (1.5 if cw <= 140 else (1.25 if cw <= 240 else 1))      # 큰 차는 조금 작게
     if name[0] == "m" and max(cw, ch) >= 800 and name[2:].rsplit("_", 1)[0] in GIANT:
         r = 1.5
+    if re.match("m_(liner|cargojet|jetwreck)", name):
+        r = 1.25      # 여객기는 종류와 방향이 많아서 조금 작게
     rgb, mat = load(path)
     dark = small((mat == 14).astype(np.float32), round(mat.shape[1] / SS), round(mat.shape[0] / SS))
     mat = np.where((mat >= 0) & (mat != 6) & (mat != 14), 0, mat)

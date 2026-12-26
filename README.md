@@ -262,6 +262,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Cities with their own character, from a Chinatown to a seaside town of pastel houses
 - [x] A theme park the size of a small town, with a castle you can explore and rides, floodlights and fireworks you can switch back on
 - [x] A full-size ballpark and an indoor basketball arena in each of the ten biggest cities, a second-team ballpark in every mid-sized one, and bowling alleys in both
+- [x] An international airport outside each of the ten biggest cities, a quarter of the size of the city itself, with a walk-through terminal, airliners at the gates and a runway you can fly from
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

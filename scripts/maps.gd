@@ -50,8 +50,21 @@ func shows(key: Vector2i) -> bool:
 
 
 func _covers(t: Dictionary, key: Vector2i) -> bool:
+	if world.plan.ports.has(key):
+		return world.plan.ports[key]["name"] == t["name"]      # 공항은 그 도시의 지도에 끝까지 그려져 있어요
 	var d := Vector2(key.x - int(t["x"]), key.y - int(t["y"])).length() - float(t["r"])
 	return d < AROUND or d < ROADS and world.plan.roads_at(key) != 0
+
+
+## 도시의 지도가 한가운데에서 몇 구역까지 닿는지
+func reach(t: Dictionary, more: int) -> int:
+	var r := int(t["r"]) + more
+	for one: Dictionary in world.plan.airports:
+		if one["name"] == t["name"]:
+			var a: Vector2i = one["at"] - Vector2i(t["x"], t["y"])
+			var b: Vector2i = a + one["size"]
+			r = maxi(r, maxi(maxi(absi(a.x), absi(b.x)), maxi(absi(a.y), absi(b.y))) + 1)
+	return r
 
 
 func _process(delta: float) -> void:

@@ -738,13 +738,13 @@ func toggle_flight() -> String:
 		if fuel <= 0.0:
 			return "연료가 없다"
 		if kind == "plane" and speed < st["speed"] * Books.speed_factor("plane", skill_level()) * TAXI * 0.9:
-			return "속도가 모자란다. 곧게 뻗은 도로를 더 달려야 한다"
+			return "속도가 모자란다. 곧게 뻗은 도로나 활주로를 더 달려야 한다"
 		air = true
 		return "이륙!"
 	# 내리기: 헬기는 빈 땅이나 평평한 지붕, 비행기는 도로 위에만 내려요.
 	var floor_at := landing_level(position)
 	if floor_at < 0:
-		return "여기에는 내릴 수 없다 (%s)" % ("포장된 도로 위에서만 내린다" if kind == "plane" else "빈 땅이나 평평한 지붕 위에서 내린다")
+		return "여기에는 내릴 수 없다 (%s)" % ("포장된 도로나 활주로에만 내린다" if kind == "plane" else "빈 땅이나 평평한 지붕 위에서 내린다")
 	air = false
 	level = floor_at
 	if kind == "helicopter":

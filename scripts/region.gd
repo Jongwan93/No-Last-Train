@@ -47,6 +47,8 @@ var rails := {}                    # 지하철 선로가 지나는 지상 구역
 var stops := {}                    # 지하철역이 있는 지상 구역 → {"name", "town", "sub", "rank"}
 var stadium := Vector2i(-1, -1)     # 종합운동장의 왼쪽 위 구역 (stadium.gd)
 var venues := {}                    # 구역 → 거기 걸친 경기장이나 볼링장 (venue.gd)
+var airports: Array[Dictionary] = []   # 큰 도시마다 하나씩 있는 공항 (airport.gd)
+var ports := {}                     # 구역 → 거기 걸친 공항
 var burrows := {}                  # 굴의 벽을 뚫고 살던 자리가 있는 지상 구역 → 종류 (burrows.gd)
 var park := {}                     # 놀이동산: {"rect", "gate", "dir", "castle", "cells": 구역 → 배치} (park.gd)
 var shafts := {}                   # 선로에서 올라오는 비상구가 있는 구역
@@ -86,6 +88,7 @@ func _init(p_seed: int) -> void:
 	Subway.lay_lines(self)
 	Places.beyond(self)
 	Venue.claim(self)
+	Airport.claim(self)
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:
@@ -478,6 +481,8 @@ func place_name(key: Vector2i) -> String:
 	var k := kind_at(key)
 	var spot := Venue.title(venues[key]) if venues.has(key) else Places.name_of(places.get(key, ""))
 	if k == WILD:
+		if ports.has(key):
+			return "%s · %s" % [Airport.title(ports[key]), spot]
 		if spot != "":
 			return spot
 		if sites.has(key) and Era.traced():
@@ -518,7 +523,9 @@ func map_image() -> Image:
 				col = Color("c8b98a")
 			else:
 				var k := kind[sy * SW + sx]
-				if k != WILD:
+				if ports.has(Vector2i(sx, sy)):
+					col = Airport.tint(ports[Vector2i(sx, sy)], Vector2i(x, y))
+				elif k != WILD:
 					col = Park.tint(self, Vector2i(sx, sy)) if Park.inside(places.get(Vector2i(sx, sy), "")) else urban[k] if not Era.traced() or ash_at(Vector2i(sx, sy)) == 0 else Color("38332f")
 				else:
 					col = Color("7d8f5a").lerp(Color("3f5a37"), tree_density(x, y) / 36.0)

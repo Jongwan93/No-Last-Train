@@ -101,6 +101,67 @@ func cover(m) -> void:
 	var hoop: Vector2i = spot.call("hoop") + Vector2i(62, 60); p.position = w.center_of(hoop); w.focus(p.position); await create_timer(1.0).timeout; w.focus(p.position)
 	ok(p.sheltered(), "under the arena roof"); ok(Venue._look(w.plan.venues[hoop / 64], Vector2i(62, 60)).x == 1, "the roof is drawn away"); ok(Venue._look(w.plan.venues[hoop / 64], Vector2i(122, 122)) == Vector2i.ZERO, "and stays from outside")
 	var ball: Vector2i = spot.call("ball") + Vector2i(80, 80); p.position = w.center_of(ball); w.focus(p.position); await create_timer(1.0).timeout; w.focus(p.position); ok(not p.sheltered(), "open sky over the grass")
+## 큰 도시마다 바깥에 공항 하나: 도시의 4분의 1 크기이고, 도시의 구역은 하나도 안 쓰고, 길이 도시까지 이어져요
+func ports(m) -> void:
+	for sd in [777, 5, 1, 42]:
+		var p := Region.new(sd); ok(p.airports.size() == 10, "seed %d: %d airports" % [sd, p.airports.size()]); var names := {}; var bad := 0; var n := 0
+		for one in p.airports:
+			names[one["name"]] = true; n += one["long"] * one["deep"]; var town: Dictionary = p.towns[one["town"]]; var share: float = one["long"] * one["deep"] / float(Airport.town_size(p, town))
+			ok(int(town["rank"]) >= 2 and share > 0.18 and share < 0.3, "%s is %.2f of its city" % [Airport.title(one), share])
+			var back: Vector2i = one["way"][-1][0]; var d := Vector2(back.x - town["x"], back.y - town["y"]).length() - float(town["r"]); ok(d < 4.0, "the road reaches %s (%.1f)" % [one["name"], d])
+			for e in one["way"]: bad += int(p.roads_at(e[0]) & e[1] == 0)
+			for k in 200:         # 돌린 도면은 다시 돌리면 제자리예요
+				var c := Vector2i(one["at"]) * 64 + Vector2i(k * 7 % (one["size"].x * 64), k * 13 % (one["size"].y * 64)); var q := Airport.local(one, c); bad += int(Airport.area(one, Rect2i(q, Vector2i.ONE)).position != c)
+		for k in p.ports: bad += int(p.kind_at(k) != Region.WILD or not p.town_at(k).is_empty() or p.is_wet(k) or p.sites.has(k) or p.stops.has(k) or p.venues.has(k) or not String(p.places[k]).begins_with("air_"))
+		ok(names.size() == 10 and p.ports.size() == n and bad == 0, "outside the city, on dry land (%d bad)" % bad); ok(Region.new(sd).ports.keys() == p.ports.keys(), "same seed, same airports")
+	await process_frame
+## 지은 모양: 도시 쪽 길에서 터미널을 지나 활주로까지 걸어가고, 유리벽과 비행기는 못 지나가요. 활주로는 끝까지 비어 있어요
+func portland(m) -> void:
+	var p := Region.new(777); var faces := {}
+	for one in p.airports:
+		if faces.has(one["face"]) or one["long"] > 20: continue
+		faces[one["face"]] = true; var tiles := {}; var slow := 0; var walls := {}; var foes := 0; var piles := 0; var planes := 0; var props := {}; var runway := 0; var blocked := 0; var lay: Array = one["rows"]
+		for y in one["size"].y: for x in one["size"].x:
+			var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, one["at"] + Vector2i(x, y)); slow = maxi(slow, Time.get_ticks_msec() - t0); foes += s.foes.size(); piles += s.loot.size(); planes += s.vehicles.filter(func(v): return v["kind"] == "plane" and v["hp"] > 0.0).size()
+			for j in 4096: tiles[Vector2i(s.ox + j % 64, s.oy + j / 64)] = s.tiles[j]
+			for c in s.things:
+				if s.things[c]["id"] in ["airwall", "airjet"]: walls[c] = true
+				if s.things[c].has("m"): props[s.things[c]["m"]] = props.get(s.things[c]["m"], 0) + 1
+			for v in s.vehicles: blocked += int(Airport.surf(one, Airport.local(one, Vector2i(int(v["x"] / 48.0), int(v["y"] / 48.0))).x, Airport.local(one, Vector2i(int(v["x"] / 48.0), int(v["y"] / 48.0))).y) == Airport.RUNWAY)
+		for y in range(lay.find("run") * 64 + 10, lay.find("run") * 64 + 54): for x in range(40, one["long"] * 64 - 40): runway += 1; blocked += int(tiles[Airport.area(one, Rect2i(x, y, 1, 1)).position] != ".")
+		ok(blocked == 0 and runway > 20000, "face %d: a clear runway of %d cells (%d blocked)" % [one["face"], runway, blocked]); ok(slow < 900, "%d ms at worst" % slow)
+		var at := func(u: int, v: int) -> Vector2i: return Airport.area(one, Rect2i(u, v, 1, 1)).position
+		var from: Vector2i = at.call(one["mid"] * 64 + 24, 1); var seen := {from: true}; var queue := [from]
+		while not queue.is_empty():
+			var c: Vector2i = queue.pop_back()
+			for d in WorldMap.DIRS:
+				var nb: Vector2i = c + d
+				if not seen.has(nb) and ".,:fod".contains(tiles.get(nb, "#")): seen[nb] = true; queue.append(nb)
+		var term: int = lay.find("term") * 64; var hall := 0; var lost := 0
+		for u in range(one["t0"] * 64 + 3, one["t1"] * 64 - 3): for w in range(15, 55):
+			var c: Vector2i = at.call(u, term + w)
+			if tiles[c] == ".": hall += 1; lost += int(not seen.has(c))
+		ok(hall > 8000 and lost < 40, "the whole hall is open (%d of %d lost)" % [lost, hall]); ok(seen.has(at.call(one["long"] * 32, lay.find("run") * 64 + 32)), "from the road to the runway"); ok(walls.size() > 900 and walls.keys().all(func(c): return not seen.has(c)), "%d cells of glass and planes" % walls.size())
+		ok(foes > 60 and piles > 40 and planes >= 1, "%d dead, %d piles, %d planes that fly" % [foes, piles, planes]); ok(["checkin", "xray", "bagbelt", "gateseat", "atc", "flightboard", "windsock", "radar"].all(func(id): return props.has(id)), "%s" % [props])
+		var all := Airport.pieces(one); ok(all.size() > 10 and all.all(func(e): return e["looks"].all(func(l): return Art.has(l[0]) if Art.ready() else true)), "%d planes and bridges" % all.size())
+	ok(faces.size() >= 3, "built facing %s" % [faces.keys()]); await process_frame
+## 경비행기로 활주로를 달려 뜨고 다시 내려요. 터미널 안은 비를 막아 주고, 들어서면 지붕이 걷혀요
+func portfly(m) -> void:
+	await create_timer(0.3).timeout; m.set_process(false); var w = m.world; var p = m.player; var one: Dictionary = w.plan.airports.filter(func(o): return o["long"] < 20)[0]; var row: int = one["rows"].find("run") * 64 + 32
+	var a := Vector2i(Airport.spot(one, 60, row).floor()); p.position = w.center_of(a); w.focus(p.position); await create_timer(1.2).timeout; w.focus(p.position); clear_out(m)
+	var v = m._make_vehicle({"id": "p1", "kind": "plane", "x": w.center_of(a).x, "y": w.center_of(a).y, "dir": Airport.turn(one, Vector2.RIGHT).angle(), "fuel": 200.0, "hp": 180.0, "air": false})
+	p.prof["plane"] = 3; v.rider = p; p.vehicle = v; v.used = true; p.set_process(false); await create_timer(0.1).timeout; var said := ""; var far := 0
+	for i in 200:
+		v.step(0.05, 1.0, 0.0); far = i; p.position = v.position; w.focus(p.position)
+		if i % 4 == 0: await process_frame
+		if v.speed > 400.0: said = v.toggle_flight()
+		if v.air: break
+	ok(v.air, "took off after %.1f s: %s" % [far * 0.05, said]); ok(Airport.surf(one, Airport.local(one, w.cell_of(v.position)).x, row) == Airport.RUNWAY, "still over the runway")
+	v.position = w.center_of(Vector2i(Airport.spot(one, one["long"] * 32, row).floor())); p.position = v.position; w.focus(p.position); await create_timer(1.0).timeout; ok(v.toggle_flight() == "착륙했다" and not v.air, "landed")
+	await create_timer(2.5).timeout      # 바퀴가 닿을 때까지
+	v.speed = 0.0; ok(p.dismount(), "out on the ground (%.2f up)" % v.alt); v.queue_free(); var hall: Vector2 = w.center_of(Vector2i(Airport.spot(one, one["mid"] * 64 + 20, one["rows"].find("term") * 64 + 41).floor()))
+	p.position = hall; w.focus(hall); await create_timer(1.0).timeout; w.focus(hall); p.set_process(true); await create_timer(0.2).timeout; ok(p.sheltered(), "under the terminal roof"); ok(m.view.venue_mode.get(one["at"], Vector2i.ZERO).x == 1, "the roof is drawn away"); ok(w.place_name(hall).contains("국제공항"), w.place_name(hall))
+	p.position = w.center_of(Vector2i(Airport.spot(one, one["mid"] * 64 + 32, one["rows"].find("apron") * 64 + 60).floor())); w.focus(p.position); await create_timer(0.6).timeout; ok(not p.sheltered(), "open sky over the apron")
 ## 자는 떼: 조용하면 안 깨고, 옆에서 걷거나 총을 쏘면 깨요. 멀어졌다 돌아와도 그대로 자고 있어요
 func sleepers(m) -> void:
 	await create_timer(0.4).timeout; var w = m.world; var p = m.player; var o: Vector2i = w.plan.stadium * 64; p.position = w.center_of(o + Vector2i(64, 100)); w.focus(p.position)

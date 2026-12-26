@@ -262,7 +262,9 @@ static func mask_at(world: WorldMap, cell: Vector2i) -> int:
 	if world.plan == null or cell.y < 0:
 		return 0
 	var one: Dictionary = world.plan.venues.get(Vector2i(cell.x >> 6, cell.y >> 6), {})
-	if one.is_empty() or not KIND.has(one["kind"]):
+	if one.is_empty():
+		return Airport.mask_at(world, cell)
+	if not KIND.has(one["kind"]):
 		return 0
 	return shape(one["kind"], Vector2i(cell.x >> 6, cell.y >> 6) - one["at"])["mask"][(cell.y & 63) * 64 + (cell.x & 63)]
 
@@ -784,11 +786,16 @@ static func put(v: IsoView, one: Dictionary, x: int, d: int) -> void:
 static func shuts(v: IsoView, one: Dictionary, m: int) -> bool:
 	if m == 1:
 		return true
+	if m == 4:
+		return false                     # 공항 처마 밑
 	var mode: Vector2i = v.venue_mode.get(one["at"], Vector2i.ZERO)
 	return mode.x == 0 or mode.x == 1 and m == 2
 
 
 static func _cell(v: IsoView, one: Dictionary, cell: Vector2i, mode: Vector2i) -> void:
+	if one["kind"] == "port":
+		Airport.cell(v, one, cell, mode.x)
+		return
 	var part := Vector2i(cell.x >> 6, cell.y >> 6) - Vector2i(one["at"])
 	var kind: String = one["kind"]
 	var n := wide(kind)

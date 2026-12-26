@@ -114,7 +114,7 @@ func _masked() -> Image:
 		out.set_pixelv(key, _full.get_pixelv(key))
 	for i: int in maps.known:
 		var t: Dictionary = world.plan.towns[i]
-		var r := int(t["r"]) + Maps.ROADS
+		var r := maps.reach(t, Maps.ROADS)
 		for y in range(maxi(0, int(t["y"]) - r), mini(Region.SH, int(t["y"]) + r + 1)):
 			for x in range(maxi(0, int(t["x"]) - r), mini(Region.SW, int(t["x"]) + r + 1)):
 				if maps._covers(t, Vector2i(x, y)):
@@ -125,7 +125,7 @@ func _masked() -> Image:
 ## 도시 하나를 자세히. 다른 일꾼이 그려요 (plan은 읽기만 해요)
 func _detail(town: int) -> void:
 	var t: Dictionary = world.plan.towns[town]
-	var r := int(t["r"]) + Maps.AROUND
+	var r := maps.reach(t, Maps.AROUND)
 	var o := Vector2i(int(t["x"]) - r, int(t["y"]) - r)
 	var n := r * 2 + 1
 	var img := Image.create(n * FINE, n * FINE, true, Image.FORMAT_RGBA8)
@@ -167,6 +167,9 @@ static func paint_sector(plan: Region, img: Image, at: Vector2i, key: Vector2i) 
 			var x := key.x * Region.S + int((i + 0.5) * step)
 			var y := key.y * Region.S + int((j + 0.5) * step)
 			var col := land
+			if plan.ports.has(key):
+				img.set_pixel(at.x + i, at.y + j, Airport.tint(plan.ports[key], Vector2i(x, y)))
+				continue
 			var water := plan.water_at(x, y, segs) if damp else 0
 			if water == 2:
 				img.set_pixel(at.x + i, at.y + j, Color("3a6f86"))
@@ -236,7 +239,7 @@ func _paint() -> void:
 		var t: Dictionary = plan.towns[i]
 		if not maps.knows(i) or zoom < 3.2:
 			continue
-		var r := float(t["r"]) + Maps.AROUND
+		var r := float(maps.reach(t, Maps.AROUND))
 		var at := to * Vector2(t["x"], t["y"])
 		if not room.grow(r * zoom).has_point(at):
 			continue
@@ -293,6 +296,14 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 		var at := to * (Vector2(plan.park["castle"]) + Vector2(0.5, 0.5)) - Vector2(wide * 0.5, 12.0)
 		taken.append(Rect2(at - Vector2(4, 17), Vector2(wide + 8, 23)))
 		_say(at, Park.NAME, 17, Color("ffd0ec"))
+	for one: Dictionary in plan.airports if zoom >= 4.5 else []:
+		var spot := Vector2(one["at"]) + Vector2(one["size"]) * 0.5
+		if maps.shows(Vector2i(spot)):
+			var what := Airport.title(one)
+			var wide := font().get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+			var at := to * spot - Vector2(wide * 0.5, 0.0)
+			taken.append(Rect2(at - Vector2(4, 17), Vector2(wide + 8, 23)))
+			_say(at, what, 17, Color("bfe6ff"))
 	if zoom >= 5.0:
 		for key: Vector2i in plan.places:
 			var kind: String = plan.places[key]

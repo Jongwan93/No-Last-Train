@@ -30,6 +30,8 @@ func plan(m) -> void:
 		if p.kind[i] != Region.WILD and i % 11 == 0: keys.append(Vector2i(i % Region.SW, i / Region.SW))
 	keys.append(p.sites.find_key("fort_orphan")); keys.append(p.places.find_key("chinatown"))
 	for a in p.ashes: keys.append_array([Vector2i(a["x"], a["y"]), Vector2i(a["x"] + 1, a["y"]), Vector2i(a["x"], a["y"] + 1)])
+	for part in ["term", "apron"]:      # 공항의 유리벽과 비행기
+		var one: Dictionary = p.airports[2]; keys.append(Airport.area(one, Rect2i(int(one["mid"]) * 64 + 20, one["rows"].find(part) * 64 + 20, 1, 1)).position / 64)
 	for key in keys:
 		var t0 := Time.get_ticks_usec()
 		var s := Sector.generate(p, key); took += Time.get_ticks_usec() - t0
@@ -39,7 +41,7 @@ func plan(m) -> void:
 			kinds[t["id"]] = kinds.get(t["id"], 0) + 1
 			if info.get("solid", false) != (s.tile_at(c) == "J"): bad += 1
 			if t["id"] == "word" and not Art.has("t_" + t["word"]): bad += 1
-			if info.get("name", "") != "" and info.get("solid", false) and t["id"] != "bowl" and not Art.has("m_%s_%d/0" % [t["m"], t["rot"]] if t.has("m") else Traces.art_of(t)): bad += 1; print(t)
+			if info.get("name", "") != "" and info.get("solid", false) and not t["id"] in ["bowl", "airwall", "airjet"] and not Art.has("m_%s_%d/0" % [t["m"], t["rot"]] if t.has("m") else Traces.art_of(t)): bad += 1; print(t)
 			if t.has("text") and "%s" in t["text"]: bad += 1; print(t["text"])
 		roofs += int(not s.tops.is_empty())
 		for f in s.foes: if not WorldMap.GROUND.contains(s.tile_at(Vector2i(f[0], f[1]))): stuck += 1

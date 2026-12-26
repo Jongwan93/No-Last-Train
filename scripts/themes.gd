@@ -24,9 +24,15 @@ const SIZE := {
 	"vboard": [18, 2, 456], "sboard": [18, 2, 426], "floodlight": [2, 2, 632], "polelight": [1, 1, 410], "dugout": [14, 3, 88], "batter": [3, 3, 186], "bigball": [3, 3, 132], "bigglove": [3, 3, 114], "foulpole": [1, 1, 332],
 	"ticketbox": [3, 2, 96], "foodstand": [4, 2, 136], "farmboard": [10, 2, 214], "hoopa": [4, 2, 156], "hoopb": [4, 2, 156], "scoretable": [10, 2, 40], "jumbo": [4, 4, 522], "hoopsign": [8, 2, 174], "dunker": [3, 3, 226],
 	"pinwall": [3, 2, 98], "ballreturn": [1, 3, 40], "bowlseat": [3, 2, 48], "ballrack": [3, 1, 60], "shoerack": [3, 1, 94], "bigpin": [4, 4, 338],
+	# 공항 (airport.gd)
+	"linera0": [38, 38, 414], "linera0w": [38, 38, 170], "linerb0": [38, 38, 414], "linerb0w": [38, 38, 170], "linera1": [38, 38, 414], "linera1w": [38, 38, 170], "linerb1": [38, 38, 414], "linerb1w": [38, 38, 170], "linera2": [38, 38, 414], "linera2w": [38, 38, 170], "linerb2": [38, 38, 414], "linerb2w": [38, 38, 170], "linera3": [38, 38, 414], "linera3w": [38, 38, 170], "linerb3": [38, 38, 414], "linerb3w": [38, 38, 170],
+	"cargojet0": [38, 38, 414], "cargojet0w": [38, 38, 170], "cargojet1": [38, 38, 414], "cargojet1w": [38, 38, 170], "jetwreck": [38, 38, 414], "bridge0": [11, 4, 220], "bridge1": [4, 11, 220], "bridge2": [11, 4, 220], "bridge3": [4, 11, 220],
+	"atc": [8, 8, 1662], "radar": [5, 5, 456], "windsock": [2, 2, 218], "ilsmast": [12, 1, 68], "papi": [4, 1, 18], "bagtrain": [10, 2, 62], "airstairs": [6, 2, 162], "fueltruck": [8, 2, 88], "beltloader": [5, 2, 88], "airboxes": [4, 3, 60],
+	"checkin": [12, 4, 106], "selfkiosk": [4, 1, 64], "flightboard": [8, 1, 174], "xray": [4, 6, 100], "bagbelt": [11, 6, 132], "gateseat": [6, 2, 40], "gatedesk": [4, 2, 152], "dutyfree": [7, 3, 108], "queue": [6, 3, 38], "airplanter": [4, 2, 58], "paperplanes": [6, 6, 306],
 }
 ## 가로와 세로 두 쪽으로 다 놓는 것들. 나머지는 가로(0)만 구워요
-const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot", "curtainwall", "gatehouse", "armor", "parkgate", "sboard", "dugout", "ticketbox", "foodstand"]
+const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot", "curtainwall", "gatehouse", "armor", "parkgate", "sboard", "dugout", "ticketbox", "foodstand",
+	"ilsmast", "papi", "bagtrain", "airstairs", "fueltruck", "beltloader", "airboxes", "checkin", "selfkiosk", "flightboard", "xray", "bagbelt", "gateseat", "gatedesk", "dutyfree", "queue", "airplanter"]
 
 ## 도시 이름 → 성격. 이름은 등급 차례로 붙어서 (region.gd) 처음 아홉은 늘 큰 도시예요
 const TOWN := {

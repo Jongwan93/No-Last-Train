@@ -367,7 +367,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		s._shore_boat(rng)   # 세워 둘 차는 배치에 이미 들어 있어요
 	else:
 		s._park(rng, flags)
-	if not plan.venues.has(p_key):
+	if not plan.venues.has(p_key) and not plan.ports.has(p_key):
 		Aftermath.streets(s, flags)
 	if s.ash > 0:
 		Ashes.finish(s)
