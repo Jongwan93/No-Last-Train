@@ -171,6 +171,16 @@ static func layers(who: String, anim: String, i: int) -> Array:
 	return f
 
 
+## 겨눈 채 걷는 다리 (바지와 신발만). go = 바라보는 쪽에서 가는 쪽까지 (0 앞, 1 오른쪽 앞 … 4 뒤 … 7 왼쪽 앞), stride = 걸음의 진행도
+## 네 방향만 구워 두고, 반대쪽은 같은 걸음을 거꾸로 밟아요
+static func tread(look: Vector2, go: int, stride: float) -> Array:
+	var anim := "legs%d" % (go % 4)
+	if not _people.get("human", {}).has(anim):
+		return []
+	var way := _way("human", look, anim)
+	return layers("human", anim, way[0] * 8 + int(fposmod(stride if go < 4 else -stride, TAU) / TAU * 8.0) % 8 + way[1])
+
+
 const HALF := 100000                   # 장 번호에 이만큼 더하면 사이 방향(22.5도 돌아간 쪽)의 그림이에요
 
 

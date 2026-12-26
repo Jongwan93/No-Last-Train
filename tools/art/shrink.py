@@ -88,6 +88,8 @@ def person(raw, who):
         lay = layers(rgb, mat, keep, R)
         polish(lay, 0.8)
         for k, (col, a) in stacked(lay).items():
+            if anim.startswith("legs") and k not in (2, 3):
+                continue      # 겨눈 채 걷는 다리는 바지와 신발만 써요
             col = col * GAIN[k]
             for d in range(8):
                 for i in range(n):

@@ -402,6 +402,25 @@ func goals(m) -> void:
 	g.finish("sleep"); g.finish("shop"); ok(g.current().get("id", "") == "pet", "then an animal"); g.finish("pet"); ok(g.current().is_empty() and g.note() == "", "all done, line gone")
 	g.done = {}; Difficulty.show_goals = false; ok(g.note() == "", "can be hidden"); Difficulty.show_goals = true
 ## 몸 상태: 다치고, 피가 나고, 붕대를 감고, 배가 고파져요
+## 겨눈 채 걸으면 다리가 실제로 가는 쪽으로 디뎌요: 뒷걸음, 옆걸음
+func strafe(m) -> void:
+	var c := yard(m, 12, 10); var p = m.player; var v = m.view; p.set_process(false); v.set_process(false); p.moving = true; p.aiming = true
+	for face in [0.0, 1.3, 3.0]:
+		p.look = Vector2.from_angle(face); p.set_meta("yaw", face)
+		for go in 8:
+			p.position = m.world.center_of(c + Vector2i(5, 5)); var way := Vector2.from_angle(face + go * PI / 4.0); var step := Vector2(way.x + way.y, way.y - way.x).normalized() * 1.7; var was := -1.0; var jump := 0.0
+			for i in 8: v._tread(p); await process_frame; p.position += step; var now: float = p.get_meta("stride", 0.0); jump = maxf(jump, absf(angle_difference(was, now)) if was >= 0.0 else 0.0); was = now
+			ok(p.get_meta("go", 0) == go, "facing %.1f, going %d (%d)" % [face, go, p.get_meta("go", 0)]); ok(jump > 0.05 and jump < 0.5, "an even step (%.2f)" % jump)
+	if Art.ready():
+		for i in 16:
+			var look := Vector2.from_angle(i * TAU / 16.0)
+			for go in 8: if Art.tread(look, go, 1.0).size() != 2 or not Art.tread(look, go, 1.0).all(func(l): return l[0] == 2 or l[0] == 3): ok(false, "legs %d %d" % [i, go])
+			if Art.tread(look, 6, 1.0) != Art.tread(look, 2, TAU - 1.0): ok(false, "left is right the other way round")
+		ok(Art.tread(Vector2.RIGHT, 0, 1.0) != Art.tread(Vector2.RIGHT, 2, 1.0) and Art.tread(Vector2.RIGHT, 0, 1.0) != Art.tread(Vector2.RIGHT, 4, 1.0), "forward, sideways and back all differ")
+	# 경계에서 깜빡이지 않아요
+	p.set_meta("yaw", 0.0); p.set_meta("trod_at", -9); var flips := 0; var last: int = p.get_meta("go"); for i in 40:
+		var way := Vector2.from_angle(PI / 8.0 + (0.06 if i % 2 else -0.06)); v._tread(p); await process_frame; p.position += Vector2(way.x + way.y, way.y - way.x); flips += int(p.get_meta("go") != last); last = p.get_meta("go")
+	ok(flips <= 1, "steady between two ways (%d)" % flips)
 ## 몸은 휙 돌지 않고 부드럽게 돌아서요. 걸음도 단번에 꺾이지 않아요
 func turning(m) -> void:
 	var c := yard(m, 12, 10); var p = m.player; var v = m.view; p.position = m.world.center_of(c + Vector2i(5, 5)); p.set_process(false); p.look = Vector2(1, 0); await wait(0.6)

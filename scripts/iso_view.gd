@@ -336,6 +336,24 @@ func _turn(n: Node2D, how: Array, delta: float) -> void:
 	n.set_meta("yaw", now + signf(off) * minf(absf(off), maxf(absf(off) * how[0], how[1]) * delta))
 
 
+## 발이 실제로 어디로 가는지: 몸이 보는 쪽에서 몇 번째 방향인지("go", 오른쪽으로 45도씩)와 걸음의 진행도("stride")
+func _tread(n: Node2D) -> void:
+	var frame := Engine.get_process_frames()
+	var fresh: bool = frame - int(n.get_meta("trod_at", -9)) > 2      # 막 겨누기 시작했으면 지난 자리는 옛것이에요
+	var step: Vector2 = Vector2.ZERO if fresh else n.position - n.get_meta("trod", n.position)
+	n.set_meta("trod", n.position)
+	n.set_meta("trod_at", frame)
+	var far := step.length()
+	if far < 0.05 or far > 60.0:
+		return
+	var off := angle_difference(yaw(n).angle(), Vector2(step.x - step.y, step.x + step.y).angle()) / (PI / 4.0)
+	var go: int = n.get_meta("go", 0)
+	if absf(fposmod(off - go + 4.0, 8.0) - 4.0) > 0.62:      # 두 방향의 경계에서 깜빡이지 않게 조금 버텨요
+		go = posmod(roundi(off), 8)
+		n.set_meta("go", go)
+	n.set_meta("stride", fposmod(n.get_meta("stride", 0.0) + far * [0.075, 0.09, 0.11, 0.09][go % 4], TAU))
+
+
 ## 지금 보이는 몸의 방향 (화면 기준)
 func yaw(n: Node2D) -> Vector2:
 	return Vector2.from_angle(n.get_meta("yaw")) if n.has_meta("yaw") else n.look
@@ -5005,7 +5023,7 @@ func _draw_raider(r: Raider) -> void:
 	if Art.ready():
 		var arm: String = {"gun": "w_pistol", "blade": "w_knife"}.get(r.weapon, "w_club")
 		_person_art(["human", "pack", arm], _raider_tint(), r.position, r.lift, yaw(r), r.anim_phase, r.moving, r.state == Raider.State.FLEE,
-			pose if pose != "" else "one", 1.0 - r.swing_t / 0.25, r.hurt_flash / 0.2)
+			pose if pose != "" else "one", 1.0 - r.swing_t / 0.25, r.hurt_flash / 0.2, 1.0, 1.0, r if pose == "aim" else null)
 		return
 	_draw_person(r.position, r.lift, yaw(r), r.anim_phase, r.moving, r.state == Raider.State.FLEE,
 		pose, pal, r.hurt_flash / 0.2)
@@ -5045,7 +5063,7 @@ func _draw_survivor(s: Survivor) -> void:
 		_prop_art("j_mtowerf/0", _iso(s.position), Color.WHITE)
 		return
 	_person_art(who, tint,
-		s.position, 0.0, yaw(s), s.anim_phase, s.moving, false, pose, 1.0 - s.stab_t / 0.25, s.hurt_flash / 0.2)
+		s.position, 0.0, yaw(s), s.anim_phase, s.moving, false, pose, 1.0 - s.stab_t / 0.25, s.hurt_flash / 0.2, 1.0, 1.0, s if pose == "aim" else null)
 
 
 ## 거점 주민. 초록 옷을 입고, 경비는 창을 들어요.
@@ -5140,13 +5158,14 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 		pose = {"": "long", "aim": "aiml"}.get(pose, pose)
 	elif pose == "" and hand != "fists":
 		pose = "one"
-	_person_art(who, tint, pos, lift, look, player.anim_phase, moving, player.sprinting, pose, t, player.hurt_flash / 0.3)
+	_person_art(who, tint, pos, lift, look, player.anim_phase, moving, player.sprinting, pose, t, player.hurt_flash / 0.3, 1.0, 1.0,
+		player if player.aiming and pose in ["", "one", "long", "aim", "aiml"] else null)
 
 
 ## 새 그림으로 사람 하나. who = 겹쳐 그릴 그림들 (몸, 가방, 모자, 무기), tint = 재질마다 곱할 색,
 ## t = 한 번 하고 끝나는 동작이 지난 정도 (0~1)
 func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, look: Vector2, ph: float, moving: bool, fast: bool,
-		pose: String, t: float, flash: float, alpha := 1.0, big := 1.0) -> void:
+		pose: String, t: float, flash: float, alpha := 1.0, big := 1.0, tread: Node2D = null) -> void:
 	var ground := _iso(pos)
 	var surface := world.lift_of(world.roof_of(world.cell_of(pos))) * WorldMap.LOW_H if lift > 0.5 else 0.0
 	var height := lift * WorldMap.LOW_H
@@ -5155,9 +5174,21 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 		_m.poly(_ellipse(ground - Vector2(-3, surface), 13.0 * shrink, 6.0 * shrink), Color(0, 0, 0, 0.38 * alpha))
 	var at := ground - Vector2(0, height)
 	var hurt := clampf(flash, 0.0, 1.0) * 0.6
-	var f := Art.frame(who[0], look, ph, moving, fast, pose, t, _time)
+	# 겨눈 채 걸을 때: 윗몸은 겨눈 자세 그대로고, 다리는 실제로 가는 쪽으로 디뎌요 (뒷걸음, 옆걸음)
+	if tread != null:
+		_tread(tread)
+	var legs: Array = Art.tread(look, tread.get_meta("go", 0), tread.get_meta("stride", 0.0)) if tread != null and moving else []
+	var f := Art.frame(who[0], look, ph, moving and legs.is_empty(), fast, pose, t, _time)
+	for lay: Array in legs:
+		var c := tint[lay[0]].lerp(Color(1.0, 0.3, 0.25), hurt)
+		c.a = alpha
+		_m.sprite(lay[1], at, c, big)
+	if not legs.is_empty():
+		at.y += (float({"aim": -0.03, "aiml": -0.04}.get(pose, -0.015)) + 0.045 - 0.018 * cos(tread.get_meta("stride", 0.0) * 2.0)) * 30.3 * big      # 걸음에 맞춰 윗몸도 오르내려요
 	for one: String in who:
 		for lay: Array in Art.layers(one, f[0], f[1]):
+			if not legs.is_empty() and one == "human" and (lay[0] == 2 or lay[0] == 3):
+				continue
 			var c := tint[lay[0]]
 			if hurt > 0.0:
 				c = c.lerp(Color(1.0, 0.3, 0.25), hurt)

@@ -10,7 +10,9 @@ const UP := Vector3(0, 1, 0)
 const TINT := {0: ["b8b8b8", 1], 1: ["c4c4c4", 0], 2: ["b8b8b8", 1], 3: ["a8a8a8", 0], 4: ["a8a8a8", 0], 5: ["b4b4b4", 1], 6: ["34373c", 0], 7: ["7c5a38", 0], 8: ["73777b", 0], 9: ["5c6344", 0], 10: ["bcbcbc", 0]}
 const HUMAN := {"idle": 4, "walk": 8, "run": 8, "bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "gidle": 4, "gwalk": 8, "grun": 8,
 	"aim": 1, "aiml": 1, "lunge": 4, "air": 1, "climb": 4, "sit": 1, "down": 1,
-	"trip": 8, "knock": 8, "rise": 8, "riseb": 8, "ride": 4, "scoot": 4, "cyca": 4, "cycb": 4, "cycc": 4, "cycd": 4, "horse": 4}
+	"trip": 8, "knock": 8, "rise": 8, "riseb": 8, "ride": 4, "scoot": 4, "cyca": 4, "cycb": 4, "cycc": 4, "cycd": 4, "horse": 4,
+	"legs0": 8, "legs1": 8, "legs2": 8, "legs3": 8}
+## legs = 겨눈 채 걷는 다리: 앞, 오른쪽 앞, 오른쪽, 오른쪽 뒤. 나머지 넷은 이것을 거꾸로 돌려요. 다리만 쓰고 윗몸은 겨눈 그림을 얹어요
 ## 두 바퀴에 앉은 자세: 32방향이라, 네 장이 8방향 사이를 4로 나눈 방향이에요. 자리는 vehicles.gd의 두 바퀴와 맞춰요 (미터)
 ## seat = 엉덩이 [앞뒤, 높이], hands = [앞뒤, 좌우, 높이], feet = [앞뒤, 좌우, 높이], lean = 숙임
 const RIDES := {
@@ -167,7 +169,7 @@ func _initialize() -> void:
 			rects[j].material.set_shader_parameter("cell", Vector2(cell))
 			rects[j].material.set_shader_parameter("foot", foot)
 		for anim: String in anims:
-			if not some.is_empty() and not some.has(anim):
+			if not some.is_empty() and not some.has(anim) or anim.begins_with("legs") and who != "human":
 				continue
 			var n: int = anims[anim]
 			var fine: float = PI / 16.0 if RIDES.has(anim.trim_suffix(anim.right(1))) or RIDES.has(anim) else 0.0
@@ -254,10 +256,21 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	var fl := [0.05, 0.0, 0.0]
 	var fr := [-0.05, 0.0, 0.0]
 	var spread := 0.095
+	var go := 0.0                                # 가는 쪽이 바라보는 쪽에서 오른쪽으로 돌아간 각도
 	# 팔: [앞뒤 각도, 벌어짐, 팔꿈치]
 	var al := [0.05, 0.16, 0.25]
 	var ar := [0.05, 0.16, 0.25]
 	var head := Vector3(0, 0, 0)                 # 앞, 옆 기울기
+	if kind.begins_with("legs"):
+		go = int(kind.right(1)) * PI * 0.25
+		# 옆으로는 발이 엇갈리지 않게 보폭을 줄이고 다리를 벌려요
+		var far := Vector2(cos(go) * 0.25, sin(go) * 0.13).length()
+		fl = _step(t, far, 0.08); fr = _step(t + 0.5, far, 0.08)
+		fl[2] *= cos(go); fr[2] *= cos(go)
+		go = atan2(sin(go) * 0.13, cos(go) * 0.25)
+		spread = 0.105 + 0.03 * absf(sin(go))
+		lean = 0.08; twist = 0.25; bob = -0.045 + 0.018 * cos(ph * 2.0)
+		ar = [1.42, -0.22, 0.1]; al = [1.35, -0.45, 0.35]
 	match kind:
 		"idle":
 			bob = -0.012 - 0.008 * sin(ph)
@@ -402,7 +415,7 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	var side := -1.0
 	for leg: Array in [fl, fr] if not half else []:
 		var hip := pel + s * side * spread
-		var ankle: Vector3 = f * (leg[0] - lean * 0.05) + s * side * (spread + 0.015) + UP * (0.085 + leg[1])
+		var ankle: Vector3 = (f * cos(go) + s * sin(go)) * leg[0] - f * lean * 0.05 + s * side * (spread + 0.015) + UP * (0.085 + leg[1])
 		if legs != 1.0: ankle += f * leg[0] * (legs - 1.0)
 		var knee := _knee(hip, ankle, 0.42 * legs, 0.42 * legs, f + s * side * 0.12)
 		var bare := zombie and side > 0.0
