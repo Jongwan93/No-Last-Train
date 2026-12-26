@@ -75,6 +75,15 @@ func _initialize() -> void:
 		for id: String in few:
 			if args.size() <= 2 or args[2].split(",").has(id):
 				await _sheet("f_" + id, few[id], 4, Vector2i(88, 100), Vector2i(44, 76), 0)
+	if part == "venue":
+		# 경기장과 볼링장의 큰 물건들. ride.py가 움직이는 놀이기구와 한 장에 모아요
+		var all: Dictionary = load(get_script().resource_path.get_base_dir() + "/venue_props.gd").new().venue()
+		var town: Object = load("res://scripts/themes.gd")
+		for id: String in all:
+			if args.size() <= 2 or args[2].split(",").has(id):
+				await _whole(id, all[id], town.SIZE[id], 2 if id in town.TURN else 1)
+		quit()
+		return
 	if part == "ride":
 		# 움직이는 놀이기구의 층과 조각들. ride.py가 한 장에 모아요
 		var made: Object = load(get_script().resource_path.get_base_dir() + "/ride_parts.gd").new()

@@ -103,6 +103,7 @@ const LOOKS := {
 	"jail": {"floor": "floor_bare", "tint": "9a9f98", "wall": "store", "paint": "98a096", "cap": "3c4440"},
 	# 살림집. 벽 그림이 따로 없으면 민벽에 색만 입혀요
 	"sleep": {"floor": "floor_carpet", "tint": "b9a68e", "wall": "", "paint": "d9d2c4", "cap": "6e6254"},
+	"bowl": {"floor": "floor_neon", "tint": "5a4a86", "wall": "lobby", "paint": "3a3a6a", "cap": "1c1c34", "trim": "f0a040", "glow": ["ffb060", "8a7aff"]},
 	"den": {"floor": "floor_wood", "tint": "b98f62", "wall": "", "paint": "e2d9c6", "cap": "6e5a46"},
 	"homekit": {"floor": "floor_tile", "tint": "d9d2c2", "wall": "", "paint": "e6e2d2", "cap": "6e6a5c"},
 	"shop": {"floor": "floor_tile", "tint": "e4dccc", "wall": "shop", "paint": "ece6da", "cap": "5a564e"},
@@ -110,6 +111,7 @@ const LOOKS := {
 
 ## 방 종류 → 생김새
 const ROOM_LOOK := {
+	"bowlhall": "bowl", "pinroom": "store",
 	"thronehall": "royal", "castlehall": "royal", "banquet": "royal", "relics": "royal", "royalroom": "royalbed", "casinohall": "casino", "booth": "karaoke", "party": "karaoke", "karalobby": "karahall", "viproom": "vip", "viplobby": "vip", "pcroom": "pc", "pubroom": "pub", "cafehall": "cafe",
 	"convroom": "conv", "market": "market", "bookhall": "book", "eatroom": "eat", "foodcourt": "eat", "grillroom": "grill", "chinaroom": "china", "classroom": "class", "schoolhall": "class", "waitlobby": "class",
 	"waiting": "hosp", "nurse": "hosp", "ward": "hosp", "clinic": "hosp", "pharmacy": "hosp", "scanroom": "hosp", "surgery": "hosp", "infirmary": "hosp", "icu": "hosp", "erbay": "hosp", "infusion": "hosp",
@@ -193,7 +195,9 @@ const FIT := {
 	"bagroom": [["door", "register", 1], ["line", "N", ["bagshelf", "bagshelf", "mannequin"], 0], ["line", "W", ["bagshelf", "loungesofa"], 0], ["grid", ["display", "mannequin", "display", "bagshelf", "display"], 3, 2, 2, 0]],
 	"hotellobby": [["door", "luggage", 1], ["line", "N", ["reception", "reception", "reception", "plant"], 4], ["line", "W", ["plant", "bench"], 4], ["set", "loungesofa", "cafetable", "loungesofa", 5, 3], ["line", "S", ["plant", "bookshelf"], 3]],
 	"motellobby": [["door", "reception", 2], ["line", "W", ["drinkmachine", "vipsofa", "vipsofa", "plant"], 4], ["mid", "E", "icebox"], ["set", "vipsofa", "cafetable", "vipsofa", 5, 4]],
-	"thronehall": [],
+	"thronehall": [], "bowlhall": [],
+	"lockerroom": [["line", "N", ["locker"], 0], ["line", "W", ["locker", "bench"], 5], ["rows", ["bench"], 3]],
+	"pinroom": [["line", "N", ["rack", "crates", "rack", "locker"], 3]],
 	"castlehall": [["line", "N", ["armor", "plant"], 6], ["line", "S", ["armor", "bench"], 6]],
 	"banquet": [["line", "N", ["bar", "bar", "cabinet"], 4], ["rows", ["dinetable"], 3], ["line", "W", ["armor", "plant"], 4], ["mid", "E", "coffeebar"]],
 	"relics": [["line", "N", ["display"], 0], ["line", "W", ["armor", "display"], 6], ["grid", ["display", "armor"], 3, 3, 2, 0], ["line", "S", ["bench", "plant"], 4]],

@@ -21,9 +21,12 @@ const SIZE := {
 	"windpump": [1, 1, 170], "wagon": [2, 1, 60], "spring": [3, 2, 24],
 	"palm": [1, 1, 150], "cherry": [1, 1, 96],
 	"rampart": [4, 1, 74], "welcome": [3, 1, 62], "slot": [1, 1, 58], "roulette": [2, 2, 34],
+	"vboard": [18, 2, 456], "sboard": [18, 2, 426], "floodlight": [2, 2, 632], "polelight": [1, 1, 410], "dugout": [14, 3, 88], "batter": [3, 3, 186], "bigball": [3, 3, 132], "bigglove": [3, 3, 114], "foulpole": [1, 1, 332],
+	"ticketbox": [3, 2, 96], "foodstand": [4, 2, 136], "farmboard": [10, 2, 214], "hoopa": [4, 2, 156], "hoopb": [4, 2, 156], "scoretable": [10, 2, 40], "jumbo": [4, 4, 522], "hoopsign": [8, 2, 174], "dunker": [3, 3, 226],
+	"pinwall": [3, 2, 98], "ballreturn": [1, 3, 40], "bowlseat": [3, 2, 48], "ballrack": [3, 1, 60], "shoerack": [3, 1, 94], "bigpin": [4, 4, 338],
 }
 ## 가로와 세로 두 쪽으로 다 놓는 것들. 나머지는 가로(0)만 구워요
-const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot", "curtainwall", "gatehouse", "armor", "parkgate"]
+const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot", "curtainwall", "gatehouse", "armor", "parkgate", "sboard", "dugout", "ticketbox", "foodstand"]
 
 ## 도시 이름 → 성격. 이름은 등급 차례로 붙어서 (region.gd) 처음 아홉은 늘 큰 도시예요
 const TOWN := {

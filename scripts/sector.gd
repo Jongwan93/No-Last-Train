@@ -76,6 +76,8 @@ var upper := {}                   # 올라가 본 위층들. Vector2i(건물 번
 var things := {}                  # 칸 → 사람들이 남긴 것 (traces.gd)
 var high: Array = []              # 아주 높은 기계와 명물 (iso_view.gd의 _find_talls)
 var gauged := false
+var venue := {}                    # 이 구역에 걸친 경기장과 그 모양표 (venue.gd). 처음 그릴 때 채워요
+var venue_mask := PackedByteArray()
 var tops := {}                    # 칸 → 그 칸 건물의 옥상에 남긴 것
 var foes: Array = []              # 처음 다가갔을 때 여기 있는 좀비들 [x, y, 종류]
 var hold := Rect2i()              # 막은 골목이 차지한 땅 (traces.gd). 동네는 그 둘레에 지어요
@@ -323,7 +325,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	own.seed = rng.seed ^ 0x5a5a5a
 	if whole:
 		s._roads(flags if s.kind == Region.WILD else (flags | 3) & cut)
-		Places.lay(s, rng, s.place)
+		Places.lay(s, rng, s.place, plan)
 		s.built = true
 	elif s.kind == Region.WILD:
 		s._roads(flags)
@@ -365,7 +367,8 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		s._shore_boat(rng)   # 세워 둘 차는 배치에 이미 들어 있어요
 	else:
 		s._park(rng, flags)
-	Aftermath.streets(s, flags)
+	if not plan.venues.has(p_key):
+		Aftermath.streets(s, flags)
 	if s.ash > 0:
 		Ashes.finish(s)
 	elif traced:

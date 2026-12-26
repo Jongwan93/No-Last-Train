@@ -39,7 +39,7 @@ func plan(m) -> void:
 			kinds[t["id"]] = kinds.get(t["id"], 0) + 1
 			if info.get("solid", false) != (s.tile_at(c) == "J"): bad += 1
 			if t["id"] == "word" and not Art.has("t_" + t["word"]): bad += 1
-			if info.get("name", "") != "" and info.get("solid", false) and not Art.has("m_%s_%d/0" % [t["m"], t["rot"]] if t.has("m") else Traces.art_of(t)): bad += 1; print(t)
+			if info.get("name", "") != "" and info.get("solid", false) and t["id"] != "bowl" and not Art.has("m_%s_%d/0" % [t["m"], t["rot"]] if t.has("m") else Traces.art_of(t)): bad += 1; print(t)
 			if t.has("text") and "%s" in t["text"]: bad += 1; print(t["text"])
 		roofs += int(not s.tops.is_empty())
 		for f in s.foes: if not WorldMap.GROUND.contains(s.tile_at(Vector2i(f[0], f[1]))): stuck += 1

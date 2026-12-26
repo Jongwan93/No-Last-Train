@@ -63,13 +63,19 @@ const LIST := {
 	"souvenirs": {"name": "기념품 거리", "how": "district", "zombies": 1.4}, "strip": {"name": "네온 거리", "how": "district", "zombies": 1.6}, "frenchrow": {"name": "재즈 거리", "how": "district", "zombies": 1.3},
 	"uniquarter": {"name": "대학가", "how": "district", "zombies": 1.4}, "hanokrow": {"name": "한옥 거리", "how": "district", "zombies": 1.0}, "flowercanal": {"name": "꽃시장", "how": "district", "zombies": 1.1},
 	"fleamarket": {"name": "고물 거리", "how": "district", "zombies": 1.1}, "greenrow": {"name": "초록 거리", "how": "district", "zombies": 1.0},
+	# 도시의 큰 경기장과 볼링장. 자리는 venue.gd가 골라요
+	"ball_0": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_1": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_2": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_3": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_4": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_5": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_6": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_7": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_8": {"name": "야구장", "how": "layout", "zombies": 0.9},
+	"minor_0": {"name": "2군 야구장", "how": "layout", "zombies": 0.7}, "minor_1": {"name": "2군 야구장", "how": "layout", "zombies": 0.7}, "minor_2": {"name": "2군 야구장", "how": "layout", "zombies": 0.7}, "minor_3": {"name": "2군 야구장", "how": "layout", "zombies": 0.7},
+	"hoop_0": {"name": "농구장", "how": "layout", "zombies": 1.1}, "hoop_1": {"name": "농구장", "how": "layout", "zombies": 1.1}, "hoop_2": {"name": "농구장", "how": "layout", "zombies": 1.1}, "hoop_3": {"name": "농구장", "how": "layout", "zombies": 1.1},
+	"alley": {"name": "볼링장", "how": "layout", "zombies": 1.2},
 	"complex": {"name": "아파트 단지", "how": "layout", "zombies": 1.5, "count": [0, 1, 3, 7], "on": [Region.RES]},
 	"flats": {"name": "아파트 거리", "how": "district", "zombies": 1.2, "count": [0, 2, 6, 16], "on": [Region.RES, Region.COM]},
 }
 
 ## 여러 구역에 걸친 장소: 왼쪽 위 구역에서 얼마나 떨어진 조각인지. CUT = 그 조각에서 없애는 안쪽 도로 (1 서쪽, 2 북쪽)
 const CAMPUS := {"univ_a": Vector2i(0, 0), "univ_b": Vector2i(1, 0), "univ_c": Vector2i(0, 1), "univ_d": Vector2i(1, 1)}
-const CUT := {"univ_b": 1, "univ_c": 2, "univ_d": 3, "stad_b": 1, "stad_c": 2, "stad_d": 3,
+const CUT := {"ball_1": 1, "ball_2": 1, "ball_3": 2, "ball_4": 3, "ball_5": 3, "ball_6": 2, "ball_7": 3, "ball_8": 3, "minor_1": 1, "minor_2": 2, "minor_3": 3, "hoop_1": 1, "hoop_2": 2, "hoop_3": 3,
+	"univ_b": 1, "univ_c": 2, "univ_d": 3, "stad_b": 1, "stad_c": 2, "stad_d": 3,
 	"refi_b": 1, "refi_c": 1, "refi_d": 2, "refi_e": 3, "refi_f": 3, "refi_h": 1, "chip_b": 1, "chip_c": 2, "chip_d": 3, "steel_b": 1, "auto_b": 1, "power_b": 1, "redbridge_b": 3}
 
 const DISTRICTS := {
@@ -351,7 +357,7 @@ static func _shuffle(rng: RandomNumberGenerator, list: Array) -> void:
 
 # ---------------------------------------------------------------- 짓기 (구역을 만들 때)
 
-static func lay(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
+static func lay(s: Sector, rng: RandomNumberGenerator, id: String, plan: Region) -> void:
 	match id:
 		"port": _port(s, rng)
 		"beach": _beach(s, rng)
@@ -360,6 +366,8 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
 		"funfair": Funfair.lay(s, rng)
 		"zoo": Zoo.lay(s, rng)
 		"stad_a", "stad_b", "stad_c", "stad_d": Stadium.lay(s, rng, id)
+		_ when Venue.KIND.has(id.get_slice("_", 0)) or id == "alley":
+			Venue.lay(s, rng, plan)
 		_ when id.begins_with("park_"):
 			Park.lay(s, rng, id)
 		_ when Themes.LAYOUTS.has(id) or id.begins_with("redbridge"):

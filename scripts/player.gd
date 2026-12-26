@@ -3064,7 +3064,7 @@ func arm_pain() -> float:
 func sheltered() -> bool:
 	if vehicle != null:
 		return vehicle.stats()["cover"]
-	return level == 0 and world.is_indoor(world.cell_of(position))
+	return level == 0 and (world.is_indoor(world.cell_of(position)) or world.floors.now == 0 and Venue.covers(world, world.cell_of(position)))
 
 
 ## 좀비가 쓰러졌을 때 (zombie.gd가 불러요)

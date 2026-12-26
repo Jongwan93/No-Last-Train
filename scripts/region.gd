@@ -46,6 +46,7 @@ var ashes: Array = []              # 불탄 마을 {"x", "y", "r", "how"(1 반�
 var rails := {}                    # 지하철 선로가 지나는 지상 구역 → 선로가 난 쪽 (subway.gd)
 var stops := {}                    # 지하철역이 있는 지상 구역 → {"name", "town", "sub", "rank"}
 var stadium := Vector2i(-1, -1)     # 종합운동장의 왼쪽 위 구역 (stadium.gd)
+var venues := {}                    # 구역 → 거기 걸친 경기장이나 볼링장 (venue.gd)
 var burrows := {}                  # 굴의 벽을 뚫고 살던 자리가 있는 지상 구역 → 종류 (burrows.gd)
 var park := {}                     # 놀이동산: {"rect", "gate", "dir", "castle", "cells": 구역 → 배치} (park.gd)
 var shafts := {}                   # 선로에서 올라오는 비상구가 있는 구역
@@ -84,6 +85,7 @@ func _init(p_seed: int) -> void:
 	Ashes.clear(self)
 	Subway.lay_lines(self)
 	Places.beyond(self)
+	Venue.claim(self)
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:
@@ -474,7 +476,7 @@ func place_name(key: Vector2i) -> String:
 	if key.y < 0:
 		return Subway.place_name(self, key)
 	var k := kind_at(key)
-	var spot := Places.name_of(places.get(key, ""))
+	var spot := Venue.title(venues[key]) if venues.has(key) else Places.name_of(places.get(key, ""))
 	if k == WILD:
 		if spot != "":
 			return spot

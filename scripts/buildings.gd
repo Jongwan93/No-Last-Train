@@ -32,6 +32,7 @@ const FURNITURE := {
 	"firerack": {"name": "소방 장비대", "loot": "fire"},
 	"toolbench": {"name": "공구대", "loot": "tools"},
 	"machine": {"name": "기계", "loot": "parts"},
+	"pinwall": {"name": "볼링핀", "loot": ""}, "ballreturn": {"name": "공 나오는 기계", "loot": ""}, "bowlseat": {"name": "볼링장 의자", "loot": "seat"}, "ballrack": {"name": "볼링공 선반", "loot": ""}, "shoerack": {"name": "볼링화 선반", "loot": "clothes"},      # venue.gd의 볼링장
 	"slot": {"name": "슬롯머신", "loot": "cash"}, "roulette": {"name": "룰렛판", "loot": "cash"},      # themes.gd의 casino
 	"throne": {"name": "옥좌", "loot": ""}, "armor": {"name": "갑옷 장식", "loot": ""}, "pillar": {"name": "돌기둥", "loot": ""},      # themes.gd의 castle
 	"pallet": {"name": "화물 더미", "loot": "cargo"},
@@ -240,6 +241,12 @@ const TYPES := {
 		"roof": Color("8f7a5a"), "wall": Color("d0b890"), "floor": Color("9a8260")},
 	"gym": {"name": "체육관", "sign": true, "split": 3, "rooms": ["gymhall"],
 		"roof": Color("5a7a8a"), "wall": Color("b0b8b8"), "floor": Color("a8804c")},
+	"bowling": {"name": "볼링장", "sign": true, "rooms": ["bowlhall"], "floors": [1, 1],
+		"roof": Color("4a5460"), "wall": Color("c4b8c8"), "floor": Color("6a5a78")},
+	"clubhouse": {"name": "선수 회관", "sign": true, "split": 1, "bath": true, "rooms": ["lockerroom", "infirmary", "lockerroom", "office"], "floors": [1, 2],
+		"roof": Color("5a6a74"), "wall": Color("c8c0b0"), "floor": Color("8f9692")},
+	"teamstore": {"name": "구단 상점", "sign": true, "split": 1, "rooms": ["fashion", "storage"], "floors": [1, 1],
+		"roof": Color("5a5f68"), "wall": Color("c4b49a"), "floor": Color("a8a49a")},
 	"terminal": {"name": "공항 터미널", "sign": true, "split": 1, "rooms": ["lounge", "foodcourt", "office", "lounge"],
 		"roof": Color("8a949c"), "wall": Color("c4ccd0"), "floor": Color("8a8e90")},
 	"hangar": {"name": "격납고", "sign": true, "split": 3, "rooms": ["hangarhall"],
@@ -401,7 +408,9 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 	var flats := _has_hall(b, k)
 	var plan := {} if flats else Interiors.plan_of(b, k)
 	var public: Array[Rect2i] = []
-	if Layouts.plan(w, rng, b, k, plan, named, gaps, public):
+	if type == "bowling":
+		Venue.rooms(w, rng, r.grow(-1), named, gaps, public)
+	elif Layouts.plan(w, rng, b, k, plan, named, gaps, public):
 		pass
 	elif flats:
 		_split_flats(w, rng, r.grow(-1), rooms, gaps)
@@ -431,6 +440,8 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 	for e in named:
 		if e[1] == "casinohall":
 			Themes.casino(w, rng, r, e[0], gaps)
+		elif e[1] == "bowlhall":
+			Venue.hall(w, rng, r, e[0], gaps)
 		elif e[1] == "thronehall":
 			Themes.throne(w, rng, r, e[0], gaps)
 		elif not Plants.fill(w, rng, b, e[0], e[1], gaps):

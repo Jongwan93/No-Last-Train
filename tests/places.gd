@@ -160,7 +160,7 @@ func build(half: int) -> void:
 		ok(again.tiles == s.tiles and again.furniture == s.furniture, id + " same every time")
 		for b in s.buildings: types[b["type"]] = true
 		var rides: int = s.things.values().filter(func(o): return o.has("m")).size()      # 놀이동산에는 건물 없이 놀이기구만 있는 구역도 있어요
-		ok(not s.buildings.is_empty() or id.begins_with("park_") and rides >= 8 or id in ["land_a", "redbridge_a", "redbridge_b", "stad_c", "stad_d", "refi_a", "refi_b", "refi_c", "refi_e", "refi_f", "refi_h"], "%s has %d buildings, %d furniture, %d vehicles" % [id, s.buildings.size(), s.furniture.size(), s.vehicles.size()])
+		ok(not s.buildings.is_empty() or id.begins_with("park_") and rides >= 8 or s.things.values().filter(func(o): return o["id"] == "bowl").size() > 150 or id in ["ball_4", "ball_8", "land_a", "redbridge_a", "redbridge_b", "stad_c", "stad_d", "refi_a", "refi_b", "refi_c", "refi_e", "refi_f", "refi_h"], "%s has %d buildings, %d furniture, %d vehicles" % [id, s.buildings.size(), s.furniture.size(), s.vehicles.size()])
 		var bad := 0
 		# 문 안쪽에 기대어 둔 더미는 뜯고 들어갈 수 있으니까 바닥으로 쳐요
 		for c in s.things: if s.tile_at(c) == "J" and s.things[c]["under"] == "f": s.set_tile(c, "f")

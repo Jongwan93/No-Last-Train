@@ -48,6 +48,59 @@ func arena(m) -> void:
 		ok(got == [false, true, true, false], "north and west are walled up %s" % [got])
 		ok(at.keys().all(func(c): return Stadium.out_of(c.x - o.x, c.y - o.y) < 1.0), "asleep on the field")
 	await process_frame
+## 경기장과 볼링장: 큰 도시마다 야구장과 농구장, 중간 도시마다 2군 야구장, 큰 도시와 중간 도시마다 볼링장
+func venues(m) -> void:
+	for sd in [777, 5, 91, 42]:
+		var p := Region.new(sd); var n := {}; var parts := {}
+		for k in p.venues:
+			var one: Dictionary = p.venues[k]; var town: Dictionary = p.town_at(k); var d: Vector2i = k - one["at"]; var w := Venue.wide(one["kind"])
+			ok(d.x >= 0 and d.y >= 0 and d.x < w and d.y < w and p.venues.get(one["at"], {}) == one, "whole %s" % k) if d.x < 0 or d.y < 0 or d.x >= w or d.y >= w else null
+			if p.kind_at(k) == Region.WILD or p.is_wet(k) or p.shafts.has(k) or p.burrows.has(k) or p.sites.has(k): ok(false, "bad ground %s" % k)
+			if not n.has(town["name"]): n[town["name"]] = {"rank": int(town["rank"])}
+			parts[one["at"]] = parts.get(one["at"], 0) + 1
+			if k == one["at"]: n[town["name"]][one["kind"]] = n[town["name"]].get(one["kind"], 0) + 1
+		for at in parts: ok(parts[at] == Venue.wide(p.venues[at]["kind"]) ** 2, "every piece of %s" % at) if parts[at] != Venue.wide(p.venues[at]["kind"]) ** 2 else null
+		var big := 0; var mid := 0
+		for t in n:
+			if n[t]["rank"] >= 2: big += 1; ok(n[t].get("ball", 0) == 1 and n[t].get("hoop", 0) == 1 and n[t].get("alley", 0) >= 1 and not n[t].has("minor"), "seed %d big %s %s" % [sd, t, n[t]])
+			else: mid += 1; ok(n[t].get("minor", 0) == 1 and n[t].get("alley", 0) >= 1 and not n[t].has("ball"), "seed %d mid %s %s" % [sd, t, n[t]])
+		ok(big == 10 and mid == 12, "%d big and %d mid" % [big, mid]); ok(Region.new(sd).venues == p.venues, "same seed, same grounds")
+	await process_frame
+## 지은 모양: 광장에서 경기장 안까지 걸어 들어가고, 관중석은 못 지나가고, 볼링장의 방은 모두 이어져요
+func bowls(m) -> void:
+	var p := Region.new(777); var done := {}
+	for at in p.venues:
+		var one: Dictionary = p.venues[at]; var kind: String = one["kind"]
+		if one["at"] != at or done.has(kind): continue
+		done[kind] = true; var w := Venue.wide(kind); var tiles := {}; var stand := {}; var slow := 0; var o: Vector2i = at * 64; var last: Sector
+		for i in w * w:
+			var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, at + Vector2i(i % w, i / w)); slow = maxi(slow, Time.get_ticks_msec() - t0); last = s
+			for j in 4096: tiles[Vector2i(s.ox + j % 64, s.oy + j / 64)] = s.tiles[j]
+			for c in s.things: if s.things[c]["id"] == "bowl": stand[c] = true
+		ok(slow < 900, "%s: %d ms at worst" % [kind, slow])
+		var from: Vector2i = o + Vector2i(w * 64 - 3, w * 64 - 3); var seen := {from: true}; var queue := [from]
+		while not queue.is_empty():
+			var c: Vector2i = queue.pop_back()
+			for d in WorldMap.DIRS:
+				var nb: Vector2i = c + d
+				if not seen.has(nb) and ".,:fod".contains(tiles.get(nb, "#")): seen[nb] = true; queue.append(nb)
+		if kind == "alley":
+			var b: Dictionary = last.buildings.filter(func(q): return q["type"] == "bowling")[0]; var lost := 0; var names: Array = b["rooms"]["0"].map(func(r): return r[4])
+			for y in range(b["y"], b["y"] + b["h"]): for x in range(b["x"], b["x"] + b["w"]): lost += int(tiles[Vector2i(x, y)] == "f" and not seen.has(Vector2i(x, y)))
+			ok(lost == 0 and Buildings._all_reachable(last, Rect2i(b["x"], b["y"], b["w"], b["h"])), "every room of the alley (%d lost)" % lost); ok("bowlhall" in names and "pinroom" in names, "%s" % [names])
+			ok(last.furniture.values().filter(func(f): return f["type"] == "pinwall").size() >= 12, "a long row of lanes")
+			continue
+		var mid: Vector2i = o + (Vector2i(62, 60) if kind == "hoop" else Vector2i.ONE * (int(Venue.KIND[kind]["home"]) + 30)); var hit := false
+		for y in range(-3, 4): for x in range(-3, 4): hit = hit or seen.has(mid + Vector2i(x, y))
+		ok(hit, "%s: from the street to the field" % kind); ok(stand.size() > 1500, "%s: %d cells of stands" % [kind, stand.size()]); ok(stand.keys().all(func(c): return not seen.has(c)), "nobody walks through the stands")
+	ok(done.size() == 4, "%s" % [done.keys()]); await process_frame
+## 관중석 밑과 농구장 안은 비를 막아 주고, 야구장 잔디는 안 막아요. 농구장에 들어서면 지붕이 걷혀요
+func cover(m) -> void:
+	await create_timer(0.3).timeout; m.set_process(false); var w = m.world; var p = m.player
+	var spot := func(kind: String) -> Vector2i: return w.plan.venues.values().filter(func(o): return o["kind"] == kind)[0]["at"] * 64
+	var hoop: Vector2i = spot.call("hoop") + Vector2i(62, 60); p.position = w.center_of(hoop); w.focus(p.position); await create_timer(1.0).timeout; w.focus(p.position)
+	ok(p.sheltered(), "under the arena roof"); ok(Venue._look(w.plan.venues[hoop / 64], Vector2i(62, 60)).x == 1, "the roof is drawn away"); ok(Venue._look(w.plan.venues[hoop / 64], Vector2i(122, 122)) == Vector2i.ZERO, "and stays from outside")
+	var ball: Vector2i = spot.call("ball") + Vector2i(80, 80); p.position = w.center_of(ball); w.focus(p.position); await create_timer(1.0).timeout; w.focus(p.position); ok(not p.sheltered(), "open sky over the grass")
 ## 자는 떼: 조용하면 안 깨고, 옆에서 걷거나 총을 쏘면 깨요. 멀어졌다 돌아와도 그대로 자고 있어요
 func sleepers(m) -> void:
 	await create_timer(0.4).timeout; var w = m.world; var p = m.player; var o: Vector2i = w.plan.stadium * 64; p.position = w.center_of(o + Vector2i(64, 100)); w.focus(p.position)

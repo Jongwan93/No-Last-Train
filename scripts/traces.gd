@@ -63,6 +63,8 @@ const THINGS := {
 	"zbar": {"name": "쇠창살", "solid": true, "sheer": true, "fixed": true, "turn": true}, "zgate": {"name": "열린 우리", "fixed": true},
 	# 종합운동장 (stadium.gd가 그려요). "up" = 높이
 	"stand": {"name": "관중석", "solid": true, "high": true, "sheer": true, "fixed": true}, "swall": {"name": "경기장 벽", "solid": true, "high": true, "sheer": true, "fixed": true},
+	# 야구장과 농구장의 관중석과 벽 (venue.gd가 그려요)
+	"bowl": {"name": "관중석", "solid": true, "high": true, "sheer": true, "fixed": true},
 	"bodybag": {"name": "시신 가방", "turn": true},
 	"alarm": {"name": "비상 경보기", "solid": true, "sheer": true, "fixed": true, "art": "j_lightpost/0"},     # choices.gd
 	"hopscotch": {"flat": true},                   # 분필로 그린 사방치기

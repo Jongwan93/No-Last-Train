@@ -48,7 +48,7 @@
   </tr>
 </table>
 
-One sprawling metropolis, 8 big cities, 12 mid-sized cities and 30 villages, all joined by road. The map is new every time you start over. Apartment complexes, suburbs, factories, ports, airports and army bases sit between rivers, forests and the sea.
+One sprawling metropolis, 9 big cities, 12 mid-sized cities and 30 villages, all joined by road. The map is new every time you start over. Apartment complexes, suburbs, factories, ports, airports and army bases sit between rivers, forests and the sea.
 
 Every city has its own face. One has a Chinatown under red gates and paper lanterns, one looks out to sea from rows of pastel houses, and one gives up a quarter of its streets to an enormous theme park.
 
@@ -261,6 +261,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Summer typhoons that flood the low streets, winter blizzards that bury doors and sleepers, and a subway that stays dry through both
 - [x] Cities with their own character, from a Chinatown to a seaside town of pastel houses
 - [x] A theme park the size of a small town, with a castle you can explore and rides, floodlights and fireworks you can switch back on
+- [x] A full-size ballpark and an indoor basketball arena in each of the ten biggest cities, a second-team ballpark in every mid-sized one, and bowling alleys in both
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

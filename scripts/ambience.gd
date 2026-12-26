@@ -84,7 +84,7 @@ func _process(delta: float) -> void:
 
 ## 지붕 아래에 있는지
 func indoors() -> bool:
-	return player.vehicle == null and player.level == 0 and world.is_indoor(world.cell_of(player.position))
+	return player.vehicle == null and player.sheltered()
 
 
 ## 소리마다 지금 있어야 할 크기. shut = 문이 다 닫혀 있는지

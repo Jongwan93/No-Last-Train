@@ -41,6 +41,9 @@ var _murk := 0.0                    # 안 보이는 곳을 어둡게 하는 정�
 var _time := 0.0
 var _ox := 0.0     # 그리기 기준점 (화면 좌표)
 var _oy := 0.0
+var venue_mode := {}              # 경기장의 왼쪽 위 구역 → 지금 보여 주는 모습 (venue.gd)
+var venue_mesh := {}              # 여덟 칸 묶음마다 만들어 둔 관중석과 지붕
+var venue_boards := {}            # 대각선 → 거기에 큰 간판이 선 경기장들
 var _open := -1   # 지금 플레이어가 들어가 있는 건물 번호 (지붕을 걷어내고 안을 보여줘요)
 
 var lift_open := Vector2i(-1, -1)  # 문이 열려 있는 승강기 (lift.gd가 정해요)
@@ -662,6 +665,7 @@ func _draw_layer() -> void:
 	var actors := _line_up()
 	var elevated := player.lift > 0.3 or world.floors.now > 0
 	var body := _iso(player.position) - Vector2(0, 22)
+	Venue.looks(self)
 	var talls := _find_talls(body, elevated)
 	_refresh_neighbors()
 	var last := _d1
@@ -672,6 +676,9 @@ func _draw_layer() -> void:
 	var next := 0
 	_gather_marks()
 	for d in range(_d0, last + 1):
+		if venue_boards.has(d - 1):
+			for one: Dictionary in venue_boards[d - 1]:
+				Venue.board(self, one)
 		if _marks.has(d):
 			_draw_marks(d)
 		if inside:
@@ -721,6 +728,7 @@ func _find_talls(body: Vector2, elevated: bool) -> Array[Rect2i]:
 				# 큰 기계와 명물은 못 부수니까 구역마다 한 번만 찾아요
 				sec.gauged = true
 				var things := sec.things
+				sec.high.append_array(Venue.talls(world, sec))
 				for c: Vector2i in things:
 					if things[c].has("m") and int(Plants.box(things[c]["m"])[2]) > 100:
 						var size := Plants.span(things[c]["m"], int(things[c]["rot"]))
@@ -797,6 +805,7 @@ func _roofline(r: Rect2i, sx: float) -> float:
 ## 대각선 한 줄. 건물은 칸마다 따로 그리지 않고, 그 줄에 걸친 만큼을 한 번에 그려요 (도심에서 훨씬 빨라요).
 func _draw_row(d: int, x0: int, x1: int, body: Vector2, veil: bool) -> void:
 	var x := x0
+	var group := -1                 # 경기장의 여덟 칸 묶음 가운데 마지막으로 그린 것
 	while x <= x1:
 		var cell := Vector2i(x, d - x)
 		var sec := world._sector_at(cell)
@@ -804,6 +813,13 @@ func _draw_row(d: int, x0: int, x1: int, body: Vector2, veil: bool) -> void:
 			x += 1
 			continue
 		var i := (cell.y & 63) * 64 + (x & 63)
+		if not sec.venue.is_empty() and sec.venue_mask[i] > 0:
+			if x >> 3 != group:
+				group = x >> 3
+				Venue.put(self, sec.venue, x, d)
+			if Venue.shuts(self, sec.venue, sec.venue_mask[i]):
+				x += 1
+				continue
 		if sec.roof[i] > 0 and sec.bid[i] > 0:
 			var id := sec.bid_base + sec.bid[i] - 1
 			var b: Dictionary = world.buildings[id]
@@ -1275,6 +1291,7 @@ func _draw_thing(cell: Vector2i, t: Dictionary, h: float, alpha: float) -> void:
 		return
 	match t["id"]:
 		"zbar": Zoo.draw_bar(self, cell, t, alpha); return
+		"bowl": return                  # 관중석은 여덟 칸씩 묶어서 그려요 (venue.gd)
 		"zgate": Zoo.draw_leaf(self, cell, t, alpha); return
 		"ride": return                  # 놀이기구는 통째로 줄 세워서 그려요 (funfair.gd의 line_up)
 		"fairbox": Funfair.draw_panel(self, cell, alpha); return
@@ -2251,6 +2268,7 @@ func _build_chunk(key: Vector2i) -> void:
 				ch.water = true
 	if key.y < 0:
 		_draw_rails(key)
+	Venue.paint(self, key)
 	_draw_flat(key)
 	_ox = ox
 	_oy = oy
@@ -2275,6 +2293,9 @@ func _ground_cell(x: int, y: int) -> bool:
 		return false   # 아직 안 만들어진 먼 구역
 	if y < 0:
 		_deep_ground(x, y, tile)
+		return true
+	var arena: Dictionary = world.plan.venues.get(Vector2i(x >> 6, y >> 6), {}) if world.plan != null and not world.test_map else {}
+	if not arena.is_empty() and Venue.ground(self, x, y, tile, arena):
 		return true
 	var paved := world.is_sidewalk(x, y)
 	var pts := PackedVector2Array([
@@ -2452,6 +2473,10 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 		tint = tint.lerp(Color("9fc4e8"), 0.25)
 	elif world.is_my_zone(Vector2i(x, y)):
 		tint = tint.lerp(Color("ffdca8") if inside else Color("b8e0b0"), 0.2)
+	if inside and world.buildings[_open]["type"] == "bowling":
+		_m.tiled(Art.at(kind), pts, Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), tint)
+		Venue.lane(self, x, y, world.buildings[_open], pts)
+		return
 	if inside:
 		_m.tiled(Art.at(kind), pts, Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), tint)
 		if h % 29 == 0:
