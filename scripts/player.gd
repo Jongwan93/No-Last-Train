@@ -332,6 +332,7 @@ const EASE := 0.13               # 멈췄다가 제 속도가 나기까지 걸�
 const AIM_WALK := 0.7             # 조준하면서 걸을 때의 속도 배율
 var light_on := true              # 손전등 (U키). 밤에 앞을 비추지만 좀비 눈에도 잘 띄어요
 var moving := false
+var dots := 0                    # 나를 겨눈 붉은 조준점의 수 (inspection.gd)
 var anim_phase := 0.0             # 걷기/달리기 동작의 진행도
 var pose := ""                    # "" = 평소, "climb" = 매달려 오르기, "air" = 공중
 

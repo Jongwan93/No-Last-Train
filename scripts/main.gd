@@ -778,6 +778,15 @@ func _update_street_lamps() -> void:
 			l.energy = fairs[i][3]
 			l.texture_scale = fairs[i][4]
 			continue
+		if i == STREET_LAMPS - 1 and player.dots > 0 and world.darkness > 0.05 and world.floors.now == 0:
+			# 군부대 탑의 탐조등이 나를 쫓아와요
+			var to := world.iso(player.position) - Vector2(0, 14)
+			l.position = l.position.lerp(to, 0.07) if l.enabled and l.position.distance_to(to) < 900.0 else to + Vector2(420, -160)
+			l.enabled = true
+			l.color = Color(0.95, 0.98, 1.0)
+			l.energy = world.darkness * 1.9
+			l.texture_scale = 1.35
+			continue
 		l.enabled = i < on.size()
 		if l.enabled:
 			l.position = world.iso(world.center_of(on[i])) - Vector2(0, 34)

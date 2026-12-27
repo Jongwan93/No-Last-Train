@@ -149,7 +149,7 @@ func of(key: Vector2i) -> Dictionary:
 	if kind == "orphan":
 		state[key]["kids"] = KID_CROWD
 		state[key]["power"] = r.randf_range(30.0, 48.0)
-	if kind == "post" and r.randf() < (0.8 if Era.id == "later" else 0.34):
+	if kind == "post" and r.randf() < ((0.5 if Era.id == "later" else 0.0) if plan_of(key).has("camp") else (0.8 if Era.id == "later" else 0.34)):
 		state[key]["fallen"] = 1       # 벌써 무너진 부대
 	_refresh(key, 1)
 	return state[key]
@@ -169,6 +169,8 @@ func need(key: Vector2i) -> int:
 func title(key: Vector2i) -> String:
 	if key.y < 0:
 		return Subway.place_name(world.plan, key)
+	if plan_of(key).has("name"):
+		return plan_of(key)["name"]
 	return Traces.SITES["fort_" + plan_of(key)["kind"]]["name"]
 
 
@@ -400,7 +402,7 @@ func _people(key: Vector2i) -> void:
 	var k: Dictionary = KINDS[p["kind"]]
 	var folk: Array = here[key]["folk"]
 	folk.assign(folk.filter(func(s: Variant) -> bool: return is_instance_valid(s) and not s.is_queued_for_deletion()))
-	var crew: Array = k.get("crew", [5, 7, 9])
+	var crew: Array = p.get("crew", k.get("crew", [5, 7, 9]))
 	var want: int = maxi(1, int(crew[int(f["size"]) - 1]) - int(f["dead"]))
 	var orphan: bool = p["kind"] == "orphan"
 	var slots: Array[int] = []
@@ -458,7 +460,7 @@ func _people(key: Vector2i) -> void:
 		s.coat = Color(k["coat"][i % k["coat"].size()])
 		s.pants = Color("5a6448") if troop else Color("4a4a56")
 		s.gun = (guard or p["kind"] == "post" and i > 0 and i % 4 != 0) and i <= int(k["guns"]) + int(f["size"]) - 1 and f["power"] > 22.0
-		s.hold = ("w_rifle" if troop else "w_shotgun") if s.gun else ("w_pipe" if guard else "")
+		s.hold = (("w_ar" if p["kind"] == "post" else "w_rifle") if troop else "w_shotgun") if s.gun else ("w_pipe" if guard else "")
 		s.helmet = troop and (guard or i % 3 == 0)
 		s.vest = p["kind"] == "post" and guard
 		s.spots = spots
@@ -559,7 +561,7 @@ func _ruin(key: Vector2i) -> void:
 			var t := world.thing_at(Vector2i(x, y))
 			t.erase("owner")
 	var big: bool = p["kind"] == "post"
-	for c: Vector2i in p["gate"] + p.get("back", []) + p.get("weak", []) + ([] if p.has("under") else [Traces.spot(p, 0, 21), Traces.spot(p, 1, 21), Traces.spot(p, -2, 21), Traces.spot(p, -1, 21)] if big else ([] if p.has("under") else [Traces.spot(p, 0, 11), Traces.spot(p, 0, 8)])):
+	for c: Vector2i in p["gate"] + p.get("back", []) + p.get("weak", []) + ([] if p.has("under") or p.has("camp") else [Traces.spot(p, 0, 21), Traces.spot(p, 1, 21), Traces.spot(p, -2, 21), Traces.spot(p, -1, 21)] if big else ([] if p.has("under") else [Traces.spot(p, 0, 11), Traces.spot(p, 0, 8)])):
 		world.take_thing(c)
 	for i in 50 if big else 14:
 		var c := Traces.spot(p, rng.randi_range(-4, 36 if big else 8), rng.randi_range(5, int(p["wide"]) + 2))
@@ -715,7 +717,7 @@ func on_kill(at: Vector2) -> void:
 
 func gate_at(key: Vector2i) -> Vector2:
 	var g: Array = plan_of(key)["gate"]
-	if plan_of(key).has("back") and world.center_of(plan_of(key)["back"][0]).distance_squared_to(player.position) < world.center_of(g[0]).distance_squared_to(player.position):
+	if near_back(key):
 		g = plan_of(key)["back"]          # 문이 둘이면 내 쪽의 문
 	return (world.center_of(g[0]) + world.center_of(g[-1])) * 0.5
 
@@ -725,22 +727,34 @@ static func leaf(p: Dictionary) -> String:
 	return p.get("leaf", "gate")
 
 
+## 뒷문이 더 가까운지
+func near_back(key: Vector2i) -> bool:
+	var p := plan_of(key)
+	return p.has("back") and world.center_of(p["back"][0]).distance_squared_to(player.position) < world.center_of(p["gate"][0]).distance_squared_to(player.position)
+
+
 func gate_open(key: Vector2i) -> bool:
-	return world.thing_at(plan_of(key)["gate"][0]).get("id", "").ends_with("open")
+	var p := plan_of(key)
+	return world.thing_at(p["back" if p.has("camp") and near_back(key) else "gate"][0]).get("id", "").ends_with("open")
 
 
 func set_gate(key: Vector2i, open: bool) -> void:
 	var p := plan_of(key)
-	if gate_open(key) == open:
+	swing(key, p["gate"] + p.get("back", []), open)
+
+
+## 문짝들을 한꺼번에 여닫아요
+func swing(key: Vector2i, all: Array, open: bool) -> void:
+	var p := plan_of(key)
+	if world.thing_at(all[0]).get("id", "").ends_with("open") == open:
 		return
-	var all: Array = p["gate"] + p.get("back", [])
 	if not open:
 		for c: Vector2i in all:
 			if not _clear_of_people(c):
 				return
 	for c: Vector2i in all:
 		world.take_thing(c)
-		world.put_thing(c, {"id": leaf(p) + ("open" if open else ""), "rot": 1 if p["west"] else 0, "owner": 1, "end": c == p["gate"][-1]})
+		world.put_thing(c, {"id": leaf(p) + ("open" if open else ""), "rot": 1 if p["west"] else 0, "owner": 1, "end": c == all[-1] if p.has("camp") else c == p["gate"][-1]})
 	Sfx.play("door", gate_at(key), -4.0, 0.7)
 
 
@@ -783,6 +797,7 @@ func _process(delta: float) -> void:
 	near = null
 	near_box = Vector2i(-1, -1)
 	near_gate = Vector2i(-1, -1)
+	player.dots = 0
 	for key: Vector2i in here.keys():
 		if float(of(key)["siege"]) > 0.0:
 			_hold(key)
@@ -831,6 +846,9 @@ func seen(key: Vector2i, reach := 340.0) -> bool:
 func _watch(key: Vector2i, dt: float) -> void:
 	var h: Dictionary = here[key]
 	var p := plan_of(key)
+	if p.has("camp"):
+		Inspection.watch(self, key, dt)
+		return
 	var gate := gate_at(key)
 	var d := gate.distance_to(player.position)
 	var m := mood(key)
@@ -969,7 +987,11 @@ func floodlights() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for key: Vector2i in here:
 		var p := plan_of(key)
-		if p["kind"] == "post" and gate_at(key).distance_to(player.position) < 3200.0:
+		if p.has("lamps"):
+			for c: Vector2i in p["lamps"]:
+				if world.center_of(c).distance_to(player.position) < 3200.0 and not world.thing_at(c).is_empty():
+					out.append(c)
+		elif p["kind"] == "post" and gate_at(key).distance_to(player.position) < 3200.0:
 			for a: int in [13, 20]:
 				for d: int in [4, 21, 37]:
 					var c := Traces.spot(p, d, a)

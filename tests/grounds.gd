@@ -123,7 +123,7 @@ func bases(m) -> void:
 			works[one["work"]] = true; fates[one["fate"]] = true; near = minf(near, Garrison.gap(p, Rect2i(one["at"], one["size"])))
 			for e in one["way"]: bad += int(p.roads_at(e[0]) & e[1] == 0)
 			for y in one["size"].y: for x in one["size"].x:
-				var k: Vector2i = one["at"] + Vector2i(x, y); bad += int(p.ports.get(k) != one or p.kind_at(k) != Region.WILD or not p.town_at(k).is_empty() or p.is_wet(k) or p.sites.has(k) or p.stops.has(k) or p.venues.has(k) or not String(p.places[k]).begins_with("mil_"))
+				var k: Vector2i = one["at"] + Vector2i(x, y); bad += int(p.ports.get(k) != one or p.kind_at(k) != Region.WILD or not p.town_at(k).is_empty() or p.is_wet(k) or p.sites.has(k) != (Garrison.held(one) and k == Garrison.gate_key(one)) or p.stops.has(k) or p.venues.has(k) or not String(p.places[k]).begins_with("mil_"))
 			var back: Vector2i = one["way"][-1][0]; var seen := {back: true}; var queue := [back]; var met := false      # 그 길을 따라가면 마을이 나와요
 			while not queue.is_empty() and not met:
 				var k: Vector2i = queue.pop_back(); met = not p.town_at(k).is_empty()
@@ -143,7 +143,9 @@ func _camp(which: Array) -> void:
 		for y in one["size"].y: for x in one["size"].x:
 			var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, one["at"] + Vector2i(x, y)); slow = maxi(slow, Time.get_ticks_msec() - t0); foes += s.foes.size(); piles += s.loot.size()
 			for j in 4096: tiles[Vector2i(s.ox + j % 64, s.oy + j / 64)] = s.tiles[j]
-			for c in s.things: var id: String = s.things[c].get("m", s.things[c]["id"]); props[id] = props.get(id, 0) + 1
+			for c in s.things:
+				var id: String = s.things[c].get("m", s.things[c]["id"]); props[id] = props.get(id, 0) + 1
+				if id == "igate": tiles[c] = "."      # 검문을 받으면 열려요
 			for v in s.vehicles: kinds[v["kind"]] = kinds.get(v["kind"], 0) + 1; blocked += int(Airport.surf(one, Airport.local(one, Vector2i(int(v["x"] / 48.0), int(v["y"] / 48.0))).x, Airport.local(one, Vector2i(int(v["x"] / 48.0), int(v["y"] / 48.0))).y) == Airport.RUNWAY)
 			for b in s.buildings: types[b["type"]] = types.get(b["type"], 0) + 1
 		var at := func(u: int, v: int) -> Vector2i: return Airport.area(one, Rect2i(u, v, 1, 1)).position
@@ -163,7 +165,22 @@ func _camp(which: Array) -> void:
 		ok(shut.is_empty(), "every zone is reached from the gate %s" % [shut])
 		var tanks: int = kinds.get("tank", 0) + kinds.get("apc", 0) + kinds.get("spg", 0); ok(tanks > 8 and types.get("barracks", 0) >= 24 and types.has("armyhq") and types.has("messhall") and types.has("hospital"), "%d tanks and carriers, %s" % [tanks, types])
 		ok(foes > 200 and piles > 80 and Garrison.pieces(one).size() >= 5, "%d dead, %d piles, %d aircraft" % [foes, piles, Garrison.pieces(one).size() - 1])
-		ok(["guardtower", "igloo", "pillbox", "targets", "firingline", "climbtower", "radome", "bigtank", "oldtank", "podium", "twall", "hardshelter", "gatepost"].all(func(i): return props.has(i)) and props.get("igloo", 0) > 30, "all in place: %d magazines, %d towers %s" % [props.get("igloo", 0), props.get("guardtower", 0), ["guardtower", "igloo", "pillbox", "targets", "firingline", "climbtower", "radome", "bigtank", "oldtank", "podium", "twall", "hardshelter", "gatepost"].filter(func(i): return not props.has(i))])
+		ok(["guardtower", "igloo", "pillbox", "targets", "firingline", "climbtower", "radome", "bigtank", "oldtank", "podium", "rwall", "hardshelter", "gatepost", "pitberm", "pitback", "camonet", "dometent", "domegreen", "peaktent", "duckbunker", "washbox", "watercart", "towerlamp", "conex", "pullup", "gazebo", "wedge", "searchroof", "detector", "searchtable", "kennel", "gatetower", "armyfuel"].all(func(i): return props.has(i)) and props.get("igloo", 0) > 30, "all in place: %d magazines, %d towers %s" % [props.get("igloo", 0), props.get("guardtower", 0), ["guardtower", "igloo", "pillbox", "targets", "firingline", "climbtower", "radome", "bigtank", "oldtank", "podium", "rwall", "hardshelter", "gatepost", "pitberm", "pitback", "camonet", "dometent", "domegreen", "peaktent", "duckbunker", "washbox", "watercart", "towerlamp", "conex", "pullup", "gazebo", "wedge", "searchroof", "detector", "searchtable", "kennel", "gatetower", "armyfuel"].filter(func(i): return not props.has(i))])
+		# 전차는 호 안에 서 있고, 그 주차장은 철조망 얹은 담으로 막혀서 문으로만 드나들어요
+		ok(props["pitberm"] >= 16 and props["rwall"] > 1200, "%d berms, %d cells of razor wall" % [props["pitberm"], props["rwall"]])
+		var row := -1; var col := -1
+		for y in 11: for x in 14: if row < 0 and Garrison.zone(one, x, y) == "T": row = y; col = x
+		var span: Vector2i = Garrison._park(col); var leaks := 0
+		for u in range(span.x, span.y + 1): for w in [8, 61]: leaks += int(".,:".contains(tiles[at.call(u, row * 64 + w)]))
+		for w in range(9, 61): for u in [span.x, span.y]: leaks += int(".,:".contains(tiles[at.call(u, row * 64 + w)]) and (w < 31 or w > 38))
+		ok(leaks == 0, "the tank park is shut in (%d gaps)" % leaks)
+		if Garrison.held(one):
+			var f := Garrison.fort(one); var gaps := 0; var r: Rect2i = f["rect"]
+			for y in range(r.position.y, r.end.y): for x in range(r.position.x, r.end.x):
+				var c := Vector2i(x, y)
+				if (x == r.position.x or y == r.position.y or x == r.end.x - 1 or y == r.end.y - 1) and not c in f["gate"] and not c in f["back"]: gaps += int(tiles[c] != "J")
+			var stuck: Array = f["posts"].filter(func(e): return e[1] == "" and not ".,".contains(tiles[e[0]]))
+			ok(gaps == 0 and r.size.x * r.size.y == 46 * 54 and stuck.is_empty(), "the gate yard is walled all round (%d gaps, stuck %s)" % [gaps, stuck])
 	await process_frame
 ## 지은 모양: 도시 쪽 길에서 터미널을 지나 활주로까지 걸어가고, 유리벽과 비행기는 못 지나가요. 활주로는 끝까지 비어 있어요
 func portland(m) -> void:

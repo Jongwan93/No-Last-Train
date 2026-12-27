@@ -4917,6 +4917,11 @@ func _draw_player() -> void:
 	else:
 		_draw_person(player.position, player.lift, yaw(player), player.anim_phase,
 			player.moving, player.sprinting, pose if player.down_t < 0.0 else "down", _player_look(), player.hurt_flash / 0.3)
+	# 탑에서 겨눈 붉은 조준점들이 몸 위를 느리게 떠돌아요
+	for i in player.dots:
+		var at := _iso(player.position) - Vector2(0, 30) + Vector2(sin(_time * (1.1 + i * 0.37) + i * 2.1) * 5.0, cos(_time * (0.9 + i * 0.29) + i * 4.0) * 11.0)
+		_m.circle(at, 3.4, Color(1.0, 0.1, 0.05, 0.22))
+		_m.circle(at, 1.3, Color(1.0, 0.25, 0.15, 0.95))
 	# 바로 옆에 아직 안 뒤진 가구가 있으면 작은 빛으로만 알려 줘요.
 	if player.near_furniture.x >= 0 and player.level == 0:
 		var f: Dictionary = world.furniture.get(player.near_furniture, {})
@@ -5084,8 +5089,13 @@ func _draw_survivor(s: Survivor) -> void:
 	if s.hold != "":
 		who.append(s.hold)
 	var pose := "one" if s.hold != "" else ""
-	if s.hold in ["w_rifle", "w_shotgun", "w_pistol"]:
-		pose = "aim" if s.aim or s.fire or s.stab_t > 0.0 else "long"
+	if s.frisking():
+		who.erase(s.hold)          # 총은 메고 두 손으로 뒤져요
+		pose = "aim"
+	elif s.hold == "w_pistol":
+		pose = "aim" if s.aim or s.fire or s.stab_t > 0.0 else "one"
+	elif s.hold in ["w_rifle", "w_shotgun", "w_ar", "w_mg", "w_sniper"]:
+		pose = "aiml" if (s.aim or s.fire or s.stab_t > 0.0) and not s.errand.is_finite() else "long"
 	elif s.stab_t > 0.0:
 		pose = "swing"
 	elif s.sitting:
@@ -5101,7 +5111,7 @@ func _draw_survivor(s: Survivor) -> void:
 		_prop_art("j_mtowerf/0", _iso(s.position), Color.WHITE)
 		return
 	_person_art(who, tint,
-		s.position, 0.0, yaw(s), s.anim_phase, s.moving, false, pose, 1.0 - s.stab_t / 0.25, s.hurt_flash / 0.2, 1.0, 1.0, s if pose == "aim" else null)
+		s.position, 0.0, yaw(s), s.anim_phase, s.moving, false, pose, 1.0 - s.stab_t / 0.25, s.hurt_flash / 0.2, 1.0, 1.0, s if pose in ["aim", "aiml"] else null)
 
 
 ## 거점 주민. 초록 옷을 입고, 경비는 창을 들어요.

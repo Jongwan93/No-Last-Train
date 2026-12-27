@@ -448,6 +448,8 @@ func density_at(key: Vector2i) -> float:
 	if key.y < 0:
 		return Subway.density(self, key)
 	if places.has(key):
+		if places[key] in ["mil_gate", "mil_way"] and Era.traced() and Garrison.held(ports[key]):
+			return 0.0                   # 산 사람들이 지키는 정문
 		return Places.LIST[places[key]]["zombies"]
 	if sites.has(key) and Era.traced():
 		return Traces.SITES[sites[key]]["zombies"]

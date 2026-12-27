@@ -18,7 +18,7 @@ const GRID: Array[String] = [
 	"......e.......",
 	"VVBBMQGCBBMBFF",
 	"TTBBBHDHBBBYFF",
-	"VVSSBBDBBMVVTT",
+	"VVSSWWDWWMVVTT",
 	"OSSSNYIYSVVTTT",
 	"hhhhKKKKKKhhhO",
 	"XXXXXXXXXXXXXX",
@@ -33,9 +33,9 @@ const SWAPS: Array[Array] = [
 	[["K", Rect2i(2, 5, 9, 1)], ["K", Rect2i(4, 8, 5, 1)], ["h", Rect2i(4, 9, 2, 1)], ["h", Rect2i(7, 9, 2, 1)]],
 	[["J", Rect2i(4, 8, 5, 1)], ["J", Rect2i(4, 10, 5, 1)], ["J", Rect2i(11, 3, 3, 1)]],
 	[["S", Rect2i(8, 2, 3, 1)], ["S", Rect2i(1, 3, 3, 1)], ["S", Rect2i(4, 8, 5, 1)], ["V", Rect2i(0, 2, 2, 1)]],
-	[["U", Rect2i(2, 8, 4, 2)], ["P", Rect2i(4, 10, 5, 1)], ["L", Rect2i(0, 9, 2, 2)]],
+	[["U", Rect2i(2, 8, 4, 2)], ["P", Rect2i(4, 10, 5, 1)], ["L", Rect2i(0, 9, 2, 2)], ["W", Rect2i(6, 8, 2, 1)]],
 ]
-const ZONES := {".": "mil_out", "e": "mil_way", "G": "mil_gate", "Q": "mil_visit", "H": "mil_hq", "D": "mil_parade", "I": "mil_parade", "B": "mil_barracks", "M": "mil_mess", "Y": "mil_px", "C": "mil_clinic", "F": "mil_homes",
+const ZONES := {".": "mil_out", "e": "mil_way", "G": "mil_gate", "Q": "mil_visit", "H": "mil_hq", "D": "mil_parade", "I": "mil_parade", "B": "mil_barracks", "W": "mil_tents", "M": "mil_mess", "Y": "mil_px", "C": "mil_clinic", "F": "mil_homes",
 	"V": "mil_motor", "T": "mil_tanks", "J": "mil_guns", "S": "mil_store", "O": "mil_fuel", "K": "mil_pads", "h": "mil_hangar", "X": "mil_taxi", "R": "mil_run", "A": "mil_ammo", "L": "mil_range", "U": "mil_town", "P": "mil_field", "N": "mil_radio"}
 enum { INSIDE, LEFT, SIEGE, FLIGHT, BLAST }      # 마지막 날: 안에서 번짐, 떠남, 포위, 마지막 헬기, 탄약고 폭발
 
@@ -80,6 +80,8 @@ static func claim(plan: Region) -> void:
 				plan.places[k] = ZONES[zone(pick, p.x >> 6, p.y >> 6)]
 		for e: Array in pick["way"]:
 			plan.roads[e[0].y * Region.SW + e[0].x] |= int(e[1])
+		if held(pick):
+			plan.sites[gate_key(pick)] = "fort_base"
 
 
 ## 마을에 붙은 작은 군부대는 여덟 구역 넘게 떨어진 길가로 옮겨요. 요새와 다른 장소가 다 정해진 뒤에 하니까 그것들의 자리는 그대로예요
@@ -157,7 +159,62 @@ static func title(one: Dictionary) -> String:
 	return one["name"]
 
 
+# ---------------------------------------------------------------- 정문을 지키는 사람들 (forts.gd)
+
+## 정문 안쪽의 검문 구역: 담으로 둘러싸인 네모. x는 구역 안의 u, y는 v
+const YARD := Rect2i(9, WALL, 46, 54)
+const DOOR := 29                      # 쇠문 여섯 칸이 시작하는 u
+
+
+## 아직 정문을 지키는 부대인지. 마지막 헬기가 떠난 곳과 탄약고가 터진 곳은 아무도 없어요
+static func held(one: Dictionary) -> bool:
+	return one["fate"] in [INSIDE, LEFT, SIEGE]
+
+
+static func gate_key(one: Dictionary) -> Vector2i:
+	return Vector2i(Airport.spot(one, GATE * 64 + 32, 96).floor()) / 64
+
+
+## 정문의 자리에서 deep = 담에서 안쪽으로, along = 구역 안의 u
+static func cell(one: Dictionary, deep: int, along: int) -> Vector2i:
+	return Airport.area(one, Rect2i(GATE * 64 + along, WALL + deep, 1, 1)).position
+
+
+## 요새의 모양 (traces.gd의 fort_plan). 검문소와 같은 갈래인데, 검문이 훨씬 까다로워요
+static func fort(one: Dictionary) -> Dictionary:
+	var f := {"camp": one, "kind": "post", "name": "%s 정문" % one["name"], "rect": Airport.area(one, Rect2i(GATE * 64 + YARD.position.x, YARD.position.y, YARD.size.x, YARD.size.y)), "west": int(one["face"]) % 2 == 1,
+		"deep": YARD.size.y, "wide": 44, "first": 0, "leaf": "igate", "mend": "twall", "yard": [14, 12, 38, 40], "crew": [22, 25, 28], "gate": [], "back": [], "posts": [], "lamps": [], "weak": []}
+	f["hold"] = f["rect"]
+	f["out"] = Vector2i(Airport.turn(one, Vector2(0, -1)).round())
+	for i in 6:
+		f["gate"].append(cell(one, 0, DOOR + i))
+		f["back"].append(cell(one, YARD.size.y - 1, DOOR + i))
+	f["box"] = cell(one, -2, 31)
+	f["note"] = cell(one, 12, 30)
+	f["stop"] = Airport.spot(one, GATE * 64 + 38.5, 52.5)                    # 노란 네모 (칸)
+	f["stop2"] = Airport.spot(one, GATE * 64 + 38.0, 64 + 59.5)
+	for a: int in [14, 15, 16]:
+		f["weak"].append(cell(one, 0, a))
+	for e: Array in [[-23, 17], [-33, 45], [11, 15], [11, 48], [38, 15], [38, 48]]:
+		f["lamps"].append(cell(one, e[0], e[1]))
+	# 검문병 둘, 기관총 사수 둘, 감시탑의 저격수 넷, 문 안쪽과 뒷문의 보초
+	for e: Array in [[-3, 36, "", 1], [-3, 40, "", 1], [-1, 25, "mg", 1], [-1, 38, "mg", 1], [3, 20, "tower", 1], [3, 43, "tower", 1], [49, 12, "tower", -1], [49, 51, "tower", -1],
+			[2, 28, "", 1], [2, 35, "", 1], [22, 24, "", 1], [25, 39, "", 1], [48, 27, "", -1], [48, 36, "", -1], [33, 23, "", 1], [33, 40, "", 1]]:
+		f["posts"].append([cell(one, e[0], e[1]), e[2], Vector2(f["out"]) * float(e[3])])
+	return f
+
+
 # ---------------------------------------------------------------- 도면
+
+## 전차 주차장의 담이 서는 u (왼쪽, 오른쪽). 바깥 울타리와 순찰로는 비켜요
+static func _park(su: int) -> Vector2i:
+	return Vector2i(su * 64 + (13 if su == 0 else 8), su * 64 + (55 if su == LONG - 1 else 61))
+
+
+## 막사 단지의 머리 건물이 정문 쪽에 있는지
+static func _head(su: int, row: int) -> bool:
+	return (su + row) % 2 == 0
+
 
 static func zone(one: Dictionary, su: int, row: int) -> String:
 	if row < 0 or su < 0 or row >= DEEP or su >= LONG:
@@ -180,6 +237,8 @@ static func surf(one: Dictionary, u: int, v: int) -> int:
 		if v < 4 or avenue:
 			return Airport.ROAD
 		return Airport.KERB if su == GATE and lu >= 18 and lu < 46 else Airport.GRASS
+	if what == "G" and not avenue:             # 정문 안쪽의 검문 구역은 담까지 온통 콘크리트
+		return Airport.KERB if lu >= YARD.position.x and lu < YARD.end.x and v >= WALL and v < YARD.end.y else (Airport.ROAD if w >= 57 and lu < 7 else Airport.GRASS)
 	if row <= 4:
 		if v < WALL + 2 and not avenue:
 			return Airport.GRASS
@@ -190,13 +249,21 @@ static func surf(one: Dictionary, u: int, v: int) -> int:
 		if u < 5 or u >= end - 5:
 			return Airport.GRASS
 	match what:
-		"G": return Airport.KERB if lu >= 12 and lu < 56 and w < 46 else Airport.GRASS
 		"D": return DIRT if lu >= 4 and lu < 60 else Airport.GRASS
 		"I":
 			var far := Vector2(lu - 33.5, w - 35.5).length()
 			return Airport.GRASS if far < 11.0 else (Airport.ROAD if far < 22.0 else Airport.GRASS)
-		"T", "V":
+		"T":
+			var span := _park(su)
+			if u < span.x or u > span.y or w < 8 or w > 61:
+				return Airport.GRASS
+			return DIRT if (w < 21 or w > 48) and lu > (span.x & 63) and u < span.y else Airport.APRON
+		"V":
 			return Airport.APRON if lu >= 9 and lu < 62 and w >= 9 and w < 61 else Airport.GRASS
+		"W":                                 # 자갈 위에 널빤지 길
+			if lu < 9 or lu > 61 or w < 9 or w > 61:
+				return Airport.GRASS
+			return Airport.KERB if lu >= 34 and lu < 37 or w >= 34 and w < 37 else DIRT
 		"S", "O":
 			return Airport.APRON if lu >= 8 and lu < 62 and w >= 8 and w < 62 else Airport.GRASS
 		"K", "h":
@@ -204,7 +271,10 @@ static func surf(one: Dictionary, u: int, v: int) -> int:
 				return Airport.APRON if u >= 8 and u < end - 8 else Airport.GRASS
 			return Airport.APRON if lu >= 2 and lu < 62 and w >= 6 else (DIRT if w < 5 else Airport.GRASS)
 		"B":                                 # 막사 사이의 보도
-			return Airport.KERB if lu >= 33 and lu < 37 or w >= 33 and w < 36 and lu >= 9 else Airport.GRASS
+			var in_ := w if _head(su, row) else 71 - w      # 머리 건물 쪽에서 잰 깊이
+			if lu >= 27 and lu < 44 and in_ >= 38 and in_ < 52:
+				return Airport.LOT           # 점호를 받던 마당
+			return Airport.KERB if lu >= 9 and lu < 62 and in_ >= 23 and in_ < 26 or lu >= 34 and lu < 37 and in_ >= 23 or lu in [24, 25, 45, 46] and in_ >= 23 else Airport.GRASS
 		"H", "Y", "C", "M", "Q":
 			return Airport.LOT if w >= 44 and lu >= 9 and lu < 61 and w < 62 else (Airport.KERB if w >= 10 and lu >= 10 and lu < 60 else Airport.GRASS)
 		"F":
@@ -241,7 +311,17 @@ static func lines(one: Dictionary, add: Callable) -> void:
 					for c: Vector2 in pads(row):
 						for e: Array in [[-9.0, -9.0, 18.0, 0.5], [-9.0, 8.5, 18.0, 0.5], [-9.0, -9.0, 0.5, 18.0], [8.5, -9.0, 0.5, 18.0], [-3.4, -4.5, 1.0, 9.0], [2.4, -4.5, 1.0, 9.0], [-2.4, -0.5, 4.8, 1.0]]:
 							add.call(u + c.x + e[0], v + c.y + e[1], e[2], e[3], Airport.WHITE if absf(e[0]) > 5.0 else Airport.AMBER)
-				"T", "V":
+				"T":
+					var span := _park(su)
+					for i in (span.y - span.x - 3) / 7:          # 호 바닥의 그늘과 궤도 자국
+						for w: float in [12.0, 49.0]:
+							add.call(span.x + 3 + i * 7.0, v + w, 5.0, 9.0, Color(0.1, 0.07, 0.03, 0.3))
+							for k: float in [1.0, 3.2]:
+								add.call(span.x + 3 + i * 7.0 + k, v + (w if w < 30.0 else 40.0), 0.75, 18.0, Color(0.12, 0.09, 0.05, 0.38))
+				"W":
+					for i in 18:
+						add.call(u + 34, v + 9.4 + i * 3.0, 3.0, 0.14, Color(0.25, 0.18, 0.1, 0.5))
+				"V":
 					for i in 9:
 						for w: float in [13.0, 37.0]:
 							add.call(u + 11 + i * 6.0, v + w, 0.2, 10.0, Airport.WHITE)
@@ -252,6 +332,15 @@ static func lines(one: Dictionary, add: Callable) -> void:
 				"e", "G":
 					for i in 6:
 						add.call(u + 31.7, v + 5 + i * 10, 0.35, 6.0, Airport.AMBER)
+					if row == 0:                 # 정지선과, 걸어온 사람이 서는 노란 네모
+						add.call(u + 22, v + 45, 20.0, 1.1, Airport.WHITE)
+						for e: Array in [[36.0, 50.0, 5.0, 0.3], [36.0, 54.7, 5.0, 0.3], [36.0, 50.0, 0.3, 5.0], [40.7, 50.0, 0.3, 5.0], [37.6, 51.6, 0.6, 1.4], [38.8, 51.6, 0.6, 1.4]]:
+							add.call(u + e[0], v + e[1], e[2], e[3], Airport.AMBER)
+						for i in 7:
+							add.call(u + 22.5 + i * 1.6, v + 58, 0.8, 3.4, Airport.AMBER)
+					else:
+						for e: Array in [[36.0, 57.6, 4.0, 0.3], [36.0, 61.0, 4.0, 0.3], [36.0, 57.6, 0.3, 3.7], [39.7, 57.6, 0.3, 3.7]]:      # 안쪽 문 앞의 네모
+							add.call(u + e[0], v + e[1], e[2], e[3], Airport.AMBER)
 				"H", "Y", "C", "M", "Q":
 					for i in 13:
 						add.call(u + 10 + i * 4, v + 49, 0.16, 6.5, Airport.WHITE)
@@ -361,7 +450,8 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
 			Airport._put_as(s, one, "oldtank", u + 29, v + 33, Vector2i(9, 5) if int(one["face"]) % 2 == 0 else Vector2i(5, 9))
 			for e: Array in [[14, 12], [50, 12], [14, 54], [50, 54]]:
 				Airport._drop(s, one, "lightpost", u + e[0], v + e[1])
-		"B": _barracks(s, rng, one, su, u, v)
+		"B": _barracks(s, rng, one, su, row, u, v)
+		"W": _tents(s, rng, one, su, u, v)
 		"M":
 			_house(s, rng, one, Rect2i(u + 11, v + 13, 40, 22), "messhall", 1)
 			for i in 4:
@@ -381,7 +471,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
 			_scatter(s, rng, one, u, v, ["cot", "blood", "trash"], 6)
 		"F": _homes(s, rng, one, u, v)
 		"V": _motor(s, rng, one, u, v)
-		"T": _tanks(s, rng, one, u, v)
+		"T": _tanks(s, rng, one, su, u, v)
 		"J": _guns(s, rng, one, row, u, v)
 		"S": _store(s, rng, one, u, v)
 		"O": _fuel(s, rng, one, u, v)
@@ -401,7 +491,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
 					Airport._put_as(s, one, "hardshelter", u + e, v + 12, Vector2i(16, 14))
 			else:
 				_house(s, rng, one, Rect2i(u + 8, v + 11, 48, 28), "hangar", 1)
-			Airport._put_as(s, one, "fueltruck", u + 12, v + 50, Vector2i(8, 2))
+			Airport._put_as(s, one, "armyfuel", u + 12, v + 50, Vector2i(8, 2))
 			Airport._put_as(s, one, "bagtrain", u + 36, v + 54, Vector2i(10, 2))
 			_car(s, rng, one, "helicopter", u + 30, v + 48, Vector2(0, 1), 0.65)
 		"X", "R":
@@ -468,51 +558,144 @@ static func _note(s: Sector, one: Dictionary, u: int, v: int, no: int) -> void:
 	Airport._drop(s, one, "note", u, v, {"text": NOTES[no]})
 
 
-## 울타리 바깥. 살겠다고 몰려온 사람들의 차와 천막
+## 울타리 바깥. 살겠다고 몰려온 사람들의 차와, 불통 둘레에 모여 친 천막
 static func _outside(s: Sector, rng: RandomNumberGenerator, one: Dictionary, su: int, u: int) -> void:
 	Airport._trees(s, rng, one, Rect2i(u + 2, 8, 60, 42), 0.05 if absi(su - GATE) > 2 else 0.01)
 	if absi(su - GATE) > 2:
 		return
 	for i in 5:
 		_car(s, rng, one, "any", u + 8 + i * 11, 2 + (i % 2) * 6, Vector2(1, rng.randf_range(-0.2, 0.2)), 0.75)
-	for i in 7:
-		Airport._drop(s, one, "tent", u + 8 + (i % 4) * 13, 22 + (i / 4) * 14)
-	_scatter(s, rng, one, u, 4, ["luggage", "trash", "stroller", "pot", "mattress"], 14)
+	for e: Array in [[14, 26], [34, 38], [50, 22]]:
+		var at := Vector2i(u + e[0] + rng.randi_range(-2, 2), e[1] + rng.randi_range(-2, 2))
+		Airport._drop(s, one, "barrel", at.x, at.y)
+		for k: Vector2i in [Vector2i(-6, -1), Vector2i(4, -3), Vector2i(-1, 5), Vector2i(1, -7)]:
+			if rng.randf() < 0.8:
+				Airport._drop(s, one, "tent", at.x + k.x, at.y + k.y)
+		for k in 5:
+			Airport._drop(s, one, ["luggage", "trash", "stroller", "pot", "mattress"][k], at.x + rng.randi_range(-4, 4), at.y + rng.randi_range(-3, 4))
 
 
-## 정문 앞: 차가 곧장 못 달려오게 방호벽을 엇갈려 놓은 길
+## 정문 앞: 엇갈린 방호벽 사이로 천천히 꺾어 들어와, 높은 담 사이에 갇힌 채로 정지선에 서요
 static func _approach(s: Sector, rng: RandomNumberGenerator, one: Dictionary, u: int) -> void:
+	for lu: int in [20, 43]:
+		_razor(s, one, Rect2i(u + lu, 24, 1, 40))
+		for v in range(8, 24, 2):
+			Airport._drop(s, one, "hedgehog", u + lu, v)
+	for i in 3:
+		for x in 11:
+			Airport._drop(s, one, "jersey", u + (22 if i % 2 == 0 else 31) + x, 11 + i * 10)
+	for v in range(47, 60):              # 차가 서는 줄과 사람이 걷는 줄을 갈라요
+		Airport._drop(s, one, "jersey", u + 34, v)
+	for v: int in [48, 56]:
+		for lu: int in [41, 42]:
+			Airport._drop(s, one, "wire", u + lu, v)
+	for e: Array in [["board", 23, 7, "shoot"], ["board", 40, 7, "check"], ["board", 35, 46, "check"], ["board", 22, 46, "shoot"]]:
+		Airport._drop(s, one, e[0], u + e[1], e[2], {"word": e[3], "text": SIGNS[0 if e[3] == "check" else 1]})
+	Airport._put_as(s, one, "searchtable", u + 36, 57, Vector2i(4, 1))
+	Themes.over(s, Airport.area(one, Rect2i(u + 39, 60, 3, 1)).position, "detector", int(one["face"]) % 2, 1, 1)
+	_stand(s, one, "towerlamp", u + 17, 44)
+	_stand(s, one, "towerlamp", u + 45, 34)
+	# 담 바깥: 빼앗은 차를 세워 둔 곳과, 못 들어간 사람들
+	for i in 10:
+		_car(s, rng, one, ["car", "van", "suv", "compact", "pickup"][i % 5], u + 48 + (i % 5) * 3, 36 + (i / 5) * 12, Vector2(0, 1), 0.7)
+	for lu in range(46, 62):
+		if lu % 5 != 0:
+			Airport._drop(s, one, "wire", u + lu, 30)
+	for i in 12:
+		Airport._drop(s, one, "bodybag", u + 5 + (i % 6) * 2, 36 + (i / 6) * 4)
 	for i in 5:
-		var from := 22 if i % 2 == 0 else 32
-		for x in 10:
-			Airport._drop(s, one, "jersey", u + from + x, 12 + i * 10)
-	for i in 6:
-		_car(s, rng, one, ["car", "van", "suv", "bus", "armytruck", "pickup"][i], u + (26 if i % 2 else 37), 7 + i * 10, Vector2(0, 1), 0.8)
-	for e: Array in [[19, 50], [44, 50], [19, 30], [44, 30]]:
-		Airport._drop(s, one, "lightpost", u + e[0], e[1])
-	_scatter(s, rng, one, u, 0, ["luggage", "luggage", "blood", "trash"], 12)
-	for i in 5:
-		Airport._drop(s, one, "shells", u + 24 + i * 4, 56 + i % 3)
+		Airport._drop(s, one, "cross", u + 5 + i * 3, 48)
+	for i in 3:
+		Airport._drop(s, one, "crater", u + 7 + i * 4, 54, {"n": i % 2})
+	# 멈추지 않은 차. 유리와 탄피가 그대로예요
+	_car(s, rng, one, "pickup", u + 27, 38, Vector2(0.25, 1), 1.0)
+	_car(s, rng, one, "bus" if not held(one) else "car", u + 37, 16, Vector2(-0.12, 1), 1.0)
+	_car(s, rng, one, "van", u + 26, 5, Vector2(0.1, 1), 0.8)
+	for i in 9:
+		Airport._drop(s, one, ["shells", "blood", "glass"][i % 3], u + 25 + rng.randi_range(-2, 5), 35 + rng.randi_range(0, 7), {"n": i % 2})
+	_scatter(s, rng, one, u, 0, ["luggage", "blood", "trash"], 8)
 
 
+const SIGNS: Array[String] = [
+	"흰 글씨로 쓴 커다란 표지판\n\n정지선에서 멈출 것. 시동을 끄고 내릴 것.\n무기는 집어넣고, 노란 네모 안에 한 사람씩 설 것.\n\n검문 중에 움직이면 쏨.\n물린 자국을 숨기면 쏨.\n차 밑까지 봄.",
+	"붉은 글씨로 쓴 커다란 표지판\n\n여기부터 군사 구역.\n허락 없이 정지선을 넘으면 사살함.\n\n경고 사격은 한 번.\n밤에는 그것도 없음.",
+]
+
+
+## 콘크리트 담 위에 둥글게 감은 철조망. r을 따라 한 칸씩
+static func _razor(s: Sector, one: Dictionary, r: Rect2i, skip: Array = []) -> void:
+	var w := Airport.area(one, r)
+	var turned := 0 if w.size.x > w.size.y else 1
+	var box := w.intersection(Rect2i(s.ox, s.oy, 64, 64))
+	for y in range(box.position.y, box.end.y):
+		for x in range(box.position.x, box.end.x):
+			var p := Airport.local(one, Vector2i(x, y))
+			if not (p.x if r.size.x > r.size.y else p.y) in skip:
+				Plants.put(s, Vector2i(x, y), "rwall", turned)
+
+
+## 정문: 담과 쇠문 뒤에 또 담으로 막은 마당. 문을 지나도 뒷문까지는 못 나가요
 static func _gate(s: Sector, rng: RandomNumberGenerator, one: Dictionary, u: int, v: int) -> void:
-	for e: Array in [[18, 26], [44, 26], [18, 8], [44, 8]]:
+	var flat := int(one["face"]) % 2
+	var live := held(one) and Era.traced()
+	var y0 := YARD.position.y
+	var y1 := YARD.end.y - 1
+	var x0 := u + YARD.position.x
+	var x1 := u + YARD.end.x - 1
+	# 안쪽 담. 앞쪽 담은 _fences가 세워요
+	var door := range(u + DOOR, u + DOOR + 6)
+	_razor(s, one, Rect2i(x0, y0 + 1, 1, y1 - y0))
+	_razor(s, one, Rect2i(x1, y0 + 1, 1, y1 - y0))
+	_razor(s, one, Rect2i(x0 + 1, y1, x1 - x0 - 1, 1), door if live else door + range(u + 38, u + 43))
+	for lu: int in [20, 43]:
+		_razor(s, one, Rect2i(u + lu, 64, 1, WALL - 64))
+	if live:
+		for i in 6:
+			for v2: int in [y0, y1]:
+				Traces.put(s, Airport.area(one, Rect2i(u + DOOR + i, v2, 1, 1)).position, "igate", flat, {"owner": 1})
+	# 문 앞의 기관총 자리와 문을 낀 콘크리트 탑
+	for lu: int in [25, 38]:
+		Airport._drop(s, one, "nest", u + lu, WALL - 2)
+		for d: int in [-1, 1]:
+			Airport._drop(s, one, "hesco", u + lu + d, WALL - 2)
+			Airport._drop(s, one, "hesco", u + lu + d, WALL - 1)
+	Airport._drop(s, one, "offer", u + 31, WALL - 2)
+	_stand(s, one, "gatetower", u + 23, WALL + 2)
+	_stand(s, one, "gatetower", u + 37, WALL + 2)
+	for e: Array in [[20, 3], [43, 3], [12, 49], [51, 49]]:
+		Airport._drop(s, one, "mtower", u + e[0], WALL + e[1])
+	for lu: int in [12, 47]:
+		Airport._put_as(s, one, "pillbox", u + lu, v + 8, Vector2i(6, 5) if flat == 0 else Vector2i(5, 6))
+	for e: Array in [[18, 26], [44, 26]]:
 		Airport._put_as(s, one, "sentrybox", u + e[0], v + e[1], Vector2i(2, 2))
+	Airport._put_as(s, one, "wedge", u + 35, v + 12, Vector2i(8, 2))
 	Airport._put_as(s, one, "boomgate", u + 23, v + 27, Vector2i(8, 1))
-	Airport._put_as(s, one, "pillbox", u + 12, v + 8, Vector2i(6, 5) if int(one["face"]) % 2 == 0 else Vector2i(5, 6))
-	Airport._put_as(s, one, "pillbox", u + 47, v + 8, Vector2i(6, 5) if int(one["face"]) % 2 == 0 else Vector2i(5, 6))
-	_house(s, rng, one, Rect2i(u + 8, v + 34, 12, 11), "armyhall", 1)
-	_house(s, rng, one, Rect2i(u + 46, v + 34, 12, 11), "armyhall", 1)
+	Airport._put_as(s, one, "kennel", u + 11, v + 17, Vector2i(6, 3))
+	Airport._put_as(s, one, "conex", u + 45, v + 17, Vector2i(7, 3))
+	# 차를 세워 놓고 뒤지는 지붕, 짐을 쏟는 탁자
+	Themes.over(s, Airport.area(one, Rect2i(u + 26, v + 31, 12, 8)).position, "searchroof", flat, 1, 10)
+	Airport._put_as(s, one, "searchtable", u + 40, v + 33, Vector2i(4, 1))
+	for e: Array in [["cone", 25, 30], ["cone", 38, 30], ["cone", 25, 39], ["cone", 38, 39], ["genset", 50, 23], ["crates", 48, 23], ["crates", 47, 24], ["drum", 11, 22], ["drum", 12, 22], ["lightpost", 21, 14], ["lightpost", 42, 14], ["bodybag", 11, 25], ["bodybag", 13, 25]]:
+		Airport._drop(s, one, e[0], u + e[1], v + e[2])
+	for p: Vector2i in [Vector2i(14, 14), Vector2i(47, 14), Vector2i(14, 41), Vector2i(47, 41)]:
+		_stand(s, one, "towerlamp", u + p.x, v + p.y)
+	_house(s, rng, one, Rect2i(u + 11, v + 29, 10, 10), "armyhall", 1)
+	_house(s, rng, one, Rect2i(u + 45, v + 29, 8, 10), "armyhall", 1)
+	Airport._put_as(s, one, "domegreen", u + 13, v + 44, Vector2i(6, 11))
+	Airport._put_as(s, one, "domegreen", u + 45, v + 44, Vector2i(6, 11))
+	for i in 5:
+		Airport._drop(s, one, "sand", u + 23 + i, v + 45)
+		Airport._drop(s, one, "sand", u + 36 + i, v + 45)
+	_car(s, rng, one, "tank", u + 25, v + 50, Vector2(0, -1), 0.3 if live else 0.9)
+	_car(s, rng, one, "apc", u + 38, v + 50, Vector2(0, -1), 0.3 if live else 0.8)
 	for i in 8:
-		Airport._drop(s, one, "sand", u + (20 + i if i < 4 else 36 + i), v + 32)
-	for x: int in [21, 42]:
-		Airport._drop(s, one, "nest", u + x, v + 30)
-	_car(s, rng, one, "apc", u + 26, v + 40, Vector2(0, -1), 0.8)
-	_car(s, rng, one, "tank", u + 37, v + 42, Vector2(0, -1), 0.9)
-	for i in 8:
-		Airport._drop(s, one, "shells", u + rng.randi_range(22, 41), v + rng.randi_range(28, 36))
-	_pile(s, rng, one, u + 23, v + 34)
-	_pile(s, rng, one, u + 40, v + 34)
+		Airport._drop(s, one, "shells", u + rng.randi_range(22, 41), WALL - 1 + rng.randi_range(-2, 8))
+	_pile(s, rng, one, u + 22, v + 42)
+	_pile(s, rng, one, u + 42, v + 42)
+	if live:                             # 지키는 사람이 있는 곳의 것들은 임자가 있어요
+		for c: Vector2i in s.things:
+			if not Traces.THINGS[s.things[c]["id"]].has("flat"):
+				s.things[c]["owner"] = 1
 
 
 static func _lot(s: Sector, rng: RandomNumberGenerator, one: Dictionary, u: int, v: int, kinds: Array, full: float) -> void:
@@ -527,9 +710,17 @@ static func _parade(s: Sector, rng: RandomNumberGenerator, one: Dictionary, row:
 		for x: int in [20, 42]:
 			Airport._put_as(s, one, "flagpole", u + x, v + 50, Vector2i(2, 2))
 	if one["fate"] == INSIDE or one["fate"] == SIEGE:
-		# 연병장에 친 격리 천막
-		for i in 12:
-			Airport._drop(s, one, "btent", u + 8 + (i % 4) * 13, v + 8 + (i / 4) * 12)
+		# 연병장에 친 격리 구역: 철조망 안에 큰 천막이 두 줄, 어귀에 씻는 컨테이너
+		for i in 8:
+			Airport._put_as(s, one, "dometent", u + 8 + (i % 4) * 13, v + 12 + (i / 4) * 12, Vector2i(11, 6))
+		for x in range(6, 60):
+			if absi(x - 32) > 2:
+				Airport._drop(s, one, "wire", u + x, v + 9)
+				Airport._drop(s, one, "wire", u + x, v + 34)
+		Airport._put_as(s, one, "washbox", u + 8, v + 36, Vector2i(6, 3))
+		_stand(s, one, "towerlamp", u + 18, v + 36)
+		for i in 6:
+			Airport._drop(s, one, "cot", u + 24 + i * 3, v + 20)
 		for i in 14:
 			Airport._drop(s, one, "bodybag", u + 8 + i * 3, v + 44)
 		for i in 4:
@@ -542,15 +733,69 @@ static func _parade(s: Sector, rng: RandomNumberGenerator, one: Dictionary, row:
 			_car(s, rng, one, ["armytruck", "apc", "jeep"][i % 3], u + 12 + i * 9, v + 26, Vector2(0, 1), 0.75)
 
 
-static func _barracks(s: Sector, rng: RandomNumberGenerator, one: Dictionary, su: int, u: int, v: int) -> void:
-	for e: Array in [[10, 13], [39, 13], [10, 39], [39, 39]]:
-		_house(s, rng, one, Rect2i(u + e[0], v + e[1], 21, 17), "barracks", 2 + posmod(su + e[1], 2))
-	for i in 4:
-		Airport._drop(s, one, "laundry", u + 12 + i * 5, v + 32)
-	Airport._drop(s, one, "bucket", u + 38, v + 34)
-	_scatter(s, rng, one, u, v, ["trash", "luggage", "blood"], 4)
+## 막사 단지: 머리 건물 하나와 마주 보는 긴 건물 둘이 점호장을 둘러싸요. 옆 단지와는 앞뒤가 바뀌어요
+static func _barracks(s: Sector, rng: RandomNumberGenerator, one: Dictionary, su: int, row: int, u: int, v: int) -> void:
+	var near := _head(su, row)
+	var at := func(w: int, deep: int) -> int: return v + (w if near else 72 - w - deep)      # 머리 건물 쪽에서 잰 자리
+	_house(s, rng, one, Rect2i(u + 9, at.call(10, 13), 52, 13), "barracks", 3)
+	_house(s, rng, one, Rect2i(u + 9, at.call(27, 34), 14, 34), "barracks", 3 + su % 2)
+	_house(s, rng, one, Rect2i(u + 47, at.call(27, 34), 14, 34), "barracks", 4 - su % 2)
+	_stand(s, one, "gazebo", u + 27, at.call(29, 5))
 	for i in 2:
-		_pile(s, rng, one, u + rng.randi_range(33, 36), v + rng.randi_range(12, 58))
+		Airport._put_as(s, one, "pullup", u + 38, at.call(29 + i * 3, 1), Vector2i(6, 1))
+	Airport._put_as(s, one, "flagpole", u + 32, at.call(53, 2), Vector2i(2, 2))
+	for e: Array in [["lightpost", 26, 36], ["lightpost", 44, 36], ["lightpost", 26, 54], ["lightpost", 44, 54], ["laundry", 28, 57], ["laundry", 29, 57], ["laundry", 41, 57], ["laundry", 42, 57], ["bucket", 43, 58]]:
+		Airport._drop(s, one, e[0], u + e[1], at.call(e[2], 1))
+	for i in 9:                          # 마지막 점호. 군장이 줄을 맞춰 남았어요
+		if rng.randf() < 0.7:
+			Airport._drop(s, one, "luggage", u + 29 + (i % 3) * 5, at.call(41 + (i / 3) * 4, 1))
+	_car(s, rng, one, "jeep", u + 35, at.call(59, 1), Vector2(1, 0), 0.7)
+	_scatter(s, rng, one, u, v, ["trash", "luggage", "blood"], 5)
+	for i in 2:
+		_pile(s, rng, one, u + rng.randi_range(33, 37), v + rng.randi_range(26, 45))
+
+
+## 천막 막사: 소대마다 천막 한 무리, 그 사이의 흙 방벽과 대피호, 씻는 곳, 널빤지 길, 조명탑. 철조망으로 둘렀어요
+static func _tents(s: Sector, rng: RandomNumberGenerator, one: Dictionary, su: int, u: int, v: int) -> void:
+	for lu in range(9, 62):              # 둘레의 철조망. 널빤지 길로 드나들어요
+		if absi(lu - 35) > 3:
+			for w: int in [8, 62]:
+				Airport._drop(s, one, "wire", u + lu, v + w)
+	var tan_ := "dometent"
+	for q in 4:
+		var x := u + (10 if q % 2 == 0 else 38)
+		var y := v + (10 if q < 2 else 38)
+		var kind: String = [tan_, "domegreen", "domegreen", tan_][(q + su) % 4]
+		if (q + su) % 2 == 0:
+			# 세로로 나란히 선 천막 셋과, 그 뒤의 살림
+			for i in 3:
+				Airport._put_as(s, one, kind, x + i * 8, y, Vector2i(6, 11))
+				if i < 2:
+					for k in 7:
+						Airport._drop(s, one, "sand", x + 6 + i * 8, y + 2 + k)
+			Airport._put_as(s, one, "duckbunker", x, y + 14, Vector2i(6, 3))
+			Airport._put_as(s, one, "washbox", x + 8, y + 14, Vector2i(6, 3))
+			Airport._put_as(s, one, "watercart", x + 16, y + 14, Vector2i(3, 2))
+			for i in 4:
+				Airport._drop(s, one, "laundry", x + 1 + i, y + 20)
+			for i in 3:
+				Airport._drop(s, one, "bucket" if i == 1 else "crates", x + 9 + i * 3, y + 20)
+		else:
+			# 마주 보는 천막 넷 가운데의 마당. 한 채는 밥 먹는 큰 천막
+			Airport._put_as(s, one, kind, x, y, Vector2i(11, 6))
+			Airport._put_as(s, one, kind, x + 12, y, Vector2i(11, 6))
+			Airport._put_as(s, one, kind, x, y + 15, Vector2i(11, 6))
+			Airport._put_as(s, one, "peaktent", x + 12, y + 15, Vector2i(10, 6))
+			for e: Array in [["barrel", 10, 10], ["table", 13, 10], ["table", 14, 10], ["pot", 12, 9], ["crates", 7, 11], ["genset", 1, 9], ["cot", 17, 10], ["lightpost", 21, 10]]:
+				Airport._drop(s, one, e[0], x + e[1], y + e[2])
+			_pile(s, rng, one, x + 15, y + 12)
+	for i in 21:                         # 무리와 무리 사이의 흙 방벽
+		if i != 10:
+			Airport._drop(s, one, "hesco", u + 11 + i, v + 33)
+			Airport._drop(s, one, "hesco", u + 39 + i, v + 37)
+	for p: Vector2i in [Vector2i(32, 31), Vector2i(37, 38)]:
+		_stand(s, one, "towerlamp", u + p.x, v + p.y)
+	_scatter(s, rng, one, u, v, ["trash", "luggage", "blood", "bodybag"], 8)
 
 
 ## 가족이 살던 관사. 집집마다 마당이 있어요
@@ -573,38 +818,70 @@ static func _motor(s: Sector, rng: RandomNumberGenerator, one: Dictionary, u: in
 			_car(s, rng, one, ["armytruck", "armytruck", "jeep"][rng.randi_range(0, 2)], u + 14 + i * 6, v + 18, Vector2(0, 1), 0.7)
 		if rng.randf() < full:
 			_car(s, rng, one, ["jeep", "armytruck", "apc", "ambulance"][rng.randi_range(0, 3)], u + 14 + i * 6, v + 42 - 1, Vector2(0, 1), 0.7)
+	Airport._put_as(s, one, "conex", u + 52, v + 28, Vector2i(7, 3))
+	_stand(s, one, "towerlamp", u + 11, v + 28)
 	for i in 5:
 		Airport._drop(s, one, "tires" if i % 2 else "drum", u + 40 + i * 3, v + 53)
 	Airport._pile(s, one, u + 42, v + 56, {"part": 3, "scrap": 5}, false)
 	Airport._pile(s, one, u + 48, v + 56, {"fuel": 2}, false)
 
 
-static func _tanks(s: Sector, rng: RandomNumberGenerator, one: Dictionary, u: int, v: int) -> void:
-	var full := 0.3 if one["fate"] == LEFT else 0.82
-	for i in 8:
-		for w: int in [18, 42]:
+## 전차 주차장: 철조망을 얹은 담 안에, 흙둑으로 두른 호가 두 줄로 마주 봐요. 몇 개에는 위장망을 쳤어요
+static func _tanks(s: Sector, rng: RandomNumberGenerator, one: Dictionary, su: int, u: int, v: int) -> void:
+	var span := _park(su)
+	var door := range(v + 31, v + 39)
+	_razor(s, one, Rect2i(span.x, v + 8, span.y - span.x + 1, 1))
+	_razor(s, one, Rect2i(span.x, v + 61, span.y - span.x + 1, 1))
+	_razor(s, one, Rect2i(span.x, v + 9, 1, 52), door)
+	_razor(s, one, Rect2i(span.y, v + 9, 1, 52), door if su < LONG - 1 else [])
+	var full := 0.35 if one["fate"] == LEFT else 0.86
+	var n := (span.y - span.x - 3) / 7
+	for side in 2:
+		var w := 12 if side == 0 else 49
+		for i in n + 1:
+			var x := span.x + 1 + i * 7
+			Airport._put_as(s, one, "pitberm", x, v + w, Vector2i(2, 9))
+			if i == n:
+				continue
+			Airport._put_as(s, one, "pitback", x + 1, v + (10 if side == 0 else 58), Vector2i(7, 2))
+			if (i + side * 2 + su) % 4 == 1:
+				var r := Airport.area(one, Rect2i(x + 2, v + w, 5, 9))
+				Themes.over(s, r.position, "camonet", 0 if r.size.x > r.size.y else 1, 0, 9)
 			if rng.randf() < full:
 				var odd := rng.randf()
-				_car(s, rng, one, "tank" if odd < 0.62 else ("apc" if odd < 0.86 else "spg"), u + 14 + i * 6, v + w, Vector2(0, 1), 0.88)
-	Airport._put_as(s, one, "shellrack", u + 12, v + 54, Vector2i(4, 2))
-	Airport._put_as(s, one, "shellrack", u + 20, v + 54, Vector2i(4, 2))
-	Airport._put_as(s, one, "fueltruck", u + 40, v + 54, Vector2i(8, 2))
-	_pile(s, rng, one, u + 30, v + 55)
+				_car(s, rng, one, "tank" if odd < 0.68 else ("apc" if odd < 0.88 else "spg"), x + 4, v + w + 4, Vector2(0, 1 if side == 0 else -1), 0.88)
+	# 가운데 마당: 급유차, 포탄, 정비 자재
+	var mid := (span.x + span.y) / 2
+	Airport._put_as(s, one, "armyfuel", mid - 12, v + 26, Vector2i(8, 2))
+	Airport._put_as(s, one, "shellrack", mid - 2, v + 26, Vector2i(4, 2))
+	Airport._put_as(s, one, "shellrack", mid + 4, v + 26, Vector2i(4, 2))
+	Airport._put_as(s, one, "conex", mid + 10, v + 26, Vector2i(7, 3))
+	Airport._put_as(s, one, "sentrybox", span.x + 2, v + 40, Vector2i(2, 2))
+	Airport._put_as(s, one, "sentrybox", span.x + 2, v + 28, Vector2i(2, 2))
+	for i in 4:
+		Airport._drop(s, one, "jersey", span.x + 6, v + 28 + i)
+	for p: int in [span.x + 4, span.y - 5]:
+		for w: int in [23, 45]:
+			_stand(s, one, "towerlamp", p, v + w)
+	for i in 5:
+		Airport._drop(s, one, ["tires", "drum", "crates"][i % 3], mid - 8 + i * 4, v + 43)
+	_pile(s, rng, one, mid, v + 30)
+	_pile(s, rng, one, mid + 6, v + 41)
 
 
-## 포 진지: 모래주머니와 흙둑 사이에 견인포와 발사차
+## 포 진지: 흙둑으로 뒤와 옆을 두른 호마다 견인포나 발사차 한 문
 static func _guns(s: Sector, rng: RandomNumberGenerator, one: Dictionary, row: int, u: int, v: int) -> void:
 	for i in 3:
 		var at := u + 7 + i * 19 + (1 if i else 0)
-		if row == 10:
-			Airport._put_as(s, one, "rocketrig", at + 5, v + 22, Vector2i(3, 9))
-			Airport._put_as(s, one, "rocketrig", at + 5, v + 38, Vector2i(3, 9))
-		else:
-			Airport._put_as(s, one, "howitzer", at + 5, v + 18, Vector2i(3, 8))
-			Airport._put_as(s, one, "howitzer", at + 5, v + 36, Vector2i(3, 8))
-		Airport._put_as(s, one, "shellrack", at + 10, v + 30, Vector2i(2, 4))
-		for x in 12:
-			Airport._drop(s, one, "hesco", at + x, v + 12)
+		for w: int in [14, 36]:
+			var long := Vector2i(3, 9) if row == 10 else Vector2i(3, 8)
+			Airport._put_as(s, one, "pitberm", at + 1, v + w, Vector2i(2, 9))
+			Airport._put_as(s, one, "pitberm", at + 10, v + w, Vector2i(2, 9))
+			Airport._put_as(s, one, "pitback", at + 3, v + w - 2, Vector2i(7, 2))
+			Airport._put_as(s, one, "rocketrig" if row == 10 else "howitzer", at + 5, v + w, long)
+		Airport._put_as(s, one, "shellrack", at + 13, v + 30, Vector2i(2, 4))
+		for x in 3:
+			Airport._drop(s, one, "crates", at + 13 + x, v + 20)
 	for i in 3:
 		_pile(s, rng, one, u + 16 + i * 14, v + 48)
 	_car(s, rng, one, "armytruck", u + 46, v + 56, Vector2(1, 0), 0.6)
@@ -626,7 +903,7 @@ static func _fuel(s: Sector, rng: RandomNumberGenerator, one: Dictionary, u: int
 	for e: Array in [[12, 12], [24, 12], [36, 12], [48, 12], [12, 24], [24, 24]]:
 		_stand(s, one, "bigtank", u + e[0], v + e[1])
 	for i in 3:
-		Airport._put_as(s, one, "fueltruck", u + 12 + i * 12, v + 42, Vector2i(8, 2))
+		Airport._put_as(s, one, "armyfuel", u + 12 + i * 12, v + 42, Vector2i(8, 2))
 	for i in 10:
 		Airport._drop(s, one, "drum", u + 38 + (i % 5) * 3, v + 25 + (i / 5) * 3)
 	for i in 4:
@@ -638,7 +915,7 @@ static func _pads(s: Sector, rng: RandomNumberGenerator, one: Dictionary, su: in
 	var at := pads(v >> 6)
 	if su % 2:
 		_car(s, rng, one, "helicopter", u + at[3].x - 0.5, v + at[3].y - 0.5, Vector2(1, 1), 0.7)      # 빈자리에만 서요
-	Airport._put_as(s, one, "fueltruck", u + 28, v + 32, Vector2i(8, 2))
+	Airport._put_as(s, one, "armyfuel", u + 28, v + 32, Vector2i(8, 2))
 	for i in 2:
 		Airport._drop(s, one, "lightpost", u + 32, v + 10 + i * 44)
 	if one["fate"] == FLIGHT and su in [5, 6, 7]:
@@ -723,10 +1000,10 @@ static func _field(s: Sector, rng: RandomNumberGenerator, one: Dictionary, su: i
 			_car(s, rng, one, "tank", u + 34, v + 38, Vector2.from_angle(rng.randf() * TAU), 0.95)
 			_car(s, rng, one, "apc", u + 50, v + 50, Vector2.from_angle(rng.randf() * TAU), 0.95)
 		2:                                  # 야영지
-			for i in 8:
-				Airport._drop(s, one, "btent", u + 11 + (i % 4) * 12, v + 14 + (i / 4) * 12)
+			for e: Array in [["domegreen", 11, 13, 11, 6], ["domegreen", 11, 23, 11, 6], ["peaktent", 26, 12, 10, 6], ["domegreen", 41, 13, 6, 11], ["domegreen", 50, 13, 6, 11], ["duckbunker", 26, 32, 6, 3], ["watercart", 36, 32, 3, 2]]:
+				Airport._put_as(s, one, e[0], u + e[1], v + e[2], Vector2i(e[3], e[4]))
 			for i in 3:
-				Airport._drop(s, one, "barrel", u + 16 + i * 14, v + 40)
+				Airport._drop(s, one, ["barrel", "table", "pot"][i], u + 29 + i, v + 24 + i % 2)
 			_pile(s, rng, one, u + 20, v + 42)
 			_pile(s, rng, one, u + 40, v + 42)
 		_:
@@ -740,11 +1017,17 @@ static func _field(s: Sector, rng: RandomNumberGenerator, one: Dictionary, su: i
 static func _people(s: Sector, rng: RandomNumberGenerator, one: Dictionary, su: int, row: int, u: int, v: int) -> void:
 	var fate: int = one["fate"]
 	var n := 7 if row > 0 and row < 6 else 3
+	if su == GATE and row <= 1 and held(one) and Era.traced():      # 정문은 산 사람들이 지켜요. 앞길에는 그들이 쏜 것들만
+		for i in 9 if row == 0 else 0:
+			var at := Airport.area(one, Rect2i(u + rng.randi_range(22, 42), rng.randi_range(4, 40), 1, 1)).position
+			if s.is_open(at) and not s.things.has(at):
+				Aftermath.body(s, rng, at, "fallen")
+		return
 	if fate == LEFT:
 		n = 2
 	elif fate == INSIDE and zone(one, su, row) in ["B", "D", "C", "M"]:
 		n = 14
-	elif fate == SIEGE and row <= 1 and absi(su - GATE) <= 3:
+	elif fate == SIEGE and row <= 1 and absi(su - GATE) in [2, 3]:
 		n = 26
 	elif fate == BLAST and zone(one, su, row) == "A":
 		n = 8
@@ -773,10 +1056,10 @@ static func _fences(s: Sector, one: Dictionary) -> void:
 		for x in range(wall.position.x, wall.end.x):
 			var c := Vector2i(x, y)
 			var u := Airport.local(one, c).x
-			if u >= GATE * 64 + 22 and u < GATE * 64 + 42 or one["fate"] == SIEGE and (u >> 6) in [4, 8] and (u & 63) in [30, 31, 32, 33]:
+			if u >= GATE * 64 + DOOR and u < GATE * 64 + DOOR + 6 or one["fate"] == SIEGE and (u >> 6) in [4, 8] and (u & 63) in [30, 31, 32, 33]:
 				continue
 			if not s.things.has(c):
-				Traces.put(s, c, "twall", int(one["face"]) % 2)
+				Plants.put(s, c, "rwall", int(one["face"]) % 2)
 	for r: Rect2i in [Rect2i(3, WALL + 1, 1, last - WALL), Rect2i(end - 4, WALL + 1, 1, last - WALL), Rect2i(3, last, end - 6, 1)]:
 		Airport._strip(s, one, r, "F")
 	for su in LONG:

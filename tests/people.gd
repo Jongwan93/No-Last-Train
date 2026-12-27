@@ -170,6 +170,44 @@ func post(m) -> void:
 	# 무너진 부대
 	stand(m, dead, 3, 17); await wait(1.2); var n: int = m.zombies.get_child_count()
 	ok(not F.here.has(dead) and m.world.walkable(Traces.spot(F.plan_of(dead), 0, 16), 0) and n >= 12, "a fallen post is full of them (%d)" % n)
+## 초대형 군부대의 정문: 멀리서 부르고, 겨누고, 걸어 나와 뒤지고, 말을 안 들으면 쏴요
+func basegate(m) -> void: await _gate(m, 0)
+## 같은 정문에서 어길 때: 경고, 발치에 한 발, 그다음은 진짜로. 열이 있으면 쫓겨나요
+func basegun(m) -> void: await _gate(m, 1)
+func basefever(m) -> void: await _gate(m, 2)
+func _gate(m, how: int) -> void:
+	m.cycle.clock = 600.0; m.cycle.is_night = false; var F = m.forts; var p = m.player; var w = m.world; var said := []; p.message.connect(func(t): said.append(t))
+	var held: Array = w.plan.bases.filter(func(o): return Garrison.held(o)); ok(held.size() == 3, "three gates are still held")
+	var one: Dictionary = held[1]; var key := Garrison.gate_key(one); ok(F.alive(key) and F.title(key).ends_with("정문"), F.title(key))
+	var at := func(u: float, v: float) -> Vector2: return Airport.spot(one, Garrison.GATE * 64 + u, v) * 48.0
+	var heard := func(bit: String) -> bool: return said.any(func(t): return t.contains(bit))
+	p.level = 0; p.lift = 0.0; p.vehicle = null; p.give_weapon("club"); p.equipped = "club"
+	p.position = at.call(30.5, 30.5); await wait(1.6); clear_out(m); heal(m); ok(F.here.has(key), "they are here"); if not F.here.has(key): return
+	var folk: Array = F.here[key]["folk"]; ok(folk.size() >= 20 and folk.filter(func(s): return s.perch > 0.0).size() == 4 and folk.filter(func(s): return s.mg).size() == 2, "%d soldiers" % folk.size())
+	await wait(0.8); ok(heard.call("확성기") and aimed(m, key) >= 8 and p.dots > 0, "hailed, %d rifles, %d dots" % [aimed(m, key), p.dots])
+	if how == 1:
+		p.position = at.call(30.5, 48.5); await wait(1.4); ok(heard.call("무기") or heard.call("총구") or heard.call("손에 든"), "weapon out past the line"); ok(p.health > 99.0, "words first")
+		await wait(2.0); ok(heard.call("다음은 머리") and p.health > 99.0, "one at the feet"); await wait(5.5); ok(p.health < 95.0, "then for real (%.0f)" % p.health)
+		p.equipped = "fists"; p.dead = false; heal(m); p.position = at.call(30.5, 30.5); await wait(6.0); heal(m); await wait(0.6); ok(p.health > 99.0, "back off and they stop")
+		var had: int = m.zombies.get_child_count() + m._nests.get(key, []).size(); F.fall(key, 3); F.here.erase(key); F._ruin(key); await wait(0.6)      # 무너지면 문이 둘 다 뚫려요
+		ok(F.plan_of(key)["gate"].all(func(c): return w.walkable(c, 0)) and F.plan_of(key)["back"].all(func(c): return w.walkable(c, 0)) and m.zombies.get_child_count() + m._nests.get(key, []).size() >= had + 12, "a fallen gate stands open"); return
+	if how == 2:
+		p.equipped = "fists"; p.vit.infected = true; p.vit.virus = 40.0; said.clear(); p.position = at.call(38.5, 52.5)
+		for i in 60: await wait(0.3); if heard.call("체온 이상"): break
+		ok(heard.call("체온 이상") and not F.here[key]["pass"], "a fever is caught"); p.position = at.call(30.5, 30.5); await wait(1.0); heal(m); await wait(1.0); ok(p.health > 99.0 and not F.gate_open(key), "sent away alive %s" % [said])
+		p.vit.infected = false; p.vit.virus = 0.0; m.cycle.clock = 5000.0; m.cycle.is_night = true; F.here[key]["sick"] = false; said.clear(); await wait(9.5); p.position = at.call(38.5, 52.5); await wait(1.2); ok(heard.call("야간") or heard.call("해 뜨기"), "curfew at night"); p.position = at.call(30.5, 30.5); heal(m)
+		return
+	p.equipped = "fists"; p.add_item("molotov", 2); p.position = at.call(38.5, 52.5); await wait(2.5)
+	var who = F.here[key].get("who"); ok(who != null and who.errand.is_finite() and who.position.distance_to(who.post) > 20.0, "someone walks up")
+	while float(F.here[key].get("step", -1)) < 0 and said.size() < 60: await wait(0.3)
+	p.position += Vector2(40, 0); await wait(0.5); ok(heard.call("움직이지 말라고") or heard.call("누가 움직이래"), "move and they start over"); p.position = at.call(38.5, 52.5)
+	for i in 70: await wait(0.3); if F.here[key]["pass"]: break
+	ok(F.here[key]["pass"] and heard.call("두 팔") and heard.call("체온") and heard.call("가방"), "searched and passed"); ok(p.get_item("molotov") == 0 and int(F.of(key)["held"]) == 2, "bottles are held")
+	ok(not F.gate_open(key), "the gate waits for you"); p.position = at.call(32, 65.3); clear_out(m); await wait(0.8); ok(F.gate_open(key) and aimed(m, key) == 0, "open"); ok(w.thing_at(F.plan_of(key)["back"][0])["id"] == "igate", "never both gates")
+	p.position = at.call(32, 90.5); await wait(0.8); ok(not F.gate_open(key) and aimed(m, key) == 0 and p.health > 99.0 and p.in_safe_zone, "inside, and shut behind you")
+	p.position = at.call(32, 118.5); await wait(0.8); clear_out(m); ok(F.gate_open(key) and F.near_back(key), "the back gate lets you out"); ok(w.thing_at(F.plan_of(key)["gate"][0])["id"] == "igate", "the front stays shut")
+	p.position = at.call(32, 124.5); await wait(0.6); ok(p.get_item("molotov") == 2, "bottles returned")
+	p.position = at.call(32, 90.5); m.cycle.clock = 5000.0; await wait(0.4); ok(F.floodlights().size() == 6, "lit at night (%d)" % F.floodlights().size())
 ## 흥망: 커지고, 무너지고, 몰려온 밤을 같이 막기
 func rise(m) -> void:
 	m.cycle.clock = 600.0

@@ -31,6 +31,8 @@ var aim := false                   # 나를 겨누고 있는지
 var fire := false                  # 나에게 쏘는지
 var spots: Array[Vector2] = []     # 서성이는 자리들
 var post := Vector2.INF            # 보초를 서는 자리
+var errand := Vector2.INF          # 검문하러 걸어 나가는 자리 (inspection.gd)
+var face_at := Vector2.ZERO
 var mind := {}                     # 요새 밖의 사람이 품은 생각 (people.gd)
 var go := Vector2.INF              # 지금 가는 곳 (떠도는 사람)
 var pace := WALK
@@ -69,7 +71,7 @@ func set_role(id: String, out: Vector2) -> void:
 	mg = id == "mg"
 	if id != "":
 		gun = true
-		hold = "w_rifle"
+		hold = "w_sniper" if id == "tower" else "w_mg"
 	look = out
 
 
@@ -80,6 +82,11 @@ func sight() -> float:
 ## 보초는 더미 틈과 망루에서 내다봐서, 사람 키보다 높은 담 너머도 봐요
 func over() -> bool:
 	return perch > 0.0 or duty == "guard"
+
+
+## 앞에 선 사람을 두 손으로 뒤지는 중 (inspection.gd)
+func frisking() -> bool:
+	return errand.is_finite() and not fire and position.distance_to(errand) < 14.0
 
 
 func resident_name() -> String:
@@ -107,6 +114,11 @@ func _process(delta: float) -> void:
 			_run_away(delta)
 		else:
 			_fight(delta)
+	elif errand.is_finite() and not fire:
+		if position.distance_to(errand) > 9.0:
+			_step(delta, errand, WALK)
+		else:
+			_face(face_at - position)
 	elif fire and gun:
 		_face(player.position - position)
 		if _cool <= 0.0 and world.sight_clear(position, player.position, over()):
@@ -187,6 +199,7 @@ func _shoot(foe: Node2D) -> void:
 	var d := position.distance_to(foe.position)
 	var hit := randf() < lerpf(0.85, 0.4, d / sight())
 	if foe == player:
+		hit = hit or randf() < 0.25        # 멀리 선 나도 맞혀요 (군부대 정문)
 		if not _warned:
 			_warned = true
 			hit = false
@@ -201,6 +214,18 @@ func _shoot(foe: Node2D) -> void:
 		player.hurt(HURT_ME * (0.5 if mg else 1.0))
 	else:
 		_strike(foe, GUN_DAMAGE * (0.85 if mg else (1.7 if perch > 0.0 else 1.0)))
+
+
+## 맞히려는 게 아니라 발치에 한 발 (inspection.gd)
+func shoot_past(at: Vector2) -> void:
+	_cool = 1.7
+	stab_t = 0.25
+	_face(at - position)
+	at += Vector2.from_angle(randf() * TAU) * randf_range(26.0, 40.0)
+	Sfx.play("gunshot", position, -4.0)
+	world.make_noise(position, GUN_NOISE)
+	get_tree().call_group("fx_view", "tracer", position, at, 0.0 if perch <= 0.0 else 1.4)
+	get_tree().call_group("fx_view", "burst", at, 0.0, Color("9a9284"), 5)
 
 
 ## 할 일이 없을 때: 보초는 자리를 지키고, 나머지는 마당을 오가요

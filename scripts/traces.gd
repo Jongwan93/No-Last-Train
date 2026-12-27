@@ -118,6 +118,7 @@ const SITES := {
 	"fort_faith": {"name": "기도원", "zombies": 0.3},
 	"fort_orphan": {"name": "햇살 보육원", "zombies": 0.3},
 	"fort_post": {"name": "군 검문소", "zombies": 0.12},
+	"fort_base": {"name": "군부대 정문", "zombies": 0.0},      # 초대형 군부대 (garrison.gd)
 	"fort_market": {"name": "승강장 장터", "zombies": 0.0},      # 지하철역에 사는 사람들 (subway.gd)
 	"fort_crew": {"name": "선로반", "zombies": 0.0},
 	"fort_dark": {"name": "불 끈 사람들", "zombies": 0.0},
@@ -360,6 +361,8 @@ static func fort_plan(plan: Region, key: Vector2i) -> Dictionary:
 		return Subway.fort_plan(plan, key)
 	if site == "fort_post":
 		return post_plan(plan, key)
+	if site == "fort_base":
+		return Garrison.fort(plan.ports[key])
 	var f := block(plan, key, "fort", 22, 12, 10, 8)
 	f["kind"] = site.trim_prefix("fort_")
 	f["gate"] = [spot(f, 0, 9), spot(f, 0, 10)]
@@ -384,6 +387,8 @@ static func post_plan(plan: Region, key: Vector2i) -> Dictionary:
 
 
 static func spot(f: Dictionary, deep: int, along: int) -> Vector2i:
+	if f.has("camp"):
+		return Garrison.cell(f["camp"], deep, along)
 	along -= f["first"]
 	return f["rect"].position + (Vector2i(deep, along) if f["west"] else Vector2i(along, deep))
 

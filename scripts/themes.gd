@@ -32,12 +32,15 @@ const SIZE := {
 	"lifter0": [26, 26, 210], "lifter1": [26, 26, 210], "lifter2": [26, 26, 210], "lifter3": [26, 26, 210], "basegate": [22, 8, 214], "sentrybox": [2, 2, 108], "boomgate": [8, 1, 44], "guardtower": [3, 3, 364], "flagpole": [2, 2, 524], "oldtank": [9, 5, 128],
 	"howitzer": [8, 3, 122], "rocketrig": [9, 3, 124], "shellrack": [4, 2, 60], "igloo": [10, 14, 176], "berm": [16, 4, 110], "pillbox": [6, 5, 84], "hardshelter": [16, 14, 240], "radome": [8, 8, 354], "uplink": [6, 6, 290], "basetank": [6, 6, 642],
 	"climbtower": [6, 3, 348], "logbars": [7, 2, 60], "ropenet": [5, 1, 172], "targets": [2, 1, 82], "firingline": [16, 4, 124], "podium": [12, 6, 160],
+	"rwall": [1, 1, 116], "pitberm": [9, 2, 82], "pitback": [7, 2, 82], "camonet": [9, 5, 106], "dometent": [11, 6, 110], "domegreen": [11, 6, 110], "peaktent": [10, 6, 122], "duckbunker": [6, 3, 80], "washbox": [6, 3, 128], "watercart": [3, 2, 72], "towerlamp": [2, 2, 256], "conex": [7, 3, 126], "armyfuel": [8, 2, 88],
+	"pullup": [6, 1, 96], "gazebo": [5, 5, 126], "wedge": [8, 2, 60], "searchroof": [12, 8, 170], "detector": [3, 1, 108], "searchtable": [4, 1, 54], "kennel": [6, 3, 72], "gatetower": [4, 4, 326],
 	"checkin": [12, 4, 106], "selfkiosk": [4, 1, 64], "flightboard": [8, 1, 174], "xray": [4, 6, 100], "bagbelt": [11, 6, 132], "gateseat": [6, 2, 40], "gatedesk": [4, 2, 152], "dutyfree": [7, 3, 108], "queue": [6, 3, 38], "airplanter": [4, 2, 58], "paperplanes": [6, 6, 306],
 }
 ## 가로와 세로 두 쪽으로 다 놓는 것들. 나머지는 가로(0)만 구워요
 const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot", "curtainwall", "gatehouse", "armor", "parkgate", "sboard", "dugout", "ticketbox", "foodstand",
 	"ilsmast", "papi", "bagtrain", "airstairs", "fueltruck", "beltloader", "airboxes", "checkin", "selfkiosk", "flightboard", "xray", "bagbelt", "gateseat", "gatedesk", "dutyfree", "queue", "airplanter",
-	"basegate", "boomgate", "howitzer", "rocketrig", "shellrack", "igloo", "berm", "pillbox", "hardshelter", "climbtower", "logbars", "ropenet", "targets", "firingline", "podium", "oldtank"]
+	"basegate", "boomgate", "howitzer", "rocketrig", "shellrack", "igloo", "berm", "pillbox", "hardshelter", "climbtower", "logbars", "ropenet", "targets", "firingline", "podium", "oldtank",
+	"rwall", "pitberm", "pitback", "camonet", "dometent", "domegreen", "peaktent", "duckbunker", "washbox", "watercart", "conex", "armyfuel", "pullup", "wedge", "searchroof", "detector", "searchtable", "kennel"]
 
 ## 도시 이름 → 성격. 이름은 등급 차례로 붙어서 (region.gd) 처음 아홉은 늘 큰 도시예요
 const TOWN := {

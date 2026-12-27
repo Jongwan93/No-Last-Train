@@ -33,9 +33,9 @@ const LIST := {
 	"military": {"name": "군부대", "how": "layout", "zombies": 2.2},
 	# 외딴 벌판의 초대형 군부대 (garrison.gd)
 	"mil_out": {"name": "울타리 밖", "how": "layout", "zombies": 0.7}, "mil_way": {"name": "정문 앞길", "how": "layout", "zombies": 1.4}, "mil_gate": {"name": "정문", "how": "layout", "zombies": 1.6}, "mil_visit": {"name": "면회소", "how": "layout", "zombies": 1.2},
-	"mil_hq": {"name": "사령부", "how": "layout", "zombies": 1.8}, "mil_parade": {"name": "연병장", "how": "layout", "zombies": 1.4}, "mil_barracks": {"name": "막사", "how": "layout", "zombies": 2.0}, "mil_mess": {"name": "취사장", "how": "layout", "zombies": 1.5},
+	"mil_hq": {"name": "사령부", "how": "layout", "zombies": 1.8}, "mil_parade": {"name": "연병장", "how": "layout", "zombies": 1.4}, "mil_barracks": {"name": "막사", "how": "layout", "zombies": 2.0}, "mil_tents": {"name": "천막 막사", "how": "layout", "zombies": 1.8}, "mil_mess": {"name": "취사장", "how": "layout", "zombies": 1.5},
 	"mil_px": {"name": "복지관", "how": "layout", "zombies": 1.1}, "mil_clinic": {"name": "군 병원", "how": "layout", "zombies": 1.9}, "mil_homes": {"name": "관사", "how": "layout", "zombies": 0.8}, "mil_motor": {"name": "수송대", "how": "layout", "zombies": 1.0},
-	"mil_tanks": {"name": "전차 주차장", "how": "layout", "zombies": 1.1}, "mil_guns": {"name": "포 진지", "how": "layout", "zombies": 0.9}, "mil_store": {"name": "보급창", "how": "layout", "zombies": 1.2}, "mil_fuel": {"name": "유류고", "how": "layout", "zombies": 0.8},
+	"mil_tanks": {"name": "전차호", "how": "layout", "zombies": 1.1}, "mil_guns": {"name": "포 진지", "how": "layout", "zombies": 0.9}, "mil_store": {"name": "보급창", "how": "layout", "zombies": 1.2}, "mil_fuel": {"name": "유류고", "how": "layout", "zombies": 0.8},
 	"mil_pads": {"name": "헬기장", "how": "layout", "zombies": 0.9}, "mil_hangar": {"name": "격납고", "how": "layout", "zombies": 1.0}, "mil_taxi": {"name": "유도로", "how": "layout", "zombies": 0.2}, "mil_run": {"name": "활주로", "how": "layout", "zombies": 0.12},
 	"mil_ammo": {"name": "탄약고", "how": "layout", "zombies": 1.2}, "mil_range": {"name": "사격장", "how": "layout", "zombies": 0.5}, "mil_town": {"name": "시가지 훈련장", "how": "layout", "zombies": 1.0}, "mil_field": {"name": "훈련장", "how": "layout", "zombies": 0.4},
 	"mil_radio": {"name": "통신소", "how": "layout", "zombies": 1.1},
