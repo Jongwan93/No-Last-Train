@@ -13,7 +13,7 @@ const ALLEY := 2             # 구획 사이 길의 폭
 const AVENUE := 6            # 도심 구역의 대로 폭 (인도는 따로 두 칸)
 
 ## 바닥에 칠해진 것 (paving). 그리기에만 써요
-enum { ASPHALT, WALK, STALL, YELLOW_Y, YELLOW_X, YELLOW_Y0, YELLOW_X0, DASH_Y, DASH_X, ZEBRA_Y, ZEBRA_X, ASH }
+enum { ASPHALT, WALK, STALL, YELLOW_Y, YELLOW_X, YELLOW_Y0, YELLOW_X0, DASH_Y, DASH_X, ZEBRA_Y, ZEBRA_X, ASH, BUS, BIKE, RAIL_Y, RAIL_X, WATER }
 
 ## 작은 마을의 가게 거리: 낮은 가게와 집뿐이에요
 const VILLAGE := {"yard": 0.06, "park": 0.1, "empty": 0.1, "high": 0.0, "tall": [2, 3], "low": [1, 2], "types": ["shop", "shop", "house", "house", "house", "grocer", "garage", "bar", "restaurant", "convenience", "chinese", "cafe"]}
@@ -65,6 +65,7 @@ var start_cell := Vector2i(-1, -1)
 var dirty := false                # 만들어진 뒤로 뭔가 바뀌었는지
 var stale := false                # 마지막으로 파일에 적은 뒤로 또 바뀌었는지
 var theme := ""                   # 도시의 성격 (themes.gd). 만들 때만 써요
+var street := {}                   # 그 도시의 길거리 (streets.gd). 만들 때만 써요
 var open := 0                      # 놀이동산 안쪽으로 이어진 쪽 (park.gd. 지을 때만 써요)
 var how := {}                      # 놀이동산에서 이 구역의 배치
 var place := ""                   # 특별한 장소 (places.gd). 없으면 빈 글자
@@ -311,6 +312,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	s._terrain(plan)
 	s.place = plan.places.get(p_key, "")
 	s.theme = Themes.at(plan, p_key)
+	s.street = Streets.at(plan, p_key)
 	var core := plan.dense_at(p_key)
 	var whole: bool = s.place != "" and Places.LIST[s.place]["how"] == "layout"
 	var flags := plan.roads_at(p_key)
@@ -361,6 +363,8 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	if core == 0 or whole:
 		s._pave()
 		s._lanes(flags if s.kind == Region.WILD else (flags | 3) & cut)
+		if not s.street.is_empty() and s.kind != Region.WILD and not whole and s.ash == 0:
+			Streets.hood(s, s.street)
 	for one in s._paint:
 		s._mark(one[0], one[1])
 	if whole:
@@ -444,12 +448,13 @@ const CARS_AT := {Region.RES: "home", Region.START: "home", Region.COM: "shop", 
 
 func _pick_car(rng: RandomNumberGenerator, from := "") -> String:
 	var all: Dictionary = CARS[from if from != "" else CARS_AT[kind]]
+	var more: Dictionary = street.get("cars", {}) if from == "" else {}      # 도시마다 많이 다니던 차
 	var total := 0
 	for id: String in all:
-		total += all[id]
+		total += all[id] * int(more.get(id, 1))
 	var pick := rng.randi_range(1, total)
 	for id: String in all:
-		pick -= all[id]
+		pick -= all[id] * int(more.get(id, 1))
 		if pick <= 0:
 			return id
 	return "car"
@@ -470,6 +475,7 @@ func _park(rng: RandomNumberGenerator, flags: int) -> void:
 			_add_vehicle(rng, "bicycle", start_cell + Vector2i(3, 0), 0.0, 0.0)
 			_add_vehicle(rng, "car", start_cell + Vector2i(-3, 2), PI * 0.5, 0.0)
 		var want: int = {Region.RES: 3, Region.COM: 5, Region.DOWN: 6, Region.IND: 3, Region.SETTLE: 3, Region.START: 2}[kind]
+		want = roundi(want * float(street.get("jam", 1.0)))
 		var tries := 0
 		while want > 0 and tries < 200:
 			tries += 1
@@ -483,7 +489,7 @@ func _park(rng: RandomNumberGenerator, flags: int) -> void:
 				continue
 			var roll := rng.randf()
 			var type := "any"
-			if roll > (0.6 if kind == Region.RES else 0.72):
+			if roll > (0.3 if street.has("bikes") else (0.6 if kind == Region.RES else 0.72)):
 				type = "bicycle" if roll < 0.9 else "motorcycle"
 			var wide := AVENUE if paving[S * 20 + AVENUE] == WALK else ROAD
 			var dir := PI * 0.5 if lx < wide else (0.0 if ly < wide else (PI * 0.5 if rng.randf() < 0.5 else 0.0))
@@ -687,11 +693,14 @@ func _city(rng: RandomNumberGenerator, grade: int, core: float) -> void:
 				paving[ly * S + lx] = WALK
 	fill_rect(Rect2i(ox, oy, AVENUE, S), ".")
 	fill_rect(Rect2i(ox, oy, S, AVENUE), ".")
-	var xs := _spans(rng, theme in ["china", "canal"])
+	var gap: int = street.get("gap", 3)
+	var xs := _spans(rng, street.has("inner"), gap)
 	var ys := _spans(rng)
 	if xs.size() == 1 and ys.size() == 1:
 		ys = [Vector2i(8, 24), Vector2i(37, 25)]
-	_avenues(xs, ys)
+	if int(street.get("blocks", 2)) == 3 and place == "":
+		ys = [Vector2i(8, 14), Vector2i(27, 15), Vector2i(47, 15)]      # 짧고 긴 구획들
+	Streets.lines(self, street, xs, ys)
 	var blocks: Array[Rect2i] = []
 	for bx in xs:
 		for by in ys:
@@ -715,45 +724,21 @@ func _city(rng: RandomNumberGenerator, grade: int, core: float) -> void:
 			_parking(rng, b)
 		else:
 			_lots(rng, b, d, "")
-	_street_things(rng, grade)
+	var own := RandomNumberGenerator.new()
+	own.seed = hash([key, "dress"])
 	if theme != "":
-		var own := RandomNumberGenerator.new()
-		own.seed = hash([key, "dress"])
 		Themes.dress(self, own, xs, ys)
+	if not street.is_empty():
+		Streets.furnish(self, street, own, xs, ys)
+	_street_things(rng, grade)
 
 
 ## 구획의 (시작, 길이). 가운데에 길이 하나 나거나, 길게 통째로
-func _spans(rng: RandomNumberGenerator, split := false) -> Array[Vector2i]:
+func _spans(rng: RandomNumberGenerator, split := false, gap := 3) -> Array[Vector2i]:
 	if rng.randf() < 0.28 and not split:
 		return [Vector2i(8, S - 10)]
-	var c := rng.randi_range(31, 37)       # 안쪽 길의 첫 칸 (폭 3, 양옆 인도 1칸씩)
-	return [Vector2i(8, c - 9), Vector2i(c + 4, S - 2 - c - 4)]
-
-
-## 대로의 차선과 횡단보도, 안쪽 길
-func _avenues(xs: Array[Vector2i], ys: Array[Vector2i]) -> void:
-	_mark(Rect2i(ox + 1, oy + AVENUE + 1, 1, S - AVENUE - 2), DASH_Y)
-	_mark(Rect2i(ox + 4, oy + AVENUE + 1, 1, S - AVENUE - 2), DASH_Y)
-	_mark(Rect2i(ox + 3, oy + AVENUE + 1, 1, S - AVENUE - 2), YELLOW_Y0)
-	_mark(Rect2i(ox + AVENUE + 1, oy + 1, S - AVENUE - 2, 1), DASH_X)
-	_mark(Rect2i(ox + AVENUE + 1, oy + 4, S - AVENUE - 2, 1), DASH_X)
-	_mark(Rect2i(ox + AVENUE + 1, oy + 3, S - AVENUE - 2, 1), YELLOW_X0)
-	for y: int in [AVENUE, S - 1]:
-		_mark(Rect2i(ox, oy + y, AVENUE, 1), ZEBRA_Y)
-	for x: int in [AVENUE, S - 1]:
-		_mark(Rect2i(ox + x, oy, 1, AVENUE), ZEBRA_X)
-	if xs.size() == 2:
-		var c := ox + xs[0].x + xs[0].y + 1
-		_mark(Rect2i(c, oy + AVENUE, 3, S - AVENUE), ASPHALT)
-		_mark(Rect2i(c + 1, oy + AVENUE + 1, 1, S - AVENUE - 1), DASH_Y)
-		_mark(Rect2i(c, oy + AVENUE, 3, 1), ZEBRA_Y)
-	if ys.size() == 2:
-		var c := oy + ys[0].x + ys[0].y + 1
-		_mark(Rect2i(ox + AVENUE, c, S - AVENUE, 3), ASPHALT)
-		_mark(Rect2i(ox + AVENUE + 1, c + 1, S - AVENUE - 1, 1), DASH_X)
-		_mark(Rect2i(ox + AVENUE, c, 1, 3), ZEBRA_X)
-		if xs.size() == 2:
-			_mark(Rect2i(ox + xs[0].x + xs[0].y + 1, c, 3, 3), ASPHALT)
+	var c := rng.randi_range(31, 37) - (gap - 3) / 2       # 안쪽 길의 첫 칸 (양옆 인도 1칸씩)
+	return [Vector2i(8, c - 9), Vector2i(c + gap + 1, S - 3 - c - gap)]
 
 
 ## 구획 하나를 벽을 맞댄 건물들로 채워요. first = 가장 먼저 지을 특별한 건물 (없으면 빈 글자)
@@ -834,11 +819,12 @@ func _parking(rng: RandomNumberGenerator, b: Rect2i) -> void:
 
 ## 대로 옆 인도의 차도 쪽 줄에 가로등, 가로수, 벤치 같은 것들을 놓아요.
 func _street_things(rng: RandomNumberGenerator, grade: int) -> void:
-	var step := 5 if grade >= 2 else 6
+	var step: int = street.get("step", 5 if grade >= 2 else 6)
+	var many: float = street.get("many", 0.1)
 	for i in range(AVENUE + 3, S - 3):
 		for at: Vector2i in [Vector2i(AVENUE, i), Vector2i(i, AVENUE), Vector2i(S - 1, i), Vector2i(i, S - 1)]:
 			var j := at.y * S + at.x
-			if tiles[j] != "." or paving[j] != WALK:
+			if tiles[j] != "." and tiles[j] != "," or paving[j] != WALK or things.has(at + Vector2i(ox, oy)):
 				continue
 			# 길모퉁이와 안쪽 길 앞은 비워 둬요.
 			var side := Vector2i(0, 1) if at.y == i else Vector2i(1, 0)
@@ -848,7 +834,7 @@ func _street_things(rng: RandomNumberGenerator, grade: int) -> void:
 				tiles[j] = "l"
 			elif i % (step * 2) == step:
 				tiles[j] = "k"
-			elif rng.randf() < 0.1:
+			elif rng.randf() < many:
 				tiles[j] = "x"
 
 
@@ -862,6 +848,8 @@ func _mark(r: Rect2i, what: int) -> void:
 
 ## 보통 도로(폭 3)의 중앙선과 횡단보도
 func _lanes(flags: int) -> void:
+	if kind != Region.WILD and street.get("ave", "") in ["bare", "dirt"]:
+		return                         # 돌길과 흙길에는 선이 없어요
 	if flags & 1:
 		_mark(Rect2i(ox, oy, ROAD, S), ASPHALT)
 		_mark(Rect2i(ox + 1, oy + ROAD + 1, 1, S - ROAD - 1), YELLOW_Y)

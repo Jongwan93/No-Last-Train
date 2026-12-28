@@ -777,6 +777,15 @@ static func draw(v: IsoView, cell: Vector2i, main: Vector2i, id: String, lay: in
 	if k1 <= k0 or half <= 0.0:
 		return
 	_slice(v, e, left, mid.y, k0, k1, col)
+	if Art.has(name + "g") and up == 0.0:
+		# 네온과 등: 전기가 있으면 밤에 빛나고, 끊기면 꺼져 있어요
+		var g := Art.at(name + "g")
+		var from_x: float = mid.x - g[3].x
+		var g0 := 0.0 if south and x == from.x else clampf((lo - from_x) / g[2].x, 0.0, 1.0)
+		var g1 := 1.0 if east and y == from.y else clampf((hi - from_x) / g[2].x, 0.0, 1.0)
+		var on := Streets.shine(v)
+		if g1 > g0 and on.a > 0.0:
+			_slice(v, g, from_x, mid.y, g0, g1, Color(on.r * col.r, on.g * col.g, on.b * col.b, on.a * col.a))
 	if cell == main and v.midway != null and v.midway.spin(main) > 0.0:
 		Rides.bulbs(v, id, lay, v._iso_t(from.x, from.y) - Vector2(0, up), Color(1, 1, 1, col.a), v.midway.spin(main), 0.0, main.x + main.y)
 	if more.has("town") and cell == main:

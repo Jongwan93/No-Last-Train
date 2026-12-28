@@ -265,6 +265,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] An international airport outside each of the ten biggest cities, a quarter of the size of the city itself, with a walk-through terminal, airliners at the gates and a runway you can fly from
 - [x] Five enormous army bases far out in the wild, each the size of a mid-sized city, with barracks, tank parks, helipads, a runway, ranges and ammunition bunkers, and each with its own story of the last day
 - [x] Bases laid out like real ones: barracks around courtyards, orderly tent camps, tanks dug into revetments behind razor-wire walls, and gates still held by soldiers who stop you, search you and shoot if you do not listen
+- [x] Streets that belong to their city: every big and mid-sized city has its own paving, street lamps, traffic lights, road markings, street furniture and rooftops, from bus lanes and scaffolding downtown to canals, grassy tram tracks and dirt roads with boardwalks
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

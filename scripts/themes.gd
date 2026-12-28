@@ -34,13 +34,17 @@ const SIZE := {
 	"climbtower": [6, 3, 348], "logbars": [7, 2, 60], "ropenet": [5, 1, 172], "targets": [2, 1, 82], "firingline": [16, 4, 124], "podium": [12, 6, 160],
 	"rwall": [1, 1, 116], "pitberm": [9, 2, 82], "pitback": [7, 2, 82], "camonet": [9, 5, 106], "dometent": [11, 6, 110], "domegreen": [11, 6, 110], "peaktent": [10, 6, 122], "duckbunker": [6, 3, 80], "washbox": [6, 3, 128], "watercart": [3, 2, 72], "towerlamp": [2, 2, 256], "conex": [7, 3, 126], "armyfuel": [8, 2, 88],
 	"pullup": [6, 1, 96], "gazebo": [5, 5, 126], "wedge": [8, 2, 60], "searchroof": [12, 8, 170], "detector": [3, 1, 108], "searchtable": [4, 1, 54], "kennel": [6, 3, 72], "gatetower": [4, 4, 326],
+	# 도시마다 다른 길거리 (streets.gd)
+	"shed": [10, 2, 126], "newsstand": [4, 2, 86], "streetcar": [9, 2, 124], "houseboat": [8, 2, 68], "boxcar": [9, 2, 114], "pipebridge": [5, 1, 132], "skygreen": [5, 3, 188],
+	"silklamps": [5, 1, 114], "pennants": [5, 1, 122], "bulbs": [5, 1, 120], "bunting": [5, 1, 118], "bigneon": [3, 1, 264], "terrace": [3, 2, 86], "tilewall": [4, 1, 52],
 	"checkin": [12, 4, 106], "selfkiosk": [4, 1, 64], "flightboard": [8, 1, 174], "xray": [4, 6, 100], "bagbelt": [11, 6, 132], "gateseat": [6, 2, 40], "gatedesk": [4, 2, 152], "dutyfree": [7, 3, 108], "queue": [6, 3, 38], "airplanter": [4, 2, 58], "paperplanes": [6, 6, 306],
 }
 ## 가로와 세로 두 쪽으로 다 놓는 것들. 나머지는 가로(0)만 구워요
 const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot", "curtainwall", "gatehouse", "armor", "parkgate", "sboard", "dugout", "ticketbox", "foodstand",
 	"ilsmast", "papi", "bagtrain", "airstairs", "fueltruck", "beltloader", "airboxes", "checkin", "selfkiosk", "flightboard", "xray", "bagbelt", "gateseat", "gatedesk", "dutyfree", "queue", "airplanter",
 	"basegate", "boomgate", "howitzer", "rocketrig", "shellrack", "igloo", "berm", "pillbox", "hardshelter", "climbtower", "logbars", "ropenet", "targets", "firingline", "podium", "oldtank",
-	"rwall", "pitberm", "pitback", "camonet", "dometent", "domegreen", "peaktent", "duckbunker", "washbox", "watercart", "conex", "armyfuel", "pullup", "wedge", "searchroof", "detector", "searchtable", "kennel"]
+	"rwall", "pitberm", "pitback", "camonet", "dometent", "domegreen", "peaktent", "duckbunker", "washbox", "watercart", "conex", "armyfuel", "pullup", "wedge", "searchroof", "detector", "searchtable", "kennel",
+	"shed", "newsstand", "streetcar", "houseboat", "boxcar", "pipebridge", "skygreen", "silklamps", "pennants", "bulbs", "bunting", "bigneon", "terrace", "tilewall"]
 
 ## 도시 이름 → 성격. 이름은 등급 차례로 붙어서 (region.gd) 처음 아홉은 늘 큰 도시예요
 const TOWN := {
@@ -547,15 +551,6 @@ static func dress(s: Sector, rng: RandomNumberGenerator, xs: Array[Vector2i], ys
 			for v in range(Sector.AVENUE + 6, Sector.S - 6, 5):
 				if cross < 0 or v < cross - 1 or v > cross + 5:
 					over(s, Vector2i(s.ox + c, s.oy + v) if e[1] == 0 else Vector2i(s.ox + v, s.oy + c), "lanterns", e[1], 0, 4)
-	elif s.theme == "canal" and cx >= 0:
-		for y in range(Sector.AVENUE + 3, Sector.S - 3):
-			if cy >= 0 and y >= cy - 1 and y <= cy + 5:
-				continue                   # 다리
-			for x in 3:
-				if s.tile_at(Vector2i(s.ox + cx + 1 + x, s.oy + y)) == ".":
-					s.set_tile(Vector2i(s.ox + cx + 1 + x, s.oy + y), "~")
-	if s.theme == "harbor" and rng.randf() < 0.3:
-		Plants.put(s, Vector2i(s.ox + 2, s.oy + rng.randi_range(14, 48)), "tram", 1)
 	var ids: Array = CURB.get(s.theme, [])
 	if ids.is_empty():
 		return

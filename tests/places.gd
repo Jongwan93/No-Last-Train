@@ -13,6 +13,7 @@ func _initialize() -> void:
 	elif part == "loot": loot()
 	elif part == "layouts": layouts()
 	elif part.begins_with("themes"): themes([777, 12][int(part.trim_prefix("themes"))])
+	elif part.begins_with("streets"): streets([777, 12][int(part.trim_prefix("streets"))])
 	elif part.begins_with("park"): park([777, 12, 2024][int(part.trim_prefix("park"))])
 	elif part.begins_with("plants"): plants([777, 12][int(part.trim_prefix("plants"))])
 	elif part.begins_with("univ"): univ(int(part.trim_prefix("univ")))
@@ -288,6 +289,54 @@ func themes(sd: int) -> void:
 		var s := Sector.generate(p, k); var free := 0
 		for x in range(27, 27 + Themes.SIZE["citygate"][0]): free += int(s.tile_at(Vector2i(s.ox + x, s.oy + 34)) != "J")
 		ok(free == 3, "gate is open %d" % free); break
+## 길거리: 도시마다 길의 모습이 다르고, 그림이 다 있고, 가로등과 신호등이 서 있고, 길거리의 물건이 문을 막지 않는지
+func streets(sd: int) -> void:
+	Art.ready(); var p := Region.new(sd); var looks := {}; var towns := 0; var gone := {}
+	for id in Streets.LOOK.keys().map(func(k): return [k, ""]) + Streets.TOWN.keys().map(func(n): return [Themes.TOWN[n], n]):
+		var l := Streets.look(id[0], id[1]); var want: Array = [l["walk"]]
+		if l.get("road", "") != "": want.append(l["road"])
+		for r in l["roof"]: want.append(r[0])
+		for d in 4: want.append("s_lamp_%s/%d" % [l["lamp"], d]); want.append("s_sig_stop/%d" % d); if l.has("sig"): want.append("s_sig_%s/%d" % [l["sig"], d])
+		for one in l["things"] + l.get("mid", []).filter(func(e): return e != "k"):
+			for d in ([0, 1] if one in Streets.CLASSIC else [2, 3]): want.append(("s_%s%d/0" if one in Streets.CLASSIC else "s_st_%s/%d") % [one, d])
+		for one in l.get("hang", []) + l.get("big", []).map(func(e): return e[0]): want.append("m_%s_0/0" % one)
+		for w in want: if not Art.has(w): gone[w] = true
+	ok(gone.is_empty(), "every picture exists %s" % [gone.keys()])
+	for t in p.towns:
+		if int(t["rank"]) < 1: continue
+		towns += 1; var l := Streets.look(Themes.of(t), t["name"]); var c := Vector2i(int(t["x"]), int(t["y"])); var n := 0; var lamps := 0; var sigs := 0; var shut := 0; var all := 0; var things := 0
+		looks[str([l["walk"], l.get("road", ""), l.get("wt", ""), l.get("rt", ""), l["lamp"], l.get("ave", ""), l.get("inner", ""), l["roof"]])] = t["name"]
+		var spots: Array = []
+		for y in range(-8, 9): for x in range(-8, 9): if not p.places.has(c + Vector2i(x, y)) and p.dense_at(c + Vector2i(x, y)) > 0 and p.town_at(c + Vector2i(x, y)) == t and not p.is_wet(c + Vector2i(x, y)) and p.ash_at(c + Vector2i(x, y)) == 0: spots.append(c + Vector2i(x, y))
+		for i in mini(8, spots.size()):
+			var s := Sector.generate(p, spots[i * spots.size() / mini(8, spots.size())]); var o := Vector2i(s.ox, s.oy); n += 1
+			# 두 번 걸어 봐요: 있는 그대로, 그리고 길거리의 물건이 없다고 치고. 물건 때문에만 못 가는 문이 있으면 안 돼요 (바리케이드는 원래 막는 것)
+			var reach: Array[Dictionary] = [{}, {}]
+			for free in 2:
+				var on := reach[free]; var q: Array[Vector2i] = [o + Vector2i(1, 1)]
+				while not q.is_empty():
+					var a: Vector2i = q.pop_back()
+					if on.has(a) or not Rect2i(o, Vector2i(64, 64)).has_point(a): continue
+					var tile := s.tile_at(a); var mine: bool = "lkxt~".contains(tile) or tile == "J" and (s.things.get(a, {}).has("m") or s.things.get(a, {}).get("id", "") == "part")
+					if not ".,:".contains(tile) and not (free == 1 and mine): continue
+					on[a] = true
+					for d in WorldMap.DIRS: q.append(a + d)
+			for j in s.tiles.size():
+				var a := o + Vector2i(j & 63, j >> 6)
+				if s.tiles[j] == "l": lamps += 1; sigs += int(Streets.corner(a, true) >= 0)
+				things += int(s.tiles[j] == "x")
+			for b in s.buildings:
+				var way := [false, false]; var doors := false
+				for y in b["h"]: for x in b["w"]:
+					var a := Vector2i(b["x"] + x, b["y"] + y)
+					if not s.tile_at(a) in ["d", "o"]: continue
+					doors = true
+					for d in WorldMap.DIRS: for free in 2: way[free] = way[free] or reach[free].has(a + d)
+				all += int(doors); shut += int(doors and way[1] and not way[0])
+		ok(n > 0 and lamps >= n * 10 and sigs >= n * 3 and things > n * 4 and shut == 0, "%s: %d blocks, lamps %d, signals %d, things %d, shut doors %d of %d" % [t["name"], n, lamps, sigs, things, shut, all])
+	ok(looks.size() == towns, "every town has its own streets: %d of %d" % [looks.size(), towns])
+
+
 ## 공장: 큰 단지가 빠짐없이 있고, 어디든 걸어서 닿고, 기계와 벨트와 지게차와 창고가 있는지
 func plants(sd: int) -> void:
 	var p := Region.new(sd); var kinds := {}; var belts := 0; var lifts := 0

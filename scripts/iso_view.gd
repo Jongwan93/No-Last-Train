@@ -140,6 +140,7 @@ func _ready() -> void:
 		both.set_shader_parameter("ride", Art.ride)
 		both.set_shader_parameter("air", Art.air)
 		both.set_shader_parameter("base", Art.base)
+		both.set_shader_parameter("street", Art.street)
 		material = both
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world.changed.connect(_forget)
@@ -158,9 +159,10 @@ uniform sampler2D town : filter_linear_mipmap;
 uniform sampler2D ride : filter_linear_mipmap;
 uniform sampler2D air : filter_linear_mipmap;
 uniform sampler2D base : filter_linear_mipmap;
+uniform sampler2D street : filter_linear_mipmap;
 varying vec4 own;
 void vertex() { own = COLOR; }
-void fragment() { if (UV.x > 13.5) COLOR = own * texture(base, UV - vec2(14.0, 0.0)); else if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
+void fragment() { if (UV.x > 15.5) COLOR = own * texture(street, UV - vec2(16.0, 0.0)); else if (UV.x > 13.5) COLOR = own * texture(base, UV - vec2(14.0, 0.0)); else if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
 
 
 ## 쓰러져 있는 것들의 자리 (까마귀가 모여요)
@@ -740,6 +742,14 @@ func _find_talls(body: Vector2, elevated: bool) -> Array[Rect2i]:
 				var things := sec.things
 				sec.high.append_array(Venue.talls(world, sec))
 				sec.high.append_array(Airport.talls(world, sec))
+				if not street_look(key * 64).is_empty():
+					# 높은 가로등과 신호등도 발이 화면 아래에 있을 때부터 보여요
+					var up: float = street_look(key * 64)["up"] + 40.0
+					for i in sec.tiles.size():
+						if sec.tiles[i] == "l":
+							var c := key * 64 + Vector2i(i & 63, i >> 6)
+							var o := world.iso_t(c.x, c.y)
+							sec.high.append([Rect2i(c, Vector2i.ONE), o.x - 140.0, o.x + 140.0, o.y, maxf(up, 190.0 if Streets.corner(c, true) >= 0 else 0.0)])
 				for c: Vector2i in things:
 					if things[c].has("m") and int(Plants.box(things[c]["m"])[2]) > 100:
 						var size := Plants.span(things[c]["m"], int(things[c]["rot"]))
@@ -992,6 +1002,8 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 			_draw_mach(cell, t, sec, body, veil)
 			return
 		_put_prop(cell, t, 0.35 if up > 0.0 and _covers(cell, up, body) else 1.0)
+		if (t == "l" or t == "x") and not street_look(cell).is_empty() and (_see_all() or sight.cell_seen(cell)):
+			Streets.live(self, cell, t, street_look(cell))
 		return
 	if t == "T":
 		_draw_trader(cell)
@@ -2114,8 +2126,10 @@ func _put_prop(cell: Vector2i, t: String, alpha: float, lit := -1.0) -> void:
 	var look := 0
 	var flood := midway.level(cell) if midway != null else 0
 	match t:
-		"t", "R", "k", "l", "x":
+		"t", "R", "k":
 			look = world.season
+		"l", "x":
+			look = world.season + (int(world.mains) + 2 * roundi(_seen_night * 4.0)) * 4
 		"w":
 			look = (_open * 64 + world.floors.now) * 2 + int(cell == lift_open)
 			if cell.y < 0:
@@ -2134,7 +2148,7 @@ func _put_prop(cell: Vector2i, t: String, alpha: float, lit := -1.0) -> void:
 		"J":
 			if _running(cell, lit):
 				return
-			look = world.things_rev * 64 + (midway.halts & 63 if midway != null else 0)
+			look = (world.things_rev * 64 + (midway.halts & 63 if midway != null else 0)) * 16 + int(world.mains) + 2 * roundi(_seen_night * 4.0)
 		"d", "o" when cell.y < 0 and Subway.train_row(world.plan, cell) >= 0:
 			look = 2 + int(_cutaway == Vector2i(cell.x >> 6, cell.y >> 6))
 		"d", "o":
@@ -2259,6 +2273,7 @@ func _build_chunk(key: Vector2i) -> void:
 	var ch: Chunk = _chunks.get(key)
 	if ch == null:
 		ch = Chunk.new()
+		ch.use_parent_material = true      # 도시마다 다른 길바닥은 street.png에 있어요
 		ch.show_behind_parent = true
 		ch.base = Vector2((key.x - key.y) * CHUNK * WorldMap.ISO_W * 0.5, (key.x + key.y) * CHUNK * WorldMap.ISO_H * 0.5)
 		ch.position = ch.base - Vector2(_ox, _oy - _sunk)
@@ -2433,12 +2448,22 @@ func _pool(at: Vector2, r: float, col: Color) -> void:
 ## 놀이동산의 길과 풀밭 색 (park.gd). 마지막으로 본 구역 것만 들고 있어요
 var _dye := []
 var _dye_at := Vector2i(-1, -1)
+var _street_looks := {}                   # 구역 → 그 도시의 길거리 (streets.gd)
+
+func street_look(cell: Vector2i) -> Dictionary:
+	var key := Vector2i(cell.x >> 6, cell.y >> 6)
+	if not _street_looks.has(key):
+		_street_looks[key] = Streets.at(world.plan, key) if Art.ready() and Art.street != null else {}
+	return _street_looks[key]
+
 
 ## 새 그림으로 땅 한 칸
 func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: bool, inside: bool, h: int) -> void:
 	var tint := Color.WHITE
 	var kind := "asphalt"
-	if tile == "~":
+	var look := {} if inside else street_look(Vector2i(x, y))
+	var code := world.paving_at(x, y)
+	if tile == "~" or code == Sector.WATER and not inside:
 		_m.poly(pts, Color("16303b").lerp(Color("1d3d4b"), 0.5 + 0.5 * sin(_time * 0.8 + x * 0.7 + y * 0.45)))
 		if h % 5 == 0:
 			var c := _iso_t(x + 0.5, y + 0.5) + Vector2(sin(_time * 0.6 + x) * 4.0, 0)
@@ -2446,7 +2471,7 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 		return
 	if inside:
 		var type: String = world.buildings[_open]["type"]
-		var look := _look_at(Vector2i(x, y))
+		look = _look_at(Vector2i(x, y))
 		if look.is_empty():
 			kind = Art.FLOORS.get(type, "floor_tile")
 			tint = Color(Buildings.TYPES[type]["floor"]).lerp(Color("d8d4cc"), 0.45)
@@ -2471,11 +2496,15 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 			tint *= _dye[int(kind == "grass")]
 			if kind == "walk" and ((x + y) % 6 == 0 or (x - y) % 6 == 0):
 				tint = tint.darkened(0.13)          # 마름모로 깐 줄무늬
+	if not look.is_empty() and not inside and (kind == "asphalt" or kind == "walk"):
+		var road := kind == "asphalt"
+		tint *= Color(String(look.get("rt" if road else "wt", "ffffff")))
+		kind = look.get("road" if road else "walk", kind)
 	if not inside:
 		# 넓은 얼룩. 옆 칸과 부드럽게 이어져요.
 		tint = tint.darkened(0.03 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.015)
 	var ash := 0.0 if inside else world.ash_near(Vector2i(x, y))
-	var cold := world.paving_at(x, y) == Sector.ASH and not inside       # 다 탄 집의 바닥
+	var cold := code == Sector.ASH and not inside       # 다 탄 집의 바닥
 	if ash > 0.0:
 		tint = tint.lerp((Color(0.4, 0.33, 0.32) if world.ash_near(Vector2i(x, y)) > 0.9 else Color(0.44, 0.38, 0.33)) if kind == "grass" else Color(0.7, 0.67, 0.64), ash)
 	if cold:
@@ -2500,6 +2529,8 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 	_m.tiled(Art.at(kind), pts, from, tint)
 	if world.season == 3:
 		_m.tiled(Art.at("snow" if tile in [",", "t", "R", ":"] else "slush"), pts, from, Color.WHITE)
+	if code >= Sector.BUS and code < Sector.WATER:
+		Streets.paint(self, x, y, pts, code, look)
 	if tile == "." and not cold:
 		_draw_street(x, y, pts, paved, h)
 	if ash > 0.05 and world.season != 3:
@@ -2609,7 +2640,8 @@ func street_lamps() -> Array[Vector2i]:
 		var c := world.cell_of(player.position)
 		for dy in range(-22, 23):
 			for dx in range(-22, 23):
-				if world.tile_at(c + Vector2i(dx, dy)) == "l":
+				var at := c + Vector2i(dx, dy)
+				if world.tile_at(at) == "l" and (world.plan == null or Streets.corner(at, world.plan.dense_at(world.sector_key(at)) > 0) < 0):
 					_lamps.append(c + Vector2i(dx, dy))
 		_lamps.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return (p - c).length_squared() < (q - c).length_squared())
 	return _lamps
@@ -2624,7 +2656,7 @@ func _draw_curb(x: int, y: int, pts: PackedVector2Array) -> void:
 		var p := pts[i]
 		var q := pts[(i + 1) % 4]
 		var into := (pts[(i + 3) % 4] - p) * 0.09
-		_m.poly(PackedVector2Array([p, q, q + into, p + into]), Color("d3d2cc"))
+		_m.poly(PackedVector2Array([p, q, q + into, p + into]), Color(String(street_look(Vector2i(x, y)).get("curb", "d3d2cc"))))
 		if i == 1 or i == 2:
 			_m.line(p, q, Color(0, 0, 0, 0.38), 2.0)      # 턱의 그늘
 
@@ -2851,7 +2883,15 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 	if pitched:
 		_pitch_art(cell, b, h, top, wall)
 		return
-	_m.tiled(Art.at("roof"), pts, Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), Color(top, alpha))
+	# 도시마다 지붕의 무늬와 색도 달라요 (streets.gd)
+	var cover := Streets.roof(street_look(cell), Region._hash(int(b.get("x", x >> 3)), int(b.get("y", y >> 3))) >> 2)
+	if not cover.is_empty():
+		top = Color(String(cover[1])) if world.season != 3 else Color(String(cover[1])).lerp(Color("eef3f8"), 0.55 + 0.4 * _snowed)
+	if not cover.is_empty() and cover[0] != "roof" and world.season != 3:
+		_m.tiled(Art.at(cover[0]), pts, Vector2(256 + ((x & 7) - (y & 7)) * 32, ((x & 7) + (y & 7)) * 16), Color(top, alpha))
+		top = top.darkened(0.42)
+	else:
+		_m.tiled(Art.at("roof"), pts, Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), Color(top, alpha))
 	var moss := clampf((_fertile(x, y) + _seen_growth - 1.15) * 1.6, 0.0, 0.8)
 	if moss > 0.04:
 		_m.tiled(Art.at("grass"), pts, Vector2(256 + ((x & 7) - (y & 7)) * 32, ((x & 7) + (y & 7)) * 16), Color(0.85, 0.88, 0.7, moss * alpha))
@@ -2903,6 +2943,8 @@ func _storey_art(b: Dictionary, type: String, mat: String, right: bool, foot: Ve
 	if many == 0:
 		return
 	var glow := Color(1, 1, 1, tint.a).darkened(0.12 if right else 0.0)
+	var hot := Streets.neon(self, String(b.get("th", "")), mix + at / 4 * 3 + k * 5)
+	glow = Color(glow.r * hot, glow.g * hot, glow.b * hot, tint.a)
 	var which := mix % many
 	var part := -1
 	if many_shops and at / 4 * 4 + 3 <= span:
@@ -2920,7 +2962,7 @@ func _storey_art(b: Dictionary, type: String, mat: String, right: bool, foot: Ve
 			_m.face(Art.at("sign_%s_%d" % [kind, which]), foot, slope, 0.0, z + 38.0, glow, part / 3.0, (part + 1) / 3.0)
 	if k >= 1 and not right and at == 0 and floors >= 2 and not type.begins_with("apt") and (k == 1 or (many_shops and k < mini(floors, 5))):
 		# 벽에서 튀어나온 세로 간판
-		_m.face(Art.at("blade_%s_%d" % [kind, which]), foot + Vector2(-11, 7.5), -0.5, 0.0, z + (0.0 if many_shops else 8.0), Color(1, 1, 1, tint.a))
+		_m.face(Art.at("blade_%s_%d" % [kind, which]), foot + Vector2(-11, 7.5), -0.5, 0.0, z + (0.0 if many_shops else 8.0), Color(hot, hot, hot, tint.a))
 
 
 static func _tint_of(mat: String, mix: int) -> Color:
@@ -2953,7 +2995,7 @@ func _dress_wall(b: Dictionary, mat: String, right: bool, foot: Vector2, slope: 
 		var id := (int(b["scr"]) + (3 if right else 0)) % 8
 		if i >= 0 and i < 3 and Art.has("screen_%d_a" % id):
 			# 도시에 전기가 있으면 밤에도 환해요
-			var on := 1.0 + 1.6 * _seen_night if world.mains else 0.62
+			var on := 1.0 + 3.6 * _seen_night if world.mains else 0.62
 			var glow := Color(on, on, on, tint.a)
 			for part in 2:
 				var k := 2 + part
@@ -3375,6 +3417,12 @@ func _draw_stairs(cell: Vector2i, up: bool) -> void:
 ## 길가에 놓인 것: 가로등, 벤치, 소화전, 쓰레기통, 자판기... 무엇인지는 칸 좌표로 정해져요.
 const STREET_THINGS: Array[String] = ["bench", "bin", "hydrant", "bin", "bench", "vending", "mailbox", "planter", "meter", "planter", "busstop"]
 func _draw_street_thing(cell: Vector2i, t: String) -> void:
+	var look := street_look(cell)
+	if not look.is_empty():
+		Streets.draw_thing(self, cell, t, look)
+		if t == "l" and _floodlit(cell) and Art.has("bulb"):
+			midway.lamp_head(self, _iso_t(cell.x + 0.5, cell.y + 0.5), 0, cell)
+		return
 	# 차도가 동서로 나 있으면 1, 남북이면 0
 	var turn := 0
 	for d in [Vector2i.UP, Vector2i.DOWN]:

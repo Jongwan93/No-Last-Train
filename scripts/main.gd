@@ -789,10 +789,11 @@ func _update_street_lamps() -> void:
 			continue
 		l.enabled = i < on.size()
 		if l.enabled:
-			l.position = world.iso(world.center_of(on[i])) - Vector2(0, 34)
+			var look := {} if i < flood.size() else view.street_look(on[i])
+			l.position = world.iso(world.center_of(on[i])) - Vector2(0, minf(34.0, look.get("up", 34) * 0.4))
 			l.energy = world.darkness * (1.15 if i < flood.size() else 0.95)
-			l.texture_scale = 3.2 if i < flood.size() else 2.3
-			l.color = Color(0.86, 0.94, 1.0) if i < flood.size() else Color(1.0, 0.84, 0.56)
+			l.texture_scale = 3.2 if i < flood.size() else float(look.get("wide", 2.3))
+			l.color = Color(0.86, 0.94, 1.0) if i < flood.size() else Color(String(look.get("light", "ffd68f")))
 
 
 ## 밤이면 내 거점의 작업대, 침대, 가판대 옆에 따뜻한 불이 켜져요. 전기가 없으면 촛불이라 작고 흔들려요.

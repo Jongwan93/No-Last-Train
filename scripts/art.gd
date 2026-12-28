@@ -19,6 +19,7 @@ static var _halves := {}               # 누구 → 동작 → 사이 방향의 
 static var _px3 := Vector2.ONE
 static var plant: Texture2D            # 공장 기계 그림 (plant.png). 무늬 자리의 x에 6을 더해요
 static var base: Texture2D             # 군부대의 큰 물건들 (base.png). x에 14를 더해요
+static var street: Texture2D           # 도시마다 다른 길거리 (street.png). x에 16을 더해요
 static var air: Texture2D              # 공항의 비행기와 시설 (air.png). x에 12를 더해요
 static var ride: Texture2D             # 움직이는 놀이기구와 전구 (ride.png). 무늬 자리의 x에 10을 더해요
 static var town: Texture2D             # 도시마다 다른 벽과 명물 (town.png). 무늬 자리의 x에 8을 더해요
@@ -68,6 +69,9 @@ static func ready() -> bool:
 			if ResourceLoader.exists("res://assets/art/base.png"):
 				base = load("res://assets/art/base.png")
 				_add_sheet(base, "base", 14.0)
+			if ResourceLoader.exists("res://assets/art/street.png"):
+				street = load("res://assets/art/street.png")
+				_add_sheet(street, "street", 16.0)
 			if ResourceLoader.exists("res://assets/art/turns.png"):
 				turns = load("res://assets/art/turns.png")
 				_px3 = Vector2.ONE / turns.get_size()

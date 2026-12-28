@@ -1,5 +1,5 @@
 extends SceneTree
-## 가구, 탈것, 시설 그림을 구워요.  godot --path . -s <이 파일의 전체 경로> -- 저장할폴더 [furn | veh | site | trace | plant | town | ride]
+## 가구, 탈것, 시설 그림을 구워요.  godot --path . -s <이 파일의 전체 경로> -- 저장할폴더 [furn | veh | site | trace | plant | town | street | ride]
 ## 조각 하나 = [u0, v0, u1, v1, z0, z1, 색, 재질, 둥글기, 모양, 앞뒤로 좁아짐, 앞으로 밀림, 좌우로 좁아짐]
 ##   u = 벽을 따라 가로(0~1), v = 벽에서 방 안쪽으로(0~1), z = 높이(픽셀. 사람 키가 52쯤)
 ##   재질: 1 나무, 2 쇠, 3 천, 4 유리, 5 풀, 6 칠(게임에서 색을 곱해요), 7 빛, 8 그 밖, 9 천 (게임에서 색을 곱해요), 10 정해진 색의 칠, 11 얼룩무늬, 12 쌓은 돌, 13 지붕 기와, 14 바위
@@ -83,6 +83,29 @@ func _initialize() -> void:
 		for id: String in all:
 			if args.size() <= 2 or args[2].split(",").has(id):
 				await _whole(id, all[id], town.SIZE[id], 2 if id in town.TURN else 1)
+		quit()
+		return
+	if part == "street":
+		# 도시마다 다른 길거리. 한 칸짜리는 네 방향으로. street.py가 한 장에 모아요
+		var made: Object = load(get_script().resource_path.get_base_dir() + "/street_props.gd").new()
+		var town: Object = load("res://scripts/themes.gd")
+		for kind: Array in [["lamp", made.lamps()], ["sig", made.signals()], ["st", made.things()]]:
+			for id: String in kind[1]:
+				if args.size() > 2 and not args[2].split(",").has(kind[0]) and not args[2].split(",").has(id):
+					continue
+				var size: Array = made.frame(kind[0], id)
+				_far = 12.0
+				# 정말로 돌려서 찍어요: 0 = 차도가 -x쪽, 1 = -y쪽, 2 = +x쪽, 3 = +y쪽
+				var parts: Array = kind[1][id].map(func(q: Array) -> Array:
+					var e := q.duplicate()
+					for k in 4:
+						e[k] -= 0.5
+					return e)
+				await _sheet("s_%s_%s" % [kind[0], id], parts, 4, size[0], size[1], 1)
+		var all: Dictionary = made.wide()
+		for id: String in all:
+			if args.size() <= 2 or args[2].split(",").has(id):
+				await _whole(id, all[id], town.SIZE[id], 2)
 		quit()
 		return
 	if part == "ride":
