@@ -151,8 +151,8 @@ static func _way(plan: Region, one: Dictionary, t: Dictionary) -> Array:
 
 
 static func title(one: Dictionary) -> String:
-	if one["kind"] == "camp":
-		return Garrison.title(one)
+	if one["kind"] != "port":
+		return one["name"]
 	return "%s 국제공항" % one["name"]
 
 
@@ -190,6 +190,8 @@ static func quarter(d: Vector2) -> int:
 # ---------------------------------------------------------------- 도면
 
 static func surf(one: Dictionary, u: int, v: int) -> int:
+	if one["kind"] in ["quay", "navy"]:
+		return Harbor.surf(one, u, v)
 	var end := int(one["long"]) * 64
 	var w := v & 63
 	var su := u >> 6
@@ -343,6 +345,8 @@ static func pieces(one: Dictionary) -> Array:
 
 
 static func _set_out(one: Dictionary) -> Array:
+	if one["kind"] in ["quay", "navy"]:
+		return Harbor.pieces(one)
 	if one["kind"] == "camp":
 		return Garrison.pieces(one)
 	var out: Array = []
@@ -440,11 +444,11 @@ static func lay(s: Sector, rng: RandomNumberGenerator, plan: Region) -> void:
 		var c := Vector2i(s.ox + (i & 63), s.oy + (i >> 6))
 		var p := local(one, c)
 		var what := surf(one, p.x, p.y)
-		s.tiles[i] = "," if what == GRASS else "."
+		s.tiles[i] = "," if what == GRASS else ("~" if what == Harbor.WATER else ".")
 		if form_of[i] == 1:
 			s.set_tile(c, "J")
 			s.things[c] = {"id": "airwall", "rot": 0, "under": ".", "low": true}
-		if what != GRASS:                # 같은 바닥이 이어진 만큼을 한 번에 칠해요
+		if what != GRASS and what != Harbor.WATER:                # 같은 바닥이 이어진 만큼을 한 번에 칠해요
 			var paint := Sector.WALK if what == KERB else Sector.ASPHALT
 			var was: Array = runs.get(0, [])
 			if not was.is_empty() and was[1] == paint and was[0].end == Vector2i(c.x, c.y + 1):
@@ -454,12 +458,15 @@ static func lay(s: Sector, rng: RandomNumberGenerator, plan: Region) -> void:
 				runs[0] = [Rect2i(c, Vector2i.ONE), paint]
 				s._paint.append([Rect2i(c, Vector2i.ONE), paint])
 	for e: Dictionary in pieces(one):
-		if Rect2(s.ox - 20, s.oy - 20, 104, 104).has_point(e["c"]):
+		if Rect2(s.ox - 20, s.oy - 20, 104, 104).has_point(e["c"]) or e.has("rect") and (e["rect"] as Rect2i).intersects(Rect2i(s.ox, s.oy, 64, 64)):
 			for c: Vector2i in e["solid"]:
 				if s.has(c) and s.tile_at(c) != "J":
 					var under := s.tile_at(c)
 					s.set_tile(c, "J")
-					s.things[c] = {"id": e.get("as", "airjet"), "rot": 0, "under": under if under == "," else ".", "low": true}
+					s.things[c] = {"id": e.get("as", "airjet"), "rot": 0, "under": under if under in [",", "~"] else ".", "low": true}
+	if one["kind"] in ["quay", "navy"]:
+		Harbor.lay(s, rng, one)
+		return
 	if one["kind"] == "camp":
 		Garrison.lay(s, rng, one)
 		return
@@ -839,7 +846,7 @@ static func ground(v: IsoView, x: int, y: int, tile: String, one: Dictionary) ->
 		return false
 	var p := local(one, Vector2i(x, y))
 	var what := surf(one, p.x, p.y)
-	if what in [GRASS, ROAD, KERB, LOT] or v.world.building_at(Vector2i(x, y)) >= 0 and v._open >= 0:
+	if what in [GRASS, ROAD, KERB, LOT, Harbor.WATER] or v.world.building_at(Vector2i(x, y)) >= 0 and v._open >= 0:
 		return false
 	var pts := PackedVector2Array([v._iso_t(x, y), v._iso_t(x + 1, y), v._iso_t(x + 1, y + 1), v._iso_t(x, y + 1)])
 	var from := Vector2(256 + ((x & 7) - (y & 7)) * 32, ((x & 7) + (y & 7)) * 16)
@@ -858,6 +865,17 @@ static func ground(v: IsoView, x: int, y: int, tile: String, one: Dictionary) ->
 	match what:
 		Garrison.DIRT:
 			v._m.tiled(Art.at("sand"), pts, near, Color("a08a66" if Garrison.zone(one, p.x >> 6, p.y >> 6) != "A" or one["fate"] != Garrison.BLAST else "5e5146").darkened(0.06 + blot * 2.0 + 0.03 * (Region._hash(x >> 2, y >> 2) % 3)))
+		Harbor.PLANK:                    # 널판
+			v._m.tiled(Art.at("floor_wood"), pts, near, Color("b9b2a4").darkened(0.06 * (Region._hash(y, 3) % 3)))
+			v._m.line(pts[0], pts[1], Color(0, 0, 0, 0.35), 1.4)
+		Harbor.BASIN:                    # 계단처럼 내려가는 벽과 젖은 바닥
+			var d := Harbor.DOCK
+			var rim := mini(mini(p.x - d.position.x, d.end.x - 1 - p.x), mini(p.y - d.position.y, d.end.y - 1 - p.y))
+			v._m.tiled(Art.at("floor_bare"), pts, near, Color("a8a59b").darkened(0.06 + blot + 0.14 * mini(rim, 4)))
+			for i in 4 if rim < 4 else 0:
+				var q: Vector2i = p + [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][i]
+				if mini(mini(q.x - d.position.x, d.end.x - 1 - q.x), mini(q.y - d.position.y, d.end.y - 1 - q.y)) < rim:
+					v._m.line(pts[i], pts[(i + 1) % 4], Color(0.05, 0.05, 0.05, 0.6), 3.0)
 		APRON:
 			v._m.tiled(Art.at("floor_bare"), pts, near, Color("b3b1a8").darkened(0.03 + blot + 0.02 * (Region._hash(x >> 3, y >> 3) % 4)))
 			for e: Array in [[x & 7, 0, 3], [y & 7, 0, 1]]:      # 콘크리트 판 사이의 이음매
@@ -925,6 +943,9 @@ static func _lines(one: Dictionary) -> Dictionary:
 		for y in range(floori(r.position.y / 64.0), ceili(r.end.y / 64.0)):
 			for x in range(floori(r.position.x / 64.0), ceili(r.end.x / 64.0)):
 				out.get_or_add(Vector2i(x, y), []).append([r, col])
+	if one["kind"] in ["quay", "navy"]:
+		Harbor.lines(one, add)
+		return out
 	if one["kind"] == "camp":
 		Garrison.lines(one, add)
 	var end := int(one["long"]) * 64
@@ -1026,7 +1047,7 @@ static func looks(v: IsoView) -> void:
 		return
 	var here := v.world.cell_of(v.player.position)
 	var up: bool = v.player.level > 0 or v.player.flying or v.world.floors.now > 0 or here.y < 0
-	for one: Dictionary in plan.airports + plan.bases:
+	for one: Dictionary in plan.airports + plan.bases + plan.harbors:
 		var r := Rect2i(one["at"] * 64, one["size"] * 64)
 		if not r.grow(140).has_point(here):
 			continue
@@ -1193,6 +1214,9 @@ static func _gather(v: IsoView, one: Dictionary, mode: int) -> void:
 		var mid := Vector2((c.x - c.y) * 32.0, (c.x + c.y) * 16.0)
 		var small := String(all[no]["id"]).begins_with("bridge")
 		var box := Rect2(mid - (Vector2(190, 330) if small else Vector2(640, 760)), Vector2(380, 480) if small else Vector2(1280, 1130))
+		if all[no].has("rect") and Art.has(all[no]["looks"][0][0]):
+			var e := Art.at(all[no]["looks"][0][0])
+			box = Rect2(mid - e[3], e[2]).grow(30.0)
 		if not box.intersects(see):
 			continue
 		var alpha := 1.0
@@ -1201,6 +1225,10 @@ static func _gather(v: IsoView, one: Dictionary, mode: int) -> void:
 				var d: int = look[1].get(here.x - here.y, -1)
 				if d > here.x + here.y and Art.has(look[0]):
 					var e := Art.at(look[0])
+					if all[no].has("rect"):      # 큰 배: 바로 이 자리에서 나를 가릴 때만
+						if not all[no].has("clear") and body.y > all[no]["far"][here.x - here.y] * 16.0 - all[no]["high"]:
+							alpha = 0.4
+						continue
 					if body.y > mid.y - e[3].y and body.y - 60.0 < mid.y - e[3].y + e[2].y:
 						alpha = 0.45
 		var lit := 1.0
@@ -1209,6 +1237,12 @@ static func _gather(v: IsoView, one: Dictionary, mode: int) -> void:
 			for i in 8:
 				var q := Vector2i((c + Vector2.from_angle(i * PI * 0.25) * (3.5 if small else 9.0)).floor())
 				seen = seen or v.sight.cell_seen(q)
+			if all[no].has("rect"):
+				var r: Rect2i = (all[no]["rect"] as Rect2i).grow(1)
+				for i in 9:
+					var k := i / 8.0
+					for q: Vector2 in [Vector2(r.position).lerp(Vector2(r.end.x - 1, r.position.y), k), Vector2(r.position).lerp(Vector2(r.position.x, r.end.y - 1), k), Vector2(r.end - Vector2i.ONE).lerp(Vector2(r.end.x - 1, r.position.y), k), Vector2(r.end - Vector2i.ONE).lerp(Vector2(r.position.x, r.end.y - 1), k)]:
+						seen = seen or v.sight.cell_seen(Vector2i(q))
 			lit = 1.0 if seen else 1.0 - 0.7 * v._dusk()
 		shown[no] = Color(lit, lit, lit, alpha)
 	var rows := strips(one)
@@ -1257,6 +1291,8 @@ static func draw_row(v: IsoView, d: int) -> void:
 
 ## 지붕 위의 큰 글씨: 보는 사람 쪽의 긴 처마 한가운데. [시작점, 끝점, 대각선, 그림, 높이]
 static func sign_of(one: Dictionary) -> Array:
+	if one["kind"] in ["quay", "navy"]:
+		return Harbor.sign_of(one)
 	if one["kind"] == "camp":
 		return Garrison.sign_of(one)
 	var face: int = one["face"]
@@ -1317,7 +1353,7 @@ static func talls(world: WorldMap, sec: Sector) -> Array:
 		var c := Vector2i(e["c"].floor())
 		if Vector2i(c.x >> 6, c.y >> 6) == sec.key:
 			var half := 7 if String(e["id"]).begins_with("bridge") else 20
-			note.call(Rect2i(c - Vector2i(half, half), Vector2i(half, half) * 2), 230.0 if half == 7 else 430.0)
+			note.call(e["rect"] if e.has("rect") else Rect2i(c - Vector2i(half, half), Vector2i(half, half) * 2), e["high"] if e.has("rect") else 230.0 if half == 7 else 430.0)
 	return out
 
 
@@ -1326,4 +1362,4 @@ static func talls(world: WorldMap, sec: Sector) -> Array:
 ## 지도의 한 점 (칸 좌표)
 static func tint(one: Dictionary, c: Vector2i) -> Color:
 	var p := local(one, c)
-	return [Color("7f9a5c"), Color("4c4f54"), Color("83868a"), Color("b4b2a9"), Color("e9ecee"), Color("d6cfb8"), Color("c4bfb0"), Color("9a978e"), Color("a8946e")][surf(one, p.x, p.y)]
+	return [Color("7f9a5c"), Color("4c4f54"), Color("83868a"), Color("b4b2a9"), Color("e9ecee"), Color("d6cfb8"), Color("c4bfb0"), Color("9a978e"), Color("a8946e"), Color("2f5f73"), Color("77746c"), Color("a08a66")][surf(one, p.x, p.y)]

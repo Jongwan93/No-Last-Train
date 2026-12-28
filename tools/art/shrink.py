@@ -113,6 +113,8 @@ def prop(path):
         r = 1.5
     if re.match("m_(liner|cargojet|jetwreck|lifter)", name):
         r = 1.25      # 여객기는 종류와 방향이 많아서 조금 작게
+    if re.match("m_(boxs|boxb|cruise|carferry|destroyer|mercyship|subm|carrier|stscrane|rtg|portalcrane)", name):
+        r = 1.5 if "stack" in name else 1.0      # 큰 배와 크레인
     rgb, mat = load(path)
     dark = small((mat == 14).astype(np.float32), round(mat.shape[1] / SS), round(mat.shape[0] / SS))
     mat = np.where((mat >= 0) & (mat != 6) & (mat != 14), 0, mat)

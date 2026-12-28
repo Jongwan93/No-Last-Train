@@ -48,6 +48,7 @@ var stops := {}                    # 지하철역이 있는 지상 구역 → {"
 var stadium := Vector2i(-1, -1)     # 종합운동장의 왼쪽 위 구역 (stadium.gd)
 var venues := {}                    # 구역 → 거기 걸친 경기장이나 볼링장 (venue.gd)
 var airports: Array[Dictionary] = []   # 큰 도시마다 하나씩 있는 공항 (airport.gd)
+var harbors: Array[Dictionary] = []    # 바닷가의 항구 둘과 해군기지 (harbor.gd)
 var bases: Array[Dictionary] = []      # 외딴 벌판의 초대형 군부대 다섯 곳 (garrison.gd)
 var ports := {}                     # 구역 → 거기 걸친 공항이나 군부대
 var burrows := {}                  # 굴의 벽을 뚫고 살던 자리가 있는 지상 구역 → 종류 (burrows.gd)
@@ -91,6 +92,7 @@ func _init(p_seed: int) -> void:
 	Venue.claim(self)
 	Airport.claim(self)
 	Garrison.claim(self)
+	Harbor.claim(self)
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:
@@ -521,15 +523,15 @@ func map_image() -> Image:
 			if wet[sy * SW + sx] == 1:
 				segs = segments_near(Rect2(x, y, 1, 1))
 			var w := water_at(x, y, segs)
-			if w == 2:
+			if ports.has(Vector2i(sx, sy)):
+				col = Airport.tint(ports[Vector2i(sx, sy)], Vector2i(x, y))
+			elif w == 2:
 				col = Color("2f5f73")
 			elif w == 1:
 				col = Color("c8b98a")
 			else:
 				var k := kind[sy * SW + sx]
-				if ports.has(Vector2i(sx, sy)):
-					col = Airport.tint(ports[Vector2i(sx, sy)], Vector2i(x, y))
-				elif k != WILD:
+				if k != WILD:
 					col = Park.tint(self, Vector2i(sx, sy)) if Park.inside(places.get(Vector2i(sx, sy), "")) else urban[k] if not Era.traced() or ash_at(Vector2i(sx, sy)) == 0 else Color("38332f")
 				else:
 					col = Color("7d8f5a").lerp(Color("3f5a37"), tree_density(x, y) / 36.0)

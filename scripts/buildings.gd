@@ -34,6 +34,7 @@ const FURNITURE := {
 	"machine": {"name": "기계", "loot": "parts"},
 	"pinwall": {"name": "볼링핀", "loot": ""}, "ballreturn": {"name": "공 나오는 기계", "loot": ""}, "bowlseat": {"name": "볼링장 의자", "loot": "seat"}, "ballrack": {"name": "볼링공 선반", "loot": ""}, "shoerack": {"name": "볼링화 선반", "loot": "clothes"},      # venue.gd의 볼링장
 	"slot": {"name": "슬롯머신", "loot": "cash"}, "roulette": {"name": "룰렛판", "loot": "cash"},      # themes.gd의 casino
+	"deckjet": {"name": "함재기", "loot": ""}, "decktug": {"name": "갑판 끌차", "loot": "tools"}, "airboxes": {"name": "군수 상자", "loot": "cargo"}, "shellrack": {"name": "포탄 받침대", "loot": "guns"},      # harbor.gd의 항공모함
 	"throne": {"name": "옥좌", "loot": ""}, "armor": {"name": "갑옷 장식", "loot": ""}, "pillar": {"name": "돌기둥", "loot": ""},      # themes.gd의 castle
 	"pallet": {"name": "화물 더미", "loot": "cargo"},
 	"pc": {"name": "컴퓨터 자리", "loot": "seat"},
@@ -235,6 +236,8 @@ const TYPES := {
 		"roof": Color("8f3a30"), "wall": Color("c4a89a"), "floor": Color("6e6a66")},
 	"castle": {"name": "꿈나라 성", "most": 5, "rooms": ["thronehall", "castlehall", "banquet", "relics"], "upper": ["royalroom", "bookhall"], "floors": [5, 5],
 		"roof": Color("a49c8c"), "wall": Color("d8cbb2"), "floor": Color("c8bca4")},
+	"carrier": {"name": "항공모함", "most": 3, "rooms": ["hangarhall", "armsroom", "storage"], "upper": ["dorm", "office"], "floors": [3, 3],
+		"roof": Color("6e7478"), "wall": Color("7d8890"), "floor": Color("767c80")},
 	"museum": {"name": "박물관", "sign": true, "split": 1, "rooms": ["gallery", "gallery", "office", "gallery"], "floors": [2, 2],
 		"roof": Color("8a8064"), "wall": Color("d4c9a8"), "floor": Color("8c7a62")},
 	"school": {"name": "학교", "sign": true, "bath": true, "rooms": ["classroom", "classroom", "classroom", "infirmary", "office", "classroom"], "floors": [3, 3],
@@ -419,6 +422,8 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 	var public: Array[Rect2i] = []
 	if type == "bowling":
 		Venue.rooms(w, rng, r.grow(-1), named, gaps, public)
+	elif type == "carrier":
+		Harbor.rooms(w, rng, r.grow(-1), k, named, gaps, public)
 	elif Layouts.plan(w, rng, b, k, plan, named, gaps, public):
 		pass
 	elif flats:
@@ -432,6 +437,8 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 					public.append(e[0])
 		if type == "castle":
 			Themes.doors(w, r, gaps)
+		elif type == "carrier":
+			Harbor.doors(w, r, gaps)
 		else:
 			_front_doors(w, rng, r, gaps, public, lift)
 
@@ -449,6 +456,8 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 	for e in named:
 		if e[1] == "casinohall":
 			Themes.casino(w, rng, r, e[0], gaps)
+		elif type == "carrier" and k == 0 and e[1] == "hangarhall":
+			Harbor.hangar(w, rng, r, e[0], gaps)
 		elif e[1] == "bowlhall":
 			Venue.hall(w, rng, r, e[0], gaps)
 		elif e[1] == "thronehall":

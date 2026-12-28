@@ -2,6 +2,12 @@ class_name Themes
 extends RefCounted
 ## 도시의 명물 이름 → [폭, 깊이, 높이(픽셀)]. tools/art/town_props.gd가 이 크기로 구워요
 const SIZE := {
+	# 항구와 해군기지 (harbor.gd). 배는 [폭, 길이, 높이]이고 뱃머리가 바다 쪽을 봐요
+	"boxshipa": [20, 16, 430], "boxshipb": [20, 16, 430], "boxshipc": [20, 16, 280], "boxbridge": [20, 16, 600], "boxbow": [20, 24, 260], "cruisea": [22, 16, 420], "cruiseb": [22, 16, 570], "cruisec": [22, 16, 420], "cruised": [22, 16, 450], "cruisebow": [22, 28, 410],
+	"carferry": [14, 46, 304], "destroyer": [10, 66, 432], "mercyship": [14, 60, 394], "subm": [6, 50, 194], "carrierbow": [24, 28, 200], "carrierisle": [7, 20, 428], "deckjet": [9, 12, 90],
+	"trawler": [4, 14, 230], "trawlerb": [4, 14, 230], "tugboat": [5, 12, 190], "yacht": [3, 9, 240], "slipboat": [6, 14, 240], "stscrane": [50, 12, 640], "rtg": [24, 7, 390], "portalcrane": [9, 9, 512], "reacher": [4, 8, 180],
+	"boxstacka": [14, 9, 232], "boxstackb": [14, 9, 308], "boxstackc": [14, 9, 156], "boxstackd": [14, 9, 156], "netrack": [6, 2, 66], "netheap": [3, 2, 34], "buoys": [4, 3, 70], "fishbins": [3, 2, 40], "icetower": [6, 6, 380],
+	"anchormark": [5, 5, 160], "tetra": [3, 3, 78], "bollard": [1, 1, 28], "potstack": [2, 2, 54], "decknet": [6, 1, 48], "decktug": [2, 3, 42],
 	"paifang": [5, 1, 158], "lanterns": [5, 1, 112], "stallc": [2, 1, 62], "stallf": [2, 1, 62], "lion": [1, 1, 52], "pagoda": [6, 6, 390],
 	"mirror": [6, 6, 190], "cart": [2, 1, 66],
 	"redtower": [9, 2, 440], "cable": [1, 16, 330], "lighthouse": [3, 3, 300], "tram": [4, 2, 76], "parasol": [1, 1, 52],

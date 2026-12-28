@@ -42,7 +42,7 @@ func plan(m) -> void:
 			kinds[t["id"]] = kinds.get(t["id"], 0) + 1
 			if info.get("solid", false) != (s.tile_at(c) == "J"): bad += 1
 			if t["id"] == "word" and not Art.has("t_" + t["word"]): bad += 1
-			if info.get("name", "") != "" and info.get("solid", false) and not t["id"] in ["bowl", "airwall", "airjet", "gatepost"] and not Art.has("m_%s_%d/0" % [t["m"], t["rot"]] if t.has("m") else Traces.art_of(t)): bad += 1; print(t)
+			if info.get("name", "") != "" and info.get("solid", false) and not t["id"] in ["bowl", "airwall", "airjet", "gatepost", "hull"] and not Art.has("m_%s_%d/0" % [t["m"], t["rot"]] if t.has("m") else Traces.art_of(t)): bad += 1; print(t)
 			if t.has("text") and "%s" in t["text"]: bad += 1; print(t["text"])
 		roofs += int(not s.tops.is_empty())
 		for f in s.foes: if not WorldMap.GROUND.contains(s.tile_at(Vector2i(f[0], f[1]))): stuck += 1
@@ -54,7 +54,7 @@ func plan(m) -> void:
 	ok(bad == 0, "things follow the rules (%d)" % bad)
 	ok(stuck == 0, "nobody stands in a wall (%d)" % stuck)
 	for id in Traces.THINGS:
-		if not id in ["pwall", "ptower", "pgate", "pgateopen", "stand", "swall", "ride", "fairbox", "parkbox", "fairlamp", "stall", "zbar", "zgate", "cage", "offer", "bucket", "gate", "gateopen", "igateopen", "igatepost", "patch", "laundry", "alarm", "mrail", "msign", "mhole", "mup", "mstep", "mpillar", "mgate", "mticket", "mstop", "plate", "msignexit", "mmap"]: ok(kinds.has(id) or id == "paint", "there is a " + id)
+		if not id in ["pwall", "hull", "ptower", "pgate", "pgateopen", "stand", "swall", "ride", "fairbox", "parkbox", "fairlamp", "stall", "zbar", "zgate", "cage", "offer", "bucket", "gate", "gateopen", "igateopen", "igatepost", "patch", "laundry", "alarm", "mrail", "msign", "mhole", "mup", "mstep", "mpillar", "mgate", "mticket", "mstop", "plate", "msignexit", "mmap"]: ok(kinds.has(id) or id == "paint", "there is a " + id)
 ## 막은 골목: 동네 안에 있고, 담은 거의 다 집이고, 가구는 집과 집 사이와 골목 양 끝에만 있어요. 들판에는 없어요
 func blocks(m) -> void:
 	for sd in [777, 5]:

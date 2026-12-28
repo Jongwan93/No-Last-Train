@@ -219,6 +219,8 @@ static func _head(su: int, row: int) -> bool:
 static func zone(one: Dictionary, su: int, row: int) -> String:
 	if row < 0 or su < 0 or row >= DEEP or su >= LONG:
 		return "."
+	if one.has("grid"):                  # 해군기지의 뭍 (harbor.gd)
+		return one["grid"][row][su] if row < one["grid"].size() else "."
 	for e: Array in SWAPS[one["work"]]:
 		if (e[1] as Rect2i).has_point(Vector2i(su, row)):
 			return e[0]
@@ -371,7 +373,7 @@ static func pieces(one: Dictionary) -> Array:
 				if h >= (22 if one["fate"] in [LEFT, FLIGHT] else 46):
 					continue
 				out.append(_lifter(one, Airport.spot(one, su * 64 + at[i].x, row * 64 + at[i].y), h % 4))
-	if one["fate"] != LEFT:
+	if one["fate"] != LEFT and not one.has("grid"):
 		var way := Airport.quarter(Airport.turn(one, Vector2(1, 0))) & 1
 		out.append(Airport._piece(one, "cargojet%d" % way, Airport.spot(one, 9.5 * 64, 6 * 64 + 29)))
 		if one["work"] in [1, 3]:
@@ -424,6 +426,11 @@ static func sign_of(one: Dictionary) -> Array:
 
 static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
 	_fences(s, one)
+	fill(s, rng, one)
+
+
+## 구역 하나를 글자에 맞게 채워요
+static func fill(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
 	var mid := Airport.local(one, Vector2i(s.ox + 32, s.oy + 32))
 	var su := mid.x >> 6
 	var row := mid.y >> 6
@@ -1051,6 +1058,13 @@ static func _fences(s: Sector, one: Dictionary) -> void:
 	for row in range(2, DEEP, 2):
 		for u: int in [4, end - 7]:
 			_stand(s, one, "guardtower", u, row * 64 + 40)
+	front(s, one)
+	_sides(s, one)
+
+
+## 정문 쪽의 콘크리트 담
+static func front(s: Sector, one: Dictionary) -> void:
+	var end := LONG * 64
 	var wall := Airport.area(one, Rect2i(3, WALL, end - 6, 1)).intersection(Rect2i(s.ox, s.oy, 64, 64))
 	for y in range(wall.position.y, wall.end.y):
 		for x in range(wall.position.x, wall.end.x):
@@ -1060,6 +1074,11 @@ static func _fences(s: Sector, one: Dictionary) -> void:
 				continue
 			if not s.things.has(c):
 				Plants.put(s, c, "rwall", int(one["face"]) % 2)
+
+
+static func _sides(s: Sector, one: Dictionary) -> void:
+	var end := LONG * 64
+	var last := DEEP * 64 - 5
 	for r: Rect2i in [Rect2i(3, WALL + 1, 1, last - WALL), Rect2i(end - 4, WALL + 1, 1, last - WALL), Rect2i(3, last, end - 6, 1)]:
 		Airport._strip(s, one, r, "F")
 	for su in LONG:

@@ -182,6 +182,97 @@ func _camp(which: Array) -> void:
 			var stuck: Array = f["posts"].filter(func(e): return e[1] == "" and not ".,".contains(tiles[e[0]]))
 			ok(gaps == 0 and r.size.x * r.size.y == 46 * 54 and stuck.is_empty(), "the gate yard is walled all round (%d gaps, stuck %s)" % [gaps, stuck])
 	await process_frame
+## 바닷가의 항구 둘과 해군기지: 마을 밖의 해안에 있고, 길로 마을과 이어지고, 앞은 바다예요
+func harbors0(m) -> void: await _harbors([777, 5, 1])
+func harbors1(m) -> void: await _harbors([42, 12, 99])
+func _harbors(seeds: Array) -> void:
+	for sd in seeds:
+		var p := Region.new(sd); var bad := 0; ok(p.harbors.size() == 3, "seed %d: %d harbours" % [sd, p.harbors.size()])
+		for one in p.harbors:
+			for e in one["way"]: bad += int(p.roads_at(e[0]) & e[1] == 0)
+			var land := Harbor.quay(one) / 64
+			for y in one["size"].y: for x in one["size"].x:
+				var k: Vector2i = one["at"] + Vector2i(x, y); bad += int(p.ports.get(k) != one or p.kind_at(k) != Region.WILD or not p.town_at(k).is_empty() or p.sites.has(k) or p.stops.has(k) or p.venues.has(k) or not Places.LIST.has(p.places[k]))
+				if y >= land: bad += int(p.coast_y(k.x * 64 + 32) > k.y * 64 + 64)
+			var queue := [one["way"][0][0]]; var seen := {queue[0]: true}; var met := false      # 앞길을 따라가면 마을이 나와요
+			while not queue.is_empty() and not met:
+				var k: Vector2i = queue.pop_back(); met = not p.town_at(k).is_empty()
+				for e in [[Vector2i.RIGHT, 2, k], [Vector2i.LEFT, 2, k + Vector2i.LEFT], [Vector2i.DOWN, 1, k], [Vector2i.UP, 1, k + Vector2i.UP]]:
+					if p.has(k + e[0]) and p.roads_at(e[2]) & e[1] and not seen.has(k + e[0]): seen[k + e[0]] = true; queue.append(k + e[0])
+			ok(met, "%s is on a road to a town" % one["name"])
+		ok(bad == 0, "on the shore, outside the towns (%d bad)" % bad); ok(Region.new(sd).harbors == p.harbors, "same seed, same harbours")
+	await process_frame
+## 지은 모양: 앞길에서 걸어 들어가 어느 구역과 부두 끝까지 닿고, 배 속으로는 못 지나가요
+func harborland0(m) -> void: await _quay(0)
+func harborland1(m) -> void: await _quay(1)
+func harborland2(m) -> void: await _quay(2)
+func _quay(no: int) -> void:
+	var p := Region.new(777); var one: Dictionary = p.harbors[no]; var navy: bool = one["kind"] == "navy"; var tiles := {}; var slow := 0; var foes := 0; var piles := 0; var props := {}; var types := {}; var notes := 0; var boats := 0; var drowned := 0
+	for y in one["size"].y: for x in one["size"].x:
+		var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, one["at"] + Vector2i(x, y)); slow = maxi(slow, Time.get_ticks_msec() - t0); foes += s.foes.size(); piles += s.loot.size()
+		for j in 4096: tiles[Vector2i(s.ox + j % 64, s.oy + j / 64)] = s.tiles[j]
+		for c in s.things: var id: String = s.things[c].get("m", s.things[c]["id"]); props[id] = props.get(id, 0) + 1; notes += int(id == "note")
+		for c in s.tops: if s.tops[c]["id"] == "mach": props[s.tops[c]["m"]] = props.get(s.tops[c]["m"], 0) + 1
+		for v in s.vehicles:
+			var c := Vector2i(int(v["x"] / 48.0), int(v["y"] / 48.0)); var wet: bool = s.tiles[(c.y - s.oy) * 64 + c.x - s.ox] == "~"; boats += int(v["kind"] == "boat"); drowned += int(wet != (v["kind"] == "boat"))
+		for b in s.buildings: types[b["type"]] = types.get(b["type"], 0) + 1
+	var from := Airport.area(one, Rect2i(6 * 64 + 32 if navy else 3 * 64 + 32, 1, 1, 1)).position; var seen := {from: true}; var queue := [from]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		for d in WorldMap.DIRS: if not seen.has(c + d) and ".,:fod".contains(tiles.get(c + d, "#")): seen[c + d] = true; queue.append(c + d)
+	var shut := []; var land := Harbor.quay(one)
+	for row in range(1 if navy else 0, land / 64): for su in 14:
+		var open := 0; var got := 0
+		for v in range(row * 64 + 12, row * 64 + 58, 3): for u in range(su * 64 + 9, su * 64 + 56, 3): var c := Airport.area(one, Rect2i(u, v, 1, 1)).position; if ".,".contains(tiles[c]): open += 1; got += int(seen.has(c))
+		if open < 40 or got < open * 0.95: shut.append([su, row, open, got])
+	for e in Harbor.DECK_NAVY if navy else Harbor.DECK_PORT:
+		var got := 0; var r: Rect2i = e[0]
+		for v in range(r.position.y, r.end.y): for u in range(r.position.x, r.end.x): got += int(seen.has(Airport.area(one, Rect2i(u, v, 1, 1)).position))
+		if got < r.get_area() * 0.4: shut.append([r, got])
+	ok(shut.is_empty(), "%s: every zone and pier is reached on foot %s" % [one["name"], shut]); ok(slow < 900 and drowned == 0, "%d ms at worst, %d cars in the water" % [slow, drowned])
+	var ships: Array = Harbor.pieces(one).map(func(e): return e["id"]); var want: Array = ["destroyer", "subm", "mercyship", "carrierbow", "carferry"] if navy else ["boxbow", "boxbridge", "cruisebow", "carferry", "stscrane", "trawler", "yacht", "tugboat"]
+	ok(want.all(func(q): return ships.has(q)), "%d ships and cranes" % ships.size()); ok(foes > 200 and piles > 60 and boats >= (1 if navy else 2) and notes >= (4 if navy else 4), "%d dead, %d piles, %d boats, %d notes" % [foes, piles, boats, notes])
+	var items: Array = ["anchormark", "portalcrane", "lighthouse", "bollard", "tetra", "carrierisle", "deckjet", "guardtower", "rwall"] if navy else ["boxstacka", "boxstackb", "rtg", "reacher", "boxcar", "lighthouse", "tetra", "bollard", "netrack", "netheap", "fishbins", "potstack", "icetower", "slipboat", "palm"]
+	ok(items.all(func(q): return props.has(q)), "missing %s" % [items.filter(func(q): return not props.has(q))]); ok(types.get("carrier", 0) == 2 if navy else types.get("house", 0) > 15 and types.has("terminal"), "%s" % [types])
+	for e in Harbor.pieces(one): for c in e["solid"]: if tiles.get(c) in [".", ","] and e["id"] != "stscrane": drowned += 1
+	ok(drowned == 0, "no walking through hulls (%d)" % drowned)
+	await process_frame
+## 이 층에서 계단으로부터 못 닿는 방의 수
+func shut_rooms(w, b, f: int) -> int:
+	var from := Buildings.stair_down(b, f); var seen := {from: true}; var queue := [from]; var bad := 0; var r := Buildings.rect_of(b)
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		for k in 4:
+			var nb: Vector2i = c + WorldMap.DIRS[k]
+			if r.has_point(nb) and not seen.has(nb) and "fod^v".contains(w.tile_at(nb)) and not w._sector_at(c).walled(c, k): seen[nb] = true; queue.append(nb)
+	for q in b["rooms"][str(f)]: bad += int(not seen.keys().any(func(c): return Rect2i(q[0], q[1], q[2], q[3]).has_point(c)))
+	return bad
+## 항공모함: 부두에서 격납고로 들어가 두 건물을 지나고, 계단으로 비행갑판에 올라 앞쪽 갑판까지 걸어가요
+func carrier(m) -> void:
+	var w = m.world; var one: Dictionary = w.plan.harbors[2]; var a: Vector2i = one["at"] * 64 + Harbor.CARRIER.position; m.player.ghost = true
+	m.player.position = w.center_of(a + Vector2i(30, 60)); await wait(3.0)
+	var ids := [w.building_at(a + Vector2i(4, 20)), w.building_at(a + Vector2i(4, 80))]; ok(ids[0] >= 0 and ids[1] >= 0 and ids[0] != ids[1] and ids.all(func(i): return w.buildings[i]["type"] == "carrier" and int(w.buildings[i]["roof"]) == 3), "two halves %s" % [ids])
+	var from := a + Vector2i(25, 9); var seen := {from: true}; var queue := [from]; var rooms := {}
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		for d in WorldMap.DIRS:
+			var nb: Vector2i = c + d
+			if not seen.has(nb) and not w._sector_at(c).walled(c, WorldMap.DIRS.find(d)) and (nb.x < a.x + 22 or nb.y == a.y + 9) and nb.x >= a.x and nb.y >= a.y and nb.y < a.y + 126 and nb.x <= a.x + 25 and ".,:fod".contains(w.tile_at(nb)): seen[nb] = true; queue.append(nb)
+	for no in 2:
+		var b: Dictionary = w.buildings[ids[no]]; var r := Buildings.rect_of(b); var in_ := seen.keys().filter(func(c): return r.has_point(c)).size(); ok(in_ > 300, "half %d is entered from the pier (%d cells)" % [no, in_]); ok(Buildings.stair_up(b, 2).x >= 0, "stairs to the deck")
+		for f in 3:
+			if f > 0: w.floors.go(ids[no], f); await wait(0.2)
+			for q in b["rooms"][str(f)]: rooms[q[4]] = true
+			if f > 0: ok(shut_rooms(w, b, f) == 0, "floor %d: every cabin has a way in" % f)
+		w.floors.go(ids[no], 0)
+	ok(["hangarhall", "dorm", "messhall", "infirmary", "armsroom", "meeting"].all(func(q): return rooms.has(q)), "rooms %s" % [rooms.keys()])
+	var top: Vector2i = Buildings.stair_up(w.buildings[ids[0]], 2); var walk := {top: true}; queue = [top]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		for d in WorldMap.DIRS:
+			var nb: Vector2i = c + d
+			if not walk.has(nb) and w.building_at(nb) in ids and w.roof_of(nb) == 3 and not w._tops_block.has(nb): walk[nb] = true; queue.append(nb)
+	ok(walk.has(a + Vector2i(9, 120)) and walk.size() > 1800, "the whole flight deck is walkable (%d cells)" % walk.size())
 ## 지은 모양: 도시 쪽 길에서 터미널을 지나 활주로까지 걸어가고, 유리벽과 비행기는 못 지나가요. 활주로는 끝까지 비어 있어요
 func portland(m) -> void:
 	var p := Region.new(777); var faces := {}

@@ -39,6 +39,13 @@ const LIST := {
 	"mil_pads": {"name": "헬기장", "how": "layout", "zombies": 0.9}, "mil_hangar": {"name": "격납고", "how": "layout", "zombies": 1.0}, "mil_taxi": {"name": "유도로", "how": "layout", "zombies": 0.2}, "mil_run": {"name": "활주로", "how": "layout", "zombies": 0.12},
 	"mil_ammo": {"name": "탄약고", "how": "layout", "zombies": 1.2}, "mil_range": {"name": "사격장", "how": "layout", "zombies": 0.5}, "mil_town": {"name": "시가지 훈련장", "how": "layout", "zombies": 1.0}, "mil_field": {"name": "훈련장", "how": "layout", "zombies": 0.4},
 	"mil_radio": {"name": "통신소", "how": "layout", "zombies": 1.1},
+	# 바닷가의 항구와 해군기지 (harbor.gd)
+	"hb_trucks": {"name": "화물차 주차장", "how": "layout", "zombies": 0.7}, "hb_gate": {"name": "세관 검문소", "how": "layout", "zombies": 1.0}, "hb_yard": {"name": "컨테이너 야적장", "how": "layout", "zombies": 0.7}, "hb_store": {"name": "부두 창고", "how": "layout", "zombies": 0.9},
+	"hb_park": {"name": "여객 주차장", "how": "layout", "zombies": 0.9}, "hb_way": {"name": "야자수 길", "how": "layout", "zombies": 1.2}, "hb_village": {"name": "어촌", "how": "layout", "zombies": 0.7}, "hb_rail": {"name": "화물 철길", "how": "layout", "zombies": 0.6},
+	"hb_square": {"name": "바닷가 광장", "how": "layout", "zombies": 1.2}, "hb_nets": {"name": "그물 말리는 마당", "how": "layout", "zombies": 0.5}, "hb_street": {"name": "횟집 골목", "how": "layout", "zombies": 0.9}, "hb_ice": {"name": "얼음 공장과 배 수리터", "how": "layout", "zombies": 0.7},
+	"hb_term": {"name": "여객선 터미널", "how": "layout", "zombies": 1.6}, "hb_market": {"name": "어시장", "how": "layout", "zombies": 1.2}, "hb_quay": {"name": "컨테이너 부두", "how": "layout", "zombies": 0.8}, "hb_ferry": {"name": "승선장", "how": "layout", "zombies": 1.6},
+	"hb_fish": {"name": "어항", "how": "layout", "zombies": 0.8}, "hb_sea": {"name": "부두와 방파제", "how": "layout", "zombies": 0.5}, "mil_dockyard": {"name": "해군 조선소", "how": "layout", "zombies": 1.2}, "mil_anchor": {"name": "닻 광장", "how": "layout", "zombies": 1.2},
+	"mil_drydock": {"name": "드라이독", "how": "layout", "zombies": 1.2}, "mil_quay": {"name": "군항", "how": "layout", "zombies": 1.4}, "mil_piers": {"name": "군함 부두", "how": "layout", "zombies": 1.0},
 	# 대도시에 하나뿐인 종합운동장. 구역 네 개를 써요 (stadium.gd)
 	"stad_a": {"name": "종합운동장", "how": "layout", "zombies": 1.0},
 	"stad_b": {"name": "종합운동장", "how": "layout", "zombies": 1.0},
@@ -379,7 +386,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String, plan: Region)
 		"stad_a", "stad_b", "stad_c", "stad_d": Stadium.lay(s, rng, id)
 		_ when Venue.KIND.has(id.get_slice("_", 0)) or id == "alley":
 			Venue.lay(s, rng, plan)
-		_ when id.begins_with("air_") or id.begins_with("mil_"):
+		_ when id.begins_with("air_") or id.begins_with("mil_") or id.begins_with("hb_"):
 			Airport.lay(s, rng, plan)
 		_ when id.begins_with("park_"):
 			Park.lay(s, rng, id)
