@@ -4,7 +4,7 @@ extends RefCounted
 ## 성격(how)은 themes.gd의 것을 빌리고, 여기 적은 것으로 덮어써요. 상징물의 그림은 tools/art/village_props.gd
 ##   wall = 건물 갈래 → 바깥벽, tint = 칠하는 벽의 색, top = 뾰족지붕의 색, look = streets.gd의 LOOK에 덮을 것
 ##   shops = 가게 거리의 건물, lawn = 풀밭에 하나둘 놓는 것, crop = 집 사이 밭에 줄지어 심은 것, tree = 가로수, line = 처음 들어설 때의 한 줄
-##   heart = 한복판 구역의 배치 (places.gd의 LAYOUTS와 같은 문법에 rows, ring이 더 있어요)
+##   heart = 한복판 구역의 배치 (places.gd의 LAYOUTS와 같은 문법에 pond, rows, ring이 더 있어요)
 ##     ["rows", 이름, x, y, 폭, 깊이, 줄 사이], ["ring", 이름, 가운데 x, y, 반지름, 몇 개]
 
 const LIST := {
@@ -35,7 +35,7 @@ const LIST := {
 	"실버레이크": {"how": "alpine", "wall": {"shop": ["timber", "loft"], "home": ["timber"], "flat": ["timber"]}, "top": ["5a6a78", "6a7884"], "line": "멈춘 은광의 도르래가 삐걱거린다",
 		"look": {"walk": "walk_glass", "wt": "d4dce0", "road": "road_spa", "rt": "dce4ea", "curb": "98a4ac", "lamp": "glass", "light": "e0ecff", "up": 130, "things": ["barrels", "bollard", "bench", "viewer"], "hang": [], "roof": [["roof", "8494a0"], ["roof", "a8b4bc"]]},
 		"shops": ["bar", "bar", "house", "house", "shop", "motel", "warehouse"], "lawn": ["stoneblocks", "wagon"], "crop": "",
-		"heart": [["ground", 5, 5, 56, 56, "."], ["ground", 5, 40, 32, 21, ","], ["ground", 9, 44, 24, 13, "~"], ["m", "silverlode", 23, 12, 0], ["m", "wagon", 38, 20, 0], ["m", "wagon", 42, 22, 0], ["m", "stoneblocks", 40, 12, 0], ["b", 8, 8, 14, 13, "warehouse", 1], ["b", 45, 28, 13, 13, "bar", 2], ["b", 44, 46, 14, 12, "house", 2], ["trees", 5, 40, 32, 4, 0.1]]},
+		"heart": [["ground", 5, 5, 56, 56, "."], ["ground", 5, 40, 32, 21, ","], ["pond", 8, 43, 26, 16], ["m", "silverlode", 23, 12, 0], ["m", "wagon", 38, 20, 0], ["m", "wagon", 42, 22, 0], ["m", "stoneblocks", 40, 12, 0], ["b", 8, 8, 14, 13, "warehouse", 1], ["b", 45, 28, 13, 13, "bar", 2], ["b", 44, 46, 14, 12, "house", 2], ["trees", 5, 40, 32, 4, 0.1]]},
 	"이스트포트": {"how": "harbor", "wall": {"shop": ["clapboard", "victorian"], "home": ["clapboard"], "flat": ["clapboard"]}, "tint": ["d8e4ec", "8ab0c8", "f4f4f0", "5a84a4"], "top": ["2f4a60", "3c5a70"], "tree": "", "line": "뭍 한가운데에 돛배 한 척이 서 있다",
 		"look": {"ave": "", "walk": "walk_western", "wt": "d8e0e4", "curb": "9ab0bc", "lamp": "harbor", "things": ["crabpots", "lifering", "bollard", "crabpots"], "hang": [], "big": [], "roof": [["roof", "5a7c94"], ["roof", "d0dce0"]]},
 		"shops": ["restaurant", "restaurant", "shop", "house", "house", "bar", "garage"], "lawn": ["slipboat", "potstack", "netheap"], "crop": "netrack",
@@ -51,7 +51,7 @@ const LIST := {
 	"선셋베이": {"how": "diner", "wall": {"shop": ["resort"], "home": ["clapboard", "resort"], "flat": ["resort"]}, "tint": ["f8b888", "f4d888", "f89a88", "88d0c4"], "top": ["b0955c", "c8a868"], "tree": "palm", "line": "아무도 없는 해변 술집에 전구가 줄지어 걸려 있다",
 		"look": {"wt": "fce8d0", "curb": "f0dcc0", "lamp": "harbor", "light": "ffd0a0", "things": ["flamingo", "lifering", "flamingo", "popcorn"], "roof": [["roof", "f0c4a0"], ["roof", "a8d8cc"]]},
 		"shops": ["motel", "motel", "bar", "bar", "restaurant", "cafe", "shop", "house"], "lawn": ["parasol", "bigsurf"], "crop": "",
-		"heart": [["ground", 5, 5, 56, 56, "."], ["ground", 8, 39, 50, 18, "~"], ["m", "tikibar", 27, 18, 0], ["m", "bigsurf", 24, 30, 0], ["m", "bigsurf", 39, 30, 0], ["rows", "parasol", 8, 34, 14, 2, 3], ["rows", "parasol", 44, 34, 14, 2, 3], ["ring", "palm", 32, 23, 9, 9], ["b", 8, 8, 14, 13, "motel", 2], ["b", 44, 8, 14, 13, "motel", 2], ["v", "sports", 26, 10, 0.0, 0.3], ["v", "camper", 38, 10, 0.0, 0.3]]},
+		"heart": [["ground", 5, 5, 56, 56, "."], ["pond", 7, 37, 52, 22], ["m", "tikibar", 27, 18, 0], ["m", "bigsurf", 24, 30, 0], ["m", "bigsurf", 39, 30, 0], ["rows", "parasol", 8, 34, 14, 2, 3], ["rows", "parasol", 44, 34, 14, 2, 3], ["ring", "palm", 32, 23, 9, 9], ["b", 8, 8, 14, 13, "motel", 2], ["b", 44, 8, 14, 13, "motel", 2], ["v", "sports", 26, 10, 0.0, 0.3], ["v", "camper", 38, 10, 0.0, 0.3]]},
 	"체스터필드": {"how": "campus", "wall": {"shop": ["loft"], "home": ["brownstone", ""], "flat": ["loft"]}, "top": ["7c3c30", "6a342c"], "line": "시계탑의 바늘이 세 시에 멈춰 있다",
 		"look": {"ave": "", "walk": "walk_canal", "wt": "e8d0c4", "road": "road_canal", "rt": "ecdcd4", "curb": "a89084", "lamp": "jazz", "light": "ffd8a0", "things": ["clock", "bookbox", "bench", "mailbox"], "roof": [["roof", "8a4c3e"], ["roof", "9c948c"]]},
 		"shops": ["shop", "shop", "bookstore", "cafe", "office", "house", "grocer", "restaurant"], "lawn": ["founder"], "crop": "",
@@ -67,7 +67,7 @@ const LIST := {
 	"리버사이드": {"how": "canal", "wall": {"shop": ["timber", "gable"], "home": ["gable"], "flat": ["gable"]}, "tint": ["e8dcc0", "c8b088", "d8c8a4"], "top": ["7a4a38", "8a5a44"], "tree": "", "line": "물레방아가 천천히 돌다 멈춘다",
 		"look": {"ave": "", "walk": "walk_farm", "wt": "ece4d4", "rt": "dcd4c8", "curb": "988c78", "lamp": "farm", "things": ["bollards", "flowerbox", "kegs", "bench"], "bikes": false, "roof": [["roof", "9a6048"], ["walk_campus", "d8c4ac"]]},
 		"shops": ["restaurant", "cafe", "house", "house", "house", "shop", "grocer"], "lawn": ["wagon", "hayround"], "crop": "lavender",
-		"heart": [["ground", 5, 5, 56, 56, ","], ["ground", 35, 5, 7, 56, "~"], ["ground", 5, 34, 30, 4, "."], ["m", "watermill", 20, 21, 0], ["over", "bunting", 27, 35, 0, 1, 3], ["ground", 42, 34, 19, 4, "."], ["ground", 35, 34, 7, 4, "."], ["b", 6, 8, 14, 13, "restaurant", 2], ["b", 46, 8, 12, 13, "house", 2], ["b", 46, 44, 12, 13, "house", 3], ["rows", "lavender", 8, 42, 24, 16, 2]]},
+		"heart": [["ground", 5, 5, 56, 56, ","], ["water"], ["ground", 5, 35, 56, 4, "."], ["m", "watermill", 18, 21, 0], ["over", "bunting", 24, 36, 0, 1, 3], ["b", 6, 8, 14, 13, "restaurant", 2], ["b", 46, 8, 12, 13, "house", 2], ["b", 46, 44, 12, 13, "house", 3], ["rows", "lavender", 8, 42, 24, 16, 2]]},
 	"코퍼힐": {"how": "rust", "wall": {"shop": ["loft"], "home": ["", "brownstone"], "flat": ["loft"]}, "tint": ["b06a48", "c88a60"], "top": ["4f8a78", "5a9482"], "line": "푸르게 녹슨 구리 지붕들이 늘어서 있다",
 		"look": {"ave": "", "walk": "walk_rust", "wt": "ecd0bc", "road": "road_rust", "rt": "ecd4c4", "curb": "9a6a4c", "lamp": "rust", "things": ["barrels", "scrap", "dumpster"], "hang": [], "big": [], "roof": [["roof", "5c9484"], ["roof", "a8684a"]]},
 		"shops": ["garage", "garage", "bar", "bar", "warehouse", "house", "house", "shop"], "lawn": ["container", "stoneblocks"], "crop": "",
@@ -91,7 +91,7 @@ const LIST := {
 	"시더폴스": {"how": "log", "wall": {"shop": ["clapboard"], "home": ["log", "clapboard"], "flat": ["log"]}, "tint": ["a83c30", "8c3428", "c85a44"], "top": ["2f5a3a", "3a6644"], "line": "도끼를 멘 거인 나무꾼이 웃고 있다",
 		"look": {"walk": "walk_western", "wt": "ecd8c8", "lamp": "western", "things": ["woodpile", "barrels", "bench", "signpost"], "roof": [["roof", "4a6c50"], ["roof", "98483a"]]},
 		"shops": ["bar", "restaurant", "restaurant", "house", "house", "garage", "shop"], "lawn": ["logpile", "totem"], "crop": "",
-		"heart": [["ground", 5, 5, 56, 56, ","], ["ground", 22, 5, 22, 32, "."], ["m", "lumberjack", 29, 18, 0], ["m", "logpile", 24, 30, 0], ["m", "logpile", 38, 30, 0], ["m", "logpile", 24, 12, 0], ["m", "logpile", 38, 12, 0], ["ground", 8, 42, 50, 9, "~"], ["trees", 6, 38, 54, 4, 0.15], ["trees", 6, 51, 54, 9, 0.18], ["b", 7, 8, 13, 13, "restaurant", 1], ["b", 46, 8, 12, 13, "house", 2], ["b", 7, 24, 13, 12, "house", 1], ["b", 46, 24, 12, 12, "bar", 1]]},
+		"heart": [["ground", 5, 5, 56, 56, ","], ["water"], ["ground", 22, 5, 22, 26, "."], ["m", "lumberjack", 29, 18, 0], ["m", "logpile", 24, 27, 0], ["m", "logpile", 38, 27, 0], ["m", "logpile", 24, 12, 0], ["m", "logpile", 38, 12, 0], ["ground", 30, 31, 4, 30, "."], ["trees", 6, 38, 23, 5, 0.12], ["trees", 36, 38, 24, 5, 0.12], ["trees", 21, 44, 8, 16, 0.18], ["trees", 36, 44, 9, 16, 0.18], ["b", 7, 8, 13, 13, "restaurant", 1], ["b", 46, 8, 12, 13, "house", 2], ["b", 7, 45, 13, 12, "house", 1], ["b", 46, 45, 12, 12, "bar", 1]]},
 	"윌로우크릭": {"how": "western", "wall": {"shop": ["western"], "home": ["western"], "flat": ["western"]}, "tint": ["d8b888", "c89868", "e0c8a0"], "top": ["7a5438", "8a6444"], "line": "낡은 증기 기관차가 선로 위에 멈춰 있다",
 		"look": {"ave": "", "things": ["hitch", "kegs", "trough", "bench"], "lamp": "western", "wt": "f4e4cc", "rt": "f4e0c4", "roof": [["walk_western", "e4ccac"], ["roof", "b48c60"]]},
 		"shops": ["bar", "bar", "shop", "motel", "grocer", "house"], "lawn": ["wagon", "windpump"], "crop": "",
@@ -166,14 +166,16 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
 	var o := Vector2i(s.ox, s.oy)
 	var ops: Array = town_of(id)["heart"]
 	for op: Array in ops:
-		if op[0] == "ground":
+		if op[0] in ["ground", "water"]:
 			Places._do(s, rng, op)
+		elif op[0] == "pond":
+			_pond(s, o + Vector2i(op[1], op[2]), Vector2(op[3], op[4]))
 	for op: Array in ops:
 		if op[0] == "b":
 			s.fill_rect(Rect2i(s.ox + op[1], s.oy + op[2], op[3], op[4]).grow(1), ".")
 	for op: Array in ops:
 		match op[0]:
-			"ground": pass
+			"ground", "water", "pond": pass
 			"m": _set_one(s, op[1], o + Vector2i(op[2], op[3]), op[4])
 			"over": Themes.over(s, o + Vector2i(op[2], op[3]), op[1], op[4], op[5], op[6])
 			"rows":
@@ -197,6 +199,16 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String) -> void:
 			var c := o + Vector2i(x, y)
 			if s.tile_at(c) == "." and s.roof_of(c) == 0:
 				s._paint.append([Rect2i(c, Vector2i.ONE), Sector.WALK])
+
+
+## 모래가 두른 호수
+static func _pond(s: Sector, from: Vector2i, size: Vector2) -> void:
+	for y in int(size.y):
+		for x in int(size.x):
+			var d := (Vector2(x + 0.5, y + 0.5) / size - Vector2(0.5, 0.5)) * 2.0
+			var far := d.length() * (1.0 + 0.06 * sin(d.angle() * 3.0 + from.x) + 0.05 * sin(d.angle() * 5.0))
+			if far < 1.0:
+				s.set_tile(from + Vector2i(x, y), "~" if far < 0.82 else ":")
 
 
 static func _set_one(s: Sector, id: String, c: Vector2i, turn: int) -> bool:

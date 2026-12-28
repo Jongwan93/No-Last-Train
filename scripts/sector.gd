@@ -65,6 +65,9 @@ var start_cell := Vector2i(-1, -1)
 var dirty := false                # 만들어진 뒤로 뭔가 바뀌었는지
 var stale := false                # 마지막으로 파일에 적은 뒤로 또 바뀌었는지
 var theme := ""                   # 도시의 성격 (themes.gd). 만들 때만 써요
+var canal := {}                   # 이 구역을 지나는 물길 (canals.gd). 만들 때만 써요
+var flow := PackedByteArray()     # 그 물의 모양
+var decks := -1                   # 물길 위의 다리가 있는지 (1, 0, 아직 모르면 -1). 그릴 때 써요
 var village := ""                 # 이 구역이 든 도시나 마을의 이름. 만들 때만 써요
 var street := {}                   # 그 도시의 길거리 (streets.gd). 만들 때만 써요
 var open := 0                      # 놀이동산 안쪽으로 이어진 쪽 (park.gd. 지을 때만 써요)
@@ -311,6 +314,11 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	s.tier = plan.tier_at(Vector2i(s.ox + 32, s.oy + 32))
 	s.ash = plan.ash_at(p_key) if Era.traced() else 0
 	s._terrain(plan)
+	s.canal = plan.canals.get(p_key, {})
+	var flow := Canals.mask(plan, p_key)
+	s.flow = flow
+	if plan.dense_at(p_key) == 0 or plan.places.get(p_key, "") in Canals.CROSS:
+		Canals.fill(s, flow)
 	s.place = plan.places.get(p_key, "")
 	s.theme = Themes.at(plan, p_key)
 	s.street = Streets.at(plan, p_key)
@@ -334,6 +342,8 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		s.built = true
 	elif s.kind == Region.WILD:
 		s._roads(flags)
+		if not flow.is_empty() and flags == 0 and not plan.is_wet(p_key) and not int(s.canal["way"]) in Canals.WAYS:
+			Canals.footbridge(s, flow)
 		if site == "haven":
 			Traces.lay_haven(s, own, Traces.haven_plan(p_key))
 			s.built = true
@@ -346,6 +356,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 			Themes.welcome(s, plan, flags)
 	elif core > 0:
 		s._city(rng, plan.rank_at(p_key), core / 255.0)
+		Canals.clear_decks(s, flow)
 		s.built = true
 	else:
 		s._roads(flags | 3)
@@ -358,6 +369,8 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		s.shut_hold = s.hold.has_area()
 		s._town(rng)
 		s.built = true
+		if not flow.is_empty():
+			Canals.bank(s, flow)
 		if site == "" and s.ash == 0:
 			Themes.lawn(s, own)
 	s.stamp_solid()
@@ -631,8 +644,9 @@ func _roadside(rng: RandomNumberGenerator, flags: int) -> void:
 
 
 func _town(rng: RandomNumberGenerator) -> void:
-	var xs := _cuts(rng)
-	var ys := _cuts(rng)
+	var way: int = canal.get("way", 0)
+	var xs := _cuts(rng, way & (Canals.U | Canals.D) != 0)
+	var ys := _cuts(rng, way & (Canals.L | Canals.R) != 0)
 	var blocks: Array[Rect2i] = []
 	for bx: Vector2i in xs:
 		for by: Vector2i in ys:
@@ -700,11 +714,18 @@ func _city(rng: RandomNumberGenerator, grade: int, core: float) -> void:
 	fill_rect(Rect2i(ox, oy, AVENUE, S), ".")
 	fill_rect(Rect2i(ox, oy, S, AVENUE), ".")
 	var gap: int = street.get("gap", 3)
+	var way: int = canal.get("way", 0)
+	if street.get("inner", "") in ["water", "brook"]:
+		gap = 5
 	var xs := _spans(rng, street.has("inner"), gap)
 	var ys := _spans(rng)
-	if xs.size() == 1 and ys.size() == 1:
+	if way & (Canals.U | Canals.D):
+		xs = _quays()
+	if way & (Canals.L | Canals.R):
+		ys = _quays()
+	elif xs.size() == 1 and ys.size() == 1:
 		ys = [Vector2i(8, 24), Vector2i(37, 25)]
-	if int(street.get("blocks", 2)) == 3 and place == "":
+	if int(street.get("blocks", 2)) == 3 and place == "" and way == 0:
 		ys = [Vector2i(8, 14), Vector2i(27, 15), Vector2i(47, 15)]      # 짧고 긴 구획들
 	Streets.lines(self, street, xs, ys)
 	var blocks: Array[Rect2i] = []
@@ -737,6 +758,13 @@ func _city(rng: RandomNumberGenerator, grade: int, core: float) -> void:
 	if not street.is_empty():
 		Streets.furnish(self, street, own, xs, ys)
 	_street_things(rng, grade)
+
+
+## 가운데로 물길과 양쪽 물가의 길이 지나는 구획
+func _quays() -> Array[Vector2i]:
+	var gap: int = int(canal["wide"]) + 4
+	var c := int(Canals.MID) - gap / 2 - 1
+	return [Vector2i(8, c - 8), Vector2i(c + gap + 2, S - 4 - c - gap)]
 
 
 ## 구획의 (시작, 길이). 가운데에 길이 하나 나거나, 길게 통째로
@@ -868,9 +896,14 @@ func _lanes(flags: int) -> void:
 
 
 ## 구역 안쪽을 구획으로 자른 결과: (시작 칸, 길이) 목록
-func _cuts(rng: RandomNumberGenerator) -> Array[Vector2i]:
+## flow = 물길이 이쪽으로 지나요. 물가의 산책길까지 비워 둬요
+func _cuts(rng: RandomNumberGenerator, flow := false) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var pos := ROAD + 1
+	if flow:
+		for e: Vector2i in [Vector2i(ROAD + 1, 13), Vector2i(ROAD + 1 + 14, 12), Vector2i(39, 11), Vector2i(51, 11)]:
+			out.append(e)
+		return out
 	while pos + 5 <= S - 1:
 		var size := mini(rng.randi_range(9, 15), S - 1 - pos)
 		if size < 5:

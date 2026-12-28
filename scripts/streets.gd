@@ -6,7 +6,7 @@ extends RefCounted
 ## 성격 → 길거리의 모습
 ##   walk, road = 인도와 차도의 무늬 (street.png. 없으면 보통 것), wt, rt = 거기에 곱하는 색, curb = 경계석
 ##   ave = 대로: "" 보통 | bus 버스와 자전거 차로 | bike 자전거 차로 | palm, tram, green 가운데 분리대 | cable, rail 선로 | bare 선 없음 | dirt 횡단보도도 없음
-##   gap, inner = 안쪽 길의 폭과 모습: road | walk 걷는 길 | water 운하 | brook 개울 | grass 풀밭 길
+##   gap, inner = 안쪽 길의 폭과 모습: road | walk 걷는 길 | water 운하, brook 개울 (canals.gd가 정한 구역에만) | grass 풀밭 길
 ##   lamp, sig = 가로등과 신호등, light = 불빛, up = 등의 높이(픽셀), out = 차도 쪽으로 나온 칸 수, wide = 비추는 넓이, step = 가로등 사이
 ##   things = 인도의 작은 것 (s_st_…이거나 예전 것), many = 그 비율, hang = 안쪽 길 위에 걸린 것, big = 여러 칸짜리 [이름, 몇 개]
 ##   cars = 많아지는 차 (곱하는 수), jam = 길에 버려진 차가 얼마나 많은지, bikes = 자전거가 많은 도시, roof = 평평한 지붕의 [무늬, 색]
@@ -114,6 +114,14 @@ static func inners(xs: Array[Vector2i], ys: Array[Vector2i]) -> Array:
 	return out
 
 
+## 안쪽 길의 모습. 물길이 지나는 구역이면 물, 물의 도시라도 안 지나면 걷는 길이에요
+static func _inner_kind(s: Sector, look: Dictionary, axis: int) -> String:
+	if int(s.canal.get("way", 0)) & ((Canals.L | Canals.R) if axis else (Canals.U | Canals.D)):
+		return "water"
+	var kind: String = look.get("inner", "road") if axis == 0 else "road"
+	return "walk" if kind in ["water", "brook"] else kind
+
+
 ## (안쪽 길의 a번째 칸, 길을 따라 v) → 지도의 칸
 static func _on(s: Sector, axis: int, a: int, v: int) -> Vector2i:
 	return Vector2i(s.ox + v, s.oy + a) if axis else Vector2i(s.ox + a, s.oy + v)
@@ -151,12 +159,15 @@ static func lines(s: Sector, look: Dictionary, xs: Array[Vector2i], ys: Array[Ve
 	for e: Array in all:
 		var c: int = e[1]
 		var g: int = e[2]
-		var kind: String = look.get("inner", "road") if e[0] == 0 else "road"
+		var kind := _inner_kind(s, look, e[0])
 		var bare: bool = ave in ["bare", "dirt"] or look.has("road")
 		for v in range(A, S):
 			for a in range(1, g + 1):
 				var what := Sector.ASPHALT
-				if kind in ["walk", "grass", "brook"] and v > A + 1 and v < S - 2 and not _cross(all, e[0], v, 0):
+				if kind == "water" and (g == 6 or v == A or v == S - 1):
+					s.paving[(_on(s, e[0], c + a, v).y - s.oy) * S + _on(s, e[0], c + a, v).x - s.ox] = Sector.WALK
+					continue
+				if kind in ["walk", "grass"] and v > A + 1 and v < S - 2 and not _cross(all, e[0], v, 0):
 					what = Sector.WALK
 				elif not bare and g == 3 and a == 2 and v > A and not _cross(all, e[0], v, 0):
 					what = Sector.DASH_X if e[0] else Sector.DASH_Y
@@ -234,26 +245,43 @@ static func _median(s: Sector, look: Dictionary, rng: RandomNumberGenerator, all
 						s.tiles[i] = "t"
 
 
+## 길을 따라 v번째 칸에 물이 흐르는지 (물길은 가운데에서 꺾이기도 해요)
+static func _flows(s: Sector, axis: int, v: int) -> bool:
+	var way: int = s.canal["way"]
+	var half := int(s.canal["wide"]) / 2
+	return v < int(Canals.MID) + half and way & (Canals.L if axis else Canals.U) != 0 or v >= int(Canals.MID) - half and way & (Canals.R if axis else Canals.D) != 0
+
+
 ## 안쪽 길 하나를 꾸며요
 static func _inner(s: Sector, look: Dictionary, rng: RandomNumberGenerator, all: Array, e: Array) -> void:
 	var axis: int = e[0]
 	var c: int = e[1]
 	var g: int = e[2]
-	var kind: String = look.get("inner", "road") if axis == 0 else "road"
+	var kind := _inner_kind(s, look, axis)
 	var mid := c + (g + 1) / 2
 	var hang: Array = look.get("hang", [])
 	var every: int = look.get("every", 7)
 	if kind == "water":
 		# 물 위의 집배. 물을 대기 전에 띄워요
-		for i in 2:
+		for i in (2 if g == 8 else 0):
 			for tries in 6:
 				var v := rng.randi_range(Sector.AVENUE + 4, Sector.S - 14)
-				if not _cross(all, axis, v) and not _cross(all, axis, v + 8) and not _cross(all, axis, v + 4) and Plants.put(s, _on(s, axis, c + (3 if rng.randf() < 0.5 else 5), v), "houseboat", 1 - axis):
+				if _flows(s, axis, v) and _flows(s, axis, v + 8) and not _cross(all, axis, v) and not _cross(all, axis, v + 8) and not _cross(all, axis, v + 4) and Plants.put(s, _on(s, axis, c + (3 if rng.randf() < 0.5 else 5), v), "houseboat", 1 - axis):
 					break
+		var roads := all.filter(func(o: Array) -> bool: return o[0] == axis or _inner_kind(s, look, o[0]) != "water")
+		for v in range(Sector.AVENUE + 1, Sector.S - 1):
+			if not _flows(s, axis, v) or _cross(roads, axis, v, 0):
+				continue                       # 길과 만나는 데는 다리예요
+			for a in range(c + 3, c + g - 1):
+				var cell := _on(s, axis, a, v)
+				var i := (cell.y - s.oy) * Sector.S + cell.x - s.ox
+				s.paving[i] = Sector.WATER
+				if s.tiles[i] == ".":
+					s.tiles[i] = "~"
 	for v in range(Sector.AVENUE + 3, Sector.S - 3):
 		if _cross(all, axis, v):
 			continue
-		if not hang.is_empty() and v % every == 3 and (axis == 0 or kind == look.get("inner", "road")):
+		if not hang.is_empty() and v % every == 3 and (axis == 0 or kind == look.get("inner", "road") or kind == "water"):
 			var id: String = hang[(v / every + axis) % hang.size()]
 			var size: Array = Themes.SIZE[id]
 			if v + int(size[1]) < Sector.S - 3 and not _cross(all, axis, v + int(size[1])):
@@ -262,20 +290,13 @@ static func _inner(s: Sector, look: Dictionary, rng: RandomNumberGenerator, all:
 			var cell := _on(s, axis, a, v)
 			var i := (cell.y - s.oy) * Sector.S + cell.x - s.ox
 			var n := a - c
-			if kind == "water" and n >= 3 and n <= g - 2:
-				s.paving[i] = Sector.WATER
-				if s.tiles[i] == ".":
-					s.tiles[i] = "~"
-			elif s.tiles[i] != "." or s.things.has(cell):
+			if s.tiles[i] != "." or s.things.has(cell):
 				continue
 			elif kind == "water" and (n == 1 or n == g):
 				# 물가: 가로등과 나무, 자전거
 				s.tiles[i] = "l" if v % 10 == 0 else ("k" if v % 10 == 5 else ("x" if rng.randf() < 0.3 else "."))
-			elif kind == "brook" and a == mid and v % 9 > 1:
-				s.paving[i] = Sector.WATER
-				s.tiles[i] = "~"
-			elif kind == "brook" and (n == 1 or n == g) and v % 9 == 5:
-				s.tiles[i] = "l" if v % 2 == n % 2 else "k"
+			elif kind == "water" and not _flows(s, axis, v) and n == g / 2 and v % 5 == 2:
+				s.tiles[i] = "k"               # 물길이 꺾여 나간 뒤의 가로수길
 			elif kind == "grass" and n > 1 and n < g and a != mid:
 				s.tiles[i] = "t" if rng.randf() < 0.13 else ","
 			elif kind == "grass" and (n == 1 or n == g) and v % 10 == 5:

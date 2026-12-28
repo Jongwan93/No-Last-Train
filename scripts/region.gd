@@ -49,6 +49,7 @@ var stadium := Vector2i(-1, -1)     # 종합운동장의 왼쪽 위 구역 (stad
 var venues := {}                    # 구역 → 거기 걸친 경기장이나 볼링장 (venue.gd)
 var airports: Array[Dictionary] = []   # 큰 도시마다 하나씩 있는 공항 (airport.gd)
 var harbors: Array[Dictionary] = []    # 바닷가의 항구 둘과 해군기지 (harbor.gd)
+var canals := {}                    # 구역 → 도시를 가로질러 강과 바다로 이어지는 물길 (canals.gd)
 var bases: Array[Dictionary] = []      # 외딴 벌판의 초대형 군부대 다섯 곳 (garrison.gd)
 var ports := {}                     # 구역 → 거기 걸친 공항이나 군부대
 var burrows := {}                  # 굴의 벽을 뚫고 살던 자리가 있는 지상 구역 → 종류 (burrows.gd)
@@ -93,6 +94,7 @@ func _init(p_seed: int) -> void:
 	Airport.claim(self)
 	Garrison.claim(self)
 	Harbor.claim(self)
+	Canals.claim(self)
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:
@@ -540,5 +542,7 @@ func map_image() -> Image:
 						col = col.lerp(Color("8a8378"), minf(1.0, rock / 30.0))
 					if roads[sy * SW + sx] != 0:
 						col = col.lerp(Color("d8d2c0"), 0.55)
+			if canals.has(Vector2i(sx, sy)) and w != 2:
+				col = col.lerp(Color("2f6f8c"), 0.75 if kind[sy * SW + sx] == WILD else 0.4)
 			img.set_pixel(sx, sy, col)
 	return img

@@ -996,6 +996,11 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 			return                         # 안 보이는 방
 	if not world.bridges.is_empty():
 		_draw_bridge(cell)
+	if t == "." and sec.decks != 0:
+		if sec.decks < 0:
+			sec.decks = int(not canal_at(sec.key).is_empty())
+		if sec.decks == 1:
+			Canals.rails(self, cell)
 	if PROPS.contains(t):
 		var up := 0.0
 		if veil and t == "t":
@@ -2459,6 +2464,15 @@ func street_look(cell: Vector2i) -> Dictionary:
 	return _street_looks[key]
 
 
+## 이 구역을 지나는 물길의 모양 (canals.gd). 없으면 빈 배열
+var _flows := {}
+
+func canal_at(key: Vector2i) -> PackedByteArray:
+	if not _flows.has(key):
+		_flows[key] = PackedByteArray() if world.plan == null or world.test_map else Canals.mask(world.plan, key)
+	return _flows[key]
+
+
 ## 새 그림으로 땅 한 칸
 func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: bool, inside: bool, h: int) -> void:
 	var tint := Color.WHITE
@@ -2470,6 +2484,9 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 		if h % 5 == 0:
 			var c := _iso_t(x + 0.5, y + 0.5) + Vector2(sin(_time * 0.6 + x) * 4.0, 0)
 			_m.line(c + Vector2(-9, 0), c + Vector2(9, 0), Color(1, 1, 1, 0.07), 1.0)
+		var flow := canal_at(Vector2i(x >> 6, y >> 6))
+		if not flow.is_empty() and flow[(y & 63) * 64 + (x & 63)] == 2:
+			Canals.shade(self, x, y, flow, world.plan.kind_at(Vector2i(x >> 6, y >> 6)) == Region.WILD)
 		return
 	if inside:
 		var type: String = world.buildings[_open]["type"]
@@ -2502,6 +2519,11 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 		var road := kind == "asphalt"
 		tint *= Color(String(look.get("rt" if road else "wt", "ffffff")))
 		kind = look.get("road" if road else "walk", kind)
+	var span := not inside and tile == "." and Canals.is_deck(self, Vector2i(x, y))
+	if span:                           # 물길 위의 다리: 들판은 널, 도시는 돌
+		var wild: bool = world.plan.kind_at(Vector2i(x >> 6, y >> 6)) == Region.WILD
+		kind = "walk_western" if wild else "road_spa"
+		tint = Color("c8a888") if wild else Color("f4e8d0")
 	if not inside:
 		# 넓은 얼룩. 옆 칸과 부드럽게 이어져요.
 		tint = tint.darkened(0.03 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.015)

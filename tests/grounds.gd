@@ -553,6 +553,59 @@ func hunted(m) -> void:
 		await create_timer(0.05).timeout; p.health = 100.0
 		if not is_instance_valid(z) or z.health < zh: break
 	ok(not is_instance_valid(z) or z.health < zh, "the elephant tramples the dead")
+## 운하와 개울 (canals.gd): 막다른 물길이 없고, 끝은 모두 강이나 바다예요
+func canals(_m) -> void:
+	for sd in [777, 5, 1, 42, 91, 12, 99, 2024]:
+		var p := Region.new(sd); var bad := []; var ends := 0; var towns := {}
+		for k in p.canals:
+			var way: int = p.canals[k]["way"]; towns[p.town_at(k).get("name", "")] = true
+			for w in Canals.WAYS:
+				if way & w and not int(p.canals.get(k + Canals.WAYS[w], {"way": 0})["way"]) & Canals.BACK[w]: bad.append(k)
+			if way in [0, 1, 2, 4, 8]:
+				ends += 1
+				if not Canals._open_water(p, k): bad.append(k)
+			if p.sites.has(k) or p.stops.has(k) or p.shafts.has(k) or p.burrows.has(k) or p.venues.has(k) or p.ports.has(k): bad.append(k)
+		ok(bad.is_empty(), "seed %d: no dead ends in %d sectors %s" % [sd, p.canals.size(), bad.slice(0, 5)]); ok(ends >= 2, "%d mouths" % ends)
+		# 어느 물길에서 출발해도 강이나 바다에 닿아요
+		var seen := {}; var queue: Array = p.canals.keys().filter(func(k): return Canals._open_water(p, k))
+		for k in queue: seen[k] = true
+		while not queue.is_empty():
+			var k: Vector2i = queue.pop_back()
+			for w in Canals.WAYS:
+				if p.canals[k]["way"] & w and not seen.has(k + Canals.WAYS[w]): seen[k + Canals.WAYS[w]] = true; queue.append(k + Canals.WAYS[w])
+		ok(seen.size() == p.canals.size(), "all joined to the river or the sea: %d of %d" % [seen.size(), p.canals.size()])
+		for n in ["밀브룩", "노스게이트", "콜드워터"]: ok(towns.has(n), "seed %d: water through %s" % [sd, n])
+		ok(Region.new(sd).canals == p.canals, "same seed, same canals")
+	await process_frame
+## 지은 물길: 구역의 경계에서 어긋나지 않고, 길과 만나는 데만 다리이고, 길로 사방에 걸어서 닿아요
+func canalland0(_m) -> void: await _canalland(777)
+func canalland1(_m) -> void: await _canalland(1)
+func canalland2(_m) -> void: await _canalland(42)
+func _canalland(sd: int) -> void:
+	var p := Region.new(sd); var keys: Array = p.canals.keys(); var dry := []; var torn := []; var cut := []; var n := 0; var worst := 0
+	for i in range(sd % 7, keys.size(), maxi(1, keys.size() / 70)):
+		var k: Vector2i = keys[i]; var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, k); worst = maxi(worst, Time.get_ticks_msec() - t0); n += 1
+		var m := Canals.mask(p, k); var wet := 0; var all := 0
+		for c in 4096:
+			if m[c] != 2: continue
+			all += 1; wet += int(s.tiles[c] in "~J")
+			if not s.tiles[c] in "~J.,:fbB": dry.append([k, c % 64, c / 64, s.tiles[c]])
+		if wet < all * 0.6: dry.append([k, wet, all])
+		# 도심에서 물이 물길의 자리 밖으로 한 칸도 새지 않아요
+		if p.dense_at(k) > 0:
+			for c in 4096:
+				if s.tiles[c] == "~" and m[c] != 2 and not p.is_wet(k): dry.append([k, "spill", c % 64, c / 64]); break
+		for w in [Canals.R, Canals.D]:
+			if not p.canals[k]["way"] & w: continue
+			var o := Canals.mask(p, k + Canals.WAYS[w]); var touch := false
+			for a in 64: touch = touch or (m[a * 64 + 63] == 2 and o[a * 64] == 2 if w == Canals.R else m[63 * 64 + a] == 2 and o[a] == 2)
+			if not touch: torn.append([k, w])
+		if p.dense_at(k) > 0:
+			var seen := reach(s, Vector2i(s.ox + 2, s.oy + 2))
+			for c in [Vector2i(62, 2), Vector2i(2, 62), Vector2i(63, 63)]:
+				if s.tile_at(Vector2i(s.ox, s.oy) + c) in ".," and not seen.has(Vector2i(s.ox, s.oy) + c): cut.append([k, c])
+	ok(n > 50, "%d sectors" % n); ok(dry.is_empty(), "water all the way %s" % [dry.slice(0, 6)]); ok(torn.is_empty(), "meets its neighbour %s" % [torn.slice(0, 6)]); ok(cut.is_empty(), "walkable %s" % [cut.slice(0, 6)]); ok(worst < 900, "%d ms at worst" % worst)
+	await process_frame
 ## 작은 마을 서른 곳: 모두 다르고, 적어 둔 것이 다 있는 것들이에요 (villages.gd)
 func villages(_m) -> void:
 	var FACES := {}; for t in Themes.FACE.values(): for g in t.values(): for f in g: FACES[f] = true

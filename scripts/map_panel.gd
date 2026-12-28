@@ -161,6 +161,7 @@ static func paint_sector(plan: Region, img: Image, at: Vector2i, key: Vector2i) 
 		land = Color("c0a89c")
 	var damp := plan.is_wet(key)
 	var segs := plan.segments_near(Rect2(key * Region.S, Vector2(Region.S, Region.S))) if damp else PackedInt32Array()
+	var canal := Canals.mask(plan, key)
 	var salt := absi(hash(key))
 	for j in FINE:
 		for i in FINE:
@@ -171,6 +172,10 @@ static func paint_sector(plan: Region, img: Image, at: Vector2i, key: Vector2i) 
 				img.set_pixel(at.x + i, at.y + j, Airport.tint(plan.ports[key], Vector2i(x, y)))
 				continue
 			var water := plan.water_at(x, y, segs) if damp else 0
+			if not canal.is_empty():
+				for e: Vector2i in [Vector2i.ZERO, Vector2i(2, 0), Vector2i(0, 2), Vector2i(-2, 0), Vector2i(0, -2)]:
+					if canal[clampi((y & 63) + e.y, 0, 63) * 64 + clampi((x & 63) + e.x, 0, 63)] == 2:
+						water = 2
 			if water == 2:
 				img.set_pixel(at.x + i, at.y + j, Color("3a6f86"))
 				continue

@@ -416,6 +416,9 @@ static func _do(s: Sector, rng: RandomNumberGenerator, op: Array) -> void:
 	if op[0] == "v":
 		s._add_vehicle(rng, op[1], Vector2i(s.ox + op[2], s.oy + op[3]), op[4], op[5])
 		return
+	if op[0] == "water":
+		Canals.fill(s, s.flow)
+		return
 	if op[0] == "link":
 		_link(s, s.buildings[op[1]], s.buildings[op[2]])
 		return
