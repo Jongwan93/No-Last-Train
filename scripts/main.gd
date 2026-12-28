@@ -66,6 +66,7 @@ var infants: Infants
 var prison: Prison
 var funfair: Funfair
 var midway: Midway
+var crafts: Crafts                 # 작은 마을마다 하나씩 있는 일 (crafts.gd)
 var zoo: Zoo
 var music: Music
 var garage: Garage
@@ -379,6 +380,12 @@ func _ready() -> void:
 	view.under.append(midway)
 	view.over.append(midway)
 	ambience.midway = midway
+	crafts = Crafts.new()
+	crafts.main = self
+	crafts.world = world
+	crafts.player = player
+	add_child(crafts)
+	view.over.append(crafts)
 	zoo = Zoo.new()
 	zoo.main = self
 	zoo.world = world
@@ -595,6 +602,8 @@ func _process(delta: float) -> void:
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
 	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + radio.eaves.marks()
 	player.talk_hint = prison.hint() if prison.near != "" else funfair.hint() if funfair.near else midway.hint() if midway.near != "" else forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null or bonds.near != null else (choices.hint() if infants.near == "" else infants.hint()))
+	if player.talk_hint == "":
+		player.talk_hint = crafts.hint()
 	hud.refresh(player)
 	_update_settlements(delta)
 	_greet_town()
@@ -911,7 +920,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						_touch_pet()
 					elif player.near_lift:
 						lift.press()
-					elif player.vehicle == null and (infants.touch() or prison.touch() or funfair.touch() or midway.touch() or forts.touch() or story.touch() or people.touch() or choices.touch() or bonds.touch()):
+					elif player.vehicle == null and (infants.touch() or prison.touch() or funfair.touch() or midway.touch() or forts.touch() or story.touch() or people.touch() or choices.touch() or bonds.touch() or crafts.touch()):
 						pass
 					elif player.near_note.x >= 0:
 						read_note()

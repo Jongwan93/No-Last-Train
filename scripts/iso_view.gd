@@ -3045,6 +3045,8 @@ const STREET_SHOPS: Array[String] = ["convenience", "cafe", "restaurant", "shop"
 ## 이 자리에 다는 간판의 종류. 상가는 땅 층에 작은 가게들이 늘어서고, 위층은 층마다 가게가 하나예요.
 func _sign_kind(b: Dictionary, mix: int, slot: int, k: int) -> String:
 	var type: String = b["type"]
+	if type == "terminal" and not world.plan.places.get(Vector2i(int(b["x"]) >> 6, int(b["y"]) >> 6), "").begins_with("air"):
+		return ""                                     # 기차역과 여객선 터미널에는 공항 간판을 안 달아요
 	if type != "mall":
 		return type
 	return STREET_SHOPS[(mix / 7 + slot * 3) % STREET_SHOPS.size()] if k == 0 else Buildings.tenant(b, k)

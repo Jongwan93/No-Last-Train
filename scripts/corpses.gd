@@ -26,6 +26,15 @@ func add(pos: Vector2, look: Vector2, kind: String, floor_at: int, salt := -1) -
 		list.pop_front()
 
 
+## 석회를 뿌려요: 손 닿는 둘레의 시체들이 다시는 썩지도 일어나지도 않고 사라져 가요. 몇 구였는지 돌려줘요
+func lime(pos: Vector2) -> int:
+	var here := world.floors.now if player.level == 0 else -9
+	var old := list.size()
+	list = list.filter(func(c: Dictionary) -> bool: return c["floor"] != here or c["pos"].distance_to(pos) > STINK or c == dragging)
+	near = {}
+	return old - list.size()
+
+
 ## 발밑에 누운 시체가 있는지
 func lies_at(pos: Vector2, level: int) -> bool:
 	var here := world.floors.now if level == 0 else -9

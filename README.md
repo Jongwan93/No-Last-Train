@@ -270,6 +270,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Thirty small villages with nothing in common: each has its own walls, roof colours, lanes, shops and fields around a landmark of its own, from a ruined keep and a covered bridge to a steam train, a giant apple and a tethered hot-air balloon
 - [x] Canals and brooks that never stop halfway: they branch off the river, wind through the countryside, run right across the town under stone bridges and flow back into the river or the sea
 - [x] Travel by water: take a moored boat from a town pier, slip under the bridges out of sight, fish drifting bundles out of the water, and hope nothing on the bridge jumps
+- [x] Something to do in every village: grind corn at the watermill and bake it two towns over, patch up a steam engine to boil water, search the horizon from the observatory, mend a stopped clock tower and live with the bell
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

@@ -712,3 +712,55 @@ func _hearts(seeds: Array) -> void:
 				ok(hit, "%d %s: %s shut in" % [sd, t["name"], b["type"]])
 				ok(b.has("top"), "%s roof colour" % t["name"])
 		ok(got >= 26, "%d squares" % got); await process_frame
+## 마을마다 하나씩 있는 일: 서른 곳 모두 자리가 있고, 일마다 드는 것과 나오는 것이 맞고, 저장돼요
+func crafts(m) -> void:
+	var C = m.crafts; var p = m.player; var w = m.world; p.ghost = true; m.set_process(false); clear_out(m)
+	ok(Crafts.LIST.size() == 30 and Crafts.LIST.keys().all(func(n): return Villages.LIST.has(n)), "thirty villages"); var ids := {}; var sounds := {}
+	for n in Crafts.LIST:
+		var one: Dictionary = Crafts.LIST[n]; ids[str(one["acts"])] = true
+		ok(Villages.LIST[n]["heart"].any(func(op): return op[0] == "m" and op[1] == one["at"]), "%s has %s" % [n, one["at"]])
+		for a in one["acts"]:
+			for id in a.get("need", {}).keys() + a.get("make", {}).keys() + ([a["have"]] if a.has("have") else []): ok(Player.ITEM_NAME.has(id) or Items.LIST.has(id) or id == "fuel" or (id.begins_with("w:") and Gear.WEAPONS.has(id.substr(2))), "%s: %s" % [n, id])
+			ok(a.has("said") or a.has("fx"), "%s says something" % a["id"])
+			if a.has("sound"): sounds[a["sound"]] = true
+	ok(ids.size() == 30, "all different"); ok(C.spots().size() >= 26, "%d places on this map" % C.spots().size())
+	# 가서 서면 손이 닿아요
+	var mill: Rect2i = C.spots().get("리버사이드", Rect2i()); ok(mill.size.x > 0, "a mill")
+	p.position = w.center_of(mill.position + Vector2i(mill.size.x / 2, mill.size.y)); w.focus(p.position)
+	for i in 40:
+		await create_timer(0.1).timeout; p.position = w.center_of(mill.position + Vector2i(mill.size.x / 2, mill.size.y)); p.health = 100.0; C._scan()
+		if C.near != "": break
+	ok(C.near == "리버사이드" and C.hint().contains("물레방아"), C.hint()); ok(C.touch() and m.ask.text().contains("곡식을 빻는다"), "it asks"); print(m.ask.text())
+	ok(m.ask.pressed(1, false) == "모자라다" and p._chore.is_empty(), "nothing to grind"); p.stuff["grain"] = 2; m.ask.pressed(1, false); ok(not p._chore.is_empty(), "grinding"); ok(p.get_item("grain") == 2, "paid at the end")
+	p._chore["t"] = 99.0; p._work_chore(0.1); ok(p.get_item("grain") == 0 and p.get_item("flour") == 2, "flour")
+	ok(C.why_not("리버사이드", C.act_of("리버사이드", "sweep")) == "", "sweeps"); C._done("리버사이드", C.act_of("리버사이드", "sweep")); ok(C.why_not("리버사이드", C.act_of("리버사이드", "sweep")) != "", "not twice")
+	# 나머지 일들도 끝까지
+	p.equipped = "club"; p.weapons = {"club": 5, "crowbar": 100}; var worked := 0
+	for n in Crafts.LIST:
+		for a in Crafts.LIST[n]["acts"]:
+			if not C.spots().has(n) or C.when(n, a["id"]) >= 0.0: continue
+			if a.has("after") and C.when(n, a["after"]) < 0.0: ok(false, "%s after %s" % [a["id"], a["after"]])
+			for id in a.get("need", {}): p.add_item(id, a["need"][id])
+			if a.has("have") and p.get_item(a["have"]) == 0: p.add_item(a["have"], 3)
+			if a["id"] == "crop": w.now += Crafts.DAY + 1.0
+			if a.get("same", "") != "" or a.has("every"): w.now += Crafts.DAY
+			if a.get("hot", false): C.hot_until = w.now + 10.0
+			w.darkness = 0.9 if a.get("night", false) else 0.4; w.rain = 0.0
+			var car: Vehicle = null
+			if a.get("fx", "") in ["tune", "jump"]:
+				ok(C.why_not(n, a) != "", "nothing parked"); car = Vehicle.new(); car.world = w; car.kind = "motorcycle" if a["fx"] == "tune" else "suv"; car.position = p.position + Vector2(80, 0); m.vehicles.add_child(car); car.cond["battery"] = 0.1
+			var had: Dictionary = {}; for id in a.get("make", {}): had[id] = p.get_item(id)
+			var said := [""]; var hear := func(t): said[0] = t
+			p.message.connect(hear); ok(C.why_not(n, a) == "", "%s %s: %s" % [n, a["id"], C.why_not(n, a)]); C._done(n, a); p.message.disconnect(hear)
+			ok(said[0] != "", "%s %s → %s" % [n, a["id"], said[0]]); worked += 1; p.health = 100.0
+			for id in had: ok(p.get_item(id) > int(had[id]) or id.begins_with("w:"), "%s gives %s" % [a["id"], id])
+			if car != null: ok(car.part("battery") == 1.0, "charged"); m.vehicles.remove_child(car); car.free()
+	ok(p.weapons["club"] == 60, "sharpened"); ok(worked > 40, "%d jobs done" % worked); clear_out(m)
+	# 정각의 종
+	if C.spots().has("체스터필드"):
+		C.tied = false; var at := Rect2(C.spots()["체스터필드"]).get_center() * 48.0; p.position = at; var heard := [0]; var f := func(_q, _r): heard[0] += 1
+		w.noise.connect(f); C._hour = 3; w.now = 4 * Crafts.HOUR + 1.0; C._chime(); C._chime(); ok(heard[0] == 1, "strikes once"); C.tied = true; w.now += Crafts.HOUR; C._chime(); ok(heard[0] == 1, "tied up"); w.noise.disconnect(f)
+	# 물건 쓰기
+	p.near_trader = false; p.stuff["silver"] = 1; Items.use(p, "silver"); ok(p.stuff.get("silver", 0) == 1, "nobody to buy"); p.near_trader = true; var cash: int = p.money; Items.use(p, "silver"); ok(p.money == cash + Items.SILVER, "sold")
+	m.corpses.list.clear(); m.corpses.add(p.position + Vector2(40, 0), Vector2.RIGHT, "walker", w.floors.now); p.stuff["lime"] = 1; Items.use(p, "lime"); ok(m.corpses.list.is_empty() and p.stuff.get("lime", 0) == 0, "limed")
+	var data: Dictionary = JSON.parse_string(JSON.stringify(C.to_save())); var was: Dictionary = C.log.duplicate(); C.from_save(data); ok(C.log.size() == was.size() and C.tied and absf(C.when("체스터필드", "fix") - float(was["체스터필드/fix"])) < 0.1, "saved")

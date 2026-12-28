@@ -5,6 +5,7 @@ extends RefCounted
 ##   group = 소지품 창의 묶음 (bag_panel.gd의 GROUPS), use = 쓰기 단추의 글 (없으면 재료),
 ##   price = 거점에서 파는 값 (없으면 안 팔아요), rep = 그 값에 필요한 평판
 
+const SILVER := 60               # 은덩이 하나의 값
 const LIST := {
 	# 약
 	"disinfect": {"name": "소독약", "weight": 0.2, "color": "b8d4c8", "group": "t", "use": "소독", "price": 18, "rep": 0, "note": "더러워진 상처를 씻는다. 곪기 전에 쓰는 게 좋다"},
@@ -40,6 +41,16 @@ const LIST := {
 	"driedfish": {"name": "말린 생선", "weight": 0.15, "color": "9a8a70", "group": "d", "use": "먹기", "eat": [22, -6, 1], "note": "가볍고 안 상한다"},
 	"driedfruit": {"name": "말린 과일", "weight": 0.1, "color": "9a4a30", "group": "d", "use": "먹기", "eat": [15, -2, 5], "note": "달고 안 상한다"},
 	"kimchi": {"name": "김치", "weight": 0.3, "color": "c8341e", "group": "d", "use": "먹기", "eat": [16, 2, 8], "keep": 160000.0, "price": 10, "rep": 5, "say": "아삭하고 매콤하다. 집 생각이 난다", "note": "오래 두고 먹는다"},
+	# 작은 마을에서 만드는 것들 (crafts.gd)
+	"grain": {"name": "곡식 자루", "weight": 0.8, "color": "d8b45a", "group": "d", "note": "빻으면 가루가 된다. 물레방아가 있는 마을이 있다던데"},
+	"flour": {"name": "밀가루", "weight": 0.6, "color": "f0ead8", "group": "d", "note": "물과 화덕이 있으면 빵이 된다"},
+	"bread": {"name": "빵", "weight": 0.3, "color": "c88a48", "group": "d", "use": "먹기", "eat": [34, -4, 10], "keep": 40000.0, "price": 14, "rep": 5, "say": "겉은 바삭하고 속은 부드럽다", "note": "닷새쯤은 간다"},
+	"honey": {"name": "꿀", "weight": 0.3, "color": "e0a020", "group": "d", "use": "먹기", "eat": [16, 2, 14], "price": 18, "rep": 5, "say": "혀끝이 녹는다", "note": "영영 안 상한다"},
+	"cheese": {"name": "치즈", "weight": 0.4, "color": "f0c850", "group": "d", "use": "먹기", "eat": [28, -2, 8], "keep": 130000.0, "price": 16, "rep": 5, "say": "짭짤하고 고소하다", "note": "보름은 간다"},
+	"cider": {"name": "사과즙", "weight": 0.5, "color": "d89a3a", "group": "d", "use": "마시기", "eat": [8, 36, 9], "keep": 60000.0, "left": "bottle", "price": 12, "rep": 0, "say": "새콤하고 시원하다", "note": "갓 짠 것"},
+	"rosewater": {"name": "장미수", "weight": 0.3, "color": "f0a8b8", "group": "o", "use": "바르기", "price": 20, "rep": 5, "note": "땀내와 피 냄새를 덮는다"},
+	"lime": {"name": "석회 자루", "weight": 1.2, "color": "ecece4", "group": "o", "use": "뿌리기", "price": 15, "rep": 0, "note": "둘레에 누운 시체에 뿌리면 썩은 내가 사라진다"},
+	"silver": {"name": "은덩이", "weight": 0.4, "color": "c8d0d8", "group": "o", "use": "팔기", "note": "상인 곁에서 판다"},
 	"fruitwine": {"name": "과일주", "weight": 0.5, "color": "8a2a4a", "group": "d", "use": "마시기", "eat": [2, 8, 14], "drunk": 26.0, "left": "bottle", "price": 26, "rep": 10, "say": "달큰하게 취기가 오른다", "note": "마음은 풀리지만 손이 흔들린다"},
 	"soju": {"name": "소주", "weight": 0.4, "color": "7ab88a", "group": "d", "use": "마시기", "eat": [0, 4, 12], "drunk": 34.0, "left": "glassbottle", "price": 12, "rep": 0, "say": "캬, 목이 뜨겁다", "note": "마음은 풀리지만 손이 흔들린다. 상처를 씻는 데도 쓴다"},
 	"rotten": {"name": "상한 음식", "weight": 0.4, "color": "5a6a3a", "group": "d", "note": "못 먹는다. 돼지 먹이나 낚시 미끼로는 쓴다"},
@@ -176,6 +187,26 @@ static func use(p: Player, id: String) -> String:
 			return p.music.strum(id)
 		"피우기":
 			return p.vit.meditate()
+		"바르기":
+			p.add_item(id, -1)
+			p.vit.dirt = maxf(0.0, p.vit.dirt - 45.0)
+			p.vit.guts = 0.0
+			p.vit.cheer(10.0)
+			return "장미 냄새가 난다. 잠깐 다른 세상 같다"
+		"팔기":
+			if not p.near_trader:
+				return "사 줄 사람이 곁에 없다"
+			p.add_item(id, -1)
+			p.money += SILVER
+			Sfx.play("coin", p.position)
+			return "은덩이를 %d원에 넘겼다" % SILVER
+		"뿌리기" when id == "lime":
+			var n := p.corpses.lime(p.position) if p.corpses != null else 0
+			if n == 0:
+				return "뿌릴 시체가 곁에 없다"
+			p.add_item(id, -1)
+			Sfx.play("spray", p.position, -6.0)
+			return "하얀 가루를 덮었다. 냄새가 가라앉는다"
 		"뿌리기":
 			var n := p.fire.spray(p.position, p._aim_dir())
 			if randf() < 0.22:
