@@ -2,6 +2,7 @@
   godot --path . -s res://tools/art/bake_props.gd -- <폴더> ride
   godot --path . -s res://tools/art/bake_props.gd -- <폴더2> venue
   python tools/art/ride.py <폴더> assets/art <폴더2>      폴더2 = 경기장과 볼링장의 큰 물건들 (venue_props.gd)
+  python tools/art/ride.py + assets/art [<폴더3>]         있던 그림은 그대로 두고 간판 글씨와 폴더3의 것만 새로 넣어요
 ride.json: 이름 -> town.json과 같은 일곱 숫자. 게임에서는 무늬 자리의 x에 10을 더해서 구분해요 (iso_view.gd의 BOTH 셰이더)"""
 import glob, json, os, sys
 from multiprocessing import Pool
@@ -43,16 +44,35 @@ def words():
             im = im.crop(im.getbbox())
             a = np.asarray(im)
             made[f"vn_{kind}_{i}"] = (np.dstack([np.full((*a.shape, 3), 255, np.uint8), a]), 0, 0, 2)
+    # 축구장과 하키장은 bowls.gd의 표에서
+    towns = list(made and re.findall(r'"([^"]+)": \["', src[:src.index("\n}")]))
+    src = open("scripts/bowls.gd", encoding="utf-8").read()
+    src = src[src.index("const HOME"):]
+    town = ""
+    for line in src[:src.index("\n}")].split("\n"):
+        if m := re.match(r'\t"([^"]+)": \{$', line):
+            town = m[1]
+        elif m := re.match(r'\t\t"(\w+)": \{"team": "([^"]+)"', line):
+            im = Image.new("L", (1000, 90), 0)
+            ImageDraw.Draw(im).text((500, 41), f"{town} {m[2]} " + ("축구장" if m[1] == "kick" else "하키장"), font=ImageFont.truetype(FONT, 66), fill=255, anchor="mm")
+            a = np.asarray(im.crop(im.getbbox()))
+            made[f"vn_{m[1]}_{towns.index(town)}"] = (np.dstack([np.full((*a.shape, 3), 255, np.uint8), a]), 0, 0, 2)
     return made
+
+
+def kept(out):
+    """이미 모아 둔 그림들"""
+    sheet = np.asarray(Image.open(out + "/ride.png"))
+    return {name: (sheet[y:y + h, x:x + w], ax, ay, k) for name, (x, y, w, h, ax, ay, k) in json.load(open(out + "/ride.json")).items()}
 
 
 if __name__ == "__main__":
     raw, out = sys.argv[1:3]
-    things = {"bulb": (soft(48, 0.16, 0.42), 24, 24, 2), "pool": (soft(128, 0.0, 0.9), 64, 64, 1)}
+    things = kept(out) if raw == "+" else {"bulb": (soft(48, 0.16, 0.42), 24, 24, 2), "pool": (soft(128, 0.0, 0.9), 64, 64, 1)}
     with Pool(6) as pool:
         for one in pool.map(prop, sorted(glob.glob(raw + "/m_R*.png")), 1):
             things.update({k[2:].replace("_0/", "/") if k.count("/") else k: v for k, v in one.items() if not k.endswith("s")})
-        for one in pool.map(prop, sorted(glob.glob(sys.argv[3] + "/m_*.png")), 1):
+        for one in pool.map(prop, sorted(glob.glob(sys.argv[3] + "/m_*.png")) if len(sys.argv) > 3 else [], 1):
             things.update(one)
     things.update(words())
     WIDE, GAP, UNIT = 4096, 4, 4

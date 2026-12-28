@@ -92,7 +92,8 @@ const LIST := {
 	# 도시의 큰 경기장과 볼링장. 자리는 venue.gd가 골라요
 	"ball_0": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_1": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_2": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_3": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_4": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_5": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_6": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_7": {"name": "야구장", "how": "layout", "zombies": 0.9}, "ball_8": {"name": "야구장", "how": "layout", "zombies": 0.9},
 	"minor_0": {"name": "2군 야구장", "how": "layout", "zombies": 0.7}, "minor_1": {"name": "2군 야구장", "how": "layout", "zombies": 0.7}, "minor_2": {"name": "2군 야구장", "how": "layout", "zombies": 0.7}, "minor_3": {"name": "2군 야구장", "how": "layout", "zombies": 0.7},
-	"hoop_0": {"name": "농구장", "how": "layout", "zombies": 1.1}, "hoop_1": {"name": "농구장", "how": "layout", "zombies": 1.1}, "hoop_2": {"name": "농구장", "how": "layout", "zombies": 1.1}, "hoop_3": {"name": "농구장", "how": "layout", "zombies": 1.1},
+	"hoop_0": {"name": "농구장", "how": "layout", "zombies": 1.1}, "hoop_1": {"name": "농구장", "how": "layout", "zombies": 1.1},
+	"kick_0": {"name": "축구장", "how": "layout", "zombies": 0.9}, "kick_1": {"name": "축구장", "how": "layout", "zombies": 0.9}, "rink_0": {"name": "하키장", "how": "layout", "zombies": 1.0}, "rink_1": {"name": "하키장", "how": "layout", "zombies": 1.0},
 	"alley": {"name": "볼링장", "how": "layout", "zombies": 1.2},
 	# 큰 도시 바깥의 국제공항. 한 줄이 한 구역이에요 (airport.gd)
 	"air_land": {"name": "주차장", "how": "layout", "zombies": 0.7}, "air_term": {"name": "터미널", "how": "layout", "zombies": 1.4}, "air_apron": {"name": "주기장", "how": "layout", "zombies": 0.7},
@@ -103,7 +104,7 @@ const LIST := {
 
 ## 여러 구역에 걸친 장소: 왼쪽 위 구역에서 얼마나 떨어진 조각인지. CUT = 그 조각에서 없애는 안쪽 도로 (1 서쪽, 2 북쪽)
 const CAMPUS := {"univ_a": Vector2i(0, 0), "univ_b": Vector2i(1, 0), "univ_c": Vector2i(0, 1), "univ_d": Vector2i(1, 1)}
-const CUT := {"ball_1": 1, "ball_2": 1, "ball_3": 2, "ball_4": 3, "ball_5": 3, "ball_6": 2, "ball_7": 3, "ball_8": 3, "minor_1": 1, "minor_2": 2, "minor_3": 3, "hoop_1": 1, "hoop_2": 2, "hoop_3": 3,
+const CUT := {"ball_1": 1, "ball_2": 1, "ball_3": 2, "ball_4": 3, "ball_5": 3, "ball_6": 2, "ball_7": 3, "ball_8": 3, "minor_1": 1, "minor_2": 2, "minor_3": 3,
 	"univ_b": 1, "univ_c": 2, "univ_d": 3, "stad_b": 1, "stad_c": 2, "stad_d": 3,
 	"refi_b": 1, "refi_c": 1, "refi_d": 2, "refi_e": 3, "refi_f": 3, "refi_h": 1, "chip_b": 1, "chip_c": 2, "chip_d": 3, "steel_b": 1, "auto_b": 1, "power_b": 1, "redbridge_b": 3}
 
@@ -395,7 +396,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String, plan: Region)
 		"funfair": Funfair.lay(s, rng)
 		"zoo": Zoo.lay(s, rng)
 		"stad_a", "stad_b", "stad_c", "stad_d": Stadium.lay(s, rng, id)
-		_ when Venue.KIND.has(id.get_slice("_", 0)) or id == "alley":
+		_ when Venue.KIND.has(id.get_slice("_", 0)) or Bowls.has(id.get_slice("_", 0)) or id == "alley":
 			Venue.lay(s, rng, plan)
 		_ when id.begins_with("air_") or id.begins_with("mil_") or id.begins_with("hb_"):
 			Airport.lay(s, rng, plan)

@@ -2189,7 +2189,7 @@ func _join(made: Mesh2) -> void:
 func _drop_oldest(made: Dictionary, limit: int) -> void:
 	if made.size() < limit:
 		return
-	for cell: Vector2i in made:
+	for cell: Variant in made:
 		made.erase(cell)
 		return
 

@@ -16,7 +16,7 @@ const MARKS := {
 	"land_e": Color("ff7ac8"), "casinos": Color("ffd24a"), "mirror": Color("9ad8f0"), "lighthouse": Color("f0f0e8"), "redbridge_a": Color("e8583a"), "jazzsquare": Color("d8a63a"), "college": Color("c87a5a"), "fortress": Color("8a9aa8"),
 	"mills": Color("d8b88a"), "mine": Color("a86a4a"), "skygarden": Color("7ad08a"), "sheriffs": Color("c89a5a"), "springs": Color("6ac8c8"), "alpsquare": Color("a8c0d8"), "ranch": Color("a8c86a"), "roadside": Color("f0a0c0"), "hanokyard": Color("8a9aa8"),
 	"souvenirs": Color("e88ad0"), "strip": Color("ffb84a"), "frenchrow": Color("c89ae0"), "uniquarter": Color("d0a07a"), "hanokrow": Color("8a9aa8"), "flowercanal": Color("6ab0d8"), "fleamarket": Color("b8907a"), "greenrow": Color("8ad09a"),
-	"ball_0": Color("6ad07a"), "minor_0": Color("8ad09a"), "hoop_0": Color("f0904a"), "alley": Color("b090e8"),
+	"ball_0": Color("6ad07a"), "minor_0": Color("8ad09a"), "hoop_0": Color("f0904a"), "kick_0": Color("f2f2ea"), "rink_0": Color("8ad4f0"), "alley": Color("b090e8"),
 	"nightlife": Color("d070d8"), "park": Color("7fb860"), "lodge": Color("b98a5a"),
 }
 
@@ -314,7 +314,7 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 			var kind: String = plan.places[key]
 			if not MARKS.has(kind) and not kind.begins_with("heart_"):
 				continue
-			var at := to * (Vector2(key) + (Vector2.ONE if kind in ["univ_a", "stad_a", "chip_a", "minor_0", "hoop_0"] else Vector2(1.5, 1.5) if kind == "ball_0" else (Vector2(1.5, 1.0) if kind == "refi_a" else (Vector2(1.0, 0.5) if kind in ["refi_g", "steel_a", "auto_a", "power_a"] else Vector2(0.5, 0.5)))))
+			var at := to * (Vector2(key) + (Vector2.ONE * Venue.wide(plan.venues[key]["kind"], plan.venues[key]["name"]) * 0.5 if plan.venues.has(key) else Vector2.ONE if kind in ["univ_a", "stad_a", "chip_a"] else (Vector2(1.5, 1.0) if kind == "refi_a" else (Vector2(1.0, 0.5) if kind in ["refi_g", "steel_a", "auto_a", "power_a"] else Vector2(0.5, 0.5)))))
 			if not room.grow(20.0).has_point(at) or not maps.shows(key):
 				continue
 			_view.draw_circle(at, 5.5, Color(0.08, 0.08, 0.09, 0.85))

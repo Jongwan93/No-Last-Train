@@ -1,6 +1,7 @@
 class_name Venue
 extends RefCounted
-## 도시의 큰 경기장들. 큰 도시에는 아홉 구역짜리 야구장(ball)과 네 구역짜리 농구장(hoop), 중간 도시에는 네 구역짜리 2군 야구장(minor)이 있어요.
+## 도시의 큰 경기장들. 큰 도시에는 아홉 구역짜리 야구장(ball), 중간 도시에는 네 구역짜리 2군 야구장(minor)이 있어요.
+## 축구장, 농구장, 하키장은 도시마다 생김새가 달라서 bowls.gd가 맡고, 여기서는 넘겨주기만 해요.
 ## 관중석은 칸마다 상자를 쌓지 않고, "안쪽 난간에서 얼마나 바깥인지"(t)와 "난간을 따라 얼마나 갔는지"(s)로 매끄럽게 그려요.
 ## t와 s는 칸 모서리마다 미리 재어 두고(_field), 한 칸 안에서는 곧게 이어진 것으로 봐요. 그래서 이웃한 칸과 틈 없이 이어져요.
 ## lay는 다른 스레드에서 돌아가니 노드를 건드리면 안 돼요.
@@ -11,7 +12,6 @@ extends RefCounted
 const KIND := {
 	"ball": {"n": 3, "home": 50.0, "foul": 88.0, "deep": 16.0, "back": 14.0, "pull": 9.0, "round": 16.0, "end": 141, "deck": 26.0, "low": 14.0, "rim": 11.0, "gate": 5.0, "base": 24.0},
 	"minor": {"n": 2, "home": 30.0, "foul": 70.0, "deep": 11.0, "back": 10.0, "pull": 5.0, "round": 10.0, "end": 86, "deck": 15.0, "low": 15.0, "rim": 9.0, "gate": 4.0, "base": 24.0},
-	"hoop": {"n": 2, "mid": Vector2(62.0, 60.0), "half": Vector2(17.5, 11.0), "round": 5.0, "deck": 32.0, "low": 16.0},
 }
 const NAMES := {"ball": "야구장", "minor": "2군 야구장", "hoop": "농구장", "alley": "볼링장"}
 ## 도시 → [야구팀, 농구팀, 짙은 색, 밝은 색]. 모두 지어낸 팀이에요
@@ -40,15 +40,14 @@ static func claim(plan: Region) -> void:
 			continue
 		if rank >= 2:
 			_seat(plan, i, "ball", 0.62)
-			_seat(plan, i, "hoop", 0.45)
 		else:
 			_seat(plan, i, "minor", 0.6)
 		for k: int in [0, 1, 2, 3][rank]:
 			_seat(plan, i, "alley", 0.25 + 0.25 * k)
 
 
-static func wide(kind: String) -> int:
-	return int(KIND[kind]["n"]) if KIND.has(kind) else 1
+static func wide(kind: String, town := "") -> int:
+	return Bowls.size(town, kind) if Bowls.has(kind) else (int(KIND[kind]["n"]) if KIND.has(kind) else 1)
 
 
 static func _open(plan: Region, k: Vector2i, soft: bool) -> bool:
@@ -103,9 +102,11 @@ static func _open_wild(plan: Region, k: Vector2i) -> bool:
 ## 지도에 뜨는 이름 (도시마다 팀이 달라요)
 static func title(one: Dictionary) -> String:
 	var kind: String = one["kind"]
+	if Bowls.has(kind):
+		return Bowls.title(one)
 	if kind == "alley" or not TEAMS.has(one["name"]):
 		return NAMES[kind]
-	return "%s %s" % [TEAMS[one["name"]][int(kind == "hoop")], NAMES[kind]]
+	return "%s %s" % [TEAMS[one["name"]][0], NAMES[kind]]
 
 
 static func _team(one: Dictionary) -> Array:
@@ -142,25 +143,6 @@ static func _outfield(k: Dictionary, u: float, v: float) -> Vector2:
 	return Vector2(d.length() - far, (a - PI * 0.25) * (k["foul"] + k["deep"]))
 
 
-## 농구장: 마루 끝에서의 거리, 둘레를 따라 간 거리, 보는 사람 쪽일수록 1
-static func _bowl(k: Dictionary, u: float, v: float) -> Vector3:
-	var p: Vector2 = Vector2(u, v) - k["mid"]
-	var r: float = k["round"]
-	var core: Vector2 = k["half"] - Vector2(r, r)
-	var q: Vector2 = p.abs() - core
-	var out := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0))
-	var t := out.length() - r if out != Vector2.ZERO else maxf(q.x, q.y) - r
-	var n := Vector2(out.x * signf(p.x), out.y * signf(p.y)).normalized()
-	var s := 0.0
-	if q.x <= 0.0:
-		s = p.x * signf(p.y if p.y != 0.0 else 1.0)
-	elif q.y <= 0.0:
-		s = p.y * -signf(p.x) + 200.0
-	else:
-		s = 400.0 + (atan2(p.y - signf(p.y) * core.y, p.x - signf(p.x) * core.x) + PI) * (r + 20.0)
-	return Vector3(t, s, smoothstep(-0.6, 0.6, n.x + n.y))
-
-
 static var _made := {}                 # "종류:조각" → {"mask", "a", "b"}. 도시마다 모양이 같아서 한 번만 재요
 static var _lock := Mutex.new()
 
@@ -182,19 +164,15 @@ static func _measure(kind: String, part: Vector2i) -> Dictionary:
 	var a := PackedVector3Array()
 	var b := PackedVector3Array()
 	a.resize(65 * 65)
-	if kind != "hoop":
-		b.resize(65 * 65)
+	b.resize(65 * 65)
 	for y in 65:
 		for x in 65:
 			var u := float(part.x * 64 + x)
 			var v := float(part.y * 64 + y)
-			if kind == "hoop":
-				a[y * 65 + x] = _bowl(k, u, v)
-			else:
-				var p := _infield(k, u, v)
-				var q := _outfield(k, u, v)
-				a[y * 65 + x] = Vector3(p.x, p.y, 0.0)
-				b[y * 65 + x] = Vector3(q.x, q.y, 1.0)
+			var p := _infield(k, u, v)
+			var q := _outfield(k, u, v)
+			a[y * 65 + x] = Vector3(p.x, p.y, 0.0)
+			b[y * 65 + x] = Vector3(q.x, q.y, 1.0)
 	var mask := PackedByteArray()
 	mask.resize(4096)
 	for y in 64:
@@ -207,17 +185,6 @@ static func _mask(kind: String, k: Dictionary, u: int, v: int, a: PackedVector3A
 	var lo := minf(minf(a[i].x, a[i + 1].x), minf(a[i + 65].x, a[i + 66].x))
 	var hi := maxf(maxf(a[i].x, a[i + 1].x), maxf(a[i + 65].x, a[i + 66].x))
 	var deck: float = k["deck"]
-	if kind == "hoop":
-		if lo >= deck:
-			return 0
-		if hi <= 0.01:
-			return 3
-		var way := aisle(kind, u, v)
-		if hi > deck - 1.0:
-			return 3 if way >= 0 and lo < deck - 0.2 else 1      # 정문의 유리문
-		if lo >= float(k["low"]) + 1.0:
-			return 2
-		return 3 if way >= 0 else 1
 	var end := int(k["end"])
 	if u < end and v < end:
 		if hi > 0.02 and lo < deck:
@@ -241,13 +208,6 @@ static func _mask(kind: String, k: Dictionary, u: int, v: int, a: PackedVector3A
 
 ## 관중석을 가로지르는 통로의 번호. 아니면 -1
 static func aisle(kind: String, u: int, v: int) -> int:
-	if kind == "hoop":
-		var m: Vector2 = KIND["hoop"]["mid"]
-		if absf(u + 0.5 - m.x) < 2.0:
-			return 0 if v < m.y else 2
-		if absf(v + 0.5 - m.y) < 2.0:
-			return 3 if u < m.x else 1
-		return -1
 	var at: Array = [80, 114] if kind == "ball" else [58]
 	for i in at.size():
 		if u >= at[i] and u < at[i] + 3 and v < 60:
@@ -264,9 +224,12 @@ static func mask_at(world: WorldMap, cell: Vector2i) -> int:
 	var one: Dictionary = world.plan.venues.get(Vector2i(cell.x >> 6, cell.y >> 6), {})
 	if one.is_empty():
 		return Airport.mask_at(world, cell)
+	var i := (cell.y & 63) * 64 + (cell.x & 63)
+	if Bowls.has(one["kind"]):
+		return Bowls.shape(one, Vector2i(cell.x >> 6, cell.y >> 6) - one["at"])["mask"][i]
 	if not KIND.has(one["kind"]):
 		return 0
-	return shape(one["kind"], Vector2i(cell.x >> 6, cell.y >> 6) - one["at"])["mask"][(cell.y & 63) * 64 + (cell.x & 63)]
+	return shape(one["kind"], Vector2i(cell.x >> 6, cell.y >> 6) - one["at"])["mask"][i]
 
 
 ## 비를 안 맞는 자리인지: 위층 관중석 아래와 농구장 안
@@ -282,6 +245,9 @@ static func lay(s: Sector, rng: RandomNumberGenerator, plan: Region) -> void:
 	if kind == "alley":
 		_alley(s, rng)
 		return
+	if Bowls.has(kind):
+		Bowls.lay(s, rng, one)
+		return
 	var part: Vector2i = s.key - one["at"]
 	var n := wide(kind)
 	var o := Vector2i(one["at"]) * 64
@@ -296,9 +262,9 @@ static func lay(s: Sector, rng: RandomNumberGenerator, plan: Region) -> void:
 			s.set_tile(c, "J")
 			var j := (i >> 6) * 65 + (i & 63)
 			var t: float = form["a"][j].x
-			var low: bool = t < 2.0 if kind == "hoop" else (t < 1.0 and (form["b"][j].x < 3.0 or kind == "minor") or t >= 0.0 and t < 1.5)
+			var low: bool = t < 1.0 and (form["b"][j].x < 3.0 or kind == "minor") or t >= 0.0 and t < 1.5
 			s.things[c] = {"id": "bowl", "rot": 0, "under": ".", "low": low}
-		elif mask[i] == 0 and kind != "hoop" and _on_field(form, i):
+		elif mask[i] == 0 and _on_field(form, i):
 			s.set_tile(c, ",")
 	var put := func(id: String, u: int, v: int, turn := 0) -> void:
 		if s.has(o + Vector2i(u, v)):
@@ -306,7 +272,6 @@ static func lay(s: Sector, rng: RandomNumberGenerator, plan: Region) -> void:
 	match kind:
 		"ball": _ballpark(s, rng, o, put, one)
 		"minor": _minor(s, rng, o, put, one)
-		"hoop": _arena(s, rng, o, put, one)
 
 
 static func _on_field(form: Dictionary, i: int) -> bool:
@@ -366,11 +331,6 @@ const NOTES_BALL: Array[String] = [
 	"더그아웃 벽에 테이프로 붙인 종이\n\n라커룸 문은 안에서 잠갔다.\n방망이는 다 가져가도 된다.\n공은 소리가 멀리 가니 던져서 꾀어낼 때 써라.",
 	"표 뒷면의 글씨\n\n아빠랑 처음 온 야구장.\n끝나면 기념 공을 사 준댔다.\n아직 안 끝났다.",
 	"구내방송 원고\n\n3루 쪽 출구가 막혔습니다. 가운데 담장 문으로 천천히 나가 주십시오.\n\n'천천히'에 줄이 세 번 그어져 있다.",
-]
-const NOTES_HOOP: Array[String] = [
-	"작전판\n\n동그라미 다섯 개와 화살표.\n화살표는 모두 출구를 가리킨다.\n밑에 적혀 있다. 이번에는 진짜로 뛰어.",
-	"매점 냉장고에 붙은 종이\n\n정전 4일째. 핫도그는 버렸음.\n나초는 아직 괜찮음.\n나초만 먹은 지 6일째.",
-	"보안 일지\n\n남문 관중 1200명 내보냄.\n서문은 밖에서 들어오려는 사람이 더 많음.\n지붕이 있는 곳은 다들 안전한 줄 안다.",
 ]
 
 
@@ -528,42 +488,6 @@ static func _minor(s: Sector, rng: RandomNumberGenerator, o: Vector2i, put: Call
 		Traces.foe(s, Vector2i(s.ox + rng.randi_range(5, 58), s.oy + rng.randi_range(5, 58)))
 
 
-static func _arena(s: Sector, rng: RandomNumberGenerator, o: Vector2i, put: Callable, one: Dictionary) -> void:
-	for e: Array in [["hoopa", 45, 59, 0], ["hoopb", 77, 59, 0], ["scoretable", 57, 50, 0], ["hoopsign", 98, 118, 0], ["dunker", 108, 108, 0], ["ticketbox", 84, 112, 0], ["ticketbox", 115, 78, 1]]:
-		put.call(e[0], e[1], e[2], e[3])
-	# 한가운데 매달린 전광판은 머리 위에 있어서 밑으로 지나갈 수 있어요
-	if s.has(o + Vector2i(60, 58)):
-		Themes.over(s, o + Vector2i(60, 58), "jumbo", 0, 0, 99)
-	_concourse(s, rng, o, [[50, 23, 0], [70, 23, 0], [18, 50, 1], [18, 68, 1], [50, 94, 0], [70, 94, 0], [102, 50, 1], [102, 68, 1]])
-	_build(s, rng, o, Rect2i(5, 106, 20, 16), "teamstore", 1)
-	_park(s, rng, o, Rect2i(30, 108, 50, 15), 0.4)
-	_park(s, rng, o, Rect2i(5, 5, 30, 12), 0.35)
-	for r: Rect2i in [Rect2i(112, 8, 12, 40), Rect2i(112, 92, 12, 12), Rect2i(5, 20, 8, 24)]:
-		_grove(s, rng, o, r, 0.08)
-	_notes(s, o, NOTES_HOOP, [Vector2i(58, 53), Vector2i(66, 92), Vector2i(62, 100)])
-	if int(one["look"]) % 2 == 0:
-		# 마루 위의 간이침대 줄
-		for i in 24:
-			var at := Vector2i(50 + (i % 8) * 3, 54 + (i / 8) * 4)
-			if absi(at.x - 62) > 2:
-				_things(s, o, [["cot" if posmod(hash([i, 7]), 7) else "bodybag", at.x, at.y, 0]])
-		_things(s, o, [["table", 52, 67, 0], ["table", 53, 67, 0], ["bucket", 55, 67, 0], ["board", 71, 67, 0, {"text": "침대 배정표\n\n줄마다 이름이 있고, 이름마다 줄이 그어져 있다.\n마지막 줄만 깨끗하다."}]])
-		for i in 5:
-			var c := o + Vector2i(rng.randi_range(48, 76), rng.randi_range(53, 67))
-			if s.has(c):
-				Traces.pile(s, c, Stadium._relief(rng))
-	for i in 40:
-		var c := Vector2i(s.ox + rng.randi_range(2, 61), s.oy + rng.randi_range(2, 61))
-		var m: int = shape("hoop", s.key - one["at"])["mask"][(c.y & 63) * 64 + (c.x & 63)]
-		if m >= 2 and s.tile_at(c) == ".":
-			if rng.randf() < 0.45:
-				Traces.foe(s, c, "walker~" if rng.randf() < 0.5 else "walker")
-			elif rng.randf() < 0.5:
-				Traces.put(s, c, ["trash", "luggage"][rng.randi_range(0, 1)])
-			else:
-				Traces.pile(s, c, _snack(rng))
-
-
 # ---------------------------------------------------------------- 볼링장
 
 ## 볼링장의 방: 핀 뒤의 정비 통로, 왼쪽에 늘어선 뒷방들, 나머지는 통째로 레인 홀
@@ -692,15 +616,10 @@ const BANDS := {
 	"minor:b:0": [["floor", 0.0, 0.5, 40.0, 40.0], ["grass", 0.5, 5.5, 36.0, 48.0], ["grass", 5.5, 9.0, 48.0, 0.0]],
 	"minor:b:2": [["floor", 0.0, 0.5, 14.0, 14.0], ["grass", 0.5, 5.5, 12.0, 14.0], ["grass", 5.5, 9.0, 14.0, 0.0]],
 	"minor:rail": [["wall", 0.0, "pad", 0.0, 34.0], ["floor", 0.0, 1.0, 34.0, 34.0]],
-	"hoop:a:0": [["face", 32.0, "curtain", 0.0, 372.0], ["face", 32.0, "crown", 372.0, 412.0], ["shell", -99.0, 32.0, 412.0, 412.0]],
-	"hoop:a:1": [["wall", 0.0, "pad", 0.0, 14.0], ["seat", 0.0, 15.0, 14.0, 172.0], ["floor", 15.0, 17.0, 172.0, 172.0], ["wall", 17.0, "suite", 172.0, 234.0], ["wall", 17.0, "ribbon", 234.0, 250.0],
-		["seat", 17.0, 29.0, 250.0, 470.0], ["wall", 29.0, "plain", 470.0, 500.0], ["floor", 29.0, 31.0, 500.0, 500.0], ["floor", 31.0, 32.0, 24.0, 24.0], ["face", 32.0, "stub", 0.0, 24.0]],
-	"hoop:a:2": [["wall", 0.0, "pad", 0.0, 14.0], ["seat", 0.0, 15.0, 14.0, 14.0], ["floor", 15.0, 17.0, 14.0, 14.0], ["wall", 31.0, "plain", 0.0, 40.0], ["floor", 31.0, 32.0, 40.0, 40.0], ["face", 32.0, "stub", 0.0, 40.0]],
 }
-const DOME := 104.0                    # 농구장 지붕 한가운데가 솟은 높이
 
 
-## 경기장마다 지금 보여 주는 모습: 0 그대로, 1 지붕을 걷은 농구장, 2 낮게 자른 모습 (내가 안이나 뒤에 있을 때)
+## 경기장마다 지금 보여 주는 모습: 0 그대로, 1 지붕을 걷은 모습 (bowls.gd), 2 낮게 자른 모습 (내가 안이나 뒤에 있을 때)
 static func looks(v: IsoView) -> void:
 	v.venue_mode.clear()
 	v.venue_boards.clear()
@@ -709,10 +628,19 @@ static func looks(v: IsoView) -> void:
 		return
 	var here := v.world.cell_of(v.player.position)
 	var up: bool = v.player.level > 0 or v.player.flying or v.world.floors.now > 0 or here.y < 0
-	for y in range(-3, 2):
-		for x in range(-3, 2):
+	for y in range(-4, 2):
+		for x in range(-4, 2):
 			var one: Dictionary = plan.venues.get(Vector2i(here.x >> 6, here.y >> 6) + Vector2i(x + 1, y + 1), {})
-			if one.is_empty() or not KIND.has(one["kind"]) or v.venue_mode.has(one["at"]):
+			if one.is_empty() or v.venue_mode.has(one["at"]):
+				continue
+			if Bowls.has(one["kind"]):
+				var o := Vector2i(one["at"]) * 64
+				for e: Array in Bowls.extras(one):
+					var c := o + Vector2i((e[1] as Vector2).floor())
+					v.venue_boards.get_or_add(c.x + c.y, []).append({"of": one, "extra": e})
+				v.venue_mode[one["at"]] = Vector2i.ZERO if up else Bowls.look(one, here - o)
+				continue
+			if not KIND.has(one["kind"]):
 				continue
 			var d := board_cell(one)
 			v.venue_boards.get_or_add(d.x + d.y, []).append(one)
@@ -725,13 +653,6 @@ static func _look(one: Dictionary, p: Vector2i) -> Vector2i:
 	var u := p.x + 0.5
 	var w := p.y + 0.5
 	var deck: float = k["deck"]
-	if kind == "hoop":
-		var b := _bowl(k, u, w)
-		if b.x < 1.5:
-			return Vector2i(1, 1)
-		if b.x < deck:
-			return Vector2i(2, 2)
-		return Vector2i(2, 2) if b.z < 0.35 and b.x < deck + 22.0 else Vector2i.ZERO
 	var a := _infield(k, u, w)
 	var b := _outfield(k, u, w)
 	var out := Vector2i.ZERO
@@ -796,6 +717,9 @@ static func _cell(v: IsoView, one: Dictionary, cell: Vector2i, mode: Vector2i) -
 	if one["kind"] == "port":
 		Airport.cell(v, one, cell, mode.x)
 		return
+	if Bowls.has(one["kind"]):
+		Bowls.cell(v, one, cell, mode.x)
+		return
 	var part := Vector2i(cell.x >> 6, cell.y >> 6) - Vector2i(one["at"])
 	var kind: String = one["kind"]
 	var n := wide(kind)
@@ -805,7 +729,7 @@ static func _cell(v: IsoView, one: Dictionary, cell: Vector2i, mode: Vector2i) -
 	var x := cell.x & 63
 	var y := cell.y & 63
 	var m: int = form["mask"][y * 64 + x]
-	if m == 0 or kind == "hoop" and mode.x == 2 and m != 1 or kind == "hoop" and mode.x == 1 and m == 3:
+	if m == 0:
 		return
 	var i := y * 65 + x
 	var k: Dictionary = KIND[kind]
@@ -814,7 +738,7 @@ static func _cell(v: IsoView, one: Dictionary, cell: Vector2i, mode: Vector2i) -
 	var a: PackedVector3Array = form["a"]
 	var side := "a"
 	var rail := kind == "minor" and maxi(u, w) >= int(k["end"])
-	if kind != "hoop" and (maxf(maxf(a[i].x, a[i + 1].x), maxf(a[i + 65].x, a[i + 66].x)) <= 0.02 or maxi(u, w) >= int(k["end"]) and form["b"][i + 66].x > 0.0):
+	if (maxf(maxf(a[i].x, a[i + 1].x), maxf(a[i + 65].x, a[i + 66].x)) <= 0.02 or maxi(u, w) >= int(k["end"]) and form["b"][i + 66].x > 0.0):
 		a = form["b"]
 		side = "b"
 	if m == 2 and mode.x == 2:
@@ -844,9 +768,8 @@ static func _cell(v: IsoView, one: Dictionary, cell: Vector2i, mode: Vector2i) -
 		lo = minf(lo, e.x)
 		hi = maxf(hi, e.x)
 	var flat := mode.x == 2 if side == "a" else mode.y == 2
-	_near = kind == "hoop" and mode.x == 1
 	# 끝이나 통로 옆의 드러난 벽
-	if side == "a" and name != "minor:rail" and not (kind == "hoop" and mode.x == 0):
+	if side == "a" and name != "minor:rail":
 		_ends(v, form, kind, bands, cell, x, y, m, p, q)
 	for j in bands.size():
 		var b: Array = bands[j if toward else bands.size() - 1 - j]
@@ -854,7 +777,7 @@ static func _cell(v: IsoView, one: Dictionary, cell: Vector2i, mode: Vector2i) -
 			"seat":
 				if hi > b[1] and lo < b[2]:
 					_seats(v, p, q, b, ink, glow, grad, toward, flat)
-			"floor", "roof", "grass", "shell":
+			"floor", "roof", "grass":
 				if hi > b[1] and lo < b[2]:
 					_plane(v, p, q, b, ink, glow, cell)
 			"wall":
@@ -865,15 +788,9 @@ static func _cell(v: IsoView, one: Dictionary, cell: Vector2i, mode: Vector2i) -
 					_wall(v, p, q, b[1], b[2], b[3], b[4], grad, ink, glow)
 
 
-## 모서리의 높이. 농구장에서 보는 사람 쪽은 낮게 지어 안이 보여요
+## 모서리의 높이
 static func _z(q: Vector3, b: Array) -> float:
-	var z := lerpf(b[3], b[4], clampf((q.x - b[1]) / maxf(b[2] - b[1], 0.001), 0.0, 1.0))
-	if b[0] == "shell":
-		return b[3] + DOME * (1.0 - pow(clampf((q.x + 11.0) / 43.0, 0.0, 1.0), 2.0))
-	return z * lerpf(1.0, 0.3, q.z) if _near else z
-
-
-static var _near := false              # 농구장 안을 그리는 중 (앞쪽을 낮춰요)
+	return lerpf(b[3], b[4], clampf((q.x - b[1]) / maxf(b[2] - b[1], 0.001), 0.0, 1.0))
 
 
 ## 다각형에서 어느 값(which: 0 = t, 1 = s)이 a와 b 사이인 부분만
@@ -938,8 +855,6 @@ static func _plane(v: IsoView, p: PackedVector2Array, q: PackedVector3Array, b: 
 	match String(b[0]):
 		"roof":
 			col = Color("d9dbd8").darkened(0.015 * (h % 3))
-		"shell":
-			col = Color("c9ced0").lerp(ink, 0.12)
 		"grass":
 			col = Color("55713a").lerp(Color("6d8248"), 0.12 * (h % 5)).darkened(0.12 if b[3] > b[4] else 0.0)
 	if v.world.season == 3:
@@ -952,24 +867,8 @@ static func _plane(v: IsoView, p: PackedVector2Array, q: PackedVector3Array, b: 
 		for c: float in [b[1] + 0.02, (b[1] + b[2]) * 0.5]:
 			_stripe(v, p2, q2, c, b, col.darkened(0.2), 1.5)
 		_seams(v, p2, q2, 6.0, b, col.darkened(0.13))
-	elif b[0] == "shell":
-		for i in 9:
-			_stripe(v, p2, q2, -10.0 + i * 5.0, b, col.darkened(0.12 if i % 2 else 0.2), 1.4)
-		_seams(v, p2, q2, 5.0, b, col.darkened(0.1))
-		_ring(v, p2, q2, 27.0, 29.5, b, glow.darkened(0.08))
-		_ring(v, p2, q2, 20.0, 24.0, b, Color("41525c"))      # 하늘빛이 드는 창
 	elif b[0] == "floor" and b[2] - b[1] > 1.5:
 		_stripe(v, p2, q2, b[2] - 0.08, b, col.darkened(0.35), 2.0)
-
-
-static func _ring(v: IsoView, p: PackedVector2Array, q: PackedVector3Array, a: float, c: float, b: Array, col: Color) -> void:
-	var cut := _clip(p, q, 0, a, c)
-	if cut[0].size() < 3:
-		return
-	var top := PackedVector2Array()
-	for i in cut[0].size():
-		top.append(v._iso_t(cut[0][i].x, cut[0][i].y) - Vector2(0, _z(cut[1][i], b)))
-	v._m.poly(top, col)
 
 
 static func _stripe(v: IsoView, p: PackedVector2Array, q: PackedVector3Array, c: float, b: Array, col: Color, w: float) -> void:
@@ -1018,7 +917,7 @@ static func _seats(v: IsoView, p: PackedVector2Array, q: PackedVector3Array, b: 
 		top.append(v._iso_t(p2[i].x, p2[i].y) - Vector2(0, _z(q2[i], b)))
 		lo = minf(lo, q2[i].x)
 		hi = maxf(hi, q2[i].x)
-	var snow: bool = v.world.season == 3 and b[1] < 1.0 and not _near
+	var snow: bool = v.world.season == 3 and b[1] < 1.0
 	var base := STONE.darkened(0.16)
 	v._m.poly(top, base.lerp(Color("eef3f8"), 0.6) if snow else base)
 	var block := floori(q2[0].y / PITCH)
@@ -1083,15 +982,11 @@ static func _wall(v: IsoView, p: PackedVector2Array, q: PackedVector3Array, c: f
 		return
 	var a := v._iso_t(e[0].x, e[0].y)
 	var d := v._iso_t(e[1].x, e[1].y)
-	var k0 := lerpf(1.0, 0.3, e[2].z) if _near else 1.0
-	var k1 := lerpf(1.0, 0.3, e[3].z) if _near else 1.0
 	var shade := 0.14 + 0.26 * clampf(n.x, 0.0, 1.0)
 	var quad := func(x0: float, x1: float, h0: float, h1: float, col: Color) -> void:
 		var l := a.lerp(d, x0)
 		var r := a.lerp(d, x1)
-		var kl := lerpf(k0, k1, x0)
-		var kr := lerpf(k0, k1, x1)
-		v._m.poly(PackedVector2Array([l - Vector2(0, h1 * kl), r - Vector2(0, h1 * kr), r - Vector2(0, h0 * kr), l - Vector2(0, h0 * kl)]), col.darkened(shade))
+		v._m.poly(PackedVector2Array([l - Vector2(0, h1), r - Vector2(0, h1), r - Vector2(0, h0), l - Vector2(0, h0)]), col.darkened(shade))
 	var s0: float = e[2].y
 	var s1: float = e[3].y
 	var long: float = e[0].distance_to(e[1])
@@ -1124,11 +1019,6 @@ static func _wall(v: IsoView, p: PackedVector2Array, q: PackedVector3Array, c: f
 			_each(s0, s1, 9.0, 6.0, func(x0: float, x1: float, i: int) -> void:
 				quad.call(x0, x1, z0 + 5.0, z1 - 5.0, (glow if i % 2 else ink.lightened(0.25)).darkened(0.45)))
 		"arcade": _arcade(quad, s0, s1, z1, ink)
-		"curtain": _curtain(quad, s0, s1, z0, z1, ink, glow)
-		"crown":
-			quad.call(0.0, 1.0, z0, z1, ink)
-			quad.call(0.0, 1.0, z0, z0 + 5.0, glow)
-			quad.call(0.0, 1.0, z1 - 4.0, z1, Color("e4e6e4"))
 
 
 ## s0에서 s1까지를 step마다 끊어, 앞쪽 wide만큼을 그려요. draw(시작, 끝, 몇 번째) — 시작과 끝은 이 토막 안에서 0 ~ 1
@@ -1170,32 +1060,6 @@ static func _arcade(quad: Callable, s0: float, s1: float, top: float, ink: Color
 	quad.call(0.0, 1.0, top - 7.0, top, Color("e0d6be"))
 
 
-## 유리벽과 비스듬한 쇠살 (농구장)
-static func _curtain(quad: Callable, s0: float, s1: float, z0: float, z1: float, ink: Color, glow: Color) -> void:
-	quad.call(0.0, 1.0, z0, z1, Color("33505e"))
-	var tall := (z1 - z0) / 7.0
-	_each(s0, s1, 1.0, 0.94, func(x0: float, x1: float, i: int) -> void:
-		for r in 7:
-			var h := posmod(i * 7 + r * 13 + (i * r) % 5, 9)
-			quad.call(x0, x1, z0 + tall * r + 2.0, z0 + tall * (r + 1) - 1.0, Color("2b4654").lerp(Color("8fb2be"), 0.08 * r + 0.035 * h)))
-	for r in range(1, 7):
-		quad.call(0.0, 1.0, z0 + tall * r - 2.0, z0 + tall * r + 2.0, Color("d4d8d6"))
-	_each(s0, s1, 0.25, 0.25, func(x0: float, x1: float, i: int) -> void:      # 엇갈려 오르는 굵은 살
-		var k := fposmod(i * 0.25, 12.0) / 12.0
-		for way: float in [k, 1.0 - k]:
-			var h := z0 + (z1 - z0) * way
-			quad.call(x0, x1, maxf(z0, h - 9.0), minf(z1, h + 9.0), Color("e6e8e4")))
-	quad.call(0.0, 1.0, z0, z0 + 14.0, Color("8a8c88"))
-	_each(s0, s1, 200.0, 2.0, func(x0: float, x1: float, _i: int) -> void: _door(quad, x0, x1, glow))
-	_each(s0 + 2.0, s1 + 2.0, 200.0, 2.0, func(x0: float, x1: float, _i: int) -> void: _door(quad, x0, x1, glow))
-
-
-## 네 방향의 유리 정문 (s가 0이나 200인 곳)
-static func _door(quad: Callable, x0: float, x1: float, glow: Color) -> void:
-	quad.call(x0, x1, 0.0, 96.0, Color("1b2328"))
-	quad.call(x0, x1, 88.0, 100.0, glow)
-
-
 ## 통로 옆과 관중석 끝의 드러난 벽: 옆 칸이 비었으면 이 칸의 오른쪽(+x)이나 아래(+y) 모서리에 세워요
 static func _ends(v: IsoView, form: Dictionary, kind: String, bands: Array, cell: Vector2i, x: int, y: int, m: int, p: PackedVector2Array, q: PackedVector3Array) -> void:
 	if m != 1 or p.size() != 4:
@@ -1231,6 +1095,8 @@ static func ground(v: IsoView, x: int, y: int, tile: String, one: Dictionary) ->
 	if one["kind"] == "alley" or not Art.ready():
 		return false
 	var kind: String = one["kind"]
+	if Bowls.has(kind):
+		return Bowls.ground(v, x, y, tile, one)
 	var part := Vector2i(x >> 6, y >> 6) - Vector2i(one["at"])
 	var form := shape(kind, part)
 	var i := (y & 63) * 65 + (x & 63)
@@ -1241,15 +1107,6 @@ static func ground(v: IsoView, x: int, y: int, tile: String, one: Dictionary) ->
 	var near := Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16)
 	var u := x - int(one["at"].x) * 64
 	var w := y - int(one["at"].y) * 64
-	if kind == "hoop":
-		var t: float = form["a"][i].x
-		if m == 0 or maxf(t, maxf(form["a"][i + 1].x, maxf(form["a"][i + 65].x, form["a"][i + 66].x))) > float(KIND[kind]["deck"]) - 0.01:
-			return false                 # 외벽이 지나는 칸은 바깥 땅이 보여요
-		if t < -0.5 and m == 3:
-			v._m.tiled(Art.at("floor_wood"), pts, near, Color("e6bf84") if absf(u + 0.5 - 62.0) < 14.0 and absf(w + 0.5 - 60.0) < 7.5 else Color(_team(one)[2]).lerp(Color("c8b8a0"), 0.3))
-		else:
-			v._m.tiled(Art.at("floor_tile"), pts, near, Color("b9b6ae") if (u / 4 + w / 4) % 2 else Color("aeaba4"))
-		return true
 	var rim: float = maxf(form["b"][i].x, form["b"][i + 66].x)
 	if m >= 1 and (maxf(form["a"][i].x, form["a"][i + 66].x) > 0.0 or rim < float(KIND[kind]["rim"]) and absf(form["b"][i].y) > float(KIND[kind]["gate"]) + 1.5):
 		v._m.tiled(Art.at("floor_bare"), pts, near, Color("9c9a92"))
@@ -1326,11 +1183,11 @@ static func _dirt(k: Dictionary, p: Vector2, a: float, b: float) -> float:
 static func paint(v: IsoView, key: Vector2i) -> void:
 	var c0 := key * IsoView.CHUNK
 	var one: Dictionary = v.world.plan.venues.get(Vector2i(c0.x >> 6, c0.y >> 6), {}) if v.world.plan != null and not v.world.test_map else {}
-	if one.is_empty() or not KIND.has(one["kind"]) or v.world.season == 3 and one["kind"] != "hoop":
+	if one.is_empty() or not KIND.has(one["kind"]) and not Bowls.has(one["kind"]) or v.world.season == 3 and not one["kind"] in ["hoop", "rink"]:
 		return
 	var o := Vector2(one["at"]) * 64.0
 	var box := Rect2(Vector2(c0) - o, Vector2.ONE * IsoView.CHUNK)
-	for e: Array in _lines(one):
+	for e: Array in Bowls.lines(one) if Bowls.has(one["kind"]) else _lines(one):
 		var a: Vector2 = e[0]
 		var b: Vector2 = e[1]
 		var n := maxi(1, ceili(a.distance_to(b) / 2.0))
@@ -1347,53 +1204,27 @@ static var _drawn := {}                # 종류와 색 → 줄들 [시작, 끝, 
 
 
 static func _lines(one: Dictionary) -> Array:
-	var name: String = one["kind"] + (one["name"] if one["kind"] == "hoop" else "")
+	var name: String = one["kind"]
 	if _drawn.has(name):
 		return _drawn[name]
 	var out: Array = []
 	var loop := func(list: Array, w: float, col: Color) -> void:
 		for i in list.size() - 1:
 			out.append([list[i], list[i + 1], w, col])
-	var arc := func(c: Vector2, r: float, a0: float, a1: float) -> Array:
-		var way: Array = []
-		var n := maxi(8, ceili(r * absf(a1 - a0) / 0.7))
-		for i in n + 1:
-			way.append(c + Vector2.from_angle(lerpf(a0, a1, float(i) / n)) * r)
-		return way
-	if one["kind"] == "hoop":
-		var m: Vector2 = KIND["hoop"]["mid"]
-		var ink := Color(_team(one)[2])
-		var L := Vector2(14.3, 7.6)
-		for s: float in [-1.0, 1.0]:
-			# 페인트 존은 팀 색으로
-			out.append([m + Vector2(s * L.x, 0), m + Vector2(s * (L.x - 5.8), 0), 4.9, Color(ink, 0.92)])
-			loop.call([m + Vector2(s * L.x, -2.45), m + Vector2(s * (L.x - 5.8), -2.45), m + Vector2(s * (L.x - 5.8), 2.45), m + Vector2(s * L.x, 2.45)], 0.09, Color.WHITE)
-			loop.call(arc.call(m + Vector2(s * (L.x - 5.8), 0), 1.8, 0.0, TAU), 0.09, Color.WHITE)
-			var hoop := m + Vector2(s * (L.x - 1.6), 0)
-			var half := acos(6.7 / 7.24)
-			loop.call([m + Vector2(s * L.x, -6.7), hoop + Vector2(-s * 7.24 * sin(half), -6.7)], 0.09, Color.WHITE)
-			loop.call([m + Vector2(s * L.x, 6.7), hoop + Vector2(-s * 7.24 * sin(half), 6.7)], 0.09, Color.WHITE)
-			var a0 := PI * 0.5 - half if s < 0.0 else PI * 0.5 + half
-			loop.call(arc.call(hoop, 7.24, -a0 if s < 0.0 else a0, a0 if s < 0.0 else TAU - a0), 0.09, Color.WHITE)
-		loop.call(arc.call(m, 1.8, 0.0, TAU), 0.09, Color.WHITE)
-		loop.call(arc.call(m, 0.75, 0.0, TAU), 1.5, Color(ink, 0.92))
-		loop.call([m + Vector2(0, -L.y), m + Vector2(0, L.y)], 0.09, Color.WHITE)
-		loop.call([m - L, m + Vector2(L.x, -L.y), m + L, m + Vector2(-L.x, L.y), m - L], 0.12, Color.WHITE)
-	else:
-		var k: Dictionary = KIND[one["kind"]]
-		var h := Vector2.ONE * float(k["home"])
-		var base: float = k["base"]
-		out.append([h + Vector2(1.4, 0), h + Vector2(k["foul"], 0), 0.16, LINE])
-		out.append([h + Vector2(0, 1.4), h + Vector2(0, k["foul"]), 0.16, LINE])
-		var turn := func(p: Vector2) -> Vector2: return h + p.rotated(PI * 0.25)      # 투수 쪽이 +x
-		for s: float in [-1.0, 1.0]:                                      # 타석
-			loop.call([Vector2(-0.95, s * 0.4), Vector2(0.95, s * 0.4), Vector2(0.95, s * 1.6), Vector2(-0.95, s * 1.6), Vector2(-0.95, s * 0.4)].map(turn), 0.11, LINE)
-		loop.call([Vector2(-0.95, -0.65), Vector2(-3.0, -0.65), Vector2(-3.0, 0.65), Vector2(-0.95, 0.65)].map(turn), 0.11, LINE)
-		out.append([turn.call(Vector2(-0.35, 0)), turn.call(Vector2(0.35, 0)), 0.6, Color("f6f4ec")])
-		for p: Vector2 in [Vector2(base, 0.2), Vector2(0.2, base), Vector2(base, base)]:
-			out.append([h + p - Vector2(0.35, 0), h + p + Vector2(0.35, 0), 0.7, Color("f6f4ec")])
-		var mound: float = base * 0.755
-		out.append([turn.call(Vector2(mound, -0.35)), turn.call(Vector2(mound, 0.35)), 0.2, Color("f6f4ec")])
+	var k: Dictionary = KIND[one["kind"]]
+	var h := Vector2.ONE * float(k["home"])
+	var base: float = k["base"]
+	out.append([h + Vector2(1.4, 0), h + Vector2(k["foul"], 0), 0.16, LINE])
+	out.append([h + Vector2(0, 1.4), h + Vector2(0, k["foul"]), 0.16, LINE])
+	var turn := func(p: Vector2) -> Vector2: return h + p.rotated(PI * 0.25)      # 투수 쪽이 +x
+	for s: float in [-1.0, 1.0]:                                      # 타석
+		loop.call([Vector2(-0.95, s * 0.4), Vector2(0.95, s * 0.4), Vector2(0.95, s * 1.6), Vector2(-0.95, s * 1.6), Vector2(-0.95, s * 0.4)].map(turn), 0.11, LINE)
+	loop.call([Vector2(-0.95, -0.65), Vector2(-3.0, -0.65), Vector2(-3.0, 0.65), Vector2(-0.95, 0.65)].map(turn), 0.11, LINE)
+	out.append([turn.call(Vector2(-0.35, 0)), turn.call(Vector2(0.35, 0)), 0.6, Color("f6f4ec")])
+	for p: Vector2 in [Vector2(base, 0.2), Vector2(0.2, base), Vector2(base, base)]:
+		out.append([h + p - Vector2(0.35, 0), h + p + Vector2(0.35, 0), 0.7, Color("f6f4ec")])
+	var mound: float = base * 0.755
+	out.append([turn.call(Vector2(mound, -0.35)), turn.call(Vector2(mound, 0.35)), 0.2, Color("f6f4ec")])
 	_drawn[name] = out
 	return out
 
@@ -1406,40 +1237,40 @@ static func board_cell(one: Dictionary) -> Vector2i:
 	match String(one["kind"]):
 		"ball": return o + Vector2i(131, 131)
 		"minor": return o + Vector2i(93, 93)
-	return o + Vector2i(101, 92)
+	return o
 
 
 ## 보는 사람을 똑바로 향한 간판이라 그림을 안 기울여요. 내가 뒤에 있으면 비쳐 보여요
 static func board(v: IsoView, one: Dictionary) -> void:
+	if one.has("extra"):
+		Bowls.extra(v, one["of"], one["extra"])
+		return
 	var kind: String = one["kind"]
 	var mode: Vector2i = v.venue_mode.get(one["at"], Vector2i.ZERO)
-	if kind == "hoop" and mode.x != 0:
-		return
 	var c := board_cell(one)
 	var at := v._iso_t(c.x + 0.5, c.y + 0.5)
 	var team := _team(one)
 	var ink := Color(team[2])
 	var glow := Color(team[3])
-	var big := {"ball": Vector2(520, 150), "minor": Vector2(300, 84), "hoop": Vector2(640, 104)}[kind] as Vector2
-	var z := {"ball": 168.0, "minor": 104.0, "hoop": 250.0}[kind] as float
+	var big := {"ball": Vector2(520, 150), "minor": Vector2(300, 84)}[kind] as Vector2
+	var z := {"ball": 168.0, "minor": 104.0}[kind] as float
 	var body := v._iso(v.player.position)
-	var behind: bool = kind != "hoop" and v.player.level == 0 and absf(body.x - at.x) < big.x * 0.5 + 20.0 and body.y < at.y and body.y > at.y - z - big.y - 40.0
+	var behind: bool = v.player.level == 0 and absf(body.x - at.x) < big.x * 0.5 + 20.0 and body.y < at.y and body.y > at.y - z - big.y - 40.0
 	var alpha := 0.3 if behind else 1.0
 	var from := v._m.cols.size()
 	var rect := func(x0: float, x1: float, z0: float, z1: float, col: Color) -> void:
 		v._m.poly(PackedVector2Array([at + Vector2(x0, -z1), at + Vector2(x1, -z1), at + Vector2(x1, -z0), at + Vector2(x0, -z0)]), Color(col, col.a * alpha))
 	var w := big.x * 0.5
-	if kind != "hoop":
-		var legs := 4 if kind == "ball" else 2
-		for i in legs:                  # 벽돌 기둥 사이로 드나들어요
-			var x := lerpf(-w + 22.0, w - 22.0, float(i) / (legs - 1))
-			rect.call(x - 20.0, x + 20.0, 0.0, z, BRICK.darkened(0.1))
-			rect.call(x + 6.0, x + 20.0, 0.0, z, BRICK.darkened(0.26))
-			for r in int(z / 18.0):
-				rect.call(x - 20.0, x + 20.0, r * 18.0, r * 18.0 + 1.0, BRICK.darkened(0.34))
-			rect.call(x - 24.0, x + 24.0, 0.0, 14.0, Color("a8a294"))
-			rect.call(x - 24.0, x + 24.0, z - 10.0, z, Color("d8ccb2"))
-	rect.call(-w - 8.0, w + 8.0, z - 6.0, z + big.y + 8.0, Color("d8ccb2") if kind != "hoop" else Color("e8eae6"))
+	var legs := 4 if kind == "ball" else 2
+	for i in legs:                  # 벽돌 기둥 사이로 드나들어요
+		var x := lerpf(-w + 22.0, w - 22.0, float(i) / (legs - 1))
+		rect.call(x - 20.0, x + 20.0, 0.0, z, BRICK.darkened(0.1))
+		rect.call(x + 6.0, x + 20.0, 0.0, z, BRICK.darkened(0.26))
+		for r in int(z / 18.0):
+			rect.call(x - 20.0, x + 20.0, r * 18.0, r * 18.0 + 1.0, BRICK.darkened(0.34))
+		rect.call(x - 24.0, x + 24.0, 0.0, 14.0, Color("a8a294"))
+		rect.call(x - 24.0, x + 24.0, z - 10.0, z, Color("d8ccb2"))
+	rect.call(-w - 8.0, w + 8.0, z - 6.0, z + big.y + 8.0, Color("d8ccb2"))
 	rect.call(-w, w, z, z + big.y, ink)
 	rect.call(-w + 7.0, w - 7.0, z + 7.0, z + 9.0, glow)
 	rect.call(-w + 7.0, w - 7.0, z + big.y - 9.0, z + big.y - 7.0, glow)
@@ -1470,8 +1301,10 @@ static func board(v: IsoView, one: Dictionary) -> void:
 static func talls(world: WorldMap, sec: Sector) -> Array:
 	var one: Dictionary = world.plan.venues.get(sec.key, {}) if world.plan != null else {}
 	var out: Array = []
-	if one.is_empty() or not KIND.has(one["kind"]):
+	if one.is_empty() or not KIND.has(one["kind"]) and not Bowls.has(one["kind"]):
 		return out
+	if Bowls.has(one["kind"]):
+		return Bowls.talls(world, sec, one)
 	var form := shape(one["kind"], sec.key - one["at"])
 	sec.venue = one
 	sec.venue_mask = form["mask"]
@@ -1485,7 +1318,7 @@ static func talls(world: WorldMap, sec: Sector) -> Array:
 				if form["mask"][y * 64 + x] == 0:
 					continue
 				var t: float = form["a"][y * 65 + x].x
-				high = maxf(high, 520.0 if kind == "hoop" else (130.0 if t < 0.0 else (620.0 if kind == "ball" else 262.0)))
+				high = maxf(high, 130.0 if t < 0.0 else (620.0 if kind == "ball" else 262.0))
 		var r := Rect2i(Vector2i(sec.ox, sec.oy) + from, Vector2i(16, 16))
 		if r.has_point(board_cell(one)):
 			high = maxf(high, 420.0)

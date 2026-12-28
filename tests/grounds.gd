@@ -48,21 +48,31 @@ func arena(m) -> void:
 		ok(got == [false, true, true, false], "north and west are walled up %s" % [got])
 		ok(at.keys().all(func(c): return Stadium.out_of(c.x - o.x, c.y - o.y) < 1.0), "asleep on the field")
 	await process_frame
-## 경기장과 볼링장: 큰 도시마다 야구장과 농구장, 중간 도시마다 2군 야구장, 큰 도시와 중간 도시마다 볼링장
+## 경기장과 볼링장: 큰 도시마다 야구장, 축구장, 농구장, 네 도시에는 하키장, 중간 도시마다 2군 야구장, 큰 도시와 중간 도시마다 볼링장
 func venues(m) -> void:
 	for sd in [777, 5, 91, 42]:
 		var p := Region.new(sd); var n := {}; var parts := {}
 		for k in p.venues:
-			var one: Dictionary = p.venues[k]; var town: Dictionary = p.town_at(k); var d: Vector2i = k - one["at"]; var w := Venue.wide(one["kind"])
+			var one: Dictionary = p.venues[k]; var town: Dictionary = p.towns[one["town"]]; var d: Vector2i = k - one["at"]; var w := Venue.wide(one["kind"], town["name"])
+			var out: bool = Bowls.has(one["kind"]) and p.kind_at(one["at"]) == Region.WILD
 			ok(d.x >= 0 and d.y >= 0 and d.x < w and d.y < w and p.venues.get(one["at"], {}) == one, "whole %s" % k) if d.x < 0 or d.y < 0 or d.x >= w or d.y >= w else null
-			if p.kind_at(k) == Region.WILD or p.is_wet(k) or p.shafts.has(k) or p.burrows.has(k) or p.sites.has(k): ok(false, "bad ground %s" % k)
+			if out != (p.kind_at(k) == Region.WILD) or p.town_at(k) != ({} if out else town) or p.canals.has(k) or p.ports.has(k) or p.is_wet(k) or p.shafts.has(k) or p.burrows.has(k) or p.sites.has(k): ok(false, "bad ground %s" % k)
 			if not n.has(town["name"]): n[town["name"]] = {"rank": int(town["rank"])}
 			parts[one["at"]] = parts.get(one["at"], 0) + 1
-			if k == one["at"]: n[town["name"]][one["kind"]] = n[town["name"]].get(one["kind"], 0) + 1
-		for at in parts: ok(parts[at] == Venue.wide(p.venues[at]["kind"]) ** 2, "every piece of %s" % at) if parts[at] != Venue.wide(p.venues[at]["kind"]) ** 2 else null
+			if k != one["at"]: continue
+			n[town["name"]][one["kind"]] = n[town["name"]].get(one["kind"], 0) + 1
+			if Bowls.has(one["kind"]):          # 표에 적은 대로 도시 안이나 도시 바로 밖에. 밖의 것은 둘레의 길이 도시와 이어져요
+				if out != (Bowls.plan_of(one)["at"] is String): ok(false, "%s %s %s on the wrong side of town" % [sd, town["name"], one["kind"]])
+				if out:
+					var met := false; var road := 0
+					for i in w + 1:
+						for e in [[k + Vector2i(i, 0), 2], [k + Vector2i(0, i), 1], [k + Vector2i(i, w), 2], [k + Vector2i(w, i), 1]]: if i < w: road += int(p.roads_at(e[0]) & e[1] != 0)
+						for e in [k + Vector2i(i, -1), k + Vector2i(i, w), k + Vector2i(-1, i), k + Vector2i(w, i)]: met = met or p.town_at(e) == town
+					ok(met and road >= w * 3, "%d %s %s: %d roads round it, next to town" % [sd, town["name"], one["kind"], road])
+		for at in parts: ok(false, "every piece of %s" % at) if parts[at] != Venue.wide(p.venues[at]["kind"], p.venues[at]["name"]) ** 2 else null
 		var big := 0; var mid := 0
 		for t in n:
-			if n[t]["rank"] >= 2: big += 1; ok(n[t].get("ball", 0) == 1 and n[t].get("hoop", 0) == 1 and n[t].get("alley", 0) >= 1 and not n[t].has("minor"), "seed %d big %s %s" % [sd, t, n[t]])
+			if n[t]["rank"] >= 2: big += 1; ok(n[t].get("ball", 0) == 1 and n[t].get("hoop", 0) == 1 and n[t].get("kick", 0) == 1 and n[t].get("rink", 0) == int(Bowls.HOME[t].has("rink")) and n[t].get("alley", 0) >= 1 and not n[t].has("minor"), "seed %d big %s %s" % [sd, t, n[t]])
 			else: mid += 1; ok(n[t].get("minor", 0) == 1 and n[t].get("alley", 0) >= 1 and not n[t].has("ball"), "seed %d mid %s %s" % [sd, t, n[t]])
 		ok(big == 10 and mid == 12, "%d big and %d mid" % [big, mid]); ok(Region.new(sd).venues == p.venues, "same seed, same grounds")
 	await process_frame
@@ -71,7 +81,7 @@ func bowls(m) -> void:
 	var p := Region.new(777); var done := {}
 	for at in p.venues:
 		var one: Dictionary = p.venues[at]; var kind: String = one["kind"]
-		if one["at"] != at or done.has(kind): continue
+		if one["at"] != at or done.has(kind) or Bowls.has(kind): continue
 		done[kind] = true; var w := Venue.wide(kind); var tiles := {}; var stand := {}; var slow := 0; var o: Vector2i = at * 64; var last: Sector
 		for i in w * w:
 			var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, at + Vector2i(i % w, i / w)); slow = maxi(slow, Time.get_ticks_msec() - t0); last = s
@@ -90,16 +100,46 @@ func bowls(m) -> void:
 			ok(lost == 0 and Buildings._all_reachable(last, Rect2i(b["x"], b["y"], b["w"], b["h"])), "every room of the alley (%d lost)" % lost); ok("bowlhall" in names and "pinroom" in names, "%s" % [names])
 			ok(last.furniture.values().filter(func(f): return f["type"] == "pinwall").size() >= 12, "a long row of lanes")
 			continue
-		var mid: Vector2i = o + (Vector2i(62, 60) if kind == "hoop" else Vector2i.ONE * (int(Venue.KIND[kind]["home"]) + 30)); var hit := false
+		var mid: Vector2i = o + Vector2i.ONE * (int(Venue.KIND[kind]["home"]) + 30); var hit := false
 		for y in range(-3, 4): for x in range(-3, 4): hit = hit or seen.has(mid + Vector2i(x, y))
 		ok(hit, "%s: from the street to the field" % kind); ok(stand.size() > 1500, "%s: %d cells of stands" % [kind, stand.size()]); ok(stand.keys().all(func(c): return not seen.has(c)), "nobody walks through the stands")
-	ok(done.size() == 4, "%s" % [done.keys()]); await process_frame
+	ok(done.size() == 3, "%s" % [done.keys()]); await process_frame
+## 둘러싼 경기장들: 스물네 곳 모두 길에서 운동장까지 걸어 들어가고, 관중석은 못 지나가요. 네 부분으로 나눠 돌려요
+func stands0(m) -> void: await _stands(0)
+func stands1(m) -> void: await _stands(1)
+func stands2(m) -> void: await _stands(2)
+func stands3(m) -> void: await _stands(3)
+func _stands(part: int) -> void:
+	var p := Region.new(777); var n := 0; var looks := {}
+	for at in p.venues:
+		var one: Dictionary = p.venues[at]; var kind: String = one["kind"]
+		if one["at"] != at or not Bowls.has(kind): continue
+		n += 1; looks[str([Bowls.plan_of(one)["form"], Bowls.plan_of(one)["skin"], Bowls.plan_of(one)["out"], Bowls.plan_of(one).get("sides"), Bowls.plan_of(one).get("dome")])] = true
+		if n % 4 != part: continue
+		var w := Bowls.size(one["name"], kind); var tiles := {}; var stand := {}; var slow := 0; var o: Vector2i = at * 64; var what := "%s %s" % [one["name"], kind]
+		for i in w * w:
+			var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, at + Vector2i(i % w, i / w)); slow = maxi(slow, Time.get_ticks_msec() - t0)
+			for j in 4096: tiles[Vector2i(s.ox + j % 64, s.oy + j / 64)] = s.tiles[j]
+			for c in s.things: if s.things[c]["id"] == "bowl": stand[c] = true
+		ok(slow < 1200, "%s: %d ms at worst" % [what, slow])
+		var from: Vector2i = o + Vector2i(w * 64 - 3, w * 64 - 3); var seen := {from: true}; var queue := [from]
+		while not queue.is_empty():
+			var c: Vector2i = queue.pop_back()
+			for d in WorldMap.DIRS:
+				var nb: Vector2i = c + d
+				if not seen.has(nb) and ".,:fod".contains(tiles.get(nb, "#")): seen[nb] = true; queue.append(nb)
+		var mid: Vector2i = o + Vector2i(Bowls.plan_of(one)["mid"]); var hit := 0
+		for y in range(-3, 4): for x in range(-3, 4): hit += int(seen.has(mid + Vector2i(x, y)))
+		ok(hit > 8, "%s: from the street to the middle" % what); ok(stand.size() > 1500 and stand.keys().all(func(c): return not seen.has(c)), "%s: %d cells of stands and nobody walks through" % [what, stand.size()])
+		ok(Venue.title(one).contains(Bowls.NAMES[kind]) and Bowls.extras(one).size() >= 1, Venue.title(one))
+	ok(n == 24 and looks.size() == 24, "%d grounds, %d different" % [n, looks.size()]); await process_frame
 ## 관중석 밑과 농구장 안은 비를 막아 주고, 야구장 잔디는 안 막아요. 농구장에 들어서면 지붕이 걷혀요
 func cover(m) -> void:
 	await create_timer(0.3).timeout; m.set_process(false); var w = m.world; var p = m.player
 	var spot := func(kind: String) -> Vector2i: return w.plan.venues.values().filter(func(o): return o["kind"] == kind)[0]["at"] * 64
-	var hoop: Vector2i = spot.call("hoop") + Vector2i(62, 60); p.position = w.center_of(hoop); w.focus(p.position); await create_timer(1.0).timeout; w.focus(p.position)
-	ok(p.sheltered(), "under the arena roof"); ok(Venue._look(w.plan.venues[hoop / 64], Vector2i(62, 60)).x == 1, "the roof is drawn away"); ok(Venue._look(w.plan.venues[hoop / 64], Vector2i(122, 122)) == Vector2i.ZERO, "and stays from outside")
+	var hoop: Vector2i = spot.call("hoop"); var home: Dictionary = w.plan.venues[hoop / 64]; hoop += Vector2i(Bowls.plan_of(home)["mid"]); p.position = w.center_of(hoop); w.focus(p.position); await create_timer(1.0).timeout; w.focus(p.position)
+	ok(p.sheltered(), "under the arena roof"); ok(Bowls.look(home, Vector2i(Bowls.plan_of(home)["mid"])).x == 1, "the roof is drawn away"); ok(Bowls.look(home, Vector2i(Bowls.plan_of(home)["mid"]) + Vector2i(62, 62)) == Vector2i.ZERO, "and stays from outside")
+	var kick: Vector2i = spot.call("kick"); kick += Vector2i(Bowls.plan_of(w.plan.venues[kick / 64])["mid"]); p.position = w.center_of(kick); w.focus(p.position); await create_timer(1.0).timeout; w.focus(p.position); ok(not p.sheltered(), "open sky over the pitch")
 	var ball: Vector2i = spot.call("ball") + Vector2i(80, 80); p.position = w.center_of(ball); w.focus(p.position); await create_timer(1.0).timeout; w.focus(p.position); ok(not p.sheltered(), "open sky over the grass")
 ## 큰 도시마다 바깥에 공항 하나: 도시의 4분의 1 크기이고, 도시의 구역은 하나도 안 쓰고, 길이 도시까지 이어져요
 func ports(m) -> void:
