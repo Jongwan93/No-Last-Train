@@ -4716,6 +4716,8 @@ const CAR_COLORS: Array[Color] = [Color("e9eaea"), Color("2a2c30"), Color("b4b8b
 ## 이런 차는 어울리는 색이 따로 있어요
 const OWN_COLORS := {
 	"sports": [Color("d8342a"), Color("f0b01e"), Color("2b2d31"), Color("e9eaea"), Color("2f6fd0"), Color("e8641e")],
+	"racer": [Color("d8342a"), Color("2f5fc0"), Color("f0b01e"), Color("2b2d31"), Color("2c8a4a"), Color("e8641e"), Color("7a3aa0"), Color("e9eaea")],
+	"formula": [Color("c8242a"), Color("1f8a8a"), Color("e8781e"), Color("26345e"), Color("e9eaea"), Color("2c7a4a"), Color("f0c23c")],
 	"dump": [Color("e2a02a"), Color("e2a02a"), Color("d86a24"), Color("5a7f9a")],
 	"truck": [Color("3a6fae"), Color("e9eaea"), Color("4a8f6a"), Color("a22a2c")],
 	"bus": [Color("2f6fc0"), Color("3f9a55"), Color("c8392e")],

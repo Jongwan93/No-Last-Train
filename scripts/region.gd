@@ -96,6 +96,7 @@ func _init(p_seed: int) -> void:
 	Harbor.claim(self)
 	Canals.claim(self)
 	Bowls.claim(self)
+	Speedway.claim(self)
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:

@@ -602,6 +602,13 @@ static func _layers(one: Dictionary, e: Dictionary, kind: String, side: int, mod
 	if _bands.has(key):
 		return _bands[key]
 	var name := _stand(e, kind, side)
+	var out := layers(name, String(e["sides"][side]).get_slice(":", 1) if kind == "kick" else "", e["skin"], mode, e if kind != "kick" else {})
+	_bands[key] = out
+	return out
+
+
+## 관중석 하나의 층들. roof = 지붕 종류(없으면 빈 글자), dome = 건물을 통째로 덮는 실내 경기장의 표
+static func layers(name: String, roof: String, outer: String, mode: int, dome_of := {}) -> Array:
 	var st: Dictionary = STAND[name]
 	var deck: float = st["deck"]
 	var low: float = st["low"]
@@ -610,31 +617,28 @@ static func _layers(one: Dictionary, e: Dictionary, kind: String, side: int, mod
 		out = st["bands"] if mode != 2 else [["wall", 0.0, "pad", 0.0, 12.0], ["grass", 0.0, 7.0, 12.0, 20.0], ["grass", 7.0, 13.0, 20.0, 0.0]]
 	elif mode == 2:
 		out = [["wall", 0.0, "pad", 0.0, 14.0], ["seat", 0.0, minf(low - 1.0, deck - 3.0), 14.0, 14.0], ["floor", minf(low - 1.0, deck - 3.0), minf(low + 1.0, deck), 14.0, 14.0], ["wall", deck - 1.0, "plain", 0.0, 40.0], ["floor", deck - 1.0, deck, 40.0, 40.0], ["face", deck, "stub", 0.0, 40.0]]
-	elif mode == 0 and kind != "kick":
-		var high: float = e["high"]
-		var dome: Array = e["dome"]
-		out = [["face", deck, e["skin"], 0.0, high], ["face", deck, "crown", high, high + 34.0]]
+	elif mode == 0 and not dome_of.is_empty():
+		var high: float = dome_of["high"]
+		var dome: Array = dome_of["dome"]
+		out = [["face", deck, outer, 0.0, high], ["face", deck, "crown", high, high + 34.0]]
 		if dome[0] == "step":
-			high = e["high"]
 			out += [["shell", deck * 0.45, deck, high + 34.0, high + 34.0], ["face", deck * 0.45, "glassband", high + 34.0, high + 34.0 + float(dome[1])], ["shell", -99.0, deck * 0.45, high + 34.0 + float(dome[1]), high + 34.0]]
 		else:
 			out.append(["shell", -99.0, deck, high + 34.0, high + 34.0])
 	else:
 		out = (st["bands"] as Array).duplicate()
-		var roof := String(e["sides"][side]).get_slice(":", 1) if kind == "kick" else ""
 		var top: float = st["top"]
 		if roof != "":
 			var r: Array = st["roof"]
 			top = r[2]
 			out += [["roof", r[0], deck, r[1], r[2], roof], ["wall", r[0], "lip", float(r[1]) - 15.0, r[1]]]
 		if mode == 0:
-			out.append(["face", deck, e["skin"], 0.0, top])
+			out.append(["face", deck, outer, 0.0, top])
 		else:
 			out += [["floor", deck - 1.0, deck, 24.0, 24.0], ["face", deck, "stub", 0.0, 24.0]]
 	for l: Array in out:                 # 바깥벽은 마지막 칸의 안쪽에 서요
 		if l[0] == "face" and l[1] == deck:
 			l[1] = deck - 0.04
-	_bands[key] = out
 	return out
 
 
@@ -663,21 +667,24 @@ static func cell(v: IsoView, one: Dictionary, at: Vector2i, mode: int) -> void:
 	var p := PackedVector2Array([Vector2(at), Vector2(at.x + 1, at.y), Vector2(at.x + 1, at.y + 1), Vector2(at.x, at.y + 1)])
 	var q := PackedVector4Array([a[i], a[i + 1], a[i + 66], a[i + 65]])
 	var q2 := PackedVector4Array([b[i], b[i + 1], b[i + 66], b[i + 65]])
-	var grad := Vector2(a[i + 1].x + a[i + 66].x - a[i].x - a[i + 65].x, a[i + 65].x + a[i + 66].x - a[i].x - a[i + 1].x).normalized()
-	var toward := grad.x + grad.y >= 0.0
-	var bands := _layers(one, e, kind, side, mode)
 	var t := team(one)
-	var ink: Color = t[1]
-	var glow: Color = t[2]
+	var over: float = STAND[_stand(e, kind, side)]["low"] if mode == 1 and m == 3 else -1.0      # 통로 위에는 지붕과 위층만
+	raise(v, e, form["mask"] if mode != 0 or kind == "kick" else PackedByteArray(), _layers(one, e, kind, side, mode), at, m, p, q, q2, t[1], t[2], mode,
+		_way(kind, _local(e, part.x * 64 + x + 0.5, part.y * 64 + y + 0.5), side), over)
+
+
+## 관중석 한 칸을 세워요 (speedway.gd도 써요). q = 네 모서리의 (앞줄에서의 거리, 옆으로 간 거리, 앞쪽인지, 높이 배율), q2 = 지붕과 바깥벽의 것,
+## mask가 비어 있으면 끝의 옆면을 안 그려요
+static func raise(v: IsoView, e: Dictionary, mask: PackedByteArray, bands: Array, at: Vector2i, m: int, p: PackedVector2Array, q: PackedVector4Array, q2: PackedVector4Array, ink: Color, glow: Color, mode: int, gate: bool, over: float) -> void:
+	var grad := Vector2(q[1].x + q[2].x - q[0].x - q[3].x, q[3].x + q[2].x - q[0].x - q[1].x).normalized()
+	var toward := grad.x + grad.y >= 0.0
 	var lo := minf(minf(q[0].x, q[1].x), minf(q[2].x, q[3].x))
 	var hi := maxf(maxf(q[0].x, q[1].x), maxf(q[2].x, q[3].x))
 	_near = mode == 1
-	var over: float = STAND[_stand(e, kind, side)]["low"] if mode == 1 and m == 3 else -1.0      # 통로 위에는 지붕과 위층만
 	if over >= 0.0 and q[0].z > 0.4:
 		return
-	if mode != 0 or kind == "kick":
-		_ends(v, form, bands, at, x, y, m, p, q)
-	var gate := _way(kind, _local(e, part.x * 64 + x + 0.5, part.y * 64 + y + 0.5), side)
+	if not mask.is_empty():
+		_ends(v, mask, bands, at.x & 63, at.y & 63, m, p, q)
 	for j in bands.size():
 		var l: Array = bands[j if toward else bands.size() - 1 - j]
 		if over >= 0.0 and l[1] < over and l[0] != "roof":
@@ -784,7 +791,7 @@ static func _plane(v: IsoView, p: PackedVector2Array, q: PackedVector4Array, l: 
 			if "green" in more and q2[0].x < float(l[2]) - 3.0:
 				col = Color("62803f").lerp(Color("7f9450"), 0.14 * (h % 6))
 		"grass":
-			col = Color("55713a").lerp(Color("6d8248"), 0.12 * (h % 5)).darkened(0.12 if l[3] > l[4] else 0.0)
+			col = (Color(e["lawn"]) if e.has("lawn") else Color("55713a")).lerp(Color("6d8248"), 0.12 * (h % 5)).darkened(0.12 if l[3] > l[4] else 0.0)
 	if roof == "green":
 		col = Color("62803f").lerp(Color("7f9450"), 0.14 * (h % 6))
 	if v.world.season == 3:
@@ -997,6 +1004,24 @@ static func _wall(v: IsoView, p: PackedVector2Array, q: PackedVector4Array, c: f
 			quad.call(0.0, 1.0, 22.0, 24.0, ink)
 			quad.call(0.0, 1.0, 24.0, z1, Color(0.8, 0.92, 0.96, 0.2))
 			Venue._each(s0, s1, 2.4, 0.08, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, 24.0, z1, Color("b8c4c8")))
+		"fence":                        # 경주장의 바깥벽: 콘크리트 담과 그 위로 높이 친 철망
+			quad.call(0.0, 1.0, 0.0, 22.0, Color("eceae2"))
+			Venue._each(s0, s1, 16.0, 9.0, func(x0: float, x1: float, i: int) -> void: quad.call(x0, x1, 5.0, 17.0, [ink, glow, Color("2c3a44"), Color("e8e8e2"), Color("2f6a9a")][posmod(i * 3, 5)]))
+			quad.call(0.0, 1.0, 20.0, 22.0, ink)
+			quad.call(0.0, 1.0, 22.0, 92.0, Color(0.75, 0.8, 0.84, 0.13))
+			for h: float in [40.0, 58.0, 76.0, 91.0]:
+				quad.call(0.0, 1.0, h, h + 1.3, Color(0.8, 0.84, 0.86, 0.6))
+			Venue._each(s0, s1, 6.0, 0.22, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, 22.0, 96.0, Color("aab2b6")))
+		"low":                          # 피트와 트랙 사이의 낮은 담
+			quad.call(0.0, 1.0, 0.0, 20.0, Color("e6e4dc"))
+			Venue._each(s0, s1, 4.0, 2.0, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, 4.0, 15.0, ink))
+			quad.call(0.0, 1.0, 18.0, 20.0, Color("b8b6ae"))
+		"tires":                        # 겹겹이 쌓은 타이어
+			quad.call(0.0, 1.0, 0.0, 27.0, Color("1c1d20"))
+			for r in 4:
+				quad.call(0.0, 1.0, r * 6.8 + 0.8, r * 6.8 + 2.4, Color("34363a"))
+			Venue._each(s0, s1, 0.7, 0.1, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, 0.0, 26.0, Color("0e0f11")))
+			Venue._each(s0, s1, 8.0, 4.0, func(x0: float, x1: float, i: int) -> void: quad.call(x0, x1, 7.4, 20.6, Color("c8322c") if i % 2 else Color("eeeee8")))
 		"rail":
 			quad.call(0.0, 1.0, 20.0, 24.0, ink)
 			quad.call(0.0, 1.0, 24.0, z1, Color(0.8, 0.92, 0.96, 0.12))
@@ -1181,10 +1206,9 @@ static func skin(style: String, quad: Callable, s0: float, s1: float, z0: float,
 
 
 ## 통로 옆과 관중석 끝의 드러난 벽
-static func _ends(v: IsoView, form: Dictionary, bands: Array, at: Vector2i, x: int, y: int, m: int, p: PackedVector2Array, q: PackedVector4Array) -> void:
+static func _ends(v: IsoView, mask: PackedByteArray, bands: Array, x: int, y: int, m: int, p: PackedVector2Array, q: PackedVector4Array) -> void:
 	if m != 1:
 		return
-	var mask: PackedByteArray = form["mask"]
 	for side in 2:
 		if side == 0 and (x == 63 or mask[y * 64 + x + 1] == 1) or side == 1 and (y == 63 or mask[(y + 1) * 64 + x] == 1):
 			continue
@@ -1514,9 +1538,11 @@ static func extra(v: IsoView, one: Dictionary, x: Array) -> void:
 
 ## 보는 사람을 똑바로 향한 큰 글씨 간판
 static func _sign(v: IsoView, one: Dictionary, e: Dictionary, at: Vector2, ink: Color, glow: Color) -> void:
-	var gap: bool = e.get("corner", "fill") != "fill"
+	board(v, "vn_%s_%d" % [one["kind"], Venue.TEAMS.keys().find(one["name"])], at, ink, glow, 210.0 if one["kind"] == "kick" else 230.0, e.get("corner", "fill") != "fill")
+
+
+static func board(v: IsoView, word: String, at: Vector2, ink: Color, glow: Color, z: float, gap: bool) -> void:
 	var big := Vector2(620, 100)
-	var z := 210.0 if one["kind"] == "kick" else 230.0
 	var w := big.x * 0.5
 	var rect := func(x0: float, x1: float, z0: float, z1: float, col: Color) -> void:
 		v._m.poly(PackedVector2Array([at + Vector2(x0, -z1), at + Vector2(x1, -z1), at + Vector2(x1, -z0), at + Vector2(x0, -z0)]), col)
@@ -1528,7 +1554,6 @@ static func _sign(v: IsoView, one: Dictionary, e: Dictionary, at: Vector2, ink: 
 	rect.call(-w, w, z, z + big.y, ink)
 	rect.call(-w + 7.0, w - 7.0, z + 7.0, z + 9.0, glow)
 	rect.call(-w + 7.0, w - 7.0, z + big.y - 9.0, z + big.y - 7.0, glow)
-	var word := "vn_%s_%d" % [one["kind"], Venue.TEAMS.keys().find(one["name"])]
 	if Art.has(word):
 		var g := Art.at(word)
 		var fit := minf((big.x - 50.0) / g[2].x, (big.y - 30.0) / g[2].y)

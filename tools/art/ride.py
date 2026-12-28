@@ -2,7 +2,7 @@
   godot --path . -s res://tools/art/bake_props.gd -- <폴더> ride
   godot --path . -s res://tools/art/bake_props.gd -- <폴더2> venue
   python tools/art/ride.py <폴더> assets/art <폴더2>      폴더2 = 경기장과 볼링장의 큰 물건들 (venue_props.gd)
-  python tools/art/ride.py + assets/art [<폴더3>]         있던 그림은 그대로 두고 간판 글씨와 폴더3의 것만 새로 넣어요
+  python tools/art/ride.py + assets/art [<폴더3>]         있던 그림은 그대로 두고 간판 글씨와 폴더3의 것(물건 m_, 경주차 v_)만 새로 넣어요
 ride.json: 이름 -> town.json과 같은 일곱 숫자. 게임에서는 무늬 자리의 x에 10을 더해서 구분해요 (iso_view.gd의 BOTH 셰이더)"""
 import glob, json, os, sys
 from multiprocessing import Pool
@@ -57,6 +57,14 @@ def words():
             ImageDraw.Draw(im).text((500, 41), f"{town} {m[2]} " + ("축구장" if m[1] == "kick" else "하키장"), font=ImageFont.truetype(FONT, 66), fill=255, anchor="mm")
             a = np.asarray(im.crop(im.getbbox()))
             made[f"vn_{m[1]}_{towns.index(town)}"] = (np.dstack([np.full((*a.shape, 3), 255, np.uint8), a]), 0, 0, 2)
+    # 경주장은 speedway.gd에서
+    src = open("scripts/speedway.gd", encoding="utf-8").read()
+    names = re.findall(r'"([^"]+)"', re.search(r"const TEAMS: Array\[String\] = \[(.*?)\]", src)[1])
+    for i, (town, name) in enumerate(zip(re.findall(r'\{"town": "([^"]+)"', src), names)):
+        im = Image.new("L", (1000, 90), 0)
+        ImageDraw.Draw(im).text((500, 41), f"{town} {name}", font=ImageFont.truetype(FONT, 66), fill=255, anchor="mm")
+        a = np.asarray(im.crop(im.getbbox()))
+        made[f"vn_race_{i}"] = (np.dstack([np.full((*a.shape, 3), 255, np.uint8), a]), 0, 0, 2)
     return made
 
 
@@ -72,7 +80,7 @@ if __name__ == "__main__":
     with Pool(6) as pool:
         for one in pool.map(prop, sorted(glob.glob(raw + "/m_R*.png")), 1):
             things.update({k[2:].replace("_0/", "/") if k.count("/") else k: v for k, v in one.items() if not k.endswith("s")})
-        for one in pool.map(prop, sorted(glob.glob(sys.argv[3] + "/m_*.png")) if len(sys.argv) > 3 else [], 1):
+        for one in pool.map(prop, sorted(glob.glob(sys.argv[3] + "/m_*.png") + glob.glob(sys.argv[3] + "/v_*.png")) if len(sys.argv) > 3 else [], 1):
             things.update(one)
     things.update(words())
     WIDE, GAP, UNIT = 4096, 4, 4

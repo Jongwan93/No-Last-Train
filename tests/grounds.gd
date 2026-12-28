@@ -53,6 +53,7 @@ func venues(m) -> void:
 	for sd in [777, 5, 91, 42]:
 		var p := Region.new(sd); var n := {}; var parts := {}
 		for k in p.venues:
+			if p.venues[k]["kind"] == "race": continue      # 경주장의 자리는 tracks0, tracks1이 봐요
 			var one: Dictionary = p.venues[k]; var town: Dictionary = p.towns[one["town"]]; var d: Vector2i = k - one["at"]; var w := Venue.wide(one["kind"], town["name"])
 			var out: bool = Bowls.has(one["kind"]) and p.kind_at(one["at"]) == Region.WILD
 			ok(d.x >= 0 and d.y >= 0 and d.x < w and d.y < w and p.venues.get(one["at"], {}) == one, "whole %s" % k) if d.x < 0 or d.y < 0 or d.x >= w or d.y >= w else null
@@ -81,7 +82,7 @@ func bowls(m) -> void:
 	var p := Region.new(777); var done := {}
 	for at in p.venues:
 		var one: Dictionary = p.venues[at]; var kind: String = one["kind"]
-		if one["at"] != at or done.has(kind) or Bowls.has(kind): continue
+		if one["at"] != at or done.has(kind) or Bowls.has(kind) or Speedway.has(kind): continue
 		done[kind] = true; var w := Venue.wide(kind); var tiles := {}; var stand := {}; var slow := 0; var o: Vector2i = at * 64; var last: Sector
 		for i in w * w:
 			var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, at + Vector2i(i % w, i / w)); slow = maxi(slow, Time.get_ticks_msec() - t0); last = s
@@ -133,6 +134,60 @@ func _stands(part: int) -> void:
 		ok(hit > 8, "%s: from the street to the middle" % what); ok(stand.size() > 1500 and stand.keys().all(func(c): return not seen.has(c)), "%s: %d cells of stands and nobody walks through" % [what, stand.size()])
 		ok(Venue.title(one).contains(Bowls.NAMES[kind]) and Bowls.extras(one).size() >= 1, Venue.title(one))
 	ok(n == 24 and looks.size() == 24, "%d grounds, %d different" % [n, looks.size()]); await process_frame
+## 경주장 둘: 도시 밖의 마른 땅에 있고, 길이 이어지고, 한 바퀴를 막힘없이 돌 수 있고, 길에서 트랙 안쪽까지 들어갈 수 있어요
+func tracks0(m) -> void: await _tracks(0)
+func tracks1(m) -> void: await _tracks(1)
+func _tracks(n: int) -> void:
+	var p: Region
+	for sd in [5, 91, 777]:
+		p = Region.new(sd); var got: Array = p.venues.keys().filter(func(k): return p.venues[k]["kind"] == "race" and p.venues[k]["n"] == n)
+		var one: Dictionary = p.venues[got[0]]; var size: Vector2i = one["size"]; var bad := 0
+		for k in got: bad += int(p.kind_at(k) != Region.WILD or not p.town_at(k).is_empty() or p.is_wet(k) or p.ports.has(k) or p.canals.has(k) or p.sites.has(k) or not String(p.places[k]).begins_with("race_"))
+		ok(got.size() == size.x * size.y and bad == 0, "seed %d: %d sectors in the open (%d bad)" % [sd, got.size(), bad]); ok(got.filter(func(k): return p.places[k] == "race_0").size() == 1, "one mark on the map")
+		var town: Dictionary = p.towns[one["town"]]; var back: Vector2i = one["way"][-1][0]; var d := Vector2(back.x - town["x"], back.y - town["y"]).length() - float(town["r"])
+		ok(town["name"] == Speedway.TRACKS[n]["town"] and d < 4.0 and one["way"].all(func(e): return p.roads_at(e[0]) & e[1] != 0), "the road reaches %s (%.1f)" % [town["name"], d])
+	var one: Dictionary = p.venues.values().filter(func(o): return o["kind"] == "race" and o["n"] == n)[0]; var size: Vector2i = one["size"]; var o: Vector2i = one["at"] * 64
+	var tiles := {}; var stand := {}; var cars := {}; var slow := 0
+	for i in size.x * size.y:
+		var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, one["at"] + Vector2i(i % size.x, i / size.x)); slow = maxi(slow, Time.get_ticks_msec() - t0)
+		for j in 4096: tiles[Vector2i(s.ox + j % 64, s.oy + j / 64) - o] = s.tiles[j]
+		for c in s.things: if s.things[c]["id"] == "bowl": stand[c - o] = true
+		for v in s.vehicles: cars[v["kind"]] = cars.get(v["kind"], 0) + 1
+	ok(slow < 1200, "%d ms at worst" % slow); ok(cars.get(["racer", "formula"][n], 0) >= 8 and cars.size() > 6, str(cars))
+	var w := Speedway.way(n); var shut := 0; var many := int(w["long"]); var half: float = Speedway.TRACKS[n]["half"]
+	ok(many > 1100 and absf(float(w["long"]) - many) < 1.0, "a lap of %d m" % many)
+	for s in many:
+		for d in [-half + 1.5, -half * 0.5, 0.0, half * 0.5, half - 1.5]: shut += int(tiles.get(Vector2i((Speedway.spot(w, s, d)[0] as Vector2).floor()), "#") != ".")
+	ok(shut == 0, "nothing stands on the track (%d)" % shut)
+	var seen := {Vector2i(2, 2): true}; var queue := [Vector2i(2, 2)]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		for e in WorldMap.DIRS:
+			var nb: Vector2i = c + e
+			if not seen.has(nb) and ".,:fod".contains(tiles.get(nb, "#")): seen[nb] = true; queue.append(nb)
+	ok(seen.has(Vector2i(Speedway.spot(w, w["start"])[0])) and seen.has(Vector2i(Speedway.spot(w, float(w["start"]) + 20.0, [-20.0, -14.0][n])[0])), "from outside to the start line and the pits")
+	ok(stand.size() > 3000 and stand.keys().all(func(c): return not seen.has(c)), "%d cells of stands and walls" % stand.size())
+	ok(Venue.title(one).contains(Speedway.TEAMS[n]) and Venue.span(one) == size and Speedway.extras(one).size() > 8, Venue.title(one)); await process_frame
+## 한 바퀴를 돌면 시간을 말해 주고, 지름길은 안 쳐요. 가장 빠른 기록은 저장돼요
+func laps(m) -> void:
+	await create_timer(0.3).timeout; m.set_process(false); var w = m.world; var p = m.player; p.ghost = true; p.set_process(false); var L: Laps = m.laps; L.set_process(false); Laps.best = {}
+	var said: Array = []; p.message.connect(func(t): said.append(t))
+	var car: Vehicle = m._make_vehicle({"id": "lap", "kind": "racer", "x": p.position.x, "y": p.position.y, "dir": 0.0, "fuel": 300.0, "hp": 300.0}); car.set_process(false); p.vehicle = car
+	for n in 2:
+		var one: Dictionary = w.plan.venues.values().filter(func(o): return o["kind"] == "race" and o["n"] == n)[0]; var way := Speedway.way(n); var long: float = way["long"]
+		var go := func(from: float, to: float, v: float, d := 0.0) -> float:
+			var took := 0.0; var s := from
+			while s < to:
+				p.position = (Vector2(one["at"]) * 64.0 + Speedway.spot(way, float(way["start"]) + s, d)[0]) * 48.0; took = maxf(took, L.step(0.1)); s += v * 0.1
+			return took
+		said.clear(); ok(go.call(-20.0, long * 0.97, 30.0) == 0.0 and said.is_empty(), "no word before the line")
+		var took: float = go.call(long * 0.97, long + 6.0, 30.0); ok(absf(took - long / 30.0) < 0.8 and said.size() == 1, "%d: %.1f s, %s" % [n, took, said]); ok(absf(Laps.best[n] - took) < 0.01, "the first record")
+		said.clear(); took = go.call(6.0, long + 6.0, 24.0, 3.0); ok(took > long / 24.0 - 1.0 and said.size() == 1 and String(said[0]).contains("늦다"), str(said))
+		said.clear(); took = go.call(6.0, long + 6.0, 40.0); ok(absf(Laps.best[n] - took) < 0.01 and String(said[0]).contains("가장 빠르다"), str(said))
+		said.clear(); go.call(6.0, long * 0.3, 40.0); go.call(long * 0.7, long + 6.0, 40.0); ok(said.is_empty(), "a shortcut does not count")
+		go.call(6.0, long * 0.5, 40.0); go.call(long * 0.5, long * 0.55, 40.0, -34.0 if n == 0 else 30.0); go.call(long * 0.55, long + 6.0, 40.0); ok(said.is_empty(), "nor leaving the track")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(L.to_save())); var was: Dictionary = Laps.best.duplicate(); L.from_save({}); ok(Laps.best.is_empty(), "a new game has no records")
+	L.from_save(kept); ok(absf(Laps.best[0] - was[0]) < 0.01 and absf(Laps.best[1] - was[1]) < 0.01 and L.runs == 6, "records are saved"); p.vehicle = null; L.step(0.1); ok(L._n == -1, "nobody walks a lap")
 ## 관중석 밑과 농구장 안은 비를 막아 주고, 야구장 잔디는 안 막아요. 농구장에 들어서면 지붕이 걷혀요
 func cover(m) -> void:
 	await create_timer(0.3).timeout; m.set_process(false); var w = m.world; var p = m.player

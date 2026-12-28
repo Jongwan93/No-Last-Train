@@ -67,6 +67,7 @@ var prison: Prison
 var funfair: Funfair
 var midway: Midway
 var crafts: Crafts                 # 작은 마을마다 하나씩 있는 일 (crafts.gd)
+var laps: Laps                     # 경주장 한 바퀴의 기록 (laps.gd)
 var zoo: Zoo
 var music: Music
 var garage: Garage
@@ -386,6 +387,11 @@ func _ready() -> void:
 	crafts.player = player
 	add_child(crafts)
 	view.over.append(crafts)
+	laps = Laps.new()
+	laps.main = self
+	laps.world = world
+	laps.player = player
+	add_child(laps)
 	zoo = Zoo.new()
 	zoo.main = self
 	zoo.world = world

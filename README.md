@@ -263,6 +263,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] A theme park the size of a small town, with a castle you can explore and rides, floodlights and fireworks you can switch back on
 - [x] A full-size ballpark and an indoor basketball arena in each of the ten biggest cities, a second-team ballpark in every mid-sized one, and bowling alleys in both
 - [x] A soccer stadium for each of the ten biggest cities and hockey arenas in four of them, every one with its own site, stands, façade and roof: some hemmed in downtown, some alone in a sea of parking
+- [x] Two motor-racing tracks outside the cities, a tri-oval with a lake in its infield and a winding road course through the woods: take a race car from the pits and your best lap goes up on the scoring pylon
 - [x] An international airport outside each of the ten biggest cities, a quarter of the size of the city itself, with a walk-through terminal, airliners at the gates and a runway you can fly from
 - [x] Five enormous army bases far out in the wild, each the size of a mid-sized city, with barracks, tank parks, helipads, a runway, ranges and ammunition bunkers, and each with its own story of the last day
 - [x] Bases laid out like real ones: barracks around courtyards, orderly tent camps, tanks dug into revetments behind razor-wire walls, and gates still held by soldiers who stop you, search you and shoot if you do not listen

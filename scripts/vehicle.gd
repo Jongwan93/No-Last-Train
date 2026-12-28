@@ -31,6 +31,11 @@ const KINDS := {
 		"trunk": 80.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.0, "rough": 0.55, "len": 3.1, "wide": 1.2},
 	"sports": {"name": "스포츠카", "speed": 1450.0, "accel": 900.0, "turn": 3.0, "noise": 720.0, "tank": 480.0, "hp": 260.0,
 		"trunk": 30.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.0, "rough": 0.3, "len": 2.9, "wide": 1.26},
+	# 경주장의 차 (speedway.gd). 아스팔트에서는 가장 빠르지만 풀밭에 나가면 기어요
+	"racer": {"name": "경주용 자동차", "speed": 1700.0, "accel": 980.0, "turn": 2.9, "noise": 980.0, "tank": 360.0, "hp": 300.0,
+		"trunk": 8.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.1, "rough": 0.22, "len": 3.2, "wide": 1.3},
+	"formula": {"name": "바퀴 드러난 경주차", "speed": 1850.0, "accel": 1250.0, "turn": 3.5, "noise": 1100.0, "tank": 300.0, "hp": 150.0,
+		"trunk": 2.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 0.6, "rough": 0.12, "len": 3.4, "wide": 1.3},
 	"police": {"name": "경찰차", "speed": 1080.0, "accel": 620.0, "turn": 2.9, "noise": 520.0, "tank": 600.0, "hp": 400.0,
 		"trunk": 80.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 1.2, "rough": 0.55, "len": 3.1, "wide": 1.2},
 	"suv": {"name": "SUV", "speed": 860.0, "accel": 430.0, "turn": 2.6, "noise": 500.0, "tank": 700.0, "hp": 420.0,

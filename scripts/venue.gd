@@ -50,6 +50,11 @@ static func wide(kind: String, town := "") -> int:
 	return Bowls.size(town, kind) if Bowls.has(kind) else (int(KIND[kind]["n"]) if KIND.has(kind) else 1)
 
 
+## 가로와 세로로 몇 구역인지. 경주장만 정사각형이 아니에요
+static func span(one: Dictionary) -> Vector2i:
+	return one["size"] if Speedway.has(one["kind"]) else Vector2i.ONE * wide(one["kind"], one["name"])
+
+
 static func _open(plan: Region, k: Vector2i, soft: bool) -> bool:
 	if plan.places.has(k) or plan.sites.has(k) or plan.stops.has(k) or plan.shafts.has(k) or plan.burrows.has(k) or plan.is_wet(k) or plan.ash_at(k) > 0:
 		return false
@@ -104,6 +109,8 @@ static func title(one: Dictionary) -> String:
 	var kind: String = one["kind"]
 	if Bowls.has(kind):
 		return Bowls.title(one)
+	if Speedway.has(kind):
+		return Speedway.title(one)
 	if kind == "alley" or not TEAMS.has(one["name"]):
 		return NAMES[kind]
 	return "%s %s" % [TEAMS[one["name"]][0], NAMES[kind]]
@@ -227,6 +234,8 @@ static func mask_at(world: WorldMap, cell: Vector2i) -> int:
 	var i := (cell.y & 63) * 64 + (cell.x & 63)
 	if Bowls.has(one["kind"]):
 		return Bowls.shape(one, Vector2i(cell.x >> 6, cell.y >> 6) - one["at"])["mask"][i]
+	if Speedway.has(one["kind"]):
+		return Speedway.shape(one, Vector2i(cell.x >> 6, cell.y >> 6) - one["at"])["mask"][i]
 	if not KIND.has(one["kind"]):
 		return 0
 	return shape(one["kind"], Vector2i(cell.x >> 6, cell.y >> 6) - one["at"])["mask"][i]
@@ -247,6 +256,9 @@ static func lay(s: Sector, rng: RandomNumberGenerator, plan: Region) -> void:
 		return
 	if Bowls.has(kind):
 		Bowls.lay(s, rng, one)
+		return
+	if Speedway.has(kind):
+		Speedway.lay(s, rng, one)
 		return
 	var part: Vector2i = s.key - one["at"]
 	var n := wide(kind)
@@ -633,12 +645,13 @@ static func looks(v: IsoView) -> void:
 			var one: Dictionary = plan.venues.get(Vector2i(here.x >> 6, here.y >> 6) + Vector2i(x + 1, y + 1), {})
 			if one.is_empty() or v.venue_mode.has(one["at"]):
 				continue
-			if Bowls.has(one["kind"]):
+			if Bowls.has(one["kind"]) or Speedway.has(one["kind"]):
 				var o := Vector2i(one["at"]) * 64
-				for e: Array in Bowls.extras(one):
+				var track := Speedway.has(one["kind"])
+				for e: Array in Speedway.extras(one) if track else Bowls.extras(one):
 					var c := o + Vector2i((e[1] as Vector2).floor())
 					v.venue_boards.get_or_add(c.x + c.y, []).append({"of": one, "extra": e})
-				v.venue_mode[one["at"]] = Vector2i.ZERO if up else Bowls.look(one, here - o)
+				v.venue_mode[one["at"]] = Vector2i.ZERO if up else (Speedway.look(one, here - o) if track else Bowls.look(one, here - o))
 				continue
 			if not KIND.has(one["kind"]):
 				continue
@@ -719,6 +732,9 @@ static func _cell(v: IsoView, one: Dictionary, cell: Vector2i, mode: Vector2i) -
 		return
 	if Bowls.has(one["kind"]):
 		Bowls.cell(v, one, cell, mode.x)
+		return
+	if Speedway.has(one["kind"]):
+		Speedway.cell(v, one, cell, mode)
 		return
 	var part := Vector2i(cell.x >> 6, cell.y >> 6) - Vector2i(one["at"])
 	var kind: String = one["kind"]
@@ -1097,6 +1113,8 @@ static func ground(v: IsoView, x: int, y: int, tile: String, one: Dictionary) ->
 	var kind: String = one["kind"]
 	if Bowls.has(kind):
 		return Bowls.ground(v, x, y, tile, one)
+	if Speedway.has(kind):
+		return Speedway.ground(v, x, y, one)
 	var part := Vector2i(x >> 6, y >> 6) - Vector2i(one["at"])
 	var form := shape(kind, part)
 	var i := (y & 63) * 65 + (x & 63)
@@ -1183,21 +1201,28 @@ static func _dirt(k: Dictionary, p: Vector2, a: float, b: float) -> float:
 static func paint(v: IsoView, key: Vector2i) -> void:
 	var c0 := key * IsoView.CHUNK
 	var one: Dictionary = v.world.plan.venues.get(Vector2i(c0.x >> 6, c0.y >> 6), {}) if v.world.plan != null and not v.world.test_map else {}
-	if one.is_empty() or not KIND.has(one["kind"]) and not Bowls.has(one["kind"]) or v.world.season == 3 and not one["kind"] in ["hoop", "rink"]:
+	if one.is_empty() or one["kind"] == "alley" or v.world.season == 3 and not one["kind"] in ["hoop", "rink"]:
 		return
 	var o := Vector2(one["at"]) * 64.0
 	var box := Rect2(Vector2(c0) - o, Vector2.ONE * IsoView.CHUNK)
-	for e: Array in Bowls.lines(one) if Bowls.has(one["kind"]) else _lines(one):
+	for e: Array in Speedway.lines(one, Vector2i(c0.x >> 6, c0.y >> 6) - Vector2i(one["at"])) if Speedway.has(one["kind"]) else (Bowls.lines(one) if Bowls.has(one["kind"]) else _lines(one)):
 		var a: Vector2 = e[0]
 		var b: Vector2 = e[1]
 		var n := maxi(1, ceili(a.distance_to(b) / 2.0))
 		for i in n:
 			var p := a.lerp(b, float(i) / n)
 			var q := a.lerp(b, float(i + 1) / n)
-			if box.has_point((p + q) * 0.5):
-				var side := (q - p).normalized().orthogonal() * float(e[2]) * 0.5
-				var on := func(w: Vector2) -> Vector2: return v._iso_t(w.x + o.x, w.y + o.y)
-				v._m.poly(PackedVector2Array([on.call(p + side), on.call(q + side), on.call(q - side), on.call(p - side)]), Color(e[3], e[3].a * (0.7 + 0.3 * float(Region._hash(int(p.x * 3), int(p.y * 5)) % 4) / 3.0)))
+			if not box.grow(float(e[2]) * 0.5).intersects(Rect2(p, Vector2.ZERO).expand(q).grow(0.01)):
+				continue
+			var side := (q - p).normalized().orthogonal() * float(e[2]) * 0.5
+			# 옆 덩어리의 바닥이 덮어 버리지 않게, 덩어리마다 제 몫만 잘라서 칠해요
+			var quad := PackedVector2Array([p + side, q + side, q - side, p - side])
+			var whole := box.has_point(quad[0]) and box.has_point(quad[1]) and box.has_point(quad[2]) and box.has_point(quad[3])
+			for piece: PackedVector2Array in [quad] if whole else Geometry2D.intersect_polygons(quad, PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])):
+				var on := PackedVector2Array()
+				for w in piece:
+					on.append(v._iso_t(w.x + o.x, w.y + o.y))
+				v._m.poly(on, Color(e[3], e[3].a * (0.7 + 0.3 * float(Region._hash(int(p.x * 3), int(p.y * 5)) % 4) / 3.0)))
 
 
 static var _drawn := {}                # 종류와 색 → 줄들 [시작, 끝, 굵기, 색]
@@ -1243,7 +1268,10 @@ static func board_cell(one: Dictionary) -> Vector2i:
 ## 보는 사람을 똑바로 향한 간판이라 그림을 안 기울여요. 내가 뒤에 있으면 비쳐 보여요
 static func board(v: IsoView, one: Dictionary) -> void:
 	if one.has("extra"):
-		Bowls.extra(v, one["of"], one["extra"])
+		if Speedway.has(one["of"]["kind"]):
+			Speedway.extra(v, one["of"], one["extra"])
+		else:
+			Bowls.extra(v, one["of"], one["extra"])
 		return
 	var kind: String = one["kind"]
 	var mode: Vector2i = v.venue_mode.get(one["at"], Vector2i.ZERO)
@@ -1301,8 +1329,10 @@ static func board(v: IsoView, one: Dictionary) -> void:
 static func talls(world: WorldMap, sec: Sector) -> Array:
 	var one: Dictionary = world.plan.venues.get(sec.key, {}) if world.plan != null else {}
 	var out: Array = []
-	if one.is_empty() or not KIND.has(one["kind"]) and not Bowls.has(one["kind"]):
+	if one.is_empty() or one["kind"] == "alley":
 		return out
+	if Speedway.has(one["kind"]):
+		return Speedway.talls(world, sec, one)
 	if Bowls.has(one["kind"]):
 		return Bowls.talls(world, sec, one)
 	var form := shape(one["kind"], sec.key - one["at"])
