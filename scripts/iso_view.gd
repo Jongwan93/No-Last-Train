@@ -534,6 +534,7 @@ func _draw() -> void:
 ## 지금 층의 바닥과, 그 위의 벽과 가구와 사람들
 var _storey: Mesh2 = null          # 지금 층의 바닥. 바뀔 때만 다시 만들어요
 var _storey_of := []
+var _tucked := {}                  # 다리 밑에 있어서 먼저 그린 배들 (boating.gd)
 func _draw_storey() -> void:
 	var r := world.floors.rect
 	var now := [world.floors.bid, world.floors.now, _rev, world._zone_rev, world.things_rev]
@@ -611,6 +612,8 @@ func _line_up() -> Array[Dictionary]:
 	if vehicles != null and not _within:
 		var around := _view.grow(220.0)
 		for car: Vehicle in vehicles.get_children():
+			if _tucked.has(car):
+				continue                   # 다리 밑의 배는 벌써 그렸어요
 			if around.has_point(_iso(car.position) if car.alt <= 0.0 and car.level == 0 else _iso(car.position) - Vector2(0, car.height() * WorldMap.LOW_H)):
 				var strips := _strips(car)
 				var skin := _strip_skin(car) if not strips.is_empty() else []
@@ -669,6 +672,7 @@ func _draw_layer() -> void:
 		_draw_shade()
 		rooms.draw_fog()
 		_flush()
+	Boating.draw(self)
 	_draw_camp()
 	_draw_build_cursor()
 	_flush()
@@ -996,11 +1000,13 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 			return                         # 안 보이는 방
 	if not world.bridges.is_empty():
 		_draw_bridge(cell)
-	if t == "." and sec.decks != 0:
-		if sec.decks < 0:
-			sec.decks = int(not canal_at(sec.key).is_empty())
-		if sec.decks == 1:
-			Canals.rails(self, cell)
+	if t == ".":
+		if sec.paving[i] == Sector.PIER:
+			Boating.posts(self, cell)
+		elif not sec.rails_known or not sec.rails.is_empty():
+			var ways: int = Boating.rail_map(world, sec).get(cell, 0)
+			if ways > 0:
+				Canals.rails(self, cell, ways)
 	if PROPS.contains(t):
 		var up := 0.0
 		if veil and t == "t":
@@ -2464,15 +2470,6 @@ func street_look(cell: Vector2i) -> Dictionary:
 	return _street_looks[key]
 
 
-## 이 구역을 지나는 물길의 모양 (canals.gd). 없으면 빈 배열
-var _flows := {}
-
-func canal_at(key: Vector2i) -> PackedByteArray:
-	if not _flows.has(key):
-		_flows[key] = PackedByteArray() if world.plan == null or world.test_map else Canals.mask(world.plan, key)
-	return _flows[key]
-
-
 ## 새 그림으로 땅 한 칸
 func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: bool, inside: bool, h: int) -> void:
 	var tint := Color.WHITE
@@ -2484,9 +2481,10 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 		if h % 5 == 0:
 			var c := _iso_t(x + 0.5, y + 0.5) + Vector2(sin(_time * 0.6 + x) * 4.0, 0)
 			_m.line(c + Vector2(-9, 0), c + Vector2(9, 0), Color(1, 1, 1, 0.07), 1.0)
-		var flow := canal_at(Vector2i(x >> 6, y >> 6))
-		if not flow.is_empty() and flow[(y & 63) * 64 + (x & 63)] == 2:
-			Canals.shade(self, x, y, flow, world.plan.kind_at(Vector2i(x >> 6, y >> 6)) == Region.WILD)
+		var flow := world.canal_at(Vector2i(x >> 6, y >> 6))
+		var dug := not flow.is_empty() and flow[(y & 63) * 64 + (x & 63)] == 2
+		if dug or world.tile_at(Vector2i(x, y - 1)) == "." or world.tile_at(Vector2i(x - 1, y)) == ".":
+			Canals.shade(self, x, y, not dug or world.plan.kind_at(Vector2i(x >> 6, y >> 6)) == Region.WILD)
 		return
 	if inside:
 		var type: String = world.buildings[_open]["type"]
@@ -2519,6 +2517,10 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 		var road := kind == "asphalt"
 		tint *= Color(String(look.get("rt" if road else "wt", "ffffff")))
 		kind = look.get("road" if road else "walk", kind)
+	if code == Sector.PIER and tile == "." and not inside:
+		Boating.planks(self, x, y, pts)
+		_draw_shadow(x, y, pts)
+		return
 	var span := not inside and tile == "." and Canals.is_deck(self, Vector2i(x, y))
 	if span:                           # 물길 위의 다리: 들판은 널, 도시는 돌
 		var wild: bool = world.plan.kind_at(Vector2i(x >> 6, y >> 6)) == Region.WILD
@@ -4453,6 +4455,13 @@ func _draw_crate(cell: Vector2i, level: int, alpha: float) -> void:
 		_m.poly(_ellipse(c + Vector2(6, -2), 6.0, 4.5), Color(Color("4f5a48"), alpha))
 		return
 	var base: Color = [Color("9a7445"), Color("4d86a0"), Color("c9a227")][Sector.grade(level)]
+	if Art.ready() and level == 0 and world.tile_at(cell) == "~":
+		# 물에 떠 있는 짐: 아래쪽은 잠기고 물결에 흔들려요
+		var float_at := _iso_t(cell.x + 0.5, cell.y + 0.5) + Vector2(sin(_time * 0.7 + cell.x) * 2.0, 5.0 + sin(_time * 1.3 + cell.y) * 1.6)
+		_prop_art("s_crate/0", float_at, Color(1, 1, 1, alpha), _faded(base, 0.35, 0.95))
+		_m.poly(_ellipse(float_at + Vector2(0, 5), 24.0, 9.0), Color(Color("1a3743"), 0.93 * alpha))
+		_m.line(float_at + Vector2(-17, 0), float_at + Vector2(15, 1), Color(0.8, 0.9, 0.95, 0.3 * alpha), 1.4)
+		return
 	if Art.ready():
 		var on := _iso_t(cell.x + 0.5, cell.y + 0.5) - Vector2(0, world.lift_of(level) * WorldMap.LOW_H)
 		_prop_art("s_crate_open/0" if searched else "s_crate/0", on, Color(1, 1, 1, alpha), _faded(base, 0.35, 0.9 if searched else 1.05))

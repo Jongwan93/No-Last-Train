@@ -669,6 +669,15 @@ func is_sidewalk(x: int, y: int) -> bool:
 
 
 ## 바닥에 칠해진 것 (Sector.ASPHALT, WALK, YELLOW_Y...)
+## 구역을 지나는 물길의 모양 (canals.gd). 없으면 빈 배열
+var _canals := {}
+
+func canal_at(key: Vector2i) -> PackedByteArray:
+	if not _canals.has(key):
+		_canals[key] = PackedByteArray() if plan == null or test_map else Canals.mask(plan, key)
+	return _canals[key]
+
+
 func paving_at(x: int, y: int) -> int:
 	var s := _sector_at(Vector2i(x, y))
 	return s.paving[(y & 63) * 64 + (x & 63)] if s != null else 0

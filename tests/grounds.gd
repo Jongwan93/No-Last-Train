@@ -606,6 +606,68 @@ func _canalland(sd: int) -> void:
 				if s.tile_at(Vector2i(s.ox, s.oy) + c) in ".," and not seen.has(Vector2i(s.ox, s.oy) + c): cut.append([k, c])
 	ok(n > 50, "%d sectors" % n); ok(dry.is_empty(), "water all the way %s" % [dry.slice(0, 6)]); ok(torn.is_empty(), "meets its neighbour %s" % [torn.slice(0, 6)]); ok(cut.is_empty(), "walkable %s" % [cut.slice(0, 6)]); ok(worst < 900, "%d ms at worst" % worst)
 	await process_frame
+## 보트 (boating.gd): 운하의 다리 밑을 지나 옆 구역까지 가고, 그동안은 위에서 안 보이고, 내릴 수도 없어요
+func boats(m) -> void:
+	var p = m.player; var w = m.world; var q: Region = w.plan; p.ghost = false; p.god = false
+	var from := Vector2i(-1, -1)
+	for k in q.canals:
+		var way: int = q.canals[k]["way"]; var on: Vector2i = k + Vector2i.DOWN
+		if q.dense_at(k) > 0 and q.dense_at(on) > 0 and way & Canals.D and int(q.canals[on]["way"]) & Canals.D and int(q.canals[k]["wide"]) == 4 and not q.places.has(k) and not q.places.has(on): from = k; break
+	ok(from.x >= 0, "a canal that runs on south %s" % from)
+	p.position = w.center_of(from * 64 + Vector2i(31, 45)); await wait(1.6); clear_out(m)
+	# 이 길의 집배를 피해서 서쪽이나 동쪽 두 칸으로
+	var lane := 0.0
+	for x in [34.0, 36.0]:
+		var free := true
+		for y in range(40, 64 + 30): for dx in [-1, 0]: free = free and w.tile_at(from * 64 + Vector2i(int(x) + dx, y)) in ["~", "."]
+		if free: lane = x; break
+	ok(lane > 0.0, "a free lane past the houseboats")
+	var at := Vector2(from * 64) * 48.0 + Vector2(lane, 50.0) * 48.0
+	var v = m._make_vehicle({"id": "b1", "kind": "boat", "x": at.x, "y": at.y, "dir": PI / 2, "fuel": 300.0, "hp": 200.0}); await process_frame
+	p.vehicle = v; v.rider = p; p.prof["sail"] = 1; p.position = v.position; p.set_process(false); v.keyed = true; v.cond = {"engine": 1.0, "tires": 1.0, "battery": 1.0}
+	var under := 0; var hid := true; var stuck := true; var z = m.make_zombie_at(v.position + Vector2(90, 0)); z.set_process(false); z.kind = "walker"; z.state = Zombie.State.CHASE; z.remove_from_group("zombies")
+	for i in 400:
+		v.step(1.0 / 60.0, 1.0 if v.speed < 240.0 else 0.0, 0.0); p.position = v.position
+		if v.below:
+			under += 1; z.position = v.position + Vector2(60, 0); hid = hid and not z._can_see(60.0)
+			if under == 20: stuck = not p.dismount() and p.vehicle == v
+		if v.position.y > (from.y * 64 + 64 + 20) * 48.0: break
+	ok(v.position.y > (from.y * 64 + 64 + 14) * 48.0, "through the bridge into the next block (%.1f)" % (v.position.y / 48.0 - from.y * 64)); ok(under > 20 and hid, "unseen under the bridge for %d frames" % under); ok(stuck, "no getting off under a bridge"); ok(not v.below, "out in the open again")
+	# 물에 뜬 짐
+	var c: Vector2i = w.cell_of(v.position); w.loot.erase(Vector3i(c.x, c.y, 0)); w.drop_loot(c, 0, {"plank": 3, "bandage": 1}); v.speed = 20.0; Boating.step(v)
+	ok(int(v.cargo.get("plank", 0)) == 3 and int(v.cargo.get("bandage", 0)) == 1 and not w.loot.has(Vector3i(c.x, c.y, 0)), "fished out %s" % v.cargo)
+	# 배로 떨어지는 놈
+	z.queue_free(); var health: float = p.health; var one = m.make_zombie_at(v.position + Vector2(40, 0)); Boating.fall(one, v, true); await wait(0.6)
+	ok(p.health < health and not is_instance_valid(one), "one drops into the boat: %.0f -> %.0f" % [health, p.health])
+	health = p.health; one = m.make_zombie_at(v.position + Vector2(40, 0)); Boating.fall(one, v, false); await wait(0.6)
+	ok(p.health >= health - 1.0 and not is_instance_valid(one), "one misses and goes under")
+	await process_frame
+## 강을 건너는 도로도 배가 밑으로 지나는 다리예요
+func spans(m) -> void:
+	var p = m.player; var w = m.world; var q: Region = w.plan
+	var spans := 0; var tries := 0
+	for i in range(0, q.river.size() - 1):
+		var mid: Vector2 = q.river[i]
+		for dy in range(-6, 7):
+			var k := Vector2i(int(mid.x / 64.0), int(mid.y / 64.0) + dy)
+			if tries < 4 and q.has(k) and q.is_wet(k) and q.roads_at(k) & 2 and not q.ports.has(k):
+				tries += 1; p.position = w.center_of(k * 64 + Vector2i(32, 1)); await wait(0.7)
+				for x in 64: spans += int(Boating.deck(w, k * 64 + Vector2i(x, 1)))
+	ok(tries == 0 or spans > 20, "%d road cells over the river on %d crossings" % [spans, tries])
+	await process_frame
+## 선착장과 떠내려온 짐이 물길 곳곳에 있어요. 다시 지어도 같은 자리예요
+func docks(_m) -> void:
+	var p := Region.new(777); var piers := 0; var moored := 0; var floats := 0; var town := 0; var bad := 0; var keys: Array = p.canals.keys()
+	for i in range(0, keys.size(), maxi(1, keys.size() / 130)):
+		var k: Vector2i = keys[i]; var s := Sector.generate(p, k); var here := s.paving.count(Sector.PIER)
+		town += int(s.kind != Region.WILD); piers += int(here > 0)
+		if here > 0:
+			var b := s.vehicles.filter(func(v): return v["kind"] == "boat"); moored += int(not b.is_empty())
+			for v in b: if s.tile_at(Vector2i(int(v["x"] / 48.0), int(v["y"] / 48.0))) != "~": bad += 1
+			if Sector.generate(p, k).paving != s.paving: bad += 1
+		for l in s.loot: floats += int(s.tile_at(Vector2i(l.x, l.y)) == "~")
+	ok(piers >= 8 and piers < town, "%d piers in %d town blocks" % [piers, town]); ok(moored == piers and bad == 0, "a boat at every pier (%d, %d bad)" % [moored, bad]); ok(floats >= 15, "%d bundles adrift" % floats)
+	await process_frame
 ## 작은 마을 서른 곳: 모두 다르고, 적어 둔 것이 다 있는 것들이에요 (villages.gd)
 func villages(_m) -> void:
 	var FACES := {}; for t in Themes.FACE.values(): for g in t.values(): for f in g: FACES[f] = true

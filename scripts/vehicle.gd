@@ -105,6 +105,7 @@ var looked := false              # 차 안에서 열쇠를 찾아봤는지
 var wear := {}                   # 짐칸에 실은 무기의 남은 내구도: "w:이름" → 내구도
 var cargo := {}                  # 짐칸에 실은 물건: 이름 → 개수
 var rider: Player = null
+var below := false               # 다리 밑에 있는지 (보트만, boating.gd)
 var spin := 0.0                  # 프로펠러 회전 (그리기용)
 var tint := 0                    # 색 (그리기용)
 var fate := ""                   # 어떻게 부서졌는지 (aftermath.gd의 WRECKS). 빈 글자 = 그냥 망가졌거나 멀쩡해요
@@ -385,7 +386,7 @@ func _ground_ok(c: Vector2i) -> bool:
 	var t := world.tile_at(c)
 	match kind:
 		"boat":
-			return t == "~" or WorldMap.OPEN.contains(t) and world.depth_at(world.center_of(c)) > 0.3
+			return t == "~" or Boating.deck(world, c) or WorldMap.OPEN.contains(t) and world.depth_at(world.center_of(c)) > 0.3
 		"plane":
 			return t == "."
 		"horse":
@@ -589,6 +590,8 @@ func step(delta: float, gas: float, steer: float) -> void:
 		_wear("engine", km / (420.0 if tow == null else 260.0))
 		drain(-delta / 320.0)
 	pull()
+	if kind == "boat":
+		Boating.step(self)
 	if not air and st["medium"] != "water":
 		_ram(st)
 

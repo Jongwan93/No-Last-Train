@@ -13,7 +13,7 @@ const ALLEY := 2             # 구획 사이 길의 폭
 const AVENUE := 6            # 도심 구역의 대로 폭 (인도는 따로 두 칸)
 
 ## 바닥에 칠해진 것 (paving). 그리기에만 써요
-enum { ASPHALT, WALK, STALL, YELLOW_Y, YELLOW_X, YELLOW_Y0, YELLOW_X0, DASH_Y, DASH_X, ZEBRA_Y, ZEBRA_X, ASH, BUS, BIKE, RAIL_Y, RAIL_X, WATER }
+enum { ASPHALT, WALK, STALL, YELLOW_Y, YELLOW_X, YELLOW_Y0, YELLOW_X0, DASH_Y, DASH_X, ZEBRA_Y, ZEBRA_X, ASH, BUS, BIKE, RAIL_Y, RAIL_X, WATER, PIER }
 
 ## 작은 마을의 가게 거리: 낮은 가게와 집뿐이에요
 const VILLAGE := {"yard": 0.06, "park": 0.1, "empty": 0.1, "high": 0.0, "tall": [2, 3], "low": [1, 2], "types": ["shop", "shop", "house", "house", "house", "grocer", "garage", "bar", "restaurant", "convenience", "chinese", "cafe"]}
@@ -67,7 +67,10 @@ var stale := false                # 마지막으로 파일에 적은 뒤로 또 
 var theme := ""                   # 도시의 성격 (themes.gd). 만들 때만 써요
 var canal := {}                   # 이 구역을 지나는 물길 (canals.gd). 만들 때만 써요
 var flow := PackedByteArray()     # 그 물의 모양
-var decks := -1                   # 물길 위의 다리가 있는지 (1, 0, 아직 모르면 -1). 그릴 때 써요
+var rails := {}                   # 다리 칸 → 난간을 세울 쪽 (boating.gd). 그릴 때 써요
+var rails_known := false
+var rails_next := 0               # 다시 물어볼 때 (밀리초)
+var rails_open: Array[Vector2i] = []   # 이웃 구역을 기다리는 칸들
 var village := ""                 # 이 구역이 든 도시나 마을의 이름. 만들 때만 써요
 var street := {}                   # 그 도시의 길거리 (streets.gd). 만들 때만 써요
 var open := 0                      # 놀이동산 안쪽으로 이어진 쪽 (park.gd. 지을 때만 써요)
@@ -396,6 +399,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		if site == "" or not whole:
 			own.seed = hash([p_key, plan.seed, "deaths"])
 			Aftermath.deaths(s, own)
+	Boating.furnish(s, plan)
 	return s
 
 

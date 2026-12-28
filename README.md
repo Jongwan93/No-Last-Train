@@ -269,6 +269,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Two seaports with container cranes, a cruise terminal and a fishing village, and a naval base with destroyers, submarines and an aircraft carrier you can walk through from the hangar up to the flight deck
 - [x] Thirty small villages with nothing in common: each has its own walls, roof colours, lanes, shops and fields around a landmark of its own, from a ruined keep and a covered bridge to a steam train, a giant apple and a tethered hot-air balloon
 - [x] Canals and brooks that never stop halfway: they branch off the river, wind through the countryside, run right across the town under stone bridges and flow back into the river or the sea
+- [x] Travel by water: take a moored boat from a town pier, slip under the bridges out of sight, fish drifting bundles out of the water, and hope nothing on the bridge jumps
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

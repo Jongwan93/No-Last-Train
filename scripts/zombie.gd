@@ -294,7 +294,7 @@ func _process(delta: float) -> void:
 		else:
 			Sfx.play({"fat": "gurgle", "half": "wheeze"}.get(kind, "groan"), position, -3.0, throat(), salt)
 	# 같은 높이에 있어야 때릴 수 있어요.
-	var same_level := player.level == level and absf(player.lift - lift) < 0.3
+	var same_level := player.level == level and absf(player.lift - lift) < 0.3 and not (player.vehicle != null and player.vehicle.below)
 	var sees := _can_see(dist)
 	if sees:
 		if state != State.CHASE:
@@ -635,8 +635,8 @@ func push(from_pos: Vector2, distance: float, seconds: float) -> void:
 
 
 func _can_see(dist: float) -> bool:
-	if player.ghost:
-		return false
+	if player.ghost or player.vehicle != null and player.vehicle.below:
+		return false                   # 다리 밑의 배는 위에서 안 보여요
 	if kind == "listener":
 		# 숨소리가 들릴 만큼 가까워야 알아요. 가만히 서 있으면 코앞을 지나가기도 해요.
 		return level == player.level and not player.away and dist < (52.0 if player.moving or player.vehicle != null else 21.0) and world.sight_clear(position, player.position)

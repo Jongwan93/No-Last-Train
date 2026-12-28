@@ -661,6 +661,9 @@ func dismount() -> bool:
 	if vehicle.air or vehicle.alt > 0.05:
 		message.emit("떠 있을 때는 내릴 수 없다")
 		return false
+	if vehicle.below:
+		message.emit("다리 밑에서는 못 내린다")
+		return false
 	var v := vehicle
 	v.speed = 0.0
 	v.rider = null
@@ -673,7 +676,7 @@ func dismount() -> bool:
 		for dx in range(-far, far + 1):
 			var c := here + Vector2i(dx, dy)
 			var d := world.center_of(c).distance_squared_to(v.position)
-			if world.walkable(c, v.level) and d < best:
+			if world.walkable(c, v.level) and d < best and not (v.kind == "boat" and Boating.deck(world, c)):
 				best = d
 				spot = c
 	if spot.x < 0:

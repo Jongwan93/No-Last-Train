@@ -397,13 +397,13 @@ const STONE := Color("77736a")
 const PLANK := Color("7d6348")
 
 ## 물이 길보다 낮아 보이게: 물 건너 북쪽과 서쪽의 돌벽, 다리 밑이면 어두운 아치
-static func shade(v: IsoView, x: int, y: int, m: PackedByteArray, soft: bool) -> void:
+static func shade(v: IsoView, x: int, y: int, soft: bool) -> void:
 	for i in 2:
 		var c := Vector2i(x, y - 1) if i == 0 else Vector2i(x - 1, y)
 		var tile := v.world.tile_at(c)
 		if tile in ["~", " "]:
 			continue
-		var deck := is_deck(v, c)
+		var deck := Boating.deck(v.world, c)
 		if soft and not deck:
 			continue
 		var a := v._iso_t(x, y)
@@ -418,20 +418,18 @@ static func shade(v: IsoView, x: int, y: int, m: PackedByteArray, soft: bool) ->
 
 
 static func is_deck(v: IsoView, c: Vector2i) -> bool:
-	if v.world.tile_at(c) != ".":
+	if v.world.tile_at(c) != "." or v.world.paving_at(c.x, c.y) == Sector.PIER:
 		return false
-	var m := v.canal_at(Vector2i(c.x >> 6, c.y >> 6))
+	var m := v.world.canal_at(Vector2i(c.x >> 6, c.y >> 6))
 	return not m.is_empty() and m[(c.y & 63) * 64 + (c.x & 63)] == 2
 
 
-## 다리의 난간. 물과 닿은 변에만 서요
-static func rails(v: IsoView, c: Vector2i) -> void:
-	if not is_deck(v, c):
-		return
+## 다리의 난간. 물과 닿은 변에만 서요 (ways = 그 변들)
+static func rails(v: IsoView, c: Vector2i, ways: int) -> void:
 	var wild: bool = v.world.plan.kind_at(Vector2i(c.x >> 6, c.y >> 6)) == Region.WILD
 	var col := PLANK if wild else Color("a59d8b")
 	for i in 4:
-		if v.world.tile_at(c + Streets.WAY[i]) != "~":
+		if ways & 1 << i == 0:
 			continue
 		var x := float(c.x)
 		var y := float(c.y)
