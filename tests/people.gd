@@ -403,7 +403,7 @@ func eaves(m) -> void:
 	# 멀거나 비가 오면 끊겨요
 	var far := g.duplicate(); far["far"] = E.reach(); w.rain = 1.0; var got: Dictionary = E.on_air(g["slot"]); w.rain = 0.0; ok(got.is_empty() or got["k"] > 0.25, "rain breaks it up")
 	# 오늘 내 집을 턴대요
-	var c := yard(m, 4, 2); ok(m.raid_plan().is_empty(), "nothing worth taking"); w.place_facility(c, "W"); p.stash_scrap = 400; m._raid_luck = 0.0; m._raid_checked = false; m.cycle.is_night = false; m.cycle.clock = 100.0; m._raid_time = 1500.0
+	w.focus(w.center_of(w.start_cell)); var c := yard(m, 4, 2); ok(m.raid_plan().is_empty(), "nothing worth taking"); w.place_facility(c, "W"); p.stash_scrap = 400; m._raid_luck = 0.0; m._raid_checked = false; m.cycle.is_night = false; m.cycle.clock = 100.0; m._raid_time = 1500.0
 	var plan: Dictionary = m.raid_plan(); ok(plan.get("count", 0) >= 2, "they are coming %s" % plan); var warn: Array = E.talk(g, 1); print(warn.map(func(l): return l[0])); ok(warn.any(func(l): return l[0].contains("%d명이 가지" % plan["count"])), "and they say so")
 	for z in m.raiders.get_children(): z.free()
 	m._raid_checked = true; m._maybe_raiders(); ok(m.raiders.get_children().filter(func(r): return not r.has_meta("lair")).size() == plan["count"], "just as many come"); ok(m.raid_plan().is_empty(), "then it is over")

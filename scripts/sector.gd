@@ -86,6 +86,8 @@ var high: Array = []              # 아주 높은 기계와 명물 (iso_view.gd�
 var gauged := false
 var venue := {}                    # 이 구역에 걸친 경기장과 그 모양표 (venue.gd). 처음 그릴 때 채워요
 var venue_mask := PackedByteArray()
+var busy: Array[PackedInt32Array] = []   # 대각선(0 ~ 126)마다 그릴 것이 있는 칸의 x (0 ~ 63). 빈 땅은 화면을 그릴 때 들여다보지 않아요 (iso_view.gd의 _draw_row)
+var busy_known := false
 var tops := {}                    # 칸 → 그 칸 건물의 옥상에 남긴 것
 var foes: Array = []              # 처음 다가갔을 때 여기 있는 좀비들 [x, y, 종류]
 var hold := Rect2i()              # 막은 골목이 차지한 땅 (traces.gd). 동네는 그 둘레에 지어요
@@ -214,6 +216,35 @@ func add_building(r: Rect2i, type: String, p_roof: int, st: bool = false) -> int
 	buildings.append({"x": r.position.x, "y": r.position.y, "w": r.size.x, "h": r.size.y, "type": type, "roof": p_roof, "st": st})
 	_stamp(buildings.size() - 1)
 	return buildings.size() - 1
+
+
+## 땅 위로 솟은 것이 있는 칸을 대각선마다 모아요. 칸이 바뀌면 busy_known을 꺼서 다시 모으게 해요
+const TALL := "tRwdouFB^vklxJTWGPSDALK"
+func find_busy() -> void:
+	busy_known = true
+	busy.resize(S * 2 - 1)
+	var rows: Array[PackedInt32Array] = []
+	rows.resize(S * 2 - 1)
+	var masked := not venue.is_empty() and not venue_mask.is_empty()
+	var odd := {}
+	for c: Vector2i in things:
+		if not IsoView.SCENES.has(things[c]["id"]):
+			odd[(c.y & 63) * S + (c.x & 63)] = true
+	for c: Vector2i in rails:
+		odd[(c.y & 63) * S + (c.x & 63)] = true
+	for x in S:                       # 한 대각선 안에서는 x가 커지는 차례로 그려요
+		var i := x
+		for y in S:
+			var t := tiles[i]
+			if roof[i] > 0 or TALL.contains(t) or paving[i] == PIER or odd.has(i) or (masked and venue_mask[i] > 0) or Homestead.BLANK.has(t):
+				rows[x + y].append(x)
+			i += S
+	busy = rows
+
+
+## 이 글자의 칸에 그릴 것이 있는지
+static func tall(t: String) -> bool:
+	return TALL.contains(t) or Homestead.BLANK.has(t)
 
 
 func _stamp(index: int) -> void:
@@ -400,6 +431,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 			own.seed = hash([p_key, plan.seed, "deaths"])
 			Aftermath.deaths(s, own)
 	Boating.furnish(s, plan)
+	s.find_busy()
 	return s
 
 

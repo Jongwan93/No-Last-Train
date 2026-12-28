@@ -1,6 +1,6 @@
 extends SceneTree
 ## 지도를 끊김 없이 올리는 일과 좀비 떼의 길찾기 시험
-##   --headless --path . -s res://tests/stream.gd -- zones|crowd|spread|rocks
+##   --headless --path . -s res://tests/stream.gd -- zones|crowd|spread|rocks|rows
 var bad := 0
 func ok(cond: bool, text: String) -> void:
 	print(("PASS " if cond else "FAIL ") + text)
@@ -167,3 +167,39 @@ func part_rocks() -> void:
 				line_in += 1; cross_in += int(a.has(y * 64 + 32))
 	var at_edge := float(cross) / maxi(line, 1); var inside := float(cross_in) / maxi(line_in, 1)
 	ok(line > 200 and at_edge > inside - 0.1, "무리가 구역의 경계에서 끊기지 않아요 (이어진 비율: 경계 %.2f, 한가운데 %.2f, %d칸)" % [at_edge, inside, line])
+
+## 화면은 "그릴 것이 있는 칸"의 목록만 보고 그려요. 지도가 바뀌어도 빠뜨리는 칸이 없어야 해요.
+func missing(w: WorldMap) -> Array:
+	var out := []
+	for key: Vector2i in w._sectors:
+		var s: Sector = w._sectors[key]
+		if not s.rails_known: Boating.rail_map(w, s)
+		if not s.busy_known: s.find_busy()
+		var has := {}
+		for d in s.busy.size():
+			var last := -1
+			for x in s.busy[d]:
+				if x <= last: out.append("차례 %s" % key)
+				last = x; has[(d - x) * 64 + x] = true
+		for i in 4096:
+			var c := key * 64 + Vector2i(i & 63, i >> 6)
+			var want: bool = s.roof[i] > 0 or IsoView.PROPS.contains(s.tiles[i]) or "TWGPSDAKL".contains(s.tiles[i]) or Homestead.BLANK.has(s.tiles[i]) or s.rails.has(c) or s.paving[i] == Sector.PIER
+			if want and not has.has(i): out.append("%s %s" % [c, s.tiles[i]])
+	return out
+func part_rows() -> void:
+	var w := make_world(); w.focus(w.center_of(w.start_cell))
+	var gone := missing(w); ok(gone.is_empty(), "처음부터 빠진 칸이 없어요 %s" % [gone.slice(0, 5)])
+	var spot := Vector2i(-1, -1)
+	for r in 400:
+		var c: Vector2i = w.start_cell + Vector2i(r % 20 - 10, r / 20 - 10)
+		if w.tile_at(c) == "." and w.walkable(c, 0) and w.thing_at(c).is_empty(): spot = c; break
+	ok(spot.x >= 0 and w.place_barricade(spot), "빈 땅에 바리케이드를 놓았어요")
+	ok(missing(w).is_empty(), "놓은 것도 바로 목록에 있어요")
+	for i in 20: w.damage_barrier(spot, 100.0)
+	ok(w.tile_at(spot) != "B", "부서졌어요")
+	ok(w.put_thing(spot, {"id": "heap_boards", "rot": 0}) and missing(w).is_empty(), "새로 놓은 물건도 목록에 있어요")
+	var key := w.sector_key(spot)
+	w._evict(key); w._center = Vector2i(-9999, -9999); w.focus(w.center_of(w.start_cell))
+	ok(w._sectors.has(key) and missing(w).is_empty(), "치웠다 다시 올린 구역도 맞아요")
+	# 떠나는 구역의 차는 안전 구역을 다시 따지지 않아요. 남는 구역의 안전 구역은 그대로예요
+	ok(w._leaving == WorldMap.NOWHERE, "치우는 중이라는 표시가 남지 않아요")

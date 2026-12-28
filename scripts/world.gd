@@ -484,7 +484,9 @@ func _stitch(s: Sector) -> void:
 
 
 func _evict(key: Vector2i) -> void:
+	_leaving = key
 	sector_unloaded.emit(key)
+	_leaving = NOWHERE
 	var s: Sector = _sectors[key]
 	if s.dirty:
 		# 파일에 적어 둔 것과 달라졌을 때만 기억해 둬요. 같으면 나중에 파일에서 다시 읽으면 돼요.
@@ -571,6 +573,8 @@ func set_tile(cell: Vector2i, t: String) -> void:
 	var s := _sector_at(cell)
 	if s != null:
 		var i := (cell.y & 63) * 64 + (cell.x & 63)
+		if Sector.tall(s.tiles[i]) != Sector.tall(t):
+			s.busy_known = false
 		s.tiles[i] = t
 		if s.edge[i] > 15:
 			bar(cell, Sector.leaf_of(s.edge[i]), t == "d")
@@ -1265,9 +1269,23 @@ func unpark(v: Vehicle, cells: Array[Vector2i]) -> void:
 			gone.append(c)
 	var rev := _zone_rev
 	for c in gone:
-		_rezone(c)
+		if _leaving == NOWHERE or _stays(c):
+			_rezone(c)
 	if _zone_rev != rev:
 		changed.emit()
+
+
+const NOWHERE := Vector2i(-9999, -9999)
+var _leaving := NOWHERE           # 지금 치우는 중인 구역
+
+## 치우는 구역의 차가 빠질 때, 남아 있을 안전 구역을 건드리는 칸인지. 같이 사라질 땅은 다시 따져 볼 필요가 없어요
+func _stays(cell: Vector2i) -> bool:
+	if sector_key(cell) != _leaving:
+		return true
+	for d: Vector2i in [Vector2i.ZERO, Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
+		if _zone_of.has(cell + d) and sector_key(_zones[_zone_of[cell + d]]["cells"][0]) != _leaving:
+			return true
+	return false
 
 
 ## 가장 가까운, 지상에서 설 수 있는 칸의 가운데
@@ -1406,6 +1424,9 @@ func take_thing(cell: Vector2i) -> Dictionary:
 func things_moved(cell: Vector2i) -> void:
 	things_rev += 1
 	things_at[sector_key(cell)] = things_rev
+	var s: Sector = _sectors.get(sector_key(cell))
+	if s != null:
+		s.busy_known = false
 
 
 ## 하나를 새로 놓아요. 놓았으면 true

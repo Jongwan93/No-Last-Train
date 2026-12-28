@@ -516,6 +516,7 @@ func _draw() -> void:
 	_find_cutaway()
 	rooms.check()
 	_redo = BLOCK_BUDGET
+	_fresh = 0
 	if world.floors.now == 0:
 		_draw_layer()
 		return
@@ -691,6 +692,7 @@ func _draw_layer() -> void:
 	var inside := rooms.on and world.floors.now == 0
 	var next := 0
 	_gather_marks()
+	_gather_strewn()
 	for d in range(_d0, last + 1):
 		if venue_boards.has(d - 1):
 			for one: Dictionary in venue_boards[d - 1]:
@@ -829,40 +831,106 @@ func _roofline(r: Rect2i, sx: float) -> float:
 	return back.y + absf(sx - back.x) * WorldMap.ISO_H / WorldMap.ISO_W
 
 
-## 대각선 한 줄. 건물은 칸마다 따로 그리지 않고, 그 줄에 걸친 만큼을 한 번에 그려요 (도심에서 훨씬 빨라요).
+## 대각선 한 줄. 구역마다 그릴 것이 있는 칸만 차례로 그려요 (sector.gd의 busy).
+## 건물은 칸마다 따로 그리지 않고, 그 줄에 걸친 만큼을 한 번에 그려요 (도심에서 훨씬 빨라요).
 func _draw_row(d: int, x0: int, x1: int, body: Vector2, veil: bool) -> void:
-	var x := x0
+	var from := x0
+	var deep := d * WorldMap.ISO_H * 0.5 - _oy - _view.end.y      # 이 줄의 땅이 화면 아래로 내려간 만큼
+	var next := x0                  # 여기까지는 벌써 그렸어요
 	var group := -1                 # 경기장의 여덟 칸 묶음 가운데 마지막으로 그린 것
-	while x <= x1:
-		var cell := Vector2i(x, d - x)
-		var sec := world._sector_at(cell)
+	while from <= x1:
+		var ky := (d - from) >> 6
+		var to := mini(x1, mini(from | 63, d - ky * 64))      # 한 구역 안에 있는 만큼
+		var sec := world._sector_at(Vector2i(from, d - from))
 		if sec == null:
-			x += 1
+			from = to + 1
 			continue
-		var i := (cell.y & 63) * 64 + (x & 63)
-		if not sec.venue.is_empty() and sec.venue_mask[i] > 0:
-			if x >> 3 != group:
-				group = x >> 3
-				Venue.put(self, sec.venue, x, d)
-			if Venue.shuts(self, sec.venue, sec.venue_mask[i]):
-				x += 1
+		if not sec.rails_known:
+			Boating.rail_map(world, sec)
+		if not sec.busy_known:
+			sec.find_busy()
+		var left := from & ~63
+		var masked := not sec.venue.is_empty()
+		for u in sec.busy[(from & 63) + ((d - from) & 63)]:
+			var x := left + u
+			if x > to:
+				break
+			if x < next or x < from:
 				continue
-		if sec.roof[i] > 0 and sec.bid[i] > 0:
-			var id := sec.bid_base + sec.bid[i] - 1
-			var b: Dictionary = world.buildings[id]
-			var last := mini(int(b["x"]) + int(b["w"]) - 1, d - int(b["y"]))
-			if _cut.has(id) and not (world.floors.now > 0 and id == world.floors.bid):
-				if not _cut[id]:
-					_cut[id] = true
-					_put_ghost(id)
-				x = last + 1
+			var i := ((d - x) & 63) * 64 + u
+			if masked and sec.venue_mask[i] > 0:
+				if x >> 3 != group:
+					group = x >> 3
+					Venue.put(self, sec.venue, x, d)
+				if Venue.shuts(self, sec.venue, sec.venue_mask[i]):
+					continue
+			if sec.roof[i] > 0 and sec.bid[i] > 0:
+				var id := sec.bid_base + sec.bid[i] - 1
+				var b: Dictionary = world.buildings[id]
+				var last := mini(int(b["x"]) + int(b["w"]) - 1, d - int(b["y"]))
+				if _cut.has(id) and not (world.floors.now > 0 and id == world.floors.bid):
+					if not _cut[id]:
+						_cut[id] = true
+						_put_ghost(id)
+					next = last + 1
+					continue
+				if deep > WorldMap.height_of(b["roof"]) + OVERTOP and not b.has("cap"):
+					next = last + 1         # 지붕 끝까지 화면 아래에 있어요
+					continue
+				var first := maxi(int(b["x"]), d - int(b["y"]) - int(b["h"]) + 1)
+				# 옆으로 떨어져서 나를 가릴 수 없는 줄은 비쳐 보이게 할 칸이 없어요 (_covers와 같은 폭)
+				var aside := body.x < (first * 2 - d) * 32.0 - _ox - 46.0 or body.x > (last * 2 - d) * 32.0 - _ox + 46.0
+				if _fresh > FRESH and not _slices.has(Vector2i(id, d)):
+					# 아직 화면 밖의 여백에 있는 줄은 바쁘면 다음 프레임에 만들어요 (_view는 화면보다 80픽셀 넓어요)
+					var foot := d * 16.0 - _oy + 32.0
+					if foot < _view.position.y + 70.0 or (deep > WorldMap.height_of(b["roof"]) + 110.0 and not b.has("cap")) \
+							or (last * 2 - d + 1) * 32.0 - _ox < _view.position.x + 50.0 or (first * 2 - d - 1) * 32.0 - _ox > _view.end.x - 50.0:
+						next = last + 1
+						continue
+				if _whole(id, b, d, body, veil and not aside):
+					_put_slice(id, b, d, first, last)
+					next = last + 1
+					continue
+			if deep > OVERTOP and "tkRFBwdo".contains(sec.tiles[i]) and sec.roof[i] == 0:
 				continue
-			if _whole(id, b, d, body, veil):
-				_put_slice(id, b, d, maxi(int(b["x"]), d - int(b["y"]) - int(b["h"]) + 1), last)
-				x = last + 1
-				continue
-		_draw_cell(cell, body, veil)
-		x += 1
+			_draw_cell(Vector2i(x, d - x), body, veil)
+		from = to + 1
+	if _strewn.has(d):
+		for x: int in _strewn[d]:
+			if x >= x0 and x <= x1:
+				_draw_cell(Vector2i(x, d - x), body, veil)
+
+
+const FRESH := 1200               # 한 프레임에 화면 밖의 건물 모양을 미리 만드는 데 쓰는 시간 (마이크로초)
+var _fresh := 0                   # 이번 프레임에 건물 모양을 새로 만드느라 쓴 시간
+const OVERTOP := 220.0             # 지붕 위의 물탱크나 나무가 제 높이보다 더 솟는 만큼
+var _strewn := {}                 # 대각선 → 빈 땅에 놓인 상자와 구름다리가 지나는 칸의 x
+var _strewn_of := Vector2i(-1, -1)
+
+## 빈 땅에 놓인 것들을 대각선마다 모아요. 개수가 달라졌을 때와, 가끔 한 번씩 다시 모아요
+func _gather_strewn() -> void:
+	var now := Vector2i(world.loot.size() + (int(_time) / 2) * 100000, world.bridges.size())
+	if now == _strewn_of:
+		return
+	_strewn_of = now
+	_strewn.clear()
+	var cells := {}
+	for k: Vector3i in world.bridges:
+		cells[Vector2i(k.x, k.y)] = true
+	for k: Vector3i in world.loot:
+		if k.z == 0:
+			cells[Vector2i(k.x, k.y)] = true
+	for c: Vector2i in cells:
+		var sec := world._sector_at(c)
+		if sec == null:
+			continue
+		var i := (c.y & 63) * 64 + (c.x & 63)
+		if sec.roof[i] > 0 or Sector.tall(sec.tiles[i]) or sec.paving[i] == Sector.PIER or sec.rails.has(c) or (sec.things.has(c) and not SCENES.has(sec.things[c]["id"])) or (not sec.venue.is_empty() and sec.venue_mask[i] > 0):
+			continue                # 그런 칸은 _draw_row가 벌써 그려요
+		var d := c.x + c.y
+		if not _strewn.has(d):
+			_strewn[d] = []
+		_strewn[d].append(c.x)
 
 
 ## 이 건물의 이 줄을 한 번에 그려도 되는지 (안을 보여 주거나 비쳐 보이게 하는 중이면 칸마다 그려요)
@@ -885,6 +953,7 @@ func _put_slice(id: int, b: Dictionary, d: int, x0: int, x1: int) -> void:
 	var key := Vector2i(id, d)
 	var made: Mesh2 = _slices.get(key)
 	if made == null or (made.rev != _rev and _redo > 0):
+		var since := Time.get_ticks_usec()
 		if made == null:
 			_drop_oldest(_slices, 2500)
 		else:
@@ -911,6 +980,7 @@ func _put_slice(id: int, b: Dictionary, d: int, x0: int, x1: int) -> void:
 		_bathe(made, 0, Vector2i(x0, d - x0))
 		_m = _batch
 		_slices[key] = made
+		_fresh += Time.get_ticks_usec() - since
 	else:
 		made.rebase(Vector2(_ox, _oy))
 	_join(made)
@@ -1956,6 +2026,10 @@ class Chunk extends Node2D:
 	var dirty := true
 	var water := false            # 물결 때문에 가끔 다시 그려요
 	var born := 0.0               # 마지막으로 만든 시각
+	var next: Mesh2 = null        # 나눠서 만드는 중인 새 모양. 다 되면 mesh와 바꿔요
+	var row := 0                  # 몇째 줄까지 만들었는지
+	var wet := false
+	var done := false             # 한 번이라도 다 만들었는지
 
 	func _draw() -> void:
 		mesh.draw_on(get_canvas_item())
@@ -2161,7 +2235,7 @@ func _put_prop(cell: Vector2i, t: String, alpha: float, lit := -1.0) -> void:
 		"J":
 			if _running(cell, lit):
 				return
-			look = (world.things_rev * 64 + (midway.halts & 63 if midway != null else 0)) * 16 + int(world.mains) + 2 * roundi(_seen_night * 4.0)
+			look = (int(world.things_at.get(Vector2i(cell.x >> 6, cell.y >> 6), 0)) * 64 + (midway.halts & 63 if midway != null else 0)) * 16 + int(world.mains) + 2 * roundi(_seen_night * 4.0)
 		"d", "o" when cell.y < 0 and Subway.train_row(world.plan, cell) >= 0:
 			look = 2 + int(_cutaway == Vector2i(cell.x >> 6, cell.y >> 6))
 		"d", "o":
@@ -2263,9 +2337,13 @@ func _update_ground() -> void:
 			keep[key] = true
 			var ch: Chunk = _chunks.get(key)
 			var seen := see.intersects(box)
-			if (ch == null and seen) or hurry.has(key):
+			if hurry.has(key):
+				if ch != null:
+					ch.next = null      # 드나들기 전의 바닥으로 만들던 것은 버려요
 				_build_chunk(key)
-			elif ch == null or ch.dirty or (seen and ch.water and _time - ch.born > WATER_EVERY):
+			elif seen and (ch == null or not ch.done):
+				_build_chunk(key)
+			elif ch == null or ch.dirty or ch.next != null or (seen and ch.water and _time - ch.born > WATER_EVERY):
 				if seen:
 					later.push_front(key)
 				else:
@@ -2273,7 +2351,7 @@ func _update_ground() -> void:
 	for key in later:
 		if Time.get_ticks_usec() > until:
 			break
-		_build_chunk(key)
+		_build_chunk(key, until)
 	for key: Vector2i in _chunks.keys():
 		if not keep.has(key):
 			_chunks[key].queue_free()
@@ -2282,7 +2360,8 @@ func _update_ground() -> void:
 			_chunks[key].self_modulate = midway.ground(key * CHUNK)
 
 
-func _build_chunk(key: Vector2i) -> void:
+## until = 이 시각이 지나면 멈췄다가 다음 프레임에 이어서 만들어요. 0이면 끝까지
+func _build_chunk(key: Vector2i, until := 0) -> void:
 	var ch: Chunk = _chunks.get(key)
 	if ch == null:
 		ch = Chunk.new()
@@ -2297,14 +2376,25 @@ func _build_chunk(key: Vector2i) -> void:
 	var oy := _oy
 	_ox = ch.base.x
 	_oy = ch.base.y
-	ch.mesh.clear()
-	_m = ch.mesh
-	ch.water = false
-	for y in range(key.y * CHUNK, mini(world.height, (key.y + 1) * CHUNK)):
+	if ch.next == null:
+		ch.next = Mesh2.new()
+		ch.row = 0
+		ch.wet = false
+		ch.dirty = false               # 만드는 사이에 또 바뀌면 다 만든 뒤에 한 번 더 만들어요
+	_m = ch.next
+	while ch.row < CHUNK:
+		var y := key.y * CHUNK + ch.row
+		ch.row += 1
+		if y >= world.height:
+			break
 		for x in range(key.x * CHUNK, mini(world.width, (key.x + 1) * CHUNK)):
 			_ground_cell(x, y)
-			if not ch.water and world.tile_at(Vector2i(x, y)) == "~":
-				ch.water = true
+			if not ch.wet and world.tile_at(Vector2i(x, y)) == "~":
+				ch.wet = true
+		if until > 0 and Time.get_ticks_usec() > until:
+			_ox = ox
+			_oy = oy
+			return
 	if key.y < 0:
 		_draw_rails(key)
 	Venue.paint(self, key)
@@ -2312,7 +2402,10 @@ func _build_chunk(key: Vector2i) -> void:
 	_draw_flat(key)
 	_ox = ox
 	_oy = oy
-	ch.dirty = false
+	ch.mesh = ch.next
+	ch.next = null
+	ch.water = ch.wet
+	ch.done = true
 	ch.born = _time
 	ch.queue_redraw()
 

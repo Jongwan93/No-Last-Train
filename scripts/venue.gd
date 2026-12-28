@@ -1475,6 +1475,7 @@ static func talls(world: WorldMap, sec: Sector) -> Array:
 	var form := shape(one["kind"], sec.key - one["at"])
 	sec.venue = one
 	sec.venue_mask = form["mask"]
+	sec.busy_known = false
 	var kind: String = one["kind"]
 	for i in 16:
 		var from := Vector2i((i % 4) * 16, (i / 4) * 16)

@@ -56,6 +56,7 @@ static func rail_map(w: WorldMap, s: Sector) -> Dictionary:
 			if t == "~":
 				ways |= 1 << d
 		if ways > 0:
+			s.busy_known = s.busy_known and s.rails.has(c)
 			s.rails[c] = ways
 		if not sure:
 			later.append(c)

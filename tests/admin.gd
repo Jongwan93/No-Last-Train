@@ -88,7 +88,7 @@ func coords(m) -> void:
 	panel.spot.text = "%d, %d" % [o.x + 900, o.y]; await tapkey(KEY_ENTER); await wait(0.3); ok(Vector2(a.here() - o - Vector2i(900, 0)).length() < 40.0 and p.can_stand_here() and not panel.typing(), "typed and went to %s" % a.here())
 	for bad in ["", "12", "a, b", "1 2 3", "-5, 40", "999999, 5", "99999999999, 5", "5, -99999"]:
 		from = p.position; var said: String = a.go_to(bad); if p.position != from or said == "": ok(false, "moved for " + bad)
-	var c := yard(m, 3, 3); a.go_to("%d %d" % [c.x + 1, c.y + 1]); ok(a.here() == c + Vector2i(1, 1), "to the very cell")
+	w.focus(w.center_of(o)); var c := yard(m, 3, 3); a.go_to("%d %d" % [c.x + 1, c.y + 1]); ok(a.here() == c + Vector2i(1, 1), "to the very cell")
 	# 입구: 땅 위 계단 앞이고, 정말로 그 역으로 내려가요
 	a.go_to("%d, %d" % [o.x, o.y]); print(a.go_gate()); await wait(0.3); var here: Vector2i = a.here(); var key: Vector2i = w.sector_key(here); ok(w.plan.stops.has(key) and not w.deep and p.can_stand_here() and here == a.gate(), "at an entrance %s" % here)
 	var stairs: Array = w._sectors[key].things.keys().filter(func(s): return w.thing_at(s)["id"] == "mhole" and Traces._cheb(s, here) <= 2); ok(not stairs.is_empty(), "stairs beside me")

@@ -1341,6 +1341,7 @@ static func talls(world: WorldMap, sec: Sector) -> Array:
 		var form_of := mask(one, sec.key)
 		sec.venue = one
 		sec.venue_mask = form_of
+		sec.busy_known = false
 		for i in 16:
 			var from := Vector2i((i % 4) * 16, (i / 4) * 16)
 			var any := false
