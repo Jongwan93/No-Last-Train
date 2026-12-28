@@ -75,14 +75,14 @@ func _initialize() -> void:
 		for id: String in few:
 			if args.size() <= 2 or args[2].split(",").has(id):
 				await _sheet("f_" + id, few[id], 4, Vector2i(88, 100), Vector2i(44, 76), 0)
-	if part in ["venue", "air", "base", "harbor"]:
+	if part in ["venue", "air", "base", "harbor", "village"]:
 		# 경기장과 볼링장의 큰 물건들은 ride.py가 움직이는 놀이기구와 한 장에, 공항은 air.py가 따로 한 장에 모아요
 		var made: Object = load(get_script().resource_path.get_base_dir() + "/%s_props.gd" % part).new()
 		var all: Dictionary = made.call(part)
 		var town: Object = load("res://scripts/themes.gd")
 		for id: String in all:
 			if args.size() <= 2 or args[2].split(",").has(id):
-				await _whole(id, all[id], town.SIZE[id], 2 if id in town.TURN else 1)
+				await _whole(id, all[id], town.SIZE[id], 2 if id in town.TURN else 1, made.WING.get(id, 0) if "WING" in made else 0)
 		quit()
 		return
 	if part == "street":
@@ -198,7 +198,7 @@ func _sheet(id: String, parts: Array, n: int, cell: Vector2i, foot: Vector2i, wa
 
 
 ## 큰 기계나 명물 하나를 제 크기(칸, 칸, 높이)에 맞는 그림으로. lays = 가로만(1) 또는 세로까지(2)
-func _whole(id: String, made: Array, s: Array, lays: int) -> void:
+func _whole(id: String, made: Array, s: Array, lays: int, wing := 0) -> void:
 	var shift := Vector2(0.5 - s[0] * 0.5, 0.5 - s[1] * 0.5)
 	var parts: Array = made.map(func(q: Array) -> Array:
 		var e := q.duplicate()
@@ -207,7 +207,7 @@ func _whole(id: String, made: Array, s: Array, lays: int) -> void:
 		e[1] += shift.y
 		e[3] += shift.y
 		return e)
-	var side: float = (s[0] + s[1]) * 16.0 + 14.0
+	var side: float = (s[0] + s[1]) * 16.0 + 14.0 + wing
 	var foot := Vector2i(ceili(side), ceili(s[2] + (s[0] + s[1]) * 8.0) + 8)
 	var cell := Vector2i(foot.x * 2 + 8, foot.y + ceili((s[0] + s[1]) * 8.0) + 10)
 	_far = 6.0 + s[2] / 60.0 + (s[0] + s[1]) * 0.7

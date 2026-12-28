@@ -307,13 +307,13 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 	if zoom >= 5.0:
 		for key: Vector2i in plan.places:
 			var kind: String = plan.places[key]
-			if not MARKS.has(kind):
+			if not MARKS.has(kind) and not kind.begins_with("heart_"):
 				continue
 			var at := to * (Vector2(key) + (Vector2.ONE if kind in ["univ_a", "stad_a", "chip_a", "minor_0", "hoop_0"] else Vector2(1.5, 1.5) if kind == "ball_0" else (Vector2(1.5, 1.0) if kind == "refi_a" else (Vector2(1.0, 0.5) if kind in ["refi_g", "steel_a", "auto_a", "power_a"] else Vector2(0.5, 0.5)))))
 			if not room.grow(20.0).has_point(at) or not maps.shows(key):
 				continue
 			_view.draw_circle(at, 5.5, Color(0.08, 0.08, 0.09, 0.85))
-			_view.draw_circle(at, 4.0, MARKS[kind])
+			_view.draw_circle(at, 4.0, MARKS.get(kind, Color("d8c890")))
 			if zoom >= 11.0:
 				var name_of := Venue.title(plan.venues[key]) if plan.venues.has(key) else Places.name_of(kind)
 				var spot := Rect2(at + Vector2(7, -10), Vector2(font().get_string_size(name_of, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 6, 20))

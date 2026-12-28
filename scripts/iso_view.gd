@@ -1407,7 +1407,7 @@ func _draw_stump(b: Dictionary) -> void:
 	var r := Buildings.rect_of(b)
 	var mat: String = b.get("face", Art.facade(b["type"], Region._hash(r.position.x, r.position.y)))
 	var look: Dictionary = Buildings.TYPES[b["type"]]
-	var paint := _faded(look["wall"], 0.1, 1.08) if mat == "siding" else (_tint_of(mat, Region._hash(r.position.x, r.position.y)) if Themes.TINTS.has(mat) else Color.WHITE)
+	var paint := _faded(look["wall"], 0.1, 1.08) if mat == "siding" else (Color(b["paint"]) if b.has("paint") else _tint_of(mat, Region._hash(r.position.x, r.position.y)) if Themes.TINTS.has(mat) else Color.WHITE)
 	var ground := Color(look["floor"]).lerp(Color("d8d4cc"), 0.45).darkened(0.52)
 	var tex := Art.at(Art.FLOORS.get(b["type"], "floor_tile"))
 	var up := Vector2(0, -TALL)
@@ -2817,7 +2817,7 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 	if mat == "siding":
 		wall = _faded(wall, 0.1, 1.08)
 	elif Themes.TINTS.has(mat):
-		wall = _tint_of(mat, mix)
+		wall = Color(b["paint"]) if b.has("paint") else _tint_of(mat, mix)
 	elif mat == "metal":
 		wall = Color.WHITE.lerp(wall, 0.45)
 	else:
@@ -3163,7 +3163,11 @@ func _draw_block(cell: Vector2i, floors: int, h: float, alpha: float) -> void:
 		if skin == "siding":
 			wall = SIDING[mix % SIDING.size()]
 			top = ROOFING[(mix >> 4) % ROOFING.size()]
-		if (skin == "siding" or b.get("pit", false)) and Themes.ROOF.has(b.get("face", "")):
+		if b.has("top") and (skin == "siding" or b.get("pit", false)):
+			top = Color(b["top"]).darkened(0.05 * (mix % 3))
+			if b.has("paint"):
+				wall = Color(b["paint"])
+		elif (skin == "siding" or b.get("pit", false)) and Themes.ROOF.has(b.get("face", "")):
 			top = Color(Themes.ROOF[b["face"]])
 		elif skin == "siding":
 			pass

@@ -43,6 +43,11 @@ const SIZE := {
 	# 도시마다 다른 길거리 (streets.gd)
 	"shed": [10, 2, 126], "newsstand": [4, 2, 86], "streetcar": [9, 2, 124], "houseboat": [8, 2, 68], "boxcar": [9, 2, 114], "pipebridge": [5, 1, 132], "skygreen": [5, 3, 188],
 	"silklamps": [5, 1, 114], "pennants": [5, 1, 122], "bulbs": [5, 1, 120], "bunting": [5, 1, 118], "bigneon": [3, 1, 264], "terrace": [3, 2, 86], "tilewall": [4, 1, 52],
+	# 작은 마을의 상징물과 밭 (villages.gd)
+	"oldkeep": [12, 12, 568], "rosedome": [12, 12, 400], "coverbridge": [18, 8, 285], "greatoak": [16, 16, 697], "sawmill": [17, 9, 300], "lookout": [8, 8, 720], "silverlode": [12, 10, 534], "beachedship": [10, 20, 517], "glasshouse": [14, 8, 200], "trilith": [6, 3, 210], "menhir": [3, 2, 185],
+	"tikibar": [11, 9, 315], "bigsurf": [3, 1, 236], "brickclock": [8, 8, 778], "stavechurch": [12, 16, 608], "whitechurch": [11, 18, 702], "watermill": [15, 11, 372], "smelter": [14, 11, 642], "whitedome": [14, 13, 336], "smiletower": [9, 9, 755], "milkbottle": [8, 8, 660], "cowstatue": [6, 3, 183],
+	"eagle": [12, 9, 595], "lumberjack": [8, 6, 732], "steamtrain": [15, 4, 220], "waterstop": [4, 4, 283], "chapelruin": [12, 16, 482], "limekiln": [14, 11, 402], "stoneblocks": [3, 3, 104], "flourmill": [12, 12, 698], "bigloaf": [12, 6, 256], "springhouse": [12, 12, 402], "turbine": [3, 3, 640],
+	"bigapple": [10, 10, 528], "applecrates": [3, 2, 68], "observatory": [15, 15, 470], "airballoon": [11, 11, 768], "winebarrels": [4, 2, 112], "rosebed": [3, 1, 36], "tulipbed": [4, 1, 26], "lavender": [4, 1, 36], "vines": [4, 1, 66], "cornrow": [4, 1, 92], "sunflowers": [3, 1, 96], "hayround": [2, 2, 68], "logpile": [4, 2, 102], "beehives": [2, 1, 52], "appletree": [2, 2, 108], "pumpkins": [3, 3, 24],
 	"checkin": [12, 4, 106], "selfkiosk": [4, 1, 64], "flightboard": [8, 1, 174], "xray": [4, 6, 100], "bagbelt": [11, 6, 132], "gateseat": [6, 2, 40], "gatedesk": [4, 2, 152], "dutyfree": [7, 3, 108], "queue": [6, 3, 38], "airplanter": [4, 2, 58], "paperplanes": [6, 6, 306],
 }
 ## 가로와 세로 두 쪽으로 다 놓는 것들. 나머지는 가로(0)만 구워요
@@ -246,6 +251,8 @@ static func of(t: Dictionary) -> String:
 	var name: String = t["name"]
 	if TOWN.has(name):
 		return TOWN[name]
+	if Villages.LIST.has(name):
+		return Villages.LIST[name]["how"]
 	return SMALL[absi(hash(name)) % SMALL.size()] if int(t["rank"]) == 0 else "clap"
 
 
@@ -267,6 +274,7 @@ static func at(plan: Region, key: Vector2i) -> String:
 
 ## 명물 구역들의 자리. 다른 것들을 다 정한 뒤에 빈자리를 골라요
 static func scatter(plan: Region) -> void:
+	Villages.scatter(plan)
 	for i in plan.towns.size():
 		var t: Dictionary = plan.towns[i]
 		var how := of(t)
@@ -524,10 +532,16 @@ static func mark(s: Sector, b: Dictionary) -> void:
 	if s.theme == "":
 		return
 	var mix := Region._hash(int(b["x"]) + 5, int(b["y"]) * 3)
-	var all: Array = FACE.get(s.theme, {}).get(GROUP.get(b["type"], ""), [])
+	var own: Dictionary = Villages.LIST.get(s.village, {})
+	var group: String = GROUP.get(b["type"], "")
+	var all: Array = own.get("wall", {}).get(group, FACE.get(s.theme, {}).get(group, []))
 	b["th"] = s.theme
 	if not all.is_empty() and all[(mix >> 4) % all.size()] != "":
 		b["face"] = all[(mix >> 4) % all.size()]
+	if not own.is_empty():               # 마을마다 다른 벽과 지붕의 색 (iso_view.gd)
+		b["top"] = own["top"][(mix >> 9) % own["top"].size()]
+		if own.has("tint") and TINTS.has(b.get("face", "")):
+			b["paint"] = own["tint"][(mix >> 6) % own["tint"].size()]
 	# 낮은 집에는 뾰족지붕을 얹어요. 옥상이 없으니 단층에는 계단도 없어요
 	if int(b["roof"]) <= 2 and b.get("face", "") in STEEP and not Buildings.TYPES[b["type"]].get("pitched", false):
 		b["pit"] = true
@@ -574,6 +588,9 @@ static func dress(s: Sector, rng: RandomNumberGenerator, xs: Array[Vector2i], ys
 
 ## 보통 동네의 풀밭에 하나둘
 static func lawn(s: Sector, rng: RandomNumberGenerator) -> void:
+	if Villages.LIST.has(s.village) and s.kind != Region.START:
+		Villages.fields(s, rng, s.village)
+		return
 	var ids: Array = LAWN.get(s.theme, [])
 	if ids.is_empty() or s.kind == Region.START:
 		return
@@ -628,4 +645,8 @@ static func casino(w: Sector, rng: RandomNumberGenerator, home: Rect2i, room: Re
 
 ## 이 구역의 나무. 빈 글자면 원래 나무
 static func tree(plan: Region, key: Vector2i) -> String:
+	if plan != null and key.y >= 0 and plan.rank_at(key) == 0:
+		var own: Dictionary = Villages.LIST.get(plan.town_at(key).get("name", ""), {})
+		if own.has("tree"):
+			return own["tree"]
 	return Park.tree(plan, key) if Park.inside(plan.places.get(key, "")) else TREE.get(at(plan, key), "")

@@ -1578,7 +1578,8 @@ func _greet_town() -> void:
 	if name == Park.NAME:
 		notify(name + ". 멈춰 선 놀이기구들이 하늘을 가린다")
 		return
-	notify(name + ("" if not Themes.LINES.has(how) else ". " + String(Themes.LINES[how])))
+	var line: String = Villages.LIST[name]["line"] if Villages.LIST.has(name) else Themes.LINES.get(how, "")
+	notify(name + ("" if line == "" else ". " + line))
 
 
 ## 거점들이 주변에 미치는 영향: 방어가 높은 거점은 근처 좀비를 정리하고, 인구가 많으면 내 가게에 손님이 늘어요.

@@ -28,6 +28,7 @@ func plans() -> void:
 		var missing: Array = Places.LIST.keys().filter(func(id): return not n.has(id))
 		for t in p.towns:
 			if t["start"]: missing.erase("hanokyard" if Themes.of(t) == "hanok" else Themes.MARK.get(Themes.of(t), ""))      # 시작하는 마을에는 명물 구역이 없어요
+		for t in p.towns: if Villages.LIST.has(t["name"]) and p.ash_at(Vector2i(t["x"], t["y"])) > 0: missing.erase(Villages.id_of(t["name"]))      # 불탄 마을에는 한복판이 없어요
 		ok(missing.is_empty() or missing == ["lodge"], "seed %d missing %s" % [sd, missing])
 		var q := Region.new(sd); ok(q.places == p.places, "same seed same places")
 		var near := {}

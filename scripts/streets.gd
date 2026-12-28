@@ -72,6 +72,12 @@ static func at(plan: Region, key: Vector2i) -> Dictionary:
 
 
 static func look(theme: String, name: String) -> Dictionary:
+	if Villages.LIST.has(name) and theme == Villages.LIST[name]["how"]:
+		var own: Dictionary = LOOK[theme].duplicate()
+		own.merge(Villages.LIST[name]["look"], true)
+		if own.get("road", "") == "":
+			own.erase("road")
+		return own
 	if not LOOK.has(theme) or not TOWN.has(name) or theme != Themes.TOWN[name]:
 		return LOOK.get(theme, {})
 	var out: Dictionary = LOOK[theme].duplicate()

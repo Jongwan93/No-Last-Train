@@ -553,3 +553,47 @@ func hunted(m) -> void:
 		await create_timer(0.05).timeout; p.health = 100.0
 		if not is_instance_valid(z) or z.health < zh: break
 	ok(not is_instance_valid(z) or z.health < zh, "the elephant tramples the dead")
+## 작은 마을 서른 곳: 모두 다르고, 적어 둔 것이 다 있는 것들이에요 (villages.gd)
+func villages(_m) -> void:
+	var FACES := {}; for t in Themes.FACE.values(): for g in t.values(): for f in g: FACES[f] = true
+	ok(Villages.LIST.size() == 30, "thirty"); var used := {}
+	for key in ["line", "heart", "top", "shops"]:
+		used = {}
+		for n in Villages.LIST: used[str(Villages.LIST[n][key])] = true
+		ok(used.size() == 30 or (key == "shops" and used.size() >= 27), "%s: %d kinds" % [key, used.size()])
+	used = {}
+	for n in Villages.LIST:
+		var t: Dictionary = Villages.LIST[n]; var look := Streets.look(t["how"], n); used[str([look, t["wall"], t.get("tint", [])])] = true
+		ok(Region.TOWN_NAMES.has(n), n); ok(Places.LIST.has(Villages.id_of(n)) and Villages.town_of(Villages.id_of(n)) == t, "%s has a square" % n)
+		for tile in ["walk", "road"]: ok(not look.has(tile) or Art.has(look[tile]), "%s %s" % [n, tile])
+		for lay in look["roof"]: ok(Art.has(lay[0]), "%s roof %s" % [n, lay[0]])
+		ok(Art.has("s_lamp_%s/0" % look["lamp"]), "%s lamp" % n)
+		for id in look["things"]: ok(id in Streets.CLASSIC or Art.has("s_st_%s/2" % id), "%s %s" % [n, id])
+		for id in t["lawn"] + ([t["crop"]] if t["crop"] != "" else []): ok(Themes.SIZE.has(id) or Plants.SIZE.has(id), "%s %s" % [n, id])
+		for w in t["wall"]: for f in t["wall"][w]: ok(f == "" or FACES.has(f), "%s %s" % [n, f])
+		for id in t["shops"]: ok(Buildings.TYPES.has(id), "%s %s" % [n, id])
+		for op in t["heart"]:
+			if op[0] in ["m", "rows", "ring"]: ok(Themes.SIZE.has(op[1]) or Plants.SIZE.has(op[1]), "%s %s" % [n, op[1]])
+			if op[0] == "v": ok(Vehicle.KINDS.has(op[1]), "%s %s" % [n, op[1]])
+	ok(used.size() == 30, "%d looks" % used.size()); await process_frame
+## 불타 버린 마을 말고는 어느 지도에서나 한복판이 있고, 적은 상징물이 다 서고, 건물마다 걸어서 닿아요
+func hearts0(_m) -> void: await _hearts([777, 1])
+func hearts1(_m) -> void: await _hearts([5, 42])
+func hearts2(_m) -> void: await _hearts([12, 99])
+func _hearts(seeds: Array) -> void:
+	for sd in seeds:
+		var p := Region.new(sd); ok(Region.new(sd).places == p.places, "same places"); var got := 0
+		for t in p.towns:
+			if not Villages.LIST.has(t["name"]): continue
+			var id := Villages.id_of(t["name"]); var k = p.places.find_key(id)
+			if k == null: ok(p.ash_at(Vector2i(t["x"], t["y"])) > 0, "%d %s has no square" % [sd, t["name"]]); continue
+			got += 1; ok(p.town_at(k) == t and not p.sites.has(k) and not p.stops.has(k), "in its own village"); var s := Sector.generate(p, k)
+			for op in Villages.LIST[t["name"]]["heart"]:
+				if op[0] == "m": ok(s.things.has(Vector2i(s.ox + op[2], s.oy + op[3])), "%d %s lacks %s" % [sd, t["name"], op[1]])
+			var seen := reach(s, Vector2i(s.ox + 1, s.oy + 1)); var from := Vector2i(-1, -1)
+			for b in s.buildings:
+				var r := Buildings.rect_of(b); var hit := false
+				for y in range(r.position.y, r.end.y): for x in range(r.position.x, r.end.x): hit = hit or seen.has(Vector2i(x, y))
+				ok(hit, "%d %s: %s shut in" % [sd, t["name"], b["type"]])
+				ok(b.has("top"), "%s roof colour" % t["name"])
+		ok(got >= 26, "%d squares" % got); await process_frame

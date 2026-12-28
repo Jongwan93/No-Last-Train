@@ -267,6 +267,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Bases laid out like real ones: barracks around courtyards, orderly tent camps, tanks dug into revetments behind razor-wire walls, and gates still held by soldiers who stop you, search you and shoot if you do not listen
 - [x] Streets that belong to their city: every big and mid-sized city has its own paving, street lamps, traffic lights, road markings, street furniture and rooftops, from bus lanes and scaffolding downtown to canals, grassy tram tracks and dirt roads with boardwalks
 - [x] Two seaports with container cranes, a cruise terminal and a fishing village, and a naval base with destroyers, submarines and an aircraft carrier you can walk through from the hangar up to the flight deck
+- [x] Thirty small villages with nothing in common: each has its own walls, roof colours, lanes, shops and fields around a landmark of its own, from a ruined keep and a covered bridge to a steam train, a giant apple and a tethered hot-air balloon
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

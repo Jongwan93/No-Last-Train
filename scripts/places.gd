@@ -46,6 +46,17 @@ const LIST := {
 	"hb_term": {"name": "여객선 터미널", "how": "layout", "zombies": 1.6}, "hb_market": {"name": "어시장", "how": "layout", "zombies": 1.2}, "hb_quay": {"name": "컨테이너 부두", "how": "layout", "zombies": 0.8}, "hb_ferry": {"name": "승선장", "how": "layout", "zombies": 1.6},
 	"hb_fish": {"name": "어항", "how": "layout", "zombies": 0.8}, "hb_sea": {"name": "부두와 방파제", "how": "layout", "zombies": 0.5}, "mil_dockyard": {"name": "해군 조선소", "how": "layout", "zombies": 1.2}, "mil_anchor": {"name": "닻 광장", "how": "layout", "zombies": 1.2},
 	"mil_drydock": {"name": "드라이독", "how": "layout", "zombies": 1.2}, "mil_quay": {"name": "군항", "how": "layout", "zombies": 1.4}, "mil_piers": {"name": "군함 부두", "how": "layout", "zombies": 1.0},
+	# 작은 마을마다 하나씩인 한복판 (villages.gd). 번호는 Villages.LIST의 차례예요
+	"heart_0": {"name": "성채 폐허", "how": "layout", "zombies": 0.8}, "heart_1": {"name": "장미 정자", "how": "layout", "zombies": 0.8}, "heart_2": {"name": "지붕 다리", "how": "layout", "zombies": 0.8},
+	"heart_3": {"name": "천년 참나무", "how": "layout", "zombies": 0.8}, "heart_4": {"name": "제재소", "how": "layout", "zombies": 0.8}, "heart_5": {"name": "나무 전망대", "how": "layout", "zombies": 0.8},
+	"heart_6": {"name": "멈춘 은광", "how": "layout", "zombies": 0.8}, "heart_7": {"name": "뭍의 돛배", "how": "layout", "zombies": 0.8}, "heart_8": {"name": "유리 온실", "how": "layout", "zombies": 0.8},
+	"heart_9": {"name": "선돌 언덕", "how": "layout", "zombies": 0.8}, "heart_10": {"name": "해변 술집", "how": "layout", "zombies": 0.8}, "heart_11": {"name": "시계탑 광장", "how": "layout", "zombies": 0.8},
+	"heart_12": {"name": "나무 교회", "how": "layout", "zombies": 0.8}, "heart_13": {"name": "하얀 교회", "how": "layout", "zombies": 0.8}, "heart_14": {"name": "물레방앗간", "how": "layout", "zombies": 0.8},
+	"heart_15": {"name": "구리 제련소", "how": "layout", "zombies": 0.8}, "heart_16": {"name": "파란 돔 예배당", "how": "layout", "zombies": 0.8}, "heart_17": {"name": "웃는 급수탑", "how": "layout", "zombies": 0.8},
+	"heart_18": {"name": "우유병 목장", "how": "layout", "zombies": 0.8}, "heart_19": {"name": "독수리 바위", "how": "layout", "zombies": 0.8}, "heart_20": {"name": "거인 나무꾼", "how": "layout", "zombies": 0.8},
+	"heart_21": {"name": "증기 기차역", "how": "layout", "zombies": 0.8}, "heart_22": {"name": "무너진 예배당", "how": "layout", "zombies": 0.8}, "heart_23": {"name": "돌가마", "how": "layout", "zombies": 0.8},
+	"heart_24": {"name": "풍차와 빵 마당", "how": "layout", "zombies": 0.8}, "heart_25": {"name": "샘물 회랑", "how": "layout", "zombies": 0.8}, "heart_26": {"name": "바람개비 언덕", "how": "layout", "zombies": 0.8},
+	"heart_27": {"name": "큰 사과 과수원", "how": "layout", "zombies": 0.8}, "heart_28": {"name": "언덕 천문대", "how": "layout", "zombies": 0.8}, "heart_29": {"name": "열기구 포도밭", "how": "layout", "zombies": 0.8},
 	# 대도시에 하나뿐인 종합운동장. 구역 네 개를 써요 (stadium.gd)
 	"stad_a": {"name": "종합운동장", "how": "layout", "zombies": 1.0},
 	"stad_b": {"name": "종합운동장", "how": "layout", "zombies": 1.0},
@@ -388,6 +399,8 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String, plan: Region)
 			Venue.lay(s, rng, plan)
 		_ when id.begins_with("air_") or id.begins_with("mil_") or id.begins_with("hb_"):
 			Airport.lay(s, rng, plan)
+		_ when id.begins_with("heart_"):
+			Villages.lay(s, rng, id)
 		_ when id.begins_with("park_"):
 			Park.lay(s, rng, id)
 		_ when Themes.LAYOUTS.has(id) or id.begins_with("redbridge"):

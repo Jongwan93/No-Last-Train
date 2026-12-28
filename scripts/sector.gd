@@ -65,6 +65,7 @@ var start_cell := Vector2i(-1, -1)
 var dirty := false                # 만들어진 뒤로 뭔가 바뀌었는지
 var stale := false                # 마지막으로 파일에 적은 뒤로 또 바뀌었는지
 var theme := ""                   # 도시의 성격 (themes.gd). 만들 때만 써요
+var village := ""                 # 이 구역이 든 도시나 마을의 이름. 만들 때만 써요
 var street := {}                   # 그 도시의 길거리 (streets.gd). 만들 때만 써요
 var open := 0                      # 놀이동산 안쪽으로 이어진 쪽 (park.gd. 지을 때만 써요)
 var how := {}                      # 놀이동산에서 이 구역의 배치
@@ -313,6 +314,8 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	s.place = plan.places.get(p_key, "")
 	s.theme = Themes.at(plan, p_key)
 	s.street = Streets.at(plan, p_key)
+	if s.kind != Region.WILD:
+		s.village = plan.town_at(p_key).get("name", "")
 	var core := plan.dense_at(p_key)
 	var whole: bool = s.place != "" and Places.LIST[s.place]["how"] == "layout"
 	var flags := plan.roads_at(p_key)
@@ -647,6 +650,9 @@ func _town(rng: RandomNumberGenerator) -> void:
 		d = Places.DISTRICTS[place]
 	elif town == 0 and kind == Region.COM:
 		d = VILLAGE
+		if Villages.LIST.has(village):
+			d = d.duplicate()
+			d["types"] = Villages.LIST[village]["shops"]
 	# 경찰서 같은 건물은 가장 넓은 구획에 서요.
 	var main_block := -1
 	if place != "" and Places.LIST[place]["how"] == "feature":
@@ -1182,7 +1188,7 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 		s.add_building(Rect2i(int(b["x"]), int(b["y"]), int(b["w"]), int(b["h"])), String(b["type"]), int(b["roof"]), bool(b.get("st", false)))
 		if b.has("ash"):
 			s.buildings[-1]["ash"] = int(b["ash"])
-		for id: String in ["face", "th"]:
+		for id: String in ["face", "th", "top", "paint"]:
 			if b.has(id):
 				s.buildings[-1][id] = String(b[id])
 		if b.get("pit", false):

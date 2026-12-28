@@ -102,6 +102,7 @@ def person(raw, who):
 
 # ------------------------------------------------------------ 가구, 시설, 탈것: "이름/방향", 칠은 "이름/방향p", 그림자는 "이름/방향s"
 # 놀이동산의 아주 큰 놀이기구들 (park_props.gd). 한 장에 다 들어가게 사람과 같은 촘촘함으로 저장해요
+VILLAGE = "oldkeep rosedome coverbridge greatoak sawmill lookout silverlode beachedship trilith menhir tikibar brickclock stavechurch whitechurch watermill smelter whitedome smiletower milkbottle cowstatue eagle lumberjack steamtrain waterstop chapelruin limekiln flourmill bigloaf springhouse bigapple observatory airballoon glasshouse turbine".split()
 GIANT = {"parkgate", "megacoaster", "gianteye", "volcano", "flume", "goldhill", "geodome", "mansion", "Rgianteye_a", "Rgianteye_b", "Rgianteye_r", "Rmegacoaster_a", "Rmegacoaster_b", "Rflume_a"}
 
 
@@ -110,6 +111,8 @@ def prop(path):
     n, cw, ch, foot = int(n), int(cw), int(ch), (int(fx), int(fy))
     r = 2 if name[0] not in "vw" else (1.5 if cw <= 140 else (1.25 if cw <= 240 else 1))      # 큰 차는 조금 작게
     if name[0] == "m" and max(cw, ch) >= 800 and name[2:].rsplit("_", 1)[0] in GIANT:
+        r = 1.5
+    if re.match("m_(%s)_" % "|".join(VILLAGE), name) and max(cw, ch) >= 500:
         r = 1.5
     if re.match("m_(liner|cargojet|jetwreck|lifter)", name):
         r = 1.25      # 여객기는 종류와 방향이 많아서 조금 작게
