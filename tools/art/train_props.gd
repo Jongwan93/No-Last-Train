@@ -63,6 +63,106 @@ func express(nose: bool, flip := false) -> Array:
 	return row
 
 
+# ---------------------------------------------------------------- 도시마다의 열차 (stations.gd의 대피선). 머리도 객차도 20칸
+
+## 증기 기관차와 뒤의 탄수차
+func steam(body: String, trim: String, iron := "26292c") -> Array:
+	var row: Array = [b(0.2, 0.3, 19.0, 1.7, 22, 32, "1e1f21", M), b(0.15, 0.1, 6.5, 1.9, 32, 84, body, O, 0.05), b(0.15, 1.88, 6.5, 1.93, 40, 43, trim, O), b(0.15, 1.88, 6.5, 1.93, 73, 76, trim, O), b(0.4, 0.3, 6.2, 1.7, 80, 88, "1c1a19", BD),
+		b(7.3, 0.08, 10.6, 1.92, 32, 112, body, O, 0.05), b(7.1, 0.0, 10.9, 2.0, 110, 119, iron, O, 0.14), b(8.0, 1.9, 9.0, 1.95, 78, 102, "2a3a44", G, 0.02), b(9.3, 1.9, 10.2, 1.95, 78, 102, "2a3a44", G, 0.02), b(7.3, 1.9, 10.6, 1.95, 66, 69, trim, O),
+		cu(10.5, 18.2, 1.0, 72, 0.72, body, O), cu(18.1, 19.1, 1.0, 72, 0.76, iron, M), cu(19.05, 19.2, 1.0, 72, 0.6, "3a3e42", M), cu(19.18, 19.3, 1.0, 72, 0.12, trim, O), cz(18.6, 1.0, 0.27, 98, 136, iron, M), cz(18.6, 1.0, 0.36, 130, 140, trim, O),
+		ball(15.6, 1.0, 0.36, 92, 118, trim, O), ball(13.0, 1.0, 0.36, 92, 116, body, O), cz(11.6, 1.0, 0.1, 98, 116, trim, O), b(10.6, 1.62, 18.6, 1.96, 48, 52, iron, M), b(19.0, 0.72, 19.35, 1.28, 98, 114, iron, M, 0.04), b(19.32, 0.8, 19.42, 1.2, 101, 112, "fff0c8", X),
+		b(18.9, 0.14, 19.3, 1.86, 26, 42, "b03026", O, 0.02), cu(19.2, 19.6, 0.5, 34, 0.14, "8e979c"), cu(19.2, 19.6, 1.5, 34, 0.14, "8e979c")]
+	for u: float in [11.6, 13.1, 14.6, 16.1]:
+		row.append(cu(u, u + 0.1, 1.0, 72, 0.735, trim, O))
+	for i in 5:
+		row.append(b(19.1, 0.3 + i * 0.08, 19.9 - i * 0.14, 1.7 - i * 0.08, 8 + i * 4, 13 + i * 4, "b03026", O))
+	for u: float in [11.4, 13.2, 15.0]:
+		row += [cv(u, 1.7, 1.86, 30, 0.54, body, O), cv(u, 1.84, 1.9, 30, 0.44, iron), cv(u, 1.86, 1.94, 30, 0.12, trim, O)]
+	for u: float in [1.1, 2.5, 4.2, 5.6, 8.6, 17.0, 18.3]:
+		row += [cv(u, 1.7, 1.84, 21, 0.31, body, O), cv(u, 1.82, 1.88, 21, 0.22, iron)]
+	row += [cu(11.3, 16.8, 1.95, 26, 0.06, "c4cacd", M), b(16.4, 1.6, 17.8, 1.96, 26, 46, body, O, 0.06), b(16.5, 1.95, 17.7, 1.99, 32, 35, trim, O)]
+	return row
+
+
+## 상자처럼 각진 디젤 기관차
+func diesel(body: String, band: String, top: String) -> Array:
+	var row: Array = [b(0.15, 0.12, 19.85, 1.88, 22, 36, "2a2826", O, 0.03), b(0.3, 0.08, 17.4, 1.92, 34, 102, body, O, 0.06), b(0.5, 0.2, 17.2, 1.8, 98, 112, top, M, 0.16), [17.2, 0.08, 19.9, 1.92, 34, 82, body, O, 0.1, 0, 0.12, -0.05, 0.03], [17.0, 0.1, 19.2, 1.9, 80, 112, body, O, 0.08, 0, 0.24, -0.4, 0.04],
+		b(0.28, 1.9, 19.7, 1.945, 50, 62, band, O, 0.01), b(0.28, 1.9, 17.4, 1.945, 94, 97, band, O), b(19.72, 0.2, 19.93, 1.8, 50, 62, band, O, 0.02), [18.7, 0.3, 19.08, 1.7, 84, 104, "1b2a32", G, 0.04, 0, 0.0, -0.3], b(17.6, 1.86, 18.5, 1.93, 82, 102, "1b2a32", G, 0.03),
+		b(19.82, 0.26, 19.96, 0.56, 66, 74, "fff0c8", X), b(19.82, 1.44, 19.96, 1.74, 66, 74, "fff0c8", X), b(19.7, 0.1, 20.0, 1.9, 9, 30, "3a3835"), cu(19.7, 20.0, 0.45, 28, 0.13, "8e979c"), cu(19.7, 20.0, 1.55, 28, 0.13, "8e979c"), b(7.6, 0.4, 12.4, 1.86, 9, 26, "35322f", O, 0.04)]
+	for i in 12:
+		row.append(b(2.0 + i * 1.02, 1.9, 2.8 + i * 1.02, 1.94, 68, 90, "3a3d40"))
+	for i in 4:
+		row.append(cz(3.0 + i * 3.4, 1.0, 0.55, 110, 117, "3a3d40"))
+	return row + bogie(3.2) + bogie(16.6)
+
+
+## 매끈한 유선형: 둥근 코(nose)거나 그 객차. sharp = 뾰족하게 길어지는 코
+func sleek(nose: bool, body: String, line: String, top: String, sharp := false, ribs := false) -> Array:
+	var from := (13.4 if sharp else 16.2) if nose else 19.92
+	var row: Array = [b(0.1, 0.16, from, 1.84, 14, 30, "33373a", O, 0.02), b(0.08, 0.07, from, 1.93, 24, 94, body, O, 0.12), b(0.08, 0.2, from, 1.8, 88, 106, top, M, 0.18), b(0.4, 1.92, from, 1.95, 64, 83, "1f2c34", G, 0.02), b(0.1, 1.92, from, 1.96, 46, 55, line, O), b(0.1, 1.92, from, 1.95, 88, 90, line, O)]
+	if ribs:
+		for i in 4:
+			row.append(b(0.1, 1.92, from, 1.955, 29 + i * 4, 30.6 + i * 4, Color(body).darkened(0.28).to_html(false), O))
+	if nose:
+		var n := 13
+		var deep := 19.95 - from
+		for i in n:
+			var t := (i + 1.0) / n
+			var u := from + deep * i / n
+			var h := 106.0 - (68.0 * pow(t, 1.8) if sharp else 52.0 * pow(t, 2.6))
+			var w := 0.93 - (0.5 * pow(t, 2.4) if sharp else 0.4 * pow(t, 3.0))
+			row.append(b(u - 0.1, 1.0 - w, u + deep / n + 0.05, 1.0 + w, 18, h, body, O, 0.12))
+			if i in ([2, 3, 4, 5] if sharp else [4, 5, 6, 7]):
+				row.append(b(u, 1.0 - w * 0.8, u + deep / n + 0.04, 1.0 + w * 0.8, h - 14, h + 1.6, "1b2a32", G, 0.08))
+			row.append(b(u, 1.0 + w - 0.02, u + deep / n, 1.0 + w + 0.03, 46, 55, line, O))
+		row += [b(19.6, 0.66, 20.0, 0.88, 32, 40, "fff4d8", X, 0.03), b(19.6, 1.12, 20.0, 1.34, 32, 40, "fff4d8", X, 0.03)]
+	else:
+		row.append(b(19.86, 0.62, 20.0, 1.38, 34, 92, "26282a", C, 0.03))
+	for u: float in [1.2, 11.6 if nose else 18.8]:
+		row.append(b(u - 0.42, 1.93, u + 0.42, 1.97, 28, 86, Color(body).darkened(0.14).to_html(false), O, 0.02))
+	return row + bogie(2.8) + bogie(12.6 if nose else 17.2)
+
+
+## 이층 객차. cab = 끝이 운전실
+func bilevel(body: String, band: String, top: String, cab := false) -> Array:
+	var row: Array = [b(0.1, 0.14, 19.9, 1.86, 20, 34, "2e2b29", O, 0.02), b(0.08, 0.06, 19.0 if cab else 19.92, 1.94, 26, 118, body, O, 0.06), b(0.1, 0.16, 18.9 if cab else 19.9, 1.84, 112, 128, top, M, 0.16), b(0.1, 1.92, 19.0 if cab else 19.9, 1.955, 66, 78, band, O)]
+	if cab:
+		row += [[18.6, 0.06, 19.95, 1.94, 26, 122, body, O, 0.1, 0, 0.1, -0.35, 0.03], [19.2, 0.24, 19.84, 1.76, 84, 112, "1b2a32", G, 0.05, 0, 0.0, -0.18], b(19.7, 0.1, 19.98, 1.9, 60, 74, band, O, 0.02), b(19.8, 0.25, 20.0, 0.6, 48, 56, "fff0c8", X), b(19.8, 1.4, 20.0, 1.75, 48, 56, "fff0c8", X), b(19.8, 0.15, 20.0, 1.85, 10, 28, "3a3835")]
+	else:
+		row.append(b(19.86, 0.62, 20.0, 1.38, 34, 104, "26282a", C, 0.03))
+	for i in 14:
+		var u := 3.0 + i * 1.02
+		for z: float in [40.0, 86.0]:
+			row.append(b(u - 0.42, 1.94, u + 0.42, 1.965, z, z + 20.0, ["2a3a44", "33454f", "24323a"][i * 5 % 3], G, 0.02))
+	for u: float in [1.4, 18.0]:
+		row += [b(u - 0.5, 1.94, u + 0.5, 1.975, 30, 96, Color(band).lerp(Color(body), 0.3).to_html(false), O, 0.01), b(u - 0.3, 1.97, u + 0.3, 1.985, 66, 90, "2a3a44", G)]
+	return row + bogie(2.8) + bogie(17.2)
+
+
+## 지붕에 유리 전망창이 솟은 객차
+func domed(body: String, band: String, top: String) -> Array:
+	var row := coach(body, band, top, 20.0)
+	row += [b(6.6, 0.2, 13.4, 1.8, 100, 126, "4a6a72", G, 0.2)]
+	for i in 8:
+		row.append(b(6.6 + i * 0.95, 0.17, 6.7 + i * 0.95, 1.83, 100, 127, band, O, 0.1))
+	return row
+
+
+func city_trains() -> Dictionary:
+	return {
+		"cth0": bilevel("c4cacd", "2a5a98", "9aa2a6", true), "ctc0": bilevel("c4cacd", "2a5a98", "9aa2a6"),
+		"cth1": steam("2a5a3a", "d8b45a"), "ctc1": coach("6a3a26", "ecdcb4", "4e4c48", 20.0),
+		"cth2": bilevel("eab93a", "27488c", "8a8f92", true), "ctc2": bilevel("eab93a", "27488c", "8a8f92"),
+		"cth3": steam("2b2d30", "b8622e", "1a1b1d"), "ctc3": coach("4c332a", "c08a4c", "35312e", 20.0),
+		"cth4": diesel("2f6244", "e8c878", "4a5a4c"), "ctc4": domed("2f6244", "e8c878", "4a5a4c"),
+		"cth5": sleek(true, "201d26", "e0b048", "8c2434"), "ctc5": sleek(false, "201d26", "e0b048", "8c2434"),
+		"cth6": sleek(true, "f0f2f0", "c03a2e", "c8d0d0", true), "ctc6": sleek(false, "f0f2f0", "c03a2e", "c8d0d0"),
+		"cth7": sleek(true, "c8582e", "f0d088", "b4babd", false, true), "ctc7": sleek(false, "bfc5c8", "c8582e", "a2a9ac", false, true),
+		"cth8": diesel("7c2028", "f0dcb0", "3c3634"), "ctc8": coach("7c2028", "f0dcb0", "3c3634", 20.0),
+		"cth9": sleek(true, "a9c4cc", "e8742c", "dfe6e8", true), "ctc9": sleek(false, "a9c4cc", "e8742c", "dfe6e8"),
+	}
+
+
 func wagon(kind: String) -> Array:
 	var row: Array = [b(0.15, 0.3, 8.85, 1.7, 18, 27, "3a302a", M), cv(1.3, 0.2, 1.8, 13, 0.32, "3a3532"), cv(2.4, 0.2, 1.8, 13, 0.32, "3a3532"), cv(6.6, 0.2, 1.8, 13, 0.32, "3a3532"), cv(7.7, 0.2, 1.8, 13, 0.32, "3a3532"), b(1.0, 1.72, 2.7, 1.8, 11, 19, "4a443f"), b(6.3, 1.72, 8.0, 1.8, 11, 19, "4a443f"), b(8.8, 0.85, 9.0, 1.15, 18, 25, "4a4038")]
 	match kind:
@@ -103,6 +203,7 @@ func train() -> Dictionary:
 	out["expresstail"] = express(true, true)
 	out["locoa"] = loco("a02c26", "e8e0cc")
 	out["locob"] = loco("2c4a6e", "d8dcde")
+	out.merge(city_trains())
 	for id: String in ["freightbox", "tankcar", "hopper"]:
 		out[id] = wagon(id)
 	# ---------------------------------------------------------------- 선로 옆

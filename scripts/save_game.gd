@@ -62,6 +62,7 @@ static func write(main: Node) -> bool:
 		"events": main.events.to_save(),
 		"radio": main.radio.to_save(),
 		"underground": main.underground.to_save(),
+		"rig": main.rig.to_save(),
 		"zactive": main._zactive.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
 		"nests": main._nests.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y, main._nests[k]]),
 		"zpop": main._zpop.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y, main._zpop[k][0], main._zpop[k][1]]),
@@ -143,6 +144,7 @@ static func read(main: Node) -> bool:
 	main.events.from_save(data.get("events", {}))
 	main.radio.from_save(data.get("radio", {}))
 	main.underground.from_save(data.get("underground", {}))
+	main.rig.from_save(data.get("rig", {}))
 	main.maps.from_save(data.get("maps", {}))
 	main.arrived = {}
 	for id: String in data.get("arrived", []):

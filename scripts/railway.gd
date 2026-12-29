@@ -205,9 +205,13 @@ static func curves(bits: int) -> Array[PackedVector2Array]:
 static func tracks(plan: Region, key: Vector2i) -> Array[PackedVector2Array]:
 	if plan == null:
 		return [] as Array[PackedVector2Array]
-	if plan.lines.has(key):
-		return curves(plan.lines[key])
 	var one: Dictionary = plan.ports.get(key, {})
+	if plan.lines.has(key):
+		var got := curves(plan.lines[key])
+		if one.get("kind", "") == "rail" and one.has("small"):      # 작은 역의 대피선
+			got = got.duplicate()
+			got.append(Stations.siding(one))
+		return got
 	return Stations.tracks(one, key, false) if one.get("kind", "") == "rail" else [] as Array[PackedVector2Array]
 
 
@@ -217,7 +221,7 @@ static func band(plan: Region, key: Vector2i) -> PackedByteArray:
 	var one: Dictionary = plan.ports.get(key, {})
 	if bits == 0 and one.get("kind", "") != "rail":
 		return PackedByteArray()
-	var name: Variant = bits if bits != 0 else "%s:%s" % [Airport._name(one), key]
+	var name: Variant = bits if bits != 0 and one.is_empty() else "%s:%s" % [Airport._name(one), key]
 	_lock.lock()
 	var got: PackedByteArray = _bands.get(name, PackedByteArray())
 	_lock.unlock()

@@ -169,7 +169,7 @@ static func top_of() -> int:
 func _scan() -> void:
 	_here.clear()
 	near = false
-	if world.test_map or world.plan == null or world.deep:
+	if world.test_map or world.plan == null or world.away:
 		return
 	var at := world.cell_of(player.position)
 	var mine := world.sector_key(at)

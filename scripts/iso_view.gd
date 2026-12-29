@@ -46,6 +46,7 @@ var venue_mesh := {}              # 여덟 칸 묶음마다 만들어 둔 관중
 var air_rows := {}                # 대각선 → 거기서 그릴 비행기와 탑승교의 띠들 (airport.gd)
 var air_shown: Array = []         # 지금 보이는 비행기들
 var venue_boards := {}            # 대각선 → 거기에 큰 간판이 선 경기장들
+var rig: Rig = null
 var _open := -1   # 지금 플레이어가 들어가 있는 건물 번호 (지붕을 걷어내고 안을 보여줘요)
 
 var lift_open := Vector2i(-1, -1)  # 문이 열려 있는 승강기 (lift.gd가 정해요)
@@ -647,7 +648,7 @@ func _strips(car: Vehicle) -> Array:
 	var across := car.heading.x - car.heading.y      # 앞으로 한 칸 갈 때 화면에서 옆으로 가는 정도
 	var down := car.heading.x + car.heading.y
 	var wide: float = (absf(across) * long + absf(down) * float(car.stats()["wide"])) * 32.0 * 0.5
-	var n := clampi(roundi(wide * 2.0 / 34.0), 1, 9)
+	var n := clampi(roundi(wide * 2.0 / 34.0), 1, 9 if long < 8.0 else 16)
 	var out := []
 	for i in n:
 		var a := lerpf(-wide, wide, float(i) / n)
@@ -686,6 +687,8 @@ func _draw_layer() -> void:
 		rooms.draw_fog()
 		_flush()
 	Boating.draw(self)
+	if rig != null:
+		rig.draw(self)
 	_draw_camp()
 	_draw_build_cursor()
 	_flush()
@@ -4657,7 +4660,7 @@ func _draw_crate(cell: Vector2i, level: int, alpha: float) -> void:
 
 ## 지을 칸을 바닥에 표시해요.
 func _draw_build_cursor() -> void:
-	if not player.building or player.dead or player.is_busy() or (world.floors.now > 0) != _within:
+	if not (player.building or not player.hauling.is_empty()) or player.dead or player.is_busy() or (world.floors.now > 0) != _within:
 		return
 	if player.level > 0:
 		# 옥상: 널빤지가 놓일 칸들
@@ -4673,6 +4676,8 @@ func _draw_build_cursor() -> void:
 	var col := Color(1, 1, 1, 0.35)
 	if t == "B":
 		col = Color(1.0, 0.75, 0.3, 0.6)
+	elif not player.hauling.is_empty():
+		col = Color(1, 1, 1, 0.45) if Movers.can_put(player) else Color(1.0, 0.3, 0.3, 0.4)
 	elif not player._has_cost(Player.BUILDABLES[player.build_index]["cost"]):
 		col = Color(1.0, 0.3, 0.3, 0.4)
 	var pts := PackedVector2Array([
@@ -4762,7 +4767,12 @@ func _draw_actor(node: Node2D, how := {}) -> void:
 
 func _draw_actor_full(node: Node2D) -> void:
 	if node == player:
+		var front := player.facing.x + player.facing.y > 0
+		if not player.hauling.is_empty() and not front:
+			Movers.draw(self, player)
 		_draw_player()
+		if not player.hauling.is_empty() and front:
+			Movers.draw(self, player)
 	elif node is Vehicle:
 		_draw_vehicle(node)
 	elif node is Customer:

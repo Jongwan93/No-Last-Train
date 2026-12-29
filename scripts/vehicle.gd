@@ -74,6 +74,11 @@ const KINDS := {
 	# 차 뒤에 달아서 끌어요 (garage.gd)
 	"trailer": {"name": "트레일러", "speed": 0.0, "accel": 1.0, "turn": 1.0, "noise": 0.0, "tank": 0.0, "hp": 220.0,
 		"trunk": 260.0, "skill": "", "medium": "ground", "cover": false, "ram": 0.0, "rough": 1.0, "len": 2.6, "wide": 1.25},
+	# 군부대의 중장비 견인차와 그 뒤에 다는 초대형 트레일러 (rig.gd)
+	"hauler": {"name": "중장비 견인차", "speed": 600.0, "accel": 230.0, "turn": 1.65, "noise": 860.0, "tank": 1500.0, "hp": 1300.0,
+		"trunk": 160.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 2.8, "rough": 0.85, "len": 6.0, "wide": 1.85, "need": 1},
+	"bigtrailer": {"name": "초대형 트레일러", "speed": 0.0, "accel": 1.0, "turn": 1.0, "noise": 0.0, "tank": 0.0, "hp": 1800.0,
+		"trunk": 700.0, "skill": "", "medium": "ground", "cover": false, "ram": 0.0, "rough": 1.0, "len": 10.5, "wide": 2.25},
 	"boat": {"name": "보트", "speed": 560.0, "accel": 260.0, "turn": 2.0, "noise": 380.0, "tank": 500.0, "hp": 200.0,
 		"trunk": 60.0, "skill": "sail", "medium": "water", "cover": false, "ram": 0.0, "rough": 1.0, "len": 1.95, "wide": 0.76},
 	"helicopter": {"name": "헬기", "speed": 1300.0, "accel": 520.0, "turn": 2.4, "noise": 1100.0, "tank": 300.0, "hp": 250.0,
@@ -298,7 +303,7 @@ func _wear(what: String, much: float) -> void:
 func pull() -> void:
 	if tow == null:
 		return
-	var knot := position - heading * (float(KINDS[kind]["len"]) * 0.5 * WorldMap.TILE + 5.0)
+	var knot := position - heading * knot_back()
 	var arm := tow_arm()
 	var way := (knot - tow.position).normalized()
 	if way == Vector2.ZERO:
@@ -311,16 +316,34 @@ func pull() -> void:
 	tow.level = 0
 
 
+## 내 가운데에서 뒤에 단 것을 잇는 자리까지
+func knot_back() -> float:
+	if tow.kind == Rig.KIND:
+		return Rig.FIFTH * WorldMap.TILE      # 뒷바퀴 위의 둥근 판에 얹혀요
+	return float(KINDS[kind]["len"]) * 0.5 * WorldMap.TILE + 5.0
+
+
 func tow_arm() -> float:
+	if tow.kind == Rig.KIND:
+		return Rig.PIN * WorldMap.TILE
 	return float(KINDS[tow.kind]["len"]) * 0.5 * WorldMap.TILE + (13.0 if tow.kind == "trailer" else 24.0)
 
 
 ## 뒤에 단 것이 벽에 걸리는지 (앞으로 갈 때만 봐요. 물러서면 빠져나와요)
 func _snagged(move: Vector2) -> bool:
-	if tow == null or speed <= 0.0:
+	if tow == null or speed <= 0.0 and tow.kind != Rig.KIND:
 		return false
-	var knot := position + move - heading * (float(KINDS[kind]["len"]) * 0.5 * WorldMap.TILE + 5.0)
-	var to := knot - (knot - tow.position).normalized() * tow_arm()
+	var knot := position + move - heading * knot_back()
+	var way := (knot - tow.position).normalized()
+	var to := knot - way * tow_arm()
+	if tow.kind == Rig.KIND:
+		# 아주 길어서 꼬리와 허리도 봐요. 벌써 걸려 있던 데는 빠져나올 수 있게 봐줘요
+		for k: float in [-4.6, -2.5, 0.0, 2.5]:
+			for side: float in [-0.8, 0.8]:
+				var off := Vector2(k, side) * WorldMap.TILE
+				if not tow._ground_ok(world.cell_of(to + off.rotated(way.angle()))) and tow._ground_ok(world.cell_of(tow.position + off.rotated(tow.heading.angle()))):
+					return true
+		return false
 	return not tow._ground_ok(world.cell_of(to)) and tow._ground_ok(world.cell_of(tow.position))
 
 

@@ -265,6 +265,7 @@ func _move_to(pos: Vector2) -> bool:
 	player.position = pos
 	world.focus(pos)
 	world.deep = pos.y < 0.0
+	main.rig._sync()
 	main.cycle.set_air()
 	var stood := _land(Rect2i())
 	player.floor_changed.emit()

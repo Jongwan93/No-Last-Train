@@ -79,7 +79,7 @@ func _exit_tree() -> void:
 
 
 func _here() -> Vector2:
-	var p := player.position / WorldMap.TILE
+	var p := world.on_map(player.position) / WorldMap.TILE
 	if p.y < 0.0:
 		p.y += Subway.DEEP * 64
 	return p / Region.S

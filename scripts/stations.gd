@@ -179,6 +179,26 @@ static func rows(one: Dictionary) -> Array[float]:
 	return out
 
 
+## 지붕 밖의 대피선들: 멀리서도 보이는 그 도시의 열차가 서 있어요 (_parade). at = 선로의 자리, a ~ b = 곧은 토막
+static func sidings(one: Dictionary) -> Array:
+	if one.has("small"):
+		return [{"at": 42.0, "a": 1.0, "b": 43.0}]
+	if is_end(one):
+		return [{"at": core(one) + int(FORM[one["name"]][1]) * 16 + 19.0, "a": 122.0, "b": 302.0}]
+	var wide := int(one["long"]) * 64.0
+	var at := 111.0 if one["name"] == "포그헤이븐" else 114.0      # 유리 대롱이 옆까지 길어요
+	return [{"at": at, "a": 42.0, "b": 88.0}, {"at": at, "a": wide - 88.0, "b": wide - 42.0}]
+
+
+## 작은 역의 승강장 뒤로 갈라지는 대피선 (구역 안의 칸)
+static func siding(one: Dictionary) -> PackedVector2Array:
+	var t: Dictionary = sidings(one)[0]
+	var out := PackedVector2Array()
+	for p in _curve(Vector2(t["a"], t["at"]), Vector2(t["b"], t["at"]), Vector2(64.0, 34.0), Vector2(64.0, 34.0), true):
+		out.append(Airport.spot(one, p.x, p.y) - Vector2(one["at"]) * 64.0)
+	return out
+
+
 ## 선로마다 [온 길, 저만의 길이 시작하는 자리부터의 길들] (도면의 점들)
 static func _runs(one: Dictionary) -> Array:
 	var out: Array = []
@@ -210,6 +230,18 @@ static func _runs(one: Dictionary) -> Array:
 				l.append_array(_curve(Vector2(u1 - 20.0, at), Vector2(u1, at), Vector2(u1 + long, main), Vector2(u1 + long, main), true))
 				own.append(l)
 		out.append([whole, own])
+	for t: Dictionary in sidings(one):
+		var line: PackedVector2Array
+		if is_end(one):
+			var long: float = 20.0 + (float(t["at"]) - mid - 2.0) * 1.3
+			line = _curve(Vector2(t["at"], t["a"]), Vector2(t["at"], t["b"]), Vector2(mid + 2.0, t["b"] + long), Vector2(mid + 2.0, int(one["deep"]) * 64.0), false)
+			var own := _curve(Vector2(t["at"], t["a"]), Vector2(t["at"], t["b"]), Vector2(mid + 2.0, t["b"] + long), Vector2(mid + 2.0, t["b"] + long), false)
+			out.append([line, [own]])
+		else:
+			var left: bool = t["a"] < 100.0
+			var to := Vector2(0.0 if left else int(one["long"]) * 64.0, mid - 2.0)
+			line = _curve(Vector2(t["b"] if left else t["a"], t["at"]), Vector2(t["a"] if left else t["b"], t["at"]), to, to, true)
+			out.append([line, [line]])
 	return out
 
 
@@ -358,6 +390,12 @@ static func book(one: Dictionary) -> Dictionary:
 		"스톤크릭": _city_stone(one, out, c)
 		"메이플턴": _city_maple(one, out, c)
 		"포그헤이븐": _city_fog(one, out, c)
+	for t: Dictionary in sidings(one):     # 대피선 옆의 지붕 없는 승강장
+		var a := int(t["a"])
+		var long := int(t["b"]) - a
+		var at := int(t["at"])
+		f.append([Rect2i(at - 8, a, 5, long) if end else Rect2i(a, at - 7, long, 4), PLATFORM])
+		out["marks"].append([at - 3.5, a + 1.0, 0.3, long - 2.0, Airport.AMBER] if end else [a + 1.0, at - 3.5, long - 2.0, 0.3, Airport.AMBER])
 	var foot := Rect2i(c, HEAD, 1, 1)       # 앞채 둘레의 디딤돌
 	for b: Dictionary in out["blocks"]:
 		var r: Rect2i = b["r"]
@@ -560,11 +598,11 @@ static func _city_fog(one: Dictionary, out: Dictionary, c: int) -> void:
 
 
 static func _halt_book(one: Dictionary) -> Dictionary:
-	return {"floors": [[Rect2i(0, 0, 64, 4), Airport.ROAD], [Rect2i(2, 4, 60, 19), PLAZA], [Rect2i(5, 22, 54, 5), PLATFORM], [Rect2i(5, 38, 54, 5), PLATFORM], [Rect2i(4, 26, 2, 12), PLAZA]],
+	return {"floors": [[Rect2i(0, 0, 64, 4), Airport.ROAD], [Rect2i(2, 4, 60, 19), PLAZA], [Rect2i(5, 22, 54, 5), PLATFORM], [Rect2i(5, 37, 38, 3), PLATFORM], [Rect2i(4, 26, 2, 12), PLAZA]],
 		"blocks": [
 			{"r": Rect2i(12, 23, 40, 4), "z": 92.0, "rise": 16.0, "roof": "gable_u", "lift": 10.0, "step": Vector2i(7, 0), "post": "4d5d52", "top": "tin", "tint": "7f8a80", "skin": "edge", "tone": ["d8d0b8", "6a6a5a"]},
-			{"r": Rect2i(22, 39, 20, 4), "z": 92.0, "rise": 16.0, "roof": "gable_u", "lift": 10.0, "step": Vector2i(7, 0), "post": "4d5d52", "top": "tin", "tint": "7f8a80", "skin": "edge", "tone": ["d8d0b8", "6a6a5a"]}],
-		"marks": [[5.0, 26.6, 54.0, 0.3, Airport.AMBER], [5.0, 38.1, 54.0, 0.3, Airport.AMBER]]}
+			{"r": Rect2i(12, 37, 22, 3), "z": 92.0, "rise": 16.0, "roof": "gable_u", "lift": 10.0, "step": Vector2i(7, 0), "post": "4d5d52", "top": "tin", "tint": "7f8a80", "skin": "edge", "tone": ["d8d0b8", "6a6a5a"]}],
+		"marks": [[5.0, 26.6, 54.0, 0.3, Airport.AMBER], [5.0, 37.1, 38.0, 0.3, Airport.AMBER], [5.0, 39.6, 38.0, 0.3, Airport.AMBER]]}
 
 
 # ---------------------------------------------------------------- 짓기
@@ -590,6 +628,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary, plan: Re
 	var wide := int(one["long"]) * 64
 	var c := int(core(one)) if end else wide / 2
 	var here := Rect2i(o, Vector2i(64, 64))
+	_parade(s, one, FORM.keys().find(one["name"]))      # 흩어진 짐보다 먼저
 	match String(one["rows"][o.y >> 6]):
 		"fore": _fore(s, rng, one, c, wide, o)
 		"hall": _hall(s, rng, one, c, o)
@@ -770,6 +809,31 @@ static func _trains(s: Sector, rng: RandomNumberGenerator, one: Dictionary, plan
 				Plants.put(s, c, e[0], 0)
 
 
+## 대피선에 선 그 도시만의 열차 ("cth" 머리와 "ctc" 객차, 모두 20칸). 타지는 못해요.
+## 머리는 늘 화면에서 앞모습이 보이는 쪽 끝에. 한 구역에 세 칸씩이라 구역의 경계에 걸치지 않아요
+static func _parade(s: Sector, one: Dictionary, no: int) -> void:
+	var end := not one.has("small") and is_end(one)
+	var far := Airport.turn(one, Vector2(0, 1) if end else Vector2(1, 0))
+	var up := far.x + far.y > 0.0
+	for t: Dictionary in sidings(one):
+		var spots: Array[int] = []
+		for n in range(int(t["a"]) / 64, int(t["b"]) / 64 + 1):
+			for i in 3:
+				var a := n * 64 + 1 + i * 21
+				if a >= int(t["a"]) and a + 20 <= int(t["b"]):
+					spots.append(a)
+		var at := int(t["at"]) - 1
+		if end:                            # 막힌 끝의 완충기
+			Airport._put_as(s, one, "buffer", at, int(t["a"]), Vector2i(2, 1))
+		for i in spots.size():
+			var id := "%s%d" % ["cth" if i == (spots.size() - 1 if up else 0) else "ctc", no]
+			var p := Vector2i(at, spots[i]) if end else Vector2i(spots[i], at)
+			Airport._put_as(s, one, id, p.x, p.y, Vector2i(2, 20) if end else Vector2i(20, 2))
+		if end:
+			for v in range(int(t["a"]) + 8, int(t["b"]) - 8, 15):
+				Airport._put_as(s, one, "platbench", at - 6, v, Vector2i(2, 5))
+
+
 ## 기동차 한 대를 선로에 세워요. fuel = 남은 기름 (0 ~ 1)의 윗값
 static func _railbus(s: Sector, rng: RandomNumberGenerator, one: Dictionary, at: Vector2, way: Vector2, hp: float) -> void:
 	var c := Airport.spot(one, at.x, at.y)
@@ -785,28 +849,26 @@ static func _lay_halt(s: Sector, rng: RandomNumberGenerator, one: Dictionary) ->
 	var look: int = one["look"]
 	Airport._build(s, rng, one, Rect2i(4, 8, 21, 13), "railhouse", 1 + look % 2)
 	_set_at(s, one, "haltsign", 42, 24)
-	_set_at(s, one, "railtank" if look != 1 else "signalbox", 8, 45)
-	_set_at(s, one, "signalbox" if look != 1 else "railtank", 50, 45)
+	_set_at(s, one, "railtank" if look != 1 else "signalbox", 8, 48)
+	_set_at(s, one, "signalbox" if look != 1 else "railtank", 52, 48)
 	for u: int in [16, 30, 44]:
 		_set_at(s, one, "platbench", u, 24)
 	_set_at(s, one, "platclock", 14, 24)
-	_set_at(s, one, "platbench", 26, 40)
+	_set_at(s, one, "platbench", 24, 38)
 	_set_at(s, one, "railsignal", 60, 26)
 	_set_at(s, one, "railsignal", 3, 38)
+	_parade(s, one, (int(one.get("tower", 0)) * 3 + 1) % 10)
 	for i in 3:
 		if rng.randf() < 0.6:
 			Airport._car(s, rng, one, "any", 30 + i * 11, 2, Vector2(1, 0), 0.5)
 	_note(s, one, 24, 25, look)
 	for i in 3:
-		Airport._pile(s, one, rng.randi_range(8, 56), 25 if i else 41, Airport.BAGS[rng.randi_range(0, Airport.BAGS.size() - 1)])
+		Airport._pile(s, one, rng.randi_range(8, 56), 25 if i else 37, Airport.BAGS[rng.randi_range(0, Airport.BAGS.size() - 1)])
 	for i in 6:
-		Airport._drop(s, one, ["luggage", "trash", "blood"][rng.randi_range(0, 2)], rng.randi_range(6, 57), [23, 26, 39, 42][rng.randi_range(0, 3)], {"n": rng.randi_range(0, 3)})
+		Airport._drop(s, one, ["luggage", "trash", "blood"][rng.randi_range(0, 2)], rng.randi_range(6, 57), [23, 26, 37, 39][rng.randi_range(0, 3)], {"n": rng.randi_range(0, 3)})
 	for i in 5:
 		Airport._foe(s, one, rng.randi_range(5, 58), rng.randi_range(5, 45), "walker")
-	Airport._trees(s, rng, one, Rect2i(14, 47, 34, 14), 0.08)
+	Airport._trees(s, rng, one, Rect2i(14, 49, 36, 12), 0.08)
 	Clocks.yard(s, rng, one)
-	if look % 2 == 0:
+	if look % 2 == 0:                      # 몰 수 있는 기동차는 본선에
 		_railbus(s, rng, one, Vector2(30, 34), Vector2(1, 0), 0.6)
-	else:                                  # 두고 간 화물차 둘
-		_set_at(s, one, "freightbox", 10, 33)
-		_set_at(s, one, "tankcar", 21, 33)

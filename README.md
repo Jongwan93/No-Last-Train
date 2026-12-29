@@ -125,7 +125,7 @@ When a fight isn't worth it, throw an alarm clock the other way. Bottles and fir
   </tr>
 </table>
 
-26 vehicles to drive, from bicycles, sedans and buses to fire engines, boats and helicopters. Fuel them, fix them with spare parts, and pack your life into the trunk. Engines, tires and batteries wear out separately. Bolt on steel plates, tow a trailer, strip a wreck, or fit out a camper and live on the road.
+27 vehicles to drive, from bicycles, sedans and buses to fire engines, boats and helicopters. Fuel them, fix them with spare parts, and pack your life into the trunk. Engines, tires and batteries wear out separately. Bolt on steel plates, tow a trailer, strip a wreck, or fit out a camper and live on the road.
 
 ### Line 7 · Animals
 
@@ -224,6 +224,7 @@ All in-game text is currently in Korean, and the game has only been tested on Wi
 | Hold `F` | Search containers and furniture |
 | `E` | Use doors, vehicles, traders and workbenches; lie down; search a body; pick a lock; talk to someone |
 | `X` near or inside a vehicle | Look it over / live in it |
+| `X` facing furniture | Pick it up; `E` sets it down, `R` turns it |
 | `F` while driving | Horn |
 | `E` / `X` near an animal | Feed a stray, collect eggs, milk or wool, or mount a horse / look after it |
 | `I` / `H` | Inventory / body condition |
@@ -267,6 +268,9 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Railways above ground: ten grand main stations, no two alike, with glass train sheds, clock towers and concourses you can walk through, ten village halts, and a double track that ties them all together over level crossings and steel bridges. Every station has its own clock tower, from a cuckoo clock built of logs to a lighthouse, standing over a square paved in its own pattern. Fuel up a railbus and drive it from city to city
 - [x] Police and fire headquarters in all twenty-two cities, each filling a block in its own style: a front desk, an armory, a dispatch room and holding cells, or five engine bays, a hose tower and a burned-out training tower. Patrol cars and fire engines stand parked outside every one, down to the smallest neighborhood station
 - [x] An elementary, a middle and a high school in every one of the twenty-two cities, built in the local style: a rainbow-paneled school with a rubber playground, a brick one with a gym turned shelter, and a five-story one with a clock tower and a running track, all with classrooms to search
+- [x] A small elementary school in each of the thirty villages, built from the same walls and roofs as the houses around it, with a dirt field, a playground and a vegetable patch
+- [x] A train waiting outside every station in its own colors: silver double-deckers, a green steam engine, glass-domed observation cars, a black and gold streamliner
+- [x] A giant forty-wheel trailer to turn into a home: find one hitched to its eight-wheel hauler at an army base, tow it anywhere, and step inside a room exactly as big as the trailer. Carry furniture in from any house or build your own, run a hose to a tap or a river for the sink, tub and toilet, and find everything where you left it
 - [x] A sprawling university outside each of the ten big cities, no two laid out alike: a domed library at the end of a long axis, stone quads behind a gatehouse tower, a ring-shaped research hall, tiled-roof halls by a pond, a stepped tower of learning on a great lawn, or a glass valley under grass roofs, with lecture rooms, labs, stacks and dorms to walk through
 - [x] Abandoned construction sites in most of the villages and a few towns: concrete frames under a tower crane, a street of bare timber houses, a half-roofed steel shed, a flooded foundation pit, and a resort the vines have taken, all good places to find planks and nails
 - [x] A vast prison far out in the fields near the largest city: twenty-four cellblocks off two long corridors, a control tower, a mess hall for a thousand, eighteen watchtowers, and the hole in the wall where a bus broke out

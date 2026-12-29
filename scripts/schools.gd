@@ -5,6 +5,8 @@ extends RefCounted
 ##   초등학교  무지개 정문, 흙 운동장, 고무 바닥의 놀이터(미끄럼틀 탑, 정글짐, 그네), 색색의 3층 교실, 급식실
 ##   중학교    잔디 운동장과 축구 골대, 농구장, 벽돌 4층 교실, 둥근 지붕의 강당
 ##   고등학교  달리기 트랙과 스탠드, 시계탑을 세운 5층 본관과 뒤로 꺾인 두 날개, 자전거 보관대, 현수막
+## 작은 마을 서른 곳에는 아주 작은 초등학교("tiny")가 하나씩. 벽과 지붕은 그 마을 집들의 것을 닮고, 짜임은 세 가지예요:
+##   종탑을 얹은 긴 단층집, ㄱ자로 꺾인 집과 급식실, 지붕 덮인 길로 이은 오두막 셋
 ## 지붕과 벽의 재료는 도시의 것(Civic.LOOK)을 물려받아요. lay는 다른 스레드에서 돌아가니 노드를 건드리면 안 돼요.
 
 const SAND := 16                       # 바닥의 갈래 (그리기는 grand.gd의 ground)
@@ -58,6 +60,52 @@ static func claim(plan: Region) -> void:
 			Grand.settle(plan, one, "sc_")
 
 
+## 작은 마을마다 초등학교 하나. 공사판까지 다 정한 뒤에 골라요. 빈 구역이 없거나 불탄 마을이면 어귀의 들판에
+static func villages(plan: Region) -> void:
+	for i in plan.towns.size():
+		var name: String = plan.towns[i]["name"]
+		if not Villages.LIST.has(name):
+			continue
+		var none: Array[Vector2i] = []
+		var one := Civic.find(plan, i, "elem", 0.6, none, 31, Region.RES)
+		if one.is_empty():
+			one = _edge(plan, i)
+		if one.is_empty():
+			push_warning("마을 학교 자리가 없어요: %s" % name)
+			continue
+		one["look"] = Civic.LOOK.size() + Villages.LIST.keys().find(name)
+		one["tiny"] = true
+		Grand.settle(plan, one, "sc_")
+
+
+## 마을과 맞닿은 들판 한 구역. 둘레에 길을 새로 내요
+static func _edge(plan: Region, i: int) -> Dictionary:
+	var t: Dictionary = plan.towns[i]
+	var c := Vector2i(t["x"], t["y"])
+	var far := int(t["r"]) + 3
+	var best := INF
+	var pick := {}
+	for y in range(c.y - far, c.y + far + 1):
+		for x in range(c.x - far, c.x + far + 1):
+			var k := Vector2i(x, y)
+			if k.x < 4 or k.y < 4 or k.x > Region.SW - 5 or k.y > Region.SH - 5 or not Airport._free(plan, k) or plan.ports.has(k) or plan.canals.has(k) or plan.lines.has(k) or plan.venues.has(k) or plan.trains.has(k):
+				continue
+			var score := Vector2(k - c).length()
+			var ok := score < best
+			for d: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+				ok = ok and not (plan.ports.has(k + d) or plan.canals.has(k + d) or plan.lines.has(k + d) or plan.is_wet(k + d))
+			var near := false
+			for d: Vector2i in WorldMap.DIRS:
+				near = near or plan.kind_at(k + d) in [Region.RES, Region.COM] and not plan.ports.has(k + d)
+			if not ok or not near:
+				continue
+			best = score
+			var face := 2 + (x + y) % 2
+			pick = {"kind": "elem", "at": k, "size": Vector2i.ONE, "long": 1, "deep": 1, "face": face, "town": i, "name": t["name"], "rows": ["elem"], "t0": 0, "t1": 0, "mid": 0, "look": 0,
+				"way": [[k, 3], [k + Vector2i.RIGHT, 1], [k + Vector2i.DOWN, 2]]}
+	return pick
+
+
 static func title(one: Dictionary) -> String:
 	return "%s %s" % [one["name"], WORDS[one["kind"]]]
 
@@ -75,6 +123,10 @@ static func _board(out: Dictionary, one: Dictionary, u: float, v: float, z: floa
 
 static func book(one: Dictionary) -> Dictionary:
 	var out := {"blocks": [], "doors": [], "walls": [], "posts": [], "signs": [], "floors": [[Rect2i(7, 0, 57, 57), Airport.GRASS]], "marks": []}
+	if one.has("tiny"):
+		_tiny(one, out)
+		out["floors"].append_array([[Rect2i(0, 0, 7, 64), Grand.KEEP], [Rect2i(0, 57, 64, 7), Grand.KEEP]])
+		return out
 	var k: Array = Civic.LOOK[one["name"]]
 	var b: Array = out["blocks"]
 	var look: int = one["look"]
@@ -117,6 +169,56 @@ static func _elem(one: Dictionary, out: Dictionary, add: Callable, k: Array, loo
 		out["marks"].append([e[0], e[1], e[2], e[3], Airport.WHITE])
 	for u: float in [10.0, 26.9, 43.9]:
 		out["marks"].append([u, 5.0, 0.14, 22.9, Airport.WHITE])
+
+
+## 마을 집의 벽 → [벽의 재료, 벽 색, 창 색]
+const HOMELY := {
+	"clapboard": ["planks", "f0ece0", "3a5462"], "victorian": ["planks", "d8b8c0", "4a3a52"], "log": ["planks", "9a6e44", "33291f"], "western": ["planks", "b08a5c", "3a2c20"], "timber": ["timberframe", "ece4d0", "5a4230"],
+	"gable": ["timberframe", "e8d8b8", "4a5a4c"], "brownstone": ["classes", "a0705a", "33454f"], "loft": ["classes", "9a5c48", "33454f"], "gothic": ["hallg", "8c8890", "2c3440"],
+	"creole": ["plaster2", "f0c8a0", "3f7a88"], "resort": ["plaster2", "f8d0b8", "3a8a98"], "garden": ["rainbow", "e4ecd4", "3a5a4c"], "": ["classes", "c8b498", "3a5462"],
+}
+## 짜임마다의 건물들: 칸막이 벽이 있는 본채와 나머지
+const HUTS := [Rect2i(10, 35, 14, 13), Rect2i(27, 35, 14, 13), Rect2i(44, 35, 14, 13)]
+
+static func _tiny(one: Dictionary, out: Dictionary) -> void:
+	var look: int = one["look"]
+	var v: Dictionary = Villages.LIST[one["name"]]
+	var skin: Array = HOMELY.get(v["wall"]["home"][0], HOMELY[""])
+	var tint: String = v.get("tint", [skin[1]])[0]
+	var bright: String = PASTEL[look % 5]
+	var roof := {"roof": ["gable_u", "hip", "gable_u"][look / 3 % 3], "rise": 74.0, "top": "tin" if skin[0] == "planks" else "slate", "tint": v["top"][0], "trim": "f0ece0", "skin": skin[0], "tone": [tint, skin[2]], "inner": "e4dcc8"}
+	var add := func(r: Rect2i, z: float, more := {}) -> void:
+		out["blocks"].append(roof.merged({"r": r, "z": z}, true).merged(more, true))
+		if not more.has("over"):
+			out["floors"].append([r, Stations.MARBLE])
+	out["floors"].append_array([[Rect2i(29, 0, 8, 5), Stations.PLAZA], [Rect2i(10, 5, 28, 21), SAND], [Rect2i(41, 5, 20, 18), SOFT], [Rect2i(29, 26, 8, 4), Stations.PLAZA], [Rect2i(9, 29, 52, 5), Stations.PLAZA], [Rect2i(24, 50, 37, 6), Airport.LOT]])
+	match look % 3:
+		0:                                 # 종탑을 얹은 긴 단층집
+			var main := Rect2i(12, 34, 42, 13)
+			add.call(main, 118.0)
+			add.call(Rect2i(30, 34, 6, 6), 300.0, {"over": true, "roof": "spire", "rise": 96.0, "skin": "edge", "tone": [bright, "f4f0e4"]})
+			out["signs"].append({"what": "clock", "at": Vector2(33, 34), "side": "n", "z": 250.0, "r": 27.0, "time": look * 0.7})
+			_board(out, one, 33.0, 34.0, 146.0, 9.0, "3a6a8a")
+			out["doors"].append_array([Rect2i(31, 34, 4, 1), Rect2i(51, 46, 2, 1), Rect2i(13, 46, 2, 1)])
+			_rooms(out, main, 3, [22, 32, 42])
+		1:                                 # ㄱ자로 꺾인 집: 교실 셋과 급식실
+			var main := Rect2i(10, 35, 34, 12)
+			add.call(main, 122.0, {"roof": "gable_u"})
+			add.call(Rect2i(44, 28, 14, 19), 150.0, {"roof": "gable_v", "rise": 84.0, "tone": [Color(tint).lerp(Color(bright), 0.4).to_html(false), skin[2]]})
+			_board(out, one, 28.0, 35.0, 152.0, 9.0, Color(bright).darkened(0.5).to_html(false))
+			out["signs"].append({"what": "clock", "at": Vector2(51, 28), "side": "n", "z": 128.0, "r": 20.0, "time": look * 0.7})
+			out["doors"].append_array([Rect2i(26, 35, 4, 1), Rect2i(49, 28, 4, 1), Rect2i(43, 36, 2, 2), Rect2i(11, 46, 2, 1), Rect2i(50, 46, 2, 1)])
+			_rooms(out, main, 3, [21, 32])
+		2:                                 # 오두막 셋과, 앞을 잇는 지붕 덮인 길
+			for i in 3:
+				var r: Rect2i = HUTS[i]
+				add.call(r, 116.0 if i != 1 else 136.0, {"roof": "gable_v", "tone": [tint if i == 1 else Color(tint).lerp(Color(PASTEL[(look + i) % 5]), 0.45).to_html(false), skin[2]]})
+				out["doors"].append_array([Rect2i(r.position.x + 5, 35, 3, 1), Rect2i(r.position.x + 6, 47, 2, 1)])
+			out["blocks"].append({"r": Rect2i(10, 31, 48, 3), "z": 84.0, "lift": 10.0, "roof": "flat", "step": Vector2i(8, 2), "post": "e8e4da", "top": "tin", "tint": v["top"][0], "trim": "f0ece0", "skin": "edge", "tone": [bright, "f0ece0"]})
+			_board(out, one, 34.0, 35.0, 148.0, 9.0, "4a6a3a")
+	_gate(out, one, Rect2i(28, 1, 10, 2), Color(bright).darkened(0.12).to_html(false))
+	for e: Array in [[11.0, 6.0, 26.0, 0.14], [11.0, 24.8, 26.0, 0.14], [11.0, 6.0, 0.14, 18.9], [36.9, 6.0, 0.14, 18.9]]:
+		out["marks"].append(e + [Airport.WHITE])
 
 
 static func _mid(one: Dictionary, out: Dictionary, add: Callable, k: Array, look: int) -> void:
@@ -213,7 +315,11 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
 	for r: Rect2i in [Rect2i(8, 1, gate - 8, 1), Rect2i(gate + 10, 1, 53 - gate, 1), Rect2i(8, 2, 1, 54), Rect2i(62, 2, 1, 54)]:
 		Airport._strip(s, one, r, "F")
 	match kind:
-		"elem": _lay_elem(s, rng, one)
+		"elem":
+			if one.has("tiny"):
+				_lay_tiny(s, rng, one)
+			else:
+				_lay_elem(s, rng, one)
 		"mid": _lay_mid(s, rng, one)
 		"high": _lay_high(s, rng, one)
 	for i in 8:
@@ -268,6 +374,64 @@ static func _lay_elem(s: Sector, rng: RandomNumberGenerator, one: Dictionary) ->
 	Airport._car(s, rng, one, "bus", 34, 53, Vector2(1, 0), 0.4)
 	Airport._car(s, rng, one, "any", 45, 51, Vector2(0, -1), 0.4)
 	Airport._car(s, rng, one, "any", 51, 51, Vector2(0, -1), 0.4)
+
+
+const NOTES_TINY: Array[String] = [
+	"전교생 명부\n\n모두 열한 명. 1학년은 하나뿐이라 짝이 없다.\n선생님이 짝이 되어 주기로 했다.\n\n열한 개의 이름 옆에 모두 동그라미. 데리러 옴.",
+	"교문 기둥에 묶인 종이\n\n아이들은 뒷산 저수지 쪽으로 데리고 갑니다.\n이 글을 보신 부모님은 그리로 오세요.\n종을 세 번 치면 대답하겠습니다.",
+	"텃밭 팻말의 글씨\n\n3학년 고추. 물 주기: 지우.\n5학년 감자. 물 주기: 도현.\n\n맨 아래. 이제 내가 다 줄게. 도현.",
+	"칠판 구석의 낙서\n\n방학 며칠 남았는지 세는 줄이 그어져 있다.\n방학은 예정보다 일찍 시작했고, 줄은 그 뒤로도 마흔 개가 더 있다.",
+]
+
+static func _lay_tiny(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
+	var look: int = one["look"]
+	_set_at(s, one, "swings", 53, 7)
+	_set_at(s, one, ["playtower", "junglegym", "playtower"][look / 2 % 3], 42, 6)
+	_set_at(s, one, ["seesaw", "monkeybars"][look % 2], 53, 13)
+	_set_at(s, one, "tirerow", 43, 19)
+	_stand(s, one, "goalpost", 11, 12)
+	_stand(s, one, "goalpost", 34, 12)
+	_set_at(s, one, "flagpole", 24, 27)
+	_set_at(s, one, "readstatue", 40, 26)
+	# 뒤뜰의 텃밭: 마을에서 기르는 것
+	var crop: String = Villages.LIST[one["name"]]["crop"]
+	if not Themes.SIZE.has(crop):
+		crop = "airplanter"
+	for i in 3:
+		_set_at(s, one, crop, 10 + i % 2 * 6, 50 + i / 2 * 3)
+	var rooms: Array = []
+	match look % 3:
+		0:
+			for u: int in [15, 25, 44]:
+				_set_at(s, one, "shoeshelf", u, 37)
+			rooms = [Rect2i(13, 39, 9, 7), Rect2i(23, 39, 9, 7), Rect2i(33, 39, 9, 7)]
+			_set_at(s, one, "lunchtable", 44, 42)
+		1:
+			for u: int in [13, 36]:
+				_set_at(s, one, "shoeshelf", u, 38)
+			rooms = [Rect2i(11, 40, 10, 6), Rect2i(22, 40, 10, 6), Rect2i(33, 40, 10, 6)]
+			for v: int in [33, 37, 41]:
+				_set_at(s, one, "lunchtable", 48, v)
+		2:
+			rooms = [Rect2i(11, 38, 12, 9), Rect2i(28, 38, 12, 9)]
+			for r: Rect2i in HUTS:
+				_set_at(s, one, "shoeshelf", r.position.x + 9, 36)
+			for v: int in [39, 43]:
+				_set_at(s, one, "lunchtable", 46, v)
+	for i in rooms.size():
+		var r: Rect2i = rooms[i]
+		if i == look % rooms.size():
+			_set_at(s, one, "piano", r.position.x + 4, r.position.y + 2)
+			_set_at(s, one, "chalkboard", r.position.x + 3, r.end.y - 1)
+		else:
+			_set_at(s, one, "chalkboard", r.position.x + 3, r.end.y - 1)
+			_set_at(s, one, "classdesks", r.position.x + 4, r.position.y + 1)
+	Airport._pile(s, one, 52, 44, {"can": 2, "food": 2, "water": 2}, false)
+	Airport._pile(s, one, rooms[1].position.x + 1, 44, {"bandage": 2, "candle": 1}, false)
+	for e: Array in [[33, 28, 0], [rooms[0].position.x + 1, 42, 3]]:
+		Airport._drop(s, one, "note", e[0], e[1], {"text": NOTES_TINY[(look + e[2]) % NOTES_TINY.size()]})
+	Airport._car(s, rng, one, "bus", 33, 53, Vector2(1, 0), 0.4)
+	Airport._car(s, rng, one, "any", 47, 53, Vector2(0, -1), 0.4)
 
 
 static func _lay_mid(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:

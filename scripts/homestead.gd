@@ -203,6 +203,8 @@ func tap_left(cell: Vector2i) -> int:
 	var f: Dictionary = world.furniture.get(cell, {})
 	var span: Array = TAPS.get(f.get("type", ""), [0, 0])
 	var h := hash([world.seed, _tap_key(cell), "tap"]) & 0xffff
+	if world.aboard:
+		return main.rig.left() if span[1] > 0 else 0      # 트레일러의 물탱크
 	if span[1] > 0 and Era.taps(main.cycle.day):
 		return 9                        # 아직 물이 끊기지 않았어요
 	if span[1] <= 0 or h / 65535.0 >= TAP_CHANCE * (0.25 if Era.id == "later" else 1.0):
@@ -229,6 +231,8 @@ func _draw_water(from: String, cell: Vector2i, n: int) -> void:
 	if from == "V":
 		world.facilities[cell]["water"] = maxf(0.0, world.facilities[cell]["water"] - n)
 		world.touch(cell)
+	elif from == "tap" and world.aboard:
+		main.rig.use(n)
 	elif from == "tap":
 		tapped[_tap_key(cell)] = int(tapped.get(_tap_key(cell), 0)) + n
 
@@ -255,12 +259,14 @@ class WaterAsk extends Ask:
 		return 99
 
 	func kind() -> String:
-		return "water" if from == "tap" else "rawwater"
+		return "water" if from == "tap" and not (home.world.aboard and home.main.rig.raw()) else "rawwater"
 
 	func text() -> String:
 		var n := left()
 		var note: String = {"V": "빗물통이 비었다" if n <= 0 else ("바닥에 조금 있다" if n < 5 else "빗물이 찰랑거린다"),
 			"tap": "꼭지를 돌려도 바람 소리만 난다" if n <= 0 else "쿨럭거리더니 물이 가늘게 나온다", "river": "흐린 물이다. 그냥 마시면 탈이 날지도 모른다"}[from]
+		if home.world.aboard and from == "tap":
+			note = "탱크가 비었다. 밖에서 물을 이어야 한다" if n <= 0 else ("탱크에서 흐린 물이 나온다. 끓여 마시는 게 좋겠다" if home.main.rig.raw() else "탱크에서 맑은 물이 나온다")
 		var lines: Array[String] = ["물", "", "[ %s ]" % note]
 		if n > 0:
 			lines.append("  1   바로 마시기")
@@ -277,7 +283,7 @@ class WaterAsk extends Ask:
 				home._draw_water(from, cell, 1)
 				player.vit.thirst = maxf(0.0, player.vit.thirst - 36.0)
 				Sfx.play("gulp", player.position)
-				if randf() < {"tap": 0.0, "V": 0.12, "river": 0.35}[from] * player.perk_f("belly", 1.0):
+				if randf() < {"tap": 0.0 if kind() == "water" else 0.3, "V": 0.12, "river": 0.35}[from] * player.perk_f("belly", 1.0):
 					player.vit.upset()
 				return "벌컥벌컥 마셨다"
 			2:

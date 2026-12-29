@@ -125,6 +125,7 @@ H  몸 상태 (다친 곳에 붕대 감기)        I  소지품과 입은 것   
 Tab  기술        J  수첩 (할 일과 의뢰)        M  지도 (도시마다 지도를 주워야 채워진다)        N  주변 지도 (위에서 휠로 가까이, 멀리)
 [ 짓기 ]
 B  무엇을 지을지 고르기        왼쪽 클릭, E  바라보는 칸에 짓기        E  바리케이드 걷기        X  옆 시설 철거, 짓기 그만두기
+X  앞에 있는 가구 안아 들기 (E  내려놓기, R  돌리기)
 Q  안전 구역의 창고에 고철 넣고 만든 물건 꺼내기
 옥상에서 B를 누르면 건너편 옥상까지 널빤지 다리를 놓을 수 있다. 옥상에는 건물 안 계단으로만 올라간다.
 출입구를 모두 막은 곳은 안전 구역이 된다. 작업대나 텃밭은 그 안에만 지을 수 있다.
@@ -132,6 +133,7 @@ Q  안전 구역의 창고에 고철 넣고 만든 물건 꺼내기
 E  타고 내리기        W  앞으로        S  브레이크와 후진        A D  핸들        C  연료 넣기        L  짐칸        F  경적
 X  차 옆에서 살펴보기 (부품 갈기, 철판 덧대기, 뜯기, 견인)이나 멈춘 차 안에서 지내기 (자기, 요리, 물, 커튼)
 T 누르고 있기  옆에서 수리 (부품)        Space  헬기와 비행기 뜨고 내리기 (비행기는 도로에서 속도를 낸 뒤)
+군부대의 견인차는 초대형 트레일러를 끈다. 트레일러 옆에서 E를 누르면 안으로 들어가고, X를 누르면 물을 잇는다.
 장갑차, 탱크, 자주포는 마우스로 포를 돌리고 왼쪽 클릭으로 쏜다. 큰 차는 운전 교본을 읽어야 몰 수 있다.
 [ 그 밖에 ]
 창은 게임을 멈추지 않는다. 제목줄을 끌어 옮기고, 번호가 붙은 줄은 눌러서도 고른다. 창 크기는 Esc 창에서 바꾼다.
@@ -169,14 +171,14 @@ func refresh(player: Player) -> void:
 	_hurt.color.a = red
 	if _map_dot != null:
 		# 미니맵은 내 주변만 보여 줘요. 몇 칸 움직이면 다시 그려요.
-		var pc := Vector2i(player.position / WorldMap.TILE)
+		var pc := Vector2i(player.world.on_map(player.position) / WorldMap.TILE)
 		_map_player = pc
 		if maxi(absi(pc.x - _map_drawn.x), absi(pc.y - _map_drawn.y)) >= 8:
 			_map_dirty = true
 		if _map_root.visible:
 			_minimap_step()
 		_map_spin.scale = Vector2.ONE * _map_px
-		_map_tex.position = Vector2(_map_origin) - player.position / WorldMap.TILE
+		_map_tex.position = Vector2(_map_origin) - player.world.on_map(player.position) / WorldMap.TILE
 		_map_dot.rotation = player.look.angle()
 	if map != null and map.visible:
 		map.signs = signs

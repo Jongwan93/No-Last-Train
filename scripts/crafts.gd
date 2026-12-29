@@ -140,7 +140,7 @@ func far_from(name: String, pos: Vector2) -> float:
 
 func _scan() -> void:
 	near = ""
-	if world.deep or world.plan == null or player.vehicle != null or player.dead or player.level != 0 or world.floors.now != 0:
+	if world.away or world.plan == null or player.vehicle != null or player.dead or player.level != 0 or world.floors.now != 0:
 		return
 	var id: String = world.plan.places.get(world.sector_key(world.cell_of(player.position)), "")
 	if not id.begins_with("heart_"):
@@ -438,7 +438,7 @@ func _chime() -> void:
 
 ## 불을 땐 기관차의 굴뚝 연기
 func draw_over(v: IsoView) -> void:
-	if not hot() or not spots().has("윌로우크릭") or world.floors.now > 0 or world.deep:
+	if not hot() or not spots().has("윌로우크릭") or world.floors.now > 0 or world.away:
 		return
 	var r: Rect2i = spots()["윌로우크릭"]
 	var at: Vector2 = v._iso((Vector2(r.position) + Vector2(r.size.x - 3.6, r.size.y * 0.5)) * WorldMap.TILE)

@@ -105,6 +105,7 @@ const LOOKS := {
 	"royalbed": {"floor": "floor_pattern", "tint": "4a6a94", "wall": "hotel", "paint": "dfd4bc", "cap": "6a5438", "trim": "d2a545", "glow": ["ffc880"]},
 	"casino": {"floor": "floor_pattern", "tint": "9a2438", "wall": "lobby", "paint": "6a1e30", "cap": "2a0a12", "trim": "f0c040", "glow": ["ffd040", "ff3a6a", "3ac8ff"], "party": true},
 	"jail": {"floor": "floor_bare", "tint": "9a9f98", "wall": "store", "paint": "98a096", "cap": "3c4440"},
+	"trailer": {"floor": "floor_wood", "tint": "b08e66", "wall": "", "paint": "c6cab0", "cap": "474c34", "glow": ["ffd8a0"]},
 	# 살림집. 벽 그림이 따로 없으면 민벽에 색만 입혀요
 	"sleep": {"floor": "floor_carpet", "tint": "b9a68e", "wall": "", "paint": "d9d2c4", "cap": "6e6254"},
 	"bowl": {"floor": "floor_neon", "tint": "5a4a86", "wall": "lobby", "paint": "3a3a6a", "cap": "1c1c34", "trim": "f0a040", "glow": ["ffb060", "8a7aff"]},
@@ -115,7 +116,7 @@ const LOOKS := {
 
 ## 방 종류 → 생김새
 const ROOM_LOOK := {
-	"bowlhall": "bowl", "pinroom": "store",
+	"trailerroom": "trailer", "trailerbath": "bath", "bowlhall": "bowl", "pinroom": "store",
 	"thronehall": "royal", "castlehall": "royal", "banquet": "royal", "relics": "royal", "royalroom": "royalbed", "casinohall": "casino", "booth": "karaoke", "party": "karaoke", "karalobby": "karahall", "viproom": "vip", "viplobby": "vip", "pcroom": "pc", "pubroom": "pub", "cafehall": "cafe",
 	"convroom": "conv", "market": "market", "bookhall": "book", "eatroom": "eat", "foodcourt": "eat", "grillroom": "grill", "chinaroom": "china", "classroom": "class", "schoolhall": "class", "waitlobby": "class",
 	"waiting": "hosp", "nurse": "hosp", "ward": "hosp", "clinic": "hosp", "pharmacy": "hosp", "scanroom": "hosp", "surgery": "hosp", "infirmary": "hosp", "icu": "hosp", "erbay": "hosp", "infusion": "hosp",

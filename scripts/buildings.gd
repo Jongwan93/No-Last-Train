@@ -216,6 +216,8 @@ const TYPES := {
 		"roof": Color("a08a86"), "wall": Color("ece4e2"), "floor": Color("b8c8c8")},
 	"unibirth": {"name": "여성·신생아센터", "sign": true, "most": 8, "bath": true, "rooms": ["waiting", "clinic", "pharmacy"], "upper": ["nursery", "familyroom"], "floors": [8, 8],
 		"roof": Color("b09a92"), "wall": Color("f0e6de"), "floor": Color("b8c8c8")},
+	"trailer": {"name": "트레일러 안", "low": true, "rooms": ["living"], "floors": [1, 1],
+		"roof": Color("5d6441"), "wall": Color("c9ccb4"), "floor": Color("8a7050")},      # rig.gd
 	"passage": {"name": "연결 통로", "low": true, "rooms": ["waiting"],
 		"roof": Color("9fb0b6"), "wall": Color("c8d6da"), "floor": Color("b8c8c8")},
 	"chinese": {"name": "중국집", "sign": true, "most": 5, "split": 2, "rooms": ["chinaroom", "cookroom"], "upper": ["chinaroom", "oneroom"], "floors": [1, 3],

@@ -114,7 +114,7 @@ func _process(delta: float) -> void:
 	if world.test_map:
 		return
 	_footprints()
-	if world.deep:
+	if world.away:
 		return
 	if world.gale > 0.35 and not player.dead:
 		_blow(dt)
@@ -129,7 +129,7 @@ func _process(delta: float) -> void:
 
 
 func _lay_sheet() -> void:
-	var on := (world.flood > 0.02 or world.drift > 0.02) and not world.deep and world.floors.now == 0
+	var on := (world.flood > 0.02 or world.drift > 0.02) and not world.away and world.floors.now == 0
 	_sheet.visible = on
 	if not on:
 		if world.drift <= 0.02:
@@ -266,7 +266,7 @@ func draw_prints(v: IsoView) -> void:
 
 
 func _footprints() -> void:
-	if world.drift < 0.2 or world.deep or world.floors.now != 0:
+	if world.drift < 0.2 or world.away or world.floors.now != 0:
 		return
 	if world.blizzard > 0.3 and not prints.is_empty():
 		prints.pop_front()                 # 눈보라가 금방 메워요
@@ -408,7 +408,7 @@ func draw_under(v: IsoView, z: Zombie) -> void:
 
 ## 눈에 막힌 문인지. 바깥으로 난 문만, 치우기 전까지
 func snowed_in(cell: Vector2i) -> bool:
-	if world.drift < 0.55 or world.deep or dug.has(cell) or world.tile_at(cell) != "d":
+	if world.drift < 0.55 or world.away or dug.has(cell) or world.tile_at(cell) != "d":
 		return false
 	return WorldMap.DIRS.any(func(d: Vector2i) -> bool: return world.roof_of(cell + d) <= 0 and world.is_open(cell + d))
 

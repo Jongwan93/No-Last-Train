@@ -106,6 +106,12 @@ const BUILDABLES: Array[Dictionary] = [
 	{"id": "E", "name": "냉장고", "cost": {"part": 4, "scrap": 4}, "zone": true, "desc": "전기가 있으면 음식이 훨씬 천천히 상한다 (안전 구역 안)"},
 	{"id": "O", "name": "전축", "cost": {"part": 3, "plank": 2}, "zone": true, "desc": "전기로 돌아간다. 음반을 걸면 방 안이 달라진다 (안전 구역 안)"},
 	{"id": "Y", "name": "건조대와 장독", "cost": {"plank": 3}, "zone": true, "desc": "고기와 과일을 말리고 김치와 술을 담근다 (안전 구역 안)"},
+	{"id": "f:bed", "name": "나무 침대", "cost": {"plank": 5, "bandage": 1}, "zone": true, "desc": "누워 잘 수 있다 (안전 구역 안)"},
+	{"id": "f:table", "name": "식탁", "cost": {"plank": 3}, "zone": true, "desc": "밥은 상에서 먹어야 한다 (안전 구역 안)"},
+	{"id": "f:desk", "name": "책상", "cost": {"plank": 3}, "zone": true, "desc": "벽에 붙여 두면 좋다 (안전 구역 안)"},
+	{"id": "f:bookshelf", "name": "책장", "cost": {"plank": 4}, "zone": true, "desc": "벽을 채운다 (안전 구역 안)"},
+	{"id": "f:wardrobe", "name": "옷장", "cost": {"plank": 5}, "zone": true, "desc": "방이 방다워진다 (안전 구역 안)"},
+	{"id": "f:sofa", "name": "소파", "cost": {"plank": 3, "bandage": 2}, "zone": true, "desc": "눕기에도 나쁘지 않다 (안전 구역 안)"},
 	# 맨 끝에 있어야 해요: 만드는 법을 모르면 목록에서 빠져요
 	{"id": "handcar", "name": "수동 궤도차", "cost": {"plank": 6, "part": 6, "scrap": 6}, "zone": false, "desc": "땅속이나 땅 위의 선로에 올린다. 손으로 저어서 달린다"},
 ]
@@ -240,6 +246,8 @@ var perks := {}                   # 특성들의 효과를 합친 것
 var build_index := 0              # BUILDABLES에서 지금 고른 것
 var roof_index := 0               # ROOF_BUILDABLES에서 지금 고른 것
 var underground: Underground = null
+var rig: Rig = null
+var hauling := {}                  # 두 팔에 안고 옮기는 가구 (movers.gd)
 var _stair := Vector2i(-1, -1)    # 지금 밟고 있는 계단 칸
 var _stair_from := Vector2.ZERO   # 그 계단에 들어선 쪽
 var _stair_done := false          # 이 계단으로 벌써 층을 바꿨는지 (칸에서 나갔다 와야 다시 움직여요)
@@ -414,7 +422,11 @@ func _process(delta: float) -> void:
 		_search(delta)
 		_look_around()
 		if hint == "":
-			match near_kind:
+			if not hauling.is_empty():
+				hint = "E: %s 내려놓기   R: 돌리기" % Movers.name(hauling)
+			elif rig != null and rig.at_door():
+				hint = "E: 밖으로 나가기"
+			match near_kind if hint == "" else "-":
 				"T": hint = "E: 거래하기"
 				"W": hint = "E: 작업대 쓰기   X: 철거"
 				"G": hint = "E: 발전기 켜기 / 끄기   X: 철거"
@@ -445,6 +457,8 @@ func _process(delta: float) -> void:
 						hint = "E: 눕기"
 					elif near_door.x >= 0 and not world.broken_doors.has(near_door):
 						hint = "E: 문 닫기" if world.tile_at(near_door) == "o" else "E: 문 열기"
+		if near_vehicle == null and Movers.target(self).x >= 0:
+			hint += ("   " if hint != "" else "") + "X: %s 들기" % Movers.name(world.furniture[build_cell()])
 		if talk_hint != "" and near_kind == "" and near_pet == null and not hint.begins_with("E"):
 			hint = talk_hint + ("   " + hint if hint != "" else "")
 		if near_note.x >= 0 and near_kind == "" and near_pet == null and not hint.begins_with("E"):
@@ -500,11 +514,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				throwing = ""
 			elif building:
 				building = false
-			else:
+			elif not Movers.lift(self):
 				dismantle()
 		elif event.physical_keycode == KEY_Z and not dead:
 			cycle_weapon()
 			message.emit(Gear.WEAPONS[equipped]["name"])
+		elif event.physical_keycode == KEY_R and not hauling.is_empty():
+			hauling["turn"] = int(hauling["turn"]) + 1
 		elif event.physical_keycode in [KEY_R, KEY_V] and not dead:
 			start_reload()
 
@@ -593,7 +609,7 @@ func _vehicle_hint(v: Vehicle) -> String:
 		return "%s   L: 짐칸   X: 살펴보기" % {"burnt": "다 타 버린 %s", "half": "반파된 %s", "flip": "뒤집힌 %s", "side": "옆으로 누운 %s"}[v.fate] % v.label()
 	if v.broken():
 		return "망가진 %s   L: 짐칸   X: 살펴보기   %s" % [v.label(), _repair_hint(v)]
-	var text := "E: %s 타기" % v.label() if v.kind != "trailer" else v.label()
+	var text := "E: %s 타기" % v.label() if not v.kind in ["trailer", Rig.KIND] else ("E: 트레일러 안으로 들어가기" if v.kind == Rig.KIND else v.label())
 	if v.stats()["tank"] > 0.0:
 		text += " (연료 %d%%)" % v.fuel_pct()
 		if fuel > 0 and v.fuel_pct() < 99:
@@ -620,6 +636,10 @@ func use_vehicle() -> bool:
 		return true
 	if near_vehicle == null or _busy:
 		return false
+	if near_vehicle.kind == Rig.KIND:
+		if rig != null:
+			rig.enter(near_vehicle)
+		return true
 	if near_vehicle.kind == "trailer":
 		message.emit("차 뒤에 달아서 끄는 거다. 짐은 실을 수 있다")
 		return true
@@ -990,9 +1010,11 @@ func _move(delta: float) -> void:
 	# 짐이 한계를 넘으면 달릴 수 없고, 절반을 넘으면 달리기가 느려져요. 조준 중에는 달릴 수 없어요.
 	var legs := limp()
 	var mire := world.mire(position) if level == 0 and lift < 0.2 else 1.0
-	sprinting = moving and not aiming and not exhausted and load <= 1.0 and legs < 0.6 and mire > 0.72 and Input.is_physical_key_pressed(KEY_SHIFT)
+	sprinting = moving and hauling.is_empty() and not aiming and not exhausted and load <= 1.0 and legs < 0.6 and mire > 0.72 and Input.is_physical_key_pressed(KEY_SHIFT)
 	var sprint_speed := SPRINT_SPEED * perk_f("sprint_speed", 1.0) * lerpf(1.0, 0.75, clampf((load - 0.5) / 0.5, 0.0, 1.0))
 	var speed := sprint_speed if sprinting else WALK_SPEED
+	if not hauling.is_empty():
+		speed *= Movers.SLOW
 	speed *= (1.0 - 0.45 * legs) * mire * (1.0 - 0.14 * maxf(world.gale, world.blizzard) * float(not sheltered()))
 	if corpses != null and not corpses.dragging.is_empty():
 		speed *= Corpses.DRAG_SPEED
@@ -1220,6 +1242,9 @@ func _update_facing(dir: Vector2, blocked_x: bool, blocked_y: bool) -> void:
 
 func try_action() -> void:
 	if _busy:
+		return
+	if not hauling.is_empty():
+		message.emit("두 팔이 차 있다")
 		return
 	var a := _find_action()
 	if not a.has("kind"):
@@ -1533,7 +1558,7 @@ func _aim_dir() -> Vector2:
 
 
 func _can_fight() -> bool:
-	return not _busy and not away and _act_cooldown <= 0.0
+	return hauling.is_empty() and not _busy and not away and _act_cooldown <= 0.0
 
 
 ## 겨눈 방향 앞쪽, 닿는 거리 안에 있는 좀비들
@@ -2216,6 +2241,21 @@ func skill_menu_text(tab: int = 0) -> String:
 
 # ---------------------------------------------------------------- 건설과 제작
 
+## E키: 가구를 안고 있을 때. 트레일러나 문 앞이면 드나들고, 아니면 앞에 내려놓아요
+func unload_arms() -> void:
+	if rig != null and rig.at_door() and not Movers.can_put(self):
+		rig.leave()
+	elif near_vehicle != null and near_vehicle.kind == Rig.KIND and vehicle == null:
+		use_vehicle()
+	elif near_door.x >= 0 and world.door_beside(world.cell_of(position), facing) == near_door:
+		if rig == null or not rig.at_door():
+			use_door()
+		else:
+			rig.leave()
+	else:
+		Movers.put(self)
+
+
 ## 짓거나 걷는 칸 (바라보는 방향의 바로 앞 칸)
 func build_cell() -> Vector2i:
 	var cell := world.cell_of(position)
@@ -2317,6 +2357,9 @@ func try_build() -> void:
 	if world.floors.now > 0 and not b["id"] in ["barricade", "trap"]:
 		message.emit("너무 무거워서 위층에는 못 놓는다. 맨 아래층에 지어야 한다")
 		return
+	if String(b["id"]).begins_with("f:") and t != "f":
+		message.emit("가구는 방 안에 놓아야 한다")
+		return
 	if b["zone"]:
 		var zone := world.zone_of(world.cell_of(position))
 		if zone < 0 or world.is_settlement(world.cell_of(position)):
@@ -2333,6 +2376,12 @@ func try_build() -> void:
 			if ok:
 				world.barricade_hp[cell] *= perk_f("barricade_hp", 1.0)
 		"trap": ok = world.place_trap(cell)
+		_ when String(b["id"]).begins_with("f:"):
+			ok = not world.things_on(cell)
+			if ok:
+				hauling = {"type": String(b["id"]).substr(2), "searched": true, "items": {}}
+				world.set_furniture(cell, {"type": hauling["type"], "rot": Movers.rot(self), "searched": true, "items": {}})
+				hauling = {}
 		_: ok = world.place_facility(cell, b["id"])
 	if not ok:
 		message.emit("여기에는 지을 수 없다")
@@ -3461,7 +3510,7 @@ func to_save() -> Dictionary:
 		"x": position.x, "y": position.y, "level": level, "floor": world.floors.now,
 		"health": health, "stamina": stamina, "food_boost": food_boost,
 		"planks": planks, "food": food, "bandages": bandages, "scrap": scrap,
-		"stash_scrap": stash_scrap, "money": money, "carry_cap": carry_cap,
+		"hauling": hauling.duplicate(true), "stash_scrap": stash_scrap, "money": money, "carry_cap": carry_cap,
 		"parts": parts, "traps": traps, "stash_parts": stash_parts, "stash_ammo": stash_ammo, "stash_traps": stash_traps, "has_pipe": has_pipe,
 		"char_name": char_name, "job": job, "traits": traits,
 		"weapons": weapons, "equipped": equipped, "mags": mags, "ammo": ammo, "mods": mods, "gun_mods": gun_mods,
@@ -3483,6 +3532,9 @@ func from_save(d: Dictionary) -> void:
 	stamina = float(d["stamina"])
 	food_boost = float(d["food_boost"])
 	planks = int(d["planks"])
+	hauling = d.get("hauling", {}).duplicate(true)
+	if not hauling.is_empty():
+		hauling["items"] = Sector._items(hauling.get("items", {}))
 	food = int(d["food"])
 	bandages = int(d["bandages"])
 	scrap = int(d["scrap"])

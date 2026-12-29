@@ -109,6 +109,7 @@ func _init(p_seed: int) -> void:
 	Schools.claim(self)
 	Campus.claim(self)
 	Shells.claim(self)
+	Schools.villages(self)
 	Garrison._outskirts(self)      # 역이 생기며 커진 마을에 가까워진 군부대를 한 번 더 옮겨요
 
 
@@ -501,6 +502,8 @@ func town_at(key: Vector2i) -> Dictionary:
 func place_name(key: Vector2i) -> String:
 	if key.y < 0:
 		return Subway.place_name(self, key)
+	if Rig.slot_of(key) >= 0:
+		return "트레일러 안"
 	var k := kind_at(key)
 	var spot := Venue.title(venues[key]) if venues.has(key) else Places.name_of(places.get(key, ""))
 	if k == WILD:

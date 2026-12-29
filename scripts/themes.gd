@@ -4,6 +4,7 @@ extends RefCounted
 const SIZE := {
 	# 기차와 역 (railway.gd, stations.gd)
 	"coacha": [18, 2, 108], "coachb": [18, 2, 108], "coachc": [18, 2, 108], "expresscar": [18, 2, 104], "expressnose": [18, 2, 104], "expresstail": [18, 2, 104], "locoa": [14, 2, 118], "locob": [14, 2, 118],
+	"cth0": [20, 2, 128], "ctc0": [20, 2, 128], "cth1": [20, 2, 140], "ctc1": [20, 2, 108], "cth2": [20, 2, 128], "ctc2": [20, 2, 128], "cth3": [20, 2, 140], "ctc3": [20, 2, 108], "cth4": [20, 2, 117], "ctc4": [20, 2, 127], "cth5": [20, 2, 106], "ctc5": [20, 2, 106], "cth6": [20, 2, 106], "ctc6": [20, 2, 106], "cth7": [20, 2, 106], "ctc7": [20, 2, 106], "cth8": [20, 2, 117], "ctc8": [20, 2, 108], "cth9": [20, 2, 106], "ctc9": [20, 2, 106],
 	"freightbox": [9, 2, 108], "tankcar": [9, 2, 112], "hopper": [9, 2, 112], "buffer": [2, 1, 44], "railsignal": [1, 1, 202], "levelgate": [1, 1, 142], "telegraph": [1, 1, 216], "truss": [12, 1, 154],
 	"platbench": [5, 2, 44], "platsign": [4, 2, 106], "platclock": [2, 2, 154], "plazaclock": [4, 4, 316], "haltsign": [5, 1, 94], "signalbox": [4, 5, 202], "railtank": [4, 4, 246],
 	"bigboard": [12, 1, 214], "ticketwall": [8, 2, 126], "infodesk": [6, 6, 206], "railshopa": [6, 4, 122], "railshopb": [6, 4, 122], "railshopc": [6, 4, 122],
@@ -80,6 +81,7 @@ const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", 
 	"basegate", "boomgate", "howitzer", "rocketrig", "shellrack", "igloo", "berm", "pillbox", "hardshelter", "climbtower", "logbars", "ropenet", "targets", "firingline", "podium", "oldtank",
 	"rwall", "pitberm", "pitback", "camonet", "dometent", "domegreen", "peaktent", "duckbunker", "washbox", "watercart", "conex", "armyfuel", "pullup", "wedge", "searchroof", "detector", "searchtable", "kennel",
 	"shed", "newsstand", "streetcar", "houseboat", "boxcar", "pipebridge", "skygreen", "silklamps", "pennants", "bulbs", "bunting", "bigneon", "terrace", "tilewall",
+	"cth0", "ctc0", "cth1", "ctc1", "cth2", "ctc2", "cth3", "ctc3", "cth4", "ctc4", "cth5", "ctc5", "cth6", "ctc6", "cth7", "ctc7", "cth8", "ctc8", "cth9", "ctc9",
 	"coacha", "coachb", "coachc", "expresscar", "expressnose", "expresstail", "locoa", "locob", "freightbox", "tankcar", "hopper", "buffer", "levelgate", "telegraph", "truss", "platbench", "platsign", "platclock", "haltsign", "signalbox", "bigboard", "ticketwall", "railshopa", "railshopb", "railshopc",
 	"frontdesk", "policerack", "holdcage", "dispatch", "wallscreen", "gearrack", "hoserack", "visitbooth", "messrow", "pew", "altar", "organ", "candlestand", "confess", "rood", "bigbuddha", "goldtriad", "king0", "king1", "king2", "king3",
 	"escalator", "mallkiosk", "mallmap", "planterseat", "clothrack", "dummies", "foodcounter", "cartcorral", "pylonsign", "popcorn", "mallshelf", "showcase", "seatrow",

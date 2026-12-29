@@ -16,7 +16,7 @@ func _plan(seeds: Array) -> void:
 				var k: Vector2i = one["at"] + Vector2i(x, y); near = minf(near, Vector2(k).distance_to(Vector2(t["x"], t["y"])) - t["r"])
 				if p.kind_at(k) != Region.WILD or p.is_wet(k) or p.lines.has(k) or p.sites.has(k) or p.ports.get(k) != one or not str(p.places[k]).begins_with("uc_"): bad.append(k)
 			if near > 26.0 or one["way"].is_empty(): bad.append([one["name"], near])
-		ok(names.size() == 10 and bad.is_empty(), "seed %d: %d campuses just outside the big cities %s" % [sd, names.size(), bad]); ok(n["mall"] == 10 and n["rail"] == 20 and n["jail"] == 1 and n["cop"] == 22 and n["fire"] == 22 and n["elem"] == 22 and n["high"] == 22 and n["temple"] == 1, "everything else still there")
+		ok(names.size() == 10 and bad.is_empty(), "seed %d: %d campuses just outside the big cities %s" % [sd, names.size(), bad]); ok(n["mall"] == 10 and n["rail"] == 20 and n["jail"] == 1 and n["cop"] == 22 and n["fire"] == 22 and n["elem"] == 52 and n["high"] == 22 and n["temple"] == 1, "everything else still there")
 		var again := Region.new(sd); ok(again.grands == p.grands and again.places == p.places, "same seed, same places")
 	await process_frame
 func walk0(_m) -> void: await _walk(0, 3)

@@ -305,7 +305,7 @@ func _box_at(id: String) -> Vector2:
 
 func _scan() -> void:
 	near = ""
-	if world.deep:
+	if world.away:
 		return
 	for c: Vector2i in boxes():
 		if not world.is_loaded(world.sector_key(c)):

@@ -101,11 +101,11 @@ func mix(inside: bool, shut: bool) -> Dictionary:
 	out["howl"] = clampf(world.wind * 1.3 - 0.15, 0.0, 1.0) * _tall * lerpf(open, 1.0, 0.3) * drive
 	out["flies"] = _flies * (1.0 - rain) * drive
 	out["room"] = (0.45 if shut else 1.0) * (0.55 + 0.45 * world.darkness) if inside else 0.0
-	if world.deep:
+	if world.away:
 		out["bugs"] = 0.0
 		out["howl"] = 0.1
 	out["heart"] = clampf(maxf((38.0 - player.health) / 30.0, _fear), 0.0, 1.0) if not player.dead and not player.asleep else 0.0
-	out["organ"] = _organ().x * lerpf(open, 1.0, 0.2) * drive if funfair != null and not world.deep else 0.0
+	out["organ"] = _organ().x * lerpf(open, 1.0, 0.2) * drive if funfair != null and not world.away else 0.0
 	out["crowd"] = _crowd * lerpf(open, 1.0, 0.25) * (1.0 - 0.6 * rain) * drive
 	return out
 

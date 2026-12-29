@@ -819,6 +819,7 @@ static func _homes(s: Sector, rng: RandomNumberGenerator, one: Dictionary, u: in
 
 static func _motor(s: Sector, rng: RandomNumberGenerator, one: Dictionary, u: int, v: int) -> void:
 	_house(s, rng, one, Rect2i(u + 11, v + 48, 26, 12), "garage", 1)
+	Rig.stand(s, rng, Airport.spot(one, u + 45.0, v + 29.5), Vector2(Airport.turn(one, Vector2(1, 0))))      # 초대형 트레일러와 견인차
 	var full := 0.25 if one["fate"] == LEFT else 0.72
 	for i in 8:
 		if rng.randf() < full:

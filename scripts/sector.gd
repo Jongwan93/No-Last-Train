@@ -341,6 +341,8 @@ func _cell(i: int) -> Vector2i:
 static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	if p_key.y < 0:
 		return Subway.build(plan, p_key)
+	if Rig.slot_of(p_key) >= 0:
+		return Rig.build(plan, p_key)      # 트레일러의 안쪽
 	var s := Sector.new(p_key)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Region._hash(p_key.x * 7919 + plan.seed, p_key.y * 104729 - plan.seed)
@@ -496,7 +498,7 @@ const CARS := {
 	"work": {"truck": 30, "dump": 18, "pickup": 18, "van": 16, "car": 12, "compact": 4, "tractor": 2},
 	"camp": {"pickup": 28, "suv": 18, "van": 18, "car": 14, "camper": 12, "truck": 6, "tractor": 4},
 	"wild": {"car": 20, "suv": 16, "pickup": 16, "camper": 9, "tractor": 10, "truck": 9, "van": 7, "jeep": 4, "armytruck": 4, "motorcycle": 14, "sports": 2, "bus": 3, "dump": 4, "tank": 1, "apc": 1},
-	"army": {"jeep": 40, "armytruck": 30, "apc": 14, "tank": 10, "spg": 6},
+	"army": {"jeep": 40, "armytruck": 30, "apc": 14, "tank": 10, "spg": 6, "hauler": 5},
 }
 const CARS_AT := {Region.RES: "home", Region.START: "home", Region.COM: "shop", Region.DOWN: "down", Region.IND: "work", Region.SETTLE: "camp", Region.WILD: "wild"}
 

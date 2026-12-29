@@ -153,7 +153,7 @@ func _begin() -> void:
 func _aim(b: Dictionary) -> void:
 	var size := Region.S * WorldMap.TILE
 	var around := city() if b["hunt"] else Vector2(home())
-	if b["hunt"] and main.cycle.day > 1 and randf() < DRAWN and b["at"].distance_to(player.position) < SCENT * size and not world.deep:
+	if b["hunt"] and main.cycle.day > 1 and randf() < DRAWN and b["at"].distance_to(player.position) < SCENT * size and not world.away:
 		b["goal"] = player.position + Vector2.from_angle(randf() * TAU) * 700.0
 	else:
 		b["goal"] = (around + Vector2.from_angle(randf() * TAU) * randf_range(0.0, 6.0 if b["hunt"] else 3.0) + Vector2(0.5, 0.5)) * size
@@ -181,7 +181,7 @@ func _process(delta: float) -> void:
 				_aim(b)
 			else:
 				b["at"] += to.normalized() * PACE
-		if b["at"].distance_to(player.position) < NEAR and not world.deep and player.level == 0 and world.floors.now == 0 and main.wildlife.auto:
+		if b["at"].distance_to(player.position) < NEAR and not world.away and player.level == 0 and world.floors.now == 0 and main.wildlife.auto:
 			appear(b)
 	_call_out()
 
@@ -227,7 +227,7 @@ func _watch(b: Dictionary) -> void:
 ## 밤이면 멀리서 사자가 울어요
 func _call_out() -> void:
 	_roar -= 1.0
-	if _roar > 0.0 or world.darkness < 0.4 or world.deep:
+	if _roar > 0.0 or world.darkness < 0.4 or world.away:
 		return
 	_roar = randf_range(60.0, 170.0)
 	for b in bands:
@@ -239,7 +239,7 @@ func _call_out() -> void:
 # ---------------------------------------------------------------- 그리기
 
 func line_up(v: IsoView, out: Array[Dictionary]) -> void:
-	if world.plan == null or world.deep:
+	if world.plan == null or world.away:
 		return
 	var key := home()
 	if key.x < 0 or not world.is_loaded(key):

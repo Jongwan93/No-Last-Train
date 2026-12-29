@@ -102,6 +102,10 @@ var width := 0
 var height := 0
 var low := 0                  # 가장 위쪽 칸. 땅속(지하철)은 y가 음수인 자리에 있어요 (subway.gd)
 var deep := false             # 플레이어가 땅속에 있는지 (underground.gd가 정해요)
+var aboard := false               # 트레일러 안인지 (rig.gd)
+var berth := Vector2.INF          # 그 트레일러가 밖에서 서 있는 자리
+var away: bool:                   # 바깥 하늘과 이어지지 않은 곳: 땅속이거나 트레일러 안
+	get: return deep or aboard
 var darkness := 0.0           # 0 = 낮, 1 = 밤 (day_cycle.gd가 갱신해요)
 var fog := 0.0                # 0 = 맑음, 1 = 자욱함 (day_cycle.gd가 갱신해요)
 var rain := 0.0               # 0 = 안 옴, 1 = 퍼부음. 겨울에는 눈이에요 (day_cycle.gd가 갱신해요)
@@ -935,6 +939,9 @@ func next_step_over(from_pos: Vector2, target_pos: Vector2) -> Vector2:
 
 
 func make_noise(pos: Vector2, radius: float) -> void:
+	if aboard and berth != Vector2.INF:
+		pos = berth                  # 트레일러 안의 소리는 밖에서 작게 들려요
+		radius *= 0.5
 	noise.emit(pos, radius * muffle(radius))
 
 
@@ -1455,6 +1462,41 @@ func put_thing(cell: Vector2i, one: Dictionary) -> bool:
 	things_moved(cell)
 	changed.emit()
 	return true
+
+
+func things_on(cell: Vector2i) -> bool:
+	return not thing_at(cell).is_empty()
+
+
+## 지도에 표시할 내 자리. 트레일러 안에 있으면 그 트레일러가 서 있는 데예요
+func on_map(pos: Vector2) -> Vector2:
+	return berth if aboard and berth != Vector2.INF else pos
+
+
+## 가구를 들어내요 (movers.gd). 있던 가구를 돌려줘요
+func take_furniture(cell: Vector2i) -> Dictionary:
+	var s := _sector_at(cell)
+	if s == null or not furniture.has(cell) or tile_at(cell) != "u":
+		return {}
+	var f: Dictionary = furniture[cell].duplicate(true)
+	furniture.erase(cell)
+	s.furniture.erase(cell)
+	set_tile(cell, _under.get(cell, "f"))
+	_under.erase(cell)
+	_rezone(cell)
+	changed.emit()
+	return f
+
+
+## 가구를 놓아요. f = {"type", "rot", "searched", "items"}
+func set_furniture(cell: Vector2i, f: Dictionary) -> void:
+	var s := _sector_at(cell)
+	_under[cell] = tile_at(cell)
+	set_tile(cell, "u")
+	furniture[cell] = f
+	s.furniture[cell] = f
+	_rezone(cell)
+	changed.emit()
 
 
 ## 이 구역에 처음부터 있던 좀비들

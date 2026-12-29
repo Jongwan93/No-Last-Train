@@ -42,6 +42,7 @@ var lift: Lift                    # 승강기
 var room_lamps: Array[PointLight2D] = []   # 노래방이나 술집처럼 조명이 있는 방의 빛
 var street_lamps: Array[PointLight2D] = []
 var underground: Underground
+var rig: Rig
 var home_lamps: Array[PointLight2D] = []   # 내 거점의 등불 (가까운 시설 몇 개만)
 var _ash := 0.0                    # 둘레의 매캐한 공기 (서서히 바뀌어요)
 var fire_lamp: PointLight2D       # 야영지 모닥불 빛
@@ -271,6 +272,13 @@ func _ready() -> void:
 	underground.player = player
 	add_child(underground)
 	player.underground = underground
+	rig = Rig.new()
+	rig.main = self
+	rig.world = world
+	rig.player = player
+	add_child(rig)
+	player.rig = rig
+	view.rig = rig
 	lures = Lures.new()
 	lures.world = world
 	lures.player = player
@@ -914,6 +922,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			bed_open = false
 		elif not player.dead:
 			# 옆에 있는 것에 따라 E가 하는 일이 달라요. 지을 자리를 보는 중이면 그 자리에 지어요.
+			if not player.hauling.is_empty():
+				player.unload_arms()
+				return
 			if player.vehicle == null and (player.building or player.facing_barricade()):
 				player.try_build()
 				return
@@ -926,7 +937,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						_touch_pet()
 					elif player.near_lift:
 						lift.press()
-					elif player.vehicle == null and (infants.touch() or prison.touch() or funfair.touch() or midway.touch() or forts.touch() or story.touch() or people.touch() or choices.touch() or bonds.touch() or crafts.touch()):
+					elif player.vehicle == null and (rig.touch() or infants.touch() or prison.touch() or funfair.touch() or midway.touch() or forts.touch() or story.touch() or people.touch() or choices.touch() or bonds.touch() or crafts.touch()):
 						pass
 					elif player.near_note.x >= 0:
 						read_note()
@@ -1879,6 +1890,9 @@ func _spawn_raid(base_count: int, note: String) -> void:
 	if not world.test_map:
 		count = roundi(base_count * Difficulty.raid_pct / 100.0)
 	if count <= 0:
+		return
+	if world.aboard:
+		rig.besiege(count)
 		return
 	if world.deep:
 		# 무리는 땅 위로 몰려가요. 계단을 찾아낸 몇 놈만 내려와요.

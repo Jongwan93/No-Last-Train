@@ -294,11 +294,11 @@ func _daily(delta: float) -> float:
 			Sfx.play("cough", p.position, -5.0)
 			p.world.make_noise(p.position, 150.0)
 	# 눈보라 속에서는 몸이 얼어요. 바람을 막으면 천천히, 불 옆이나 땅속에서는 금방 녹아요
-	var icy: float = p.world.blizzard if not p.sheltered() and not p.world.deep else 0.0
+	var icy: float = p.world.blizzard if not p.sheltered() and not p.world.away else 0.0
 	if icy > 0.05:
 		p.chill = minf(100.0, p.chill + 100.0 / 430.0 * icy * (1.0 + p.wet / 100.0) * (0.7 if p.worn.has("body") else 1.0) * delta)
 	else:
-		p.chill = maxf(0.0, p.chill - 100.0 / (150.0 if p.world.deep or p.in_safe_zone else 320.0) * delta)
+		p.chill = maxf(0.0, p.chill - 100.0 / (150.0 if p.world.away or p.in_safe_zone else 320.0) * delta)
 	if p.chill > 78.0:
 		out_hp = maxf(out_hp, 0.1 if p.chill < 97.0 else 0.32)
 	# 때는 날마다 끼고, 비를 맞으면 조금 씻겨요.

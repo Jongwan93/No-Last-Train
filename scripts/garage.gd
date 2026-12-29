@@ -66,7 +66,7 @@ func _process(delta: float) -> void:
 
 ## 뒤에 달 수 있는 것: 가까이 서 있는 트레일러나 차
 func trailable(v: Vehicle) -> Vehicle:
-	if v.stats()["skill"] != "drive" or v.broken() or v.kind == "trailer":
+	if v.stats()["skill"] != "drive" or v.broken() or v.kind in ["trailer", Rig.KIND]:
 		return null
 	var tail: Vector2 = v.position - v.heading * v.stats()["len"] * 0.5 * WorldMap.TILE
 	var best: Vehicle = null
@@ -74,6 +74,8 @@ func trailable(v: Vehicle) -> Vehicle:
 	for o: Vehicle in main.vehicles.get_children():
 		if o == v or o.tow != null or o.towed_by != null or o.air or o.kind in ["horse", "tank", "spg", "apc", "bicycle", "handcar", "railbus"] or o.stats()["medium"] != "ground" or o.level != 0:
 			continue
+		if o.kind == Rig.KIND and v.kind != Rig.PULLER:
+			continue                   # 보통 차로는 꿈쩍도 안 해요
 		var d := o.gap_to(tail)
 		if d < near:
 			near = d
@@ -89,7 +91,7 @@ func hitch(v: Vehicle, o: Vehicle) -> String:
 	o.used = true
 	v.used = true
 	v.pull()
-	if not o._ground_ok(world.cell_of(o.position)):
+	if not o._ground_ok(world.cell_of(o.position)) or o.kind == Rig.KIND and not o.fits(o.position):
 		o.position = was[0]
 		o.heading = was[1]
 		unhitch(v)
@@ -212,6 +214,8 @@ class HoodAsk extends Ask:
 						v.used = true
 						player.vit.cheer(14.0)
 						player.message.emit("침대와 버너, 물통을 놓았다. 이제 바퀴 달린 집이다"), "hammer")])
+		if v.kind == Rig.KIND and world.plan != null:
+			out.append_array(yard.main.rig.acts(v))
 		if v.tow != null:
 			out.append(["뒤에 단 %s 떼기" % v.tow.label(), func() -> void:
 				yard.unhitch(v)
@@ -260,6 +264,10 @@ class HoodAsk extends Ask:
 			out.append("차체   " + Garage.word(v.hp / v.stats()["hp"]))
 			if v.plate > 0:
 				out.append(["", "쇠범퍼를 달았다", "철판을 둘렀다", "철판과 쇠창살로 덮었다"][v.plate])
+		elif v.kind == Rig.KIND:
+			var h: Dictionary = yard.main.rig.homes.get(v.id, {})
+			out.append("바퀴가 마흔 개다. 견인차만 끌 수 있다")
+			out.append("물탱크   %s%s" % [Rig.level(h.get("water", 0.0)), "" if h.get("hose", {}).is_empty() else " (호스를 이어 뒀다)"])
 		else:
 			out.append("[ 살펴볼 만한 건 없다 ]" if v.kind != "trailer" else "[ 차 뒤에 달아서 끌고 다닌다 ]")
 		out.append("")

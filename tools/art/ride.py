@@ -85,6 +85,13 @@ def words():
             ImageDraw.Draw(im).text((500, 41), f"{town} {word}", font=ImageFont.truetype(FONT, 58), fill=255, anchor="mm")
             a = np.asarray(im.crop(im.getbbox()))
             made[f"sc_{kind}_{i}"] = (np.dstack([np.full((*a.shape, 3), 255, np.uint8), a]), 0, 0, 2)
+    # 작은 마을의 초등학교: 도시들 다음 번호부터 (villages.gd의 LIST 차례)
+    src = open("scripts/villages.gd", encoding="utf-8").read()
+    for i, town in enumerate(re.findall(r'^\t"([^"]+)": \{"how"', src, re.M)):
+        im = Image.new("L", (1000, 90), 0)
+        ImageDraw.Draw(im).text((500, 41), f"{town} 초등학교", font=ImageFont.truetype(FONT, 58), fill=255, anchor="mm")
+        a = np.asarray(im.crop(im.getbbox()))
+        made[f"sc_elem_{len(towns) + i}"] = (np.dstack([np.full((*a.shape, 3), 255, np.uint8), a]), 0, 0, 2)
     # 경주장은 speedway.gd에서
     src = open("scripts/speedway.gd", encoding="utf-8").read()
     names = re.findall(r'"([^"]+)"', re.search(r"const TEAMS: Array\[String\] = \[(.*?)\]", src)[1])

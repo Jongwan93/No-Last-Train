@@ -223,7 +223,7 @@ func storage(m) -> void:
 	var a = Homestead.Chest.new(h, n); var b = Homestead.Chest.new(h, e); ok(a.cargo.has("rotten") and b.cargo.has("fish"), "the fridge keeps fish: %s %s" % [a.cargo, b.cargo])
 	p.near_cell = n; p.near_kind = "N"; p.dismantle(); ok(w.facilities.has(n), "not while full")
 	ok(SaveGame.write(m), "save"); w.facilities[e]["items"].clear(); ok(SaveGame.read(m), "load"); ok(w.facilities.get(e, {}).get("items", {}).get("fish", 0) == 1, "contents saved: %s" % [w.facilities.get(e, {})])
-	print(p.build_menu_text(0)); print(p.build_menu_text(1)); ok(p.build_pages() == 2, "two pages of things to build"); m.trader.reputation = 50.0; p.stuff = {"jerky": 2}; var cash: int = p.money; print(m.trader.gear_menu_text(p, 6)); print(m.trader.buy_gear(p, 0, 6)); ok(p.money > cash and p.stuff["jerky"] == 1, "sold some")
+	print(p.build_menu_text(0)); print(p.build_menu_text(1)); ok(p.build_pages() == 3, "three pages of things to build"); m.trader.reputation = 50.0; p.stuff = {"jerky": 2}; var cash: int = p.money; print(m.trader.gear_menu_text(p, 6)); print(m.trader.buy_gear(p, 0, 6)); ok(p.money > cash and p.stuff["jerky"] == 1, "sold some")
 	p.set_process(true)
 func happen(m) -> void:
 	quiet(m); var w = m.world; var p = m.player; var ev = m.events; ev.auto = false

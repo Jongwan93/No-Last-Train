@@ -23,9 +23,9 @@ var _spots: Array[Array] = []         # 지금 켜져 있는 불빛 [어디, 색
 
 func _process(delta: float) -> void:
 	world.deep = player.position.y < 0.0
-	if world.deep != _black:
+	if world.away != _black:
 		# 땅속의 빈 데는 바위라서 새까매요.
-		_black = world.deep
+		_black = world.away
 		RenderingServer.set_default_clear_color(Color(0.012, 0.012, 0.016) if _black else Color("17181b"))
 	for i in range(_coming.size() - 1, -1, -1):
 		var c := _coming[i]
@@ -165,6 +165,8 @@ func _bring(from: Vector2, at: Vector2) -> void:
 
 ## 계단 가까이에 있으면 건너편을 미리 만들어 둬요. 오르내릴 때 화면이 안 멈춰요.
 func _ready_twin() -> void:
+	if world.aboard:
+		return                       # 트레일러가 선 구역을 남겨 둬요 (rig.gd)
 	var here := world.cell_of(player.position)
 	var key := world.sector_key(here)
 	for dy in range(-1, 2):

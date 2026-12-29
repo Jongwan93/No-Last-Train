@@ -110,14 +110,16 @@ def prop(path):
     name, n, cw, ch, fx, fy = os.path.basename(path)[:-4].split("-")
     n, cw, ch, foot = int(n), int(cw), int(ch), (int(fx), int(fy))
     r = 2 if name[0] not in "vw" else (1.5 if cw <= 140 else (1.25 if cw <= 240 else 1))      # 큰 차는 조금 작게
+    if name in ("v_hauler", "v_bigtrailer"):
+        r = 1.25
     if name[0] == "m" and max(cw, ch) >= 800 and name[2:].rsplit("_", 1)[0] in GIANT:
         r = 1.5
     if re.match("m_(%s)_" % "|".join(VILLAGE), name) and max(cw, ch) >= 500:
         r = 1.5
     if re.match("m_(clk|coach|express|loco|freightbox|tankcar|hopper|truss|bigboard|signalbox|railtank|bigbuddha|organ|watchpost|pylonsign|escalator|bellhouse|goldtriad)", name):
         r = 1.5       # 기차
-    if re.match("m_(liner|cargojet|jetwreck|lifter)", name):
-        r = 1.25      # 여객기는 종류와 방향이 많아서 조금 작게
+    if re.match(r"m_(liner|cargojet|jetwreck|lifter|ct[hc]\d_)", name):
+        r = 1.25      # 여객기와 도시마다의 열차는 종류와 방향이 많아서 조금 작게
     if re.match("m_(boxs|boxb|cruise|carferry|destroyer|mercyship|subm|carrier|stscrane|rtg|portalcrane)", name):
         r = 1.5 if "stack" in name else 1.0      # 큰 배와 크레인
     rgb, mat = load(path)

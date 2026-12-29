@@ -72,7 +72,7 @@ func _process(delta: float) -> void:
 	if _tick > 0.0 or world.plan == null:
 		return
 	_tick = 0.4
-	var key := world.sector_key(world.cell_of(player.position))
+	var key := world.sector_key(world.cell_of(world.on_map(player.position)))
 	if key.y >= 0 and not walked.has(key):
 		walked[key] = true
 		changed.emit()

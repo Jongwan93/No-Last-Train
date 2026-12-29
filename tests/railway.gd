@@ -52,6 +52,10 @@ func _plan(seeds: Array) -> void:
 		ok(big.all(func(o): return range(o["size"].x * o["size"].y).any(func(i): return seen.has(o["at"] + Vector2i(i % o["size"].x, i / o["size"].x)))) and small.all(func(o): return seen.has(o["at"])), "one can go from any station to any other (%d of %d)" % [seen.size(), all.size()])
 		ok(Region.new(sd).lines == p.lines, "same seed, same lines")
 	await process_frame
+## 이 칸이 대피선에 선 열차인지 (stations.gd의 _parade)
+func parked(s: Sector, i: int) -> bool:
+	var t: Dictionary = s.things.get(Vector2i(s.ox + i % 64, s.oy + i / 64), {}); if t.has("of"): t = s.things.get(Vector2i(t["of"][0], t["of"][1]), {})
+	return t.get("m", "").left(3) in ["cth", "ctc"]
 ## 기차가 지나는 자리에는 아무것도 없어요 (멈춰 선 기차는 빼고). 물 위는 다리예요
 func land0(_m) -> void: await _land(777, 0)
 func land1(_m) -> void: await _land(777, 1)
@@ -68,7 +72,7 @@ func _land(sd: int, part: int) -> void:
 		for i in 4096:
 			if near[i] != 2: continue
 			spans += int(s.paving[i] == Sector.PIER)
-			if s.tiles[i] == "~" or not stopped and not ".,:".contains(s.tiles[i]): bad.append([k, i % 64, i / 64, s.tiles[i]])
+			if s.tiles[i] == "~" or not stopped and not ".,:".contains(s.tiles[i]) and not parked(s, i): bad.append([k, i % 64, i / 64, s.tiles[i]])
 		if n % 20 == 0: again += int(Sector.generate(p, k).tiles != s.tiles)
 	ok(bad.is_empty(), "%d sectors, the way is clear %s" % [n, bad.slice(0, 5)]); ok(spans > 300 and truss > 4, "%d cells of bridge, %d trusses, %d stopped trains" % [spans, truss, trains]); ok(again == 0 and slow < 900, "the same every time, %d ms at worst" % slow)
 	await process_frame
@@ -111,7 +115,7 @@ func halts(_m) -> void:
 	for one in p.grands:
 		if not one.has("small"): continue
 		var s := Sector.generate(p, one["at"]); var b := s.buildings.filter(func(e): return e["type"] == "railhouse"); var near := Railway.band(p, one["at"]); var shut := 0; n += 1
-		for i in 4096: shut += int(near[i] == 2 and not ".,:".contains(s.tiles[i]) and one["look"] % 2 == 0)
+		for i in 4096: shut += int(near[i] == 2 and not ".,:".contains(s.tiles[i]) and not parked(s, i))
 		var c := Vector2i(Airport.spot(one, 30.5, 4.5).floor()); var seen := reach(s, c)
 		var tower := 0; for t in s.things: tower += int(s.things[t].get("m", "") == "ht%d" % one["tower"])
 		ok(tower == 1, "a clock tower on the square")
@@ -155,3 +159,29 @@ func drive(m) -> void:
 		dir = -dir; bus.speed = 0.0
 	ok(keys.values().count(true) >= 5, "out of the station and over %d sectors of open line (%.0f cells away)" % [keys.values().count(true), bus.position.distance_to(from) / 48.0]); ok(top > 500.0 and worst < 0.3, "%.0f fast, never off the rails (%.2f)" % [top, worst]); ok(bus.fuel < 1395.0 and bus.fuel > 1000.0, "fuel %.0f" % bus.fuel)
 	ok(Railway.next_stop(q, q.grands[-1]["at"], Subway.E) is String, "names the next stop"); bus.speed = 0.0; p.vehicle = null; await process_frame
+## 역마다 지붕 밖의 대피선에 그 도시만의 열차가 한 줄로 서 있고, 본선은 막지 않아요
+func parade(_m) -> void:
+	var p := Region.new(777); var looks := {}
+	for one in p.grands:
+		if one["kind"] != "rail": continue
+		var seen := {}; var off := 0; var on_main := 0; var small: bool = one.has("small")
+		for i in one["size"].x * one["size"].y:
+			var key: Vector2i = one["at"] + Vector2i(i % one["size"].x, i / one["size"].x)
+			var lines := Railway.tracks(p, key)
+			if lines.is_empty(): continue
+			var s := Sector.generate(p, key)
+			for c in s.things:
+				var t: Dictionary = s.things[c]; var id: String = t.get("m", "")
+				if not id.left(3) in ["cth", "ctc"]: continue
+				seen[id] = seen.get(id, 0) + 1
+				var size := Plants.span(id, t["rot"]); var from: Vector2i = c - size + Vector2i.ONE; var mid := Vector2(from - Vector2i(s.ox, s.oy)) + Vector2(size) * 0.5; var near := INF
+				for n in lines.size():
+					var d: float = Railcar.nearest(lines[n], mid)[0]; near = minf(near, d)
+					if small and n < 2 and d < 3.0: on_main += 1
+				off += int(near > 0.6)
+				for y in size.y: for x in size.x: off += int(s.tile_at(from + Vector2i(x, y)) != "J")
+		var no := 0; var many := 0
+		for id: String in seen: no = int(id.right(1)); many += seen[id]
+		looks[["small" if small else "big", no]] = true
+		ok(seen.size() == 2 and seen.get("cth%d" % no, 0) >= 1 and many >= (2 if small else 4) and off == 0 and on_main == 0 and Art.has("m_cth%d_0/0" % no) and Art.has("m_ctc%d_1/0" % no), "%s: %s off the rails %d, on the main line %d" % [Stations.title(one), seen, off, on_main])
+	ok(looks.size() == 20, "every station its own train (%d)" % looks.size()); await process_frame
