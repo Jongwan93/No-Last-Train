@@ -174,7 +174,7 @@ static func _lay_gas(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> 
 	if trucks(one):
 		Amenity.put(s, one, "fuelisle", 50, 37)
 		Airport._car(s, rng, one, "truck", 53, 46, Vector2(1, 0), 0.5)
-		Airport._car(s, rng, one, "tanker" if Vehicle.KINDS.has("tanker") else "truck", 52, 34, Vector2(-1, 0), 0.6)
+		Airport._car(s, rng, one, "truck", 52, 34, Vector2(-1, 0), 0.6)
 	else:
 		for u: int in [48, 56]:
 			Amenity.stand(s, one, "washbrush", u, 36)

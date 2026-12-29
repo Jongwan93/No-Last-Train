@@ -36,6 +36,11 @@ const WANT := {
 	"court": [Vector2i(35, 13), [Rect2i(28, 22, 12, 2), Rect2i(31, 33, 9, 2), Rect2i(16, 34, 6, 3), Rect2i(48, 36, 7, 1)], ["courtbench", "jurybox", "scales", "holdcage"]],
 	"bank": [Vector2i(30, 12), [Rect2i(22, 21, 12, 2), Rect2i(33, 29, 10, 2), Rect2i(18, 29, 10, 2)], ["vaultdoor", "depositwall", "atm", "tellerdesk"]],
 	"carpark": [Vector2i(20, 4), [Rect2i(12, 27, 22, 4), Rect2i(11, 34, 20, 2)], ["paybooth", "ticketgate"]],
+	"water": [Vector2i(95, 10), [Rect2i(114, 94, 30, 2), Rect2i(16, 62, 50, 2), Rect2i(112, 10, 10, 2)], ["clarifier", "chemtank", "pumpset", "valvewheel", "wallscreen"]],
+	"sewage": [Vector2i(95, 10), [Rect2i(30, 52, 8, 3), Rect2i(112, 10, 10, 2), Rect2i(172, 92, 4, 3)], ["clarifierb", "digester", "screwpump", "gasvalve"]],
+	"tv": [Vector2i(33, 11), [Rect2i(40, 28, 8, 3), Rect2i(46, 20, 8, 2), Rect2i(15, 36, 8, 3), Rect2i(14, 30, 6, 1)], ["tvtower", "obvan", "newsdesk", "tvcam", "mixdesk"]],
+	"mast": [Vector2i(31, 10), [Rect2i(25, 30, 3, 5), Rect2i(48, 16, 4, 2)], ["bigmast", "mixdesk"]],
+	"care": [Vector2i(35, 11), [Rect2i(17, 29, 3, 3), Rect2i(17, 50, 3, 3), Rect2i(51, 32, 5, 2), Rect2i(33, 33, 4, 3), Rect2i(12, 18, 8, 2)], ["carebed", "medcab", "cardtable", "wheelchair"]],
 	"dump": [Vector2i(95, 9), [Rect2i(63, 60, 5, 30), Rect2i(126, 70, 5, 20), Rect2i(108, 14, 8, 4), Rect2i(90, 104, 6, 12)], ["compactor", "bintruck", "trashheap0", "ventpipe"]],
 }
 func inside0(_m) -> void: await _inside(0)
@@ -138,3 +143,21 @@ func town(m) -> void:
 	var n: int = m.maps.walked.size(); m.deeds.acts(c, "mapmodel")[0][1].call(); await work(p); ok(m.maps.walked.size() > n + 40, "the whole town on my map (+%d)" % (m.maps.walked.size() - n))
 	c = await by(m, "court", ["courtbench"]); ok(c.x >= 0, "at the judge's bench"); p.vit.guilt = 60.0; m.deeds.acts(c, "courtbench")[0][1].call(); await work(p); ok(p.vit.guilt < 45.0, "lighter (%.0f)" % p.vit.guilt)
 	m.deeds.acts(c, "courtbench")[0][1].call(); ok(p._chore.is_empty(), "once a day")
+## 정수장의 밸브, 하수처리장의 가스, 요양원의 약장
+func works(m) -> void:
+	calm(m); var w = m.world; var p = m.player; w.mains = false; var c: Vector2i = await by(m, "water", ["valvewheel"]); ok(c.x >= 0, "by the big valve"); if c.x < 0: return
+	p.add_item("bottle", 20 - p.get_item("bottle")); var had: int = p.get_item("water"); m.deeds.acts(c, "valvewheel")[0][1].call(); await work(p)
+	ok(p.get_item("water") == had + 16 and p.get_item("bottle") == 4, "sixteen bottles of clean water")
+	p.vit.dirt = 80.0; m.deeds.acts(c, "valvewheel")[1][1].call(); await work(p); ok(p.vit.dirt < 1.0 and p.wet >= 69.0, "washed and soaked")
+	c = await by(m, "sewage", ["gasvalve"]); ok(c.x >= 0, "by the gas valve"); had = p.get_item("butane"); m.deeds.acts(c, "gasvalve")[0][1].call(); await work(p); ok(p.get_item("butane") > had, "bottled gas")
+	m.deeds.acts(c, "gasvalve")[0][1].call(); ok(p._chore.is_empty(), "the pressure has to come back")
+	c = await by(m, "care", ["medcab"]); ok(c.x >= 0, "by the medicine"); had = p.get_item("painkiller"); m.deeds.acts(c, "medcab")[0][1].call(); await work(p); ok(p.get_item("painkiller") > had and m.deeds.acts(c, "medcab").is_empty(), "took it, once")
+## 방송국에서 노래를 틀고, 송신탑에 올라 둘러봐요
+func onair(m) -> void:
+	calm(m); var w = m.world; var p = m.player; w.mains = false; var c: Vector2i = await by(m, "tv", ["mixdesk"]); ok(c.x >= 0, "at the desk"); if c.x < 0: return
+	p.add_item("fuel", 1 - p.get_item("fuel")); m.deeds.acts(c, "mixdesk")[0][1].call(); await work(p); ok(m.deeds.songs.size() == 1 and p.get_item("fuel") == 0, "the song is set")
+	var kept: Dictionary = m.deeds.to_save(); w.now += 60.0; m.deeds._play(); ok(m.deeds.songs[0]["n"] == 6, "not yet"); w.now += 61.0; m.deeds._play(); ok(m.deeds.songs[0]["n"] == 5, "it plays")
+	for i in 9: w.now += 21.0; m.deeds._play()
+	ok(m.deeds.songs.is_empty(), "and ends"); m.deeds.from_save(JSON.parse_string(JSON.stringify(kept))); ok(m.deeds.songs.size() == 1, "kept in the save"); m.deeds.songs.clear()
+	c = await by(m, "mast", ["bigmast"]); ok(c.x >= 0, "under the mast"); var n: int = m.maps.walked.size(); p.stamina = 100.0; w.rain = 0.0; m.deeds.acts(c, "bigmast")[0][1].call(); await work(p); ok(m.maps.walked.size() > n + 20, "saw far (+%d)" % (m.maps.walked.size() - n))
+	c = await by(m, "mast", ["mixdesk"]); ok(c.x >= 0 and m.deeds.acts(c, "mixdesk").size() == 1, "the receiver")

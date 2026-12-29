@@ -6,6 +6,7 @@ extends Node
 ##   압착기      기름을 넣고 돌려 고철을 뽑아요. 온 동네가 다 들어요
 ##   금고와 대여 금고, 창구, 인출기   조용히 오래 걸리거나 빠르고 시끄럽거나
 ##   도시 모형   그 도시의 거리를 모두 지도에 옮겨요.   판사석   마음에 걸리는 일을 털어놔요
+##   밸브, 가스, 약장   맑은 물, 버너의 가스, 약.   송출 장치   노래를 틀어 놈들을 불러 모아요.   송신탑   올라가서 둘러봐요
 ##   쓰레기      뒤져요. 별게 다 나오지만 더러워지고 탈이 날 수 있어요
 
 const REACH := 1.7                # 물건의 가장자리에서 손이 닿는 거리 (칸)
@@ -16,6 +17,7 @@ const AT := {
 	"fuelisle": ["pump", "주유기"], "fuelretro": ["pump", "주유기"], "fuelold": ["pump", "손잡이 주유기"],
 	"wreckstack0": ["strip", "쌓인 폐차"], "wreckstack1": ["strip", "쌓인 폐차"], "wreckstack2": ["strip", "쌓인 폐차"],
 	"vaultdoor": ["vault", "금고 문"], "depositwall": ["boxes", "대여 금고"], "tellerdesk": ["till", "창구"], "atm": ["atm", "현금 인출기"], "mapmodel": ["model", "도시 모형"], "courtbench": ["bench", "판사석"],
+	"valvewheel": ["valve", "큰 밸브"], "gasvalve": ["gas", "가스 밸브"], "mixdesk": ["air", "송출 장치"], "bigmast": ["climb", "송신탑"], "medcab": ["meds", "약장"],
 	"crusher": ["press", "압착기"], "trashheap0": ["rummage", "쓰레기 더미"], "trashheap1": ["rummage", "쓰레기 더미"],
 }
 ## 쓰레기 더미에서 나오는 것: [물건, 무게, 가장 많이 몇 개]
@@ -28,6 +30,7 @@ var near := Vector2i(-1, -1)      # 손이 닿는 물건의 본래 칸
 var what := ""                    # 그 물건의 이름
 var log := {}                     # "x,y/일" → 때나 횟수
 var tanks := {}                   # 주유소의 구역 "x,y" → 땅속 탱크에 남은 기름 (연료통)
+var songs: Array = []            # 방송국에서 틀기로 한 노래 {"x", "y", "at" (때), "n" (남은 번)}
 var _tick := 0.0
 
 
@@ -36,6 +39,7 @@ func _process(delta: float) -> void:
 	if _tick <= 0.0:
 		_tick = 0.2
 		_scan()
+		_play()
 
 
 func _scan() -> void:
@@ -98,6 +102,16 @@ func line(c: Vector2i, id: String) -> String:
 			return "세 대가 포개져 있다. 맨 위의 것이 조금 기울었다." if mark(c, "strip") < 3.0 else "쓸 만한 것은 다 떼어 냈다."
 		"press":
 			return "유압 기름 냄새가 난다. 틀 안에 반쯤 눌린 차가 끼어 있다."
+		"valve":
+			return "관 속에서 물이 낮게 운다. 맑은 물이다."
+		"gas":
+			return "관이 미지근하다. 달걀 썩는 냄새가 난다."
+		"air":
+			return "바늘 두 개가 조용히 누워 있다." if not world.mains else "바늘 두 개가 가늘게 떤다."
+		"climb":
+			return "사다리가 구름 쪽으로 곧게 올라간다."
+		"meds":
+			return "유리문 안에 이름표 붙은 약봉지가 가득하다." if mark(c, "meds") == 0.0 else "약장은 비었다."
 		"vault":
 			return "둥근 강철 문이 닫혀 있다. 다이얼은 아직 매끄럽게 돈다." if mark(c, "vault") == 0.0 else "문이 열려 있다."
 		"boxes":
@@ -123,6 +137,11 @@ func acts(c: Vector2i, id: String) -> Array:
 		"press": return _press(c)
 		"rummage": return _rummage(c)
 		"vault": return _vault(c)
+		"valve": return _valve(c)
+		"gas": return _gas(c)
+		"air": return _air(c)
+		"climb": return _climb(c)
+		"meds": return _meds(c)
 		"boxes": return _boxes(c)
 		"till": return _till(c)
 		"atm": return _atm(c)
@@ -358,6 +377,110 @@ func _bench(c: Vector2i) -> Array:
 			return "아무도 대답하지 않는다. 그래도 말하고 나니 조금 가볍다"), "마음에 걸리는 일이 옅어진다"]]
 
 
+# ---------------------------------------------------------------- 정수장, 하수처리장, 방송국, 송신탑, 요양원
+
+func _valve(c: Vector2i) -> Array:
+	return [["빈 병을 맑은 물로 채운다", func() -> void:
+		if player.get_item("bottle") < 1:
+			player.message.emit("빈 병이 없다")
+			return
+		_job(8.0 if world.mains else 18.0, "splash" if world.mains else "squeak", 0.0 if world.mains else 260.0, func() -> String:
+			var n := mini(16, player.get_item("bottle"))
+			player.add_item("bottle", -n)
+			player.add_item("water", n)
+			return "거른 물을 %d병 받았다" % n), "한 번에 열여섯 병까지" if world.mains else "전기가 끊겨 손으로 돌려야 한다"],
+		["쏟아지는 물에 몸을 씻는다", func() -> void:
+			_job(14.0, "splash", 0.0, func() -> String:
+				player.vit.wash()
+				player.vit.dirt = 0.0
+				player.wet = maxf(player.wet, 70.0)
+				return "뼛속까지 차갑다. 그래도 깨끗하다"), "흠뻑 젖는다"]]
+
+
+func _gas(c: Vector2i) -> Array:
+	return [["가스를 통에 받는다", func() -> void:
+		if mark(c, "gas") > 0.0 and world.now - mark(c, "gas") < DAY * 0.6:
+			player.message.emit("압력이 떨어졌다. 다시 찰 때까지 두어야 한다")
+			return
+		_job(16.0, "squeak", 120.0, func() -> String:
+			note(c, "gas", world.now)
+			player.vit.dirt = minf(100.0, player.vit.dirt + 6.0)
+			if player.worn.get("mask", "") == "" and randf() < 0.2:
+				player.vit.choke(8.0)
+				player.add_item("butane", 1)
+				return "가스를 들이마셨다. 머리가 핑 돈다. 한 통은 받았다"
+			player.add_item("butane", 2)
+			return "버너에 쓸 가스를 두 통 받았다"), "" if player.worn.get("mask", "") != "" else "입과 코를 가리지 않았다"]]
+
+
+## 방송국에서는 노래를 틀어 놈들을 불러 모으고, 송신소에서는 먼 신호를 들어요
+func _air(c: Vector2i) -> Array:
+	if site(c).get("kind", "") == "mast":
+		return [["주파수를 훑는다", func() -> void:
+			if mark(c, "air") > 0.0 and world.now - mark(c, "air") < DAY:
+				player.message.emit("오늘은 더 잡히는 것이 없다")
+				return
+			_job(18.0, "tick", 0.0, func() -> String:
+				note(c, "air", world.now)
+				var got: Array[String] = main.crafts._learn(2)
+				return "지지직거리는 말소리에서 지명을 건졌다: " + ", ".join(got) if not got.is_empty() else "이제 모르는 이름은 나오지 않는다"), "먼 도시의 이름이 들릴지도 모른다"]]
+	return [["옥상 스피커로 노래를 튼다%s" % ("" if world.mains else "   ← 연료통 1"), func() -> void:
+		if not world.mains and player.get_item("fuel") < 1:
+			player.message.emit("전기가 없다. 비상 발전기에 넣을 연료통이 있어야 한다")
+			return
+		_job(9.0, "clack", 0.0, func() -> String:
+			if not world.mains:
+				if player.get_item("fuel") < 1:
+					return "연료통이 없다"
+				player.add_item("fuel", -1)
+			songs.append({"x": player.position.x, "y": player.position.y, "at": world.now + 120.0, "n": 6})
+			return "시계를 맞췄다. 2분 뒤에 온 도시가 듣는다"), "2분 뒤에 나온다. 놈들이 모두 이리로 온다"]]
+
+
+func _climb(c: Vector2i) -> Array:
+	return [["사다리를 오른다", func() -> void:
+		if player.stamina < 45.0:
+			player.message.emit("팔에 힘이 없다. 숨부터 골라야 한다")
+			return
+		_job(24.0, "creak", 0.0, func() -> String:
+			player.stamina = maxf(0.0, player.stamina - 40.0)
+			main.crafts._reveal(9)
+			if world.rain > 0.3 and randf() < 0.35:
+				player.hurt(randf_range(8.0, 18.0), "", true, "미끄러진 사다리")
+				return "내려오다 젖은 단을 놓쳤다. 그래도 멀리까지 보았다"
+			return "바람이 몸을 민다. 들판과 길이 끝까지 내려다보인다"), "보이는 데까지 지도에 옮긴다" + (". 비에 젖어 미끄럽다" if world.rain > 0.3 else "")]]
+
+
+func _meds(c: Vector2i) -> Array:
+	if mark(c, "meds") > 0.0:
+		return []
+	return [["약을 챙긴다", func() -> void:
+		_job(8.0, "glass", 0.0, func() -> String:
+			note(c, "meds", 1.0)
+			var got := {"painkiller": randi_range(1, 3), "bandage": randi_range(1, 2)}
+			if randf() < 0.4:
+				got["antibiotic"] = 1
+			if randf() < 0.5:
+				got["disinfect"] = 1
+			_take(got)
+			return "나온 것: " + told(got))]]
+
+
+## 틀어 놓은 노래: 때가 되면 스무 초마다 멀리까지 울려요
+func _play() -> void:
+	for one: Dictionary in songs.duplicate():
+		if world.now < float(one["at"]):
+			continue
+		var at := Vector2(one["x"], one["y"])
+		one["at"] = world.now + 20.0
+		one["n"] = int(one["n"]) - 1
+		world.make_noise(at, 3400.0)
+		if at.distance_to(player.position) < 7000.0:
+			Sfx.play_toward("bell", at, clampf(2.0 - player.position.distance_to(at) / 300.0, -26.0, 2.0), 1.3)
+		if int(one["n"]) <= 0:
+			songs.erase(one)
+
+
 # ---------------------------------------------------------------- 도우미
 
 func _job(secs: float, sound: String, loud: float, done: Callable) -> void:
@@ -395,12 +518,13 @@ static func told(got: Dictionary) -> String:
 
 
 func to_save() -> Dictionary:
-	return {"log": log, "tanks": tanks}
+	return {"log": log, "tanks": tanks, "songs": songs.duplicate(true)}
 
 
 func from_save(d: Dictionary) -> void:
 	log = {}
 	tanks = {}
+	songs = d.get("songs", []).duplicate(true)
 	for k: String in d.get("log", {}):
 		log[k] = float(d["log"][k])
 	for k: String in d.get("tanks", {}):

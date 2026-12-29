@@ -648,7 +648,9 @@ static func _landside(s: Sector, rng: RandomNumberGenerator, one: Dictionary, su
 
 
 static func _trees(s: Sector, rng: RandomNumberGenerator, one: Dictionary, r: Rect2i, ratio: float) -> void:
-	Places._trees(s, rng, area(one, r), ratio)
+	var here := area(one, r).intersection(Rect2i(s.ox, s.oy, 64, 64))      # 여러 구역에 걸친 것은 이 구역의 몫만
+	if here.has_area():
+		Places._trees(s, rng, here, ratio)
 
 
 # ---- 터미널 안

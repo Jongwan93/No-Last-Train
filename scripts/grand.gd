@@ -602,6 +602,13 @@ static func _roof(v: IsoView, b: Dictionary, c: Vector2i, uv: Array[Vector2], z:
 				if i == 0 and n0 % 23 == 0:      # 비죽 솟은 냉장고나 매트리스
 					v._m.poly(PackedVector2Array([g + Vector2(-12, 4), g + Vector2(4, 10), g + Vector2(10, -22), g + Vector2(-6, -28)]), bit.lightened(0.12))
 					v._m.poly(PackedVector2Array([g + Vector2(4, 10), g + Vector2(14, 4), g + Vector2(20, -26), g + Vector2(10, -22)]), bit.darkened(0.25))
+		"sludge":                        # 하수처리장의 갈색 물: 거품과 물결
+			v._m.line(pts[0].lerp(pts[3], 0.3), pts[1].lerp(pts[2], 0.3), col.lightened(0.09), 2.0)
+			for i in h % 4:
+				var g := pts[0].lerp(pts[2], (h >> i * 2) % 9 / 9.0) + Vector2((h >> i * 3) % 31 - 15, 0)
+				v._m.circle(g, 2.0 + (h >> i) % 3, Color("b8a888", 0.8))
+			if h % 37 == 0:
+				v._m.poly(PackedVector2Array([pts[0].lerp(pts[2], 0.2), pts[1].lerp(pts[3], 0.3), pts[2].lerp(pts[0], 0.25), pts[3].lerp(pts[1], 0.3)]), Color("cfc4a8", 0.7))
 		"sod":                           # 흙을 덮고 씨를 뿌린 산
 			for i in 2:
 				var n0 := Region._hash(c.x * 3 + i, c.y * 5 + i)
