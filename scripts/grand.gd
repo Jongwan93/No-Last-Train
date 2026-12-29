@@ -450,6 +450,10 @@ static func ground(v: IsoView, x: int, y: int, one: Dictionary) -> bool:
 				col = Color("8f5a48") if (a + b) % 2 else Color("a88a5e")
 			v._m.tiled(Art.at("floor_tile"), pts, near, col.darkened(blot + 0.02 * (h % 3)))
 		Stations.PLAZA:                  # 광장: 짙은 돌로 나눈 네모마다 한가운데에 무늬
+			if one["kind"] == "rail":      # 역마다 다른 무늬 (clocks.gd)
+				var pave: Array = Clocks.paving(one, p)
+				v._m.tiled(Art.at(pave[1]), pts, near, Color(pave[0]).darkened(blot + 0.025 * (h % 4)))
+				return _late(v, x, y, pts, from, h, roofed)
 			var a := posmod(p.x - int(one["long"]) * 32, 12)
 			var b := posmod(p.y, 12)
 			var col := Color("a8a296")
@@ -471,6 +475,11 @@ static func ground(v: IsoView, x: int, y: int, one: Dictionary) -> bool:
 				var a := pts[3] if k == 0 else pts[2]
 				var b := pts[2] if k == 0 else pts[1]
 				v._m.poly(PackedVector2Array([a - Vector2(0, 1), b - Vector2(0, 1), b + Vector2(0, 11), a + Vector2(0, 11)]), Color("77736a") if k == 0 else Color("5c5952"))
+	return _late(v, x, y, pts, from, h, roofed)
+
+
+## 바닥 위의 눈과 금, 풀과 그늘
+static func _late(v: IsoView, x: int, y: int, pts: PackedVector2Array, from: Vector2, h: int, roofed: bool) -> bool:
 	if v.world.season == 3 and not roofed:
 		v._m.tiled(Art.at("slush"), pts, from, Color.WHITE)
 	elif h % 41 == 0:

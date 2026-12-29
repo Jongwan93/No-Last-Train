@@ -142,6 +142,7 @@ func _ready() -> void:
 		both.set_shader_parameter("base", Art.base)
 		both.set_shader_parameter("street", Art.street)
 		both.set_shader_parameter("harbor", Art.harbor)
+		both.set_shader_parameter("sight", Art.sight)
 		material = both
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world.changed.connect(_forget)
@@ -162,9 +163,10 @@ uniform sampler2D air : filter_linear_mipmap;
 uniform sampler2D base : filter_linear_mipmap;
 uniform sampler2D street : filter_linear_mipmap;
 uniform sampler2D harbor : filter_linear_mipmap;
+uniform sampler2D sight : filter_linear_mipmap;
 varying vec4 own;
 void vertex() { own = COLOR; }
-void fragment() { if (UV.x > 17.5) COLOR = own * texture(harbor, UV - vec2(18.0, 0.0)); else if (UV.x > 15.5) COLOR = own * texture(street, UV - vec2(16.0, 0.0)); else if (UV.x > 13.5) COLOR = own * texture(base, UV - vec2(14.0, 0.0)); else if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
+void fragment() { if (UV.x > 19.5) COLOR = own * texture(sight, UV - vec2(20.0, 0.0)); else if (UV.x > 17.5) COLOR = own * texture(harbor, UV - vec2(18.0, 0.0)); else if (UV.x > 15.5) COLOR = own * texture(street, UV - vec2(16.0, 0.0)); else if (UV.x > 13.5) COLOR = own * texture(base, UV - vec2(14.0, 0.0)); else if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
 
 
 ## 쓰러져 있는 것들의 자리 (까마귀가 모여요)

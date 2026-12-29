@@ -14,6 +14,8 @@ func _plan(seeds: Array) -> void:
 		var bad := []; var names := {}
 		for one in big + small: names[one["name"]] = true
 		ok(names.size() == 20, "every station has its own town")
+		var clocks := {}; for one in small: clocks[one["tower"]] = true
+		ok(clocks.size() == 10, "ten village clock towers, no two alike %s" % [clocks.keys()])
 		for k in p.lines:
 			if p.places.get(k, "") == "rs_halt": bad.append_array([] if p.ports[k].has("small") and not p.is_wet(k) and not p.sites.has(k) else [k]); continue   # 마을의 역은 선로 위에 있어요
 			if p.ports.has(k) or p.venues.has(k) or p.sites.has(k) or p.kind_at(k) != Region.WILD or p.places.has(k) and p.places[k] != "railway" and not String(p.places[k]).begins_with("rs_"): bad.append([k, p.places.get(k, ""), p.sites.get(k, "")])
@@ -94,10 +96,15 @@ func _halls(from: int, to: int) -> void:
 		var got := 0
 		for u in range(10, int(one["long"]) * 64 - 10, 6): for v in range(60, int(one["deep"]) * 64 - 20, 6): got += int(seen.has(Vector2i(Airport.spot(one, u, v).floor())))
 		ok(bus.size() == 1 and seen.has(Vector2i(bus[0].floor())), "%s: a railbus waits %s and one can walk to it" % [Airport.title(one), bus]); ok(got > 200 and loot > 10, "%d places reached, %d finds" % [got, loot])
-		ok(things.get("platsign", 0) >= 6 and things.get("bigboard", 0) >= 1 and things.get("plazaclock", 0) >= 1, "signs %d, boards %d, clock %d" % [things.get("platsign", 0), things.get("bigboard", 0), things.get("plazaclock", 0)]); ok(slow < 1500, "%d ms at worst" % slow)
+		ok(things.get("platsign", 0) >= 6 and things.get("bigboard", 0) >= 1 and things.get("clk%d" % Clocks.at(one["name"]), 0) == 1, "signs %d, boards %d, clock %d" % [things.get("platsign", 0), things.get("bigboard", 0), things.get("clk%d" % Clocks.at(one["name"]), 0)]); ok(slow < 1500, "%d ms at worst" % slow)
 	var looks := {}
 	for one in big: looks[str(Grand.book(one)["blocks"])] = true
-	ok(looks.size() == 10, "ten different stations"); await process_frame
+	var floors := {}
+	for one in big:
+		var c := int(Stations.core(one)) if Stations.is_end(one) else int(one["long"]) * 32; var pat := []
+		for i in 400: pat.append(Clocks.paving(one, Vector2i(c - 20 + i % 40, 12 + i / 40 * 3)))
+		floors[str(pat)] = true; ok(Themes.SIZE["clk%d" % Clocks.at(one["name"])][2] > 900 and Clocks.PLAN[one["name"]].size() > 10, "%s: a tall clock tower over a furnished square" % one["name"])
+	ok(looks.size() == 10 and floors.size() == 10, "ten different stations on ten different squares"); await process_frame
 ## 마을의 역 열 곳: 역사에 들어갈 수 있고, 선로가 비어 있어요
 func halts(_m) -> void:
 	var p := Region.new(777); var n := 0
@@ -106,6 +113,8 @@ func halts(_m) -> void:
 		var s := Sector.generate(p, one["at"]); var b := s.buildings.filter(func(e): return e["type"] == "railhouse"); var near := Railway.band(p, one["at"]); var shut := 0; n += 1
 		for i in 4096: shut += int(near[i] == 2 and not ".,:".contains(s.tiles[i]) and one["look"] % 2 == 0)
 		var c := Vector2i(Airport.spot(one, 30.5, 4.5).floor()); var seen := reach(s, c)
+		var tower := 0; for t in s.things: tower += int(s.things[t].get("m", "") == "ht%d" % one["tower"])
+		ok(tower == 1, "a clock tower on the square")
 		ok(b.size() == 1 and shut == 0, "%s: %d station house, %d in the way" % [Airport.title(one), b.size(), shut]); if b.is_empty(): continue
 		var inside := Vector2i(b[0]["x"] + b[0]["w"] / 2, b[0]["y"] + b[0]["h"] / 2); var hit := 0
 		for y in b[0]["h"]: for x in b[0]["w"]: hit += int(seen.has(Vector2i(b[0]["x"] + x, b[0]["y"] + y)))

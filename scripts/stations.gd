@@ -44,10 +44,13 @@ static func claim(plan: Region) -> Array:
 			continue
 		Grand.settle(plan, one, "rs_")
 		nodes.append(_node(one, out))
+	var halts: Array = []
 	for i: int in _pick(plan, nodes):
 		var one := _halt(plan, i)
 		if not one.is_empty():
+			halts.append(one)
 			nodes.append(_node(one, [Vector2i(-1, 0), Vector2i(1, 0)]))
+	Clocks.share(halts)
 	return nodes
 
 
@@ -314,16 +317,16 @@ static func book(one: Dictionary) -> Dictionary:
 	var mid := core(one) if end else wide * 0.5
 	var f: Array = out["floors"]
 	var c := int(mid)
-	# 앞마당: 앞길 → 광장을 감싸고 도는 길 → 택시 자리
+	# 앞마당: 앞길 → 정문까지 트인 광장(clocks.gd)과 그 양옆의 택시 길 → 주차장
 	f.append([Rect2i(u0, 0, wide, 4), Airport.ROAD])
 	f.append([Rect2i(c - 64, 4, 128, 66), PLAZA])
-	for r: Rect2i in [Rect2i(c - 62, 4, 7, 52), Rect2i(c + 55, 4, 7, 52), Rect2i(c - 62, 49, 124, 8)]:
-		f.append([r, Airport.ROAD])
-	for i in 28:
-		out["marks"].append([c - 58.0 + i * 4.2, 52.9, 2.2, 0.2, Airport.WHITE])
-	for d: int in [-20, 14]:              # 정문 앞 횡단보도
-		for i in 4:
-			out["marks"].append([c + d + i * 1.6, 49.4, 0.9, 7.2, Airport.WHITE])
+	for u: int in [c - 62, c + 55]:
+		f.append([Rect2i(u, 4, 7, 53), Airport.ROAD])
+		for i in 12:
+			out["marks"].append([u + 3.4, 6.0 + i * 4.2, 0.2, 2.2, Airport.WHITE])
+	if one["name"] == "메이플턴":
+		for r: Rect2i in Clocks.GREEN:
+			f.append([Rect2i(r.position + Vector2i(c, 0), r.size), Airport.GRASS])
 	for r: Rect2i in _lots(one):
 		f.append([r, Airport.LOT])
 		var rows_n := r.size.y / 13
@@ -404,7 +407,7 @@ static func _tower(out: Dictionary, r: Rect2i, z: float, rise: float, skin: Stri
 		out["signs"].append({"what": "mast", "at": m, "z": z + rise - 6.0, "long": 44.0, "late": r.size.x / 2 + r.size.y / 2})
 
 
-## 그레이하버: 돌로 지은 궁전 같은 앞채에 커다란 둥근 창, 시계탑 둘, 둥근 유리 지붕 셋이 나란한 열차 집
+## 그레이하버: 돌로 지은 궁전 같은 앞채에 커다란 둥근 창, 둥근 유리 지붕 셋이 나란한 열차 집
 static func _city_grey(one: Dictionary, out: Dictionary, c: int) -> void:
 	var stone: Array = ["cfc4aa", "2c3a42"]
 	var b: Array = out["blocks"]
@@ -412,14 +415,12 @@ static func _city_grey(one: Dictionary, out: Dictionary, c: int) -> void:
 	b.append({"r": Rect2i(c - 90, HEAD, 50, 44), "z": 250.0, "roof": "mansard", "rise": 84.0, "top": "slate", "tint": "56626a", "skin": "palace", "tone": stone})
 	b.append({"r": Rect2i(c + 40, HEAD, 50, 44), "z": 250.0, "roof": "mansard", "rise": 84.0, "top": "slate", "tint": "56626a", "skin": "palace", "tone": stone})
 	b.append({"r": Rect2i(c - 40, HEAD - 4, 80, 48), "z": 250.0, "roof": "arch_v", "rise": 290.0, "top": "copper", "tint": "6f9a86", "skin": "palace", "tone": stone, "face": {"n": ["great", stone]}})
-	_tower(out, Rect2i(c - 50, HEAD - 6, 11, 11), 640.0, 150.0, "tower", stone, "copper", "6f9a86", 40.0, "spire", 0.4)
-	_tower(out, Rect2i(c + 39, HEAD - 6, 11, 11), 640.0, 150.0, "tower", stone, "copper", "6f9a86", 40.0, "spire", 2.1)
 	_gates(out, c, [-24, -12, 0, 12, 24], [[-34, 14], [-7, 14], [20, 14]], HEAD - 4)
 	out["doors"].append_array([Rect2i(c - 67, HEAD, 4, 1), Rect2i(c + 63, HEAD, 4, 1), Rect2i(c - 42, 86, 4, 12), Rect2i(c + 38, 86, 4, 12), Rect2i(c - 72, TAIL - 1, 14, 2), Rect2i(c + 58, TAIL - 1, 14, 2)])
 	for i in 7:
 		for d: int in [-24, 24]:
 			out["posts"].append(Rect2i(c + d, 142 + i * 28, 1, 1))
-	_word(one, out, c, HEAD - 4, 150.0, 26.0, "n", true)
+	_word(one, out, c, HEAD - 4, 150.0, 26.0, "n", true, "2c3a42")
 
 
 ## 애쉬포드: 붉은 벽돌의 뾰족한 성 같은 앞채와, 한 번에 덮은 커다란 유리 아치 하나
@@ -430,14 +431,13 @@ static func _city_ash(one: Dictionary, out: Dictionary, c: int) -> void:
 	b.append({"r": Rect2i(c - 78, HEAD + 4, 156, 40), "z": 360.0, "roof": "gable_u", "rise": 170.0, "top": "slate", "tint": "4a525c", "skin": "gothic", "tone": brick, "inner": "cbb79a"})
 	for d: int in [-50, -18, 14, 46]:     # 앞으로 튀어나온 박공들
 		b.append({"r": Rect2i(c + d, HEAD, 10, 14), "z": 400.0, "roof": "gable_v", "rise": 110.0, "top": "slate", "tint": "4a525c", "skin": "gothic", "tone": brick, "over": true})
-	_tower(out, Rect2i(c + 66, HEAD - 2, 15, 15), 700.0, 260.0, "tower", brick, "slate", "4a525c", 44.0, "spire", 1.2)
 	_tower(out, Rect2i(c - 81, HEAD, 13, 13), 500.0, 230.0, "tower", brick, "slate", "4a525c", 0.0)
 	_gates(out, c, [-26, -4, 4, 26], [[-34, 18], [-9, 18], [16, 18]], HEAD + 4)
 	out["doors"].append_array([Rect2i(c - 62, HEAD + 4, 4, 1), Rect2i(c + 52, HEAD + 4, 4, 1)])
 	_word(one, out, c + 3, HEAD + 4, 300.0, 18.0, "n", true, "3a1a16")
 
 
-## 밀브룩: 물가의 붉은 벽돌 궁전. 쌍둥이 탑 하나에는 시계, 하나에는 바람의 방향판. 둥근 유리 지붕 둘
+## 밀브룩: 물가의 붉은 벽돌 궁전. 둥근 유리 지붕 둘
 static func _city_mill(one: Dictionary, out: Dictionary, c: int) -> void:
 	var brick: Array = ["a4513c", "2f3a40"]
 	var b: Array = out["blocks"]
@@ -447,8 +447,6 @@ static func _city_mill(one: Dictionary, out: Dictionary, c: int) -> void:
 	b.append({"r": Rect2i(c - 26, HEAD, 52, 44), "z": 330.0, "roof": "gable_v", "rise": 170.0, "top": "slate", "tint": "5a6066", "skin": "gothic", "tone": brick, "face": {"n": ["great", brick]}})
 	for d: int in [-100, 82]:
 		b.append({"r": Rect2i(c + d, HEAD + 2, 18, 42), "z": 280.0, "roof": "hip", "rise": 170.0, "top": "slate", "tint": "5a6066", "skin": "gothic", "tone": brick, "over": true})
-	_tower(out, Rect2i(c - 38, HEAD - 2, 12, 12), 520.0, 190.0, "tower", brick, "slate", "5a6066", 36.0, "spire", 3.0)
-	_tower(out, Rect2i(c + 26, HEAD - 2, 12, 12), 520.0, 190.0, "tower", brick, "slate", "5a6066", 36.0, "spire", 0.0)
 	_gates(out, c, [-16, 0, 16], [[-20, 14], [6, 14], [-70, 12], [58, 12]])
 	out["doors"].append_array([Rect2i(c - 27, 86, 2, 12), Rect2i(c + 25, 86, 2, 12), Rect2i(c - 62, HEAD + 6, 4, 1), Rect2i(c + 58, HEAD + 6, 4, 1)])
 	for i in 7:
@@ -456,21 +454,19 @@ static func _city_mill(one: Dictionary, out: Dictionary, c: int) -> void:
 	_word(one, out, c, HEAD, 150.0, 24.0, "n", true)
 
 
-## 아이언턴: 쇠와 유리로 된 하나의 거대한 둥근 지붕. 앞채는 갈색 벽돌과 돌, 두 시계탑
+## 아이언턴: 쇠와 유리로 된 하나의 거대한 둥근 지붕. 앞채는 갈색 벽돌과 돌
 static func _city_iron(one: Dictionary, out: Dictionary, c: int) -> void:
 	var brick: Array = ["8a6a50", "2a3236"]
 	var b: Array = out["blocks"]
 	b.append({"r": Rect2i(92, TAIL, 200, 76), "z": 120.0, "roof": "arch_u", "rise": 430.0, "top": "glass", "tint": "7d959c", "bone": "4d3a30", "skin": "arcade", "tone": brick, "open": "we", "gate": 120.0, "face": {"w": ["fan", ["4a3a32", "33434a"]], "e": ["fan", ["4a3a32", "33434a"]]}, "inner": "9c7d64"})
 	b.append({"r": Rect2i(c - 74, HEAD + 4, 148, 40), "z": 240.0, "roof": "gable_u", "rise": 110.0, "top": "tin", "tint": "6f7274", "skin": "arcade", "tone": brick})
 	b.append({"r": Rect2i(c - 30, HEAD, 60, 44), "z": 260.0, "roof": "arch_v", "rise": 210.0, "top": "tin", "tint": "7a7d7e", "skin": "palace", "tone": ["a8977c", "2a3236"], "face": {"n": ["great", ["a8977c", "2a3236"]]}})
-	_tower(out, Rect2i(c - 42, HEAD - 2, 12, 12), 560.0, 130.0, "tower", brick, "copper", "6a8f7c", 40.0, "hip", 1.6)
-	_tower(out, Rect2i(c + 30, HEAD - 2, 12, 12), 560.0, 130.0, "tower", brick, "copper", "6a8f7c", 40.0, "hip", 1.7)
 	_gates(out, c, [-18, -6, 6, 18], [[-24, 16], [8, 16], [-62, 12], [50, 12]])
 	out["doors"].append_array([Rect2i(c - 31, 86, 2, 12), Rect2i(c + 29, 86, 2, 12), Rect2i(c - 58, HEAD + 4, 4, 1), Rect2i(c + 54, HEAD + 4, 4, 1)])
 	_word(one, out, c, HEAD, 150.0, 26.0, "n", true)
 
 
-## 파인릿지: 풀이 자라는 물결 지붕을 굵은 나무가 받치는 역. 전망탑도 나무
+## 파인릿지: 풀이 자라는 물결 지붕을 굵은 나무가 받치는 역
 static func _city_pine(one: Dictionary, out: Dictionary, c: int) -> void:
 	var wood: Array = ["8a6038", "2f4038"]
 	var b: Array = out["blocks"]
@@ -479,7 +475,6 @@ static func _city_pine(one: Dictionary, out: Dictionary, c: int) -> void:
 		b.append({"r": Rect2i(116 + i * 56, TAIL + 18, 40, 40), "z": 330.0, "roof": "dome", "rise": 60.0, "top": "glass", "tint": "8fb0b4", "skin": "grid", "tone": ["b98a58", "33505a"], "over": true})
 	b.append({"r": Rect2i(c - 64, HEAD, 128, 44), "z": 210.0, "roof": "wave_u", "n": 64, "rise": 80.0, "top": "green", "tint": "7d9c50", "trim": "b98a58", "skin": "grid", "tone": ["b98a58", "35525a"], "inner": "c49a6c"})
 	b.append({"r": Rect2i(c - 72, HEAD - 8, 144, 12), "z": 176.0, "roof": "flat", "lift": 18.0, "step": Vector2i(12, 3), "post": "8a6038", "top": "green", "tint": "88a55c", "skin": "edge", "tone": ["b98a58", "8a6038"], "trim": "c9a070"})
-	_tower(out, Rect2i(c + 70, HEAD + 4, 13, 13), 560.0, 120.0, "timber", wood, "green", "6f9048", 38.0, "hip", 0.9)
 	_gates(out, c, [-44, -20, 0, 20, 44], [[-54, 14], [-24, 14], [10, 14], [40, 14]])
 	_word(one, out, c, HEAD - 8, 196.0, 26.0, "n", true, "4a3420")
 
@@ -528,10 +523,10 @@ static func _city_stone(one: Dictionary, out: Dictionary, c: int) -> void:
 	out["signs"].append({"what": "clock", "at": Vector2(c, HEAD + 2), "side": "n", "z": 420.0, "r": 46.0, "time": 2.6})
 	_gates(out, c, [-24, -8, 8, 24], [[-44, 18], [-9, 18], [26, 18]], HEAD + 8)
 	out["doors"].append(Rect2i(c - 72, HEAD + 8, 4, 1))
-	_word(one, out, c, HEAD + 2, 150.0, 28.0, "n", true)
+	_word(one, out, c, HEAD + 2, 150.0, 28.0, "n", true, "3a3026")
 
 
-## 메이플턴: 노란 벽돌 담에 아치 둘. 그대로 뒤의 유리 지붕 둘로 이어지고, 가운데에 시계탑
+## 메이플턴: 노란 벽돌 담에 아치 둘. 그대로 뒤의 유리 지붕 둘로 이어져요
 static func _city_maple(one: Dictionary, out: Dictionary, c: int) -> void:
 	var brick: Array = ["c4a05e", "2c3840"]
 	var b: Array = out["blocks"]
@@ -541,13 +536,12 @@ static func _city_maple(one: Dictionary, out: Dictionary, c: int) -> void:
 		b.append({"r": Rect2i(c - 46 + i * 46, HEAD + 6, 46, 38), "z": 150.0, "roof": "arch_v", "rise": 290.0, "top": "slate", "tint": "68707a", "skin": "arcade", "tone": brick, "open": "e" if i == 0 else "w", "gate": 0.0, "face": {"n": ["great", brick]}})
 	b.append({"r": Rect2i(c - 86, HEAD + 14, 40, 30), "z": 190.0, "roof": "hip", "rise": 90.0, "top": "slate", "tint": "68707a", "skin": "palace", "tone": brick})
 	b.append({"r": Rect2i(c + 46, HEAD + 14, 40, 30), "z": 190.0, "roof": "hip", "rise": 90.0, "top": "slate", "tint": "68707a", "skin": "palace", "tone": brick})
-	_tower(out, Rect2i(c - 6, HEAD + 2, 12, 12), 560.0, 90.0, "tower", brick, "slate", "68707a", 42.0, "hip", 0.1)
 	b.append({"r": Rect2i(c - 60, HEAD - 6, 120, 9), "z": 128.0, "roof": "flat", "lift": 16.0, "step": Vector2i(12, 2), "post": "3a4a42", "top": "glass", "tint": "9ab6ba", "skin": "edge", "tone": ["3a4a42", "2a3430"], "trim": "4a5a50"})
 	_gates(out, c, [-32, -18, 18, 32], [[-36, 26], [10, 26]], HEAD + 6)
 	out["doors"].append_array([Rect2i(c - 47, 92, 2, 10), Rect2i(c + 45, 92, 2, 10), Rect2i(c - 68, HEAD + 14, 4, 1), Rect2i(c + 64, HEAD + 14, 4, 1)])
 	for i in 7:
 		out["posts"].append(Rect2i(c + 8, 142 + i * 28, 1, 1))
-	_word(one, out, c - 25, HEAD + 6, 150.0, 25.0, "n", true)
+	_word(one, out, c - 25, HEAD + 6, 150.0, 25.0, "n", true, "2c3a5a")
 
 
 ## 포그헤이븐: 온통 유리로 된 긴 대롱을 유리 홀이 가로지르고, 그 위를 두 채의 긴 건물이 걸터앉은 역
@@ -566,7 +560,7 @@ static func _city_fog(one: Dictionary, out: Dictionary, c: int) -> void:
 
 
 static func _halt_book(one: Dictionary) -> Dictionary:
-	return {"floors": [[Rect2i(0, 0, 64, 4), Airport.ROAD], [Rect2i(26, 4, 12, 20), PLAZA], [Rect2i(5, 22, 54, 5), PLATFORM], [Rect2i(5, 38, 54, 5), PLATFORM], [Rect2i(41, 6, 18, 14), Airport.LOT], [Rect2i(4, 26, 2, 12), PLAZA]],
+	return {"floors": [[Rect2i(0, 0, 64, 4), Airport.ROAD], [Rect2i(2, 4, 60, 19), PLAZA], [Rect2i(5, 22, 54, 5), PLATFORM], [Rect2i(5, 38, 54, 5), PLATFORM], [Rect2i(4, 26, 2, 12), PLAZA]],
 		"blocks": [
 			{"r": Rect2i(12, 23, 40, 4), "z": 92.0, "rise": 16.0, "roof": "gable_u", "lift": 10.0, "step": Vector2i(7, 0), "post": "4d5d52", "top": "tin", "tint": "7f8a80", "skin": "edge", "tone": ["d8d0b8", "6a6a5a"]},
 			{"r": Rect2i(22, 39, 20, 4), "z": 92.0, "rise": 16.0, "roof": "gable_u", "lift": 10.0, "step": Vector2i(7, 0), "post": "4d5d52", "top": "tin", "tint": "7f8a80", "skin": "edge", "tone": ["d8d0b8", "6a6a5a"]}],
@@ -614,21 +608,12 @@ static func _set_at(s: Sector, one: Dictionary, id: String, u: int, v: int) -> b
 
 
 static func _fore(s: Sector, rng: RandomNumberGenerator, one: Dictionary, c: int, wide: int, o: Vector2i) -> void:
-	# 광장: 가운데의 시계 기둥, 화단, 의자, 택시와 버스
-	_set_at(s, one, "plazaclock", c - 2 if c & 63 else c + 1, 24)
-	for d: int in [-44, -30, 26, 40]:
-		for v: int in [10, 22, 34]:
-			Airport._put_as(s, one, "airplanter", c + d, v, Vector2i(4, 2))
-	for d: int in [-18, 12]:
-		for v: int in [12, 36]:
-			Airport._put_as(s, one, "gateseat", c + d, v, Vector2i(6, 2))
-	for i in 10:
-		if rng.randf() < 0.7:
-			Airport._car(s, rng, one, ["taxi", "taxi", "bus", "car", "van", "ambulance"][rng.randi_range(0, 5)], c - 50 + i * 11, 50 + (i % 2) * 4, Vector2(1, 0), 0.6)
+	# 시계탑과 광장, 양옆의 택시와 버스
+	Clocks.plaza(s, rng, one, c)
 	for e: Array in [[-59, 1], [58, -1]]:
-		for i in 3:
-			if rng.randf() < 0.6:
-				Airport._car(s, rng, one, "any", c + int(e[0]), 12 + i * 13, Vector2(0, e[1]), 0.6)
+		for i in 5:
+			if rng.randf() < 0.75:
+				Airport._car(s, rng, one, ["taxi", "taxi", "bus", "car", "van", "ambulance"][rng.randi_range(0, 5)], c + int(e[0]), 9 + i * 10, Vector2(0, e[1]), 0.6)
 	for r in _lots(one):
 		for line in r.size.y / 13:
 			for i in r.size.x / 4:
@@ -795,12 +780,12 @@ static func _railbus(s: Sector, rng: RandomNumberGenerator, one: Dictionary, at:
 		"fuel": float(st["tank"]) * rng.randf_range(0.06, 0.3), "hp": float(st["hp"]) * hp, "air": false, "tint": rng.randi_range(0, 11), "shells": 0})
 
 
-## 작은 마을의 역: 마을과 같은 모양의 역사, 지붕 있는 승강장 둘, 신호소, 급수탑
+## 작은 마을의 역: 마을과 같은 모양의 역사, 그 옆의 광장과 시계탑, 지붕 있는 승강장 둘, 신호소, 급수탑
 static func _lay_halt(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
 	var look: int = one["look"]
-	Airport._build(s, rng, one, Rect2i(18, 8, 21, 13), "railhouse", 1 + look % 2)
+	Airport._build(s, rng, one, Rect2i(4, 8, 21, 13), "railhouse", 1 + look % 2)
 	_set_at(s, one, "haltsign", 42, 24)
-	_set_at(s, one, "railtank" if look != 1 else "signalbox", 8, 8)
+	_set_at(s, one, "railtank" if look != 1 else "signalbox", 8, 45)
 	_set_at(s, one, "signalbox" if look != 1 else "railtank", 50, 45)
 	for u: int in [16, 30, 44]:
 		_set_at(s, one, "platbench", u, 24)
@@ -810,7 +795,7 @@ static func _lay_halt(s: Sector, rng: RandomNumberGenerator, one: Dictionary) ->
 	_set_at(s, one, "railsignal", 3, 38)
 	for i in 3:
 		if rng.randf() < 0.6:
-			Airport._car(s, rng, one, "any", 44 + i * 5, 12, Vector2(0, 1), 0.5)
+			Airport._car(s, rng, one, "any", 30 + i * 11, 2, Vector2(1, 0), 0.5)
 	_note(s, one, 24, 25, look)
 	for i in 3:
 		Airport._pile(s, one, rng.randi_range(8, 56), 25 if i else 41, Airport.BAGS[rng.randi_range(0, Airport.BAGS.size() - 1)])
@@ -818,7 +803,8 @@ static func _lay_halt(s: Sector, rng: RandomNumberGenerator, one: Dictionary) ->
 		Airport._drop(s, one, ["luggage", "trash", "blood"][rng.randi_range(0, 2)], rng.randi_range(6, 57), [23, 26, 39, 42][rng.randi_range(0, 3)], {"n": rng.randi_range(0, 3)})
 	for i in 5:
 		Airport._foe(s, one, rng.randi_range(5, 58), rng.randi_range(5, 45), "walker")
-	Airport._trees(s, rng, one, Rect2i(4, 47, 44, 14), 0.08)
+	Airport._trees(s, rng, one, Rect2i(14, 47, 34, 14), 0.08)
+	Clocks.yard(s, rng, one)
 	if look % 2 == 0:
 		_railbus(s, rng, one, Vector2(30, 34), Vector2(1, 0), 0.6)
 	else:                                  # 두고 간 화물차 둘
