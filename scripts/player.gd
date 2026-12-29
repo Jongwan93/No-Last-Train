@@ -92,7 +92,7 @@ const BUILDABLES: Array[Dictionary] = [
 	{"id": "barricade", "name": "바리케이드", "cost": {"plank": 1}, "zone": false, "desc": "출입구를 막는다. 덩치는 부술 수 있다"},
 	{"id": "trap", "name": "덫", "cost": {"trap": 1}, "zone": false, "desc": "밟은 좀비가 크게 다친다"},
 	{"id": "W", "name": "작업대", "cost": {"plank": 4, "scrap": 2}, "zone": true, "desc": "물건을 만든다. 전기가 있으면 저절로 (안전 구역 안)"},
-	{"id": "G", "name": "발전기", "cost": {"part": 5, "plank": 2}, "zone": true, "desc": "가까운 시설에 전기를 준다. 시끄럽다 (안전 구역 안)"},
+	{"id": "G", "name": "발전기", "cost": {"part": 10, "scrap": 6}, "zone": false, "desc": "기름을 부으면 둘레의 집과 시설에 전기를 보낸다. 시끄럽다. 고철로 짜 맞춘 것이라 자주 손봐야 한다"},
 	{"id": "L", "name": "태양광판", "cost": {"part": 10, "plank": 2}, "zone": true, "desc": "해가 떠 있을 때 조용히 전기를 준다 (안전 구역 안)"},
 	{"id": "Z", "name": "축전지", "cost": {"part": 6, "scrap": 4}, "zone": true, "desc": "낮에 태양광판의 전기를 모았다가 밤에 푼다 (안전 구역 안)"},
 	{"id": "A", "name": "자동 포탑", "cost": {"part": 8, "scrap": 4}, "zone": true, "desc": "전기와 9mm 탄으로 다가오는 좀비를 쏜다 (안전 구역 안)"},
@@ -423,13 +423,13 @@ func _process(delta: float) -> void:
 		_look_around()
 		if hint == "":
 			if not hauling.is_empty():
-				hint = "E: %s 내려놓기   R: 돌리기" % Movers.name(hauling)
+				hint = "E: 짐칸에 싣기" if Power.trunk(self) != null else "E: %s 내려놓기   R: 돌리기" % Movers.name(hauling)
 			elif rig != null and rig.at_door():
 				hint = "E: 밖으로 나가기"
 			match near_kind if hint == "" else "-":
 				"T": hint = "E: 거래하기"
 				"W": hint = "E: 작업대 쓰기   X: 철거"
-				"G": hint = "E: 발전기 켜기 / 끄기   X: 철거"
+				"G": hint = "E: 발전기 살피기   X: 들기"
 				"P": hint = "E: 텃밭 수확   X: 철거"
 				"L": hint = "태양광판 (낮에만 전기를 만든다)   X: 철거"
 				"A": hint = _turret_hint()
@@ -836,6 +836,10 @@ func trunk_key(v: Object, n: int, taking: bool, all: bool, page: int = 0) -> Str
 	var full := false
 	for item: String in picked:
 		if n == 0 and not taking and in_use(item):
+			continue
+		if item == "genny":                # 가방에는 안 들어가요. 두 팔로 안아 내려요
+			if n > 0 and taking and v.cargo.has(item):
+				return Power.unload(self, v)
 			continue
 		var have: int = v.cargo.get(item, 0) if taking else get_item(item)
 		if n > 0 and have > 0 and Gear.is_single(item):
@@ -2254,6 +2258,8 @@ func unload_arms() -> void:
 		rig.leave()
 	elif near_vehicle != null and near_vehicle.kind == Rig.KIND and vehicle == null:
 		use_vehicle()
+	elif Power.trunk(self) != null:
+		Power.load_up(self, Power.trunk(self))
 	elif near_door.x >= 0 and world.door_beside(world.cell_of(position), facing) == near_door:
 		if rig == null or not rig.at_door():
 			use_door()
@@ -2389,7 +2395,10 @@ func try_build() -> void:
 				hauling = {"type": String(b["id"]).substr(2), "searched": true, "items": {}}
 				world.set_furniture(cell, {"type": hauling["type"], "rot": Movers.rot(self), "searched": true, "items": {}})
 				hauling = {}
-		_: ok = world.place_facility(cell, b["id"])
+		_:
+			ok = world.place_facility(cell, b["id"])
+			if ok and b["id"] == "G":
+				world.facilities[cell].merge({"wear": 0.6, "rot": Movers.rot(self)}, true)
 	if not ok:
 		message.emit("여기에는 지을 수 없다")
 		return
@@ -2688,7 +2697,7 @@ func craft_menu_text(page: int = 0) -> String:
 	if f.get("powered", false):
 		lines.append("전기 들어옴: 창고 재료로 자동 가공한다 (%d%%)" % int(f.get("progress", 0.0) * 100.0))
 	else:
-		lines.append("전기 없음: 6칸 안에 켜진 발전기나 낮의 태양광판이 있어야 한다")
+		lines.append("전기 없음: 스무 걸음 안에 켜진 발전기나, 바로 곁에 볕 드는 태양광판이 있어야 한다")
 	lines.append("  9   자동 가공: %s" % BaseSim.make_text(f.get("make", "part")))
 	lines.append("창고: 고철 %d, 부품 %d, 덫 %d, 9mm 탄 %d" % [stash_scrap, stash_parts, stash_traps, stash_ammo])
 	lines.append("  8   창고의 9mm 탄 꺼내기      (Q: 고철 넣고 부품과 덫 꺼내기)")
@@ -2731,16 +2740,6 @@ func _turret_hint() -> String:
 	var f: Dictionary = world.facilities.get(near_cell, {})
 	var state := "전기 없음" if not f.get("powered", false) else ("탄 없음" if stash_ammo <= 0 else "지키는 중")
 	return "포탑: %s, 탄 %d발   E: 9mm 탄 넣기   X: 철거" % [state, stash_ammo]
-
-
-## E키로 발전기를 켜고 꺼요.
-func toggle_generator() -> String:
-	var f: Dictionary = world.facilities.get(near_cell, {})
-	if f.get("type", "") != "G":
-		return ""
-	f["on"] = not f["on"]
-	f["timer"] = 0.0
-	return "발전기를 켰다. 시끄러워서 좀비가 몰려온다" if f["on"] else "발전기를 껐다"
 
 
 func harvest() -> String:
@@ -2863,6 +2862,10 @@ func add_item(item: String, n: int) -> void:
 		"scrap": scrap += n
 		"part": parts += n
 		"trap": traps += n
+		"genny":
+			if n > 0 and hauling.is_empty():
+				hauling = Power.armful(Power.TANK, 1.0)
+				building = false
 		_:
 			if Items.LIST.has(item):
 				if n > 0 and Items.LIST[item].has("keep"):
@@ -3375,6 +3378,7 @@ func become(new_name: String, pos: Vector2) -> void:
 	feeds = 0
 	wool = 0
 	stuff = {}
+	hauling = {}
 	born = {}
 	gas = 0
 	vit.reset()

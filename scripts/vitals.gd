@@ -58,6 +58,7 @@ var skill := 0                    # 악기를 켠 횟수
 var loud := 0.0                   # 방금 때리거나 쏴서 들통난 시간
 var rot := 0.0                    # 시체 썩는 냄새에 시달린 정도
 var air := 0.0                    # 나쁜 공기를 마신 정도
+var gassed := 0.0                 # 발전기의 배기가스를 마신 정도 0 ~ 1 (power.gd)
 var filter := 0.0                 # 방독면 정화통이 남은 시간
 var drunk := 0.0                  # 취한 정도 0 ~ 100
 ## 내가 한 일이 남기는 마음 (choices.gd). 0 ~ 100. 며칠에 걸쳐 옅어져요
@@ -104,6 +105,7 @@ func reset() -> void:
 	loud = 0.0
 	rot = 0.0
 	air = 0.0
+	gassed = 0.0
 	filter = 0.0
 
 
@@ -121,6 +123,7 @@ func stay_well() -> void:
 	flu = 0.0
 	rot = 0.0
 	air = 0.0
+	gassed = 0.0
 
 
 # ---------------------------------------------------------------- 물리고 다치기
@@ -310,6 +313,7 @@ func _daily(delta: float) -> float:
 		if guts <= 0.0:
 			p.message.emit("몸에 바른 것이 다 씻겨 나갔다")
 	_breathe(delta)
+	_exhaust(delta)
 	# 마음은 천천히 가라앉아요. 곁에 누가 있거나 볕 좋은 날에는 덜해요.
 	var sink := 1.0 + (0.6 if p.hunger > 70.0 or thirst > 70.0 else 0.0) + (0.4 if p.wet > 50.0 else 0.0) + (0.4 if dirt > 70.0 else 0.0) + (0.5 if infected and virus > 30.0 else 0.0)
 	if _friends():
@@ -369,6 +373,21 @@ func stink(n: int, delta: float) -> void:
 func choke(v: float) -> void:
 	p.health = maxf(1.0, p.health - v)
 	p.stamina = maxf(0.0, p.stamina - v * 6.0)
+
+
+## 집 안에서 돌린 발전기의 배기가스. 냄새가 옅어서 머리가 아플 때쯤에야 알아채고, 자다가도 깨요. 방독면으로는 못 막아요
+func _exhaust(delta: float) -> void:
+	var let := Power.fumes(p.world, p)
+	var was := gassed
+	gassed = clampf(gassed + (delta * let / 90.0 if let > 0.0 else -delta / 60.0), 0.0, 1.0)
+	if gassed >= 0.3 and was < 0.3:
+		p.message.emit("머리가 지끈거리고 속이 메스껍다. 발전기의 배기가스다")
+		if p.asleep and p.home != null:
+			p.home.main.sleep.wake("")
+	if gassed >= 0.6:
+		if was < 0.6:
+			p.message.emit("눈앞이 흐리다. 여기서 나가야 한다")
+		choke(delta * 1.6 * let)
 
 
 ## 오염된 건물의 공기. 방독면에 정화통이 있어야 온전히 막아요

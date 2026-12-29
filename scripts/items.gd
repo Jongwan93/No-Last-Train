@@ -74,6 +74,7 @@ const LIST := {
 	"journal": {"name": "빈 공책", "weight": 0.2, "color": "8a6a4a", "group": "o", "price": 8, "rep": 0, "note": "거점의 침상 맡에서 배운 것을 적어 둘 수 있다"},
 	# 차 부속 (garage.gd)
 	"tire": {"name": "타이어", "weight": 7.0, "color": "26282c", "group": "o", "price": 45, "rep": 0, "note": "차 옆에서 살펴볼 때 갈아 끼운다"},
+	"genny": {"name": "휴대용 발전기", "weight": 24.0, "color": "c4281e", "group": "o", "note": "두 팔로 안아야 옮긴다. 기름을 부어 돌리면 둘레의 집에 전기가 들어온다"},
 	"carbattery": {"name": "자동차 배터리", "weight": 5.0, "color": "3a5a8a", "group": "o", "price": 60, "rep": 5, "note": "차 옆에서 살펴볼 때 갈아 넣는다"},
 	# 불과 공기 (fire.gd, world.gd의 foul)
 	"lighter": {"name": "라이터", "weight": 0.05, "color": "d8503a", "group": "o", "price": 6, "rep": 0, "note": "불을 붙인다"},

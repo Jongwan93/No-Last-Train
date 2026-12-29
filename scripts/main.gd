@@ -767,6 +767,7 @@ func _update_room_lamps() -> void:
 				if long >= 9:
 					at += (Vector2.RIGHT if r.size.x >= r.size.y else Vector2.DOWN) * long * (0.25 if i == 1 else -0.25)
 				near.append([(at * WorldMap.TILE).distance_squared_to(player.position), at, mini(r.size.x, r.size.y), e[1], i])
+		near.append_array(_lit_rooms())
 		near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for i in ROOM_LAMPS:
 		var l := room_lamps[i]
@@ -781,7 +782,24 @@ func _update_room_lamps() -> void:
 		l.color = col.lightened(0.25)
 		l.position = world.iso(near[i][1] * WorldMap.TILE) - Vector2(0, 14)
 		l.texture_scale = clampf(float(near[i][2]) * 0.42, 1.0, 2.6)
-		l.energy = world.darkness * 0.95
+		l.energy = world.darkness * (0.5 if near[i][3] == BULB else 0.95)
+
+const BULB := {"glow": ["e0a860"]}
+
+## 전기가 들어오는 건물 안에서는 보통 방에도 천장의 등이 켜져요
+func _lit_rooms() -> Array[Array]:
+	var out: Array[Array] = []
+	var cell := world.cell_of(player.position)
+	var id := world.building_at(cell)
+	if world.away or not world.buildings.has(id) or world.floors.now == 0 and (player.level > 0 or not world.is_indoor(cell)) or not world.power_at(cell):
+		return out
+	for q: Array in world.buildings[id].get("rooms", {}).get(str(world.floors.now), []):
+		if Interiors.LOOKS.get(Interiors.ROOM_LOOK.get(q[4], ""), {}).has("glow"):
+			continue
+		var at := Vector2(q[0] + q[2] * 0.5, q[1] + q[3] * 0.5)
+		out.append([(at * WorldMap.TILE).distance_squared_to(player.position), at, clampi(mini(q[2], q[3]), 4, 6), BULB, 0])
+	return out
+
 
 ## 도시의 전기가 끊기기 전에는 밤에 가로등이 켜져요
 func _update_street_lamps() -> void:
@@ -845,10 +863,7 @@ func _update_home_lamps() -> void:
 		if not l.enabled:
 			continue
 		var cell: Vector2i = near[i][1]
-		var power := false
-		for g: Vector2i in world.facilities:
-			if world.facilities[g]["type"] == "G" and world.facilities[g]["on"] and (g - cell).length() <= BaseSim.POWER_RANGE:
-				power = true
+		var power := world.power_at(cell)
 		l.position = world.iso(world.center_of(cell)) - Vector2(0, 18)
 		l.texture_scale = 2.4 if power else 1.5
 		var t := Time.get_ticks_msec() / 1000.0 + i * 7.0
@@ -974,7 +989,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					close_text()
 					bed_open = true
 				"G":
-					hud.show_message(player.toggle_generator(), 2.5)
+					open_ask(Power.GenAsk.new(player.near_cell))
 				"P":
 					hud.show_message(player.harvest(), 2.5)
 				"A":

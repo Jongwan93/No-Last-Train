@@ -4,14 +4,14 @@ extends Node
 ## 멀리 떠나 있던 거점에 돌아와서, 그동안 있었던 일을 정산했을 때
 signal settled(text: String)
 ## 거점 시설이 시간에 따라 하는 일.
-##   발전기(G): 켜 두면 주변 작업대를 돌리지만, 계속 시끄러워서 좀비를 부르고 소음 수치를 올려요.
+##   발전기(G): 기름을 먹으며 둘레의 건물과 시설에 전기를 보내요 (power.gd). 계속 시끄러워서 좀비를 부르고 소음 수치를 올려요.
 ##   태양광판(L): 조용하지만 낮에만 전기를 만들어요.
 ##   작업대(W): 전기가 들어오면 창고의 재료로 부품, 덫, 탄약 중 고른 것을 자동으로 만들어요 (MAKES).
 ##   포탑(A):   전기와 창고의 9mm 탄으로 다가오는 좀비와 약탈자를 쏴요. 총소리가 또 좀비를 불러요.
 ##   텃밭(P):   아침마다 음식이 하나씩 열려요.
 ## 조용히 살면 안전하지만 가난하고, 공장을 돌리면 벌이가 좋지만 밤이 힘들어져요.
 
-const POWER_RANGE := 6.0          # 발전기가 작업대에 전기를 보내는 거리(칸)
+const POWER_RANGE := 6.0          # 태양광판과 축전지가 시설에 전기를 보내는 거리(칸)
 ## 작업대가 자동으로 만드는 것: time 한 번에 걸리는 시간(초), use 드는 재료, take 재료 수, out 나오는 수
 const MAKES := {
 	"part": {"name": "부품", "time": 20.0, "use": "scrap", "take": 1, "out": 1},
@@ -38,6 +38,8 @@ const AWAY_ATTACK_LOUD := 0.35
 const GUARD_HELP := 0.5           # 경비 한 명마다 습격과 약탈이 성공할 확률이 이만큼 줄어요
 
 var _restock := 0.0
+var _rates := {}                  # 켜진 발전기 → 기름을 먹는 빠르기
+var _rate_t := 0.0
 
 var world: WorldMap
 var player: Player
@@ -61,10 +63,21 @@ func _process(delta: float) -> void:
 	_restock_shops(delta)
 	_store(delta)
 	var generators: Array[Vector2i] = []
+	var grid := {}
+	var far := Power.reach(player)
+	_rate_t -= real
+	if _rate_t <= 0.0:
+		_rate_t = 2.0
+		_rates.clear()
 	for cell: Vector2i in world.facilities:
 		var f: Dictionary = world.facilities[cell]
 		if f["type"] == "G" and f["on"]:
-			generators.append(cell)
+			if not _rates.has(cell):
+				_rates[cell] = Power.rate(world, cell, far)
+			Power.run(world, player, cell, f, delta, _rates[cell])
+			if not f["on"]:
+				continue
+			grid[cell] = far
 			# 전기 기사는 발전기를 조용하게 돌려요.
 			var quiet := player.perk_f("gen_noise", 1.0)
 			cycle.heat = minf(100.0, cycle.heat + GEN_HEAT * quiet * delta)
@@ -74,6 +87,9 @@ func _process(delta: float) -> void:
 				world.make_noise(world.center_of(cell), GEN_NOISE * quiet)
 		elif f["type"] == "L" and not cycle.is_night:
 			generators.append(cell)
+	if grid != world.grid:
+		world.grid = grid
+		world.grid_rev += 1
 	# 축전지는 다른 전기가 안 닿는 시설에만 풀어요.
 	var banks: Array[Vector2i] = []
 	for cell: Vector2i in world.facilities:
@@ -83,7 +99,7 @@ func _process(delta: float) -> void:
 		var f: Dictionary = world.facilities[cell]
 		if not f["type"] in ["W", "A", "E", "O"]:
 			continue
-		f["powered"] = world.mains
+		f["powered"] = world.power_at(cell)
 		for g in generators:
 			if Vector2(g - cell).length() <= POWER_RANGE + player.perk_f("power_range", 0.0):
 				f["powered"] = true
@@ -264,12 +280,14 @@ func settle(keys: Array[Vector2i], left: float, until: float) -> String:
 			_away_craft(cells, end - t, r, true)
 			_away_shop(cells, end - t, r)
 			_away_robbers(cells, (end - t) / DayCycle.DAY_LEN, r)
+			_away_burn(cells, end - t)
 			t = end
 		else:
 			var dawn := (index + 1) * cycle_len
 			var end := minf(until, dawn)
 			_away_craft(cells, end - t, r, false)
 			_away_night(keys, cells, (end - t) / DayCycle.NIGHT_LEN, r)
+			_away_burn(cells, end - t)
 			t = end
 			if end == dawn:
 				_grow_and_eat(cells, DayCycle.season_of(index + 2), r)
@@ -302,12 +320,25 @@ func _workers(cells: Array[Vector2i], role: int) -> int:
 	return n
 
 
-func _has_power(cell: Vector2i, day: bool) -> bool:
+## 떠나 있던 secs초 가운데 이 시설에 전기가 들어온 시간. 발전기는 기름이 떨어지면 멎어요
+func _power_secs(cell: Vector2i, secs: float, day: bool) -> float:
+	var best := 0.0
+	var far := Power.reach(player)
 	for g: Vector2i in world.facilities:
 		var f: Dictionary = world.facilities[g]
-		if ((f["type"] == "G" and f["on"]) or (f["type"] == "L" and day) or (f["type"] == "Z" and not day and _panels(g) > 0)) and Vector2(g - cell).length() <= POWER_RANGE + player.perk_f("power_range", 0.0):
-			return true
-	return false
+		if f["type"] == "G" and f["on"] and Power.gap(Rect2(cell, Vector2.ONE), g) <= far:
+			best = maxf(best, minf(secs, f["gas"] * Power.CAN / Power.rate(world, g, far)))
+		elif (f["type"] == "L" and day or f["type"] == "Z" and not day and _panels(g) > 0) and Vector2(g - cell).length() <= POWER_RANGE + player.perk_f("power_range", 0.0):
+			return secs
+	return best
+
+
+## 떠나 있던 동안 발전기가 먹은 기름
+func _away_burn(cells: Array[Vector2i], secs: float) -> void:
+	for c in cells:
+		var f: Dictionary = world.facilities[c]
+		if f["type"] == "G" and f["on"]:
+			Power.spend(f, secs, Power.rate(world, c, Power.reach(player)))
 
 
 func _away_craft(cells: Array[Vector2i], seconds: float, r: Dictionary, day: bool) -> void:
@@ -316,9 +347,9 @@ func _away_craft(cells: Array[Vector2i], seconds: float, r: Dictionary, day: boo
 		var m: Dictionary = MAKES[id]
 		for c in cells:
 			var f: Dictionary = world.facilities[c]
-			if f["type"] != "W" or f["make"] != id or _batches(m) <= 0 or not _has_power(c, day):
+			if f["type"] != "W" or f["make"] != id or _batches(m) <= 0:
 				continue
-			f["progress"] += seconds / (m["time"] * player.perk_f("auto_craft", 1.0))
+			f["progress"] += _power_secs(c, seconds, day) / (m["time"] * player.perk_f("auto_craft", 1.0))
 			var made := mini(floori(f["progress"]), _batches(m))
 			f["progress"] = fmod(f["progress"], 1.0)
 			_produce(id, made)
@@ -394,7 +425,7 @@ func _away_night(keys: Array[Vector2i], cells: Array[Vector2i], share: float, r:
 		return
 	# 전기가 들어오는 포탑과 탄이 있으면 탄을 쓰고 막아내요.
 	for c in cells:
-		if world.facilities[c]["type"] == "A" and player.stash_ammo >= 10 and _has_power(c, false):
+		if world.facilities[c]["type"] == "A" and player.stash_ammo >= 10 and _power_secs(c, 60.0, false) > 0.0:
 			player.stash_ammo -= 10
 			return
 	if world.damage_barricade(walls[rng.randi_range(0, walls.size() - 1)], rng.randf_range(40.0, 120.0)):

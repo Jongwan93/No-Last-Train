@@ -292,6 +292,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Canals and brooks that never stop halfway: they branch off the river, wind through the countryside, run right across the town under stone bridges and flow back into the river or the sea
 - [x] Travel by water: take a moored boat from a town pier, slip under the bridges out of sight, fish drifting bundles out of the water, and hope nothing on the bridge jumps
 - [x] Something to do in every village: grind corn at the watermill and bake it two towns over, patch up a steam engine to boil water, search the horizon from the observatory, mend a stopped clock tower and live with the bell
+- [x] Portable generators: find one in a garage or build one, carry it home in both arms or in a trunk, fill it and pull the cord. Every house, fridge, workbench, turret and fuel pump within about twenty paces comes back to life. It drinks more the more you plug in, wears out, calls the dead, and will poison you if you run it indoors
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

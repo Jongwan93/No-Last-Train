@@ -38,7 +38,7 @@ func flood(m) -> void:
 	var inside := Vector2i(-1, -1)
 	for r in range(1, 60): for dy in range(-r, r + 1): for dx in range(-r, r + 1):
 		var q: Vector2i = w.start_cell + Vector2i(dx, dy); if inside.x < 0 and w.roof_of(q) > 0 and w.depth_at(w.center_of(q), true) > 0.4: inside = q
-	ok(inside.x >= 0 and w.depth_at(w.center_of(inside)) == 0.0, "not indoors"); w.place_facility(dry, "G"); w.place_facility(c, "G"); w.facilities[c]["on"] = true; w.facilities[dry]["on"] = true; await wait(0.6); ok(not w.facilities[c]["on"], "a drowned generator"); ok(w.facilities[dry]["on"], "the high one runs")
+	ok(inside.x >= 0 and w.depth_at(w.center_of(inside)) == 0.0, "not indoors"); w.place_facility(dry, "G"); w.place_facility(c, "G"); w.facilities[c].merge({"on": true, "gas": 5.0}, true); w.facilities[dry].merge({"on": true, "gas": 5.0}, true); await wait(0.6); ok(not w.facilities[c]["on"], "a drowned generator"); ok(w.facilities[dry]["on"], "the high one runs")
 	w.deep = true; ok(w.depth_at(w.center_of(c)) == 0.0, "nothing underground"); w.deep = false; m.cycle.day = day_of("typhoon"); m.cycle.clock = 5000.0; w.deep = true; m.cycle.set_air(); ok(w.flood == 0.0 and w.gale == 0.0 and w.rain == 0.0, "calm below"); w.deep = false
 
 func cars(m) -> void:

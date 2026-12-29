@@ -405,8 +405,8 @@ static func shine(v: IsoView) -> Color:
 ## 밤에 켜진 가게 간판의 밝기. 환락가는 거의 다 번쩍이고, 산골과 농촌은 드문드문 희미해요 [밝기, 열에 몇 집]
 const NEON := {"neon": [4.2, 10], "china": [3.6, 9], "glass": [3.2, 8], "magic": [3.0, 8], "jazz": [2.8, 7], "diner": [3.4, 9], "harbor": [2.4, 7], "western": [1.0, 4], "alpine": [1.2, 4], "farm": [1.0, 3], "log": [0.9, 3], "rust": [1.4, 3], "hanok": [1.6, 5]}
 
-static func neon(v: IsoView, theme: String, mix: int) -> float:
-	if not v.world.mains or v._seen_night <= 0.0:
+static func neon(v: IsoView, theme: String, mix: int, lit: bool) -> float:
+	if not lit or v._seen_night <= 0.0:
 		return 1.0
 	var e: Array = NEON.get(theme, [2.0, 6])
 	return 1.0 + float(e[0]) * v._seen_night if absi(mix) % 10 < int(e[1]) else 1.0

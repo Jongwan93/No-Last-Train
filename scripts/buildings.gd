@@ -125,6 +125,7 @@ const FURNITURE := {
 	"litho": {"name": "노광 장비", "loot": ""},
 	"stocker": {"name": "웨이퍼 보관대", "loot": ""},
 	"genset": {"name": "발전기", "loot": "parts"},
+	"genny": {"name": "휴대용 발전기", "loot": ""},
 	"ctrl": {"name": "제어반", "loot": ""},
 	"drums": {"name": "드럼통", "loot": "parts"},
 	"coil": {"name": "철판 두루마리", "loot": ""},
@@ -363,6 +364,7 @@ static func build(w: Sector, rng: RandomNumberGenerator, r: Rect2i, type: String
 	w.add_building(r, type, floors, climbs and (floors > 1 or not TYPES[type].get("pitched", false)))
 	Themes.mark(w, w.buildings[-1])
 	plan_floor(w, rng, w.buildings[w.buildings.size() - 1], 0)
+	Power.leave(w, rng, r, type)
 
 
 static func roll_floors(rng: RandomNumberGenerator, type: String) -> int:

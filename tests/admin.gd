@@ -103,9 +103,11 @@ func items(m) -> void:
 		for r in a.rows(tab):
 			var n: int = p.get_item(r[1]) if r[1] != "money" else p.money; a.pick(tab, r[1])
 			var now: int = p.get_item(r[1]) if r[1] != "money" else p.money; had += 1
+			if r[1] == "genny": now = int(p.hauling.get("type", "") == "genny")       # 가방이 아니라 두 팔에
 			if now <= 0 or (now <= n and not r[1].begins_with("w:") and not r[1].begins_with("a:")) or r[0] == "" or r[0] == r[1]: wrong += 1; print("wrong ", r, " ", n, " ", now)
 	ok(had > 150 and wrong == 0, "%d things, %d wrong" % [had, wrong])
-	for id in Items.LIST: if p.get_item(id) <= 0: ok(false, "missing " + id)
+	for id in Items.LIST: if id != "genny" and p.get_item(id) <= 0: ok(false, "missing " + id)
+	ok(p.hauling.get("type", "") == "genny", "the generator is in both arms")
 	for id in Gear.WEAPONS: if id != "fists" and not p.weapons.has(id): ok(false, "missing " + id)
 	m.bag_open = true; await wait(0.3); m.bag_open = false; ok(p.load_ratio() == 0.0, "weightless")
 	var gun: String = Arsenal.GUNS.keys()[3]; a.pick(1, "w:" + gun); ok(p.equipped == gun and p.mags[gun] > 0, "a loaded gun in hand"); var plank: int = p.planks; a.pick(7, "plank", true); ok(p.planks == plank + 10, "shift gives ten")

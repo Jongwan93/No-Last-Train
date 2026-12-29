@@ -2328,17 +2328,19 @@ func _night() -> float:
 ## 화면에 보이는 땅 덩어리를 준비해요. 처음 보이는 것은 바로, 바뀐 것과 화면 밖의 것은 조금씩 만들어요.
 var _seen_growth := 0.0
 var _seen_mains := false
+var _seen_grid := 0              # 켜지거나 꺼진 발전기 (world.grid_rev)
 var _snowed := 0.0               # 지붕에 쌓인 눈 (눈보라가 지나간 뒤)
 var _seen_night := 0.0           # 창문 불빛의 세기. 어두울수록 도드라져요
 
 func _update_ground() -> void:
 	var grown := snappedf(world.growth, 0.03)
 	var snowed := snappedf(world.drift, 0.25)
-	if snowed != _snowed or world.season != _seen_season or grown != _seen_growth or world.mains != _seen_mains or _night() != _seen_night:
+	if snowed != _snowed or world.season != _seen_season or grown != _seen_growth or world.mains != _seen_mains or world.grid_rev != _seen_grid or _night() != _seen_night:
 		_seen_season = world.season
 		_seen_growth = grown
 		_snowed = snowed
 		_seen_mains = world.mains
+		_seen_grid = world.grid_rev
 		_seen_night = _night()
 		_forget()
 	var was := _open
@@ -3035,7 +3037,7 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 			var tall := minf(WorldMap.height_of(k + 1), h) - z
 			_m.face(e, foot, slope, 0.0, z, hue, 0.0, 1.0, minf(tall, e[2].y))
 			var park := midway.level(cell) if midway != null else 0
-			if st == 3 and (_seen_night > 0.0 or park > 0) and not (mat == "palace" and at & 1) and (world.mains or park > 0 or k == 0 and _my_wall(cell)):
+			if st == 3 and (_seen_night > 0.0 or park > 0) and not (mat == "palace" and at & 1) and (park > 0 or k == 0 and _my_wall(cell) or world.power_at(cell)):
 				_glare = park / 4.0
 				_shine(e, "%s_%s" % [mat, "g" if k == 0 else "u"], foot, slope, z, tall, alpha, hash_c + k)
 			if b.has("ash"):
@@ -3123,7 +3125,7 @@ func _storey_art(b: Dictionary, type: String, mat: String, right: bool, foot: Ve
 	if many == 0:
 		return
 	var glow := Color(1, 1, 1, tint.a).darkened(0.12 if right else 0.0)
-	var hot := Streets.neon(self, String(b.get("th", "")), mix + at / 4 * 3 + k * 5)
+	var hot := Streets.neon(self, String(b.get("th", "")), mix + at / 4 * 3 + k * 5, world.power_at(Vector2i(int(b["x"]) + int(b["w"]) / 2, int(b["y"]) + int(b["h"]) / 2)))
 	glow = Color(glow.r * hot, glow.g * hot, glow.b * hot, tint.a)
 	var which := mix % many
 	var part := -1
@@ -3276,7 +3278,7 @@ func _glass(cell: Vector2i, x: int, y: int, row: int) -> int:
 	var h := Region._hash(x * 3 + row, y * 5 - row) % 100
 	if row == 0 and h > 3 and _my_wall(cell):
 		return 3      # 내 집 창문에는 불이 켜져 있어요
-	if (world.mains or _floodlit(cell)) and h < 34 and h % 3 != 0:
+	if h < 34 and h % 3 != 0 and (_floodlit(cell) or world.power_at(cell)):
 		return 3      # 아직 사람이 있거나, 켜 둔 채 떠난 집
 	if h < 3:
 		return 5
@@ -4421,16 +4423,15 @@ func _draw_facility(cell: Vector2i, t: String) -> void:
 				_m.rect(Rect2(at, Vector2(32, 5)), Color(0, 0, 0, 0.6))
 				_m.rect(Rect2(at + Vector2(1, 1), Vector2(30.0 * f.get("progress", 0.0), 3)), Color("6fc3ff"))
 		"G":
+			if art:
+				Power.draw(self, cell, f)
+				return
 			var on: bool = f.get("on", false)
 			# 켜져 있으면 덜덜 떨려요.
 			var shake := sin(_time * 40.0) * 0.012 if on else 0.0
-			if art:
-				_prop_art("s_G/0", top + Vector2(roundf(shake * 80.0), 0))
-				_m.circle(top + Vector2(-6, -9), 1.6, Color("8fe08a") if on else Color("3a2a26"))
-			else:
-				_draw_box(cx + shake, cy, 0.34, 24.0, Color("5a5f66"))
-				_m.line(top + Vector2(-12, -14), top + Vector2(4, -6), Color("f2c94c"), 3.0)
-				_m.circle(top + Vector2(0, -30), 4.0, Color("6fdc6f") if on else Color("70757c"))
+			_draw_box(cx + shake, cy, 0.34, 24.0, Color("5a5f66"))
+			_m.line(top + Vector2(-12, -14), top + Vector2(4, -6), Color("f2c94c"), 3.0)
+			_m.circle(top + Vector2(0, -30), 4.0, Color("6fdc6f") if on else Color("70757c"))
 			if on:
 				# 연기
 				for i in 3:

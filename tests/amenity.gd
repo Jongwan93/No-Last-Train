@@ -145,6 +145,10 @@ func pump(m) -> void:
 	ok(is_equal_approx(v.fuel, minf(float(Vehicle.KINDS["car"]["tank"]), 2 * Vehicle.FUEL_PER_CAN)) and m.deeds.left(one) == 0, "the rest goes into the car (%.0f)" % v.fuel)
 	m.deeds.acts(c, "fuelisle")[0][1].call(); await work(p); ok(p.fuel == 1, "a dry tank gives nothing")
 	var d: Dictionary = JSON.parse_string(JSON.stringify(m.deeds.to_save())); m.deeds.tanks = {}; m.deeds.from_save(d); ok(m.deeds.left(one) == 0, "and stays dry after loading")
+	# 도시의 전기가 끊겨도 발전기를 곁에 두면 주유기가 돌아요
+	m.cycle.set_process(false); w.mains = false; var g0 := Vector2i(-1, -1)
+	for i in range(2, 16): for q: Vector2i in [c + Vector2i(i, 0), c - Vector2i(i, 0), c + Vector2i(0, i), c - Vector2i(0, i)]: if g0.x < 0 and w.is_open(q): g0 = q
+	ok(w.place_facility(g0, "G"), "a generator by the pump"); w.facilities[g0].merge({"on": true, "gas": 3.0}, true); await wait(0.2); ok(m.deeds.acts(c, "fuelisle")[0][2] == "" and m.deeds.line(c, "fuelisle").contains("불이 들어와"), "it runs the pump")
 	var dry := 0; var sum := 0; var n := 0
 	for g in w.plan.grands:
 		if g["kind"] == "gas": n += 1; sum += Deeds.stock(g); dry += int(Deeds.stock(g) == 0)

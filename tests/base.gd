@@ -77,7 +77,7 @@ func away(m) -> void:
 	var w = m.world; var p = m.player; var b = m.base
 	var c := yard(m, 8, 5)
 	w.place_facility(c, "W"); w.place_facility(c + Vector2i(2, 0), "G"); w.place_facility(c + Vector2i(4, 0), "P")
-	w.facilities[c + Vector2i(2, 0)]["on"] = true
+	w.facilities[c + Vector2i(2, 0)].merge({"on": true, "gas": 5.0}, true)
 	p.stash_scrap = 30; p.stash_parts = 0
 	var texts: Array = []
 	b.settled.connect(func(t: String) -> void: texts.append(t))
@@ -1005,7 +1005,7 @@ func night(m) -> void:
 	p.tired = 88.0; p.hunger = 20.0
 	m.cycle.clock = DayCycle.DAY_LEN + 300.0; m.cycle.is_night = true; m.cycle._next_wave = DayCycle.DAY_LEN + 420.0; m.cycle.heat = 0.0
 	p.stash_scrap = 40; p.stash_parts = 0
-	var c := yard(m, 4, 1); w.place_facility(c, "W"); w.place_facility(c + Vector2i(2, 0), "G"); w.facilities[c + Vector2i(2, 0)]["on"] = true; w.facilities[c + Vector2i(2, 0)]["timer"] = 1e9
+	var c := yard(m, 4, 1); w.place_facility(c, "W"); w.place_facility(c + Vector2i(2, 0), "G"); w.facilities[c + Vector2i(2, 0)].merge({"on": true, "gas": 5.0, "timer": 1e9}, true)
 	ok(s.lie_down(bed) == "" and p.asleep and not p.has_light(), "asleep, torch out")
 	ok(p.is_busy() and not m.can_save(), "no saving in bed")
 	# 발전기가 도니까 소음이 쌓여요. 운에 맡기지 않게 지워 가며 재요

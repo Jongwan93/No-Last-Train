@@ -108,7 +108,7 @@ func note(c: Vector2i, id: String, v: float) -> void:
 func line(c: Vector2i, id: String) -> String:
 	match String(AT[id][0]):
 		"pump":
-			return "화면에 불이 들어와 있다." if world.mains else "화면이 꺼져 있다. 옆구리에 비상 손잡이가 접혀 있다."
+			return "화면에 불이 들어와 있다." if world.power_at(c) else "화면이 꺼져 있다. 옆구리에 비상 손잡이가 접혀 있다."
 		"strip":
 			return "세 대가 포개져 있다. 맨 위의 것이 조금 기울었다." if mark(c, "strip") < 3.0 else "쓸 만한 것은 다 떼어 냈다."
 		"press":
@@ -118,7 +118,7 @@ func line(c: Vector2i, id: String) -> String:
 		"gas":
 			return "관이 미지근하다. 달걀 썩는 냄새가 난다."
 		"air":
-			return "바늘 두 개가 조용히 누워 있다." if not world.mains else "바늘 두 개가 가늘게 떤다."
+			return "바늘 두 개가 조용히 누워 있다." if not world.power_at(c) else "바늘 두 개가 가늘게 떤다."
 		"climb":
 			return "사다리가 구름 쪽으로 곧게 올라간다."
 		"lookout":
@@ -144,7 +144,7 @@ func line(c: Vector2i, id: String) -> String:
 		"still":
 			return "구리 통에서 단내가 난다." if world.now - mark(c, "still") > DAY or mark(c, "still") == 0.0 else "통이 비었다. 다시 차려면 하루는 걸린다."
 		"steam":
-			return "배관이 아직 뜨겁다." if world.mains else "배관이 식어 미지근하다."
+			return "배관이 아직 뜨겁다." if world.power_at(c) else "배관이 식어 미지근하다."
 		"gator":
 			return "누군가 하얗게 칠한 봉제 악어다. 이름표에 '진짜임'이라고 적혀 있다."
 		"launder":
@@ -160,7 +160,7 @@ func line(c: Vector2i, id: String) -> String:
 		"till":
 			return "서랍이 반쯤 열려 있다." if mark(c, "till") == 0.0 else "서랍은 비었다."
 		"atm":
-			return "화면에 '잠시만 기다려 주십시오'라고 떠 있다." if world.mains else "화면이 꺼져 있다."
+			return "화면에 '잠시만 기다려 주십시오'라고 떠 있다." if world.power_at(c) else "화면이 꺼져 있다."
 		"model":
 			return "거리와 강을 그대로 줄여 놓았다. 누가 핀을 잔뜩 꽂아 두었다."
 		"bench":
@@ -190,11 +190,11 @@ func acts(c: Vector2i, id: String) -> Array:
 		"gaze": return _gaze(c)
 		"camp": return _camp(c)
 		"tent": return _tent(c)
-		"launder": return _launder()
+		"launder": return _launder(c)
 		"down", "up": return _rungs(c, String(AT[id][0]) == "up")
 		"drain": return _drain(c)
 		"still": return _still(c)
-		"steam": return _steam()
+		"steam": return _steam(c)
 		"gator": return _gator(c)
 		"trim": return _trim()
 		"boxes": return _boxes(c)
@@ -242,16 +242,16 @@ func _pump(c: Vector2i) -> Array:
 	var one := site(c)
 	if one.is_empty():
 		return []
-	var slow := 5.0 if world.mains else 12.0
-	var loud := 170.0 if world.mains else 380.0
-	var sound := "splash" if world.mains else "creak"
+	var slow := 5.0 if world.power_at(c) else 12.0
+	var loud := 170.0 if world.power_at(c) else 380.0
+	var sound := "splash" if world.power_at(c) else "creak"
 	var out: Array = [["기름을 통 하나에 받는다", func() -> void:
 		_job(slow, sound, loud, func() -> String:
 			if left(one) <= 0:
 				return "헛바람 소리만 난다. 탱크가 비었다"
 			draw_off(one, 1)
 			player.add_item("fuel", 1)
-			return "기름 한 통을 받았다"), "" if world.mains else "전기가 끊겨 손잡이를 돌려야 한다. 삐걱거리는 소리가 멀리 간다"]]
+			return "기름 한 통을 받았다"), "" if world.power_at(c) else "전기가 끊겨 손잡이를 돌려야 한다. 삐걱거리는 소리가 멀리 간다"]]
 	var v := parked()
 	if v != null:
 		var room := ceili((float(Vehicle.KINDS[v.kind]["tank"]) - v.fuel) / Vehicle.FUEL_PER_CAN - 0.1)
@@ -353,10 +353,10 @@ func _vault(c: Vector2i) -> Array:
 				if player.get_item("fuel") < 1:
 					return "연료통이 없다"
 				player.add_item("fuel", -1)
-				if world.mains:
+				if world.power_at(c):
 					Sfx.play("siren", player.position, 2.0)
 					world.make_noise(player.position, 2600.0)
-				return _open_vault(c) + (". 경보가 울린다" if world.mains else "")), "꽤 시끄럽다" + (". 전기가 살아 있어 경보도 울릴 것이다" if world.mains else "")]]
+				return _open_vault(c) + (". 경보가 울린다" if world.power_at(c) else "")), "꽤 시끄럽다" + (". 전기가 살아 있어 경보도 울릴 것이다" if world.power_at(c) else "")]]
 
 
 func _open_vault(c: Vector2i) -> String:
@@ -441,11 +441,11 @@ func _valve(c: Vector2i) -> Array:
 		if player.get_item("bottle") < 1:
 			player.message.emit("빈 병이 없다")
 			return
-		_job(8.0 if world.mains else 18.0, "splash" if world.mains else "creak", 0.0 if world.mains else 260.0, func() -> String:
+		_job(8.0 if world.power_at(c) else 18.0, "splash" if world.power_at(c) else "creak", 0.0 if world.power_at(c) else 260.0, func() -> String:
 			var n := mini(16, player.get_item("bottle"))
 			player.add_item("bottle", -n)
 			player.add_item("water", n)
-			return "거른 물을 %d병 받았다" % n), "한 번에 열여섯 병까지" if world.mains else "전기가 끊겨 손으로 돌려야 한다"],
+			return "거른 물을 %d병 받았다" % n), "한 번에 열여섯 병까지" if world.power_at(c) else "전기가 끊겨 손으로 돌려야 한다"],
 		["쏟아지는 물에 몸을 씻는다", func() -> void:
 			_job(14.0, "splash", 0.0, func() -> String:
 				player.vit.wash()
@@ -481,12 +481,12 @@ func _air(c: Vector2i) -> Array:
 				note(c, "air", world.now)
 				var got: Array[String] = main.crafts._learn(2)
 				return "지지직거리는 말소리에서 지명을 건졌다: " + ", ".join(got) if not got.is_empty() else "이제 모르는 이름은 나오지 않는다"), "먼 도시의 이름이 들릴지도 모른다"]]
-	return [["옥상 스피커로 노래를 튼다%s" % ("" if world.mains else "   ← 연료통 1"), func() -> void:
-		if not world.mains and player.get_item("fuel") < 1:
+	return [["옥상 스피커로 노래를 튼다%s" % ("" if world.power_at(c) else "   ← 연료통 1"), func() -> void:
+		if not world.power_at(c) and player.get_item("fuel") < 1:
 			player.message.emit("전기가 없다. 비상 발전기에 넣을 연료통이 있어야 한다")
 			return
 		_job(9.0, "clack", 0.0, func() -> String:
-			if not world.mains:
+			if not world.power_at(c):
 				if player.get_item("fuel") < 1:
 					return "연료통이 없다"
 				player.add_item("fuel", -1)
@@ -511,7 +511,7 @@ func _climb(c: Vector2i) -> Array:
 ## 랜드마크의 꼭대기: 승강기가 있고 전기가 들어오면 금방, 아니면 숨이 차게 걸어서. 높을수록 멀리까지 지도에 옮겨요
 func _lookout(c: Vector2i, id: String) -> Array:
 	var my: Array = Icons.LIST[site(c)["name"]]
-	var lift: bool = my[4] and world.mains
+	var lift: bool = my[4] and world.power_at(c)
 	var way := "승강기를 타고 오른다" if lift else ("비상계단으로 오른다" if my[4] else "꼭대기까지 오른다")
 	if id == "mkwheel":
 		way = "빈 칸을 골라 탄다" if lift else "바큇살의 사다리로 오른다"
@@ -651,8 +651,8 @@ func _tent(c: Vector2i) -> Array:
 			return "나온 것: " + told(got))]]
 
 
-func _launder() -> Array:
-	var on: bool = world.mains
+func _launder(c: Vector2i) -> Array:
+	var on: bool = world.power_at(c)
 	return [["옷을 빨아 말린다%s" % ("" if on else "   ← 비누 1, 생수 2"), func() -> void:
 		if not on and (player.get_item("soap") < 1 or player.get_item("water") < 2):
 			player.message.emit("기계가 돌지 않는다. 손으로 빨려면 비누 한 장과 물 두 병이 있어야 한다")
@@ -716,13 +716,13 @@ func _still(c: Vector2i) -> Array:
 			return "독한 술 %d병을 받았다" % n), "한 번에 세 병까지"]]
 
 
-func _steam() -> Array:
+func _steam(c: Vector2i) -> Array:
 	return [["배관에 기대어 옷을 말린다", func() -> void:
-		_job(10.0 if world.mains else 18.0, "", 0.0, func() -> String:
-			player.wet = 0.0 if world.mains else player.wet * 0.5
-			if world.mains:
+		_job(10.0 if world.power_at(c) else 18.0, "", 0.0, func() -> String:
+			player.wet = 0.0 if world.power_at(c) else player.wet * 0.5
+			if world.power_at(c):
 				player.vit.warm_up()
-			return "뼛속까지 따뜻해졌다" if world.mains else "조금 말랐다"), ""]]
+			return "뼛속까지 따뜻해졌다" if world.power_at(c) else "조금 말랐다"), ""]]
 
 
 func _gator(c: Vector2i) -> Array:

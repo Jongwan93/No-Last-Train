@@ -937,7 +937,7 @@ func cargo_weight() -> float:
 
 ## 이 물건이 몇 개까지 더 들어가는지
 func room_for(item: String) -> int:
-	if Gear.is_single(item) and cargo.has(item):
+	if (Gear.is_single(item) or item == "genny") and cargo.has(item):
 		return 0
 	return maxi(0, floori((trunk_cap() - cargo_weight()) / Gear.weight_of(item) + 0.001))
 

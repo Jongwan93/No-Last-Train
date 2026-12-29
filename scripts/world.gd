@@ -114,6 +114,8 @@ var din := 0.0                # 비와 천둥이 다른 소리를 덮는 정도 
 var rush := 1.0               # 잠든 동안 시간이 흐르는 빠르기 (sleep.gd가 정해요. 좀비와 사람의 움직임은 그대로예요)
 var growth := 0.0             # 풀에 덮인 정도 0 ~ 1 (era.gd)
 var mains := false            # 도시의 전기가 들어오는지
+var grid := {}                # 켜진 발전기의 칸 → 전기가 닿는 거리(칸) (base_sim.gd가 적어요)
+var grid_rev := 0
 var season := 0               # 0 봄, 1 여름, 2 가을, 3 겨울 (day_cycle.gd가 갱신해요)
 
 # 계절별 효과 (봄, 여름, 가을, 겨울 순서)
@@ -1367,6 +1369,11 @@ func damage_barricade(cell: Vector2i, amount: float) -> bool:
 	return true
 
 
+## 이 칸에 전기가 들어오는지: 도시의 전기가 살아 있거나, 켜진 발전기가 가까이 있거나 (power.gd)
+func power_at(cell: Vector2i) -> bool:
+	return mains or not grid.is_empty() and Power.reaches(self, cell)
+
+
 ## 자기 안전 구역 안의 빈 칸에 시설을 지어요.
 func place_facility(cell: Vector2i, type: String) -> bool:
 	var t := tile_at(cell)
@@ -1376,7 +1383,7 @@ func place_facility(cell: Vector2i, type: String) -> bool:
 	set_tile(cell, type)
 	match type:
 		"W": facilities[cell] = {"type": "W", "progress": 0.0, "powered": false, "make": "part"}
-		"G": facilities[cell] = {"type": "G", "on": false, "timer": 0.0}
+		"G": facilities[cell] = {"type": "G", "on": false, "timer": 0.0, "gas": 0.0, "wear": 1.0, "rot": 0}
 		"L": facilities[cell] = {"type": "L"}
 		"A": facilities[cell] = {"type": "A", "powered": false, "cool": 0.0, "aim": 0.8}
 		"P": facilities[cell] = {"type": "P", "ready": 0}
@@ -1913,6 +1920,8 @@ func _refresh_claims() -> void:
 			_claimed[id] = true
 	for cell: Vector2i in facilities:
 		for dir in DIRS:
+			if facilities[cell]["type"] == "G" and barred(cell, dir):
+				continue                   # 벽 밖에 둔 발전기로는 남의 집이 내 집이 되지 않아요
 			if _zone_of.has(cell + dir):
 				_claimed[_zone_of[cell + dir]] = true
 

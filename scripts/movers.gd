@@ -7,7 +7,7 @@ const SLOW := 0.55                    # 안고 걷는 빠르기
 const LIFT_TIME := 2.0
 ## 혼자 들 수 있는 것들
 const LIGHT: Array[String] = ["bed", "wardrobe", "fridge", "counter", "stove", "table", "sofa", "tv", "bookshelf", "desk", "toilet", "sink", "bathtub", "shelf", "rack", "crates", "cabinet", "locker",
-	"toolbench", "pc", "karaoke", "bench", "firstaid", "medbed", "medcart", "clothesrack", "mannequin", "cooler", "hotelbed", "gamepc", "neonsofa", "vipsofa", "songtable", "viptable", "roundtable", "cafetable", "plant", "magazines", "armor", "schooldesk", "gunrack"]
+	"toolbench", "pc", "karaoke", "bench", "firstaid", "medbed", "medcart", "clothesrack", "mannequin", "cooler", "hotelbed", "gamepc", "neonsofa", "vipsofa", "songtable", "viptable", "roundtable", "cafetable", "plant", "magazines", "armor", "schooldesk", "gunrack", "genny"]
 ## 판자로 짜 맞추는 것들 (player.gd의 BUILDABLES에 "f:이름"으로 있어요)
 const SIDES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]      # 등을 대는 쪽 0~3
 
@@ -23,6 +23,9 @@ static func target(p: Player) -> Vector2i:
 
 ## X키: 가구 들기. 들기 시작했으면 true
 static func lift(p: Player) -> bool:
+	if p.near_kind == "G" and p.level == 0 and p.vehicle == null:
+		Power.lift(p)
+		return true
 	var c := target(p)
 	if c.x < 0:
 		return false
@@ -32,6 +35,8 @@ static func lift(p: Player) -> bool:
 			return
 		p.hauling = f
 		p.hauling["turn"] = 0
+		if f["type"] == "genny":
+			p.hauling.merge(Power.found(p.world, c))
 		p.building = false
 		p.stamina = maxf(0.0, p.stamina - 14.0)
 		p.world.make_noise(p.position, 160.0)
@@ -72,11 +77,15 @@ static func put(p: Player) -> void:
 	if not can_put(p):
 		p.message.emit("여기에는 못 내려놓는다")
 		return
-	var f := p.hauling.duplicate()
-	f["rot"] = rot(p)
-	f.erase("turn")
-	p.world.set_furniture(p.build_cell(), f)
-	p.hauling = {}
+	if p.hauling["type"] == "genny":
+		if not Power.put(p):
+			return
+	else:
+		var f := p.hauling.duplicate()
+		f["rot"] = rot(p)
+		f.erase("turn")
+		p.world.set_furniture(p.build_cell(), f)
+		p.hauling = {}
 	p.world.make_noise(p.position, 200.0)
 	Sfx.play("bash", p.position, -14.0, 1.3)
 
