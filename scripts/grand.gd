@@ -616,6 +616,26 @@ static func _roof(v: IsoView, b: Dictionary, c: Vector2i, uv: Array[Vector2], z:
 			for i in 3:
 				var k := (i + 0.5) / 3.0
 				v._m.line((level[0] as Vector2).lerp(level[1], k), (slope[1] as Vector2).lerp(far[1], k), col.darkened(0.3) if i % 2 else col.lightened(0.12), 2.2)
+		"decks":                         # 주차 빌딩의 옥상: 흰 줄과 두고 간 차 몇 대
+			if posmod(u, 4) == 0 and posmod(w, 16) in [1, 2, 3, 4, 5, 11, 12, 13, 14, 15]:
+				v._m.line(pts[0], pts[3] if across_x else pts[1], Color("dfe0da", 0.75), 2.4)
+			if posmod(u, 4) == 2 and posmod(w, 16) in [3, 13] and Region._hash(u, w) % 3 == 0:
+				var g := pts[0]
+				var paint: Color = [Color("b8bcc0"), Color("8a2f2a"), Color("2f4a6a"), Color("e8e6de"), Color("3a3c40")][Region._hash(u, w) / 3 % 5]
+				var s := Vector2(1, 1) if not across_x else Vector2(-1, 1)      # 차의 앞뒤가 화면에서 가는 쪽
+				var f := Vector2(32, 16) * s * 1.9
+				var side := Vector2(32, 16) * Vector2(-s.x, 1) * 0.82
+				v._m.poly(PackedVector2Array([g - f - side, g + f - side, g + f + side, g - f + side]), Color(0, 0, 0, 0.3))
+				for e: Array in [[1.0, 1.0, 4.0, 24.0, paint], [0.52, 0.86, 24.0, 42.0, Color("22303a")]]:
+					var q := PackedVector2Array([g - f * e[0] - side * e[1], g + f * e[0] - side * e[1], g + f * e[0] + side * e[1], g - f * e[0] + side * e[1]])
+					for i in 4:
+						var a := q[i]
+						var b0 := q[(i + 1) % 4]
+						if (a + b0).y * 0.5 > g.y:
+							v._m.poly(PackedVector2Array([a - Vector2(0, e[2]), b0 - Vector2(0, e[2]), b0 - Vector2(0, e[3]), a - Vector2(0, e[3])]), (e[4] as Color).darkened(0.1 if a.x + b0.x < g.x * 2.0 else 0.28))
+					for i in 4:
+						q[i] -= Vector2(0, e[3])
+					v._m.poly(q, (e[4] as Color).lightened(0.12) if e[1] == 1.0 else paint)
 		"flat":
 			if h % 97 == 0:                  # 환기통
 				var g := (pts[0] + pts[2]) * 0.5
@@ -926,6 +946,44 @@ static func skin(style: String, quad: Callable, s0: float, s1: float, long: floa
 				y += 92.0
 			Venue._each(s0, s1, 4.0, 0.12, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, z0, top, a.darkened(0.14)))
 			quad.call(0.0, 1.0, top - 26.0, top, a.lightened(0.08))
+		"park", "parkv":                # 주차 빌딩: 층마다 낮은 난간과 뚫린 틈, 그 안에 선 차들의 지붕
+			quad.call(0.0, 1.0, z0, top, Color("1d2023"))
+			var y := z0
+			var n := 0
+			while y < top - 8.0:
+				var no := n
+				Venue._each(s0, s1, 3.4, 2.9, func(x0: float, x1: float, i: int) -> void:
+					var h := Region._hash(i * 7 + no, no * 13 + int(long))
+					if h % 5 < 3:
+						var c: Color = [Color("b8bcc0"), Color("8a2f2a"), Color("2f4a6a"), Color("d8d6ce"), Color("4a4c50"), Color("6a7a5a")][h / 5 % 6]
+						quad.call(x0, x1, y + 34.0, y + 52.0, c.darkened(0.3))
+						quad.call(lerpf(x0, x1, 0.18), lerpf(x0, x1, 0.82), y + 52.0, y + 64.0, Color("3a4a54")))
+				quad.call(0.0, 1.0, y + 82.0, y + 92.0, a.darkened(0.22))
+				quad.call(0.0, 1.0, y, y + 34.0, a)
+				quad.call(0.0, 1.0, y + 27.0, y + 34.0, b)
+				y += 92.0
+				n += 1
+			Venue._each(s0, s1, 7.0, 0.7, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, z0, top, a.lightened(0.05)))
+			quad.call(0.0, 1.0, top - 30.0, top, a)
+			quad.call(0.0, 1.0, top - 8.0, top, b)
+			if style == "parkv":                # 난간마다 늘어뜨린 덩굴
+				Venue._each(s0, s1, 0.5, 0.44, func(x0: float, x1: float, i: int) -> void:
+					var h := Region._hash(i, int(long))
+					for f in int((top - z0) / 92.0) + 1:
+						var up := z0 + f * 92.0 + 34.0
+						if (h >> f) % 4 != 0:
+							quad.call(x0, x1, up - 18.0 - (h >> f + 3) % 44, up + 4.0, [Color("4f7a34"), Color("5f8f3c"), Color("3f6a2c")][(h >> f) % 3]))
+		"helix":                        # 빙빙 돌아 오르는 진입로를 두른 탑
+			quad.call(0.0, 1.0, z0, top, Color("24272a"))
+			var y := z0 - 92.0
+			while y < top:
+				for i in 4:
+					var u0 := i / 4.0
+					var lift := lerpf(s0, s1, u0 + 0.125) / maxf(1.0, long) * 46.0
+					quad.call(u0, u0 + 0.25, y + lift, y + lift + 40.0, a.lightened(0.06))
+					quad.call(u0, u0 + 0.25, y + lift + 32.0, y + lift + 40.0, b)
+				y += 92.0
+			quad.call(0.0, 1.0, top - 26.0, top, a)
 		"planks":                       # 가로로 댄 널빤지와 흰 창틀
 			quad.call(0.0, 1.0, z0, top, a)
 			var y := z0

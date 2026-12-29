@@ -65,7 +65,7 @@ def words():
         a = np.asarray(im.crop(im.getbbox()))
         made[f"rs_{i}"] = (np.dstack([np.full((*a.shape, 3), 255, np.uint8), a]), 0, 0, 2)
     # 본부, 감옥, 교회와 절, 쇼핑몰의 간판: 저마다의 SIGNS에 그림 이름과 글씨가 있어요
-    for file in ("civic", "bigjail", "temple", "faith", "malls", "schools", "campus", "shells", "fuel"):
+    for file in ("civic", "bigjail", "temple", "faith", "malls", "schools", "campus", "shells", "fuel", "offices"):
         if not os.path.exists(f"scripts/{file}.gd"):
             continue
         src = open(f"scripts/{file}.gd", encoding="utf-8").read()

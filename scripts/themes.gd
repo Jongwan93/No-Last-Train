@@ -18,6 +18,7 @@ const SIZE := {
 	# 주유소, 폐차장, 매립지 (fuel.gd)
 	"fuelisle": [6, 2, 124], "fuelretro": [6, 2, 158], "fuelold": [3, 2, 150], "priceboard": [6, 2, 470], "gasglobe": [4, 2, 400], "airpost": [2, 1, 112], "washbrush": [6, 2, 142],
 	"wreckstack0": [5, 3, 190], "wreckstack1": [5, 3, 190], "wreckstack2": [5, 3, 190], "crushbale": [4, 3, 96], "crusher": [12, 6, 214], "clawcrane": [8, 6, 520], "tirehill": [6, 5, 104], "partshelf": [6, 1, 112], "junkfence": [6, 1, 116],
+	"courtbench": [10, 4, 128], "jurybox": [7, 3, 76], "scales": [4, 4, 262], "tellerdesk": [8, 2, 106], "vaultdoor": [5, 2, 158], "depositwall": [6, 1, 118], "atm": [2, 1, 96], "councildesk": [14, 6, 66], "mapmodel": [6, 4, 72], "filewall": [6, 1, 112], "flagset": [2, 1, 138], "paybooth": [3, 2, 108], "ticketgate": [6, 1, 64],
 	"compactor": [8, 5, 184], "bintruck": [9, 3, 164], "trashheap0": [6, 5, 78], "trashheap1": [5, 4, 62], "ventpipe": [1, 1, 210],
 	"hoarding": [6, 1, 92], "toiletbox": [2, 2, 112], "excavator": [7, 4, 170], "cementmixer": [3, 2, 66], "sandmound": [7, 6, 64], "rebarpile": [8, 2, 26], "brickpallet": [3, 2, 54], "pipestack": [8, 4, 66], "scafftower": [5, 3, 230], "timberpile": [6, 2, 40],
 	"labbench": [5, 3, 66], "readtable": [6, 3, 58], "bookstack": [6, 1, 112], "namestone": [7, 3, 96], "almamater": [5, 5, 190], "campusboard": [5, 1, 100], "festtent": [5, 4, 112],
@@ -83,6 +84,7 @@ const SIZE := {
 const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot", "curtainwall", "gatehouse", "armor", "parkgate", "sboard", "dugout", "ticketbox", "foodstand", "winpodium", "pitcart",
 	"ilsmast", "papi", "bagtrain", "airstairs", "fueltruck", "beltloader", "airboxes", "checkin", "selfkiosk", "flightboard", "xray", "bagbelt", "gateseat", "gatedesk", "dutyfree", "queue", "airplanter",
 	"basegate", "boomgate", "howitzer", "rocketrig", "shellrack", "igloo", "berm", "pillbox", "hardshelter", "climbtower", "logbars", "ropenet", "targets", "firingline", "podium", "oldtank",
+	"courtbench", "jurybox", "scales", "tellerdesk", "vaultdoor", "depositwall", "atm", "councildesk", "mapmodel", "filewall", "flagset", "paybooth", "ticketgate",
 	"fuelisle", "fuelretro", "fuelold", "priceboard", "gasglobe", "airpost", "washbrush", "wreckstack0", "wreckstack1", "wreckstack2", "crushbale", "crusher", "partshelf", "junkfence", "compactor", "bintruck",
 	"rwall", "pitberm", "pitback", "camonet", "dometent", "domegreen", "peaktent", "duckbunker", "washbox", "watercart", "conex", "armyfuel", "pullup", "wedge", "searchroof", "detector", "searchtable", "kennel",
 	"shed", "newsstand", "streetcar", "houseboat", "boxcar", "pipebridge", "skygreen", "silklamps", "pennants", "bulbs", "bunting", "bigneon", "terrace", "tilewall",

@@ -4,6 +4,8 @@ extends Node
 ##   주유기      땅속 탱크에 남은 기름을 통에 받거나 곁에 세운 차에 넣어요. 전기가 끊기면 손잡이를 돌려야 해서 느리고 시끄러워요
 ##   쌓인 폐차   연장으로 부품을 떼요. 시끄럽고, 가끔 위의 차가 미끄러져 내려요
 ##   압착기      기름을 넣고 돌려 고철을 뽑아요. 온 동네가 다 들어요
+##   금고와 대여 금고, 창구, 인출기   조용히 오래 걸리거나 빠르고 시끄럽거나
+##   도시 모형   그 도시의 거리를 모두 지도에 옮겨요.   판사석   마음에 걸리는 일을 털어놔요
 ##   쓰레기      뒤져요. 별게 다 나오지만 더러워지고 탈이 날 수 있어요
 
 const REACH := 1.7                # 물건의 가장자리에서 손이 닿는 거리 (칸)
@@ -13,6 +15,7 @@ const HOSE := 5.5                 # 주유 호스가 닿는 거리 (칸)
 const AT := {
 	"fuelisle": ["pump", "주유기"], "fuelretro": ["pump", "주유기"], "fuelold": ["pump", "손잡이 주유기"],
 	"wreckstack0": ["strip", "쌓인 폐차"], "wreckstack1": ["strip", "쌓인 폐차"], "wreckstack2": ["strip", "쌓인 폐차"],
+	"vaultdoor": ["vault", "금고 문"], "depositwall": ["boxes", "대여 금고"], "tellerdesk": ["till", "창구"], "atm": ["atm", "현금 인출기"], "mapmodel": ["model", "도시 모형"], "courtbench": ["bench", "판사석"],
 	"crusher": ["press", "압착기"], "trashheap0": ["rummage", "쓰레기 더미"], "trashheap1": ["rummage", "쓰레기 더미"],
 }
 ## 쓰레기 더미에서 나오는 것: [물건, 무게, 가장 많이 몇 개]
@@ -95,6 +98,18 @@ func line(c: Vector2i, id: String) -> String:
 			return "세 대가 포개져 있다. 맨 위의 것이 조금 기울었다." if mark(c, "strip") < 3.0 else "쓸 만한 것은 다 떼어 냈다."
 		"press":
 			return "유압 기름 냄새가 난다. 틀 안에 반쯤 눌린 차가 끼어 있다."
+		"vault":
+			return "둥근 강철 문이 닫혀 있다. 다이얼은 아직 매끄럽게 돈다." if mark(c, "vault") == 0.0 else "문이 열려 있다."
+		"boxes":
+			return "작은 문 여든네 개. 저마다 누군가의 비밀이다." if mark(c, "boxes") < 6.0 else "더 열 만한 문이 없다."
+		"till":
+			return "서랍이 반쯤 열려 있다." if mark(c, "till") == 0.0 else "서랍은 비었다."
+		"atm":
+			return "화면에 '잠시만 기다려 주십시오'라고 떠 있다." if world.mains else "화면이 꺼져 있다."
+		"model":
+			return "거리와 강을 그대로 줄여 놓았다. 누가 핀을 잔뜩 꽂아 두었다."
+		"bench":
+			return "빈 법정이 내려다보인다. 의사봉이 옆으로 굴러 있다."
 		"rummage":
 			return "파리가 새까맣게 앉았다 날아오른다." if mark(c, "rummage") < 3.0 else "더 뒤질 것이 없다."
 	return ""
@@ -107,6 +122,12 @@ func acts(c: Vector2i, id: String) -> Array:
 		"strip": return _strip(c)
 		"press": return _press(c)
 		"rummage": return _rummage(c)
+		"vault": return _vault(c)
+		"boxes": return _boxes(c)
+		"till": return _till(c)
+		"atm": return _atm(c)
+		"model": return _model(c)
+		"bench": return _bench(c)
 	return []
 
 
@@ -235,6 +256,108 @@ func _rummage(c: Vector2i) -> Array:
 			return "나온 것: " + told(got)), "" if safe else "맨손과 맨얼굴이다. 탈이 날지도 모른다"]]
 
 
+# ---------------------------------------------------------------- 은행, 시청, 법원
+
+## 금고: 귀를 대고 조용히 맞추거나, 기름을 태워 시끄럽게 잘라요. 전기가 있으면 경보가 울려요
+func _vault(c: Vector2i) -> Array:
+	if mark(c, "vault") > 0.0:
+		return []
+	return [["귀를 대고 다이얼을 맞춘다", func() -> void:
+		_job(38.0, "tick", 0.0, func() -> String:
+			player.gain_tree_xp("engineer", 6.0)
+			if randf() < 0.24 + 0.12 * mark(c, "ear"):
+				return _open_vault(c)
+			note(c, "ear", minf(5.0, mark(c, "ear") + 1.0))
+			return "하나는 알아냈다. 다시 하면 조금 더 쉬울 것이다"), "조용하지만 오래 걸리고, 한 번에 안 될 수도 있다"],
+		["경첩을 불로 잘라 낸다   ← 연료통 1", func() -> void:
+			if player.get_item("fuel") < 1:
+				player.message.emit("연료통이 없다")
+				return
+			_job(24.0, "crackle", 900.0, func() -> String:
+				if player.get_item("fuel") < 1:
+					return "연료통이 없다"
+				player.add_item("fuel", -1)
+				if world.mains:
+					Sfx.play("siren", player.position, 2.0)
+					world.make_noise(player.position, 2600.0)
+				return _open_vault(c) + (". 경보가 울린다" if world.mains else "")), "꽤 시끄럽다" + (". 전기가 살아 있어 경보도 울릴 것이다" if world.mains else "")]]
+
+
+func _open_vault(c: Vector2i) -> String:
+	note(c, "vault", maxf(0.1, world.now))
+	var got := {"money": randi_range(180, 460), "silver": randi_range(2, 5)}
+	if randf() < 0.3:
+		got["w:p226"] = 1
+	_take(got)
+	return "무거운 문이 밀린다. 나온 것: " + told(got)
+
+
+func _boxes(c: Vector2i) -> Array:
+	if mark(c, "boxes") >= 6.0:
+		return []
+	return [["작은 문 하나를 비틀어 연다", func() -> void:
+		_job(9.0 if player.weapons.has("crowbar") else 16.0, "creak", 260.0, func() -> String:
+			note(c, "boxes", mark(c, "boxes") + 1.0)
+			var got: Dictionary = [{"money": randi_range(20, 90)}, {"silver": 1}, {"money": randi_range(8, 30), "battery": 1}, {"antibiotic": 1}, {"tape_b": 1}, {"harmonica": 1}, {}, {}, {"soju": 1, "money": 12}, {"ammo:9mm": randi_range(8, 20)}].pick_random()
+			if got.is_empty():
+				player.vit.feel("guilt", 3.0, "남의 편지")
+				return ["아이가 그린 가족 그림 한 장. 도로 넣었다", "부치지 못한 편지 묶음. 읽지 않기로 했다", "젖니 하나와 이름표. 문을 닫아 주었다"].pick_random()
+			_take(got)
+			return "나온 것: " + told(got)), "" if player.weapons.has("crowbar") else "쇠지렛대가 있으면 빠르다"]]
+
+
+func _till(c: Vector2i) -> Array:
+	if mark(c, "till") > 0.0:
+		return []
+	return [["서랍을 뒤진다", func() -> void:
+		_job(5.0, "page", 0.0, func() -> String:
+			note(c, "till", 1.0)
+			var got: Dictionary = [{"money": randi_range(6, 34)}, {"money": randi_range(4, 12), "journal": 1}, {"painkiller": 1}, {"lighter": 1, "money": 5}].pick_random()
+			_take(got)
+			return "나온 것: " + told(got))]]
+
+
+func _atm(c: Vector2i) -> Array:
+	if mark(c, "atm") > 0.0:
+		return []
+	return [["뒤판을 뜯는다", func() -> void:
+		_job(15.0 if player.weapons.has("crowbar") else 26.0, "clatter", 700.0, func() -> String:
+			note(c, "atm", 1.0)
+			var got := {"money": randi_range(30, 120), "part": 1}
+			_take(got)
+			return "나온 것: " + told(got)), "시끄럽다"]]
+
+
+## 시청의 모형: 도시 전체를 지도에 옮겨요
+func _model(c: Vector2i) -> Array:
+	if mark(c, "model") > 0.0:
+		return []
+	return [["핀이 꽂힌 자리를 지도에 옮긴다", func() -> void:
+		_job(16.0, "page", 0.0, func() -> String:
+			note(c, "model", 1.0)
+			var t: Dictionary = world.plan.towns[site(c)["town"]]
+			main.maps.learn(int(site(c)["town"]))
+			for y in range(-int(t["r"]) - 1, int(t["r"]) + 2):
+				for x in range(-int(t["r"]) - 1, int(t["r"]) + 2):
+					var k := Vector2i(t["x"] + x, t["y"] + y)
+					if x * x + y * y <= (int(t["r"]) + 1) * (int(t["r"]) + 1) and world.plan.has(k):
+						main.maps.walked[k] = true
+			main.maps.changed.emit()
+			return "%s의 거리를 구석구석 옮겨 적었다" % t["name"])]]
+
+
+func _bench(c: Vector2i) -> Array:
+	var again := mark(c, "bench") > 0.0 and world.now - mark(c, "bench") < DAY
+	return [["빈 법정에서 내가 한 일을 말한다", func() -> void:
+		if again:
+			player.message.emit("오늘은 더 할 말이 없다")
+			return
+		_job(14.0, "", 0.0, func() -> String:
+			note(c, "bench", world.now)
+			player.vit.feel("guilt", -22.0)
+			return "아무도 대답하지 않는다. 그래도 말하고 나니 조금 가볍다"), "마음에 걸리는 일이 옅어진다"]]
+
+
 # ---------------------------------------------------------------- 도우미
 
 func _job(secs: float, sound: String, loud: float, done: Callable) -> void:
@@ -267,7 +390,7 @@ static func _draw(list: Array) -> Array:
 static func told(got: Dictionary) -> String:
 	var out: Array[String] = []
 	for id: String in got:
-		out.append("%s %d" % [Gear.label(id), got[id]])
+		out.append("%s %d" % ["돈" if id == "money" else String(Gear.label(id)), got[id]])
 	return ", ".join(out)
 
 

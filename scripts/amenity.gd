@@ -3,40 +3,43 @@ extends RefCounted
 ## 어느 도시에나 있을 법한 시설들. 다 있으면 도시가 서로 닮아 보이니까, 도시의 크기와 성격에 따라 있는 곳과 없는 곳을 여기 표로 정해요.
 ## 덩이로 짓는 틀은 grand.gd이고, 갈래마다 짓는 파일이 따로 있어요:
 ##   fuel.gd     gas 주유소, junk 폐차장, dump 쓰레기 매립지
+##   offices.gd  hall 시청, court 법원, bank 은행, carpark 주차 빌딩
 ## 시내의 것은 빈 구역 하나를 쓰고, OUT에 있는 것은 도시 바깥의 들판에 크게 지어요.
 ## 이 파일은 다른 스레드에서도 돌아가니 노드를 건드리면 안 돼요.
 
 ## 갈래 → [이름, 한복판에서 떨어진 정도 (도시 반지름의 배수), 짓는 파일]
 const KIND := {
 	"gas": ["주유소", 0.75, "fuel"], "junk": ["폐차장", 0.95, "fuel"], "dump": ["쓰레기 매립지", 0.0, "fuel"],
+	"hall": ["시청", 0.35, "offices"], "court": ["법원", 0.45, "offices"], "bank": ["은행", 0.4, "offices"], "carpark": ["주차 빌딩", 0.45, "offices"],
 }
 ## 바깥에 짓는 것 → [가로 구역, 세로 구역, 도시 끝에서 떨어질 거리의 최소와 최대]
 const OUT := {"dump": [3, 2, 2, 22]}
 ## 도시 → 갈래마다의 수. 여기 없으면 그 도시에는 없는 거예요
+##   법원은 큰 도시와 옛 도시에만, 주차 빌딩은 차가 넘치던 도시에만 있어요. 작은 산골 도시에는 은행도 없어요.
 ##   밀브룩은 배로 다니는 도시, 콜드워터는 걸어 다니는 온천장이라 주유소가 없어요. 애쉬포드는 놀이공원의 도시라 지저분한 것을 두지 않아요.
 const CITY := {
-	"그레이하버": {"gas": 4, "junk": 1, "dump": 1},
-	"애쉬포드": {"gas": 1},
-	"밀브룩": {},
-	"아이언턴": {"gas": 2, "junk": 2, "dump": 1},
-	"파인릿지": {"gas": 1},
-	"레드필드": {"gas": 3, "dump": 1},
-	"노스게이트": {"gas": 1},
-	"스톤크릭": {"gas": 2},
-	"메이플턴": {"gas": 1},
-	"포그헤이븐": {"gas": 2},
-	"샌디코브": {"gas": 2},
-	"웨스트엔드": {"gas": 1, "junk": 1},
-	"레이크뷰": {"gas": 1},
-	"올드밀": {"gas": 1},
-	"브라이어": {"gas": 1, "junk": 1},
-	"콜드워터": {},
-	"하츠빌": {"gas": 1},
-	"던모어": {"gas": 1},
-	"엘름허스트": {"gas": 1},
-	"폭스런": {"gas": 2, "dump": 1},
-	"글렌데일": {"gas": 1},
-	"헤이즐턴": {"gas": 1, "junk": 1, "dump": 1},
+	"그레이하버": {"gas": 4, "junk": 1, "dump": 1, "hall": 1, "court": 1, "bank": 2, "carpark": 3},
+	"애쉬포드": {"gas": 1, "hall": 1, "bank": 1, "carpark": 1},
+	"밀브룩": {"hall": 1, "court": 1, "bank": 1},
+	"아이언턴": {"gas": 2, "junk": 2, "dump": 1, "hall": 1, "court": 1, "bank": 1, "carpark": 1},
+	"파인릿지": {"gas": 1, "hall": 1, "bank": 1, "carpark": 1},
+	"레드필드": {"gas": 3, "dump": 1, "hall": 1, "court": 1, "bank": 2, "carpark": 2},
+	"노스게이트": {"gas": 1, "hall": 1, "court": 1, "bank": 1},
+	"스톤크릭": {"gas": 2, "hall": 1, "court": 1, "bank": 1, "carpark": 1},
+	"메이플턴": {"gas": 1, "hall": 1, "court": 1, "bank": 1, "carpark": 1},
+	"포그헤이븐": {"gas": 2, "hall": 1, "court": 1, "bank": 1, "carpark": 1},
+	"샌디코브": {"gas": 2, "hall": 1, "bank": 1},
+	"웨스트엔드": {"gas": 1, "junk": 1, "hall": 1, "court": 1, "bank": 1},
+	"레이크뷰": {"gas": 1, "hall": 1, "bank": 1},
+	"올드밀": {"gas": 1, "hall": 1},
+	"브라이어": {"gas": 1, "junk": 1, "hall": 1},
+	"콜드워터": {"hall": 1},
+	"하츠빌": {"gas": 1, "hall": 1, "bank": 1},
+	"던모어": {"gas": 1, "hall": 1, "court": 1},
+	"엘름허스트": {"gas": 1, "hall": 1},
+	"폭스런": {"gas": 2, "dump": 1, "hall": 1},
+	"글렌데일": {"gas": 1, "hall": 1, "bank": 1},
+	"헤이즐턴": {"gas": 1, "junk": 1, "dump": 1, "hall": 1, "carpark": 1},
 }
 const VILLAGE := {
 	"윈터셋": {"gas": 1}, "블랙우드": {"gas": 1, "junk": 1}, "이스트포트": {"gas": 1}, "선셋베이": {"gas": 1}, "버치우드": {"gas": 1}, "리버사이드": {"gas": 1},
@@ -137,12 +140,14 @@ static func word(out: Dictionary, art: String, u: float, v: float, z: float, wid
 static func book(one: Dictionary) -> Dictionary:
 	match String(KIND[one["kind"]][2]):
 		"fuel": return Fuel.book(one)
+		"offices": return Offices.book(one)
 	return blank()
 
 
 static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
 	match String(KIND[one["kind"]][2]):
 		"fuel": Fuel.lay(s, rng, one)
+		"offices": Offices.lay(s, rng, one)
 
 
 # ---------------------------------------------------------------- 놓기 도우미

@@ -23,7 +23,7 @@ func differ(_m) -> void:
 	for name in Civic.LOOK: sets[str(Amenity.due(name))] = sets.get(str(Amenity.due(name)), 0) + 1
 	print(sets.size(), " different sets")
 	for kind in Amenity.KIND:
-		var n := Civic.LOOK.keys().filter(func(c): return Amenity.due(c).has(kind)).size(); ok(n >= 1 and n < Civic.LOOK.size(), "%s: in %d of %d cities" % [kind, n, Civic.LOOK.size()])
+		var n := Civic.LOOK.keys().filter(func(c): return Amenity.due(c).has(kind)).size(); ok(n >= 1 and (n < Civic.LOOK.size() or kind == "hall"), "%s: in %d of %d cities" % [kind, n, Civic.LOOK.size()])
 	ok(Amenity.CITY.keys().all(func(c): return Civic.LOOK.has(c)) and Civic.LOOK.keys().all(func(c): return Amenity.CITY.has(c)) and Amenity.VILLAGE.keys().all(func(c): return Villages.LIST.has(c)), "every name is a real town")
 	var looks := {}
 	for name in Civic.LOOK:
@@ -32,6 +32,10 @@ func differ(_m) -> void:
 ## 갈래마다: 길에서 걸어 들어가 정해 둔 자리까지 닿고, 물건과 쪽지와 얻을 것이 있어요. {갈래: [들어오는 점, 닿아야 하는 네모들, 있어야 하는 물건들]}
 const WANT := {
 	"gas": [Vector2i(34, 4), [Rect2i(18, 40, 18, 3), Rect2i(30, 26, 8, 3)], []], "junk": [Vector2i(32, 5), [Rect2i(15, 9, 7, 4), Rect2i(30, 45, 5, 8)], ["wreckstack0", "crusher", "clawcrane", "tirehill"]],
+	"hall": [Vector2i(35, 11), [Rect2i(30, 17, 14, 5), Rect2i(29, 37, 13, 2), Rect2i(15, 30, 10, 2), Rect2i(48, 25, 6, 2)], ["councildesk", "mapmodel", "tellerdesk"]],
+	"court": [Vector2i(35, 13), [Rect2i(28, 22, 12, 2), Rect2i(31, 33, 9, 2), Rect2i(16, 34, 6, 3), Rect2i(48, 36, 7, 1)], ["courtbench", "jurybox", "scales", "holdcage"]],
+	"bank": [Vector2i(30, 12), [Rect2i(22, 21, 12, 2), Rect2i(33, 29, 10, 2), Rect2i(18, 29, 10, 2)], ["vaultdoor", "depositwall", "atm", "tellerdesk"]],
+	"carpark": [Vector2i(20, 4), [Rect2i(12, 27, 22, 4), Rect2i(11, 34, 20, 2)], ["paybooth", "ticketgate"]],
 	"dump": [Vector2i(95, 9), [Rect2i(63, 60, 5, 30), Rect2i(126, 70, 5, 20), Rect2i(108, 14, 8, 4), Rect2i(90, 104, 6, 12)], ["compactor", "bintruck", "trashheap0", "ventpipe"]],
 }
 func inside0(_m) -> void: await _inside(0)
@@ -118,3 +122,19 @@ func scrap(m) -> void:
 	c = await by(m, "dump", ["trashheap0", "trashheap1"]); ok(c.x >= 0, "by a trash heap"); id = m.deeds.what; p.vit.dirt = 0.0
 	for i in 3: m.deeds.acts(c, id)[0][1].call(); await work(p)
 	ok(p.vit.dirt >= 30.0 and m.deeds.acts(c, id).is_empty(), "dirty hands, and no more to find")
+func bank(m) -> void:
+	calm(m); var w = m.world; var p = m.player; w.mains = false; var c: Vector2i = await by(m, "bank", ["vaultdoor"]); ok(c.x >= 0, "by the vault"); if c.x < 0: return
+	var cash: int = p.money; p.fuel = 1; seed(4); m.deeds.acts(c, "vaultdoor")[1][1].call(); ok(not p._chore.is_empty(), "cutting"); await work(p)
+	ok(p.money >= cash + 180 and p.get_item("silver") >= 2 and p.fuel == 0 and m.deeds.acts(c, "vaultdoor").is_empty(), "the vault is open")
+	m.deeds.log.clear(); var tries := 0
+	while not m.deeds.acts(c, "vaultdoor").is_empty() and tries < 40: tries += 1; m.deeds.acts(c, "vaultdoor")[0][1].call(); await work(p)
+	ok(tries < 40, "or by ear, after %d tries" % tries)
+	c = await by(m, "bank", ["depositwall"]); ok(c.x >= 0, "by the deposit boxes"); for i in 6: m.deeds.acts(c, "depositwall")[0][1].call(); await work(p)
+	ok(m.deeds.acts(c, "depositwall").is_empty(), "six boxes and no more")
+	c = await by(m, "bank", ["atm"]); cash = p.money; m.deeds.acts(c, "atm")[0][1].call(); await work(p); ok(p.money >= cash + 30, "the cash machine")
+	c = await by(m, "bank", ["tellerdesk"]); ok(c.x >= 0 and m.deeds.acts(c, "tellerdesk").size() == 1, "the counter")
+func town(m) -> void:
+	calm(m); var p = m.player; var c: Vector2i = await by(m, "hall", ["mapmodel"]); ok(c.x >= 0, "by the city model"); if c.x < 0: return
+	var n: int = m.maps.walked.size(); m.deeds.acts(c, "mapmodel")[0][1].call(); await work(p); ok(m.maps.walked.size() > n + 40, "the whole town on my map (+%d)" % (m.maps.walked.size() - n))
+	c = await by(m, "court", ["courtbench"]); ok(c.x >= 0, "at the judge's bench"); p.vit.guilt = 60.0; m.deeds.acts(c, "courtbench")[0][1].call(); await work(p); ok(p.vit.guilt < 45.0, "lighter (%.0f)" % p.vit.guilt)
+	m.deeds.acts(c, "courtbench")[0][1].call(); ok(p._chore.is_empty(), "once a day")
