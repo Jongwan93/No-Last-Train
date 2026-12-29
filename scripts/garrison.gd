@@ -91,7 +91,7 @@ static func _outskirts(plan: Region) -> void:
 	for old: Vector2i in plan.places.keys().filter(func(k: Vector2i) -> bool: return plan.places[k] == "military" and gap(plan, Rect2i(k, Vector2i.ONE)) < 8.0):
 		for i in 20000:
 			var key := Vector2i(dice.randi_range(3, Region.SW - 4), dice.randi_range(3, Region.SH - 4))
-			if plan.roads_at(key) == 0 or plan.ports.has(key) or not Airport._free(plan, key) or Vector2(key - plan.start_key).length() <= 45.0 or gap(plan, Rect2i(key, Vector2i.ONE)) < 8.0:
+			if plan.roads_at(key) == 0 or plan.ports.has(key) or plan.lines.has(key) or not Airport._free(plan, key) or Vector2(key - plan.start_key).length() <= 45.0 or gap(plan, Rect2i(key, Vector2i.ONE)) < 8.0:
 				continue
 			plan.places.erase(old)
 			plan.places[key] = "military"

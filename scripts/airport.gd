@@ -151,6 +151,8 @@ static func _way(plan: Region, one: Dictionary, t: Dictionary) -> Array:
 
 
 static func title(one: Dictionary) -> String:
+	if Grand.has(one["kind"]):
+		return Grand.title(one)
 	if one["kind"] != "port":
 		return one["name"]
 	return "%s 국제공항" % one["name"]
@@ -190,6 +192,8 @@ static func quarter(d: Vector2) -> int:
 # ---------------------------------------------------------------- 도면
 
 static func surf(one: Dictionary, u: int, v: int) -> int:
+	if Grand.has(one["kind"]):
+		return Grand.surf(one, u, v)
 	if one["kind"] in ["quay", "navy"]:
 		return Harbor.surf(one, u, v)
 	var end := int(one["long"]) * 64
@@ -300,6 +304,8 @@ static func _name(one: Dictionary) -> String:
 
 
 static func mask(one: Dictionary, key: Vector2i) -> PackedByteArray:
+	if Grand.has(one["kind"]):
+		return Grand.sheet(one, key)["mask"]
 	var name := "%s:%s" % [_name(one), key]
 	_lock.lock()
 	if not _made.has(name):
@@ -322,6 +328,8 @@ static func mask_at(world: WorldMap, cell: Vector2i) -> int:
 	var one: Dictionary = world.plan.ports.get(Vector2i(cell.x >> 6, cell.y >> 6), {})
 	if one.is_empty():
 		return 0
+	if Grand.has(one["kind"]):
+		return Grand.mask_at(one, cell)
 	var p := local(one, cell)
 	return form(one, p.x, p.y)
 
@@ -333,6 +341,8 @@ static var _pieces := {}
 
 ## 공항 하나에 선 큰 것들: {"id", "c"(지도에서의 가운데), "solid"(막힌 칸들), "looks": [[그림, 줄마다의 앞뒤, 첫 줄]]}
 static func pieces(one: Dictionary) -> Array:
+	if Grand.has(one["kind"]):
+		return []
 	var name := _name(one)
 	_lock.lock()
 	if not _pieces.has(name):
@@ -438,6 +448,9 @@ static func _piece(one: Dictionary, id: String, c: Vector2) -> Dictionary:
 
 static func lay(s: Sector, rng: RandomNumberGenerator, plan: Region) -> void:
 	var one: Dictionary = plan.ports[s.key]
+	if Grand.has(one["kind"]):
+		Grand.lay(s, rng, one, plan)
+		return
 	var form_of := mask(one, s.key)
 	var runs := {}
 	for i in 4096:
@@ -844,6 +857,8 @@ static func _midfield(s: Sector, rng: RandomNumberGenerator, one: Dictionary, su
 static func ground(v: IsoView, x: int, y: int, tile: String, one: Dictionary) -> bool:
 	if not Art.ready():
 		return false
+	if Grand.has(one["kind"]):
+		return Grand.ground(v, x, y, one)
 	var p := local(one, Vector2i(x, y))
 	var what := surf(one, p.x, p.y)
 	if what in [GRASS, ROAD, KERB, LOT, Harbor.WATER] or v.world.building_at(Vector2i(x, y)) >= 0 and v._open >= 0:
@@ -943,6 +958,10 @@ static func _lines(one: Dictionary) -> Dictionary:
 		for y in range(floori(r.position.y / 64.0), ceili(r.end.y / 64.0)):
 			for x in range(floori(r.position.x / 64.0), ceili(r.end.x / 64.0)):
 				out.get_or_add(Vector2i(x, y), []).append([r, col])
+	if Grand.has(one["kind"]):
+		for e: Array in Grand.book(one)["marks"]:
+			add.call(e[0], e[1], e[2], e[3], e[4])
+		return out
 	if one["kind"] in ["quay", "navy"]:
 		Harbor.lines(one, add)
 		return out
@@ -1047,12 +1066,14 @@ static func looks(v: IsoView) -> void:
 		return
 	var here := v.world.cell_of(v.player.position)
 	var up: bool = v.player.level > 0 or v.player.flying or v.world.floors.now > 0 or here.y < 0
-	for one: Dictionary in plan.airports + plan.bases + plan.harbors:
+	for one: Dictionary in plan.airports + plan.bases + plan.harbors + plan.grands:
 		var r := Rect2i(one["at"] * 64, one["size"] * 64)
 		if not r.grow(140).has_point(here):
 			continue
 		var mode := 0
-		if not up:
+		if Grand.has(one["kind"]):
+			mode = 0 if up else Grand.mode(one, here)
+		elif not up:
 			if mask_at(v.world, here) == 3:
 				mode = 1
 			else:
@@ -1066,6 +1087,9 @@ static func looks(v: IsoView) -> void:
 
 ## 이 칸에 든 터미널 조각 (venue.gd의 put이 여덟 칸씩 묶어 만들어 둬요)
 static func cell(v: IsoView, one: Dictionary, c: Vector2i, mode: int) -> void:
+	if Grand.has(one["kind"]):
+		Grand.cell(v, one, c, mode)
+		return
 	var m := mask_at(v.world, c)
 	if m == 0:
 		return
@@ -1204,6 +1228,10 @@ static func strips(one: Dictionary) -> Dictionary:
 
 ## 보이는 공항의 띠들을 이번 화면에 걸어 두고, 나를 가리는 것은 비쳐 보이게 해요
 static func _gather(v: IsoView, one: Dictionary, mode: int) -> void:
+	if Grand.has(one["kind"]):
+		if mode == 0:
+			Grand.hang(v, one)
+		return
 	var see := Rect2(v._view.position + Vector2(v._ox, v._oy), v._view.size)
 	var all := pieces(one)
 	var body := v._iso(v.player.position) + Vector2(v._ox, v._oy)
@@ -1277,6 +1305,9 @@ static func shade(v: IsoView) -> void:
 static func draw_row(v: IsoView, d: int) -> void:
 	for e: Array in v.air_rows.get(d, []):
 		if e.size() == 1:
+			if e[0] is Dictionary:
+				Grand.badge(v, e[0])
+				continue
 			_draw_sign(v, e[0])
 			continue
 		var art := Art.at(e[0])
@@ -1335,6 +1366,8 @@ static func talls(world: WorldMap, sec: Sector) -> Array:
 	var out: Array = []
 	if one.is_empty():
 		return out
+	if Grand.has(one["kind"]):
+		return Grand.talls(world, sec, one)
 	var note := func(r: Rect2i, high: float) -> void:
 		out.append([r, world.iso_t(r.position.x, r.end.y).x, world.iso_t(r.end.x, r.position.y).x, world.iso_t(r.position.x, r.position.y).y, high])
 	if sec.place == "air_term":
@@ -1362,5 +1395,7 @@ static func talls(world: WorldMap, sec: Sector) -> Array:
 
 ## 지도의 한 점 (칸 좌표)
 static func tint(one: Dictionary, c: Vector2i) -> Color:
+	if Grand.has(one["kind"]):
+		return Grand.tint(one, c)
 	var p := local(one, c)
 	return [Color("7f9a5c"), Color("4c4f54"), Color("83868a"), Color("b4b2a9"), Color("e9ecee"), Color("d6cfb8"), Color("c4bfb0"), Color("9a978e"), Color("a8946e"), Color("2f5f73"), Color("77746c"), Color("a08a66")][surf(one, p.x, p.y)]

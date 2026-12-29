@@ -30,6 +30,7 @@ var zoom := 16.0
 var _view: Control
 var _far: ImageTexture              # 굵은 그림
 var _full: Image                    # 온 땅을 다 그린 것 (한 번만 만들어요)
+var _rails: Array[PackedVector2Array] = []      # 지상 철길 (railway.gd의 sketch)
 var _near := {}                     # 도시 번호 → ImageTexture (만드는 중이면 null)
 var _jobs := {}                     # 도시 번호 → 일꾼 번호
 var _drag := false
@@ -255,6 +256,7 @@ func _paint() -> void:
 			continue
 		if not _jobs.has(i) and _near[i] is ImageTexture:
 			v.draw_texture_rect(_near[i], Rect2(float(t["x"]) - r, float(t["y"]) - r, r * 2.0 + 1.0, r * 2.0 + 1.0), false)
+	_paint_rails(plan)
 	if underground != null and underground.known:
 		_paint_metro(plan)
 	v.draw_set_transform_matrix(Transform2D.IDENTITY)
@@ -270,6 +272,18 @@ func _paint() -> void:
 	v.draw_colored_polygon(PackedVector2Array([Vector2(10, 0), Vector2(-7, 6.5), Vector2(-3, 0), Vector2(-7, -6.5)]), Color("ff4d3d"))
 	v.draw_set_transform_matrix(Transform2D.IDENTITY)
 	_say(Vector2(14, v.size.y - 14), "끌어서 옮긴다.  휠로 확대한다.  두 번 누르면 내 자리로 온다.", 14, Color(1, 1, 1, 0.62))
+
+
+## 지상 철길: 짙은 줄에 흰 토막
+func _paint_rails(plan: Region) -> void:
+	if _rails.is_empty():
+		_rails = Railway.sketch(plan)
+	for line in _rails:
+		_view.draw_polyline(line, Color("2c2a2a"), maxf(0.09, 3.0 / zoom))
+	if zoom >= 2.6:
+		for line in _rails:
+			if line.size() < 3 or zoom >= 9.0:
+				_view.draw_line(line[0], line[0].lerp(line[-1] if line.size() < 3 else line[1], 0.5), Color("f0ece0"), maxf(0.04, 1.3 / zoom))
 
 
 func _paint_metro(plan: Region) -> void:
@@ -301,14 +315,14 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 		var at := to * (Vector2(plan.park["castle"]) + Vector2(0.5, 0.5)) - Vector2(wide * 0.5, 12.0)
 		taken.append(Rect2(at - Vector2(4, 17), Vector2(wide + 8, 23)))
 		_say(at, Park.NAME, 17, Color("ffd0ec"))
-	for one: Dictionary in plan.airports + plan.bases + plan.harbors if zoom >= 4.5 else []:
+	for one: Dictionary in plan.airports + plan.bases + plan.harbors + plan.grands if zoom >= 4.5 else []:
 		var spot := Vector2(one["at"]) + Vector2(one["size"]) * 0.5
 		if maps.shows(Vector2i(spot)):
 			var what := Airport.title(one)
 			var wide := font().get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 			var at := to * spot - Vector2(wide * 0.5, 0.0)
 			taken.append(Rect2(at - Vector2(4, 17), Vector2(wide + 8, 23)))
-			_say(at, what, 17, Color("bfe6ff") if one["kind"] in ["port", "quay"] else Color("ffc0a8"))
+			_say(at, what, 17, Color("bfe6ff") if one["kind"] in ["port", "quay", "rail"] else Color("ffc0a8"))
 	if zoom >= 5.0:
 		for key: Vector2i in plan.places:
 			var kind: String = plan.places[key]

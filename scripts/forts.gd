@@ -905,7 +905,7 @@ func _watch(key: Vector2i, dt: float) -> void:
 			s.fire = fire
 	# 문
 	# 궤도차는 빨라서 멀리서부터 알아보고 열어요
-	var rolling := player.vehicle != null and player.vehicle.kind == "handcar"
+	var rolling := player.vehicle != null and player.vehicle.kind in Railcar.KINDS
 	var by_gate := d < NEAR_GATE * (4.0 if rolling else 1.0) and player.level == 0 and not gone
 	if by_gate and player.vehicle == null:
 		near_gate = key

@@ -250,6 +250,8 @@ const TYPES := {
 		"roof": Color("5a6a74"), "wall": Color("c8c0b0"), "floor": Color("8f9692")},
 	"teamstore": {"name": "구단 상점", "sign": true, "split": 1, "rooms": ["fashion", "storage"], "floors": [1, 1],
 		"roof": Color("5a5f68"), "wall": Color("c4b49a"), "floor": Color("a8a49a")},
+	"railhouse": {"name": "역사", "sign": true, "split": 1, "rooms": ["lounge", "office", "storage"], "upper": ["bedroom", "office"], "floors": [1, 2], "pitched": true,
+		"roof": Color("6a5a50"), "wall": Color("c4b08a"), "floor": Color("8f7a5e")},
 	"terminal": {"name": "공항 터미널", "sign": true, "split": 1, "rooms": ["lounge", "foodcourt", "office", "lounge"],
 		"roof": Color("8a949c"), "wall": Color("c4ccd0"), "floor": Color("8a8e90")},
 	"hangar": {"name": "격납고", "sign": true, "split": 3, "rooms": ["hangarhall"],

@@ -1,5 +1,6 @@
 class_name Railcar
 extends RefCounted
+## 선로 위를 달리는 것들: 수동 궤도차와, 기름으로 가는 기동차 (지상의 철길은 railway.gd).
 ## 수동 궤도차: 손잡이를 번갈아 눌러서 선로 위를 달리는 수레 (Vehicle의 "handcar").
 ##  - 선로(subway.gd의 tracks)만 따라가요. 핸들은 없고, 갈림길에서 A / D로 몸을 기울인 쪽으로 가요.
 ##  - 연료가 안 드는 대신 숨이 차요. 일행이 함께 저으면 더 빠르고 덜 지쳐요.
@@ -8,6 +9,7 @@ extends RefCounted
 
 const TILE := 48.0
 const S := 64.0
+const KINDS: Array[String] = ["handcar", "railbus"]
 const LONG := 1.12                    # 가운데에서 앞 끝까지 (칸)
 const LEAN := 2.5                     # 기울인 쪽을 기억하는 시간(초)
 const COAST := 0.16                   # 손을 떼면 줄어드는 힘 (가속의 몇 배). 쇠바퀴라 오래 굴러가요
@@ -19,8 +21,10 @@ const DRAWING := "기름때 묻은 도면\n\n수동 궤도차. 두 사람이 마
 
 ## 이 땅속 자리의 구역에 놓인 선로들
 static func _lines(world: WorldMap, key: Vector2i) -> Array[PackedVector2Array]:
-	if key.y >= 0 or world.plan == null:
+	if world.plan == null or world.test_map:
 		return [] as Array[PackedVector2Array]
+	if key.y >= 0:
+		return Railway.tracks(world.plan, key)
 	return Subway.tracks(int(world.plan.rails.get(Subway.up(key), 0)))
 
 
@@ -155,15 +159,22 @@ static func fork(world: WorldMap, on: Dictionary, dir: float, lean: float) -> Di
 
 ## 이 자리에 이 방향으로 놓을 수 있는지: 수레가 덮는 칸들이 비어 있어야 해요
 static func clear(world: WorldMap, v: Vehicle, at: Vector2, way: Vector2) -> bool:
-	for k: float in [-0.95, -0.45, 0.0, 0.45, 0.95]:
-		if not _open(world, v, at + way * k * TILE, way):
+	var far := _long(v) - 0.17
+	var n := maxi(2, ceili(far / 0.5))
+	for i in range(-n, n + 1):
+		if not _open(world, v, at + way * far * i / n * TILE, way):
 			return false
 	return true
 
 
+## 가운데에서 앞 끝까지 (칸)
+static func _long(v: Vehicle) -> float:
+	return LONG if v == null or v.kind == "handcar" else float(v.stats()["len"]) * 0.5 + 0.15
+
+
 static func _open(world: WorldMap, v: Vehicle, at: Vector2, way: Vector2) -> bool:
-	var side := Vector2(-way.y, way.x) * 0.36 * TILE
-	for k: float in [-1.0, 1.0]:
+	var side := Vector2(-way.y, way.x) * (0.36 if v == null or v.kind == "handcar" else 0.8) * TILE
+	for k: float in [-1.0, 0.0, 1.0]:
 		var c := world.cell_of(at + side * k)
 		if not WorldMap.GROUND.contains(world.tile_at(c)) or world.parked.has(c) and world.parked[c] != v:
 			return false
@@ -190,9 +201,12 @@ static func step(v: Vehicle, delta: float, gas: float, steer: float) -> void:
 	var lean := v.lean if v.lean_t > 0.0 else 0.0
 
 	# 젓기: 혼자면 숨이 차고, 함께 저으면 빨라져요. 지치면 반도 못 내요
+	var engine := v.kind == "railbus"
 	var hands := 1 + mini(1, v.crew())
 	var top: float = st["speed"] * (1.0 if hands == 1 else 1.22)
-	if v.rider.exhausted:
+	if engine:
+		top = v.thrust(gas)
+	elif v.rider.exhausted:
 		top *= 0.5
 	if v.broken():
 		top = 0.0
@@ -202,9 +216,13 @@ static func step(v: Vehicle, delta: float, gas: float, steer: float) -> void:
 		v.speed = move_toward(v.speed, 0.0, accel * 3.2 * delta)      # 발 브레이크
 	elif gas != 0.0 and absf(v.speed) <= top:
 		v.speed = move_toward(v.speed, top * gas, accel * delta)
-		v.rider.stamina = maxf(0.0, v.rider.stamina - st["pump"] * delta / hands)
-		if v.rider.stamina <= 0.0:
-			v.rider.exhausted = true
+		if engine:
+			if top > 0.0:
+				v.fuel = maxf(0.0, v.fuel - delta * Books.fuel_factor(st["skill"], v.skill_level()))
+		else:
+			v.rider.stamina = maxf(0.0, v.rider.stamina - st["pump"] * delta / hands)
+			if v.rider.stamina <= 0.0:
+				v.rider.exhausted = true
 	else:
 		v.speed = move_toward(v.speed, 0.0, accel * COAST * delta * (4.0 if absf(v.speed) > top else 1.0))
 
@@ -219,7 +237,7 @@ static func step(v: Vehicle, delta: float, gas: float, steer: float) -> void:
 		left -= part
 		on = fork(world, on, dir, lean)
 		var next := advance(world, on, part * dir, lean)
-		var tip := advance(world, next, LONG * dir, lean) if not next.is_empty() else {}
+		var tip := advance(world, next, _long(v) * dir, lean) if not next.is_empty() else {}
 		if next.is_empty() or tip.is_empty() or not _open(world, v, tip["at"], tip["way"]):
 			_bump(v, tip)
 			break
@@ -265,14 +283,20 @@ static func _clack(v: Vehicle, gone: float, delta: float) -> void:
 
 ## 앞에 갈림길이 보이면 한 번 말해 줘요. 노선도를 외웠으면 어느 쪽이 어디인지도 알아요
 static func _warn(v: Vehicle, on: Dictionary, dir: float) -> void:
-	if v.told == on["key"] or absf(v.speed) < 60.0:
+	if v.told == on["key"] or absf(v.speed) < 60.0 or v.world.plan.ports.has(on["key"]):
 		return
 	var ways := choices(v.world, on, dir)
 	if ways.size() < 2:
 		return
 	v.told = on["key"]
 	var text := "앞에서 선로가 갈라진다"
-	if v.rider.underground != null and v.rider.underground.known:
+	if on["key"].y >= 0:
+		var said: PackedStringArray = []
+		for w: Array in ways:
+			var to := Railway.next_stop(v.world.plan, on["key"], w[1])
+			said.append("%s %s" % [["왼쪽은", "곧장 가면", "오른쪽은"][int(w[0]) + 1], to if to != "" else "막다른 길"])
+		text += ". " + ", ".join(said)
+	elif v.rider.underground != null and v.rider.underground.known:
 		var said: PackedStringArray = []
 		for w: Array in ways:
 			var stops := Subway.next_stops(v.world.plan, Subway.up(on["key"]), w[1])
@@ -326,7 +350,7 @@ static func site(world: WorldMap, cell: Vector2i, look: Vector2) -> Dictionary:
 		if not clear(world, null, on["at"], on["way"]):
 			return {"why": "선로 위에 걸리는 게 있다"}
 		return on
-	return {"why": "땅속의 선로 위에 놓아야 한다"}
+	return {"why": "선로 위에 놓아야 한다"}
 
 
 ## 옆 선로의 빈자리. 없으면 빈 사전

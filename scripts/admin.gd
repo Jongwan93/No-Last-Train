@@ -324,7 +324,7 @@ func rows(tab: int) -> Array:
 			for skill in Books.ORDER:
 				for lv in range(1, Books.MAX_LEVEL + 1):
 					ids.append("book:%s%d" % [skill, lv])
-		8: return Vehicle.KINDS.keys().filter(func(k: String) -> bool: return not k in ["horse", "handcar"]).map(func(k: String) -> Array: return [Vehicle.KINDS[k]["name"], k])
+		8: return Vehicle.KINDS.keys().filter(func(k: String) -> bool: return not k in ["horse", "handcar", "railbus"]).map(func(k: String) -> Array: return [Vehicle.KINDS[k]["name"], k])
 		9: return spots()
 	return ids.map(func(id: String) -> Array: return ["돈" if id == "money" else Gear.label(id), id])
 

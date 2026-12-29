@@ -1,0 +1,889 @@
+class_name Grand
+extends RefCounted
+## 덩이로 짓는 아주 큰 건물들: 중앙역(stations.gd)처럼 여러 구역에 걸치고, 안에 걸어 들어가면 지붕이 걷히는 것들.
+## 도면을 돌리고 바닥을 칠하는 틀은 공항과 같이 써요 (airport.gd): u = 도시와 나란한 쪽, v = 도시 쪽에서 안으로.
+## 건물은 네모난 덩이(block)를 겹쳐서 만들어요. 나중에 적은 덩이가 앞의 것을 덮어요.
+##   r = 자리(도면의 칸), z = 처마 높이, roof = 지붕의 모양, rise = 처마에서 꼭대기까지, top = 지붕의 재료, tint = 지붕 색
+##   skin, tone = 벽의 생김새와 색 둘, face = 쪽마다 다른 벽 {"n": [생김새, 색들]}, solid = 속이 찬 것, over = 다른 덩이 위에 얹힌 것,
+##   lift = 기둥 위에 뜬 지붕 (아래로 다녀요), open = 벽 없이 트인 쪽들 ("nsew"의 글자. n = v가 작은 쪽, w = u가 작은 쪽), gate = 트인 쪽에서 벽이 시작하는 높이
+## book은 다른 스레드에서도 불리니 노드를 건드리면 안 돼요.
+
+const CUT_LOW := 30.0                  # 안에 있을 때 앞쪽 벽을 남기는 높이
+const CUT_BACK := 168.0                # 안에서 보이는 뒷벽
+const NONE := 0
+const WALL := 1                        # 칸의 갈래: 1 바깥벽, 2 칸막이, 3 기둥
+const PART := 2
+const POST := 3
+
+static var _books := {}
+static var _sheets := {}
+static var _lock := Mutex.new()
+
+
+static func has(kind: String) -> bool:
+	return kind in ["rail"]
+
+
+## 이 자리의 덩이와 문과 간판. 한 번만 만들어요
+static func book(one: Dictionary) -> Dictionary:
+	var name := Airport._name(one)
+	_lock.lock()
+	var got: Dictionary = _books.get(name, {})
+	_lock.unlock()
+	if not got.is_empty():
+		return got
+	match one["kind"]:
+		"rail": got = Stations.book(one)
+	for key: String in ["blocks", "doors", "walls", "posts", "signs", "floors", "marks"]:
+		if not got.has(key):
+			got[key] = []
+	_lock.lock()
+	if _books.size() > 60:
+		_books.clear()
+	_books[name] = got
+	_lock.unlock()
+	return got
+
+
+static func title(one: Dictionary) -> String:
+	match one["kind"]:
+		"rail": return Stations.title(one)
+	return one["name"]
+
+
+static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary, plan: Region) -> void:
+	var sh := sheet(one, s.key)
+	var mask: PackedByteArray = sh["mask"]
+	var floor_of: PackedByteArray = sh["floor"]
+	for y in 64:
+		var from := 0
+		for x in 65:                         # 같은 바닥이 이어진 만큼을 한 번에 칠해요
+			var what := floor_of[y * 64 + x] if x < 64 else 255
+			if x > 0 and what != floor_of[y * 64 + from]:
+				var was := floor_of[y * 64 + from]
+				if was != Airport.GRASS:
+					s._paint.append([Rect2i(s.ox + from, s.oy + y, x - from, 1), Sector.ASPHALT if was in [Airport.ROAD, Airport.LOT] else Sector.WALK])
+				from = x
+			if x == 64:
+				break
+			var i := y * 64 + x
+			s.tiles[i] = "," if what == Airport.GRASS else "."
+			if mask[i] == 1:
+				var c := Vector2i(s.ox + x, s.oy + y)
+				s.set_tile(c, "J")
+				s.things[c] = {"id": "airwall", "rot": 0, "under": ".", "low": true}
+	match one["kind"]:
+		"rail": Stations.lay(s, rng, one, plan)
+
+
+## 구역 하나의 칸표: mask (0 바깥, 1 벽, 3 지붕 있는 안, 4 처마 밑), who = 덩이의 번호 + 1, part = 칸의 갈래, floor = 바닥의 갈래
+static func sheet(one: Dictionary, key: Vector2i) -> Dictionary:
+	var name := "%s:%s" % [Airport._name(one), key]
+	_lock.lock()
+	var got: Dictionary = _sheets.get(name, {})
+	_lock.unlock()
+	if not got.is_empty():
+		return got
+	got = _raster(one, key)
+	_lock.lock()
+	if _sheets.size() > 160:
+		_sheets.clear()
+	_sheets[name] = got
+	_lock.unlock()
+	return got
+
+
+static func _raster(one: Dictionary, key: Vector2i) -> Dictionary:
+	var b := book(one)
+	var mask := PackedByteArray()
+	var who := PackedByteArray()
+	var part := PackedByteArray()
+	mask.resize(4096)
+	who.resize(4096)
+	part.resize(4096)
+	var box := Rect2i(key * 64, Vector2i(64, 64))
+	var floor_of := PackedByteArray()
+	floor_of.resize(4096)
+	for e: Array in b["floors"]:
+		var at := Airport.area(one, e[0]).intersection(box)
+		for y in range(at.position.y, at.end.y):
+			for x in range(at.position.x, at.end.x):
+				floor_of[(y & 63) * 64 + (x & 63)] = e[1]
+	var blocks: Array = b["blocks"]
+	var empty := true
+	for n in blocks.size():
+		var e: Dictionary = blocks[n]
+		var r: Rect2i = e["r"]
+		var at := Airport.area(one, r).intersection(box)
+		if not at.has_area():
+			continue
+		empty = false
+		var open: String = e.get("open", "")
+		for y in range(at.position.y, at.end.y):
+			for x in range(at.position.x, at.end.x):
+				var i := (y & 63) * 64 + (x & 63)
+				if e.has("over"):
+					who[i] = n + 1
+					continue
+				if e.has("lift"):
+					if mask[i] == 0:
+						mask[i] = 4
+						who[i] = n + 1
+					continue
+				who[i] = n + 1
+				part[i] = NONE
+				if e.has("solid"):
+					mask[i] = 1
+					part[i] = WALL
+					continue
+				var p := Airport.local(one, Vector2i(x, y))
+				var edge := p.y == r.position.y and not "n" in open or p.y == r.end.y - 1 and not "s" in open or p.x == r.position.x and not "w" in open or p.x == r.end.x - 1 and not "e" in open
+				mask[i] = 1 if edge else 3
+				part[i] = WALL if edge else NONE
+	if empty:
+		return {"mask": mask, "who": who, "part": part, "floor": floor_of, "empty": true}
+	for e: Array in [[b["walls"], PART], [b["doors"], NONE], [b["posts"], POST]]:
+		for r: Rect2i in e[0]:
+			var at := Airport.area(one, r).intersection(box)
+			for y in range(at.position.y, at.end.y):
+				for x in range(at.position.x, at.end.x):
+					var i := (y & 63) * 64 + (x & 63)
+					if who[i] == 0 or blocks[who[i] - 1].has("solid") or mask[i] == 4:
+						continue
+					if e[1] == PART and mask[i] == 1:
+						continue
+					mask[i] = 3 if e[1] == NONE else 1
+					part[i] = e[1]
+	return {"mask": mask, "who": who, "part": part, "floor": floor_of}
+
+
+## 이 도면 자리의 바닥. 나중에 적은 네모가 앞의 것을 덮어요
+static func surf(one: Dictionary, u: int, v: int) -> int:
+	var all: Array = book(one)["floors"]
+	for i in range(all.size() - 1, -1, -1):
+		if (all[i][0] as Rect2i).has_point(Vector2i(u, v)):
+			return all[i][1]
+	return Airport.GRASS
+
+
+## 지도의 한 점
+static func tint(one: Dictionary, c: Vector2i) -> Color:
+	var p := Airport.local(one, c)
+	for b: Dictionary in book(one)["blocks"]:
+		if (b["r"] as Rect2i).has_point(p) and not b.has("lift"):
+			return Color(b.get("tint", "8a9094"))
+	return {Airport.GRASS: Color("7f9a5c"), Airport.ROAD: Color("8d8a80"), Airport.LOT: Color("9a978e"), Stations.BALLAST: Color("7d766b")}.get(surf(one, p.x, p.y), Color("c4bfb0"))
+
+
+static func mask_at(one: Dictionary, c: Vector2i) -> int:
+	return sheet(one, Vector2i(c.x >> 6, c.y >> 6))["mask"][(c.y & 63) * 64 + (c.x & 63)]
+
+
+## 이 칸의 [mask, who, part]. 이 자리의 바깥이면 모두 0
+static func _at(one: Dictionary, sh: Dictionary, key: Vector2i, c: Vector2i) -> Vector3i:
+	if c.x >> 6 != key.x or c.y >> 6 != key.y:
+		if not Rect2i(one["at"], one["size"]).has_point(Vector2i(c.x >> 6, c.y >> 6)):
+			return Vector3i.ZERO
+		sh = sheet(one, Vector2i(c.x >> 6, c.y >> 6))
+	var i := (c.y & 63) * 64 + (c.x & 63)
+	return Vector3i(sh["mask"][i], sh["who"][i], sh["part"][i])
+
+
+## 지도의 점(칸) → 도면의 점
+static func flat(one: Dictionary, p: Vector2) -> Vector2:
+	var d := p - Vector2(one["at"]) * 64.0
+	var far := Vector2(one["size"]) * 64.0
+	return [d, Vector2(d.y, d.x), Vector2(d.x, far.y - d.y), Vector2(d.y, far.x - d.x)][one["face"]]
+
+
+## 화면을 보는 두 벽(0 = +y, 1 = +x)이 도면에서 어느 쪽인지
+static func side(one: Dictionary, k: int) -> String:
+	return [["s", "e"], ["e", "s"], ["n", "e"], ["e", "n"]][one["face"]][k]
+
+
+# ---------------------------------------------------------------- 지붕의 높이
+
+static func high(b: Dictionary, p: Vector2) -> float:
+	var r: Rect2i = b["r"]
+	var z: float = b["z"]
+	var up: float = b.get("rise", 0.0)
+	if up == 0.0:
+		return z
+	var x := clampf((p.x - r.position.x) / r.size.x, 0.0, 1.0)
+	var y := clampf((p.y - r.position.y) / r.size.y, 0.0, 1.0)
+	match String(b["roof"]):
+		"arch_u": return z + up * sqrt(maxf(0.0, 1.0 - (2.0 * y - 1.0) * (2.0 * y - 1.0)))      # 등마루가 u를 따라가는 둥근 지붕
+		"arch_v": return z + up * sqrt(maxf(0.0, 1.0 - (2.0 * x - 1.0) * (2.0 * x - 1.0)))
+		"vault_u", "vault_v":              # 둥근 지붕 여럿이 나란히
+			var k := fposmod((y if b["roof"] == "vault_u" else x) * float(b["n"]), 1.0)
+			return z + up * sqrt(maxf(0.0, 1.0 - (2.0 * k - 1.0) * (2.0 * k - 1.0)))
+		"ogee_u", "ogee_v":                # 가운데가 뾰족한 아치
+			var k := absf(2.0 * (y if b["roof"] == "ogee_u" else x) - 1.0)
+			return z + up * (0.62 * sqrt(1.0 - k * k) + 0.38 * (1.0 - k))
+		"gable_u": return z + up * (1.0 - absf(2.0 * y - 1.0))
+		"gable_v": return z + up * (1.0 - absf(2.0 * x - 1.0))
+		"saw_u", "saw_v":                  # 박공이 줄줄이
+			var k := fposmod((y if b["roof"] == "saw_u" else x) * float(b["n"]), 1.0)
+			return z + up * (1.0 - absf(2.0 * k - 1.0))
+		"fly_u": return z + up * absf(2.0 * y - 1.0)      # 가운데가 낮은 나비 지붕
+		"fly_v": return z + up * absf(2.0 * x - 1.0)
+		"wave_u": return z + up * (0.5 + 0.5 * sin(p.x * TAU / float(b.get("n", 48))))
+		"sweep_u": return z + up * (0.35 * sin(PI * x) + 0.65 * sin(PI * y) * (0.6 + 0.4 * sin(PI * x)))
+		"spire": return z + up * minf(1.0 - absf(2.0 * x - 1.0), 1.0 - absf(2.0 * y - 1.0))
+		"dome": return z + up * sqrt(maxf(0.0, 1.0 - (2.0 * x - 1.0) * (2.0 * x - 1.0) - (2.0 * y - 1.0) * (2.0 * y - 1.0)))
+	var d := minf(minf(p.x - r.position.x, r.end.x - p.x), minf(p.y - r.position.y, r.end.y - p.y))
+	match String(b["roof"]):
+		"hip": return z + up * clampf(d / (mini(r.size.x, r.size.y) * 0.5), 0.0, 1.0)
+		"mansard": return z + up * clampf(d / 4.0, 0.0, 1.0)
+		"giwa":                            # 처마가 들린 기와지붕
+			var k := clampf(d / (mini(r.size.x, r.size.y) * 0.5), 0.0, 1.0)
+			var corner := maxf(0.0, 1.0 - Vector2(minf(p.x - r.position.x, r.end.x - p.x), minf(p.y - r.position.y, r.end.y - p.y)).length() / 7.0)
+			return z + up * pow(k, 1.35) + 34.0 * corner * corner
+	return z
+
+
+## 이 칸에 선 것의 높이 (나를 가리는지 볼 때)
+static func top_at(one: Dictionary, c: Vector2i) -> float:
+	if not Rect2i(one["at"], one["size"]).has_point(Vector2i(c.x >> 6, c.y >> 6)):
+		return 0.0
+	var n: int = sheet(one, Vector2i(c.x >> 6, c.y >> 6))["who"][(c.y & 63) * 64 + (c.x & 63)]
+	return high(book(one)["blocks"][n - 1], flat(one, Vector2(c) + Vector2(0.5, 0.5))) if n > 0 else 0.0
+
+
+## 0 지붕 덮음, 1 안에 들어옴, 2 뒤에 서 있어서 벽을 낮춤
+static func mode(one: Dictionary, here: Vector2i) -> int:
+	if Rect2i(one["at"], one["size"]).has_point(Vector2i(here.x >> 6, here.y >> 6)) and mask_at(one, here) == 3:
+		return 1
+	for i in range(1, 26):
+		if top_at(one, here + Vector2i(i, i)) > i * 32.0 - 24.0:
+			return 2
+	return 0
+
+
+# ---------------------------------------------------------------- 그리기
+
+## 이 칸에 든 건물 조각 (venue.gd의 put이 여덟 칸씩 묶어 만들어 둬요)
+static func cell(v: IsoView, one: Dictionary, c: Vector2i, how: int) -> void:
+	var key := Vector2i(c.x >> 6, c.y >> 6)
+	var sh := sheet(one, key)
+	if sh.has("empty"):
+		return
+	var me := _at(one, sh, key, c)
+	if me.y == 0:
+		return
+	if how != 0:
+		_cut(v, one, sh, key, c, me, how)
+		return
+	var blocks: Array = book(one)["blocks"]
+	var b: Dictionary = blocks[me.y - 1]
+	var o := Vector2(c)
+	var uv: Array[Vector2] = [flat(one, o), flat(one, o + Vector2(1, 0)), flat(one, o + Vector2(1, 1)), flat(one, o + Vector2(0, 1))]
+	var z: Array[float] = [high(b, uv[0]), high(b, uv[1]), high(b, uv[2]), high(b, uv[3])]
+	if b.has("lift"):
+		_post(v, b, c, Airport.local(one, c), z[2])
+	for k in 2:
+		var d := Vector2i.DOWN if k == 0 else Vector2i.RIGHT
+		var to := _at(one, sh, key, c + d)
+		if to.y == me.y:
+			continue
+		var i := 3 if k == 0 else 2          # 벽의 왼쪽 끝과 오른쪽 끝 모서리
+		var j := 2 if k == 0 else 1
+		var low := Vector2.ZERO
+		if to.y > 0 and not blocks[to.y - 1].has("lift"):
+			var nb: Dictionary = blocks[to.y - 1]
+			low = Vector2(high(nb, uv[i]), high(nb, uv[j]))
+		if z[i] <= low.x + 0.5 and z[j] <= low.y + 0.5:
+			continue
+		var at := side(one, k)
+		var gate := 0.0
+		if b.has("lift"):
+			gate = maxf(0.0, minf(z[i], z[j]) - float(b["lift"]))
+		elif at in String(b.get("open", "")):
+			gate = b["gate"]
+		_wall(v, b, at, v._iso_t(c.x + (0 if k == 0 else 1), c.y + 1), v._iso_t(c.x + 1, c.y + (1 if k == 0 else 0)), uv[i], uv[j], Vector2(maxf(low.x, gate), maxf(low.y, gate)), Vector2(z[i], z[j]), k, me.x == 3 and me.z == NONE and gate == 0.0 and to.x in [0, 4])
+	_roof(v, b, c, uv, z)
+	# 지붕의 앞쪽 끝을 따라 두른 띠
+	for k in 2:
+		var to := _at(one, sh, key, c + (Vector2i.DOWN if k == 0 else Vector2i.RIGHT))
+		if to.y != me.y:
+			var i := 3 if k == 0 else 2
+			var j := 2 if k == 0 else 1
+			var p := v._iso_t(c.x + (0 if k == 0 else 1), c.y + 1) - Vector2(0, z[i])
+			var q := v._iso_t(c.x + 1, c.y + (1 if k == 0 else 0)) - Vector2(0, z[j])
+			v._m.line(p, q, Color(b.get("trim", "d8d2c2")).darkened(0.0 if k == 0 else 0.15), 4.0)
+
+
+## 뜬 지붕을 받치는 기둥
+static func _post(v: IsoView, b: Dictionary, c: Vector2i, p: Vector2i, z: float) -> void:
+	var r: Rect2i = b["r"]
+	var step: Vector2i = b.get("step", Vector2i(8, 0))
+	var d := p - r.position
+	var along := posmod(d.x, step.x) == step.x / 2 if r.size.x >= r.size.y else posmod(d.y, step.x) == step.x / 2
+	var mid := d.y == r.size.y / 2 if r.size.x >= r.size.y else d.x == r.size.x / 2
+	if step.y > 0:                       # 앞줄과 뒷줄 두 줄로
+		mid = d.y in [step.y, r.size.y - 1 - step.y] if r.size.x >= r.size.y else d.x in [step.y, r.size.x - 1 - step.y]
+	if not along or not mid:
+		return
+	var col := Color(b.get("post", "5b666c"))
+	var g := v._iso_t(c.x + 0.5, c.y + 0.5)
+	v._m.poly(PackedVector2Array([g + Vector2(-6, 0), g + Vector2(6, 0), g + Vector2(6, -z), g + Vector2(-6, -z)]), col)
+	v._m.poly(PackedVector2Array([g + Vector2(1, 0), g + Vector2(6, 0), g + Vector2(6, -z), g + Vector2(1, -z)]), col.darkened(0.25))
+	for s: float in [-1.0, 1.0]:
+		v._m.line(g + Vector2(0, -z + 34), g + Vector2(26 * s, -z + 4), col.darkened(0.1), 4.0)
+
+
+## 안에 있거나 뒤에 섰을 때: 지붕 없이 낮은 벽만
+static func _cut(v: IsoView, one: Dictionary, sh: Dictionary, key: Vector2i, c: Vector2i, me: Vector3i, how: int) -> void:
+	if me.x != 1:
+		return
+	var b: Dictionary = book(one)["blocks"][me.y - 1]
+	var g := v._iso_t(c.x + 0.5, c.y + 0.5)
+	if me.z == POST:                      # 쇠기둥
+		var col := Color(b.get("post", "56636a"))
+		var tall := 150.0 if how == 1 else 40.0
+		v._m.poly(PackedVector2Array([g + Vector2(-13, 0), g + Vector2(0, 7), g + Vector2(13, 0), g + Vector2(13, -14), g + Vector2(0, -20), g + Vector2(-13, -14)]), col.darkened(0.2))
+		v._m.poly(PackedVector2Array([g + Vector2(-7, 0), g + Vector2(0, 3), g + Vector2(0, -tall), g + Vector2(-7, -tall)]), col.lightened(0.08))
+		v._m.poly(PackedVector2Array([g + Vector2(0, 3), g + Vector2(7, 0), g + Vector2(7, -tall), g + Vector2(0, -tall)]), col.darkened(0.25))
+		return
+	var up := _low(one, sh, key, c, me, how)
+	var top := Color(b.get("trim", "d8d2c2")) if me.z != PART else Color("c9c4b8")
+	if b.has("solid"):
+		top = Color(b["tone"][0]).darkened(0.45)
+	var a := v._iso_t(c.x, c.y) - Vector2(0, up)
+	var e := v._iso_t(c.x + 1, c.y) - Vector2(0, up)
+	var s := v._iso_t(c.x + 1, c.y + 1) - Vector2(0, up)
+	var w := v._iso_t(c.x, c.y + 1) - Vector2(0, up)
+	var inner := Color(b.get("inner", "cfc6b4"))
+	for k in 2:
+		var d := c + (Vector2i.DOWN if k == 0 else Vector2i.RIGHT)
+		var to := _at(one, sh, key, d)
+		var low := _low(one, sh, key, d, to, how) if to.x == 1 and to.z != POST else 0.0
+		if low >= up:
+			continue
+		var p := w if k == 0 else s
+		var q := s if k == 0 else e
+		var tone := (inner if to.x == 3 else Color(b["tone"][0])).darkened(0.04 if k == 0 else 0.2)
+		var down := Vector2(0, up - low)
+		v._m.poly(PackedVector2Array([p, q, q + down, p + down]), tone)
+		if up > 100.0:                    # 안에서 보이는 뒷벽: 허리 높이의 띠와 기둥, 창
+			var at := Airport.local(one, c)
+			var n := at.x if side(one, k) in ["n", "s"] else at.y
+			var part := func(k0: float, k1: float, z0: float, z1: float, col: Color) -> void:
+				var x0 := p.lerp(q, k0) + Vector2(0, up)
+				var x1 := p.lerp(q, k1) + Vector2(0, up)
+				v._m.poly(PackedVector2Array([x0 - Vector2(0, z1), x1 - Vector2(0, z1), x1 - Vector2(0, z0), x0 - Vector2(0, z0)]), col)
+			part.call(0.0, 1.0, 0.0, 34.0, tone.darkened(0.2))
+			part.call(0.0, 1.0, 34.0, 37.0, tone.lightened(0.18))
+			match posmod(n, 6):
+				0: part.call(0.2, 0.8, 0.0, up, tone.lightened(0.12))
+				2, 3, 4: part.call(0.04, 0.96, 60.0, 150.0, Color("5b7986").lerp(Color("a9c4cc"), 0.12 * posmod(n * 7 + c.y, 5)))
+	v._m.poly(PackedVector2Array([a, e, s, w]), top)
+
+
+## 낮춘 벽이 이 칸에서 얼마나 높은지. 안에 있을 때 저쪽 벽만 높게 남겨요
+static func _low(one: Dictionary, sh: Dictionary, key: Vector2i, c: Vector2i, me: Vector3i, how: int) -> float:
+	if me.x != 1:
+		return 0.0
+	if me.z == PART:
+		return 62.0
+	if how == 1 and not book(one)["blocks"][me.y - 1].has("solid"):
+		for d: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT]:
+			if _at(one, sh, key, c + d).x == 3 and _at(one, sh, key, c - d).x in [0, 4]:
+				return CUT_BACK
+	return CUT_LOW
+
+
+# ---------------------------------------------------------------- 바닥
+
+## 대리석, 광장의 돌, 승강장, 자갈. 길과 풀밭은 여느 땅처럼 그려요
+static func ground(v: IsoView, x: int, y: int, one: Dictionary) -> bool:
+	var what: int = sheet(one, Vector2i(x >> 6, y >> 6))["floor"][(y & 63) * 64 + (x & 63)]
+	if what < 12 or v.world.building_at(Vector2i(x, y)) >= 0 and v._open >= 0:
+		return false
+	var p := Airport.local(one, Vector2i(x, y))
+	var pts := PackedVector2Array([v._iso_t(x, y), v._iso_t(x + 1, y), v._iso_t(x + 1, y + 1), v._iso_t(x, y + 1)])
+	var from := Vector2(256 + ((x & 7) - (y & 7)) * 32, ((x & 7) + (y & 7)) * 16)
+	var near := Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16)
+	var blot := (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.015
+	var h := Region._hash(x, y)
+	var roofed := mask_at(one, Vector2i(x, y)) in [1, 3]
+	match what:
+		Stations.BALLAST:
+			v._m.tiled(Art.at("sand"), pts, near, Railway.GRAVEL.lightened(0.22).darkened(0.05 + blot * 2.0 + 0.03 * (h % 4)))
+			for i in 3:
+				var g := v._iso_t(x + (h >> i * 3) % 8 / 8.0, y + (h >> (i * 3 + 9)) % 8 / 8.0)
+				v._m.poly(PackedVector2Array([g + Vector2(-2.6, 0), g + Vector2(0, -1.7), g + Vector2(2.6, 0), g + Vector2(0, 1.7)]), Railway.GRAVEL.darkened(0.2) if i else Railway.GRAVEL.lightened(0.24))
+		Stations.MARBLE:                 # 큰 판을 엇갈려 깐 돌바닥에 짙은 띠와 별
+			var a := p.x % 12
+			var b := p.y % 12
+			var col := Color("cfc8b8") if (p.x / 2 + p.y / 2) % 2 else Color("c4bcaa")
+			if a == 0 or b == 0:
+				col = Color("7a6f62")
+			elif absi(a - 6) + absi(b - 6) < 3:
+				col = Color("8f5a48") if (a + b) % 2 else Color("a88a5e")
+			v._m.tiled(Art.at("floor_tile"), pts, near, col.darkened(blot + 0.02 * (h % 3)))
+		Stations.PLAZA:                  # 광장: 짙은 돌로 나눈 네모마다 한가운데에 무늬
+			var a := posmod(p.x - int(one["long"]) * 32, 12)
+			var b := posmod(p.y, 12)
+			var col := Color("a8a296")
+			if a == 0 or b == 0:
+				col = Color("847c70")
+			elif a in [5, 6, 7] and b in [5, 6, 7]:
+				col = Color("94806e")
+			v._m.tiled(Art.at("floor_tile"), pts, near, col.darkened(blot + 0.03 * (h % 4)))
+		_:
+			v._m.tiled(Art.at("floor_bare"), pts, near, Color("bdb9ae").darkened(0.02 + blot + 0.02 * (h % 3)))
+			if (p.x if absi(p.y) % 2 else p.y) % 4 == 0:
+				v._m.line(pts[0], pts[1], Color(0.2, 0.2, 0.18, 0.28), 1.2)
+	# 승강장의 턱: 앞쪽이 자갈이면 옆면이 보여요
+	if what == Stations.PLATFORM:
+		for k in 2:
+			var c := Vector2i(x, y) + (Vector2i.DOWN if k == 0 else Vector2i.RIGHT)
+			var q := Airport.local(one, c)
+			if surf(one, q.x, q.y) == Stations.BALLAST:
+				var a := pts[3] if k == 0 else pts[2]
+				var b := pts[2] if k == 0 else pts[1]
+				v._m.poly(PackedVector2Array([a - Vector2(0, 1), b - Vector2(0, 1), b + Vector2(0, 11), a + Vector2(0, 11)]), Color("77736a") if k == 0 else Color("5c5952"))
+	if v.world.season == 3 and not roofed:
+		v._m.tiled(Art.at("slush"), pts, from, Color.WHITE)
+	elif h % 41 == 0:
+		var c := v._iso_t(x + 0.5, y + 0.5)
+		v._m.line(c + Vector2(-12, 3), c + Vector2(4, -2), Color(0, 0, 0, 0.3), 1.4)
+		v._m.line(c + Vector2(4, -2), c + Vector2(14, 5), Color(0, 0, 0, 0.3), 1.2)
+	if v._seen_growth > 0.02 and not roofed:
+		v._overgrow(x, y, pts, from, h, "k")
+	v._draw_shadow(x, y, pts)
+	return true
+
+
+# ---------------------------------------------------------------- 지붕의 재료
+
+static func _roof(v: IsoView, b: Dictionary, c: Vector2i, uv: Array[Vector2], z: Array[float]) -> void:
+	var pts := PackedVector2Array([v._iso_t(c.x, c.y) - Vector2(0, z[0]), v._iso_t(c.x + 1, c.y) - Vector2(0, z[1]), v._iso_t(c.x + 1, c.y + 1) - Vector2(0, z[2]), v._iso_t(c.x, c.y + 1) - Vector2(0, z[3])])
+	# 해는 화면의 왼쪽 앞에 있어요: +y로 기운 면이 밝고 +x로 기운 면이 어두워요
+	var sy := (z[3] + z[2] - z[0] - z[1]) * 0.5
+	var sx := (z[1] + z[2] - z[0] - z[3]) * 0.5
+	var lit := clampf((-sy * 0.5 + sx * 0.42) / 60.0, -0.32, 0.16)
+	var col := Color(b.get("tint", "8a9094"))
+	var h := Region._hash(c.x, c.y)
+	var top: String = b.get("top", "lead")
+	var u := floori(minf(uv[0].x, uv[2].x))
+	var w := floori(minf(uv[0].y, uv[2].y))
+	var ridge_u: bool = String(b["roof"]).ends_with("_u")
+	var across_x := absf(uv[1].x - uv[0].x) > 0.5      # 화면의 x가 도면의 u인지
+	var n := u if ridge_u else w                        # 등마루를 따라 센 칸
+	if top == "glass":
+		col = col.lerp(Color("d2e6ec"), 0.05 * (h % 5))
+		var spot := Region._hash(c.x / 7 + 31, c.y / 7) % 9      # 깨져 나간 자리는 몰려 있어요
+		if h % (7 if spot == 0 else 110) == 0:
+			col = Color("20292e")
+		elif h % 29 == 0:
+			col = col.darkened(0.22)
+	elif top == "green":
+		col = col.darkened(0.05 * (h % 4))
+	elif top in ["flat", "tin"]:
+		col = col.darkened(0.012 * (h % 4) + 0.03 * ((c.x / 6 + c.y / 6) % 2))
+	else:
+		col = col.darkened(0.025 * (h % 3))
+	col = col.lightened(lit) if lit > 0.0 else col.darkened(-lit)
+	if v.world.season == 3 and top != "glass" and absf(sx) + absf(sy) < 60.0:
+		col = col.lerp(Color("eef3f8"), 0.5 + 0.4 * v._snowed)
+	v._m.poly(pts, col)
+	# 등마루를 따라가는 줄(level)과 비탈을 내려가는 줄(slope)
+	var level: Array = [pts[0], pts[1]] if across_x == ridge_u else [pts[0], pts[3]]
+	var slope: Array = [pts[0], pts[3]] if across_x == ridge_u else [pts[0], pts[1]]
+	var far: Array = [pts[1], pts[2]] if across_x == ridge_u else [pts[3], pts[2]]
+	match top:
+		"glass":
+			v._m.line(level[0], level[1], Color(b.get("bone", "e4e9e8")).darkened(0.18), 1.2)
+			v._m.line(slope[0], slope[1], Color(b.get("bone", "e4e9e8")), 5.0 if posmod(n, 8) == 0 else 1.2)
+		"lead", "copper", "tin", "gold":
+			if posmod(n, 2) == 0:
+				v._m.line(slope[0], slope[1], col.darkened(0.2), 1.4)
+			if posmod(n, 12) == 0:
+				v._m.line(slope[0], slope[1], col.lightened(0.16), 2.4)
+		"slate":
+			v._m.line(level[0], level[1], col.darkened(0.22), 1.3)
+			v._m.line((pts[0] + pts[1]) * 0.5, (pts[2] + pts[3]) * 0.5, col.darkened(0.1), 0.8)
+		"tile", "giwa":
+			for i in 3:
+				var k := (i + 0.5) / 3.0
+				v._m.line((level[0] as Vector2).lerp(level[1], k), (slope[1] as Vector2).lerp(far[1], k), col.darkened(0.3) if i % 2 else col.lightened(0.12), 2.2)
+		"flat":
+			if h % 97 == 0:                  # 환기통
+				var g := (pts[0] + pts[2]) * 0.5
+				v._m.poly(PackedVector2Array([g + Vector2(-13, 0), g + Vector2(0, 7), g + Vector2(0, -14), g + Vector2(-13, -21)]), Color("a7adae"))
+				v._m.poly(PackedVector2Array([g + Vector2(0, 7), g + Vector2(13, 0), g + Vector2(13, -21), g + Vector2(0, -14)]), Color("7f8688"))
+				v._m.poly(PackedVector2Array([g + Vector2(-13, -21), g + Vector2(0, -14), g + Vector2(13, -21), g + Vector2(0, -28)]), Color("c5cacb"))
+
+
+# ---------------------------------------------------------------- 벽의 생김새
+
+## 벽 한 칸. at = 도면에서의 쪽, p, q = 화면에서 왼쪽 아래와 오른쪽 아래, low, up = 왼쪽과 오른쪽 끝의 아래와 위 높이
+static func _wall(v: IsoView, b: Dictionary, at: String, p: Vector2, q: Vector2, a: Vector2, e: Vector2, low: Vector2, up: Vector2, k: int, door: bool) -> void:
+	var r: Rect2i = b["r"]
+	var flat_side := at in ["n", "s"]
+	var s0 := (a.x - r.position.x) if flat_side else (a.y - r.position.y)
+	var s1 := (e.x - r.position.x) if flat_side else (e.y - r.position.y)
+	var long := float(r.size.x if flat_side else r.size.y)
+	var how: Array = b.get("face", {}).get(at, [])
+	var style: String = how[0] if not how.is_empty() else (b["skin"] if gate_of(b, at) == 0.0 else "fan")
+	var tone: Array = how[1] if how.size() > 1 else b["tone"]
+	var dim := 0.0 if k == 0 else 0.17
+	var quad := func(k0: float, k1: float, z0: float, z1: float, col: Color) -> void:
+		var t0 := lerpf(up.x, up.y, k0)
+		var t1 := lerpf(up.x, up.y, k1)
+		var l0 := lerpf(low.x, low.y, k0)
+		var l1 := lerpf(low.x, low.y, k1)
+		if z0 >= maxf(t0, t1) or z1 <= minf(l0, l1):
+			return
+		var x0 := p.lerp(q, k0)
+		var x1 := p.lerp(q, k1)
+		v._m.poly(PackedVector2Array([x0 - Vector2(0, clampf(z1, l0, t0)), x1 - Vector2(0, clampf(z1, l1, t1)), x1 - Vector2(0, clampf(z0, l1, t1)), x0 - Vector2(0, clampf(z0, l0, t0))]), col.darkened(dim))
+	var z: float = b["z"] if gate_of(b, at) == 0.0 else maxf(up.x, up.y)
+	skin(style, quad, s0, s1, long, gate_of(b, at), z, maxf(up.x, up.y), Color(tone[0]), Color(tone[1]), Color(b.get("glow", "e8c878")))
+	if door:                              # 열린 채 멈춘 문
+		quad.call(0.0, 1.0, 0.0, 96.0, Color("141a1e"))
+		quad.call(0.0, 1.0, 96.0, 108.0, Color(tone[0]).lightened(0.2))
+
+
+static func gate_of(b: Dictionary, at: String) -> float:
+	return float(b["gate"]) if at in String(b.get("open", "")) else 0.0
+
+
+## 아치 창이 늘어선 벽. bay = 창 사이, wide = 창의 폭의 절반, foot = 창턱, spring = 아치가 시작하는 높이, rise = 아치의 높이
+static func arches(quad: Callable, s0: float, s1: float, long: float, bay: float, wide: float, foot: float, spring: float, rise: float, sharp: bool, frame: Color, pane: Color) -> void:
+	var n := maxf(1.0, floorf(long / bay))
+	var step := long / n                  # 창이 벽의 가운데에 맞게
+	Venue._each(s0, s1, 0.25, 0.25, func(x0: float, x1: float, i: int) -> void:
+		var x := fposmod((i + 0.5) * 0.25, step) - step * 0.5
+		var no := floori((i + 0.5) * 0.25 / step)
+		var g := absf(x) / (wide + 0.45)
+		if g < 1.0:
+			var up := rise * (1.0 - pow(g, 1.5)) * 1.25 if sharp else rise * sqrt(1.0 - g * g)
+			quad.call(x0, x1, foot - 8.0, spring + up + 8.0, frame)
+		g = absf(x) / wide
+		if g >= 1.0:
+			return
+		var up := rise * (1.0 - pow(g, 1.5)) * 1.25 if sharp else rise * sqrt(1.0 - g * g)
+		quad.call(x0, x1, foot, spring + up, pane.lerp(Color("a9c6cf"), 0.05 * posmod(no * 5 + i / 3, 6)))
+		if posmod(i, 4) == 0 and wide > 1.2:
+			quad.call(x0, lerpf(x0, x1, 0.4), foot, spring + up, frame.darkened(0.25))
+		var z := foot + 44.0
+		while z < spring + up - 10.0:
+			quad.call(x0, x1, z, z + 3.0, frame.darkened(0.25))
+			z += 44.0)
+
+
+## s0, s1 = 벽을 따라 잰 자리, long = 벽의 길이, z0 = 벽이 시작하는 높이, z = 처마, top = 이 칸의 꼭대기. a, b = 색 둘
+static func skin(style: String, quad: Callable, s0: float, s1: float, long: float, z0: float, z: float, top: float, a: Color, b: Color, glow: Color) -> void:
+	match style:
+		"fan":                          # 둥근 지붕의 끝을 막은 유리: 쇠살이 부챗살처럼
+			quad.call(0.0, 1.0, z0, top, b)
+			Venue._each(s0, s1, 1.0, 0.92, func(x0: float, x1: float, i: int) -> void:
+				var y := z0 + 6.0
+				var r := 0
+				while y < top:
+					if Region._hash(i, r) % 19:
+						quad.call(x0, x1, y, y + 33.0, b.lerp(Color("b4ced6"), 0.18 + 0.09 * posmod(i * 5 + r * 3, 6)))
+					y += 36.0
+					r += 1)
+			Venue._each(s0, s1, 6.0, 0.4, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, z0, top, a))
+			quad.call(0.0, 1.0, top - 16.0, top, a.lightened(0.12))
+			quad.call(0.0, 1.0, z0, z0 + 16.0, a)
+			quad.call(0.0, 1.0, z0 + 16.0, z0 + 19.0, a.lightened(0.3))
+			quad.call(0.0, 1.0, z0 + (z - z0) * 0.45, z0 + (z - z0) * 0.45 + 8.0, a)
+		"palace":                       # 잘 다듬은 돌: 높은 아치 창과 납작기둥, 굵은 처마
+			quad.call(0.0, 1.0, z0, top, a)
+			for r in 4:
+				quad.call(0.0, 1.0, z0 + 20.0 + r * 18.0, z0 + 22.0 + r * 18.0, a.darkened(0.18))
+			quad.call(0.0, 1.0, z0, z0 + 14.0, a.darkened(0.25))
+			arches(quad, s0, s1, long, 9.0, 2.7, z0 + 96.0, z * 0.6, z * 0.12, false, a.lightened(0.16), b)
+			var n := maxf(1.0, floorf(long / 9.0))
+			var step := long / n
+			Venue._each(s0, s1, step, 0.55, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, z0 + 84.0, z - 44.0, a.lightened(0.12)))
+			Venue._each(s0 + 0.55, s1 + 0.55, step, 0.55, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, z0 + 84.0, z - 44.0, a.darkened(0.1)))
+			quad.call(0.0, 1.0, z0 + 82.0, z0 + 90.0, a.lightened(0.2))
+			quad.call(0.0, 1.0, z - 44.0, z - 34.0, a.lightened(0.2))
+			Venue._each(s0, s1, 1.0, 0.55, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, z - 20.0, z - 11.0, a.darkened(0.3)))
+			quad.call(0.0, 1.0, z - 11.0, z, a.lightened(0.24))
+			if top > z:                     # 처마 위의 박공
+				quad.call(0.0, 1.0, top - 14.0, top, a.lightened(0.24))
+		"great":                        # 정면 한가운데의 커다란 창: 지붕의 곡선을 그대로 따라가요
+			quad.call(0.0, 1.0, z0, top, a)
+			quad.call(0.0, 1.0, z0, z0 + 14.0, a.darkened(0.25))
+			for r in 5:
+				quad.call(0.0, 1.0, z0 + 20.0 + r * 24.0, z0 + 22.0 + r * 24.0, a.darkened(0.16))
+			arches(quad, s0, s1, long, 6.0, 2.0, z0 + 20.0, z0 + 84.0, 26.0, false, a.lightened(0.2), b)
+			quad.call(0.0, 1.0, z0 + 128.0, z0 + 138.0, a.lightened(0.22))
+			quad.call(0.0, 1.0, z0 + 138.0, z0 + 141.0, a.darkened(0.25))
+			Venue._each(s0, s1, 0.5, 0.5, func(x0: float, x1: float, i: int) -> void:
+				var x := absf((i + 0.5) * 0.5 - long * 0.5) / long
+				if x > 0.36:
+					return
+				quad.call(x0, x1, z0 + 236.0, top - 40.0, a.lightened(0.24))
+				if x > 0.335:
+					return
+				quad.call(x0, x1, z0 + 246.0, top - 54.0, b)
+				var y := z0 + 250.0
+				var r := 0
+				while y < top - 60.0:
+					quad.call(x0, x1, y, minf(y + 27.0, top - 56.0), b.lerp(Color("b4ced6"), 0.16 + 0.08 * posmod((i / 3) * 5 + r * 3, 6)))
+					y += 31.0
+					r += 1
+				if posmod(i, 3) == 0:
+					quad.call(x0, lerpf(x0, x1, 0.45), z0 + 246.0, top - 54.0, a.darkened(0.45))
+				if posmod(i, 18) == 0:
+					quad.call(x0, x1, z0 + 240.0, top - 48.0, a.lightened(0.12)))
+			for d: float in [0.04, 0.4, 0.565, 0.925]:      # 창 양옆의 굵은 기둥
+				if d > 0.36 and d < 0.6:
+					continue
+				Venue._each(s0 - d * long, s1 - d * long, long * 4.0, 1.4, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, z0 + 141.0, top - 22.0, a.lightened(0.14)))
+			quad.call(0.0, 1.0, top - 22.0, top - 14.0, a.darkened(0.2))
+			quad.call(0.0, 1.0, top - 14.0, top, a.lightened(0.26))
+		"gothic":                       # 붉은 벽돌에 하얀 돌띠, 뾰족한 창이 층마다
+			quad.call(0.0, 1.0, z0, top, a)
+			for r in int(z / 16.0) + 1:
+				quad.call(0.0, 1.0, z0 + r * 16.0, z0 + r * 16.0 + 1.2, a.darkened(0.14))
+			quad.call(0.0, 1.0, z0, z0 + 16.0, b.lightened(0.1))
+			arches(quad, s0, s1, long, 6.0, 1.7, z0 + 22.0, z0 + 84.0, 34.0, true, Color("d8c8a4"), b)
+			var rows := maxi(1, int((z - 150.0) / 92.0))
+			for r in rows:
+				var y := z0 + 150.0 + r * 92.0
+				quad.call(0.0, 1.0, y - 14.0, y - 8.0, Color("d8c8a4"))
+				arches(quad, s0, s1, long, 3.0, 0.8, y, y + 42.0, 20.0, true, Color("d8c8a4"), b)
+			quad.call(0.0, 1.0, z - 22.0, z - 16.0, Color("d8c8a4"))
+			Venue._each(s0, s1, 0.8, 0.4, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, z - 12.0, z - 4.0, a.darkened(0.35)))
+			quad.call(0.0, 1.0, z - 4.0, z, Color("e2d6b8"))
+		"arcade":                       # 벽돌 기둥 사이의 넓은 아치 (열차 집의 옆벽)
+			quad.call(0.0, 1.0, z0, top, a)
+			for r in int(z / 16.0) + 1:
+				quad.call(0.0, 1.0, z0 + r * 16.0, z0 + r * 16.0 + 1.2, a.darkened(0.14))
+			arches(quad, s0, s1, long, 8.0, 3.0, z0 + 30.0, z * 0.6, z * 0.22, false, a.lightened(0.22), b)
+			quad.call(0.0, 1.0, z - 14.0, z, a.lightened(0.28))
+		"tower":                        # 탑: 모서리의 굵은 돌과 좁고 긴 창
+			quad.call(0.0, 1.0, z0, top, a)
+			var y := z0
+			var r := 0
+			while y < z:
+				Venue._each(s0, s1, long, 1.0 if r % 2 else 0.6, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, y, y + 20.0, a.lightened(0.2)))
+				Venue._each(s0 + (1.0 if r % 2 else 0.6), s1 + (1.0 if r % 2 else 0.6), long, 1.0 if r % 2 else 0.6, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, y, y + 20.0, a.lightened(0.2)))
+				y += 24.0
+				r += 1
+			for i in int((z - 90.0) / 120.0):
+				arches(quad, s0, s1, long, long * 0.5, 0.5, z0 + 40.0 + i * 120.0, z0 + 96.0 + i * 120.0, 14.0, true, a.lightened(0.24), b)
+			arches(quad, s0, s1, long, long * 0.5, long * 0.16, z - 86.0, z - 40.0, 18.0, true, a.lightened(0.24), Color("14181a"))
+			quad.call(0.0, 1.0, z - 104.0, z - 96.0, a.lightened(0.24))
+			quad.call(0.0, 1.0, z - 9.0, z, a.lightened(0.3))
+		"deco":                         # 곧은 줄이 치솟는 돌과 좁은 유리
+			quad.call(0.0, 1.0, z0, top, a)
+			var n := maxf(1.0, roundf(long / 4.0))
+			var step := long / n
+			Venue._each(s0, s1, step, step * 0.42, func(x0: float, x1: float, i: int) -> void:
+				quad.call(x0, x1, z0 + 24.0, top - 46.0, b)
+				var y := z0 + 30.0
+				while y < top - 56.0:
+					quad.call(x0, x1, y, y + 30.0, b.lerp(glow, 0.1 + 0.07 * posmod(i * 3 + int(y / 38.0), 4)))
+					y += 38.0)
+			Venue._each(s0 + step * 0.34, s1 + step * 0.34, step, 0.3, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, z0, top, a.lightened(0.2)))
+			for i in 3:
+				quad.call(0.0, 1.0, top - 34.0 + i * 11.0, top - 28.0 + i * 11.0, glow.darkened(0.15))
+		"plaster":                      # 흰 회벽과 나무 기둥, 살창
+			quad.call(0.0, 1.0, z0, top, a)
+			quad.call(0.0, 1.0, z0, z0 + 22.0, Color("9a968c"))
+			Venue._each(s0, s1, 5.0, 0.5, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, z0, z, b))
+			Venue._each(s0 - 1.1, s1 - 1.1, 5.0, 3.3, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, z0 + 40.0, z - 44.0, Color("e8dcc0")))
+			Venue._each(s0 - 1.1, s1 - 1.1, 0.55, 0.1, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, z0 + 40.0, z - 44.0, b.darkened(0.1)))
+			for i in 4:
+				quad.call(0.0, 1.0, z0 + 40.0 + (z - 84.0 - z0) * i / 3.0, z0 + 44.0 + (z - 84.0 - z0) * i / 3.0, b)
+			quad.call(0.0, 1.0, z - 34.0, z - 22.0, b)
+			Venue._each(s0, s1, 1.6, 0.8, func(x0: float, x1: float, i: int) -> void: quad.call(x0, x1, z - 22.0, z - 4.0, [Color("2f7f6c"), Color("c04a34"), Color("d8a83c")][posmod(i, 3)]))
+			quad.call(0.0, 1.0, z - 5.0, z, b.darkened(0.2))
+		"grid":                         # 유리와 얇은 쇠틀의 반듯한 격자 (요즘 역)
+			quad.call(0.0, 1.0, z0, top, b)
+			Venue._each(s0, s1, 2.0, 1.88, func(x0: float, x1: float, i: int) -> void:
+				var y := z0 + 6.0
+				var r := 0
+				while y < top:
+					quad.call(x0, x1, y, y + 41.0, b.lerp(Color("bcd6de"), 0.12 + 0.08 * posmod(i * 5 + r * 3, 7)))
+					y += 44.0
+					r += 1)
+			Venue._each(s0, s1, 12.0, 0.5, func(x0: float, x1: float, _i: int) -> void: quad.call(x0, x1, z0, top, a))
+			quad.call(0.0, 1.0, z0, z0 + 10.0, a.darkened(0.2))
+			quad.call(0.0, 1.0, top - 12.0, top, a)
+		"edge":                         # 뜬 지붕의 얇은 옆면
+			quad.call(0.0, 1.0, z0, top, a)
+			quad.call(0.0, 1.0, z0, z0 + 4.0, a.darkened(0.35))
+		_:
+			Bowls.skin(style, quad, s0, s1, z0, z, a, b, glow)
+
+
+# ---------------------------------------------------------------- 간판, 시계, 꼭대기 장식
+
+## 덩이의 벽을 다 그린 다음 줄에서 그려요. e: {"what", "at" (도면의 점), "side", "z", ...}
+static func badges(one: Dictionary) -> Array:
+	var out: Array = []
+	for e: Dictionary in book(one)["signs"]:
+		for k in 2:
+			if e.has("side") and side(one, k) != e["side"]:
+				continue
+			if not e.has("side") and k == 1:
+				continue
+			var at := Airport.spot(one, e["at"].x, e["at"].y)
+			var wide: float = e.get("wide", 0.0) * 0.5
+			var way := Vector2(1, 0) if k == 0 else Vector2(0, -1)      # 화면에서 왼쪽 → 오른쪽
+			var a := at - way * wide
+			var b := at + way * wide
+			out.append({"e": e, "k": k, "a": a, "b": b, "at": at, "row": ceili(maxf(a.x + a.y, maxf(b.x + b.y, at.x + at.y))) + int(e.get("late", 1))})
+	return out
+
+
+static func badge(v: IsoView, s: Dictionary) -> void:
+	var e: Dictionary = s["e"]
+	var z: float = e["z"]
+	var slope := 0.5 if s["k"] == 0 else -0.5
+	var at: Vector2 = v._iso_t(s["at"].x, s["at"].y) - Vector2(0, z)
+	match String(e["what"]):
+		"word":
+			if e.has("board"):                  # 글씨 뒤의 판
+				var a := v._iso_t(s["a"].x, s["a"].y) - Vector2(0, z)
+				var b := v._iso_t(s["b"].x, s["b"].y) - Vector2(0, z)
+				var high: float = a.distance_to(b) * Art.at(e["art"])[2].y / Art.at(e["art"])[2].x if Art.has(e["art"]) else 60.0
+				var pad := (b - a).normalized() * 26.0
+				for k: Array in [[8.0, Color(e["board"]).lightened(0.3)], [0.0, Color(e["board"])]]:
+					var up := Vector2(0, 16.0 + float(k[0]))
+					var out := pad.normalized() * float(k[0])
+					v._m.poly(PackedVector2Array([a - pad - out + up, b + pad + out + up, b + pad + out - up - Vector2(0, high), a - pad - out - up - Vector2(0, high)]), k[1])
+			Airport._draw_sign(v, [s["a"], s["b"], 0, e["art"], z] + ([1] if e.has("flat") else []))
+		"clock":
+			var r: float = e["r"]
+			var disc := func(k: float, col: Color) -> void:
+				var p := PackedVector2Array()
+				for i in 20:
+					var q := Vector2.from_angle(TAU * i / 20.0) * r * k
+					p.append(at + Vector2(q.x * 0.9, q.y + q.x * 0.9 * slope))
+				v._m.poly(p, col)
+			disc.call(1.18, Color(e.get("rim", "3a3f42")))
+			disc.call(1.0, Color("f2eedf"))
+			for i in 12:
+				var q := Vector2.from_angle(TAU * i / 12.0)
+				var p0 := at + Vector2(q.x * 0.9, q.y + q.x * 0.9 * slope) * r * 0.78
+				var p1 := at + Vector2(q.x * 0.9, q.y + q.x * 0.9 * slope) * r * 0.94
+				v._m.line(p0, p1, Color("2a2c2e"), 2.0)
+			for h: Array in [[-2.2, 0.52, 4.0], [0.7, 0.8, 2.6]]:      # 저마다 다른 때에 멈춘 바늘
+				var q := Vector2.from_angle(float(h[0]) + float(e.get("time", 0.0)) * (1.0 if h[1] < 0.6 else 5.0)) * r * float(h[1])
+				v._m.line(at, at + Vector2(q.x * 0.9, q.y + q.x * 0.9 * slope), Color("1c1e20"), h[2])
+		"mast":                          # 뾰족탑 끝의 쇠막대와 깃발
+			v._m.line(at, at - Vector2(0, float(e["long"])), Color("4c5357"), 4.0)
+			v._m.circle(at - Vector2(0, float(e["long"])), 5.0, Color("d8b45a"))
+			if e.has("flag"):
+				var t := at - Vector2(0, float(e["long"]) - 4.0)
+				v._m.poly(PackedVector2Array([t, t + Vector2(44, 9), t + Vector2(40, 34), t + Vector2(0, 26)]), Color(e["flag"]))
+
+
+## 지붕이 덮여 있을 때 줄마다 걸어 두는 장식들 (airport.gd의 _gather)
+static func hang(v: IsoView, one: Dictionary) -> void:
+	for s: Dictionary in badges(one):
+		v.air_rows.get_or_add(s["row"], []).append([s])
+
+
+## 화면 아래로 벗어나 있어도 솟은 데가 보이는 자리들
+static func talls(world: WorldMap, sec: Sector, one: Dictionary) -> Array:
+	var sh := sheet(one, sec.key)
+	var out: Array = []
+	if sh.has("empty"):
+		return out
+	sec.venue = one
+	var shown: PackedByteArray = sh["mask"].duplicate()
+	for i in 4096:
+		if shown[i] == 0 and sh["who"][i] > 0:
+			shown[i] = 4
+	sec.venue_mask = shown
+	sec.busy_known = false
+	for i in 16:
+		var from := Vector2i((i % 4) * 16, (i / 4) * 16)
+		var most := 0.0
+		for y in range(from.y, from.y + 16, 3):
+			for x in range(from.x, from.x + 16, 3):
+				if sh["who"][y * 64 + x] > 0:
+					most = maxf(most, top_at(one, sec.key * 64 + Vector2i(x, y)))
+		if most > 0.0:
+			var r := Rect2i(Vector2i(sec.ox, sec.oy) + from, Vector2i(16, 16))
+			out.append([r, world.iso_t(r.position.x, r.end.y).x, world.iso_t(r.end.x, r.position.y).x, world.iso_t(r.position.x, r.position.y).y, most + 150.0])
+	return out
+
+
+# ---------------------------------------------------------------- 자리 고르기
+
+static func vacant(plan: Region, k: Vector2i) -> bool:
+	return Airport._free(plan, k) and plan.roads_at(k) == 0 and not plan.ports.has(k) and not plan.venues.has(k) and not plan.canals.has(k) and not plan.lines.has(k) and Vector2(k - plan.start_key).length() > 4.0
+
+
+## 도시 바깥에 long × deep 구역의 빈자리. want: "gap" [도시 끝에서 떨어질 거리의 최소, 최대], "hide" = 정면이 안 보이는 쪽의 벌점,
+## "exits" = 도면에서 꼭 비어 있어야 하는 바깥 구역들 (기찻길이 나갈 자리). 못 찾으면 빈 사전
+static func seat(plan: Region, town: int, kind: String, long: int, deep: int, rows: Array, want := {}) -> Dictionary:
+	var t: Dictionary = plan.towns[town]
+	var c := Vector2i(t["x"], t["y"])
+	var r: int = t["r"]
+	var gaps: Array = want.get("gap", [0, 16])
+	var span: int = r + int(gaps[1]) + maxi(deep, long) + 3
+	var o := c - Vector2i(span, span)
+	var n := span * 2 + 2
+	var sum := PackedInt32Array()
+	sum.resize((n + 1) * (n + 1))
+	for y in n:
+		var row := 0
+		for x in n:
+			var k := o + Vector2i(x, y)
+			if k.x < 4 or k.y < 4 or k.x >= Region.SW - 4 or k.y >= Region.SH - 4 or not vacant(plan, k):
+				row += 1
+			sum[(y + 1) * (n + 1) + x + 1] = sum[y * (n + 1) + x + 1] + row
+	var full := func(q: Rect2i) -> bool:
+		var a := q.position - o
+		var b := q.end - o
+		if a.x < 0 or a.y < 0 or b.x > n or b.y > n:
+			return true
+		return sum[b.y * (n + 1) + b.x] - sum[a.y * (n + 1) + b.x] - sum[b.y * (n + 1) + a.x] + sum[a.y * (n + 1) + a.x] > 0
+	var best := INF
+	var pick := {}
+	for face in 4:
+		var hide: float = float(want.get("hide", 5.0)) if face < 2 else 0.0
+		var size := Vector2i(long, deep) if face % 2 == 0 else Vector2i(deep, long)
+		for gap in range(gaps[0], int(gaps[1]) + 1):
+			for off in range(-r, r + 1):
+				var at := Vector2i.ZERO
+				match face:
+					0: at = Vector2i(c.x - long / 2 + off, c.y + r + gap)
+					1: at = Vector2i(c.x + r + gap, c.y - long / 2 + off)
+					2: at = Vector2i(c.x - long / 2 + off, c.y - r - gap - deep + 1)
+					3: at = Vector2i(c.x - r - gap - deep + 1, c.y - long / 2 + off)
+				var score: float = gap + absf(off) * 0.3 + hide
+				if score >= best or full.call(Rect2i(at, size)):
+					continue
+				var one := {"kind": kind, "at": at, "size": size, "long": long, "deep": deep, "face": face, "town": town, "name": t["name"], "rows": rows, "t0": 0, "t1": 0, "mid": long / 2, "look": 0}
+				if want.has("exits") and not (want["exits"] as Array).all(func(p: Vector2i) -> bool: return vacant(plan, beyond(one, p))):
+					continue
+				var way := Airport._way(plan, one, t)
+				if way.is_empty() or score + way.size() * 0.5 >= best:
+					continue
+				best = score + way.size() * 0.5
+				one["way"] = way
+				pick = one
+	return pick
+
+
+## 도면의 구역 → 지도의 구역 (자리 바깥이어도 돼요)
+static func beyond(one: Dictionary, p: Vector2i) -> Vector2i:
+	return Vector2i((Airport.spot(one, p.x * 64.0 + 32.0, p.y * 64.0 + 32.0) / 64.0).floor())
+
+
+## 고른 자리를 지도에 적어요
+static func settle(plan: Region, one: Dictionary, prefix: String) -> void:
+	plan.grands.append(one)
+	for y in one["size"].y:
+		for x in one["size"].x:
+			var k: Vector2i = one["at"] + Vector2i(x, y)
+			plan.ports[k] = one
+			plan.places[k] = prefix + String(one["rows"][Airport._row(one, k)])
+	for e: Array in one["way"]:
+		plan.roads[e[0].y * Region.SW + e[0].x] |= int(e[1])

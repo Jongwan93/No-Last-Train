@@ -2399,6 +2399,7 @@ func _build_chunk(key: Vector2i, until := 0) -> void:
 		_draw_rails(key)
 	Venue.paint(self, key)
 	Airport.paint(self, key)
+	Railway.paint(self, key)
 	_draw_flat(key)
 	_ox = ox
 	_oy = oy
@@ -4993,7 +4994,7 @@ func _vehicle_id(car: Vehicle, angle: float, more := "") -> String:
 		if Art.has(ruin):
 			return ruin
 	var n := 16 if car.kind in ["helicopter", "plane"] else 32
-	return "v_%s%s/%d" % [car.kind, more, posmod(roundi(angle / TAU * n), n)]
+	return "v_%s%s/%d" % [car.kind, more, posmod(roundi(angle / TAU * n), 16 if car.kind == "railbus" else n)]      # 기동차는 앞뒤가 같아서 반 바퀴만 구워 뒀어요
 
 
 ## 조각으로 나눠 그릴 차의 [그림자, 겹쳐 그릴 [그림, 색]들, 안 보여서 어두운지]. 차마다 한 번만 찾아요

@@ -114,6 +114,8 @@ def prop(path):
         r = 1.5
     if re.match("m_(%s)_" % "|".join(VILLAGE), name) and max(cw, ch) >= 500:
         r = 1.5
+    if re.match("m_(coach|express|loco|freightbox|tankcar|hopper|truss|bigboard|signalbox|railtank)", name):
+        r = 1.5       # 기차
     if re.match("m_(liner|cargojet|jetwreck|lifter)", name):
         r = 1.25      # 여객기는 종류와 방향이 많아서 조금 작게
     if re.match("m_(boxs|boxb|cruise|carferry|destroyer|mercyship|subm|carrier|stscrane|rtg|portalcrane)", name):

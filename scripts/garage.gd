@@ -72,7 +72,7 @@ func trailable(v: Vehicle) -> Vehicle:
 	var best: Vehicle = null
 	var near := HITCH
 	for o: Vehicle in main.vehicles.get_children():
-		if o == v or o.tow != null or o.towed_by != null or o.air or o.kind in ["horse", "tank", "spg", "apc", "bicycle", "handcar"] or o.stats()["medium"] != "ground" or o.level != 0:
+		if o == v or o.tow != null or o.towed_by != null or o.air or o.kind in ["horse", "tank", "spg", "apc", "bicycle", "handcar", "railbus"] or o.stats()["medium"] != "ground" or o.level != 0:
 			continue
 		var d := o.gap_to(tail)
 		if d < near:

@@ -12,9 +12,11 @@ const DROP := 0.4                       # 다리 밑을 지날 때 위의 좀비
 
 ## 아래로 배가 지나갈 수 있는 길 칸인지
 static func deck(w: WorldMap, c: Vector2i) -> bool:
-	if c.y < 0 or w.plan == null or w.test_map or w.tile_at(c) != "." or w.paving_at(c.x, c.y) == Sector.PIER:
+	if c.y < 0 or w.plan == null or w.test_map or w.tile_at(c) != ".":
 		return false
 	var key := Vector2i(c.x >> 6, c.y >> 6)
+	if w.paving_at(c.x, c.y) == Sector.PIER:      # 부두의 널판. 쇠다리의 바닥만 밑이 비어 있어요
+		return w.plan.lines.has(key)
 	var x := c.x & 63
 	var y := c.y & 63
 	var m := w.canal_at(key)
@@ -44,7 +46,7 @@ static func rail_map(w: WorldMap, s: Sector) -> Dictionary:
 			var y := i >> 6
 			if s.tiles[i] == "." and (not m.is_empty() and m[i] == 2 or wet and (x <= Sector.AVENUE or y <= Sector.AVENUE or x == 63 or y == 63)):
 				var c := Vector2i(s.ox + x, s.oy + y)
-				if deck(w, c):
+				if s.paving[i] != Sector.PIER and deck(w, c):
 					s.rails_open.append(c)
 	var later: Array[Vector2i] = []
 	for c in s.rails_open:
@@ -244,10 +246,11 @@ static func draw(v: IsoView) -> void:
 
 ## 선착장의 널과 물 쪽 말뚝
 static func planks(v: IsoView, x: int, y: int, pts: PackedVector2Array) -> void:
-	v._m.poly(pts, Color("6e5a42"))
+	var iron: bool = v.world.plan != null and v.world.plan.lines.has(Vector2i(x >> 6, y >> 6))   # 철교: 쇠 바닥에 짙은 널
+	v._m.poly(pts, Color("3c4448") if iron else Color("6e5a42"))
 	for i in 4:
 		var k := i * 0.25
-		v._m.poly(PackedVector2Array([v._iso_t(x, y + k + 0.02), v._iso_t(x + 1, y + k + 0.02), v._iso_t(x + 1, y + k + 0.23), v._iso_t(x, y + k + 0.23)]), Color("8a7355").darkened(0.05 * ((x * 3 + y * 5 + i) % 4)))
+		v._m.poly(PackedVector2Array([v._iso_t(x, y + k + 0.02), v._iso_t(x + 1, y + k + 0.02), v._iso_t(x + 1, y + k + 0.23), v._iso_t(x, y + k + 0.23)]), (Color("5c5a54") if iron else Color("8a7355")).darkened(0.05 * ((x * 3 + y * 5 + i) % 4)))
 
 
 static func posts(v: IsoView, c: Vector2i) -> void:

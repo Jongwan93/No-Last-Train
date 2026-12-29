@@ -2,6 +2,11 @@ class_name Themes
 extends RefCounted
 ## 도시의 명물 이름 → [폭, 깊이, 높이(픽셀)]. tools/art/town_props.gd가 이 크기로 구워요
 const SIZE := {
+	# 기차와 역 (railway.gd, stations.gd)
+	"coacha": [18, 2, 108], "coachb": [18, 2, 108], "coachc": [18, 2, 108], "expresscar": [18, 2, 104], "expressnose": [18, 2, 104], "expresstail": [18, 2, 104], "locoa": [14, 2, 118], "locob": [14, 2, 118],
+	"freightbox": [9, 2, 108], "tankcar": [9, 2, 112], "hopper": [9, 2, 112], "buffer": [2, 1, 44], "railsignal": [1, 1, 202], "levelgate": [1, 1, 142], "telegraph": [1, 1, 216], "truss": [12, 1, 154],
+	"platbench": [5, 2, 44], "platsign": [4, 2, 106], "platclock": [2, 2, 154], "plazaclock": [4, 4, 316], "haltsign": [5, 1, 94], "signalbox": [4, 5, 202], "railtank": [4, 4, 246],
+	"bigboard": [12, 1, 214], "ticketwall": [8, 2, 126], "infodesk": [6, 6, 206], "railshopa": [6, 4, 122], "railshopb": [6, 4, 122], "railshopc": [6, 4, 122],
 	# 항구와 해군기지 (harbor.gd). 배는 [폭, 길이, 높이]이고 뱃머리가 바다 쪽을 봐요
 	"boxshipa": [20, 16, 430], "boxshipb": [20, 16, 430], "boxshipc": [20, 16, 280], "boxbridge": [20, 16, 600], "boxbow": [20, 24, 260], "cruisea": [22, 16, 420], "cruiseb": [22, 16, 570], "cruisec": [22, 16, 420], "cruised": [22, 16, 450], "cruisebow": [22, 28, 410],
 	"carferry": [14, 46, 304], "destroyer": [10, 66, 432], "mercyship": [14, 60, 394], "subm": [6, 50, 194], "carrierbow": [24, 28, 200], "carrierisle": [7, 20, 428], "deckjet": [9, 12, 90],
@@ -56,7 +61,8 @@ const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", 
 	"ilsmast", "papi", "bagtrain", "airstairs", "fueltruck", "beltloader", "airboxes", "checkin", "selfkiosk", "flightboard", "xray", "bagbelt", "gateseat", "gatedesk", "dutyfree", "queue", "airplanter",
 	"basegate", "boomgate", "howitzer", "rocketrig", "shellrack", "igloo", "berm", "pillbox", "hardshelter", "climbtower", "logbars", "ropenet", "targets", "firingline", "podium", "oldtank",
 	"rwall", "pitberm", "pitback", "camonet", "dometent", "domegreen", "peaktent", "duckbunker", "washbox", "watercart", "conex", "armyfuel", "pullup", "wedge", "searchroof", "detector", "searchtable", "kennel",
-	"shed", "newsstand", "streetcar", "houseboat", "boxcar", "pipebridge", "skygreen", "silklamps", "pennants", "bulbs", "bunting", "bigneon", "terrace", "tilewall"]
+	"shed", "newsstand", "streetcar", "houseboat", "boxcar", "pipebridge", "skygreen", "silklamps", "pennants", "bulbs", "bunting", "bigneon", "terrace", "tilewall",
+	"coacha", "coachb", "coachc", "expresscar", "expressnose", "expresstail", "locoa", "locob", "freightbox", "tankcar", "hopper", "buffer", "levelgate", "telegraph", "truss", "platbench", "platsign", "platclock", "haltsign", "signalbox", "bigboard", "ticketwall", "railshopa", "railshopb", "railshopc"]
 
 ## 도시 이름 → 성격. 이름은 등급 차례로 붙어서 (region.gd) 처음 아홉은 늘 큰 도시예요
 const TOWN := {
@@ -268,6 +274,8 @@ static func at(plan: Region, key: Vector2i) -> String:
 		return Park.theme(plan, key)
 	if place.begins_with("redbridge"):
 		return "harbor"
+	if place == "rs_halt":               # 마을의 역은 마을과 같은 모습이에요
+		return of(plan.towns[plan.ports[key]["town"]])
 	if plan.kind_at(key) == Region.WILD:
 		return ""
 	return of(plan.town_at(key))

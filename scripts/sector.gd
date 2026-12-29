@@ -68,6 +68,7 @@ var theme := ""                   # 도시의 성격 (themes.gd). 만들 때만 
 var canal := {}                   # 이 구역을 지나는 물길 (canals.gd). 만들 때만 써요
 var flow := PackedByteArray()     # 그 물의 모양
 var rails := {}                   # 다리 칸 → 난간을 세울 쪽 (boating.gd). 그릴 때 써요
+var spans := PackedInt32Array()       # 물 위에 놓인 철교의 바닥 칸들 (railway.gd)
 var rails_known := false
 var rails_next := 0               # 다시 물어볼 때 (밀리초)
 var rails_open: Array[Vector2i] = []   # 이웃 구역을 기다리는 칸들
@@ -353,6 +354,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	s.flow = flow
 	if plan.dense_at(p_key) == 0 or plan.places.get(p_key, "") in Canals.CROSS:
 		Canals.fill(s, flow)
+	Railway.grade(s, plan)
 	s.place = plan.places.get(p_key, "")
 	s.theme = Themes.at(plan, p_key)
 	s.street = Streets.at(plan, p_key)
@@ -376,7 +378,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		s.built = true
 	elif s.kind == Region.WILD:
 		s._roads(flags)
-		if not flow.is_empty() and flags == 0 and not plan.is_wet(p_key) and not int(s.canal["way"]) in Canals.WAYS:
+		if not flow.is_empty() and flags == 0 and not plan.lines.has(p_key) and not plan.is_wet(p_key) and not int(s.canal["way"]) in Canals.WAYS:
 			Canals.footbridge(s, flow)
 		if site == "haven":
 			Traces.lay_haven(s, own, Traces.haven_plan(p_key))
@@ -384,9 +386,9 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		elif site != "":
 			Traces.lay(s, own, site, flags)
 			s.built = true
-		elif flags != 0 and rng.randf() < 0.28:
+		elif flags != 0 and not plan.lines.has(p_key) and rng.randf() < 0.28:
 			s._roadside(rng, flags)
-		if s.place == "" and site == "":
+		if s.place == "" and site == "" and not plan.lines.has(p_key):
 			Themes.welcome(s, plan, flags)
 	elif core > 0:
 		s._city(rng, plan.rank_at(p_key), core / 255.0)
@@ -431,6 +433,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 			own.seed = hash([p_key, plan.seed, "deaths"])
 			Aftermath.deaths(s, own)
 	Boating.furnish(s, plan)
+	Railway.finish(s, plan)
 	s.find_busy()
 	return s
 

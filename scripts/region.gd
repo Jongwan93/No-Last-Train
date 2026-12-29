@@ -52,6 +52,8 @@ var harbors: Array[Dictionary] = []    # 바닷가의 항구 둘과 해군기지
 var canals := {}                    # 구역 → 도시를 가로질러 강과 바다로 이어지는 물길 (canals.gd)
 var bases: Array[Dictionary] = []      # 외딴 벌판의 초대형 군부대 다섯 곳 (garrison.gd)
 var ports := {}                     # 구역 → 거기 걸친 공항이나 군부대
+var grands: Array[Dictionary] = []     # 덩이로 짓는 아주 큰 건물이 선 자리: 중앙역과 마을 역 (grand.gd)
+var lines := {}                     # 구역 → 지상 철길이 난 쪽들 (railway.gd)
 var burrows := {}                  # 굴의 벽을 뚫고 살던 자리가 있는 지상 구역 → 종류 (burrows.gd)
 var park := {}                     # 놀이동산: {"rect", "gate", "dir", "castle", "cells": 구역 → 배치} (park.gd)
 var shafts := {}                   # 선로에서 올라오는 비상구가 있는 구역
@@ -97,6 +99,8 @@ func _init(p_seed: int) -> void:
 	Canals.claim(self)
 	Bowls.claim(self)
 	Speedway.claim(self)
+	Railway.claim(self)
+	Garrison._outskirts(self)      # 역이 생기며 커진 마을에 가까워진 군부대를 한 번 더 옮겨요
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:
@@ -497,7 +501,7 @@ func place_name(key: Vector2i) -> String:
 			return spot
 		if sites.has(key) and Era.traced():
 			return Traces.SITES[sites[key]]["name"]
-		return "도로" if roads_at(key) != 0 else "야외"
+		return "철길" if lines.has(key) else "도로" if roads_at(key) != 0 else "야외"
 	var t := town_at(key)
 	if t.is_empty() and Park.inside(places.get(key, "")):
 		return spot

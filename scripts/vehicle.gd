@@ -19,6 +19,9 @@ const KINDS := {
 	# 땅속 선로만 달리는 수레 (railcar.gd). pump = 저을 때 1초에 드는 숨
 	"handcar": {"name": "수동 궤도차", "speed": 460.0, "accel": 150.0, "turn": 0.0, "noise": 260.0, "tank": 0.0, "hp": 170.0,
 		"trunk": 120.0, "skill": "", "medium": "ground", "cover": false, "ram": 0.95, "rough": 1.0, "len": 2.2, "wide": 1.0, "pump": 3.2},
+	# 지상 철길을 달리는 기동차. 길은 선로가 정하고, 기름과 운전 솜씨가 있어야 가요 (railcar.gd)
+	"railbus": {"name": "기동차", "speed": 1150.0, "accel": 150.0, "turn": 0.0, "noise": 900.0, "tank": 1400.0, "hp": 1300.0,
+		"trunk": 600.0, "skill": "drive", "medium": "ground", "cover": true, "ram": 3.2, "rough": 1.0, "len": 9.0, "wide": 1.8},
 	"scooter": {"name": "스쿠터", "speed": 620.0, "accel": 480.0, "turn": 4.8, "noise": 360.0, "tank": 360.0, "hp": 90.0,
 		"trunk": 14.0, "skill": "bike", "medium": "ground", "cover": false, "ram": 0.25, "rough": 0.55, "len": 1.6, "wide": 0.5},
 	"motorcycle": {"name": "오토바이", "speed": 900.0, "accel": 640.0, "turn": 4.2, "noise": 520.0, "tank": 480.0, "hp": 120.0,
@@ -343,7 +346,7 @@ func _process(delta: float) -> void:
 	alt = move_toward(alt, 1.0 if up else 0.0, delta * 0.8)
 	if alt > 0.0:
 		_rise_over(delta)
-	if rider != null and kind != "handcar" and (air or absf(speed) > 10.0):
+	if rider != null and not kind in Railcar.KINDS and (air or absf(speed) > 10.0):
 		spin += delta * (26.0 if air else 10.0)
 
 
@@ -440,12 +443,30 @@ func _crush(other: Vehicle) -> bool:
 	return true
 
 
+## 기동차의 엔진이 지금 낼 수 있는 빠르기. 기름과 엔진과 배터리가 있어야 해요 (railcar.gd)
+func thrust(gas: float) -> float:
+	var st: Dictionary = KINDS[kind]
+	var why := ""
+	if fuel <= 0.0:
+		why = "연료가 떨어졌다"
+	elif part("engine") <= 0.0:
+		why = "엔진이 죽었다"
+	elif part("battery") < 0.08 and absf(speed) < 5.0:
+		why = "틱, 틱… 시동이 안 걸린다. 배터리가 나갔다"
+	if why != "":
+		if gas != 0.0 and not _need_told:
+			_need_told = true
+			rider.message.emit(why)
+		return 0.0
+	return float(st["speed"]) * Books.speed_factor(st["skill"], skill_level()) * lerpf(0.4, 1.0, minf(1.0, part("engine") * 2.0))
+
+
 ## 한 프레임 움직여요. 모는 방법:
 ##   gas = 1 (W: 앞으로), -1 (S: 브레이크, 멈춘 뒤에는 후진), 0 (손을 뗌)
 ##   steer = -1 (A: 왼쪽으로 꺾기), 1 (D: 오른쪽으로 꺾기)
 ## 후진할 때는 차 꽁무니가 꺾는 쪽으로 돌아요 (실제 차처럼 좌우가 반대로 느껴져요).
 func step(delta: float, gas: float, steer: float) -> void:
-	if kind == "handcar":
+	if kind in Railcar.KINDS:
 		Railcar.step(self, delta, gas, steer)
 		return
 	var st: Dictionary = KINDS[kind]

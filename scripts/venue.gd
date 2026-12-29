@@ -727,7 +727,7 @@ static func shuts(v: IsoView, one: Dictionary, m: int) -> bool:
 
 
 static func _cell(v: IsoView, one: Dictionary, cell: Vector2i, mode: Vector2i) -> void:
-	if one["kind"] == "port":
+	if one["kind"] == "port" or Grand.has(one["kind"]):
 		Airport.cell(v, one, cell, mode.x)
 		return
 	if Bowls.has(one["kind"]):

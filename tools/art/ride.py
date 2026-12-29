@@ -57,6 +57,13 @@ def words():
             ImageDraw.Draw(im).text((500, 41), f"{town} {m[2]} " + ("축구장" if m[1] == "kick" else "하키장"), font=ImageFont.truetype(FONT, 66), fill=255, anchor="mm")
             a = np.asarray(im.crop(im.getbbox()))
             made[f"vn_{m[1]}_{towns.index(town)}"] = (np.dstack([np.full((*a.shape, 3), 255, np.uint8), a]), 0, 0, 2)
+    # 중앙역의 이름 (stations.gd)
+    src = open("scripts/stations.gd", encoding="utf-8").read()
+    for i, town in enumerate(re.findall(r'"([^"]+)": \["(?:end|through)"', src)):
+        im = Image.new("L", (1000, 90), 0)
+        ImageDraw.Draw(im).text((500, 41), f"{town} 중앙역", font=ImageFont.truetype(FONT, 66), fill=255, anchor="mm")
+        a = np.asarray(im.crop(im.getbbox()))
+        made[f"rs_{i}"] = (np.dstack([np.full((*a.shape, 3), 255, np.uint8), a]), 0, 0, 2)
     # 경주장은 speedway.gd에서
     src = open("scripts/speedway.gd", encoding="utf-8").read()
     names = re.findall(r'"([^"]+)"', re.search(r"const TEAMS: Array\[String\] = \[(.*?)\]", src)[1])
@@ -81,7 +88,7 @@ if __name__ == "__main__":
         for one in pool.map(prop, sorted(glob.glob(raw + "/m_R*.png")), 1):
             things.update({k[2:].replace("_0/", "/") if k.count("/") else k: v for k, v in one.items() if not k.endswith("s")})
         for one in pool.map(prop, sorted(glob.glob(sys.argv[3] + "/m_*.png") + glob.glob(sys.argv[3] + "/v_*.png")) if len(sys.argv) > 3 else [], 1):
-            things.update(one)
+            things.update({k: v for k, v in one.items() if not (k.startswith("v_railbus/") and int(k[10:].rstrip("ps")) > 15)})      # 기동차는 앞뒤가 같아서 절반만
     things.update(words())
     WIDE, GAP, UNIT = 4096, 4, 4
     top = np.zeros(WIDE // UNIT, np.int64)      # 네 점마다 지금까지 찬 높이

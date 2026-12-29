@@ -107,7 +107,7 @@ const BUILDABLES: Array[Dictionary] = [
 	{"id": "O", "name": "전축", "cost": {"part": 3, "plank": 2}, "zone": true, "desc": "전기로 돌아간다. 음반을 걸면 방 안이 달라진다 (안전 구역 안)"},
 	{"id": "Y", "name": "건조대와 장독", "cost": {"plank": 3}, "zone": true, "desc": "고기와 과일을 말리고 김치와 술을 담근다 (안전 구역 안)"},
 	# 맨 끝에 있어야 해요: 만드는 법을 모르면 목록에서 빠져요
-	{"id": "handcar", "name": "수동 궤도차", "cost": {"plank": 6, "part": 6, "scrap": 6}, "zone": false, "desc": "땅속 선로 위에 올린다. 손으로 저어서 달린다"},
+	{"id": "handcar", "name": "수동 궤도차", "cost": {"plank": 6, "part": 6, "scrap": 6}, "zone": false, "desc": "땅속이나 땅 위의 선로에 올린다. 손으로 저어서 달린다"},
 ]
 # 옥상에서 지을 수 있는 것들
 const ROOF_BUILDABLES: Array[Dictionary] = [
@@ -567,6 +567,8 @@ func _drive(delta: float) -> void:
 	var st: Dictionary = v.stats()
 	if v.kind == "handcar":
 		hint = "W, S: 젓기   A, D: 갈림길에서 기울이기   E: 내리기" + ("   L: 짐칸   X: 살펴보기" if absf(v.speed) < 5.0 else "")
+	elif v.kind == "railbus":
+		hint = "W, S: 앞뒤로   A, D: 갈림길에서 고르기   E: 내리기" + ("   C: 연료 넣기   L: 짐칸" if absf(v.speed) < 5.0 else "")
 	elif st["medium"] == "air":
 		if v.air:
 			hint = "W, S: 속도   A, D: 방향   Space: 착륙 (%s)" % ("포장된 도로 위에서" if v.kind == "plane" else "빈 땅이나 지붕 위에서")
