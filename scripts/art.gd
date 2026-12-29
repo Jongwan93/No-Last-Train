@@ -142,6 +142,7 @@ const FACADES := {
 	"barracks": ["military"], "armory": ["military"], "armyhq": ["panel"], "armyhall": ["military"], "messhall": ["military"], "armypx": ["concrete"],
 	"apt_brick": ["brickred", "bricktan", "brickdark", "villa", "limestone"], "apt_cement": ["officetel", "concrete", "whitemodern", "villa"],
 	"apt_korea": ["danji"],
+	"laundromat": ["washfront"], "barber": ["barberfront"],
 	"convenience": ["conv"], "cafe": ["cafe"], "bookstore": ["bookshop"], "restaurant": ["eatery"], "chinese": ["chinahouse"], "bbq": ["grillhouse"], "bar": ["pub"],
 	"hostess": ["hostclub"], "karaoke": ["singroom"], "pcbang": ["pczone"], "academy": ["tutor"], "grocer": ["greengrocer"], "mall": ["mixed"],
 	"hotel": ["hotel"], "motel": ["motel"], "hospital": ["hospital"], "unimain": ["hospital"], "uniward": ["hospital"], "unicancer": ["glassgreen"], "unier": ["whitemodern"], "unibirth": ["whitemodern"], "passage": ["glassblue"], "department": ["department"],
@@ -149,7 +150,7 @@ const FACADES := {
 const SHOPFRONTS: Array[String] = ["mixed", "brickwhite", "bricktan", "brickdark", "concrete", "whitemodern"]
 ## 1층에 간판을 달 띠가 있는 모양들
 const BANDED: Array[String] = ["mixed", "panel", "concrete", "brickred", "bricktan", "brickdark", "brickwhite", "limestone", "whitemodern", "officetel",
-	"conv", "cafe", "bookshop", "eatery", "chinahouse", "grillhouse", "pub", "hostclub", "singroom", "pczone", "tutor", "greengrocer"]
+	"conv", "cafe", "bookshop", "eatery", "chinahouse", "grillhouse", "pub", "hostclub", "singroom", "pczone", "tutor", "greengrocer", "washfront", "barberfront"]
 const FLOORS := {
 	"house": "floor_wood", "lodge": "floor_wood", "museum": "floor_wood", "gym": "floor_wood", "bar": "floor_wood", "bbq": "floor_wood",
 	"chinese": "floor_wood", "beachshop": "floor_wood", "apt_brick": "floor_wood", "apt_cement": "floor_wood", "apt_korea": "floor_wood", "school": "floor_wood",

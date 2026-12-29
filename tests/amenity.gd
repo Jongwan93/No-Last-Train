@@ -41,6 +41,10 @@ const WANT := {
 	"tv": [Vector2i(33, 11), [Rect2i(40, 28, 8, 3), Rect2i(46, 20, 8, 2), Rect2i(15, 36, 8, 3), Rect2i(14, 30, 6, 1)], ["tvtower", "obvan", "newsdesk", "tvcam", "mixdesk"]],
 	"mast": [Vector2i(31, 10), [Rect2i(25, 30, 3, 5), Rect2i(48, 16, 4, 2)], ["bigmast", "mixdesk"]],
 	"care": [Vector2i(35, 11), [Rect2i(17, 29, 3, 3), Rect2i(17, 50, 3, 3), Rect2i(51, 32, 5, 2), Rect2i(33, 33, 4, 3), Rect2i(12, 18, 8, 2)], ["carebed", "medcab", "cardtable", "wheelchair"]],
+	"golf": [Vector2i(97, 5), [Rect2i(90, 17, 14, 6), Rect2i(76, 22, 10, 3), Rect2i(107, 20, 11, 1), Rect2i(90, 60, 8, 60), Rect2i(100, 184, 60, 4)], ["golfflag", "golfcart", "drivemat", "clubrack", "frontdesk"]],
+	"mini": [Vector2i(20, 6), [Rect2i(12, 14, 7, 2), Rect2i(46, 8, 8, 1), Rect2i(46, 47, 10, 3)], ["golfflag", "mgdino", "mgoctopus", "clubrack"]],
+	"aqua": [Vector2i(35, 9), [Rect2i(30, 17, 9, 2), Rect2i(28, 32, 5, 5), Rect2i(44, 27, 5, 5), Rect2i(37, 35, 8, 4)], ["tankring", "fishwall", "jellytube", "penguinice", "whalebone"]],
+	"camp": [Vector2i(63, 6), [Rect2i(75, 13, 5, 3), Rect2i(43, 13, 4, 2), Rect2i(74, 91, 12, 1), Rect2i(30, 70, 2, 20)], ["firering", "canoerack", "canoe", "picnic"]],
 	"dump": [Vector2i(95, 9), [Rect2i(63, 60, 5, 30), Rect2i(126, 70, 5, 20), Rect2i(108, 14, 8, 4), Rect2i(90, 104, 6, 12)], ["compactor", "bintruck", "trashheap0", "ventpipe"]],
 }
 func inside0(_m) -> void: await _inside(0)
@@ -161,3 +165,42 @@ func onair(m) -> void:
 	ok(m.deeds.songs.is_empty(), "and ends"); m.deeds.from_save(JSON.parse_string(JSON.stringify(kept))); ok(m.deeds.songs.size() == 1, "kept in the save"); m.deeds.songs.clear()
 	c = await by(m, "mast", ["bigmast"]); ok(c.x >= 0, "under the mast"); var n: int = m.maps.walked.size(); p.stamina = 100.0; w.rain = 0.0; m.deeds.acts(c, "bigmast")[0][1].call(); await work(p); ok(m.maps.walked.size() > n + 20, "saw far (+%d)" % (m.maps.walked.size() - n))
 	c = await by(m, "mast", ["mixdesk"]); ok(c.x >= 0 and m.deeds.acts(c, "mixdesk").size() == 1, "the receiver")
+## 골프장, 수족관, 캠핑장에서 하는 일
+func play(m) -> void:
+	calm(m); var w = m.world; var p = m.player; var c: Vector2i = await by(m, "golf", ["golfflag"]); ok(c.x >= 0, "at the hole"); if c.x < 0: return
+	var tries := 0; seed(3)
+	while m.deeds.mark(c, "putt") == 0.0 and tries < 20: tries += 1; m.deeds.acts(c, "golfflag")[0][1].call(); await work(p)
+	ok(tries < 20, "holed after %d" % tries)
+	c = await by(m, "golf", ["drivemat"]); ok(c.x >= 0, "on the range"); var said: Array = []; p.message.connect(func(t: String) -> void: said.append(t)); p.stamina = 100.0; m.deeds.acts(c, "drivemat")[0][1].call(); await work(p); ok(said.any(func(t: String) -> bool: return "철망" in t or "빗맞" in t), "a long drive: %s" % [said])
+	c = await by(m, "aqua", ["tankring"]); ok(c.x >= 0, "by the tank"); var had: int = p.get_item("fish"); for i in 3: m.deeds.acts(c, "tankring")[0][1].call(); await work(p)
+	ok(p.get_item("fish") > had and m.deeds.acts(c, "tankring").is_empty(), "%d fish, then none" % (p.get_item("fish") - had))
+	c = await by(m, "aqua", ["jellytube"]); ok(c.x >= 0 and m.deeds.acts(c, "jellytube").size() == 1, "by the jellyfish"); m.deeds.acts(c, "jellytube")[0][1].call(); await work(p); ok(m.deeds.log.has("gaze"), "watched them")
+	c = await by(m, "camp", ["firering"]); ok(c.x >= 0, "by the fire ring"); p.add_item("plank", 2 - p.get_item("plank")); p.wet = 60.0; m.deeds.acts(c, "firering")[0][1].call(); await work(p); ok(p.wet == 0.0 and p.get_item("plank") == 0, "dry and warm")
+	c = await by(m, "camp", ["bigtent", "domepod", "aframe", "tipi", "pyeongsang"]); ok(c.x >= 0, "by a tent"); m.deeds.acts(c, m.deeds.what)[0][1].call(); await work(p); ok(m.deeds.acts(c, m.deeds.what).is_empty() or m.deeds.mark(c, "tent") == 1.0, "searched once")
+## 세탁소와 이발소: 어울리는 도시에만 있고, 안에 들어가 쓸 수 있어요
+func shops(m) -> void:
+	calm(m); var w = m.world; var p = m.player; var seen := {}; var where := {}; var plan = w.plan
+	for t in plan.towns:
+		if not Themes.TOWN.has(t["name"]): continue
+		var n := {"laundromat": 0, "barber": 0}; var left := 14
+		for y in range(-t["r"], t["r"] + 1): for x in range(-t["r"], t["r"] + 1):
+			var k := Vector2i(t["x"] + x, t["y"] + y)
+			if left <= 0 or not plan.has(k) or plan.kind_at(k) != Region.COM or plan.places.has(k) or absi(hash(k)) % 3: continue
+			left -= 1
+			for b in Sector.generate(plan, k).buildings: if n.has(b["type"]): n[b["type"]] += 1; where[b["type"]] = where.get(b["type"], k)
+		seen[t["name"]] = n
+	print(seen); ok(where.size() == 2, "both kinds exist")
+	for no in ["밀브룩", "올드밀", "글렌데일"]: ok(seen[no]["laundromat"] == 0 and seen[no]["barber"] == 0, "none in %s" % no)
+	for pair in [["laundromat", "washer"], ["barber", "barberchair"]]:
+		p.position = w.center_of(where[pair[0]] * 64 + Vector2i(32, 32)); w.focus(p.position)
+		for i in 60:
+			await wait(0.1)
+			if w._jobs.is_empty() and w._want.is_empty(): break
+		calm(m); var at := Vector2i(-1, -1)
+		for c in w.furniture:
+			if w.furniture[c].get("type", "") != pair[1]: continue
+			for d in WorldMap.DIRS:
+				if w.is_open(c + d): p.position = w.center_of(c + d); p.near_vehicle = null; m.deeds._scan(); if m.deeds.what == pair[1]: at = m.deeds.near
+			if at.x >= 0: break
+		ok(at.x >= 0, "beside the %s" % pair[1]); if at.x < 0: continue
+		p.vit.dirt = 90.0; p.wet = 40.0; w.mains = pair[0] == "laundromat"; m.deeds.acts(at, pair[1])[0][1].call(); await work(p); ok(p.vit.dirt < 80.0, "%s: cleaner (%.0f)" % [pair[0], p.vit.dirt])

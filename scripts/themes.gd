@@ -20,6 +20,9 @@ const SIZE := {
 	"wreckstack0": [5, 3, 190], "wreckstack1": [5, 3, 190], "wreckstack2": [5, 3, 190], "crushbale": [4, 3, 96], "crusher": [12, 6, 214], "clawcrane": [8, 6, 520], "tirehill": [6, 5, 104], "partshelf": [6, 1, 112], "junkfence": [6, 1, 116],
 	"courtbench": [10, 4, 128], "jurybox": [7, 3, 76], "scales": [4, 4, 262], "tellerdesk": [8, 2, 106], "vaultdoor": [5, 2, 158], "depositwall": [6, 1, 118], "atm": [2, 1, 96], "councildesk": [14, 6, 66], "mapmodel": [6, 4, 72], "filewall": [6, 1, 112], "flagset": [2, 1, 138], "paybooth": [3, 2, 108], "ticketgate": [6, 1, 64],
 	"clarifier": [18, 18, 96], "clarifierb": [18, 18, 96], "chemtank": [4, 4, 250], "pumpset": [6, 4, 92], "valvewheel": [4, 2, 98], "pipebank": [10, 3, 74], "digester": [12, 12, 470], "gasvalve": [3, 2, 110], "screwpump": [11, 4, 170], "tvtower": [8, 8, 1240], "obvan": [9, 3, 230], "newsdesk": [9, 4, 172], "tvcam": [3, 3, 118], "lightrig": [6, 1, 186], "mixdesk": [6, 2, 78], "bigmast": [10, 10, 1700], "medcab": [4, 1, 116], "carebed": [5, 2, 66], "wheelchair": [2, 2, 66], "cardtable": [4, 4, 52],
+	"golfflag": [1, 1, 128], "teemark": [2, 4, 62], "golfcart": [4, 2, 92], "drivemat": [3, 4, 34], "clubrack": [5, 1, 86], "yardsign": [2, 1, 104], "mgmill": [5, 5, 236], "mgvolc": [6, 6, 150], "mgpirate": [7, 4, 220], "mgcastle": [5, 4, 170], "mgdino": [8, 4, 220], "mgloop": [3, 2, 92], "mgoctopus": [6, 5, 116], "mgwhale": [7, 4, 110],
+	"aqshark": [10, 5, 200], "aqwhale": [11, 6, 250], "aqocto": [8, 7, 230], "aqshell": [8, 6, 200], "sharkjaw": [4, 2, 130], "whalebone": [16, 3, 170], "touchpool": [6, 4, 40], "tankring": [10, 10, 176], "fishwall": [8, 2, 118], "jellytube": [2, 2, 150], "penguinice": [10, 6, 104],
+	"domepod": [6, 6, 122], "bigtent": [6, 4, 98], "aframe": [6, 5, 152], "tipi": [5, 5, 206], "pyeongsang": [6, 4, 116], "firering": [3, 3, 30], "picnic": [4, 4, 46], "canoerack": [6, 2, 84], "canoe": [6, 2, 30],
 	"compactor": [8, 5, 184], "bintruck": [9, 3, 164], "trashheap0": [6, 5, 78], "trashheap1": [5, 4, 62], "ventpipe": [1, 1, 210],
 	"hoarding": [6, 1, 92], "toiletbox": [2, 2, 112], "excavator": [7, 4, 170], "cementmixer": [3, 2, 66], "sandmound": [7, 6, 64], "rebarpile": [8, 2, 26], "brickpallet": [3, 2, 54], "pipestack": [8, 4, 66], "scafftower": [5, 3, 230], "timberpile": [6, 2, 40],
 	"labbench": [5, 3, 66], "readtable": [6, 3, 58], "bookstack": [6, 1, 112], "namestone": [7, 3, 96], "almamater": [5, 5, 190], "campusboard": [5, 1, 100], "festtent": [5, 4, 112],
@@ -86,6 +89,7 @@ const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", 
 	"ilsmast", "papi", "bagtrain", "airstairs", "fueltruck", "beltloader", "airboxes", "checkin", "selfkiosk", "flightboard", "xray", "bagbelt", "gateseat", "gatedesk", "dutyfree", "queue", "airplanter",
 	"basegate", "boomgate", "howitzer", "rocketrig", "shellrack", "igloo", "berm", "pillbox", "hardshelter", "climbtower", "logbars", "ropenet", "targets", "firingline", "podium", "oldtank",
 	"pumpset", "valvewheel", "pipebank", "gasvalve", "screwpump", "obvan", "newsdesk", "tvcam", "lightrig", "mixdesk", "medcab", "carebed", "wheelchair", "cardtable",
+	"golfcart", "drivemat", "teemark", "clubrack", "yardsign", "mgpirate", "mgcastle", "mgdino", "mgloop", "mgoctopus", "mgwhale", "aqshark", "aqwhale", "aqocto", "aqshell", "sharkjaw", "whalebone", "touchpool", "fishwall", "penguinice", "bigtent", "aframe", "pyeongsang", "canoerack", "canoe",
 	"courtbench", "jurybox", "scales", "tellerdesk", "vaultdoor", "depositwall", "atm", "councildesk", "mapmodel", "filewall", "flagset", "paybooth", "ticketgate",
 	"fuelisle", "fuelretro", "fuelold", "priceboard", "gasglobe", "airpost", "washbrush", "wreckstack0", "wreckstack1", "wreckstack2", "crushbale", "crusher", "partshelf", "junkfence", "compactor", "bintruck",
 	"rwall", "pitberm", "pitback", "camonet", "dometent", "domegreen", "peaktent", "duckbunker", "washbox", "watercart", "conex", "armyfuel", "pullup", "wedge", "searchroof", "detector", "searchtable", "kennel",
@@ -127,7 +131,7 @@ const FACE := {
 }
 const GROUP := {
 	"office": "tower", "hotel": "tower", "apt_cement": "tower", "department": "tower",
-	"shop": "shop", "mall": "shop", "convenience": "shop", "grocer": "shop", "restaurant": "shop", "chinese": "shop", "bbq": "shop", "bar": "shop", "cafe": "shop", "bookstore": "shop", "karaoke": "shop", "hostess": "shop",
+	"shop": "shop", "mall": "shop", "convenience": "shop", "grocer": "shop", "restaurant": "shop", "chinese": "shop", "bbq": "shop", "bar": "shop", "cafe": "shop", "laundromat": "shop", "barber": "shop", "bookstore": "shop", "karaoke": "shop", "hostess": "shop",
 	"academy": "shop", "pcbang": "shop", "motel": "shop", "kiosk": "shop", "beachshop": "shop",
 	"apt_brick": "flat", "house": "home", "lodge": "home", "school": "civic", "museum": "civic", "gym": "civic", "firehouse": "civic",
 }
@@ -150,19 +154,21 @@ const TREE := {"harbor": "palm", "magic": "palm", "neon": "palm", "diner": "palm
 ## 도심식 구역의 건물 구성을 바꿔요 (sector.gd의 CITY 위에 덮어요). down 도심, com 상가, res 주택가
 const CITY := {
 	"glass": {"down": {"low": [9, 17], "tall": [19, 34]}, "com": {"low": [4, 9], "tall": [11, 19]}},
-	"harbor": {"down": {"low": [3, 6], "tall": [7, 12], "high": 0.3}, "com": {"low": [2, 4], "tall": [4, 5], "high": 0.1, "types": ["cafe", "cafe", "restaurant", "restaurant", "shop", "shop", "bookstore", "bar", "grocer", "apt_brick", "apt_brick", "motel", "convenience", "mall"]}, "res": {"low": [3, 4], "high": 0.0, "alley": 0.08, "types": ["apt_brick", "apt_brick", "apt_brick", "apt_brick", "cafe", "convenience"]}},
+	"harbor": {"down": {"low": [3, 6], "tall": [7, 12], "high": 0.3}, "com": {"low": [2, 4], "tall": [4, 5], "high": 0.1, "types": ["laundromat", "barber", "cafe", "cafe", "restaurant", "restaurant", "shop", "shop", "bookstore", "bar", "grocer", "apt_brick", "apt_brick", "motel", "convenience", "mall"]}, "res": {"low": [3, 4], "high": 0.0, "alley": 0.08, "types": ["apt_brick", "apt_brick", "apt_brick", "apt_brick", "cafe", "convenience"]}},
 	"magic": {"down": {"low": [4, 8], "tall": [9, 15], "types": ["hotel", "hotel", "hotel", "office", "mall", "shop"]}, "com": {"low": [1, 3], "tall": [5, 9], "types": ["hotel", "motel", "shop", "shop", "shop", "restaurant", "restaurant", "cafe", "convenience", "mall", "karaoke"]}},
-	"neon": {"down": {"low": [6, 10], "tall": [14, 24], "types": ["hotel", "hotel", "hotel", "hotel", "office", "mall", "bar"]}, "com": {"low": [2, 5], "tall": [8, 14], "high": 0.3, "types": ["hotel", "motel", "motel", "bar", "bar", "hostess", "karaoke", "shop", "shop", "restaurant", "convenience"]}},
-	"jazz": {"down": {"low": [3, 5], "tall": [5, 8], "high": 0.2}, "com": {"low": [2, 3], "high": 0.0, "types": ["bar", "bar", "bar", "cafe", "cafe", "restaurant", "restaurant", "shop", "bookstore", "motel", "hostess", "apt_brick"]}, "res": {"low": [2, 3], "high": 0.0}},
-	"campus": {"down": {"low": [3, 5], "tall": [6, 9], "high": 0.25}, "com": {"low": [2, 4], "tall": [4, 6], "high": 0.1, "types": ["bookstore", "bookstore", "cafe", "cafe", "academy", "academy", "pcbang", "convenience", "restaurant", "shop", "karaoke", "bar", "apt_brick"]}},
-	"hanok": {"down": {"low": [2, 3], "tall": [3, 5], "high": 0.2, "types": ["shop", "restaurant", "cafe", "office", "house", "bbq", "grocer"]}, "com": {"low": [1, 2], "high": 0.0, "types": ["shop", "shop", "restaurant", "restaurant", "cafe", "bbq", "house", "house", "grocer", "motel", "bar"]}, "res": {"low": [1, 2], "high": 0.0, "types": ["house", "house", "house", "house", "cafe", "shop"]}},
+	"neon": {"down": {"low": [6, 10], "tall": [14, 24], "types": ["hotel", "hotel", "hotel", "hotel", "office", "mall", "bar"]}, "com": {"low": [2, 5], "tall": [8, 14], "high": 0.3, "types": ["laundromat", "hotel", "motel", "motel", "bar", "bar", "hostess", "karaoke", "shop", "shop", "restaurant", "convenience"]}},
+	"jazz": {"down": {"low": [3, 5], "tall": [5, 8], "high": 0.2}, "com": {"low": [2, 3], "high": 0.0, "types": ["barber", "bar", "bar", "bar", "cafe", "cafe", "restaurant", "restaurant", "shop", "bookstore", "motel", "hostess", "apt_brick"]}, "res": {"low": [2, 3], "high": 0.0}},
+	"campus": {"down": {"low": [3, 5], "tall": [6, 9], "high": 0.25}, "com": {"low": [2, 4], "tall": [4, 6], "high": 0.1, "types": ["laundromat", "bookstore", "bookstore", "cafe", "cafe", "academy", "academy", "pcbang", "convenience", "restaurant", "shop", "karaoke", "bar", "apt_brick"]}},
+	"hanok": {"down": {"low": [2, 3], "tall": [3, 5], "high": 0.2, "types": ["shop", "restaurant", "cafe", "office", "house", "bbq", "grocer"]}, "com": {"low": [1, 2], "high": 0.0, "types": ["barber", "shop", "shop", "restaurant", "restaurant", "cafe", "bbq", "house", "house", "grocer", "motel", "bar"]}, "res": {"low": [1, 2], "high": 0.0, "types": ["house", "house", "house", "house", "cafe", "shop"]}},
 	"canal": {"down": {"low": [3, 5], "tall": [5, 7], "high": 0.15, "alley": 0.05}, "com": {"low": [3, 4], "high": 0.0, "alley": 0.05, "types": ["cafe", "cafe", "restaurant", "shop", "shop", "bookstore", "grocer", "bar", "apt_brick", "apt_brick", "motel"]}, "res": {"low": [3, 5], "high": 0.0, "alley": 0.05}},
-	"rust": {"down": {"low": [3, 6], "tall": [7, 10], "high": 0.2}, "com": {"low": [2, 4], "tall": [4, 6], "types": ["bar", "bar", "garage", "garage", "shop", "shop", "restaurant", "apt_brick", "apt_brick", "warehouse", "convenience", "motel", "office"]}},
+	"rust": {"down": {"low": [3, 6], "tall": [7, 10], "high": 0.2}, "com": {"low": [2, 4], "tall": [4, 6], "types": ["laundromat", "barber", "bar", "bar", "garage", "garage", "shop", "shop", "restaurant", "apt_brick", "apt_brick", "warehouse", "convenience", "motel", "office"]}},
 	"garden": {"down": {"low": [6, 10], "tall": [12, 20]}, "com": {"low": [2, 5], "tall": [6, 10]}},
-	"spa": {"com": {"low": [1, 3], "high": 0.0, "types": ["motel", "motel", "restaurant", "restaurant", "cafe", "shop", "house", "bar"]}},
-	"western": {"com": {"low": [1, 2], "high": 0.0, "types": ["bar", "bar", "shop", "shop", "grocer", "motel", "garage", "house", "restaurant"]}, "down": {"low": [2, 3], "tall": [3, 4]}},
+	"spa": {"com": {"low": [1, 3], "high": 0.0, "types": ["laundromat", "motel", "motel", "restaurant", "restaurant", "cafe", "shop", "house", "bar"]}},
+	"western": {"com": {"low": [1, 2], "high": 0.0, "types": ["barber", "bar", "bar", "shop", "shop", "grocer", "motel", "garage", "house", "restaurant"]}, "down": {"low": [2, 3], "tall": [3, 4]}},
+	"clap": {"com": {"types": ["laundromat", "barber", "mall", "shop", "shop", "office", "garage", "motel", "academy", "karaoke", "bar", "bbq", "grocer", "restaurant", "cafe", "bookstore", "convenience"]}},
+	"farm": {"com": {"types": ["barber", "mall", "shop", "shop", "office", "garage", "motel", "academy", "karaoke", "bar", "bbq", "grocer", "restaurant", "cafe", "bookstore", "convenience"]}},
 	"alpine": {"com": {"low": [2, 3], "high": 0.0}, "down": {"low": [2, 4], "tall": [4, 6]}},
-	"diner": {"com": {"low": [1, 2], "tall": [3, 5]}, "down": {"low": [2, 4], "tall": [5, 7]}},
+	"diner": {"com": {"low": [1, 2], "tall": [3, 5], "types": ["laundromat", "mall", "shop", "shop", "office", "garage", "motel", "academy", "karaoke", "bar", "bbq", "grocer", "restaurant", "cafe", "bookstore", "convenience"]}, "down": {"low": [2, 4], "tall": [5, 7]}},
 }
 
 ## 인도의 차도 쪽 줄에 놓는 것 (세로로 길게 놓아도 되는 것만 둘째 숫자가 1)

@@ -21,7 +21,7 @@ const VILLAGE := {"yard": 0.06, "park": 0.1, "empty": 0.1, "high": 0.0, "tall": 
 ## 도심식 구역의 건물 구성: 도시 등급과 구역 종류마다. low = 보통 건물의 층수, tall = 높은 건물의 층수, high = 높은 건물 비율, alley = 건물 사이에 골목이 날 확률
 const CITY := {
 	"metro_down": {"low": [6, 10], "tall": [13, 26], "high": 0.62, "alley": 0.16, "types": ["office", "office", "office", "office", "office", "shop", "mall", "hotel", "apt_cement"]},
-	"metro_com": {"low": [3, 7], "tall": [8, 15], "high": 0.34, "alley": 0.25, "types": ["mall", "mall", "mall", "office", "office", "shop", "apt_brick", "apt_cement", "hotel", "motel", "academy", "pcbang", "karaoke", "bar", "hostess", "restaurant", "cafe", "bookstore", "convenience"]},
+	"metro_com": {"low": [3, 7], "tall": [8, 15], "high": 0.34, "alley": 0.25, "types": ["laundromat", "barber", "mall", "mall", "mall", "office", "office", "shop", "apt_brick", "apt_cement", "hotel", "motel", "academy", "pcbang", "karaoke", "bar", "hostess", "restaurant", "cafe", "bookstore", "convenience"]},
 	"metro_res": {"low": [4, 7], "tall": [9, 16], "high": 0.2, "alley": 0.3, "types": ["apt_brick", "apt_brick", "apt_brick", "apt_brick", "apt_cement", "apt_cement", "mall", "shop", "convenience", "academy", "cafe"]},
 	"big_down": {"low": [4, 7], "tall": [8, 16], "high": 0.55, "alley": 0.2, "types": ["office", "office", "office", "office", "mall", "shop", "hotel", "apt_cement"]},
 	"big_com": {"low": [2, 5], "tall": [6, 9], "high": 0.25, "alley": 0.3, "types": ["mall", "mall", "mall", "shop", "office", "apt_brick", "motel", "academy", "pcbang", "karaoke", "bar", "hostess", "chinese", "bbq", "restaurant", "cafe", "bookstore", "convenience"]},

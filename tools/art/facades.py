@@ -761,7 +761,70 @@ def greengrocer(f, g, st):
             f.rect(cx - 0.5, cy - 0.7, cx, cy - 0.3, "ffffff", 0.45)
 
 
+def dim(col, k):
+    """밝기를 곱한 색 (글자로)"""
+    return "".join("%02x" % min(255, int(int(col[i:i + 2], 16) * k)) for i in (0, 2, 4))
+
+
+def washfront(f, g, st):
+    """세탁소: 하늘색 타일, 큰 창 너머로 둥근 세탁기들이 두 줄"""
+    f.rect(0, 0, W, f.h, "dfeaec"); plain(f, 0.04)
+    if g:
+        for y in np.arange(24, 72, 4.0):
+            f.shade(0, y, W, y + 0.3, 0.86)
+        for x in np.arange(0, W, 4.0):
+            f.shade(x, 24, x + 0.3, 72, 0.88)
+        f.rect(0, 0, W, 24, "2f7f9a"); f.shade(0, 23, W, 24, 0.55); f.rect(0, 0, W, 1.4, "bfe6f0")
+        lit = st == 3
+        f.glass(1.5, 26, 30.5, 63, 3 if lit else (0 if st in (1, 2) else st), "4a6a74", f.seed + 3, 0.35)
+        if st not in (4, 5):
+            k = 1.0 if lit else 0.62
+            for row, y in enumerate((36.5, 53.5)):
+                f.rect(2.4, y - 8, 29.6, y + 7.6, dim("eef2f2", k)); f.shade(2.4, y + 7, 29.6, y + 7.6, 0.7)
+                for i, x in enumerate((7.0, 16.0, 25.0)):
+                    f.shade(x - 4.5, y - 8, x - 4.2, y + 7.6, 0.72)
+                    ring = [(x + np.cos(a) * 3.5, y + 0.8 + np.sin(a) * 3.5) for a in np.arange(0, 6.28, 0.25)]
+                    f.poly(ring, dim("9aa6aa", k))
+                    f.poly([(x + (px - x) * 0.76, y + 0.8 + (py - y - 0.8) * 0.76) for px, py in ring], dim("22343c", (1.4 if lit else 1.0)))
+                    wash = ["c8584a", "e8d8a8", "4a7ab0", "7a9a6a", "d8a0b0"][(i + row * 2 + f.seed) % 5]
+                    f.poly([(x - 2.3, y + 1.6), (x - 0.6, y + 0.4), (x + 1.0, y + 1.8), (x + 2.3, y + 1.2), (x + 1.4, y + 3.0), (x - 1.4, y + 3.0)], dim(wash, k))
+                    f.rect(x - 3.4, y - 6.8, x + 1.0, y - 4.6, dim("3a5a68", k)); f.rect(x + 2.0, y - 6.5, x + 3.2, y - 5.0, dim("e87a3a", k))
+        f.frame(1.5, 26, 30.5, 63, "f4f8f8", 1.0, (0.5,))
+        for i, x in enumerate((6, 11, 24)):                  # 거품
+            f.poly([(x + np.cos(a) * (1.5 - i * 0.3), 30 + i * 2 + np.sin(a) * (1.5 - i * 0.3)) for a in np.arange(0, 6.28, 0.4)], "ffffff", 120)
+        ground_line(f)
+    else:
+        f.window(7, 9, 25, 41, st, "f4f8f8", 0.9, (0.5,), (0.5,), "3f565e", 0.5, "8ab4c0")
+
+
+def barberfront(f, g, st):
+    """이발소: 자주색 나무 틀, 세로로 도는 삼색 기둥, 거울과 의자"""
+    f.bricks("cdbfa8", joint="e4dccb", vary=0.08); plain(f, 0.04)
+    if g:
+        f.rect(0, 0, W, 72, "6a231f"); plain(f, 0.05)
+        f.rect(0, 0, W, 1.6, "e0c58a"); f.rect(0, 23, W, 24.2, "e0c58a"); f.shade(0, 24.2, W, 27, 0.6, 1.0)
+        lit = st == 3
+        f.glass(9.5, 27, 30, 58, 3 if lit else (0 if st in (1, 2) else st), "4a4034", f.seed + 6, 0.35)
+        if st not in (4, 5):
+            k = 1.0 if lit else 0.66
+            f.rect(12, 31, 28, 44, dim("d8c8a8", k)); f.rect(13, 32, 27, 43, dim("a8c4cc", k))
+            f.poly([(14, 43), (20, 32), (22.5, 32), (16.5, 43)], dim("dfeef2", k))
+            f.rect(16.5, 42, 24.5, 51, dim("8a2a24", k)); f.rect(15.4, 49.5, 25.6, 52.4, dim("a83a30", k)); f.rect(19.8, 52.4, 21.2, 57.5, dim("c8ccd0", k))
+            f.rect(17.6, 39.4, 23.4, 42.4, dim("8a2a24", k))
+        f.frame(9.5, 27, 30, 58, "e0c58a", 0.8)
+        f.rect(2.2, 29, 7.2, 60, "c8ccd0"); f.rect(2.8, 33, 6.6, 56, "f8f8f4")
+        for i in range(8):                                   # 삼색 줄
+            y = 30.5 + i * 3.4
+            f.poly([(2.8, max(33, y + 2.6)), (6.6, max(33, y)), (6.6, min(56, max(33, y + 1.5))), (2.8, min(56, max(33, y + 4.1)))], ["c8281e", "2a5aa8"][i % 2])
+        f.shade(2.8, 33, 3.6, 56, 0.72); f.shade(5.8, 33, 6.6, 56, 0.8); f.shade(4.0, 33, 4.6, 56, 1.12)
+        f.rect(1.8, 28, 7.6, 30.4, "8b9094"); f.rect(1.8, 58, 7.6, 60.4, "8b9094")
+        slats(f, 9.5, 60, 30, 69, "5a1c18", 3.4); ground_line(f)
+    else:
+        f.window(8, 9, 24, 41, st, "6a231f", 1.0, (0.5,), (0.5,), "4a4640", 0.45, "e4dccb")
+
+
 STYLES = {
+    "washfront": washfront, "barberfront": barberfront,
     "conv": conv, "cafe": cafe, "bookshop": bookshop, "eatery": eatery, "chinahouse": chinahouse, "grillhouse": grillhouse,
     "pub": pub, "hostclub": hostclub, "singroom": singroom, "pczone": pczone, "tutor": tutor, "greengrocer": greengrocer,
     "glassblue": glassblue, "glassdark": glassdark, "glassgreen": glassgreen, "panel": panel, "concrete": concretewin,
@@ -834,6 +897,14 @@ SIGNS = {
 
 
 # 나중에 더한 간판. 첫 그림을 다시 굽지 않게 animals.py가 둘째 그림에 모아요
+# 세탁소와 이발소: sight.py가 civil.png에 모아요
+CIVIL_SIGNS = {
+    "laundromat": [("24시 빨래방", "1f7f9e", "ffffff"), ("거품 세탁소", "f4fafa", "1f7f9e"), ("뽀송 코인세탁", "f7d24a", "1f4a5a"), ("하얀 세탁소", "2a4a7a", "ffffff")],
+    "barber": [("삼거리 이발소", "f4efe2", "8a1f1a"), ("가위손 미용실", "2a1a2c", "ff9ac8"), ("신사 이발관", "1f2a3a", "e8cf95"), ("머리하는 집", "e8586a", "ffffff")],
+}
+CIVIL_STYLES = ["washfront", "barberfront"]
+
+
 MORE_SIGNS = {
     "unimain": [("새벽대학교병원", "ffffff", "14508c")], "uniward": [("새벽대학교병원 입원동", "ffffff", "14508c")], "unicancer": [("암센터", "14508c", "ffffff")],
     "cellblock": [("수용동", "e8e6da", "4a504c")], "prisonhall": [("새벽교도소", "f2efe2", "2f3f52")],

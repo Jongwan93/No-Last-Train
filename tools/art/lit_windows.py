@@ -11,11 +11,13 @@ from PIL import Image
 ART = pathlib.Path(__file__).resolve().parents[2] / "assets" / "art"
 atlas = json.loads((ART / "atlas.json").read_text(encoding="utf-8"))
 sheet = np.asarray(Image.open(ART / "atlas.png").convert("RGB")).astype(int)
+civil = {k: v for k, v in json.loads((ART / "civil.json").read_text(encoding="utf-8")).items() if k.startswith("fac_")}
+more = np.asarray(Image.open(ART / "civil.png").convert("RGB")).astype(int) if civil else None      # 세탁소와 이발소
 
 
 def crop(key):
-    x, y, w, h = (int(v) for v in atlas[key][:4])
-    return sheet[y:y + h, x:x + w]
+    x, y, w, h = (int(v) for v in (civil[key] if key in civil else atlas[key])[:4])
+    return (more if key in civil else sheet)[y:y + h, x:x + w]
 
 
 def runs(line):
@@ -31,11 +33,11 @@ def runs(line):
 
 
 out = {}
-for key in sorted(atlas):
+for key in sorted({**atlas, **civil}):
     if not (key.startswith("fac_") and key.endswith("_3_0")):
         continue
     dark = key[:-len("3_0")] + "0_0"
-    if dark not in atlas:
+    if dark not in atlas and dark not in civil:
         continue
     a, b = crop(key), crop(dark)
     if a.shape != b.shape:

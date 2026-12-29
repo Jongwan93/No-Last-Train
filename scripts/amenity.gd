@@ -5,6 +5,7 @@ extends RefCounted
 ##   fuel.gd     gas 주유소, junk 폐차장, dump 쓰레기 매립지
 ##   offices.gd  hall 시청, court 법원, bank 은행, carpark 주차 빌딩
 ##   utility.gd  water 정수장, sewage 하수처리장, tv 방송국, mast 송신탑, care 요양원
+##   leisure.gd  golf 골프장, mini 미니 골프장, aqua 수족관, camp 캠핑장
 ## 시내의 것은 빈 구역 하나를 쓰고, OUT에 있는 것은 도시 바깥의 들판에 크게 지어요.
 ## 이 파일은 다른 스레드에서도 돌아가니 노드를 건드리면 안 돼요.
 
@@ -13,41 +14,44 @@ const KIND := {
 	"gas": ["주유소", 0.75, "fuel"], "junk": ["폐차장", 0.95, "fuel"], "dump": ["쓰레기 매립지", 0.0, "fuel"],
 	"hall": ["시청", 0.35, "offices"], "court": ["법원", 0.45, "offices"], "bank": ["은행", 0.4, "offices"], "carpark": ["주차 빌딩", 0.45, "offices"],
 	"water": ["정수장", 0.0, "utility"], "sewage": ["하수처리장", 0.0, "utility"], "tv": ["방송국", 0.55, "utility"], "mast": ["송신소", 0.0, "utility"], "care": ["요양원", 0.85, "utility"],
+	"golf": ["골프장", 0.0, "leisure"], "mini": ["미니 골프장", 0.7, "leisure"], "aqua": ["수족관", 0.6, "leisure"], "camp": ["캠핑장", 0.0, "leisure"],
 }
 ## 바깥에 짓는 것 → [가로 구역, 세로 구역, 도시 끝에서 떨어질 거리의 최소와 최대]
-const OUT := {"dump": [3, 2, 2, 22], "water": [3, 2, 1, 20], "sewage": [3, 2, 1, 20], "mast": [1, 1, 3, 22]}
+const OUT := {"dump": [3, 2, 2, 22], "water": [3, 2, 1, 20], "sewage": [3, 2, 1, 20], "mast": [1, 1, 3, 22], "golf": [3, 3, 1, 24], "camp": [2, 2, 2, 24]}
 ## 도시 → 갈래마다의 수. 여기 없으면 그 도시에는 없는 거예요
 ##   법원은 큰 도시와 옛 도시에만, 주차 빌딩은 차가 넘치던 도시에만 있어요. 작은 산골 도시에는 은행도 없어요.
 ##   요양원은 큰 도시와 물 좋고 조용한 도시에만, 정수장은 물이 맑은 데에, 하수처리장은 크고 바다나 강을 낀 데에, 송신탑은 산골과 외딴 데에 있어요.
+##   골프장은 여유 있는 다섯 도시에만, 수족관은 바다를 낀 데와 놀러 오는 도시에, 캠핑장은 숲과 호수와 산에 있어요.
 ##   밀브룩은 배로 다니는 도시, 콜드워터는 걸어 다니는 온천장이라 주유소가 없어요. 애쉬포드는 놀이공원의 도시라 지저분한 것을 두지 않아요.
 const CITY := {
-	"그레이하버": {"gas": 4, "junk": 1, "dump": 1, "hall": 1, "court": 1, "bank": 2, "carpark": 3, "water": 1, "sewage": 1, "tv": 1, "mast": 1, "care": 2},
-	"애쉬포드": {"gas": 1, "hall": 1, "bank": 1, "carpark": 1},
+	"그레이하버": {"gas": 4, "junk": 1, "dump": 1, "hall": 1, "court": 1, "bank": 2, "carpark": 3, "water": 1, "sewage": 1, "tv": 1, "mast": 1, "care": 2, "aqua": 1},
+	"애쉬포드": {"gas": 1, "hall": 1, "bank": 1, "carpark": 1, "aqua": 1},
 	"밀브룩": {"hall": 1, "court": 1, "bank": 1, "sewage": 1, "care": 1},
 	"아이언턴": {"gas": 2, "junk": 2, "dump": 1, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "sewage": 1},
-	"파인릿지": {"gas": 1, "hall": 1, "bank": 1, "carpark": 1, "water": 1, "care": 1},
-	"레드필드": {"gas": 3, "dump": 1, "hall": 1, "court": 1, "bank": 2, "carpark": 2, "sewage": 1, "tv": 1},
+	"파인릿지": {"gas": 1, "hall": 1, "bank": 1, "carpark": 1, "water": 1, "care": 1, "golf": 1, "camp": 1},
+	"레드필드": {"gas": 3, "dump": 1, "hall": 1, "court": 1, "bank": 2, "carpark": 2, "sewage": 1, "tv": 1, "golf": 1, "mini": 1},
 	"노스게이트": {"gas": 1, "hall": 1, "court": 1, "bank": 1, "water": 1, "care": 1},
 	"스톤크릭": {"gas": 2, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "water": 1, "tv": 1, "care": 1},
-	"메이플턴": {"gas": 1, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "water": 1, "tv": 1},
-	"포그헤이븐": {"gas": 2, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "sewage": 1},
-	"샌디코브": {"gas": 2, "hall": 1, "bank": 1},
+	"메이플턴": {"gas": 1, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "water": 1, "tv": 1, "golf": 1},
+	"포그헤이븐": {"gas": 2, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "sewage": 1, "golf": 1, "aqua": 1},
+	"샌디코브": {"gas": 2, "hall": 1, "bank": 1, "mini": 1, "aqua": 1},
 	"웨스트엔드": {"gas": 1, "junk": 1, "hall": 1, "court": 1, "bank": 1},
-	"레이크뷰": {"gas": 1, "hall": 1, "bank": 1, "water": 1, "care": 1},
-	"올드밀": {"gas": 1, "hall": 1, "mast": 1},
-	"브라이어": {"gas": 1, "junk": 1, "hall": 1},
+	"레이크뷰": {"gas": 1, "hall": 1, "bank": 1, "water": 1, "care": 1, "camp": 1},
+	"올드밀": {"gas": 1, "hall": 1, "mast": 1, "camp": 1},
+	"브라이어": {"gas": 1, "junk": 1, "hall": 1, "camp": 1},
 	"콜드워터": {"hall": 1, "water": 1, "care": 1},
 	"하츠빌": {"gas": 1, "hall": 1, "bank": 1},
 	"던모어": {"gas": 1, "hall": 1, "court": 1, "care": 1},
-	"엘름허스트": {"gas": 1, "hall": 1},
-	"폭스런": {"gas": 2, "dump": 1, "hall": 1, "mast": 1},
-	"글렌데일": {"gas": 1, "hall": 1, "bank": 1, "mast": 1},
+	"엘름허스트": {"gas": 1, "hall": 1, "camp": 1},
+	"폭스런": {"gas": 2, "dump": 1, "hall": 1, "mast": 1, "camp": 1},
+	"글렌데일": {"gas": 1, "hall": 1, "bank": 1, "mast": 1, "golf": 1, "camp": 1},
 	"헤이즐턴": {"gas": 1, "junk": 1, "dump": 1, "hall": 1, "carpark": 1},
 }
 const VILLAGE := {
-	"윈터셋": {"gas": 1}, "블랙우드": {"gas": 1, "junk": 1}, "이스트포트": {"gas": 1}, "선셋베이": {"gas": 1}, "버치우드": {"gas": 1}, "리버사이드": {"gas": 1},
+	"윈터셋": {"gas": 1}, "블랙우드": {"gas": 1, "junk": 1}, "이스트포트": {"gas": 1}, "선셋베이": {"gas": 1}, "버치우드": {"gas": 1, "camp": 1}, "리버사이드": {"gas": 1},
 	"코퍼힐": {"junk": 1}, "플레전트": {"gas": 1}, "호손": {"gas": 1}, "베이커스필": {"gas": 1}, "스프링데일": {"gas": 1}, "애플턴": {"gas": 1},
 	"페어뷰": {"mast": 1}, "하이랜드": {"mast": 1}, "노스필드": {"mast": 1},
+	"실버레이크": {"camp": 1}, "오크헤이븐": {"camp": 1}, "시더폴스": {"camp": 1}, "그린밸리": {"camp": 1},
 }
 
 
@@ -146,6 +150,7 @@ static func book(one: Dictionary) -> Dictionary:
 		"fuel": return Fuel.book(one)
 		"offices": return Offices.book(one)
 		"utility": return Utility.book(one)
+		"leisure": return Leisure.book(one)
 	return blank()
 
 
@@ -154,6 +159,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
 		"fuel": Fuel.lay(s, rng, one)
 		"offices": Offices.lay(s, rng, one)
 		"utility": Utility.lay(s, rng, one)
+		"leisure": Leisure.lay(s, rng, one)
 
 
 # ---------------------------------------------------------------- 놓기 도우미

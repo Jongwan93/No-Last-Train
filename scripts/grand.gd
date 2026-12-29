@@ -203,7 +203,7 @@ static func tint(one: Dictionary, c: Vector2i) -> Color:
 	for b: Dictionary in book(one)["blocks"]:
 		if (b["r"] as Rect2i).has_point(p) and not b.has("lift"):
 			return Color(b.get("tint", "8a9094"))
-	return {Airport.GRASS: Color("7f9a5c"), Airport.ROAD: Color("8d8a80"), Airport.LOT: Color("9a978e"), Stations.BALLAST: Color("7d766b"), Harbor.WATER: Color("4f86a0"), Schools.SAND: Color("c8ae7e"), Schools.SOFT: Color("6aa06a"), Schools.TRACK: Color("b0563e"), Schools.TURF: Color("5f9048"), Shells.MUD: Color("94744e"), Fuel.TRASH: Color("8a8070")}.get(surf(one, p.x, p.y), Color("c4bfb0"))
+	return {Airport.GRASS: Color("7f9a5c"), Airport.ROAD: Color("8d8a80"), Airport.LOT: Color("9a978e"), Stations.BALLAST: Color("7d766b"), Harbor.WATER: Color("4f86a0"), Schools.SAND: Color("c8ae7e"), Schools.SOFT: Color("6aa06a"), Schools.TRACK: Color("b0563e"), Schools.TURF: Color("5f9048"), Shells.MUD: Color("94744e"), Fuel.TRASH: Color("8a8070"), Leisure.FAIR: Color("86ad58"), Leisure.GREEN: Color("a4cc70"), Leisure.DUST: Color("c0a070"), Leisure.DECK: Color("9a7650")}.get(surf(one, p.x, p.y), Color("c4bfb0"))
 
 
 static func mask_at(one: Dictionary, c: Vector2i) -> int:
@@ -495,6 +495,23 @@ static func ground(v: IsoView, x: int, y: int, one: Dictionary) -> bool:
 			for i in h % 3:
 				var g := v._iso_t(x + (h >> i * 3) % 8 / 8.0, y + (h >> (i * 3 + 9)) % 8 / 8.0)
 				v._m.poly(PackedVector2Array([g + Vector2(-5, 0), g + Vector2(-1, -3), g + Vector2(5, -1), g + Vector2(1, 2.5)]), [Color("d8d4c8"), Color("3c3e42"), Color("8a6a4a"), Color("6a86a0")][(h >> 4 + i) % 4])
+		Leisure.FAIR:                    # 골프장: 엇갈려 깎은 줄무늬
+			v._m.tiled(Art.at("floor_bare"), pts, near, (Color("86b45a") if (p.x / 5 + p.y / 5) % 2 else Color("7aa850")).darkened(blot * 1.6 + 0.02 * (h % 3)))
+			if h % 9 == 0:
+				var g := v._iso_t(x + (h >> 3) % 8 / 8.0, y + (h >> 6) % 8 / 8.0)
+				v._m.line(g, g + Vector2(2, -7), Color("5f8a3e", 0.8), 1.4)
+				v._m.line(g, g + Vector2(-3, -6), Color("6f9a48", 0.8), 1.4)
+		Leisure.GREEN:
+			v._m.tiled(Art.at("floor_bare"), pts, near, (Color("a8d474") if p.x / 2 % 2 else Color("a0cc6c")).darkened(blot + 0.01 * (h % 3)))
+		Leisure.DUST:
+			v._m.tiled(Art.at("sand"), pts, near, Color("cfae7c").darkened(0.02 + blot * 2.4 + 0.02 * (h % 3)))
+			if h % 7 == 0:
+				var g := v._iso_t(x + (h >> 3) % 8 / 8.0, y + (h >> 6) % 8 / 8.0)
+				v._m.poly(PackedVector2Array([g + Vector2(-4, 0), g + Vector2(-1, -3), g + Vector2(4, -1), g + Vector2(1, 2)]), Color("a88a5e") if h % 2 else Color("7f8a4e"))
+		Leisure.DECK:                    # 널빤지
+			v._m.tiled(Art.at("floor_bare"), pts, near, Color("a8845a").darkened(blot * 2.0 + 0.05 * (posmod(p.x, 5) % 3)))
+			v._m.line(pts[0], pts[3], Color(0.2, 0.13, 0.07, 0.5), 1.6)
+			v._m.line((pts[0] + pts[1]) * 0.5, (pts[3] + pts[2]) * 0.5, Color(0.2, 0.13, 0.07, 0.35), 1.2)
 		Schools.SOFT:                    # 놀이터와 농구장의 고무 바닥: 색색의 둥근 무늬
 			var d := Vector2(posmod(p.x + 3, 9) - 4, posmod(p.y + 2, 9) - 4).length()
 			var tone: Color = [Color("e8b848"), Color("e07a58"), Color("4a86c8")][(p.x + 3) / 9 % 3] if d < 3.2 and one["kind"] == "elem" else (Color("7ab08e") if one["kind"] == "elem" else Color("4a7a9a"))
