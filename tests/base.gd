@@ -954,6 +954,7 @@ func weather(m) -> void:
 	await wait(0.1)
 	var c := yard(m, 12, 1); p.position = w.center_of(c); w.darkness = 0.0; w.fog = 0.0; w.season = 0
 	var z = m.make_zombie_at(w.center_of(c + Vector2i(4, 0))); z.set_process(false)   # 192 떨어진 곳
+	z._stats = z._stats.duplicate(); z._stats["sight"] = 1.0      # 놈마다 눈이 달라서 보통 눈으로 맞춰요
 	w.rain = 1.0; w.din = Weather.din_of(1.0, false, 0.0)
 	w.make_noise(p.position, 230.0); ok(z.state == Zombie.State.WANDER, "rain drowns my running")
 	w.make_noise(p.position, 700.0); ok(z.state == Zombie.State.INVESTIGATE, "but not a gunshot")

@@ -345,14 +345,14 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 		taken.append(Rect2(at - Vector2(4, 17), Vector2(wide + 8, 23)))
 		_say(at, Park.NAME, 17, Color("ffd0ec"))
 	for one: Dictionary in plan.airports + plan.bases + plan.harbors + plan.grands if zoom >= 4.5 else []:
-		if one["kind"] in ["cop", "fire", "church", "elem", "mid", "high", "shell"] or Amenity.has(one["kind"]) and not Amenity.OUT.has(one["kind"]) and not Roadside.has(one["kind"]):
+		if one["kind"] in ["cop", "fire", "church", "elem", "mid", "high", "shell"] or one["kind"] != "icon" and Amenity.has(one["kind"]) and not Amenity.OUT.has(one["kind"]) and not Roadside.has(one["kind"]):
 			continue                       # 시내의 본부는 점으로
 		var spot := Vector2(one["at"]) + Vector2(one["size"]) * 0.5
 		if maps.shows(Vector2i(spot)):
 			var what := Airport.title(one)
 			var wide := font().get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 			var at := to * spot - Vector2(wide * 0.5, 0.0)
-			var ink := Color("bfe6ff") if one["kind"] in ["port", "quay", "rail"] else Color("ffc0a8")
+			var ink := Color("ffe08a") if one["kind"] == "icon" else Color("bfe6ff") if one["kind"] in ["port", "quay", "rail"] else Color("ffc0a8")
 			var spread := Rect2(at - Vector2(4, 17), Vector2(wide + 8, 23))
 			if taken.any(func(o: Rect2) -> bool: return o.intersects(spread)):      # 글씨가 겹치면 점만. 더 확대하면 이름이 나와요
 				_view.draw_circle(to * spot, 4.5, Color(0.08, 0.08, 0.09, 0.85))

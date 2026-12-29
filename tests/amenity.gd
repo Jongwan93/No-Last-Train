@@ -51,6 +51,30 @@ const WANT := {
 	"rest": [Vector2i(19, 1), [Rect2i(10, 29, 44, 1), Rect2i(12, 36, 8, 2), Rect2i(24, 45, 10, 2), Rect2i(50, 36, 2, 6), Rect2i(46, 57, 10, 2)], ["foodcounter", "foodtable", "fuelisle", "atm"]],
 	"dump": [Vector2i(95, 9), [Rect2i(63, 60, 5, 30), Rect2i(126, 70, 5, 20), Rect2i(108, 14, 8, 4), Rect2i(90, 104, 6, 12)], ["compactor", "bintruck", "trashheap0", "ventpipe"]],
 }
+## 랜드마크는 도시마다 달라요 (icons.gd)
+const ICON := {
+	"그레이하버": [Vector2i(35, 6), [Rect2i(18, 14, 24, 3), Rect2i(30, 25, 9, 2), Rect2i(27, 29, 16, 2)], ["mkneedle", "infodesk", "queue"]],
+	"밀브룩": [Vector2i(32, 3), [Rect2i(48, 23, 10, 9), Rect2i(50, 35, 8, 3), Rect2i(43, 29, 4, 3)], ["mkmill", "cornrow", "wagon"]],
+	"아이언턴": [Vector2i(27, 5), [Rect2i(20, 16, 20, 5), Rect2i(30, 29, 14, 4)], ["mkfurnace", "crucible", "press"]],
+	"파인릿지": [Vector2i(35, 5), [Rect2i(31, 20, 8, 10), Rect2i(12, 34, 5, 6), Rect2i(54, 38, 5, 6)], ["supertree", "rosebed"]],
+	"레드필드": [Vector2i(34, 4), [Rect2i(28, 20, 8, 2), Rect2i(22, 26, 24, 3)], ["mkwheel", "queue", "showcase"]],
+	"노스게이트": [Vector2i(35, 5), [Rect2i(28, 22, 14, 12), Rect2i(31, 42, 8, 8)], ["haetae", "stonelamp", "jars", "pavilion"]],
+	"스톤크릭": [Vector2i(35, 6), [Rect2i(22, 21, 24, 2), Rect2i(32, 27, 6, 12), Rect2i(12, 45, 6, 5), Rect2i(52, 45, 5, 5)], ["mklyre", "seatrow", "organ", "piano"]],
+	"메이플턴": [Vector2i(43, 5), [Rect2i(18, 32, 8, 7), Rect2i(14, 21, 6, 2), Rect2i(34, 22, 18, 2)], ["mkdome", "bookstack", "labbench"]],
+	"포그헤이븐": [Vector2i(40, 5), [Rect2i(12, 24, 11, 3), Rect2i(12, 29, 9, 3), Rect2i(25, 24, 12, 3)], ["mklight", "foodtable"]],
+	"샌디코브": [Vector2i(35, 5), [Rect2i(51, 27, 7, 7), Rect2i(24, 39, 20, 2)], ["mkshell", "seatrow", "piano", "parasol"]],
+	"웨스트엔드": [Vector2i(34, 4), [Rect2i(17, 19, 9, 3), Rect2i(44, 18, 8, 3), Rect2i(28, 37, 14, 3)], ["mkboot", "totem", "windpump", "frontdesk"]],
+	"레이크뷰": [Vector2i(35, 5), [Rect2i(34, 28, 14, 14), Rect2i(12, 26, 10, 1)], ["mkswan", "piano", "foodtable"]],
+	"올드밀": [Vector2i(34, 5), [Rect2i(33, 32, 6, 5), Rect2i(40, 29, 6, 3), Rect2i(26, 39, 14, 2)], ["mkwater", "hopper", "oven"]],
+	"브라이어": [Vector2i(34, 4), [Rect2i(44, 15, 11, 5), Rect2i(24, 44, 20, 3)], ["mksilos", "cornrow", "hopper"]],
+	"콜드워터": [Vector2i(35, 5), [Rect2i(22, 17, 7, 6), Rect2i(42, 17, 7, 6), Rect2i(24, 32, 20, 2)], ["mkpools", "clothrack", "stonelamp"]],
+	"하츠빌": [Vector2i(35, 5), [Rect2i(49, 12, 10, 3), Rect2i(27, 24, 14, 2)], ["mkbell", "rosebed", "foodcounter"]],
+	"던모어": [Vector2i(35, 5), [Rect2i(27, 21, 16, 2), Rect2i(27, 40, 16, 2)], ["mkstair", "bookstack", "readtable"]],
+	"엘름허스트": [Vector2i(35, 5), [Rect2i(30, 24, 11, 9), Rect2i(33, 45, 6, 2)], ["mkstair", "altar", "stonelamp"]],
+	"폭스런": [Vector2i(19, 4), [Rect2i(13, 14, 11, 2), Rect2i(27, 15, 8, 2), Rect2i(33, 25, 10, 3)], ["mkdish", "wallscreen", "mixdesk", "labbench"]],
+	"글렌데일": [Vector2i(36, 4), [Rect2i(45, 18, 9, 3), Rect2i(50, 23, 8, 2), Rect2i(20, 36, 20, 2)], ["mkjump", "foodcounter", "foodtable"]],
+	"헤이즐턴": [Vector2i(34, 5), [Rect2i(29, 12, 8, 13), Rect2i(28, 28, 8, 12)], ["mkcool", "mkcoolb", "pumpset", "pipebank"]],
+}
 func inside0(_m) -> void: await _inside(0)
 func inside1(_m) -> void: await _inside(1)
 func inside2(_m) -> void: await _inside(2)
@@ -60,7 +84,7 @@ func _inside(part: int) -> void:
 		if not Amenity.has(one["kind"]): continue
 		i += 1
 		if i % 3 != part: continue
-		var want: Array = WANT[one["kind"]].duplicate(); var tiles := {}; var n := {}; var loot := 0; var notes := 0; var odd := 0; var slow := 0; var foes := 0
+		var want: Array = (ICON[one["name"]] if one["kind"] == "icon" else WANT[one["kind"]]).duplicate(); var tiles := {}; var n := {}; var loot := 0; var notes := 0; var odd := 0; var slow := 0; var foes := 0
 		if one["kind"] == "gas" and Fuel.small(one): want = [Vector2i(20, 4), [Rect2i(24, 28, 12, 5)], ["fuelold", "gasglobe"]]
 		for y in one["size"].y: for x in one["size"].x:
 			var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, one["at"] + Vector2i(x, y)); slow = maxi(slow, Time.get_ticks_msec() - t0); loot += s.loot.size(); foes += s.foes.size() if "foes" in s else 0
@@ -208,3 +232,26 @@ func shops(m) -> void:
 			if at.x >= 0: break
 		ok(at.x >= 0, "beside the %s" % pair[1]); if at.x < 0: continue
 		p.vit.dirt = 90.0; p.wet = 40.0; w.mains = pair[0] == "laundromat"; m.deeds.acts(at, pair[1])[0][1].call(); await work(p); ok(p.vit.dirt < 80.0, "%s: cleaner (%.0f)" % [pair[0], p.vit.dirt])
+## 랜드마크의 꼭대기: 전기가 있으면 승강기, 없으면 걸어서. 멀리까지 지도에 옮기고, 남은 짐은 한 번뿐이에요
+func icons(m) -> void:
+	calm(m); var w = m.world; var p = m.player; var names := {}
+	for one in w.plan.grands:
+		if one["kind"] == "icon": names[Icons.title(one)] = one["name"]
+	ok(names.size() == Icons.LIST.size() and names.size() == 21 and names.values().all(func(n): return Icons.LIST.has(n)), "%d landmarks, no two alike" % names.size())
+	for name in Icons.LIST:
+		var prop: String = Icons.LIST[name][1]
+		if prop == "": continue
+		ok((Icons.LIST[name][3] > 0) == Deeds.AT.has(prop) and Icons.LIST[name][4 + 1].is_empty() == not Deeds.AT.has(prop) and Themes.SIZE.has(prop) and Art.has("m_%s_0/0" % prop), "%s has its own picture and deed" % name)
+	var c: Vector2i = await by(m, "icon", ["mkneedle"], "그레이하버"); ok(c.x >= 0, "at the foot of the needle"); if c.x < 0: return
+	w.mains = true; var acts: Array = m.deeds.acts(c, "mkneedle"); ok(acts.size() == 1 and acts[0][0].contains("승강기"), "a lift while there is power")
+	w.mains = false; acts = m.deeds.acts(c, "mkneedle"); ok(acts[0][0].contains("계단"), "stairs when it is dark")
+	p.stamina = 10.0; acts[0][1].call(); ok(p._chore.is_empty(), "too tired to climb")
+	p.stamina = 100.0; var seen: int = m.maps.walked.size(); var had: int = p.get_item("water")
+	acts[0][1].call(); ok(is_equal_approx(p._chore["need"], 30.0), "half a minute of stairs"); await work(p)
+	ok(p.stamina <= 72.0 and p.get_item("water") == had + 2, "out of breath, and somebody's pack at the top (%.0f)" % p.stamina)
+	ok(m.maps.walked.size() > seen + 300, "the map opens far around (+%d)" % (m.maps.walked.size() - seen))
+	p.stamina = 100.0; m.deeds.acts(c, "mkneedle")[0][1].call(); await work(p); ok(p.get_item("water") == had + 2, "the pack is there only once")
+	c = await by(m, "icon", ["mkbell"], "하츠빌"); ok(c.x >= 0, "under the bell"); if c.x < 0: return
+	acts = m.deeds.acts(c, "mkbell"); ok(acts.size() == 2, "climb it or ring it"); acts[1][1].call(); await work(p); ok(p._chore.is_empty(), "the bell rang")
+	c = await by(m, "icon", ["mkstair"], "엘름허스트"); ok(c.x >= 0, "on the stairs of the pagoda"); if c.x < 0: return
+	p.stamina = 100.0; seen = m.maps.walked.size(); m.deeds.acts(c, "mkstair")[0][1].call(); await work(p); ok(m.maps.walked.size() > seen + 100, "nine floors up (+%d)" % (m.maps.walked.size() - seen))

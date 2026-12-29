@@ -12,7 +12,7 @@ const RF := 13      # 지붕 기와
 const BD := 14      # 바위
 ## 상징물은 집들 사이에서도 눈에 띄게 키워서 구워요. [본디 폭, 깊이, 배율]. themes.gd의 SIZE에는 키운 크기가 적혀 있어요
 ## 바닥보다 훨씬 넓게 뻗은 것. 그림의 좌우를 더 넓게 잡아요 (픽셀)
-const WING := {"turbine": 90, "airballoon": 20}
+const WING := {"turbine": 90, "airballoon": 20, "mkmill": 220, "mkwheel": 30, "mkdome": 20}
 const BIG := {"oldkeep": [7, 7, 1.7], "rosedome": [7, 7, 1.6], "coverbridge": [12, 5, 1.5], "greatoak": [9, 9, 1.7], "sawmill": [11, 6, 1.5], "lookout": [5, 5, 1.6], "silverlode": [7, 6, 1.6], "beachedship": [7, 15, 1.3], "trilith": [4, 2, 1.4], "menhir": [2, 1, 1.4], "tikibar": [7, 6, 1.5], "brickclock": [5, 5, 1.6], "stavechurch": [8, 11, 1.4], "whitechurch": [8, 13, 1.35], "watermill": [10, 7, 1.5], "smelter": [9, 7, 1.5], "whitedome": [10, 9, 1.4], "smiletower": [5, 5, 1.7], "milkbottle": [4, 4, 2.0], "cowstatue": [4, 2, 1.5], "eagle": [7, 5, 1.7], "lumberjack": [4, 3, 2.0], "steamtrain": [12, 3, 1.25], "waterstop": [3, 3, 1.3], "chapelruin": [8, 11, 1.4], "limekiln": [9, 7, 1.5], "flourmill": [7, 7, 1.6], "bigloaf": [6, 3, 2.0], "springhouse": [8, 8, 1.5], "bigapple": [5, 5, 2.0], "observatory": [9, 9, 1.6], "airballoon": [7, 7, 1.5]}
 
 

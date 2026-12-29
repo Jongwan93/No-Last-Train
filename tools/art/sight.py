@@ -1,13 +1,14 @@
 """역의 시계탑과 광장, 절, 학교, 공사판의 큰 물건들(sight_props.gd)을 한 장(assets/art/sight.png)에 모아요.
   godot --path . -s res://tools/art/bake_props.gd -- <폴더> sight
   python tools/art/sight.py <폴더> assets/art        있던 그림에 폴더의 것(물건 m_, 차 v_)을 새로 넣거나 바꿔요
-셋째 자리에 civil을 적으면 civil.png에 모아요 (amenity_props.gd의 도시 시설)
+셋째 자리에 civil을 적으면 civil.png에 (amenity_props.gd의 도시 시설), mark를 적으면 mark.png에 모아요 (mark_props.gd의 랜드마크. 밤에 켜지는 빛은 따로 …g)
 sight.json: 이름 -> town.json과 같은 일곱 숫자. 게임에서는 무늬 자리의 x에 20을 더해서 구분해요 (iso_view.gd의 BOTH 셰이더)"""
 import glob, json, os, sys
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image
 import shrink
+import street
 
 if __name__ == "__main__":
     raw, out = sys.argv[1:3]
@@ -17,7 +18,7 @@ if __name__ == "__main__":
         sheet = np.asarray(Image.open(out + "/" + page + ".png"))
         things = {name: (sheet[y:y + h, x:x + w], ax, ay, k) for name, (x, y, w, h, ax, ay, k) in json.load(open(out + "/" + page + ".json")).items()}
     with Pool(6) as pool:
-        for one in pool.map(shrink.prop, sorted(glob.glob(raw + "/m_*.png") + glob.glob(raw + "/v_*.png") + glob.glob(raw + "/f_*.png")), 1):
+        for one in pool.map(street.thing if page == "mark" else shrink.prop, sorted(glob.glob(raw + "/m_*.png") + glob.glob(raw + "/v_*.png") + glob.glob(raw + "/f_*.png")), 1):
             for name, (im, ax, ay, k) in one.items():
                 if name.startswith(("m_", "v_hauler", "v_bigtrailer")) and name.endswith("s") and max(im.shape) > 120:      # 그림자는 흐릿하니까 4분의 1로
                     h, w = im.shape[:2]

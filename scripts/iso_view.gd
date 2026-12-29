@@ -145,6 +145,7 @@ func _ready() -> void:
 		both.set_shader_parameter("harbor", Art.harbor)
 		both.set_shader_parameter("sight", Art.sight)
 		both.set_shader_parameter("civil", Art.civil)
+		both.set_shader_parameter("mark", Art.mark)
 		material = both
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world.changed.connect(_forget)
@@ -167,9 +168,10 @@ uniform sampler2D street : filter_linear_mipmap;
 uniform sampler2D harbor : filter_linear_mipmap;
 uniform sampler2D sight : filter_linear_mipmap;
 uniform sampler2D civil : filter_linear_mipmap;
+uniform sampler2D mark : filter_linear_mipmap;
 varying vec4 own;
 void vertex() { own = COLOR; }
-void fragment() { if (UV.x > 21.5) COLOR = own * texture(civil, UV - vec2(22.0, 0.0)); else if (UV.x > 19.5) COLOR = own * texture(sight, UV - vec2(20.0, 0.0)); else if (UV.x > 17.5) COLOR = own * texture(harbor, UV - vec2(18.0, 0.0)); else if (UV.x > 15.5) COLOR = own * texture(street, UV - vec2(16.0, 0.0)); else if (UV.x > 13.5) COLOR = own * texture(base, UV - vec2(14.0, 0.0)); else if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
+void fragment() { if (UV.x > 23.5) COLOR = own * texture(mark, UV - vec2(24.0, 0.0)); else if (UV.x > 21.5) COLOR = own * texture(civil, UV - vec2(22.0, 0.0)); else if (UV.x > 19.5) COLOR = own * texture(sight, UV - vec2(20.0, 0.0)); else if (UV.x > 17.5) COLOR = own * texture(harbor, UV - vec2(18.0, 0.0)); else if (UV.x > 15.5) COLOR = own * texture(street, UV - vec2(16.0, 0.0)); else if (UV.x > 13.5) COLOR = own * texture(base, UV - vec2(14.0, 0.0)); else if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
 
 
 ## 쓰러져 있는 것들의 자리 (까마귀가 모여요)
@@ -1142,7 +1144,7 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 			if id != "":
 				var tall := float(Plants.box(id)[2])
 				_draw_thing(cell, one, 0.0, 0.4 if tall > 120.0 and _behind(main) and Plants.hides(self, main, id, int(one["rot"]), body) else 1.0)
-				_dim_from(from, _mach_light(main, Plants.span(id, int(one["rot"]))))
+				_dim_from(from, _mach_light(main, Plants.span(id, int(one["rot"])), id))
 				_bathe(_m, from, cell)
 			return
 		_draw_thing(cell, sec.things[cell], 0.0, 1.0)
@@ -2908,7 +2910,7 @@ func _behind(main: Vector2i) -> bool:
 
 ## 큰 기계의 밝기. 앞쪽 칸이 하나라도 보이면 통째로 보여요. 한 화면에 한 번만 셈해요
 var _mach_lit := {}                # 앞 모퉁이 칸 → [몇 번째 화면인지, 밝기]
-func _mach_light(main: Vector2i, size: Vector2i) -> float:
+func _mach_light(main: Vector2i, size: Vector2i, id := "") -> float:
 	var frame := Engine.get_process_frames()
 	var was: Array = _mach_lit.get(main, [])
 	if not was.is_empty() and was[0] == frame:
@@ -2926,7 +2928,7 @@ func _mach_light(main: Vector2i, size: Vector2i) -> float:
 			lit = 1.0
 			break
 	if not inside and lit < 1.0:
-		lit = maxf(lit, 0.5 - 0.3 * _dusk())
+		lit = maxf(lit, (0.88 if id.begins_with("mk") else 0.5) - 0.3 * _dusk())      # 랜드마크는 집들 너머로도 우뚝 보여요
 	_mach_lit[main] = [frame, lit]
 	return lit
 
@@ -2948,7 +2950,7 @@ func _draw_mach(cell: Vector2i, t: String, sec: Sector, body: Vector2, veil: boo
 		id = one.get("type", "")
 	if id != "" and Plants.has(id):
 		var seen := 0.4 if int(Plants.box(id)[2]) > 50 and _behind(main) and Plants.hides(self, main, id, int(one["rot"]), body) else 1.0
-		_put_prop(cell, t, seen, _mach_light(main, Plants.span(id, int(one["rot"]))))
+		_put_prop(cell, t, seen, _mach_light(main, Plants.span(id, int(one["rot"])), id))
 		if id == "flare" and cell == main:
 			Plants.draw_flame(self, main, _time)
 		elif cell == main and Lanterns.KINDS.has(id):

@@ -21,13 +21,14 @@ def thing(path):
     name, n, cw, ch, fx, fy = os.path.basename(path)[:-4].split("-")
     n, cw, ch = int(n), int(cw), int(ch)
     rgb, mat = shrink.load(path)
-    lay = shrink.layers(rgb, mat, [7], 2)
+    r = out[f"{name}/0"][3]
+    lay = shrink.layers(rgb, mat, [7], r)
     if 7 in lay:
         col, a = lay[7]
-        W, H = cw * 2, ch * 2
+        W, H = round(cw * r), round(ch * r)
         for i in range(n):
             box = np.s_[i // 8 * H:(i // 8 + 1) * H, i % 8 * W:(i % 8 + 1) * W]
-            one = shrink.cut(col[box] * 1.06, a[box], (int(fx), int(fy)), 2)
+            one = shrink.cut(col[box] * 1.06, a[box], (int(fx), int(fy)), r)
             if one:
                 out[f"{name}/{i}g"] = one
     return out

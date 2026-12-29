@@ -203,6 +203,6 @@ void fragment() {
 			vec3 r = reflect(rd, n); float sky = smoothstep(0.05, 0.9, r.z); float rim = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
 			col += glossy * ((m == 4 ? 0.26 : 0.09) * sky + 0.2 * rim) * vec3(0.82, 0.92, 1.0) * (0.35 + 0.65 * ao);
 		}
-		COLOR = vec4(clamp(col, 0.0, 1.0), float((coat && m != 2 ? 6 : 1) + 1) / 16.0);
+		COLOR = vec4(clamp(col, 0.0, 1.0), float((m == 7 ? 7 : (coat && m != 2 ? 6 : 1)) + 1) / 16.0);     // 7 = 스스로 빛나는 것
 	}
 }

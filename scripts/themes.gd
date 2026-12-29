@@ -15,6 +15,9 @@ const SIZE := {
 	"pzbed0": [5, 3, 34], "pzbed1": [5, 3, 34], "pzbed2": [5, 3, 34], "pzlamp": [2, 2, 216], "pzbench": [6, 1, 26],
 	# 절의 해태와 돌탑, 다리, 등 (temple.gd)
 	"haetae": [4, 4, 240], "pgmir": [10, 10, 660], "pgsk": [6, 6, 510], "pgda": [7, 7, 430], "pgjn": [5, 5, 480], "cairn": [2, 2, 112], "turtlestele": [4, 4, 226], "giwawall": [8, 1, 82], "bridgeside0": [16, 2, 106], "bridgeside1": [16, 2, 106], "stonerail": [4, 1, 45],
+	# 도시마다 하나씩 있는 랜드마크 (icons.gd)
+	"mkneedle": [16, 16, 1920], "mkmill": [16, 16, 1190], "mkfurnace": [26, 14, 1070], "mkwheel": [38, 8, 1500], "mkdome": [22, 22, 770], "mklight": [18, 18, 1595], "mklyre": [8, 5, 425], "mkshell": [22, 14, 620], "mkboot": [13, 9, 660], "mkswan": [10, 7, 400], "mkwater": [18, 6, 690], "mksilos": [22, 11, 1060], "mkpools": [22, 16, 450], "mkbell": [9, 9, 1060],
+	"mkdish": [22, 22, 960], "mkjump": [34, 9, 1300], "mkcool": [18, 18, 960], "mkcoolb": [18, 18, 840], "mkstair": [4, 4, 190],
 	# 주유소, 폐차장, 매립지 (fuel.gd)
 	"gantry": [16, 1, 196], "tollbooth": [4, 1, 104], "hwpierc": [2, 2, 60], "hwpiers": [2, 2, 60], "hwpiern": [2, 2, 60], "hwpierr": [2, 2, 60],
 	"fuelisle": [6, 2, 124], "fuelretro": [6, 2, 158], "fuelold": [3, 2, 150], "priceboard": [6, 2, 470], "gasglobe": [4, 2, 400], "airpost": [2, 1, 112], "washbrush": [6, 2, 142],
@@ -86,7 +89,7 @@ const SIZE := {
 	"checkin": [12, 4, 106], "selfkiosk": [4, 1, 64], "flightboard": [8, 1, 174], "xray": [4, 6, 100], "bagbelt": [11, 6, 132], "gateseat": [6, 2, 40], "gatedesk": [4, 2, 152], "dutyfree": [7, 3, 108], "queue": [6, 3, 38], "airplanter": [4, 2, 58], "paperplanes": [6, 6, 306],
 }
 ## 가로와 세로 두 쪽으로 다 놓는 것들. 나머지는 가로(0)만 구워요
-const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot", "curtainwall", "gatehouse", "armor", "parkgate", "sboard", "dugout", "ticketbox", "foodstand", "winpodium", "pitcart",
+const TURN: Array[String] = ["mkfurnace", "mkwheel", "mklyre", "mkshell", "mkboot", "mkswan", "mkwater", "mksilos", "mkpools", "mkjump", "paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot", "curtainwall", "gatehouse", "armor", "parkgate", "sboard", "dugout", "ticketbox", "foodstand", "winpodium", "pitcart",
 	"ilsmast", "papi", "bagtrain", "airstairs", "fueltruck", "beltloader", "airboxes", "checkin", "selfkiosk", "flightboard", "xray", "bagbelt", "gateseat", "gatedesk", "dutyfree", "queue", "airplanter",
 	"basegate", "boomgate", "howitzer", "rocketrig", "shellrack", "igloo", "berm", "pillbox", "hardshelter", "climbtower", "logbars", "ropenet", "targets", "firingline", "podium", "oldtank",
 	"gantry", "tollbooth", "pumpset", "valvewheel", "pipebank", "gasvalve", "screwpump", "obvan", "newsdesk", "tvcam", "lightrig", "mixdesk", "medcab", "carebed", "wheelchair", "cardtable",

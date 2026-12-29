@@ -17,6 +17,8 @@ const AT := {
 	"fuelisle": ["pump", "주유기"], "fuelretro": ["pump", "주유기"], "fuelold": ["pump", "손잡이 주유기"],
 	"wreckstack0": ["strip", "쌓인 폐차"], "wreckstack1": ["strip", "쌓인 폐차"], "wreckstack2": ["strip", "쌓인 폐차"],
 	"vaultdoor": ["vault", "금고 문"], "depositwall": ["boxes", "대여 금고"], "tellerdesk": ["till", "창구"], "atm": ["atm", "현금 인출기"], "mapmodel": ["model", "도시 모형"], "courtbench": ["bench", "판사석"],
+	"mkneedle": ["lookout", "하늘바늘 전망대"], "mkmill": ["lookout", "큰바람 풍차"], "mkfurnace": ["lookout", "제1 용광로"], "mkwheel": ["lookout", "하늘 동전"], "mkdome": ["lookout", "별지기 천문대"], "mklight": ["lookout", "안개 절벽 등대"],
+	"mkboot": ["lookout", "거인의 장화"], "mkwater": ["lookout", "올드밀 큰물레"], "mksilos": ["lookout", "황금 이삭 탑"], "mkpools": ["lookout", "하얀 온천 계단"], "mkbell": ["lookout", "사랑의 종탑"], "mkdish": ["lookout", "하늘 귀"], "mkjump": ["lookout", "은빛 점프대"], "mkcool": ["lookout", "쌍둥이 냉각탑"], "mkstair": ["lookout", "돌아 오르는 계단"],
 	"valvewheel": ["valve", "큰 밸브"], "gasvalve": ["gas", "가스 밸브"], "mixdesk": ["air", "송출 장치"], "bigmast": ["climb", "송신탑"], "medcab": ["meds", "약장"],
 	"golfflag": ["putt", "골프 구멍"], "drivemat": ["swing", "연습 타석"], "tankring": ["net", "수조"], "fishwall": ["net", "수조"], "touchpool": ["net", "손 넣는 못"], "jellytube": ["gaze", "해파리 기둥"],
 	"firering": ["camp", "모닥불 자리"], "domepod": ["tent", "돔 천막"], "bigtent": ["tent", "천막"], "aframe": ["tent", "세모 오두막"], "tipi": ["tent", "장대 천막"], "pyeongsang": ["tent", "평상"],
@@ -119,6 +121,8 @@ func line(c: Vector2i, id: String) -> String:
 			return "바늘 두 개가 조용히 누워 있다." if not world.mains else "바늘 두 개가 가늘게 떤다."
 		"climb":
 			return "사다리가 구름 쪽으로 곧게 올라간다."
+		"lookout":
+			return "꼭대기를 보려면 고개를 한참 젖혀야 한다."
 		"putt":
 			return "공 하나가 구멍에서 세 걸음쯤에 멈춰 있다."
 		"swing":
@@ -178,6 +182,7 @@ func acts(c: Vector2i, id: String) -> Array:
 		"gas": return _gas(c)
 		"air": return _air(c)
 		"climb": return _climb(c)
+		"lookout": return _lookout(c, id)
 		"meds": return _meds(c)
 		"putt": return _putt(c)
 		"swing": return _swing(c)
@@ -501,6 +506,36 @@ func _climb(c: Vector2i) -> Array:
 				player.hurt(randf_range(8.0, 18.0), "", true, "미끄러진 사다리")
 				return "내려오다 젖은 단을 놓쳤다. 그래도 멀리까지 보았다"
 			return "바람이 몸을 민다. 들판과 길이 끝까지 내려다보인다"), "보이는 데까지 지도에 옮긴다" + (". 비에 젖어 미끄럽다" if world.rain > 0.3 else "")]]
+
+
+## 랜드마크의 꼭대기: 승강기가 있고 전기가 들어오면 금방, 아니면 숨이 차게 걸어서. 높을수록 멀리까지 지도에 옮겨요
+func _lookout(c: Vector2i, id: String) -> Array:
+	var my: Array = Icons.LIST[site(c)["name"]]
+	var lift: bool = my[4] and world.mains
+	var way := "승강기를 타고 오른다" if lift else ("비상계단으로 오른다" if my[4] else "꼭대기까지 오른다")
+	if id == "mkwheel":
+		way = "빈 칸을 골라 탄다" if lift else "바큇살의 사다리로 오른다"
+	var out: Array = [[way, func() -> void:
+		if not lift and player.stamina < 45.0:
+			player.message.emit("다리가 풀렸다. 숨부터 골라야 한다")
+			return
+		_job(12.0 if lift else 30.0, "" if lift else "creak", 160.0 if lift else 0.0, func() -> String:
+			if not lift:
+				player.stamina = maxf(0.0, player.stamina - 40.0)
+			main.crafts._reveal(int(my[3]))
+			if mark(c, "top") == 0.0:            # 먼저 올라와 버티던 사람의 짐
+				note(c, "top", 1.0)
+				_take({"food": 2, "water": 2, "bandage": 1})
+				return String(my[5]) + ". 누군가 여기서 버티다 짐만 두고 갔다"
+			return String(my[5])), "보이는 데까지 지도에 옮긴다" + (". 기계 소리가 크다" if lift else ". 숨이 차다")]]
+	if id == "mkbell":
+		out.append(["종 줄을 당긴다", func() -> void:
+			_job(5.0, "", 0.0, func() -> String:
+				Sfx.play("bell", player.position, 2.0, 0.55)
+				world.make_noise(player.position, 2600.0)
+				player.vit.cheer(8.0)
+				return "종소리가 도시 끝까지 간다. 어디선가 누가, 아니면 무언가가 듣고 있다"), "온 도시가 듣는다"])
+	return out
 
 
 func _meds(c: Vector2i) -> Array:
