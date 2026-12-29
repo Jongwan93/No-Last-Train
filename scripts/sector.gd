@@ -191,7 +191,8 @@ func thin_walls(r: Rect2i) -> void:
 
 
 func is_open(cell: Vector2i) -> bool:
-	return has(cell) and OPEN.contains(tiles[(cell.y - oy) * S + cell.x - ox])
+	var t := tiles[(cell.y - oy) * S + cell.x - ox] if has(cell) else " "
+	return OPEN.contains(t) or key.y < 0 and t == "f"          # 땅속의 맨바닥은 "f"예요
 
 
 ## 막은 골목 안이라 더 손대면 안 되는 칸인지

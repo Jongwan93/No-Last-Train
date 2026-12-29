@@ -56,7 +56,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
 		"golf": _lay_golf(s, rng, one)
 		"mini": _lay_mini(s, rng, one)
 		"aqua": _lay_aqua(s, rng, one)
-		"camp": _lay_camp(s, rng, one)
+		"campsite": _lay_camp(s, rng, one)
 
 
 ## 풀밭으로 남은 칸에만 나무를 심어요. ring = 가장자리에서 이만큼은 빽빽하게

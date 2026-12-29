@@ -7,6 +7,7 @@ func _plan(seeds: Array) -> void:
 		var p := Region.new(sd); var got := {}; var bad := []
 		for one in p.grands:
 			if not Amenity.has(one["kind"]): continue
+			if not Amenity.due(one["name"]).has(one["kind"]): bad.append([one["name"], one["kind"], "someone else's kind"])      # 군부대도 "camp"라는 갈래예요
 			got.get_or_add(one["name"], {})[one["kind"]] = got.get(one["name"], {}).get(one["kind"], 0) + 1
 			var k: Vector2i = one["at"]
 			for y in one["size"].y: for x in one["size"].x:
@@ -44,7 +45,7 @@ const WANT := {
 	"golf": [Vector2i(97, 5), [Rect2i(90, 17, 14, 6), Rect2i(76, 22, 10, 3), Rect2i(107, 20, 11, 1), Rect2i(90, 60, 8, 60), Rect2i(100, 184, 60, 4)], ["golfflag", "golfcart", "drivemat", "clubrack", "frontdesk"]],
 	"mini": [Vector2i(20, 6), [Rect2i(12, 14, 7, 2), Rect2i(46, 8, 8, 1), Rect2i(46, 47, 10, 3)], ["golfflag", "mgdino", "mgoctopus", "clubrack"]],
 	"aqua": [Vector2i(35, 9), [Rect2i(30, 17, 9, 2), Rect2i(28, 32, 5, 5), Rect2i(44, 27, 5, 5), Rect2i(37, 35, 8, 4)], ["tankring", "fishwall", "jellytube", "penguinice", "whalebone"]],
-	"camp": [Vector2i(63, 6), [Rect2i(75, 13, 5, 3), Rect2i(43, 13, 4, 2), Rect2i(74, 91, 12, 1), Rect2i(30, 70, 2, 20)], ["firering", "canoerack", "canoe", "picnic"]],
+	"campsite": [Vector2i(63, 6), [Rect2i(75, 13, 5, 3), Rect2i(43, 13, 4, 2), Rect2i(74, 91, 12, 1), Rect2i(30, 70, 2, 20)], ["firering", "canoerack", "canoe", "picnic"]],
 	"dump": [Vector2i(95, 9), [Rect2i(63, 60, 5, 30), Rect2i(126, 70, 5, 20), Rect2i(108, 14, 8, 4), Rect2i(90, 104, 6, 12)], ["compactor", "bintruck", "trashheap0", "ventpipe"]],
 }
 func inside0(_m) -> void: await _inside(0)
@@ -175,8 +176,8 @@ func play(m) -> void:
 	c = await by(m, "aqua", ["tankring"]); ok(c.x >= 0, "by the tank"); var had: int = p.get_item("fish"); for i in 3: m.deeds.acts(c, "tankring")[0][1].call(); await work(p)
 	ok(p.get_item("fish") > had and m.deeds.acts(c, "tankring").is_empty(), "%d fish, then none" % (p.get_item("fish") - had))
 	c = await by(m, "aqua", ["jellytube"]); ok(c.x >= 0 and m.deeds.acts(c, "jellytube").size() == 1, "by the jellyfish"); m.deeds.acts(c, "jellytube")[0][1].call(); await work(p); ok(m.deeds.log.has("gaze"), "watched them")
-	c = await by(m, "camp", ["firering"]); ok(c.x >= 0, "by the fire ring"); p.add_item("plank", 2 - p.get_item("plank")); p.wet = 60.0; m.deeds.acts(c, "firering")[0][1].call(); await work(p); ok(p.wet == 0.0 and p.get_item("plank") == 0, "dry and warm")
-	c = await by(m, "camp", ["bigtent", "domepod", "aframe", "tipi", "pyeongsang"]); ok(c.x >= 0, "by a tent"); m.deeds.acts(c, m.deeds.what)[0][1].call(); await work(p); ok(m.deeds.acts(c, m.deeds.what).is_empty() or m.deeds.mark(c, "tent") == 1.0, "searched once")
+	c = await by(m, "campsite", ["firering"]); ok(c.x >= 0, "by the fire ring"); p.add_item("plank", 2 - p.get_item("plank")); p.wet = 60.0; m.deeds.acts(c, "firering")[0][1].call(); await work(p); ok(p.wet == 0.0 and p.get_item("plank") == 0, "dry and warm")
+	c = await by(m, "campsite", ["bigtent", "domepod", "aframe", "tipi", "pyeongsang"]); ok(c.x >= 0, "by a tent"); m.deeds.acts(c, m.deeds.what)[0][1].call(); await work(p); ok(m.deeds.acts(c, m.deeds.what).is_empty() or m.deeds.mark(c, "tent") == 1.0, "searched once")
 ## 세탁소와 이발소: 어울리는 도시에만 있고, 안에 들어가 쓸 수 있어요
 func shops(m) -> void:
 	calm(m); var w = m.world; var p = m.player; var seen := {}; var where := {}; var plan = w.plan

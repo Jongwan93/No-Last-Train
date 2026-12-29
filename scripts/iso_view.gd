@@ -1258,6 +1258,7 @@ func _draw_flat(key: Vector2i) -> void:
 			var at := _iso_t(x + 0.5, y + 0.5).round()
 			match String(t["id"]):
 				"mstep": _metro_step(cell, int(t.get("rot", 0)) == 1)
+				"manhole": Sewer.lid(self, cell)
 				"note": _draw_note(cell, Vector2.ZERO, 1.0)
 				"hopscotch": _draw_hopscotch(cell, int(t.get("rot", 0)) == 1)
 				"dead", "smear", "scorch", "glass", "steps", "oil", "skid", "crack", "crater", "fissure", "blaze": pass      # _draw_aftermath
@@ -3821,6 +3822,9 @@ func _deep_ground(x: int, y: int, tile: String) -> void:
 	var pts := PackedVector2Array([_iso_t(x, y), _iso_t(x + 1, y), _iso_t(x + 1, y + 1), _iso_t(x, y + 1)])
 	if look.is_empty() or not Art.ready():
 		_m.poly(pts, Color("4a4a4c") if (x + y) % 2 == 0 else Color("464648"))
+		return
+	if Sewer.is_water(code):
+		Sewer.water(self, x, y, pts, code)
 		return
 	var tint := Color(String(look["tint"]))
 	tint = tint.darkened(0.04 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.03)

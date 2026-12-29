@@ -20,6 +20,7 @@ const AT := {
 	"valvewheel": ["valve", "큰 밸브"], "gasvalve": ["gas", "가스 밸브"], "mixdesk": ["air", "송출 장치"], "bigmast": ["climb", "송신탑"], "medcab": ["meds", "약장"],
 	"golfflag": ["putt", "골프 구멍"], "drivemat": ["swing", "연습 타석"], "tankring": ["net", "수조"], "fishwall": ["net", "수조"], "touchpool": ["net", "손 넣는 못"], "jellytube": ["gaze", "해파리 기둥"],
 	"firering": ["camp", "모닥불 자리"], "domepod": ["tent", "돔 천막"], "bigtent": ["tent", "천막"], "aframe": ["tent", "세모 오두막"], "tipi": ["tent", "장대 천막"], "pyeongsang": ["tent", "평상"],
+	"manhole": ["down", "맨홀"], "ladderup": ["up", "사다리"], "drainmap": ["drain", "하수도 도면"], "moonstill": ["still", "증류기"], "steampipes": ["steam", "증기 배관"], "shanty": ["tent", "판자 천막"], "gatorplush": ["gator", "하얀 악어"],
 	"washer": ["launder", "세탁기"], "dryer": ["launder", "건조기"], "barberchair": ["trim", "이발 의자"],
 	"crusher": ["press", "압착기"], "trashheap0": ["rummage", "쓰레기 더미"], "trashheap1": ["rummage", "쓰레기 더미"],
 }
@@ -48,7 +49,7 @@ func _process(delta: float) -> void:
 func _scan() -> void:
 	near = Vector2i(-1, -1)
 	what = ""
-	if world.away or world.plan == null or player.vehicle != null or player.near_vehicle != null or player.dead or player.level != 0 or world.floors.now != 0:
+	if world.aboard or world.plan == null or player.vehicle != null or player.near_vehicle != null or player.dead or player.level != 0 or world.floors.now != 0:
 		return
 	var at := player.position / WorldMap.TILE
 	var c := world.cell_of(player.position)
@@ -65,7 +66,7 @@ func _scan() -> void:
 					what = f
 				continue
 			var o := Vector2i(int(t["of"][0]), int(t["of"][1])) if t.has("of") else q
-			var id: String = world.thing_at(o).get("m", "") if t.has("of") else t.get("m", "")
+			var id: String = world.thing_at(o).get("m", "") if t.has("of") else t.get("m", t["id"])
 			var d := at.distance_to(at.clamp(Vector2(q), Vector2(q + Vector2i.ONE)))
 			if AT.has(id) and d < least:
 				least = d
@@ -130,6 +131,18 @@ func line(c: Vector2i, id: String) -> String:
 			return "재 밑에 불씨가 남아 있을 것 같다." if world.now - mark(c, "camp") > 2400.0 or mark(c, "camp") == 0.0 else "불이 탄다."
 		"tent":
 			return "주인은 짐을 두고 떠났다." if mark(c, "tent") == 0.0 else "안은 비었다."
+		"down":
+			return "뚜껑의 구멍으로 물소리와 찬 바람이 올라온다."
+		"up":
+			return "녹슨 사다리 끝에 동전만 한 빛이 몇 개 떠 있다."
+		"drain":
+			return "물길과 맨홀이 가는 선으로 그려져 있다."
+		"still":
+			return "구리 통에서 단내가 난다." if world.now - mark(c, "still") > DAY or mark(c, "still") == 0.0 else "통이 비었다. 다시 차려면 하루는 걸린다."
+		"steam":
+			return "배관이 아직 뜨겁다." if world.mains else "배관이 식어 미지근하다."
+		"gator":
+			return "누군가 하얗게 칠한 봉제 악어다. 이름표에 '진짜임'이라고 적혀 있다."
 		"launder":
 			return "둥근 유리문 안에 누군가의 빨래가 남아 있다."
 		"trim":
@@ -173,6 +186,11 @@ func acts(c: Vector2i, id: String) -> Array:
 		"camp": return _camp(c)
 		"tent": return _tent(c)
 		"launder": return _launder()
+		"down", "up": return _rungs(c, String(AT[id][0]) == "up")
+		"drain": return _drain(c)
+		"still": return _still(c)
+		"steam": return _steam()
+		"gator": return _gator(c)
 		"trim": return _trim()
 		"boxes": return _boxes(c)
 		"till": return _till(c)
@@ -219,7 +237,7 @@ func _pump(c: Vector2i) -> Array:
 		return []
 	var slow := 5.0 if world.mains else 12.0
 	var loud := 170.0 if world.mains else 380.0
-	var sound := "splash" if world.mains else "squeak"
+	var sound := "splash" if world.mains else "creak"
 	var out: Array = [["기름을 통 하나에 받는다", func() -> void:
 		_job(slow, sound, loud, func() -> String:
 			if left(one) <= 0:
@@ -252,7 +270,7 @@ func _strip(c: Vector2i) -> Array:
 		return []
 	var tool := player.weapons.has("crowbar")
 	return [["부품을 떼어 낸다", func() -> void:
-		_job(11.0 if tool else 19.0, "clatter", 420.0, func() -> String:
+		_job(11.0 if tool else 19.0, "rattle", 420.0, func() -> String:
 			note(c, "strip", mark(c, "strip") + 1.0)
 			player.gain_tree_xp("engineer", 5.0)
 			var got := {"scrap": randi_range(2, 4), "part": randi_range(1, 2)}
@@ -265,7 +283,7 @@ func _strip(c: Vector2i) -> Array:
 			_take(got)
 			if randf() < 0.12:
 				world.make_noise(player.position, 1100.0)
-				Sfx.play("clatter", player.position, 4.0, 0.6)
+				Sfx.play("rattle", player.position, 4.0, 0.6)
 				player.hurt(randf_range(5.0, 12.0), "", true, "미끄러진 차")
 				return "맨 위의 차가 미끄러져 내렸다. 소리가 사방으로 퍼진다"
 			return "떼어 낸 것: " + told(got)), "" if tool else "쇠지렛대가 있으면 빠르다"]]
@@ -372,7 +390,7 @@ func _atm(c: Vector2i) -> Array:
 	if mark(c, "atm") > 0.0:
 		return []
 	return [["뒤판을 뜯는다", func() -> void:
-		_job(15.0 if player.weapons.has("crowbar") else 26.0, "clatter", 700.0, func() -> String:
+		_job(15.0 if player.weapons.has("crowbar") else 26.0, "rattle", 700.0, func() -> String:
 			note(c, "atm", 1.0)
 			var got := {"money": randi_range(30, 120), "part": 1}
 			_take(got)
@@ -416,7 +434,7 @@ func _valve(c: Vector2i) -> Array:
 		if player.get_item("bottle") < 1:
 			player.message.emit("빈 병이 없다")
 			return
-		_job(8.0 if world.mains else 18.0, "splash" if world.mains else "squeak", 0.0 if world.mains else 260.0, func() -> String:
+		_job(8.0 if world.mains else 18.0, "splash" if world.mains else "creak", 0.0 if world.mains else 260.0, func() -> String:
 			var n := mini(16, player.get_item("bottle"))
 			player.add_item("bottle", -n)
 			player.add_item("water", n)
@@ -434,7 +452,7 @@ func _gas(c: Vector2i) -> Array:
 		if mark(c, "gas") > 0.0 and world.now - mark(c, "gas") < DAY * 0.6:
 			player.message.emit("압력이 떨어졌다. 다시 찰 때까지 두어야 한다")
 			return
-		_job(16.0, "squeak", 120.0, func() -> String:
+		_job(16.0, "creak", 120.0, func() -> String:
 			note(c, "gas", world.now)
 			player.vit.dirt = minf(100.0, player.vit.dirt + 6.0)
 			if player.worn.get("mask", "") == "" and randf() < 0.2:
@@ -539,7 +557,7 @@ func _swing(c: Vector2i) -> Array:
 			var one := site(c)
 			var far := Airport.spot(one, float(Leisure._u(one, 178, 1)), 20.0) * WorldMap.TILE
 			world.make_noise(far, 1300.0)
-			Sfx.play_toward("clatter", far, clampf(-far.distance_to(player.position) / 220.0, -20.0, -2.0), 1.2)
+			Sfx.play_toward("rattle", far, clampf(-far.distance_to(player.position) / 220.0, -20.0, -2.0), 1.2)
 			return ["공이 한참 뒤에 저쪽 철망을 때렸다", "빗맞았다. 그래도 멀리서 요란하게 튄다"][randi() % 2]), "공이 떨어진 데로 놈들이 몰려간다"]]
 
 
@@ -624,6 +642,60 @@ func _trim() -> Array:
 			player.vit.cheer(15.0)
 			player.vit.dirt = maxf(0.0, player.vit.dirt - 12.0)
 			return "거울 속에 아는 얼굴이 돌아왔다"), "사람 꼴을 하고 있으면 마음이 덜 무너진다"]]
+
+
+# ---------------------------------------------------------------- 하수도 (sewer.gd)
+
+func _rungs(c: Vector2i, up: bool) -> Array:
+	var bar := player.weapons.has("crowbar")
+	return [["사다리를 올라 뚜껑을 민다" if up else "뚜껑을 들추고 내려간다", func() -> void:
+		_job(4.0 if up else (3.0 if bar else 7.0), "creak", 180.0, func() -> String: return main.underground.climb(c)), "" if up or bar else "쇠지렛대가 있으면 빠르다"]]
+
+
+func _drain(c: Vector2i) -> Array:
+	var city: String = world.plan.sewers.get(Subway.up(world.sector_key(c)), {}).get("city", "")
+	if city == "" or main.underground.pipes.has(city):
+		return []
+	return [["물길을 지도에 옮긴다", func() -> void:
+		_job(6.0, "page", 0.0, func() -> String:
+			main.underground.pipes[city] = true
+			return "%s의 물길을 지도에 옮겼다" % city), "맨홀의 자리도 함께 적힌다"]]
+
+
+func _still(c: Vector2i) -> Array:
+	if mark(c, "still") > 0.0 and world.now - mark(c, "still") <= DAY:
+		return []
+	return [["고인 술을 병에 받는다   ← 빈 유리병 1", func() -> void:
+		if player.get_item("glassbottle") < 1:
+			player.message.emit("담을 유리병이 없다")
+			return
+		_job(8.0, "splash", 0.0, func() -> String:
+			if player.get_item("glassbottle") < 1:
+				return "담을 유리병이 없다"
+			var n := mini(3, player.get_item("glassbottle"))
+			player.add_item("glassbottle", -n)
+			note(c, "still", world.now)
+			player.add_item("soju", n)
+			return "독한 술 %d병을 받았다" % n), "한 번에 세 병까지"]]
+
+
+func _steam() -> Array:
+	return [["배관에 기대어 옷을 말린다", func() -> void:
+		_job(10.0 if world.mains else 18.0, "", 0.0, func() -> String:
+			player.wet = 0.0 if world.mains else player.wet * 0.5
+			if world.mains:
+				player.vit.warm_up()
+			return "뼛속까지 따뜻해졌다" if world.mains else "조금 말랐다"), ""]]
+
+
+func _gator(c: Vector2i) -> Array:
+	if mark(c, "gator") > 0.0:
+		return []
+	return [["악수를 한다", func() -> void:
+		_job(2.0, "", 0.0, func() -> String:
+			note(c, "gator", 1.0)
+			player.vit.cheer(12.0)
+			return "소문은 진짜였다"), ""]]
 
 
 # ---------------------------------------------------------------- 도우미

@@ -14,10 +14,10 @@ const KIND := {
 	"gas": ["주유소", 0.75, "fuel"], "junk": ["폐차장", 0.95, "fuel"], "dump": ["쓰레기 매립지", 0.0, "fuel"],
 	"hall": ["시청", 0.35, "offices"], "court": ["법원", 0.45, "offices"], "bank": ["은행", 0.4, "offices"], "carpark": ["주차 빌딩", 0.45, "offices"],
 	"water": ["정수장", 0.0, "utility"], "sewage": ["하수처리장", 0.0, "utility"], "tv": ["방송국", 0.55, "utility"], "mast": ["송신소", 0.0, "utility"], "care": ["요양원", 0.85, "utility"],
-	"golf": ["골프장", 0.0, "leisure"], "mini": ["미니 골프장", 0.7, "leisure"], "aqua": ["수족관", 0.6, "leisure"], "camp": ["캠핑장", 0.0, "leisure"],
+	"golf": ["골프장", 0.0, "leisure"], "mini": ["미니 골프장", 0.7, "leisure"], "aqua": ["수족관", 0.6, "leisure"], "campsite": ["캠핑장", 0.0, "leisure"],
 }
 ## 바깥에 짓는 것 → [가로 구역, 세로 구역, 도시 끝에서 떨어질 거리의 최소와 최대]
-const OUT := {"dump": [3, 2, 2, 22], "water": [3, 2, 1, 20], "sewage": [3, 2, 1, 20], "mast": [1, 1, 3, 22], "golf": [3, 3, 1, 24], "camp": [2, 2, 2, 24]}
+const OUT := {"dump": [3, 2, 2, 22], "water": [3, 2, 1, 20], "sewage": [3, 2, 1, 20], "mast": [1, 1, 3, 22], "golf": [3, 3, 1, 24], "campsite": [2, 2, 2, 24]}
 ## 도시 → 갈래마다의 수. 여기 없으면 그 도시에는 없는 거예요
 ##   법원은 큰 도시와 옛 도시에만, 주차 빌딩은 차가 넘치던 도시에만 있어요. 작은 산골 도시에는 은행도 없어요.
 ##   요양원은 큰 도시와 물 좋고 조용한 도시에만, 정수장은 물이 맑은 데에, 하수처리장은 크고 바다나 강을 낀 데에, 송신탑은 산골과 외딴 데에 있어요.
@@ -28,7 +28,7 @@ const CITY := {
 	"애쉬포드": {"gas": 1, "hall": 1, "bank": 1, "carpark": 1, "aqua": 1},
 	"밀브룩": {"hall": 1, "court": 1, "bank": 1, "sewage": 1, "care": 1},
 	"아이언턴": {"gas": 2, "junk": 2, "dump": 1, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "sewage": 1},
-	"파인릿지": {"gas": 1, "hall": 1, "bank": 1, "carpark": 1, "water": 1, "care": 1, "golf": 1, "camp": 1},
+	"파인릿지": {"gas": 1, "hall": 1, "bank": 1, "carpark": 1, "water": 1, "care": 1, "golf": 1, "campsite": 1},
 	"레드필드": {"gas": 3, "dump": 1, "hall": 1, "court": 1, "bank": 2, "carpark": 2, "sewage": 1, "tv": 1, "golf": 1, "mini": 1},
 	"노스게이트": {"gas": 1, "hall": 1, "court": 1, "bank": 1, "water": 1, "care": 1},
 	"스톤크릭": {"gas": 2, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "water": 1, "tv": 1, "care": 1},
@@ -36,22 +36,22 @@ const CITY := {
 	"포그헤이븐": {"gas": 2, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "sewage": 1, "golf": 1, "aqua": 1},
 	"샌디코브": {"gas": 2, "hall": 1, "bank": 1, "mini": 1, "aqua": 1},
 	"웨스트엔드": {"gas": 1, "junk": 1, "hall": 1, "court": 1, "bank": 1},
-	"레이크뷰": {"gas": 1, "hall": 1, "bank": 1, "water": 1, "care": 1, "camp": 1},
-	"올드밀": {"gas": 1, "hall": 1, "mast": 1, "camp": 1},
-	"브라이어": {"gas": 1, "junk": 1, "hall": 1, "camp": 1},
+	"레이크뷰": {"gas": 1, "hall": 1, "bank": 1, "water": 1, "care": 1, "campsite": 1},
+	"올드밀": {"gas": 1, "hall": 1, "mast": 1, "campsite": 1},
+	"브라이어": {"gas": 1, "junk": 1, "hall": 1, "campsite": 1},
 	"콜드워터": {"hall": 1, "water": 1, "care": 1},
 	"하츠빌": {"gas": 1, "hall": 1, "bank": 1},
 	"던모어": {"gas": 1, "hall": 1, "court": 1, "care": 1},
-	"엘름허스트": {"gas": 1, "hall": 1, "camp": 1},
-	"폭스런": {"gas": 2, "dump": 1, "hall": 1, "mast": 1, "camp": 1},
-	"글렌데일": {"gas": 1, "hall": 1, "bank": 1, "mast": 1, "golf": 1, "camp": 1},
+	"엘름허스트": {"gas": 1, "hall": 1, "campsite": 1},
+	"폭스런": {"gas": 2, "dump": 1, "hall": 1, "mast": 1, "campsite": 1},
+	"글렌데일": {"gas": 1, "hall": 1, "bank": 1, "mast": 1, "golf": 1, "campsite": 1},
 	"헤이즐턴": {"gas": 1, "junk": 1, "dump": 1, "hall": 1, "carpark": 1},
 }
 const VILLAGE := {
-	"윈터셋": {"gas": 1}, "블랙우드": {"gas": 1, "junk": 1}, "이스트포트": {"gas": 1}, "선셋베이": {"gas": 1}, "버치우드": {"gas": 1, "camp": 1}, "리버사이드": {"gas": 1},
+	"윈터셋": {"gas": 1}, "블랙우드": {"gas": 1, "junk": 1}, "이스트포트": {"gas": 1}, "선셋베이": {"gas": 1}, "버치우드": {"gas": 1, "campsite": 1}, "리버사이드": {"gas": 1},
 	"코퍼힐": {"junk": 1}, "플레전트": {"gas": 1}, "호손": {"gas": 1}, "베이커스필": {"gas": 1}, "스프링데일": {"gas": 1}, "애플턴": {"gas": 1},
 	"페어뷰": {"mast": 1}, "하이랜드": {"mast": 1}, "노스필드": {"mast": 1},
-	"실버레이크": {"camp": 1}, "오크헤이븐": {"camp": 1}, "시더폴스": {"camp": 1}, "그린밸리": {"camp": 1},
+	"실버레이크": {"campsite": 1}, "오크헤이븐": {"campsite": 1}, "시더폴스": {"campsite": 1}, "그린밸리": {"campsite": 1},
 }
 
 

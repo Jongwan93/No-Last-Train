@@ -13,6 +13,9 @@ var player: Player
 
 var known := false                    # 노선도를 읽었는지. 읽으면 전체 지도에 노선이 나와요
 var been := {}                        # 내려가 본 역 (지상 구역)
+var pipes := {}                       # 도면을 읽은 하수도의 도시 이름 → true. 전체 지도에 물길이 나와요
+var _wade_said := -9999.0
+var _was := Vector2.ZERO              # 조금 전에 있던 자리
 var _coming: Array[Dictionary] = []   # 계단을 오르내리는 중인 좀비 {"z", "t", "at"}
 var _tick := 0.0
 var _black := false
@@ -46,6 +49,7 @@ func _process(delta: float) -> void:
 	_ready_twin()
 	_light_up()
 	_stir()
+	_wade()
 
 
 ## 닫힌 전동차에 갇힌 것들. 곁을 지나가면 안에서 두드리는 소리가 나요
@@ -134,6 +138,54 @@ func cross(stair: Vector2i) -> bool:
 	return true
 
 
+## 맨홀 뚜껑(땅 위)이나 사다리(땅속)로 오르내려요. 놈들은 사다리를 못 타서 따라오지 못해요. 돌려주는 것은 알림
+func climb(cell: Vector2i) -> String:
+	var key := world.sector_key(cell)
+	var up := key.y < 0
+	var there := Subway.up(key) if up else Subway.down(key)
+	var to := Sewer.way_of(world._ensure(there))
+	if to.x < 0:
+		return "뚜껑 위에 무언가 얹혀 있어 꿈쩍하지 않는다" if up else "안쪽이 무너져 막혔다"
+	var from := player.position
+	world.focus(world.center_of(to))
+	var out := to
+	if not up:
+		out = Vector2i(-1, -1)
+		for d: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+			if out.x < 0 and world.tile_at(to + d) == "f":
+				out = to + d
+	if out.x < 0:
+		world.focus(from)
+		return "사다리 끝이 막혀 있다"
+	_bring(from, world.center_of(out))
+	player.position = world.center_of(out)
+	world.deep = player.position.y < 0.0
+	if main.weather != null:
+		main.cycle.set_air()
+	_tick = 0.0
+	return "뚜껑을 밀어 올리고 밖으로 나왔다" if up else "사다리를 다 내려왔다. 발밑에서 물소리가 난다"
+
+
+## 하수도의 물에 들어가면 젖고 더러워져요. 위에 비가 많이 오면 둑길까지 물이 올라와요
+func _wade() -> void:
+	if not world.deep or player.dead:
+		return
+	var code := world.paving_at(world.cell_of(player.position).x, world.cell_of(player.position).y)
+	if code < Sewer.FIRST:
+		return
+	var flood := Weather.rain_at(world.now, world.seed) > 0.55
+	if flood and world.now - _wade_said > 400.0:
+		_wade_said = world.now
+		player.message.emit("위에서 비가 쏟아지나 보다. 물이 둑길까지 차오른다")
+	if Sewer.is_water(code) or flood and (code - Sewer.FIRST) % 3 == Sewer.WALK:
+		player.wet = minf(85.0, player.wet + (3.0 if Sewer.is_water(code) else 1.0))
+		player.vit.dirt = minf(100.0, player.vit.dirt + 0.35)
+		if _was.distance_to(player.position) > 10.0 and randf() < 0.6:
+			Sfx.play("splash", player.position, -15.0, randf_range(0.85, 1.15))
+			world.make_noise(player.position, 130.0)
+	_was = player.position
+
+
 ## 계단 밑이 막힌 승강장인지
 func shut(key: Vector2i) -> bool:
 	return key.y < 0 and Subway.folk(world.plan, key) != "" and main.forts.alive(key) and main.forts.mood(key) < 3
@@ -173,6 +225,11 @@ func _ready_twin() -> void:
 		for dx in range(-1, 2):
 			var k := key + Vector2i(dx, dy)
 			var up := Subway.up(k)
+			if world.is_loaded(k) and world.plan.sewers.get(up, {}).get("hole", false):
+				var way := Sewer.way_of(world._sectors[k])
+				if way.x >= 0 and Traces._cheb(way, here) <= NEAR_STAIR:
+					world.twin(up if k.y < 0 else Subway.down(k))
+					return
 			if not world.is_loaded(k) or not (world.plan.stops.has(up) or world.plan.shafts.has(up)):
 				continue
 			for n in 2:
@@ -201,6 +258,9 @@ func _light_up() -> void:
 		for dy in range(-1, 2):
 			var k := key + Vector2i(dx, dy)
 			var up := Subway.up(k)
+			if world.plan.sewers.has(up):
+				_pipe_lights(k, world.plan.sewers[up], day)
+				continue
 			var stop := world.plan.stops.has(up)
 			if not stop and not world.plan.shafts.has(up):
 				continue
@@ -229,14 +289,35 @@ func _light_up() -> void:
 	_spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0].distance_squared_to(player.position) < b[0].distance_squared_to(player.position))
 
 
+## 하수도의 불빛: 뚜껑 구멍으로 새는 햇빛, 전기가 살아 있으면 관리등, 빗물 터널 마을의 건전지 꼬마등
+func _pipe_lights(k: Vector2i, one: Dictionary, day: float) -> void:
+	if not world.is_loaded(k):
+		return
+	if one["hole"]:
+		var way := Sewer.way_of(world._sectors[k])
+		if way.x >= 0:
+			_spots.append([world.center_of(way) + Vector2(0, WorldMap.TILE * 0.7), Color(0.75, 0.86, 1.0), 0.22 + 0.7 * day, 1.0 + 0.7 * day])
+	if one["kind"] == "heart":
+		for p: Vector2i in [Vector2i(24, 25), Vector2i(39, 25), Vector2i(31, 37)]:
+			if world.mains or one["city"] == "레드필드":
+				_spots.append([world.center_of(k * 64 + p), Color(1.0, 0.78, 0.5), 0.7, 1.7])
+	elif world.mains:
+		for p: Vector2i in [Vector2i(14, 31), Vector2i(49, 31), Vector2i(31, 14), Vector2i(31, 49)]:
+			if world.tile_at(k * 64 + p) == "f":
+				_spots.append([world.center_of(k * 64 + p), Color(1.0, 0.86, 0.62), 0.5, 1.5])
+
+
 # ---------------------------------------------------------------- 저장
 
 func to_save() -> Dictionary:
-	return {"known": known, "been": been.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y])}
+	return {"known": known, "pipes": pipes.keys(), "been": been.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y])}
 
 
 func from_save(d: Dictionary) -> void:
 	known = d.get("known", false)
+	pipes.clear()
+	for name: String in d.get("pipes", []):
+		pipes[name] = true
 	been.clear()
 	for k: Array in d.get("been", []):
 		been[Vector2i(int(k[0]), int(k[1]))] = true

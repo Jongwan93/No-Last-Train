@@ -78,7 +78,7 @@ static func above(cell: Vector2i) -> Vector2i:
 
 
 static func look(code: int) -> Dictionary:
-	return LOOKS[code - BED] if code >= BED and code - BED < LOOKS.size() else {}
+	return LOOKS[code - BED] if code >= BED and code - BED < LOOKS.size() else Sewer.look(code)
 
 
 # ---------------------------------------------------------------- 노선 (지도를 만들 때 한 번)
@@ -419,6 +419,8 @@ static func shaft_at(plan: Region, surface: Vector2i) -> int:
 # ---------------------------------------------------------------- 땅속 구역 짓기
 
 static func build(plan: Region, key: Vector2i) -> Sector:
+	if plan.sewers.has(up(key)):
+		return Sewer.build(plan, key)
 	var s := Sector.new(key)
 	s.tiles.fill(" ")
 	s.kind = Region.WILD
@@ -1032,6 +1034,8 @@ static func _car_near(s: Sector, x: int, y: int, w: int) -> bool:
 
 static func place_name(plan: Region, key: Vector2i) -> String:
 	var at := up(key)
+	if plan.sewers.has(at):
+		return Sewer.place_name(plan, at)
 	if plan.stops.has(at):
 		return plan.stops[at]["name"] + ("" if folk(plan, key) == "" else " " + FOLK_NAME[folk(plan, key)])
 	return Burrows.LIST[plan.burrows[at]]["name"] if plan.burrows.has(at) else "지하철 선로"
@@ -1044,6 +1048,8 @@ static func density(plan: Region, key: Vector2i) -> float:
 		return 0.0
 	if plan.stops.has(at):
 		return [0.4, 0.75, 1.1, 1.5][plan.stops[at]["rank"]]
+	if plan.sewers.has(at):
+		return Sewer.density(plan, at)
 	if not plan.rails.has(at):
 		return 0.0
 	return 0.3 if plan.kind_at(at) != Region.WILD else 0.14

@@ -57,6 +57,7 @@ var grands: Array[Dictionary] = []     # 덩이로 짓는 아주 큰 건물이 �
 var lines := {}                     # 구역 → 지상 철길이 난 쪽들 (railway.gd)
 var burrows := {}                  # 굴의 벽을 뚫고 살던 자리가 있는 지상 구역 → 종류 (burrows.gd)
 var park := {}                     # 놀이동산: {"rect", "gate", "dir", "castle", "cells": 구역 → 배치} (park.gd)
+var sewers := {}                   # 하수도가 지나는 지상 구역 (sewer.gd)
 var shafts := {}                   # 선로에서 올라오는 비상구가 있는 구역
 var trains := {}                   # 멈춰 선 막차가 있는 지상 구역 → 놓인 줄 (subway.gd의 _park)
 var start_key := Vector2i.ZERO     # 시작 구역
@@ -111,6 +112,7 @@ func _init(p_seed: int) -> void:
 	Shells.claim(self)
 	Schools.villages(self)
 	Amenity.claim(self)
+	Sewer.claim(self)
 	Garrison._outskirts(self)      # 역이 생기며 커진 마을에 가까워진 군부대를 한 번 더 옮겨요
 
 
@@ -428,7 +430,7 @@ func has(key: Vector2i) -> bool:
 
 ## 지상이든 땅속이든, 만들 수 있는 구역인지
 func can_make(key: Vector2i) -> bool:
-	return has(key) or (key.y < 0 and rails.has(Subway.up(key)))
+	return has(key) or (key.y < 0 and (rails.has(Subway.up(key)) or sewers.has(Subway.up(key))))
 
 
 func kind_at(key: Vector2i) -> int:

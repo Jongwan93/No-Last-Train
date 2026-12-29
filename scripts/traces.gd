@@ -94,6 +94,7 @@ const THINGS := {
 	"paint": {"flat": true},                       # 바닥에 크게 쓴 글씨 ("word", "w", "h" = 칸 수)
 	# 지하철 (subway.gd)
 	"mrail": {"name": "난간", "solid": true, "fixed": true, "sheer": true, "turn": true}, "msign": {"name": "지하철 입구", "solid": true, "fixed": true, "sheer": true, "turn": true},
+	"manhole": {"flat": true, "fixed": true},
 	"mhole": {"fixed": true}, "mup": {"fixed": true}, "mstep": {"flat": true, "fixed": true},
 	"mpillar": {"name": "기둥", "solid": true, "fixed": true, "sheer": true}, "mgate": {"name": "개찰구", "solid": true, "fixed": true}, "mticket": {"name": "발매기", "solid": true, "fixed": true, "sheer": true},
 	"mstop": {"name": "선로의 끝", "solid": true, "fixed": true, "sheer": true, "turn": true},

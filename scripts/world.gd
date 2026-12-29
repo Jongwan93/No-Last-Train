@@ -380,6 +380,7 @@ static func _cook(p_plan: Region, key: Vector2i, snap: Dictionary, path: String)
 	if s == null:
 		s = Sector.generate(p_plan, key)
 	Subway.open_ways(s, p_plan)
+	Sewer.open_lids(s, p_plan)
 	if s.built:
 		s.find_zones()
 	return s

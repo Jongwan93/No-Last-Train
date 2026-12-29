@@ -399,7 +399,7 @@ static func put(s: Sector, cell: Vector2i, id: String, lay := 0) -> bool:
 	for y in size.y:
 		for x in size.x:
 			var c := cell + Vector2i(x, y)
-			if not s.is_open(c) or not ".,:".contains(s.tile_at(c)) or s.things.has(c) or s.loot.has(Vector3i(c.x, c.y, 0)) or s._vehicle_near(c, 2.0) or s.sealed(c):
+			if not s.is_open(c) or s.things.has(c) or s.loot.has(Vector3i(c.x, c.y, 0)) or s._vehicle_near(c, 2.0) or s.sealed(c):
 				return false
 	var main := cell + size - Vector2i.ONE
 	if not Traces.put(s, main, "mach" if int(box(id)[2]) > 60 else "machlow", lay, {"m": id}):

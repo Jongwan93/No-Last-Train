@@ -257,6 +257,8 @@ func _paint() -> void:
 		if not _jobs.has(i) and _near[i] is ImageTexture:
 			v.draw_texture_rect(_near[i], Rect2(float(t["x"]) - r, float(t["y"]) - r, r * 2.0 + 1.0, r * 2.0 + 1.0), false)
 	_paint_rails(plan)
+	if underground != null and not underground.pipes.is_empty():
+		_paint_pipes(plan)
 	if underground != null and underground.known:
 		_paint_metro(plan)
 	v.draw_set_transform_matrix(Transform2D.IDENTITY)
@@ -284,6 +286,19 @@ func _paint_rails(plan: Region) -> void:
 		for line in _rails:
 			if line.size() < 3 or zoom >= 9.0:
 				_view.draw_line(line[0], line[0].lerp(line[-1] if line.size() < 3 else line[1], 0.5), Color("f0ece0"), maxf(0.04, 1.3 / zoom))
+
+
+## 도면을 읽은 하수도의 물길과 맨홀
+func _paint_pipes(plan: Region) -> void:
+	for key: Vector2i in plan.sewers:
+		var one: Dictionary = plan.sewers[key]
+		if not underground.pipes.has(one["city"]):
+			continue
+		for way: int in [Subway.E, Subway.SO]:
+			if int(one["bits"]) & way:
+				_view.draw_line(Vector2(key) + Vector2(0.5, 0.5), Vector2(key + Subway.STEP[way]) + Vector2(0.5, 0.5), Color("3f8f86"), maxf(0.13, 1.8 / zoom))
+		if one["hole"]:
+			_view.draw_circle(Vector2(key) + Vector2(0.5, 0.5), maxf(0.13, 2.2 / zoom), Color("1f4f4a"))
 
 
 func _paint_metro(plan: Region) -> void:

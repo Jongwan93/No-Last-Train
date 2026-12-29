@@ -185,8 +185,8 @@ func _go(b: int, to: int, top: int) -> void:
 ## 바로 밑의 지하철로 내려가거나, 바로 위의 땅으로 올라와요
 func _dive(up: bool) -> String:
 	var key := world.sector_key(world.cell_of(player.position))
-	if not up and (world.plan == null or not world.plan.rails.has(key)):
-		return "이 밑에는 지하철이 없다"
+	if not up and (world.plan == null or not (world.plan.rails.has(key) or world.plan.sewers.has(key))):
+		return "이 밑에는 지하철도 하수도도 없다"
 	_move_to(player.position + Vector2(0, Subway.DEEP * 64 * WorldMap.TILE * (1 if up else -1)))
 	return world.place_name(player.position)
 
@@ -291,6 +291,8 @@ func spots() -> Array:
 		add.call("지하철역 승강장", Subway.down(key))
 	for key: Vector2i in plan.trains:
 		add.call("멈춰 선 막차", Subway.down(key))
+	for key: Vector2i in plan.sewers:
+		add.call(Sewer.CITY[plan.sewers[key]["city"]]["name"], Subway.down(key))
 	for a: Dictionary in plan.ashes:
 		add.call("불탄 마을", Vector2i(a["x"], a["y"]))
 	var out: Array = []
