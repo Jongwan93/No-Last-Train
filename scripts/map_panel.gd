@@ -11,7 +11,7 @@ const URBAN: Array[Color] = [Color.BLACK, Color("a39c8a"), Color("b9ab8c"), Colo
 const MARKS := {
 	"hospital": Color("e06a62"), "univ_a": Color("e06a62"), "police": Color("5d86d8"), "fire": Color("e2703a"), "school": Color("e8c25a"),
 	"museum": Color("b59ad6"), "department": Color("d98ab8"), "hotel": Color("9fb7c9"), "airport": Color("6fd0f0"), "port": Color("4a78e0"),
-	"beach": Color("f0a04a"), "military": Color("d8523f"), "prison": Color("c9b27a"), "hq_cop": Color("5d86d8"), "hq_fire": Color("e2703a"), "funfair": Color("e88ad0"), "zoo": Color("8ec46a"),
+	"beach": Color("f0a04a"), "military": Color("d8523f"), "prison": Color("c9b27a"), "fa_church": Color("e8dcb0"), "hq_cop": Color("5d86d8"), "hq_fire": Color("e2703a"), "funfair": Color("e88ad0"), "zoo": Color("8ec46a"),
 	"stad_a": Color("7fd0a8"), "factory": Color("b8aca0"), "refi_a": Color("f0b04a"), "refi_g": Color("f0b04a"), "chip_a": Color("6ab0f0"), "steel_a": Color("e08a5a"), "auto_a": Color("b8c4cc"), "power_a": Color("f0e07a"), "logistics": Color("b8aca0"), "chinatown": Color("e05a4a"), "koreatown": Color("e8885a"),
 	"land_e": Color("ff7ac8"), "casinos": Color("ffd24a"), "mirror": Color("9ad8f0"), "lighthouse": Color("f0f0e8"), "redbridge_a": Color("e8583a"), "jazzsquare": Color("d8a63a"), "college": Color("c87a5a"), "fortress": Color("8a9aa8"),
 	"mills": Color("d8b88a"), "mine": Color("a86a4a"), "skygarden": Color("7ad08a"), "sheriffs": Color("c89a5a"), "springs": Color("6ac8c8"), "alpsquare": Color("a8c0d8"), "ranch": Color("a8c86a"), "roadside": Color("f0a0c0"), "hanokyard": Color("8a9aa8"),
@@ -316,7 +316,7 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 		taken.append(Rect2(at - Vector2(4, 17), Vector2(wide + 8, 23)))
 		_say(at, Park.NAME, 17, Color("ffd0ec"))
 	for one: Dictionary in plan.airports + plan.bases + plan.harbors + plan.grands if zoom >= 4.5 else []:
-		if one["kind"] in ["cop", "fire"]:
+		if one["kind"] in ["cop", "fire", "church"]:
 			continue                       # 시내의 본부는 점으로
 		var spot := Vector2(one["at"]) + Vector2(one["size"]) * 0.5
 		if maps.shows(Vector2i(spot)):

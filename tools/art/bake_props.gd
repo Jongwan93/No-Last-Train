@@ -202,6 +202,10 @@ func _whole(id: String, made: Array, s: Array, lays: int, wing := 0) -> void:
 	var shift := Vector2(0.5 - s[0] * 0.5, 0.5 - s[1] * 0.5)
 	var parts: Array = made.map(func(q: Array) -> Array:
 		var e := q.duplicate()
+		if e[0] is Vector3:
+			e[0] += Vector3(shift.x, shift.y, 0)
+			e[1] += Vector3(shift.x, shift.y, 0)
+			return e
 		e[0] += shift.x
 		e[2] += shift.x
 		e[1] += shift.y
@@ -254,6 +258,16 @@ func _send(mat: ShaderMaterial, parts: Array, i: int, n: int, way: int) -> void:
 	# 가구의 rot: 0 = 벽이 북쪽, 1 = 동쪽, 2 = 남쪽, 3 = 서쪽
 	var turn: float = TAU * i / n if way == 1 else [0.0, PI * 0.5, 0.0, 0.0][i]
 	for p: Array in parts:
+		if p[0] is Vector3:                # 둥근 막대 [한끝, 다른 끝, 굵기, 굵기, 색, 재질, 녹아 붙는 정도]
+			for e: Array in [[p[0], p[2], a], [p[1], p[3], b]]:
+				var at := Vector2(e[0].x - 0.5, e[0].y - 0.5)
+				if _lay == 1:
+					at = Vector2(at.y, at.x)
+				e[2].append(Vector4(at.x, at.y, e[0].z / ZPX, e[1]))
+			var tone := Color(String(p[4]))
+			c.append(Vector4(8.0 + p[6] * 0.5, p[5], 0.0, 0.0))
+			d.append(Vector4(tone.r, tone.g, tone.b, 0.0))
+			continue
 		var mid := Vector2((p[0] + p[2]) * 0.5 - (0.0 if way else 0.5), (p[1] + p[3]) * 0.5 - (0.0 if way else 0.5))
 		var half := Vector2(absf(p[2] - p[0]) * 0.5, absf(p[3] - p[1]) * 0.5)
 		var ang := 0.0
@@ -269,7 +283,7 @@ func _send(mat: ShaderMaterial, parts: Array, i: int, n: int, way: int) -> void:
 				ang += p[13] * (-1.0 if _lay == 1 else 1.0)
 		var z0: float = p[4] / ZPX
 		var z1: float = p[5] / ZPX
-		var kind: int = p[9] if p.size() > 9 else 0
+		var kind: float = p[9] if p.size() > 9 else 0
 		var round_k: float = p[8] if p.size() > 8 else 0.012
 		var h := Vector3(half.x, half.y, (z1 - z0) * 0.5)
 		var col := Color(String(p[6]))

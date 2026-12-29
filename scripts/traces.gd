@@ -66,6 +66,7 @@ const THINGS := {
 	# 야구장과 농구장의 관중석과 벽 (venue.gd가 그려요)
 	"bowl": {"name": "관중석", "solid": true, "high": true, "sheer": true, "fixed": true},
 	# 터미널의 유리벽과, 여객기와 탑승교가 막은 칸 (airport.gd가 그려요)
+	"cliff": {"name": "벼랑", "solid": true, "high": true, "sheer": true, "fixed": true},
 	"airwall": {"name": "유리벽", "solid": true, "high": true, "sheer": true, "fixed": true}, "airjet": {"name": "비행기", "solid": true, "high": true, "sheer": true, "fixed": true},
 	"hull": {"name": "배와 부두의 쇠", "solid": true, "high": true, "sheer": true, "fixed": true},      # harbor.gd
 	"gatepost": {"name": "정문 기둥", "solid": true, "high": true, "sheer": true, "fixed": true},      # garrison.gd

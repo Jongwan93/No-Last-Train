@@ -33,6 +33,10 @@ vec3 into(vec3 p, int i) {
 	return vec3(c * q.x + s * q.y, -s * q.x + c * q.y, q.z);
 }
 float one(vec3 p, int i) {
+	if (int(c2[i].x) == 8) {      // 두 끝의 굵기가 다른 둥근 막대: c0 = 한끝과 굵기, c1 = 다른 끝과 굵기
+		vec3 a = c0[i].xyz; vec3 b = c1[i].xyz - a; float t = clamp(dot(p - a, b) / dot(b, b), 0.0, 1.0);
+		return length(p - a - b * t) - mix(c0[i].w, c1[i].w, t);
+	}
 	vec3 q = into(p, i); vec3 h = c1[i].xyz; float r = c1[i].w; int k = int(c2[i].x);
 	float up = clamp((q.z + h.z) / max(2.0 * h.z, 0.001), 0.0, 1.0);
 	if (k == 5) return length(vec2(length(q.xz) - h.x + h.y, q.y)) - h.y;      // 바퀴 테두리
@@ -75,7 +79,12 @@ vec3 bend(vec3 p) {
 float map(vec3 p, out int who) {
 	float d = 1e3; who = 0;
 	p = bend(p);
-	for (int i = 0; i < count; i++) { float x = one(p, i); if (x < d) { d = x; who = i; } }
+	for (int i = 0; i < count; i++) {
+		float x = one(p, i); float k = fract(c2[i].x) * 2.0;      // 모양 번호의 소수점 아래 = 앞의 조각들에 녹아 붙는 정도
+		float h = k > 0.01 ? max(k - abs(d - x), 0.0) / k : 0.0;
+		if (x < d) { d = x; who = i; }
+		d -= h * h * k * 0.25;
+	}
 	return bent() ? d * 0.5 : d;
 }
 float mapd(vec3 p) { int w; return map(p, w); }

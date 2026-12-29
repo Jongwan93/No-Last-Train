@@ -999,6 +999,8 @@ func _move(delta: float) -> void:
 	if aiming:
 		speed *= AIM_WALK
 		building = false
+	if world.relief != null and level == 0:
+		speed *= world.relief.pace(position, dir)      # 산길의 오르막
 	if _stair.x >= 0 and not _stair_done:
 		speed *= 0.95 if has_skill("climber") else STAIR_WALK
 	# 발이 바로 멈추거나 꺾이지 않게 속도를 짧게 이어 줘요 (0.1초쯤)

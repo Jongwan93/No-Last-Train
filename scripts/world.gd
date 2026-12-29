@@ -34,6 +34,8 @@ signal car_broken(cell: Vector2i)
 signal residents_changed
 var taken := {}                    # 거점 사람들이 쓰는 이름 (bonds.gd). 새로 오는 사람은 다른 이름을 써요
 
+var relief: Relief = null           # 높낮이가 있는 산 (relief.gd)
+
 const TILE := 48          # 게임 규칙에서 쓰는 한 칸 크기 (화면 크기와는 별개)
 
 # 화면에 그릴 때의 아이소메트릭 크기
@@ -204,6 +206,7 @@ func new_world(p_seed: int) -> void:
 	_reset()
 	seed = p_seed
 	plan = Region.new(seed)
+	relief = plan.relief
 	width = Region.TW
 	height = Region.TH
 	low = -Subway.DEEP * 64
@@ -858,11 +861,20 @@ func set_view_level(level: int) -> void:
 
 ## 칸 단위 좌표를 화면 좌표로 바꿔요.
 func iso_t(tx: float, ty: float) -> Vector2:
-	return Vector2((tx - ty) * ISO_W * 0.5, (tx + ty) * ISO_H * 0.5)
+	return Vector2((tx - ty) * ISO_W * 0.5, (tx + ty) * ISO_H * 0.5 - (relief.at(tx, ty) if relief != null else 0.0))
 
 
 ## 화면 좌표를 게임 좌표(픽셀)로 되돌려요. 마우스가 가리키는 바닥 위치를 알아낼 때 써요.
 func from_iso(screen: Vector2) -> Vector2:
+	if relief != null:
+		var c := flat_from_iso(screen) / TILE
+		if relief.rect.grow(120).has_point(Vector2i(c)):
+			screen.y += relief.under(screen)
+	return flat_from_iso(screen)
+
+
+## 땅이 온통 평평하다고 칠 때의 자리
+func flat_from_iso(screen: Vector2) -> Vector2:
 	var a := screen.x / (ISO_W * 0.5)
 	var b := screen.y / (ISO_H * 0.5)
 	return Vector2((a + b) * 0.5, (b - a) * 0.5) * TILE
@@ -1998,6 +2010,7 @@ func from_save(data: Dictionary) -> void:
 		return
 	seed = int(data["seed"])
 	plan = Region.new(seed)
+	relief = plan.relief
 	width = Region.TW
 	height = Region.TH
 	low = -Subway.DEEP * 64

@@ -457,7 +457,11 @@ const NEAR_FLOORS := 2            # 이 층수까지는 보통 방법으로 그�
 ## 화면 좌표를 그리기 기준점에서 잰 값으로 돌려줘요.
 ## 지도가 아주 넓어서 좌표가 수십만까지 커지는데, 그대로 그리면 숫자가 뭉개져서 도형이 깨져요.
 ## 그래서 플레이어 근처를 기준점(_origin)으로 잡고, 거기서부터의 거리로 그려요.
+var _alp: Relief = null            # 가까이에 산이 있을 때만 (relief.gd)
+
 func _iso_t(tx: float, ty: float) -> Vector2:
+	if _alp != null:
+		return Vector2((tx - ty) * WorldMap.ISO_W * 0.5 - _ox, (tx + ty) * WorldMap.ISO_H * 0.5 - _oy - _alp.at(tx, ty))
 	return Vector2((tx - ty) * WorldMap.ISO_W * 0.5 - _ox, (tx + ty) * WorldMap.ISO_H * 0.5 - _oy)
 
 
@@ -467,6 +471,11 @@ func _iso(pos: Vector2) -> Vector2:
 
 func _update_view_range() -> void:
 	var half := Vector2(640, 360)
+	_alp = world.relief if world.relief != null and world.relief.rect.grow(Relief.FAR).has_point(Vector2i(player.position / WorldMap.TILE)) else null
+	var peak := 0.0
+	if _alp != null:
+		_alp.grid()
+		peak = _alp.top                  # 산은 화면 아래의 땅에서도 솟아 보여요
 	var center := world.iso(player.position)
 	# 기준점에서 너무 멀어지면 기준점을 옮겨요.
 	if absf(center.x - _ox) > 4000.0 or absf(center.y - _oy) > 4000.0:
@@ -492,7 +501,7 @@ func _update_view_range() -> void:
 	_d0 = floori((_view.position.y - _sunk) / hh) - 1
 	if player.position.y >= 0.0:
 		_d0 = maxi(0, _d0)
-	_d1 = mini(world.width + world.height - 2, ceili((_view.end.y - _sunk + WorldMap.height_of(NEAR_FLOORS)) / hh) + 1)
+	_d1 = mini(world.width + world.height - 2, ceili((_view.end.y - _sunk + peak + WorldMap.height_of(NEAR_FLOORS)) / hh) + 1)
 	_e0 = floori(_view.position.x / hw) - 1
 	_e1 = ceili(_view.end.x / hw) + 1
 	_view.position -= Vector2(_ox, _oy)   # 이 뒤로는 기준점에서 잰 값으로 써요
@@ -836,6 +845,7 @@ func _roofline(r: Rect2i, sx: float) -> float:
 func _draw_row(d: int, x0: int, x1: int, body: Vector2, veil: bool) -> void:
 	var from := x0
 	var deep := d * WorldMap.ISO_H * 0.5 - _oy - _view.end.y      # 이 줄의 땅이 화면 아래로 내려간 만큼
+	var plain := deep
 	var next := x0                  # 여기까지는 벌써 그렸어요
 	var group := -1                 # 경기장의 여덟 칸 묶음 가운데 마지막으로 그린 것
 	while from <= x1:
@@ -858,6 +868,10 @@ func _draw_row(d: int, x0: int, x1: int, body: Vector2, veil: bool) -> void:
 			if x < next or x < from:
 				continue
 			var i := ((d - x) & 63) * 64 + u
+			if _alp != null:
+				deep = plain - _alp.at(x, d - x)
+				if deep > WorldMap.height_of(40) and not masked:
+					continue
 			if masked and sec.venue_mask[i] > 0:
 				if x >> 3 != group:
 					group = x >> 3
@@ -1397,7 +1411,7 @@ func _draw_thing(cell: Vector2i, t: Dictionary, h: float, alpha: float) -> void:
 		return
 	match t["id"]:
 		"zbar": Zoo.draw_bar(self, cell, t, alpha); return
-		"bowl", "airwall", "airjet", "gatepost", "hull": return                  # 관중석은 여덟 칸씩 묶어서 그려요 (venue.gd)
+		"bowl", "cliff", "airwall", "airjet", "gatepost", "hull": return                  # 관중석은 여덟 칸씩 묶어서 그려요 (venue.gd)
 		"zgate": Zoo.draw_leaf(self, cell, t, alpha); return
 		"ride": return                  # 놀이기구는 통째로 줄 세워서 그려요 (funfair.gd의 line_up)
 		"fairbox": Funfair.draw_panel(self, cell, alpha); return
@@ -2319,10 +2333,12 @@ func _update_ground() -> void:
 						hurry[Vector2i(cx, cy)] = true
 	var see := Rect2(_view.position + Vector2(_ox, _oy - _sunk), _view.size)
 	var near := see.grow(320.0)
+	if _alp != null:
+		near.size.y += _alp.top
 	var lo := Vector2(INF, INF)
 	var hi := -lo
 	for corner: Vector2 in [near.position, near.end, Vector2(near.position.x, near.end.y), Vector2(near.end.x, near.position.y)]:
-		var c := world.from_iso(corner) / WorldMap.TILE
+		var c := world.flat_from_iso(corner) / WorldMap.TILE
 		lo = lo.min(c)
 		hi = hi.max(c)
 	var until := Time.get_ticks_usec() + CHUNK_BUDGET
@@ -2332,6 +2348,13 @@ func _update_ground() -> void:
 		for cx in range(maxi(0, floori(lo.x / CHUNK)), mini((world.width - 1) / CHUNK, floori(hi.x / CHUNK)) + 1):
 			var key := Vector2i(cx, cy)
 			var box := Rect2((cx - cy - 1) * CHUNK * WorldMap.ISO_W * 0.5, (cx + cy) * CHUNK * WorldMap.ISO_H * 0.5, CHUNK * WorldMap.ISO_W, CHUNK * WorldMap.ISO_H)
+			if _alp != null and _alp.rect.intersects(Rect2i(key * CHUNK, Vector2i(CHUNK, CHUNK))):
+				var up := 0.0              # 산이 들어 올린 만큼 위로 늘려요
+				for i in 9:
+					up = maxf(up, _alp.at((key.x + (i % 3) * 0.5) * CHUNK, (key.y + (i / 3) * 0.5) * CHUNK))
+				box = box.grow_side(SIDE_TOP, up + 160.0)
+			elif _alp != null and not see.grow(320.0).intersects(box):
+				continue
 			if not near.intersects(box):
 				continue
 			keep[key] = true
@@ -2371,6 +2394,12 @@ func _build_chunk(key: Vector2i, until := 0) -> void:
 		ch.position = ch.base - Vector2(_ox, _oy - _sunk)
 		_chunks[key] = ch
 		add_child(ch)
+		if _alp != null:                   # 산에서는 앞의 땅이 뒤의 땅을 덮으니 뒤에서부터 늘어놓아요
+			var at := 0
+			for k: Vector2i in _chunks:
+				if k != key and k.x + k.y < key.x + key.y:
+					at = maxi(at, _chunks[k].get_index() + 1)
+			move_child(ch, at)
 	# 만드는 동안만 기준점을 이 덩어리의 모서리로 옮겨요.
 	var ox := _ox
 	var oy := _oy
@@ -2388,7 +2417,8 @@ func _build_chunk(key: Vector2i, until := 0) -> void:
 		if y >= world.height:
 			break
 		for x in range(key.x * CHUNK, mini(world.width, (key.x + 1) * CHUNK)):
-			_ground_cell(x, y)
+			if _ground_cell(x, y) and _alp != null:
+				_alp.paint(self, x, y)
 			if not ch.wet and world.tile_at(Vector2i(x, y)) == "~":
 				ch.wet = true
 		if until > 0 and Time.get_ticks_usec() > until:

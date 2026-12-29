@@ -88,37 +88,45 @@ static func claim(plan: Region) -> void:
 			continue
 		var taken: Array[Vector2i] = []
 		for kind: String in ["cop", "fire"]:
-			var best := INF
-			var pick := {}
-			var c := Vector2i(t["x"], t["y"])
-			var r: int = t["r"]
-			for y in range(c.y - r, c.y + r + 1):
-				for x in range(c.x - r, c.x + r + 1):
-					var k := Vector2i(x, y)
-					if not fit(plan, k):
-						continue
-					var score := absf(Vector2(k - c).length() - r * (0.42 if kind == "cop" else 0.55)) + float(Region._hash(x * 3 + 1, y * 7) % 100) * 0.012 + (0.0 if plan.kind_at(k) == Region.COM else 1.5)
-					for o in taken:
-						score += maxf(0.0, r * 0.7 - Vector2(k - o).length()) * 2.0
-					if score >= best:
-						continue
-					for face: int in ([2, 3] if Region._hash(x, y) % 2 else [3, 2]):
-						var to := k + (Vector2i.DOWN if face == 2 else Vector2i.RIGHT)
-						if plan.town_at(to).is_empty() or plan.roads_at(to) & (2 if face == 2 else 1) == 0 or plan.canals.has(to) or plan.is_wet(to) or Park.inside(plan.places.get(to, "")):
-							continue
-						best = score
-						pick = {"kind": kind, "at": k, "size": Vector2i.ONE, "long": 1, "deep": 1, "face": face, "town": i, "name": t["name"], "rows": [kind], "t0": 0, "t1": 0, "mid": 0, "look": LOOK.keys().find(t["name"]), "way": []}
-						break
+			var pick := find(plan, i, kind, 0.42 if kind == "cop" else 0.55, taken)
 			if pick.is_empty():
 				push_warning("본부 자리가 없어요: %s %s" % [t["name"], kind])
 				continue
+			pick["look"] = LOOK.keys().find(t["name"])
 			taken.append(pick["at"])
 			Grand.settle(plan, pick, "hq_")
 
 
+## 시내의 빈 구역 하나를 골라요. ring = 한복판에서 얼마나 떨어진 데를 좋아하는지 (도시 반지름의 배수), taken = 멀리 떨어질 자리들. 없으면 빈 사전
+static func find(plan: Region, i: int, kind: String, ring: float, taken: Array[Vector2i], salt := 0) -> Dictionary:
+	var t: Dictionary = plan.towns[i]
+	var best := INF
+	var pick := {}
+	var c := Vector2i(t["x"], t["y"])
+	var r: int = t["r"]
+	for y in range(c.y - r, c.y + r + 1):
+		for x in range(c.x - r, c.x + r + 1):
+			var k := Vector2i(x, y)
+			if not fit(plan, k):
+				continue
+			var score := absf(Vector2(k - c).length() - r * ring) + float(Region._hash(x * 3 + 1 + salt, y * 7) % 100) * 0.012 + (0.0 if plan.kind_at(k) == Region.COM else 1.5)
+			for o in taken:
+				score += maxf(0.0, r * 0.7 - Vector2(k - o).length()) * 2.0
+			if score >= best:
+				continue
+			for face: int in ([2, 3] if Region._hash(x, y) % 2 else [3, 2]):
+				var to := k + (Vector2i.DOWN if face == 2 else Vector2i.RIGHT)
+				if plan.town_at(to).is_empty() or plan.roads_at(to) & (2 if face == 2 else 1) == 0 or plan.canals.has(to) or plan.is_wet(to) or Park.inside(plan.places.get(to, "")):
+					continue
+				best = score
+				pick = {"kind": kind, "at": k, "size": Vector2i.ONE, "long": 1, "deep": 1, "face": face, "town": i, "name": t["name"], "rows": [kind], "t0": 0, "t1": 0, "mid": 0, "look": 0, "way": []}
+				break
+	return pick
+
+
 ## 시내에서 아무것도 정해지지 않은 구역
-static func fit(plan: Region, k: Vector2i) -> bool:
-	return plan.has(k) and not plan.town_at(k).is_empty() and plan.kind_at(k) in [Region.RES, Region.COM] and plan.dense_at(k) == 0 and plan.ash_at(k) == 0 and k != plan.start_key and not (plan.places.has(k) or plan.sites.has(k) or plan.stops.has(k)
+static func fit(plan: Region, k: Vector2i, on: Array = [Region.RES, Region.COM]) -> bool:
+	return plan.has(k) and not plan.town_at(k).is_empty() and plan.kind_at(k) in on and plan.dense_at(k) == 0 and plan.ash_at(k) == 0 and k != plan.start_key and not (plan.places.has(k) or plan.sites.has(k) or plan.stops.has(k)
 		or plan.shafts.has(k) or plan.burrows.has(k) or plan.trains.has(k) or plan.venues.has(k) or plan.ports.has(k) or plan.canals.has(k) or plan.lines.has(k) or plan.is_wet(k))
 
 

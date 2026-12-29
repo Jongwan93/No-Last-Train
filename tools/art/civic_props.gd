@@ -1,7 +1,7 @@
 extends "train_props.gd"
 ## 경찰 본부와 소방 본부, 초대형 감옥, 교회와 절, 쇼핑몰의 물건들 (civic.gd, bigjail.gd, faith.gd, malls.gd). 화면에는 +u 끝과 +v 쪽 옆면이 보여요
-const BRONZE := "c39a44"
-const BRONZE2 := "9a7430"
+const BRONZE := "ab8846"
+const BRONZE2 := "8a6a32"
 const OAK := "6a4a30"
 const OAK2 := "4e3622"
 const PEARL := "e6e2d6"
@@ -22,35 +22,170 @@ func screen(u: float, v: float, z: float, col := "2f5a74") -> Array:
 	return [b(u + 0.3, v, u + 0.4, v + 0.1, z, z + 6, INK), b(u, v, u + 0.72, v + 0.1, z + 5, z + 24, INK, O, 0.02), b(u + 0.04, v + 0.1, u + 0.68, v + 0.12, z + 7, z + 22, col, X)]
 
 
+## 녹아 붙는 조각들: 둥근 막대와 공. k = 앞의 조각에 얼마나 부드럽게 이어지는지 (칸)
+func rod(p: Vector3, q: Vector3, r0: float, r1: float, k: float, col := BRONZE) -> Array:
+	return [p, q, r0, r1, col, M, k]
+
+
+func egg(u0: float, u1: float, v0: float, v1: float, z0: float, z1: float, k: float, col := BRONZE) -> Array:
+	return [u0, v0, u1, v1, z0, z1, col, M, 0.0, 3.0 + k * 0.5]
+
+
+## 지금까지 빚은 것의 겉면까지의 거리 (prop.gdshader와 같은 셈). 옷 주름을 겉면에 붙일 때 써요
+func deep(row: Array, p: Vector3) -> float:
+	var d := 1e3
+	for e: Array in row:
+		var x := 0.0
+		var k: float = e[6] if e[0] is Vector3 else fposmod(e[9], 1.0) * 2.0
+		if e[0] is Vector3:
+			var a := Vector3(e[0].x, e[0].y, e[0].z / Z)
+			var ab := Vector3(e[1].x, e[1].y, e[1].z / Z) - a
+			var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+			x = (p - a - ab * t).length() - lerpf(e[2], e[3], t)
+		else:
+			var h := Vector3(e[2] - e[0], e[3] - e[1], (e[5] - e[4]) / Z) * 0.5
+			var q := p - Vector3(e[0] + e[2], e[1] + e[3], (e[4] + e[5]) / Z) * 0.5
+			var k0 := (q / h).length()
+			x = k0 * (k0 - 1.0) / maxf((q / (h * h)).length(), 0.001)
+		var s := maxf(k - absf(d - x), 0.0) / maxf(k, 0.01)
+		d = minf(d, x) - s * s * k * 0.25
+	return d
+
+
+## 앞에서 본 선(u, 높이)을 겉면에 붙은 줄로. 뒤로 돌아가면 끊어요
+func crease(row: Array, line: Array, r: float, k: float, col := BRONZE) -> Array:
+	var pts: Array[Vector3] = []
+	for i in line.size() - 1:
+		for j in 4:
+			var e: Vector2 = (line[i] as Vector2).cubic_interpolate(line[i + 1], line[maxi(i - 1, 0)], line[mini(i + 2, line.size() - 1)], j / 4.0)
+			pts.append(Vector3(e.x, 14.0, e.y))
+	pts.append(Vector3(line[-1].x, 14.0, line[-1].y))
+	var out: Array = []
+	var was := Vector3.ZERO
+	for p in pts:
+		for i in 60:
+			var x := deep(row, Vector3(p.x, p.y, p.z / Z))
+			if x < 0.01 or p.y < 3.0:
+				break
+			p.y -= x * 0.9
+		if p.y >= 3.0:
+			if was != Vector3.ZERO and absf(p.y - was.y) < 1.6:
+				out.append(rod(was, p, r, r, k, col))
+			was = p
+	return out
+
+
+## 줄여서 다른 자리에 놓기. at = 새 자리의 가운데와 바닥 높이, k = 배율 (원래는 (8, 7), 높이 112에서)
+func shrunk(row: Array, at: Vector3, k: float) -> Array:
+	return row.map(func(e: Array) -> Array:
+		var q := e.duplicate()
+		if q[0] is Vector3:
+			for i in 2:
+				q[i] = Vector3(at.x + (q[i].x - 8) * k, at.y + (q[i].y - 7) * k, at.z + (q[i].z - 112) * k)
+				q[2 + i] *= k
+			q[6] *= k
+			return q
+		for i in [0, 2]:
+			q[i] = at.x + (q[i] - 8) * k
+			q[i + 1] = at.y + (q[i + 1] - 7) * k
+		for i in [4, 5]:
+			q[i] = at.z + (q[i] - 112) * k
+		var kind := int(q[9])
+		q[9] = kind + (float(q[9]) - kind) * k
+		return q)
+
+
+## 네 천왕: 갑옷에 관을 쓰고 저마다 다른 것을 든 채 악귀를 밟고 선 큰 상
+func king(face: String, coat: String, n: int) -> Array:
+	var gold := "8a7038"
+	var row: Array = [b(0.1, 0.1, 2.9, 2.9, 0, 22, STONE, ST, 0.02), [0.4, 0.5, 2.6, 2.5, 18, 44, "4a5a48", M, 0.0, 3]]
+	for e: float in [-1.0, 1.0]:
+		row += [rod(Vector3(1.5 + e * 0.42, 1.6, 40), Vector3(1.5 + e * 0.34, 1.45, 96), 0.24, 0.32, 0.1, coat), rod(Vector3(1.5 + e * 0.42, 1.85, 38), Vector3(1.5 + e * 0.42, 1.6, 40), 0.2, 0.22, 0.05, "3a3228")]
+	row += [cz(1.5, 1.45, 0.86, 40, 132, coat, C, 0.42), cz(1.5, 1.45, 0.9, 40, 46, gold, M), b(1.24, 2.0, 1.76, 2.2, 46, 122, "7a2a22", C, 0.03), cz(1.5, 1.45, 0.62, 118, 128, gold), rod(Vector3(1.5, 1.45, 118), Vector3(1.5, 1.4, 158), 0.5, 0.56, 0.2, gold), rod(Vector3(0.98, 1.4, 168), Vector3(2.02, 1.4, 168), 0.3, 0.3, 0.2, gold),
+		rod(Vector3(1.5, 1.4, 176), Vector3(1.5, 1.42, 188), 0.18, 0.18, 0.1, face), [1.18, 1.12, 1.82, 1.78, 184, 216, face, M, 0.0, 3.05],
+		cz(1.5, 1.42, 0.36, 208, 218, gold), cz(1.5, 1.42, 0.2, 216, 236, gold, M, 0.5), ball(1.5, 1.42, 0.08, 232, 240, gold)]
+	for e: float in [-1.0, 1.0]:
+		row += [ball(1.5 + e * 0.13, 1.74, 0.05, 201, 205, "e8e0cc", O), ball(1.5 + e * 0.13, 1.78, 0.028, 201, 204, INK, O), rod(Vector3(1.5 + e * 0.04, 1.78, 208), Vector3(1.5 + e * 0.24, 1.7, 211), 0.03, 0.03, 0.0, INK), ball(1.5 + e * 0.72, 1.4, 0.3, 156, 180, gold)]
+	row += [b(1.38, 1.74, 1.62, 1.8, 190, 193, "7a2018", O)]
+	var hand := Vector3(0.62, 1.95, 142) if n % 2 else Vector3(0.6, 1.8, 172)
+	row += [rod(Vector3(0.86, 1.4, 162), Vector3(0.55, 1.55, 138), 0.2, 0.17, 0.05, coat), rod(Vector3(0.55, 1.55, 138), hand, 0.16, 0.12, 0.05, face), rod(Vector3(2.14, 1.4, 162), Vector3(2.42, 1.55, 136), 0.2, 0.17, 0.05, coat), rod(Vector3(2.42, 1.55, 136), Vector3(2.1, 2.05, 128), 0.16, 0.12, 0.05, face)]
+	match n:
+		0: row += [rod(Vector3(0.6, 1.8, 168), Vector3(0.5, 1.9, 262), 0.07, 0.03, 0.0, "c8d0d4"), b(0.42, 1.74, 0.78, 1.9, 174, 179, gold)]      # 칼
+		1: row += [rod(Vector3(0.4, 2.0, 140), Vector3(2.3, 2.12, 124), 0.09, 0.09, 0.0, "7a4a2a"), [1.7, 1.95, 2.5, 2.25, 108, 148, "8a5630", M, 0.0, 3]]      # 비파
+		2: row += [cz(0.6, 1.85, 0.16, 176, 196, gold), cz(0.6, 1.85, 0.22, 194, 200, "a8322a", M, 0.6), cz(0.6, 1.85, 0.15, 200, 214, gold), spike(0.6, 1.85, 0.18, 212, 230, gold)]      # 탑
+		3: row += [rod(Vector3(0.62, 1.95, 142), Vector3(1.0, 2.2, 112), 0.1, 0.09, 0.0, "4a7a4a"), rod(Vector3(1.0, 2.2, 112), Vector3(2.1, 2.15, 128), 0.09, 0.1, 0.05, "4a7a4a"), ball(2.12, 2.16, 0.16, 124, 142, "5a8a52")]      # 용
+	for e: float in [-1.0, 1.0]:           # 어깨 뒤로 휘날리는 띠
+		row += [rod(Vector3(1.5 + e * 0.8, 1.1, 180), Vector3(1.5 + e * 1.25, 1.0, 120), 0.1, 0.07, 0.0, "3a7a6a"), rod(Vector3(1.5 + e * 1.25, 1.0, 120), Vector3(1.5 + e * 1.0, 1.0, 62), 0.07, 0.04, 0.0, "3a7a6a")]
+	return row
+
+
+## 가부좌한 큰 불상. 몸을 먼저 한 덩이로 빚고, 그 겉에 옷 주름과 얼굴을 붙여요
 func seated() -> Array:
-	var g := BRONZE
-	var row: Array = [b(0.3, 0.3, 15.7, 13.7, 0, 22, STONE2, ST, 0.02), b(0.9, 0.9, 15.1, 13.1, 20, 44, STONE, ST, 0.02), cz(8, 7, 6.4, 42, 58, STONE, ST), cz(8, 7, 5.6, 56, 74, BRONZE2)]
-	for r in 2:                            # 연꽃잎 두 겹
-		for i in 20:
-			var a := TAU * (i + r * 0.5) / 20.0
-			row.append(ball(8 + cos(a) * (6.0 - r * 0.5), 7 + sin(a) * (6.0 - r * 0.5), 0.98, 60 + r * 26, 108 + r * 26, "b08a3e" if (i + r) % 2 else "c49c4c"))
-	row += [cz(8, 7, 5.5, 74, 124, BRONZE2)]
-	# 가부좌한 두 무릎과 다리, 옷자락
-	row += [ball(3.7, 8.4, 2.5, 116, 212, g), ball(12.3, 8.4, 2.5, 116, 212, g), ball(5.6, 9.0, 2.4, 114, 200, g), ball(10.4, 9.0, 2.4, 114, 200, g), ball(8, 9.2, 2.6, 112, 196, g), ball(8, 7.0, 4.6, 110, 230, g), cu(4.4, 11.6, 11.0, 146, 0.85, g), cu(5.0, 11.0, 11.5, 131, 0.5, BRONZE2)]
-	# 몸과 어깨, 두 팔, 모은 손
-	row += [ball(8, 6.4, 3.7, 150, 400, g), ball(8, 6.5, 3.75, 250, 470, g), ball(5.3, 6.2, 2.1, 330, 468, g), ball(10.7, 6.2, 2.1, 330, 468, g), ball(4.5, 6.6, 1.55, 270, 430, g), ball(11.5, 6.6, 1.55, 270, 430, g), ball(4.0, 7.3, 1.45, 210, 340, g), ball(12.0, 7.3, 1.45, 210, 340, g),
-		ball(4.9, 8.8, 1.25, 194, 290, g), ball(11.1, 8.8, 1.25, 194, 290, g), ball(6.2, 9.9, 1.05, 190, 262, g), ball(9.8, 9.9, 1.05, 190, 262, g), ball(7.5, 10.6, 0.95, 192, 244, "d4ae5a"), ball(8.6, 10.7, 0.95, 192, 240, "d4ae5a"), ball(8.05, 10.9, 0.4, 230, 262, "e2c070")]
-	for i in 6:                            # 어깨에서 비스듬히 흘러내린 옷 주름
-		row.append(bar(9.5 + (0.45 if i in [1, 2, 3] else 0.1), 5.6 + i * 0.55, 420 - i * 10, 9.6 + i * 0.28, 262 - i * 6, 0.1, BRONZE2))
-	row += [bar(9.95, 10.4, 430, 6.6, 300, 0.16, "8a642a")]
-	# 목의 세 줄, 얼굴, 긴 귀
-	row += [cz(8, 6.4, 1.5, 446, 512, g), cz(8, 6.4, 1.56, 462, 466, BRONZE2), cz(8, 6.4, 1.56, 478, 482, BRONZE2), ball(8, 6.7, 2.25, 484, 668, "d0a850"), ball(8, 7.0, 2.0, 484, 610, "d0a850"),
-		ball(5.75, 6.6, 0.42, 506, 606, "c49c48"), ball(10.25, 6.6, 0.42, 506, 606, "c49c48")]
-	for s: float in [-1.0, 1.0]:           # 반쯤 감은 눈과 눈썹
-		row += [b(8 + s * 0.95 - 0.5, 8.62, 8 + s * 0.95 + 0.5, 8.86, 572, 577, "3a2a14", O, 0.02), b(8 + s * 0.95 - 0.58, 8.6, 8 + s * 0.95 + 0.58, 8.84, 594, 598, "8a642a", O, 0.02), ball(8 + s * 0.95, 8.4, 0.52, 570, 596, "d8b25c")]
-	row += [ball(8, 8.9, 0.3, 540, 566, "dcb660"), b(7.86, 8.8, 8.14, 9.05, 556, 592, "d8b25c", M, 0.06), b(7.5, 8.7, 8.5, 8.98, 526, 531, "7a4a24", O, 0.03), ball(8, 8.98, 0.15, 603, 616, "f4ead0", X)]
-	row += [ball(8, 6.1, 2.4, 562, 694, "4a4436"), ball(8, 5.9, 1.15, 660, 732, "4a4436"), ball(8, 6.0, 0.34, 722, 748, "e8c870")]
-	for r in 5:                            # 소라처럼 말린 머리칼
-		var n := 15 - r * 3
+	var k := 1.5
+	var row := shrunk(figure() + lotus(), Vector3(12, 10.5, 112 * k), k)
+	return row
+
+
+func lotus() -> Array:
+	# 연꽃 자리: 위로 벌어진 꽃잎 두 겹과 아래로 처진 한 겹, 그 밑의 돌단
+	var row: Array = [b(0.2, 0.2, 15.8, 13.8, 0, 20, STONE2, ST, 0.02), b(0.7, 0.7, 15.3, 13.3, 18, 40, STONE, ST, 0.02), [1.3, 1.3, 14.7, 12.7, 28, 152, BRONZE2, M, 0.0, 3]]
+	for e: Array in [[0.0, 7.0, 6.0, 62, 116, "9c7c3e"], [0.5, 6.7, 5.7, 78, 134, "ae8c4a"], [0.5, 7.0, 6.0, 38, 76, "8a6c34"]]:
+		for i in 22:
+			var a: float = TAU * (i + e[0]) / 22.0
+			var c := Vector2(8 + cos(a) * e[1], 7 + sin(a) * e[2])
+			row.append([c.x - 1.08, c.y - 0.42, c.x + 1.08, c.y + 0.42, e[3], e[4], e[5], M, 0.0, 3, 0.0, 0.0, 0.0, Vector2(-sin(a) * e[1], cos(a) * e[2]).angle()])
+	return row
+
+
+## fine = 옷 주름과 머리칼까지
+func figure(fine := true) -> Array:
+	var body: Array = [egg(3.2, 12.8, 3.6, 11.2, 112, 214, 0.0)]
+	for s: float in [-1.0, 1.0]:           # 넓적다리와 엇갈린 종아리
+		body.append(rod(Vector3(8 + s * 1.4, 6.6, 186), Vector3(8 + s * 5.2, 8.2, 172), 1.6, 1.42, 0.8))
+		body.append(rod(Vector3(8 + s * 5.2, 8.7, 168), Vector3(8 - s * 0.8, 10.7, 160), 1.28, 0.95, 0.6))
+	body.append_array([egg(4.2, 11.8, 8.6, 12.5, 112, 158, 0.6), rod(Vector3(8, 6.5, 200), Vector3(8, 6.3, 330), 2.65, 2.7, 0.9), egg(5.0, 11.0, 4.1, 8.75, 286, 454, 0.7),
+		rod(Vector3(5.55, 6.2, 424), Vector3(10.45, 6.2, 424), 1.2, 1.2, 0.8)])
+	for s: float in [-1.0, 1.0]:           # 팔과 늘어진 소매
+		body.append(rod(Vector3(8 + s * 3.5, 6.2, 420), Vector3(8 + s * 4.55, 6.9, 288), 1.12, 0.98, 0.5))
+		body.append(rod(Vector3(8 + s * 4.55, 7.1, 282), Vector3(8 + s * 1.5, 9.9, 226), 0.95, 0.6, 0.35))
+		body.append(rod(Vector3(8 + s * 4.5, 7.6, 256), Vector3(8 + s * 3.7, 9.0, 204), 0.85, 1.0, 0.6))
+	body += [rod(Vector3(6.8, 10.2, 218), Vector3(9.0, 10.5, 214), 0.5, 0.46, 0.25), rod(Vector3(7.0, 10.5, 226), Vector3(8.0, 10.7, 246), 0.2, 0.17, 0.12), rod(Vector3(9.0, 10.5, 226), Vector3(8.0, 10.7, 246), 0.2, 0.17, 0.12)]
+	body += [rod(Vector3(8, 6.2, 440), Vector3(8, 6.4, 510), 1.12, 1.0, 0.45), egg(6.3, 9.7, 5.0, 8.5, 490, 672, 0.2), egg(6.62, 9.38, 5.6, 8.58, 484, 592, 0.4)]
+	var row := body.duplicate()
+	if not fine:
+		row += [rod(Vector3(8, 8.42, 604), Vector3(8, 8.72, 552), 0.1, 0.2, 0.16), egg(6.14, 9.86, 4.7, 8.14, 556, 690, 0.0, "4c4638"), egg(7.0, 9.0, 4.9, 7.0, 640, 728, 0.3, "4c4638")]
+		for s: float in [-1.0, 1.0]:
+			row += [rod(Vector3(8 + s * 1.72, 6.6, 604), Vector3(8 + s * 1.7, 6.75, 506), 0.3, 0.28, 0.1), rod(Vector3(8 + s * 0.4, 8.5, 580), Vector3(8 + s * 1.15, 8.3, 582), 0.08, 0.08, 0.0, "3a2a14")]
+		return row + crease(body, [Vector2(10.9, 456), Vector2(10.0, 404), Vector2(8.6, 350), Vector2(7.0, 306), Vector2(5.5, 274)], 0.24, 0.05, "c8a45c")
+	# 왼쪽 어깨에서 비스듬히 두른 옷의 가장자리와, 그 아래로 겹겹이 진 주름
+	row += crease(body, [Vector2(10.9, 456), Vector2(10.0, 404), Vector2(8.6, 350), Vector2(7.0, 306), Vector2(5.5, 274)], 0.17, 0.05, "bf9a52")
+	for i in range(1, 6):
+		row += crease(body, [Vector2(11.0 + i * 0.16, 450 - i * 12), Vector2(10.1 + i * 0.2, 396 - i * 15), Vector2(8.7 + i * 0.22, 340 - i * 15), Vector2(7.2 + i * 0.24, 297 - i * 11)], 0.085, 0.045)
+	for i in 3:                            # 왼팔을 덮은 옷
+		row += crease(body, [Vector2(11.6 + i * 0.4, 430 - i * 10), Vector2(11.9 + i * 0.42, 370 - i * 12), Vector2(12.0 + i * 0.4, 306 - i * 10)], 0.08, 0.045)
+	for s: float in [-1.0, 1.0]:           # 무릎을 감싸고 도는 주름
+		for i in 4:
+			row += crease(body, [Vector2(8 + s * (6.1 - i * 0.12), 206 - i * 20), Vector2(8 + s * 4.4, 196 - i * 19), Vector2(8 + s * 2.4, 180 - i * 15)], 0.085, 0.045)
+	for i in 3:                            # 다리 사이로 늘어진 자락
+		row += crease(body, [Vector2(6.0 + i * 0.5, 176 - i * 2), Vector2(8, 140 + i * 9), Vector2(10.0 - i * 0.5, 176 - i * 2)], 0.085, 0.045)
+	# 얼굴: 반쯤 감은 눈, 활처럼 휜 눈썹, 옅은 미소, 긴 귀
+	for s: float in [-1.0, 1.0]:
+		row += [rod(Vector3(8 + s * 1.72, 6.6, 604), Vector3(8 + s * 1.7, 6.75, 506), 0.26, 0.24, 0.1), egg(8 + s * 0.74 - 0.46, 8 + s * 0.74 + 0.46, 7.6, 8.36, 566, 596, 0.16)]
+		row += crease(body, [Vector2(8 + s * 0.2, 602), Vector2(8 + s * 0.72, 613), Vector2(8 + s * 1.32, 602)], 0.06, 0.04)
+		row += crease(row, [Vector2(8 + s * 0.3, 580), Vector2(8 + s * 0.74, 576), Vector2(8 + s * 1.2, 581)], 0.04, 0.0, "2e2210")
+	row += [rod(Vector3(8, 8.42, 604), Vector3(8, 8.72, 552), 0.1, 0.2, 0.16), egg(7.66, 8.34, 8.3, 8.8, 544, 562, 0.12)]
+	row += [rod(Vector3(7.62, 8.5, 532), Vector3(8.38, 8.5, 532), 0.1, 0.1, 0.08), rod(Vector3(7.74, 8.52, 523), Vector3(8.26, 8.52, 523), 0.11, 0.11, 0.08)]
+	row += crease(row, [Vector2(7.42, 530), Vector2(8, 527), Vector2(8.58, 530)], 0.028, 0.0, "4a3014")
+	row += [ball(8, 8.42, 0.13, 612, 622, "f4ead0", X)]
+	# 머리: 소라처럼 말린 머리칼과 정수리의 혹
+	var hair := "4c4638"
+	row += [egg(6.14, 9.86, 4.7, 8.14, 556, 690, 0.0, hair), egg(7.0, 9.0, 4.9, 7.0, 640, 728, 0.3, hair), ball(8, 6.0, 0.3, 716, 740, "e8c870")]
+	for r in 8:
+		var a := 0.1 + r * 0.18
+		var n := maxi(3, roundi(17 * cos(a)))
 		for i in n:
-			var a := PI * (i + 0.5) / n
-			var k := cos(r * 0.27)
-			row.append(ball(8 + cos(a) * 2.32 * k, 6.1 + sin(a) * 2.32 * k, 0.24, 626 + r * 15, 644 + r * 15, "5a5342"))
+			var t := PI * (i + 0.5 * (r % 2)) / n - 0.1
+			row.append(ball(8 + cos(t) * 1.8 * cos(a), 6.42 + sin(t) * 1.68 * cos(a), 0.17, 620 + sin(a) * 66, 633 + sin(a) * 66, "5e5746"))
 	return row
 
 
@@ -161,13 +296,19 @@ func faith_things() -> Dictionary:
 	# 절 --------------------------------------------------------------
 	out["bigbuddha"] = seated()
 	row = [b(0, 0, 9, 5, 0, 24, "8a3a2a", W, 0.02), b(-0.1, -0.1, 9.1, 5.1, 22, 30, "c8963a", M, 0.02), b(0, 0, 9, 0.3, 30, 250, "7a2a22", W)]
+	var tiny := figure(false)
 	for i in 3:
 		var u := 1.6 + i * 2.9
-		var k := 1.25 if i == 1 else 1.0
-		row += [cz(u, 2.4, 1.15 * k, 30, 48, "d8a848"), ball(u, 2.4, 1.0 * k, 44, 80 * k, GOLD), ball(u, 2.2, 0.72 * k, 62, 124 * k, GOLD), ball(u, 2.3, 0.4 * k, 112 * k, 146 * k, "e8c468"), ball(u, 2.2, 0.42 * k, 128 * k, 152 * k, "3a3628"), cv(u, 0.5, 0.7, 128 * k, 1.25 * k, "e8b848"), cv(u, 0.62, 0.78, 128 * k, 1.05 * k, "a8402c", O)]
+		var k := 0.25 if i == 1 else 0.19
+		var up := 66.0 if i == 1 else 58.0
+		row += [cz(u, 2.4, 1.3 if i == 1 else 1.1, 30, up - 12, "a8322a"), cz(u, 2.4, 1.42 if i == 1 else 1.22, up - 14, up + 4, "d8a848"), cv(u, 1.0, 1.12, up + 122 * k * 4, 5.4 * k, "e8b848"), cv(u, 1.06, 1.18, up + 122 * k * 4, 4.7 * k, "a8402c")]
+		row += shrunk(tiny, Vector3(u, 2.4, up), k)
 	for i in 4:
 		row += [cz(0.8 + i * 2.5, 4.3, 0.16, 30, 44, "3a3f42"), ball(0.8 + i * 2.5, 4.3, 0.1, 44, 54, "ffb850", X)]
 	out["goldtriad"] = row
+	for i in 4:
+		out["king%d" % i] = king(["d8c0a0", "8aa8a0", "c87a5a", "6a86b0"][i], ["2c4658", "5e2c28", "34503a", "4c3c58"][i], i)
+	out["prayermat"] = [b(0.1, 0.1, 0.9, 0.9, 0, 5, "8a7a5a", C, 0.03), b(0.18, 0.18, 0.82, 0.82, 4, 8, "9a8a6a", C, 0.03)]
 	row = [cz(1, 1, 0.8, 0, 12, STONE, ST), cz(1, 1, 0.26, 12, 58, STONE, ST), cz(1, 1, 0.66, 56, 66, STONE, ST), b(0.6, 0.6, 1.4, 1.4, 66, 90, STONE, ST, 0.03), b(0.78, 1.38, 1.22, 1.43, 70, 86, "ffd080", X), b(1.38, 0.78, 1.43, 1.22, 70, 86, "ffd080", X), hip(0.05, 0.05, 1.95, 1.95, 88, 110, STONE2, ST), ball(1, 1, 0.18, 106, 122, STONE2, ST)]
 	out["stonelamp"] = row
 	row = [cz(2, 2, 1.7, 0, 10, STONE, ST), cz(2, 2, 1.35, 26, 66, "6a5a3a"), cz(2, 2, 1.55, 62, 70, BRONZE2), ball(2, 2, 1.35, 14, 52, "6a5a3a"), cz(2, 2, 1.3, 68, 71, "b8ac98", ST), b(0.3, 1.75, 0.55, 2.25, 60, 88, BRONZE2, M, 0.05), b(3.45, 1.75, 3.7, 2.25, 60, 88, BRONZE2, M, 0.05)]
@@ -176,12 +317,14 @@ func faith_things() -> Dictionary:
 	for i in 11:
 		row.append(cz(1.2 + (i * 37 % 17) * 0.1, 1.2 + (i * 23 % 17) * 0.1, 0.03, 70, 88 + i * 5 % 12, "a8482c", O))
 	out["censer"] = row
-	row = [b(0, 0, 8, 8, 0, 26, STONE, ST, 0.02), b(0.4, 0.4, 7.6, 7.6, 24, 32, STONE2, ST)]
-	for e: Array in [[1.0, 1.0], [7.0, 1.0], [1.0, 7.0], [7.0, 7.0]]:
-		row += [cz(e[0], e[1], 0.3, 32, 176, "8e3a2a", W), b(e[0] - 0.4, e[1] - 0.4, e[0] + 0.4, e[1] + 0.4, 168, 180, "2f7f6c", O)]
-	row += [b(0.6, 0.6, 7.4, 1.0, 156, 172, "8e3a2a", W), b(0.6, 7.0, 7.4, 7.4, 156, 172, "8e3a2a", W), b(0.6, 0.6, 1.0, 7.4, 156, 172, "8e3a2a", W), b(7.0, 0.6, 7.4, 7.4, 156, 172, "8e3a2a", W), cz(4, 4, 1.5, 62, 142, "5a6a54"), ball(4, 4, 1.5, 122, 162, "5a6a54"), cz(4, 4, 1.62, 60, 70, "4a5a46"), cz(4, 4, 1.54, 104, 108, "4a5a46"), cz(4, 4, 0.12, 158, 176, "3a3f42"),
-		cv(4, 6.0, 8.0, 92, 0.2, "8a6440", W), hip(-0.6, -0.6, 8.6, 8.6, 178, 262, "454b52"), hip(0.4, 0.4, 7.6, 7.6, 196, 272, "3c4248"), ball(4, 4, 0.35, 258, 284, GOLD)]
-	out["bellhouse"] = row
+	for kind: String in ["bellhouse", "drumhouse"]:
+		row = [b(0, 0, 8, 8, 0, 26, STONE, ST, 0.02), b(0.4, 0.4, 7.6, 7.6, 24, 32, STONE2, ST)]
+		for e: Array in [[1.0, 1.0], [7.0, 1.0], [1.0, 7.0], [7.0, 7.0]]:
+				row += [cz(e[0], e[1], 0.3, 32, 176, "8e3a2a", W), b(e[0] - 0.4, e[1] - 0.4, e[0] + 0.4, e[1] + 0.4, 168, 180, "2f7f6c", O)]
+		row += [b(0.6, 0.6, 7.4, 1.0, 156, 172, "8e3a2a", W), b(0.6, 7.0, 7.4, 7.4, 156, 172, "8e3a2a", W), b(0.6, 0.6, 1.0, 7.4, 156, 172, "8e3a2a", W), b(7.0, 0.6, 7.4, 7.4, 156, 172, "8e3a2a", W)]
+		row += [cz(4, 4, 1.5, 62, 142, "5a6a54"), ball(4, 4, 1.5, 122, 162, "5a6a54"), cz(4, 4, 1.62, 60, 70, "4a5a46"), cz(4, 4, 1.54, 104, 108, "4a5a46"), cz(4, 4, 0.12, 158, 176, "3a3f42"), cv(4, 6.0, 8.0, 92, 0.2, "8a6440", W)] if kind == "bellhouse" else [cv(4, 2.2, 5.8, 96, 1.5, "a8442c", W), cv(4, 2.1, 2.3, 96, 1.42, "e4d4b0", O), cv(4, 5.7, 5.9, 96, 1.42, "e4d4b0", O), b(2.6, 2.6, 3.0, 5.4, 32, 62, "5a3a28", W), b(5.0, 2.6, 5.4, 5.4, 32, 62, "5a3a28", W)]
+		row += [hip(-0.6, -0.6, 8.6, 8.6, 178, 262, "454b52"), hip(0.4, 0.4, 7.6, 7.6, 196, 272, "3c4248"), ball(4, 4, 0.35, 258, 284, GOLD)]
+		out[kind] = row
 	return out
 
 

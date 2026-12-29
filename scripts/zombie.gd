@@ -679,6 +679,8 @@ func _start_wander() -> void:
 func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void:
 	if level == 0:
 		speed *= world.mire(position) * (1.0 - 0.3 * world.blizzard)
+		if world.relief != null:
+			speed *= world.relief.pace(position, goal - position)
 	_repath -= delta
 	if _repath <= 0.0:
 		var next := world.crowd_step(position, goal, level, state != State.WANDER)

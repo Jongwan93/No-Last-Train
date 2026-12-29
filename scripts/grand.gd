@@ -16,7 +16,7 @@ const WALL := 1                        # 칸의 갈래: 1 바깥벽, 2 칸막이
 const PART := 2
 const POST := 3
 const KEEP := 10                       # 바닥의 갈래: 도시의 길이 지나는 자리라 손대지 않아요
-const KINDS := {"rail": "", "cop": "", "fire": "", "jail": ""}
+const KINDS := {"rail": "", "cop": "", "fire": "", "jail": "", "temple": "", "church": ""}
 
 static var _books := {}
 static var _sheets := {}
@@ -39,6 +39,8 @@ static func book(one: Dictionary) -> Dictionary:
 		"rail": got = Stations.book(one)
 		"cop", "fire": got = Civic.book(one)
 		"jail": got = BigJail.book(one)
+		"temple": got = Temple.book(one)
+		"church": got = Faith.book(one)
 	for key: String in ["blocks", "doors", "walls", "posts", "signs", "floors", "marks"]:
 		if not got.has(key):
 			got[key] = []
@@ -55,6 +57,8 @@ static func title(one: Dictionary) -> String:
 		"rail": return Stations.title(one)
 		"cop", "fire": return Civic.title(one)
 		"jail": return BigJail.title(one)
+		"temple": return Temple.title(one)
+		"church": return Faith.title(one)
 	return one["name"]
 
 
@@ -85,6 +89,8 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary, plan: Re
 		"rail": Stations.lay(s, rng, one, plan)
 		"cop", "fire": Civic.lay(s, rng, one)
 		"jail": BigJail.lay(s, rng, one)
+		"temple": Temple.lay(s, rng, one, plan)
+		"church": Faith.lay(s, rng, one)
 
 
 ## 구역 하나의 칸표: mask (0 바깥, 1 벽, 3 지붕 있는 안, 4 처마 밑), who = 덩이의 번호 + 1, part = 칸의 갈래, floor = 바닥의 갈래
@@ -337,6 +343,11 @@ static func _post(v: IsoView, b: Dictionary, c: Vector2i, p: Vector2i, z: float)
 		return
 	var col := Color(b.get("post", "5b666c"))
 	var g := v._iso_t(c.x + 0.5, c.y + 0.5)
+	if b.has("stout"):                   # 절의 문을 버티는 아름드리 기둥과 돌받침
+		v._m.poly(PackedVector2Array([g + Vector2(-30, 0), g + Vector2(0, 15), g + Vector2(30, 0), g + Vector2(30, -26), g + Vector2(0, -41), g + Vector2(-30, -26)]), Color("a8a294"))
+		v._m.poly(PackedVector2Array([g + Vector2(-17, -20), g + Vector2(0, -13), g + Vector2(0, -z), g + Vector2(-17, -z)]), col.lightened(0.06))
+		v._m.poly(PackedVector2Array([g + Vector2(0, -13), g + Vector2(17, -20), g + Vector2(17, -z), g + Vector2(0, -z)]), col.darkened(0.25))
+		return
 	v._m.poly(PackedVector2Array([g + Vector2(-6, 0), g + Vector2(6, 0), g + Vector2(6, -z), g + Vector2(-6, -z)]), col)
 	v._m.poly(PackedVector2Array([g + Vector2(1, 0), g + Vector2(6, 0), g + Vector2(6, -z), g + Vector2(1, -z)]), col.darkened(0.25))
 	for s: float in [-1.0, 1.0]:

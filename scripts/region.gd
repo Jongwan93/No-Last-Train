@@ -46,6 +46,7 @@ var ashes: Array = []              # 불탄 마을 {"x", "y", "r", "how"(1 반�
 var rails := {}                    # 지하철 선로가 지나는 지상 구역 → 선로가 난 쪽 (subway.gd)
 var stops := {}                    # 지하철역이 있는 지상 구역 → {"name", "town", "sub", "rank"}
 var stadium := Vector2i(-1, -1)     # 종합운동장의 왼쪽 위 구역 (stadium.gd)
+var relief: Relief = null           # 높낮이가 있는 산 (temple.gd). 없으면 온통 평지예요
 var venues := {}                    # 구역 → 거기 걸친 경기장이나 볼링장 (venue.gd)
 var airports: Array[Dictionary] = []   # 큰 도시마다 하나씩 있는 공항 (airport.gd)
 var harbors: Array[Dictionary] = []    # 바닷가의 항구 둘과 해군기지 (harbor.gd)
@@ -99,8 +100,10 @@ func _init(p_seed: int) -> void:
 	Canals.claim(self)
 	Bowls.claim(self)
 	Speedway.claim(self)
+	Temple.claim(self)
 	Railway.claim(self)
 	Civic.claim(self)
+	Faith.claim(self)
 	BigJail.claim(self)
 	Garrison._outskirts(self)      # 역이 생기며 커진 마을에 가까워진 군부대를 한 번 더 옮겨요
 
