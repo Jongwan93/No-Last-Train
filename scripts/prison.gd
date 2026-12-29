@@ -117,7 +117,7 @@ func _shown(b: Dictionary) -> int:
 
 
 func held(id: Vector3i) -> bool:
-	return not emptied.has(id) and posmod(hash([world.seed, id, "cell"]), 100) < FULL
+	return not emptied.has(id) and posmod(hash([world.seed, id, "cell"]), 100) < (BigJail.CELLS_FULL if world.plan.places.get(world.sector_key(Vector2i(id.x, id.y)), "") == "jl_cell" else FULL)
 
 
 func _scan() -> void:
@@ -130,11 +130,13 @@ func _scan() -> void:
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
 			var key := here + Vector2i(dx, dy)
-			if world.plan.places.get(key, "") == "prison" and world.is_loaded(key):
+			var place: String = world.plan.places.get(key, "")
+			if place in ["prison", "jl_cell"] and world.is_loaded(key):
 				if not _blocks.has(key):
 					_learn(key)
 				_fill(key)
-				_hold(key)
+				if place == "prison":
+					_hold(key)
 
 
 ## 구역이 올라왔어요. 철창 자리를 적어 둬요
@@ -172,7 +174,10 @@ func _forget(key: Vector2i) -> void:
 
 ## 갇힌 놈들을 제자리에 세워요
 func _fill(key: Vector2i) -> void:
+	var here := world.cell_of(player.position)
 	for b: Dictionary in _blocks[key]:
+		if not Buildings.rect_of(b).grow(34).has_point(here):
+			continue                       # 초대형 감옥에서는 가까운 동만 (bigjail.gd)
 		var k := _shown(b)
 		var cells := cells_of(b)
 		for door: Vector2i in cells:
@@ -243,7 +248,7 @@ func _look() -> void:
 		if world.furniture.get(c + d, {}).get("type", "") == "cellpanel":
 			near = "panel"
 			return
-	if _floor() == 0:
+	if _floor() == 0 and world.plan.places.get(near_key, "") == "prison":
 		for g in gate_of(near_key):
 			if world.center_of(g).distance_to(player.position) < REACH:
 				near = "gate"

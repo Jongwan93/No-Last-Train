@@ -649,8 +649,10 @@ func hunted(m) -> void:
 		if not is_instance_valid(z) or z.health < zh: break
 	ok(not is_instance_valid(z) or z.health < zh, "the elephant tramples the dead")
 ## 운하와 개울 (canals.gd): 막다른 물길이 없고, 끝은 모두 강이나 바다예요
-func canals(_m) -> void:
-	for sd in [777, 5, 1, 42, 91, 12, 99, 2024]:
+func canals0(_m) -> void: await _canals([777, 5, 1, 42])
+func canals1(_m) -> void: await _canals([91, 12, 99, 2024])
+func _canals(seeds: Array) -> void:
+	for sd in seeds:
 		var p := Region.new(sd); var bad := []; var ends := 0; var towns := {}
 		for k in p.canals:
 			var way: int = p.canals[k]["way"]; towns[p.town_at(k).get("name", "")] = true

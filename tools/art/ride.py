@@ -64,6 +64,17 @@ def words():
         ImageDraw.Draw(im).text((500, 41), f"{town} 중앙역", font=ImageFont.truetype(FONT, 66), fill=255, anchor="mm")
         a = np.asarray(im.crop(im.getbbox()))
         made[f"rs_{i}"] = (np.dstack([np.full((*a.shape, 3), 255, np.uint8), a]), 0, 0, 2)
+    # 본부, 감옥, 교회와 절, 쇼핑몰의 간판: 저마다의 SIGNS에 그림 이름과 글씨가 있어요
+    for file in ("civic", "bigjail", "faith", "malls"):
+        if not os.path.exists(f"scripts/{file}.gd"):
+            continue
+        src = open(f"scripts/{file}.gd", encoding="utf-8").read()
+        src = src[src.index("const SIGNS"):]
+        for name, text in re.findall(r'"(\w+)": "([^"]+)"', src[:src.index("}")]):
+            im = Image.new("L", (1300, 90), 0)
+            ImageDraw.Draw(im).text((650, 41), text, font=ImageFont.truetype(FONT, 58), fill=255, anchor="mm")
+            a = np.asarray(im.crop(im.getbbox()))
+            made[name] = (np.dstack([np.full((*a.shape, 3), 255, np.uint8), a]), 0, 0, 2)
     # 경주장은 speedway.gd에서
     src = open("scripts/speedway.gd", encoding="utf-8").read()
     names = re.findall(r'"([^"]+)"', re.search(r"const TEAMS: Array\[String\] = \[(.*?)\]", src)[1])
@@ -90,7 +101,7 @@ if __name__ == "__main__":
         for one in pool.map(prop, sorted(glob.glob(sys.argv[3] + "/m_*.png") + glob.glob(sys.argv[3] + "/v_*.png")) if len(sys.argv) > 3 else [], 1):
             things.update({k: v for k, v in one.items() if not (k.startswith("v_railbus/") and int(k[10:].rstrip("ps")) > 15)})      # 기동차는 앞뒤가 같아서 절반만
     things.update(words())
-    WIDE, GAP, UNIT = 4096, 4, 4
+    WIDE, GAP, UNIT = 8192, 4, 4
     top = np.zeros(WIDE // UNIT, np.int64)      # 네 점마다 지금까지 찬 높이
     spots = {}
     for name in sorted(things, key=lambda k: (-things[k][0].shape[0], -things[k][0].shape[1], k)):

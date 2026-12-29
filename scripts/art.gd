@@ -130,7 +130,7 @@ const FACADES := {
 	"warehouse": ["metal"], "garage": ["metal"], "hangar": ["metal"], "depot": ["metal"], "gym": ["metal"], "bowling": ["whitemodern"], "clubhouse": ["bricktan"], "railhouse": ["siding"], "teamstore": ["brickred"], "factory": ["plant"], "ramenworks": ["plant"], "drinkworks": ["metal"], "canworks": ["metal"], "carworks": ["plant"], "clothworks": ["brickred"], "woodworks": ["metal"], "tvworks": ["whitemodern"], "steelworks": ["metal"],
 	"pillworks": ["whitemodern"], "partworks": ["plant"], "chipworks": ["whitemodern"], "powerhall": ["metal"], "chipoffice": ["glassblue"], "refinery": ["panel"],
 	"police": ["police"], "firehouse": ["fire"], "museum": ["culture"], "castle": ["palace"], "school": ["school"], "terminal": ["glassgreen"], "tower": ["glassdark"],
-	"cellblock": ["military"], "prisonmess": ["military"], "prisonwork": ["metal"], "prisonhall": ["police"],
+	"cellblock": ["concrete"], "prisonmess": ["military"], "prisonwork": ["metal"], "prisonhall": ["police"],
 	"barracks": ["military"], "armory": ["military"], "armyhq": ["panel"], "armyhall": ["military"], "messhall": ["military"], "armypx": ["concrete"],
 	"apt_brick": ["brickred", "bricktan", "brickdark", "villa", "limestone"], "apt_cement": ["officetel", "concrete", "whitemodern", "villa"],
 	"apt_korea": ["danji"],

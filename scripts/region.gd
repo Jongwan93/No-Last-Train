@@ -100,6 +100,8 @@ func _init(p_seed: int) -> void:
 	Bowls.claim(self)
 	Speedway.claim(self)
 	Railway.claim(self)
+	Civic.claim(self)
+	BigJail.claim(self)
 	Garrison._outskirts(self)      # 역이 생기며 커진 마을에 가까워진 군부대를 한 번 더 옮겨요
 
 

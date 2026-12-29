@@ -99,6 +99,9 @@ const LIST := {
 	# 큰 도시 바깥의 국제공항. 한 줄이 한 구역이에요 (airport.gd)
 	"rs_fore": {"name": "역 광장", "how": "layout", "zombies": 1.1}, "rs_hall": {"name": "역사", "how": "layout", "zombies": 1.5}, "rs_shed": {"name": "승강장", "how": "layout", "zombies": 1.0},
 	"rs_yard": {"name": "역 구내 선로", "how": "layout", "zombies": 0.4}, "rs_halt": {"name": "승강장", "how": "layout", "zombies": 0.6},
+	"hq_cop": {"name": "경찰 본부", "how": "layout", "zombies": 1.2}, "hq_fire": {"name": "소방 본부", "how": "layout", "zombies": 1.0},
+	"jl_way": {"name": "교도소 앞길", "how": "layout", "zombies": 0.8}, "jl_gate": {"name": "교도소 정문", "how": "layout", "zombies": 1.0}, "jl_cell": {"name": "수용동", "how": "layout", "zombies": 0.5}, "jl_hub": {"name": "교도소 한복판", "how": "layout", "zombies": 0.9},
+	"jl_edge": {"name": "교도소 담 안", "how": "layout", "zombies": 0.7}, "jl_yard": {"name": "교도소 운동장", "how": "layout", "zombies": 0.9}, "jl_work": {"name": "교도소 작업장", "how": "layout", "zombies": 0.8},
 	"air_land": {"name": "주차장", "how": "layout", "zombies": 0.7}, "air_term": {"name": "터미널", "how": "layout", "zombies": 1.4}, "air_apron": {"name": "주기장", "how": "layout", "zombies": 0.7},
 	"air_taxi": {"name": "유도로", "how": "layout", "zombies": 0.2}, "air_run": {"name": "활주로", "how": "layout", "zombies": 0.12}, "air_mid": {"name": "화물 구역", "how": "layout", "zombies": 0.6}, "air_edge": {"name": "비행장 풀밭", "how": "layout", "zombies": 0.12},
 	"complex": {"name": "아파트 단지", "how": "layout", "zombies": 1.5, "count": [0, 1, 3, 7], "on": [Region.RES]},
@@ -401,7 +404,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String, plan: Region)
 		"stad_a", "stad_b", "stad_c", "stad_d": Stadium.lay(s, rng, id)
 		_ when Venue.KIND.has(id.get_slice("_", 0)) or Bowls.has(id.get_slice("_", 0)) or Speedway.has(id.get_slice("_", 0)) or id == "alley":
 			Venue.lay(s, rng, plan)
-		_ when id.begins_with("air_") or id.begins_with("mil_") or id.begins_with("hb_") or id.begins_with("rs_"):
+		_ when id.begins_with("air_") or id.begins_with("mil_") or id.begins_with("hb_") or id.begins_with("rs_") or id.begins_with("hq_") or id.begins_with("jl_"):
 			Airport.lay(s, rng, plan)
 		_ when id.begins_with("heart_"):
 			Villages.lay(s, rng, id)

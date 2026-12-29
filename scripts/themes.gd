@@ -7,6 +7,11 @@ const SIZE := {
 	"freightbox": [9, 2, 108], "tankcar": [9, 2, 112], "hopper": [9, 2, 112], "buffer": [2, 1, 44], "railsignal": [1, 1, 202], "levelgate": [1, 1, 142], "telegraph": [1, 1, 216], "truss": [12, 1, 154],
 	"platbench": [5, 2, 44], "platsign": [4, 2, 106], "platclock": [2, 2, 154], "plazaclock": [4, 4, 316], "haltsign": [5, 1, 94], "signalbox": [4, 5, 202], "railtank": [4, 4, 246],
 	"bigboard": [12, 1, 214], "ticketwall": [8, 2, 126], "infodesk": [6, 6, 206], "railshopa": [6, 4, 122], "railshopb": [6, 4, 122], "railshopc": [6, 4, 122],
+	# 경찰과 소방 본부, 초대형 감옥, 교회와 절, 쇼핑몰 (civic.gd, bigjail.gd, faith.gd, malls.gd)
+	"frontdesk": [9, 3, 86], "policerack": [5, 1, 98], "holdcage": [6, 5, 106], "dispatch": [9, 4, 66], "wallscreen": [12, 1, 202], "gearrack": [7, 1, 106], "hoserack": [4, 2, 76], "firebell": [1, 1, 78],
+	"watchpost": [5, 5, 442], "visitbooth": [10, 3, 98], "messrow": [8, 3, 38], "pew": [7, 1, 50], "altar": [8, 4, 102], "pulpit": [2, 2, 74], "organ": [12, 4, 354], "font": [2, 2, 50], "candlestand": [4, 1, 66], "confess": [5, 2, 148], "rood": [3, 1, 252],
+	"bigbuddha": [16, 14, 750], "goldtriad": [9, 5, 252], "stonelamp": [2, 2, 124], "censer": [4, 4, 102], "bellhouse": [8, 8, 286],
+	"escalator": [12, 4, 204], "mallkiosk": [5, 3, 124], "mallmap": [2, 1, 124], "planterseat": [7, 4, 172], "clothrack": [4, 1, 62], "dummies": [4, 2, 76], "foodcounter": [10, 3, 142], "foodtable": [4, 4, 50], "cartcorral": [6, 2, 134], "pylonsign": [8, 2, 522], "photobooth": [2, 2, 122], "popcorn": [9, 3, 110],
 	# 항구와 해군기지 (harbor.gd). 배는 [폭, 길이, 높이]이고 뱃머리가 바다 쪽을 봐요
 	"boxshipa": [20, 16, 430], "boxshipb": [20, 16, 430], "boxshipc": [20, 16, 280], "boxbridge": [20, 16, 600], "boxbow": [20, 24, 260], "cruisea": [22, 16, 420], "cruiseb": [22, 16, 570], "cruisec": [22, 16, 420], "cruised": [22, 16, 450], "cruisebow": [22, 28, 410],
 	"carferry": [14, 46, 304], "destroyer": [10, 66, 432], "mercyship": [14, 60, 394], "subm": [6, 50, 194], "carrierbow": [24, 28, 200], "carrierisle": [7, 20, 428], "deckjet": [9, 12, 90],
@@ -62,7 +67,9 @@ const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", 
 	"basegate", "boomgate", "howitzer", "rocketrig", "shellrack", "igloo", "berm", "pillbox", "hardshelter", "climbtower", "logbars", "ropenet", "targets", "firingline", "podium", "oldtank",
 	"rwall", "pitberm", "pitback", "camonet", "dometent", "domegreen", "peaktent", "duckbunker", "washbox", "watercart", "conex", "armyfuel", "pullup", "wedge", "searchroof", "detector", "searchtable", "kennel",
 	"shed", "newsstand", "streetcar", "houseboat", "boxcar", "pipebridge", "skygreen", "silklamps", "pennants", "bulbs", "bunting", "bigneon", "terrace", "tilewall",
-	"coacha", "coachb", "coachc", "expresscar", "expressnose", "expresstail", "locoa", "locob", "freightbox", "tankcar", "hopper", "buffer", "levelgate", "telegraph", "truss", "platbench", "platsign", "platclock", "haltsign", "signalbox", "bigboard", "ticketwall", "railshopa", "railshopb", "railshopc"]
+	"coacha", "coachb", "coachc", "expresscar", "expressnose", "expresstail", "locoa", "locob", "freightbox", "tankcar", "hopper", "buffer", "levelgate", "telegraph", "truss", "platbench", "platsign", "platclock", "haltsign", "signalbox", "bigboard", "ticketwall", "railshopa", "railshopb", "railshopc",
+	"frontdesk", "policerack", "holdcage", "dispatch", "wallscreen", "gearrack", "hoserack", "visitbooth", "messrow", "pew", "altar", "organ", "candlestand", "confess", "rood", "bigbuddha", "goldtriad",
+	"escalator", "mallkiosk", "mallmap", "planterseat", "clothrack", "dummies", "foodcounter", "cartcorral", "pylonsign", "popcorn"]
 
 ## 도시 이름 → 성격. 이름은 등급 차례로 붙어서 (region.gd) 처음 아홉은 늘 큰 도시예요
 const TOWN := {

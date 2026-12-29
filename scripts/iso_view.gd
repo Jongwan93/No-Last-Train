@@ -4251,6 +4251,9 @@ func _draw_fence(cell: Vector2i, t: String) -> void:
 		wood = wood.darkened(0.45 * (1.0 - hp))
 	var c := _iso_t(cell.x + 0.5, cell.y + 0.5)
 	var any := false
+	if not barricade and world.plan != null and world.plan.ports.has(Vector2i(cell.x >> 6, cell.y >> 6)):
+		_chain_fence(cell, c)
+		return
 	if Art.ready() and not barricade:
 		_fence_art(cell, c)
 		return
@@ -4277,6 +4280,34 @@ func _draw_fence(cell: Vector2i, t: String) -> void:
 				c - Vector2(0, fh), end - Vector2(0, fh), end, c,
 			]), wood.darkened(0.15))
 	_m.line(c, c - Vector2(0, fh + 5), wood.darkened(0.5), 4.0)
+
+
+## 공항과 군부대와 감옥과 본부의 울타리: 사람 키보다 조금 높은 쇠그물에 가시철사
+func _chain_fence(cell: Vector2i, c: Vector2) -> void:
+	const HIGH := 66.0
+	var iron := Color("9aa3a6")
+	for part: Array in [[Vector2i(0, -1), 0.0], [Vector2i(-1, 0), 0.5], [Vector2i(1, 0), 0.0], [Vector2i(0, 1), 0.5]]:
+		if not "FBJ".contains(world.tile_at(cell + part[0])):
+			continue
+		var d: Vector2i = part[0]
+		var e := _iso_t(cell.x + 0.5 + d.x * 0.5, cell.y + 0.5 + d.y * 0.5)
+		var tone := iron if d.x != 0 else iron.darkened(0.18)
+		_m.poly(PackedVector2Array([c - Vector2(0, HIGH), e - Vector2(0, HIGH), e, c]), Color(0.52, 0.57, 0.59, 0.2))
+		for i in 7:                          # 엇갈린 그물눈
+			var z := i * HIGH / 6.0
+			var up := minf(HIGH, z + 17.0)
+			var k := (up - z) / 17.0
+			_m.line(c - Vector2(0, z), c.lerp(e, k) - Vector2(0, up), Color(tone, 0.55), 1.0)
+			_m.line(e - Vector2(0, z), e.lerp(c, k) - Vector2(0, up), Color(tone, 0.55), 1.0)
+		_m.line(c - Vector2(0, HIGH), e - Vector2(0, HIGH), tone.lightened(0.15), 2.4)
+		_m.line(c - Vector2(0, 3), e - Vector2(0, 3), tone.darkened(0.2), 1.6)
+		for i in 2:                          # 맨 위에 감아 둔 가시철사
+			var q := c.lerp(e, i * 0.5 + 0.25) - Vector2(0, HIGH + 7.0)
+			_m.line(q + Vector2(-5, 6), q + Vector2(-2, -6), tone.lightened(0.25), 1.2)
+			_m.line(q + Vector2(-2, -6), q + Vector2(5, 5), tone.lightened(0.05), 1.2)
+	if posmod(cell.x + cell.y, 3) == 0:
+		_m.line(c, c - Vector2(0, HIGH + 13.0), iron.darkened(0.25), 3.6)
+		_m.line(c + Vector2(-1, 0), c - Vector2(1, HIGH + 13.0), iron.lightened(0.2), 1.2)
 
 
 func _fence_art(cell: Vector2i, c: Vector2) -> void:

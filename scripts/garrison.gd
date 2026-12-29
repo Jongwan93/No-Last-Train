@@ -124,7 +124,7 @@ static func _empty(plan: Region, r: Rect2i) -> bool:
 
 
 ## 정문 앞을 지나는 길과, 거기서 가장 가까운 큰길까지 곧게 난 길. 못 이으면 빈 목록
-static func _way(plan: Region, one: Dictionary, most: int) -> Array:
+static func _way(plan: Region, one: Dictionary, most: int, long := LONG, gate := GATE) -> Array:
 	var out: Array = []
 	var at: Vector2i = one["at"]
 	var size: Vector2i = one["size"]
@@ -132,13 +132,13 @@ static func _way(plan: Region, one: Dictionary, most: int) -> Array:
 	var side := 2 if face % 2 == 0 else 1
 	var along := Vector2i.RIGHT if side == 2 else Vector2i.DOWN
 	var from: Vector2i = [at, at, at + Vector2i(0, size.y), at + Vector2i(size.x, 0)][face]
-	for i in LONG:
+	for i in long:
 		var k := from + along * i
 		if face >= 2 and (not Airport._free(plan, k) or plan.roads_at(k) != 0):
 			return []
 		out.append([k, side])
 	var step: Vector2i = [Vector2i.UP, Vector2i.LEFT, Vector2i.DOWN, Vector2i.RIGHT][face]
-	var k := from + along * GATE
+	var k := from + along * gate
 	if face < 2:
 		k += step
 	for i in most:
@@ -148,7 +148,7 @@ static func _way(plan: Region, one: Dictionary, most: int) -> Array:
 			if face < 2:
 				out.append([k, 3 - side])      # 큰길은 구역의 위쪽이나 왼쪽 변에 있어서 거기까지 닿게 해요
 			return out if plan.kind_at(k) == Region.WILD and not plan.is_wet(k) else []
-		if not Airport._free(plan, k) or plan.ports.has(k):
+		if not Airport._free(plan, k) or plan.ports.has(k) or plan.lines.has(k):
 			return []
 		out.append([k, 3 - side])
 		k += step
