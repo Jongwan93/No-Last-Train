@@ -90,6 +90,9 @@ var venue_mask := PackedByteArray()
 var busy: Array[PackedInt32Array] = []   # 대각선(0 ~ 126)마다 그릴 것이 있는 칸의 x (0 ~ 63). 빈 땅은 화면을 그릴 때 들여다보지 않아요 (iso_view.gd의 _draw_row)
 var busy_known := false
 var tops := {}                    # 칸 → 그 칸 건물의 옥상에 남긴 것
+var deck := PackedByteArray()      # 칸마다 고속도로의 높이 (highway.gd). 길이 없으면 빈 표
+var span := {}                     # 고가의 조각들: 줄 → [조각, ...]
+var strip := 0                     # 고가가 시내를 지나는 쪽들. 그 밑은 건물을 안 지어요
 var foes: Array = []              # 처음 다가갔을 때 여기 있는 좀비들 [x, y, 종류]
 var hold := Rect2i()              # 막은 골목이 차지한 땅 (traces.gd). 동네는 그 둘레에 지어요
 var shut_hold := false            # 골목을 다 꾸몄으니 이제 거기에는 아무것도 더 놓지 않아요
@@ -358,6 +361,9 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	if plan.dense_at(p_key) == 0 or plan.places.get(p_key, "") in Canals.CROSS:
 		Canals.fill(s, flow)
 	Railway.grade(s, plan)
+	Highway.grade(s, plan)
+	if s.kind != Region.WILD and plan.ways.has(p_key):
+		s.strip = plan.ways[p_key]["bits"]
 	s.place = plan.places.get(p_key, "")
 	s.theme = Themes.at(plan, p_key)
 	s.street = Streets.at(plan, p_key)
@@ -389,7 +395,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		elif site != "":
 			Traces.lay(s, own, site, flags)
 			s.built = true
-		elif flags != 0 and not plan.lines.has(p_key) and rng.randf() < 0.28:
+		elif flags != 0 and not plan.lines.has(p_key) and not plan.ways.has(p_key) and rng.randf() < 0.28:
 			s._roadside(rng, flags)
 		if s.place == "" and site == "" and not plan.lines.has(p_key):
 			Themes.welcome(s, plan, flags)
@@ -437,6 +443,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 			Aftermath.deaths(s, own)
 	Boating.furnish(s, plan)
 	Railway.finish(s, plan)
+	Highway.finish(s, plan)
 	s.find_busy()
 	return s
 
@@ -720,6 +727,11 @@ func _town(rng: RandomNumberGenerator) -> void:
 	var way: int = canal.get("way", 0)
 	var xs := _cuts(rng, way & (Canals.U | Canals.D) != 0)
 	var ys := _cuts(rng, way & (Canals.L | Canals.R) != 0)
+	var beside: Array[Vector2i] = [Vector2i(4, 10), Vector2i(15, 9), Vector2i(40, 11), Vector2i(52, 11)]
+	if strip & (Highway.N | Highway.SO):
+		xs = beside
+	if strip & (Highway.E | Highway.W):
+		ys = beside
 	var blocks: Array[Rect2i] = []
 	for bx: Vector2i in xs:
 		for by: Vector2i in ys:
@@ -727,6 +739,8 @@ func _town(rng: RandomNumberGenerator) -> void:
 			for part in _beside(b):
 				if _all_paved(part):
 					blocks.append(part)
+	if strip != 0:
+		blocks = Highway.spare(self, blocks)
 	var special := kind == Region.START or kind == Region.SETTLE
 	if special:
 		var mid := Vector2(ox + 32, oy + 32)
@@ -792,19 +806,25 @@ func _city(rng: RandomNumberGenerator, grade: int, core: float) -> void:
 		gap = 5
 	var xs := _spans(rng, street.has("inner"), gap)
 	var ys := _spans(rng)
+	if strip & (Highway.N | Highway.SO):
+		xs = [Vector2i(8, 16), Vector2i(40, 20)]
+	if strip & (Highway.E | Highway.W):
+		ys = [Vector2i(8, 16), Vector2i(40, 20)]
 	if way & (Canals.U | Canals.D):
 		xs = _quays()
 	if way & (Canals.L | Canals.R):
 		ys = _quays()
-	elif xs.size() == 1 and ys.size() == 1:
+	elif strip == 0 and xs.size() == 1 and ys.size() == 1:
 		ys = [Vector2i(8, 24), Vector2i(37, 25)]
-	if int(street.get("blocks", 2)) == 3 and place == "" and way == 0:
+	if int(street.get("blocks", 2)) == 3 and place == "" and way == 0 and strip == 0:
 		ys = [Vector2i(8, 14), Vector2i(27, 15), Vector2i(47, 15)]      # 짧고 긴 구획들
 	Streets.lines(self, street, xs, ys)
 	var blocks: Array[Rect2i] = []
 	for bx in xs:
 		for by in ys:
 			blocks.append(Rect2i(ox + bx.x, oy + by.x, bx.y, by.y))
+	if strip != 0:
+		blocks = Highway.spare(self, blocks)
 	var feature: bool = place != "" and Places.LIST[place]["how"] == "feature"
 	for b in blocks:
 		if not _all_paved(b):
@@ -1289,7 +1309,7 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 	s.stamp_solid()
 	for v: Dictionary in d.get("vehicles", []):
 		s.vehicles.append({"id": String(v["id"]), "kind": String(v["kind"]), "x": float(v["x"]), "y": float(v["y"]), "dir": float(v["dir"]),
-			"fuel": float(v["fuel"]), "hp": float(v["hp"]), "air": false, "tint": int(v["tint"]), "shells": int(v.get("shells", 0)), "cargo": _items(v.get("cargo", {})), "fate": String(v.get("fate", ""))})
+			"fuel": float(v["fuel"]), "hp": float(v["hp"]), "air": false, "tint": int(v["tint"]), "level": int(v.get("level", 0)), "shells": int(v.get("shells", 0)), "cargo": _items(v.get("cargo", {})), "fate": String(v.get("fate", ""))})
 	for b: Dictionary in d["buildings"]:
 		s.add_building(Rect2i(int(b["x"]), int(b["y"]), int(b["w"]), int(b["h"])), String(b["type"]), int(b["roof"]), bool(b.get("st", false)))
 		if b.has("ash"):

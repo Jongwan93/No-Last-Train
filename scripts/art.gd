@@ -94,7 +94,19 @@ static func ready() -> bool:
 							_people.get_or_add(who, {})[anim.trim_suffix("+")] = _halves[who][anim]
 							_third[who + "/" + anim.trim_suffix("+")] = true
 							_halves[who].erase(anim)
+			_mirror()
 	return on and tex != null
+
+
+## 한쪽으로만 구운 큰 물건은 옆으로 놓였을 때 좌우를 뒤집어 써요 (가로세로를 바꾼 것과 같은 모양이에요)
+static func _mirror() -> void:
+	for id: String in _at.keys():
+		if not id.begins_with("m_") or not "_0/" in id:
+			continue
+		var turned := id.replace("_0/", "_1/")
+		if not _at.has(turned):
+			var e: Array = _at[id]
+			_at[turned] = [e[0] + Vector2(e[1].x, 0), Vector2(-e[1].x, e[1].y), e[2], Vector2(e[2].x - e[3].x, e[3].y), e[4]]
 
 
 ## 따로 모은 그림 한 장의 자리표를 더해요. shift = 무늬 자리의 x에 더하는 수

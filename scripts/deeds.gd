@@ -204,6 +204,8 @@ func acts(c: Vector2i, id: String) -> Array:
 
 static func stock(one: Dictionary) -> int:
 	var h := absi(hash([one["at"], one["name"], "tank"]))
+	if one["kind"] == "rest":
+		return 4 + h % 7               # 고속도로의 휴게소는 탱크가 커요
 	if one["kind"] != "gas":
 		return h % 4
 	if Fuel.small(one):

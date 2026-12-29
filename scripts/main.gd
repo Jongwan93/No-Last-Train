@@ -2031,9 +2031,12 @@ func _activate(key: Vector2i) -> void:
 	_nests[key] = []
 	for f: Array in nest:
 		var at := Vector2i(int(f[0]), int(f[1]))
-		if randf() > 0.35 + Difficulty.zombie_count / 110.0 or not world.walkable(at, 0):
+		var up := int(String(f[2]).ends_with("^"))      # 고가 위에 있는 놈 (highway.gd)
+		if randf() > 0.35 + Difficulty.zombie_count / 110.0 or not world.walkable(at, up):
 			continue
-		var z := _make_zombie(at, String(f[2]).trim_suffix("~"))
+		var z := _make_zombie(at, String(f[2]).trim_suffix("~").trim_suffix("^"))
+		z.level = up
+		z.lift = world.lift_of(up)
 		z.set_meta("nest", key)
 		z.dozing = String(f[2]).ends_with("~")      # 쓰러져 자는 놈 (stadium.gd)
 		if z.dozing:

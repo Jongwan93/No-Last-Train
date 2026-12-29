@@ -256,6 +256,7 @@ func _paint() -> void:
 			continue
 		if not _jobs.has(i) and _near[i] is ImageTexture:
 			v.draw_texture_rect(_near[i], Rect2(float(t["x"]) - r, float(t["y"]) - r, r * 2.0 + 1.0, r * 2.0 + 1.0), false)
+	_paint_ways(plan)
 	_paint_rails(plan)
 	if underground != null and not underground.pipes.is_empty():
 		_paint_pipes(plan)
@@ -274,6 +275,18 @@ func _paint() -> void:
 	v.draw_colored_polygon(PackedVector2Array([Vector2(10, 0), Vector2(-7, 6.5), Vector2(-3, 0), Vector2(-7, -6.5)]), Color("ff4d3d"))
 	v.draw_set_transform_matrix(Transform2D.IDENTITY)
 	_say(Vector2(14, v.size.y - 14), "끌어서 옮긴다.  휠로 확대한다.  두 번 누르면 내 자리로 온다.", 14, Color(1, 1, 1, 0.62))
+
+
+## 고속도로: 짙은 테를 두른 굵은 노란 줄
+var _ways: Array[PackedVector2Array] = []
+
+func _paint_ways(plan: Region) -> void:
+	if _ways.is_empty():
+		_ways = Highway.sketch(plan)
+	for line in _ways:
+		_view.draw_polyline(line, Color("6a3a1c"), maxf(0.2, 5.0 / zoom))
+	for line in _ways:
+		_view.draw_polyline(line, Color("f0a83c"), maxf(0.12, 3.0 / zoom))
 
 
 ## 지상 철길: 짙은 줄에 흰 토막
@@ -312,6 +325,7 @@ func _paint_metro(plan: Region) -> void:
 
 
 func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
+	var names: Array = []             # 도시 이름은 점에 안 가리게 맨 나중에
 	var taken: Array[Rect2] = []      # 글씨끼리 겹치지 않게, 이미 쓴 자리
 	for i in plan.towns.size():
 		var t: Dictionary = plan.towns[i]
@@ -324,22 +338,28 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 			var wide := font().get_string_size(t["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 			at -= Vector2(wide * 0.5, 10.0 + minf(zoom, 16.0) * 0.6)
 			taken.append(Rect2(at - Vector2(4, px), Vector2(wide + 8, px + 6)))
-			_say(at, t["name"], px, Color("ffd9a0") if t["start"] else Color("fffaf0"))
+			names.append([at, t["name"], px, Color("ffd9a0") if t["start"] else Color("fffaf0")])
 	if zoom >= 5.0 and not plan.park.is_empty() and maps.shows(plan.park["castle"]):
 		var wide := font().get_string_size(Park.NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		var at := to * (Vector2(plan.park["castle"]) + Vector2(0.5, 0.5)) - Vector2(wide * 0.5, 12.0)
 		taken.append(Rect2(at - Vector2(4, 17), Vector2(wide + 8, 23)))
 		_say(at, Park.NAME, 17, Color("ffd0ec"))
 	for one: Dictionary in plan.airports + plan.bases + plan.harbors + plan.grands if zoom >= 4.5 else []:
-		if one["kind"] in ["cop", "fire", "church", "elem", "mid", "high", "shell"] or Amenity.has(one["kind"]) and not Amenity.OUT.has(one["kind"]):
+		if one["kind"] in ["cop", "fire", "church", "elem", "mid", "high", "shell"] or Amenity.has(one["kind"]) and not Amenity.OUT.has(one["kind"]) and not Roadside.has(one["kind"]):
 			continue                       # 시내의 본부는 점으로
 		var spot := Vector2(one["at"]) + Vector2(one["size"]) * 0.5
 		if maps.shows(Vector2i(spot)):
 			var what := Airport.title(one)
 			var wide := font().get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 			var at := to * spot - Vector2(wide * 0.5, 0.0)
-			taken.append(Rect2(at - Vector2(4, 17), Vector2(wide + 8, 23)))
-			_say(at, what, 17, Color("bfe6ff") if one["kind"] in ["port", "quay", "rail"] else Color("ffc0a8"))
+			var ink := Color("bfe6ff") if one["kind"] in ["port", "quay", "rail"] else Color("ffc0a8")
+			var spread := Rect2(at - Vector2(4, 17), Vector2(wide + 8, 23))
+			if taken.any(func(o: Rect2) -> bool: return o.intersects(spread)):      # 글씨가 겹치면 점만. 더 확대하면 이름이 나와요
+				_view.draw_circle(to * spot, 4.5, Color(0.08, 0.08, 0.09, 0.85))
+				_view.draw_circle(to * spot, 3.0, ink)
+				continue
+			taken.append(spread)
+			names.append([at, what, 17, ink])
 	if zoom >= 5.0:
 		for key: Vector2i in plan.places:
 			var kind: String = plan.places[key]
@@ -356,6 +376,8 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 				if not taken.any(func(o: Rect2) -> bool: return o.intersects(spot)):
 					taken.append(spot)
 					_say(at + Vector2(9, 5), name_of, 15, Color(1, 1, 1, 0.95))
+	for e: Array in names:
+		_say(e[0], e[1], e[2], e[3])
 
 
 func _tag(at: Vector2, what: String, col: Color) -> void:

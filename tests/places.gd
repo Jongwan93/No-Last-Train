@@ -127,12 +127,13 @@ func shops() -> void:
 ## 뒤져서 나오는 양: 하루에 음식 2.7개쯤 먹어요. 가구가 늘거나 표가 바뀌어도 너무 넉넉하거나 굶지 않게 지켜봐요
 func loot() -> void:
 	var p := Region.new(777)
-	var count := func(kind: int, pct: int) -> Dictionary:
+	var count := func(kind: int, pct: int, side := 0) -> Dictionary:      # side: -1은 시작한 곳에서 가까운 구역만, 1은 먼 구역만
 		Difficulty.loot_pct = pct
-		var sum := {"n": 0, "full": 0}; var left := 10
-		for i in range(p.kind.size()):
-			if p.kind[i] != kind or i % 11 != 0 or left <= 0: continue
-			left -= 1
+		var sum := {"n": 0, "full": 0}; var all := range(p.kind.size()).filter(func(i): return p.kind[i] == kind)
+		var off := func(i: int) -> float: return Vector2(Vector2i(i % Region.SW, i / Region.SW) - p.start_key).length()
+		if side != 0: all.sort_custom(func(a, b): return off.call(a) * side > off.call(b) * side); all = all.slice(0, 24)
+		for j in 24:      # 지도 한쪽이 아니라 온 도시에서 고르게
+			var i: int = all[j * all.size() / 24]
 			for f in Sector.generate(p, Vector2i(i % Region.SW, i / Region.SW)).furniture.values():
 				if Buildings.FURNITURE[f["type"]]["loot"] == "": continue
 				sum["n"] += 1; sum["full"] += int(not f["items"].is_empty())
@@ -144,9 +145,10 @@ func loot() -> void:
 		ok(e[1].get("food", 0.0) >= e[2] and e[1].get("food", 0.0) <= e[3], "%s: %.1f food in 100 searches" % [e[0], e[1].get("food", 0.0)])
 	ok(com["money"] > 70.0 and com["money"] < 200.0 and down["money"] < 230.0, "money in 100 searches: shops %.0f, downtown %.0f" % [com["money"], down["money"]])
 	ok(down.get("ammo:9mm", 0.0) < 14.0, "9mm in 100 searches downtown: %.1f" % down.get("ammo:9mm", 0.0))
-	ok(res["full"] > 25.0 and down["full"] > res["full"], "far places are less looted (%d%% < %d%%)" % [res["full"], down["full"]])
+	var near: Dictionary = count.call(Region.RES, 100, -1); var far: Dictionary = count.call(Region.RES, 100, 1)
+	ok(near["full"] > 25.0 and far["full"] > near["full"] + 5.0, "far places are less looted (%d%% < %d%%)" % [near["full"], far["full"]])
 	var poor: Dictionary = count.call(Region.COM, 50); var rich: Dictionary = count.call(Region.COM, 200)
-	ok(poor["food"] < com["food"] * 0.75 and rich["food"] > com["food"] * 1.2, "loot setting works (%.1f, %.1f, %.1f)" % [poor["food"], com["food"], rich["food"]])
+	ok(poor["food"] < com["food"] * 0.75 and rich["food"] > com["food"] and poor["full"] < com["full"] * 0.6 and rich["full"] > com["full"] * 1.2, "loot setting works (food %.1f, %.1f, %.1f, full %d%%, %d%%, %d%%)" % [poor["food"], com["food"], rich["food"], poor["full"], com["full"], rich["full"]])
 	Difficulty.loot_pct = 100
 func build(half: int) -> void:
 	var p := Region.new(777); var seen := {}; var types := {}; var slow := 0

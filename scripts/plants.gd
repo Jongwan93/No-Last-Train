@@ -790,6 +790,8 @@ static func draw(v: IsoView, cell: Vector2i, main: Vector2i, id: String, lay: in
 		Rides.bulbs(v, id, lay, v._iso_t(from.x, from.y) - Vector2(0, up), Color(1, 1, 1, col.a), v.midway.spin(main), 0.0, main.x + main.y)
 	if more.has("town") and cell == main:
 		v.welcome(from, int(more["town"]), col)      # 글씨는 맨 앞 칸을 그릴 때 한 번에
+	if more.has("sign") and cell == main:
+		Highway.board(v, from, main, lay, int(more["sign"]), col)
 
 
 static func _slice(v: IsoView, e: Array, left: float, y: float, k0: float, k1: float, col: Color) -> void:

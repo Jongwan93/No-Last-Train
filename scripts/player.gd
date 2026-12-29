@@ -1112,7 +1112,9 @@ func _can_step(pos: Vector2) -> bool:
 			var t := world.tile_at(c)
 			if t != "^" and t != "v":
 				return false
-		elif world.roof_of(c) > level or world.tile_at(c) == " " or not world.inside(c):
+		elif world.roof_of(c) > level or world.tile_at(c) == " " or not world.inside(c) or level == 1 and world.parked_up.has(c):
+			return false
+		elif level == 1 and world.deck_at(world.cell_of(position)) in range(Highway.LIP, Highway.TORN):      # 고가의 난간
 			return false
 	return level > 0 or world._clear_of_walls(pos, RADIUS)
 
@@ -1149,7 +1151,12 @@ func _on_stairs(before: Vector2, delta: float) -> void:
 				return
 			want = _storey(up) * k * (1.0 if up else -1.0)
 			_rise = want
-	_rise = move_toward(_rise, want, delta * 2.2)
+	var was := level
+	var ramp := Highway.tread(world, self) if level < 2 and world.floors.now == 0 else 0.0
+	if level != was:                   # 비탈 꼭대기에서 층이 바뀌어도 몸의 높이는 그대로예요
+		_rise -= level - was
+		world.set_view_level(level)
+	_rise = move_toward(_rise, want + ramp, delta * (2.2 if ramp == 0.0 else 6.0))
 	lift = world.lift_of(level) + _rise
 
 

@@ -629,7 +629,7 @@ func _line_up() -> Array[Dictionary]:
 		for car: Vehicle in vehicles.get_children():
 			if _tucked.has(car):
 				continue                   # 다리 밑의 배는 벌써 그렸어요
-			if around.has_point(_iso(car.position) if car.alt <= 0.0 and car.level == 0 else _iso(car.position) - Vector2(0, car.height() * WorldMap.LOW_H)):
+			if around.has_point(_iso(car.position) if car.alt <= 0.0 and car.level == 0 and car.ramp == 0.0 else _iso(car.position) - Vector2(0, car.height() * WorldMap.LOW_H)):
 				var strips := _strips(car)
 				var skin := _strip_skin(car) if not strips.is_empty() else []
 				for i in strips.size():
@@ -645,7 +645,7 @@ func _line_up() -> Array[Dictionary]:
 ## 조각: [화면에서 왼쪽 끝, 오른쪽 끝 (차 가운데가 0), 깊이]. 짧거나 떠 있는 것은 자르지 않아요 (빈 목록). 뒤 → 앞 순서예요
 func _strips(car: Vehicle) -> Array:
 	var long: float = car.stats()["len"]
-	if long < 2.2 or car.kind in ["trailer", "handcar"] or car.alt > 0.0 or car.level > 0 or not Art.ready() or car.stats()["medium"] != "ground":
+	if long < 2.2 or car.kind in ["trailer", "handcar"] or car.alt > 0.0 or car.level > 0 and world.deck_at(world.cell_of(car.position)) == 0 or not Art.ready() or car.stats()["medium"] != "ground":
 		return []
 	var across := car.heading.x - car.heading.y      # 앞으로 한 칸 갈 때 화면에서 옆으로 가는 정도
 	var down := car.heading.x + car.heading.y
@@ -656,7 +656,7 @@ func _strips(car: Vehicle) -> Array:
 		var a := lerpf(-wide, wide, float(i) / n)
 		var b := lerpf(-wide, wide, float(i + 1) / n)
 		var t := clampf((a + b) * 0.5 / 32.0 * across / (across * across + 0.12), -long * 0.5, long * 0.5)
-		out.append([a if i > 0 else -999.0, b if i < n - 1 else 999.0, _depth(car.position, 0.0) + down * t + 0.01])
+		out.append([a if i > 0 else -999.0, b if i < n - 1 else 999.0, _depth(car.position, 0.0) + down * t + 0.01 + (1.5 if car.level > 0 or car.ramp > 0.3 else 0.0)])
 	if out[0][2] > out[-1][2]:
 		out.reverse()
 	return out
@@ -710,6 +710,13 @@ func _draw_layer() -> void:
 	var next := 0
 	_gather_marks()
 	_gather_strewn()
+	decks.clear()
+	if world.plan != null and world.floors.now == 0 and not world.plan.ways.is_empty():
+		for sec: Sector in world._sectors.values():
+			if not sec.span.is_empty():
+				decks.append(sec)
+		if not decks.is_empty():
+			last = maxi(last, _d1 + 7)      # 발치는 화면 아래여도 고가의 위는 보여요
 	for d in range(_d0, last + 1):
 		if venue_boards.has(d - 1):
 			for one: Dictionary in venue_boards[d - 1]:
@@ -735,8 +742,12 @@ func _draw_layer() -> void:
 			# 화면 아래에 서 있지만 위로 솟아서 보이는 높은 건물들만
 			for t: Rect2i in talls:
 				_draw_row(d, maxi(xr.x, maxi(t.position.x, d - t.end.y + 1)), mini(xr.y, mini(t.end.x - 1, d - t.position.y)), body, player_drawn and not elevated)
+			if not decks.is_empty():
+				Highway.draw_row(self, d)
 			continue
 		_draw_row(d, xr.x, xr.y, body, player_drawn and not elevated)
+		if not decks.is_empty():
+			Highway.draw_row(self, d)
 	while next < actors.size():
 		_draw_actor(actors[next]["node"], actors[next])
 		next += 1
@@ -926,6 +937,8 @@ func _draw_row(d: int, x0: int, x1: int, body: Vector2, veil: bool) -> void:
 const FRESH := 1200               # 한 프레임에 화면 밖의 건물 모양을 미리 만드는 데 쓰는 시간 (마이크로초)
 var _fresh := 0                   # 이번 프레임에 건물 모양을 새로 만드느라 쓴 시간
 const OVERTOP := 220.0             # 지붕 위의 물탱크나 나무가 제 높이보다 더 솟는 만큼
+var decks: Array[Sector] = []      # 고가가 지나는 구역들 (highway.gd)
+var deck_rows := {}                # 고가의 줄마다 만들어 둔 모양
 var _strewn := {}                 # 대각선 → 빈 땅에 놓인 상자와 구름다리가 지나는 칸의 x
 var _strewn_of := Vector2i(-1, -1)
 
@@ -2439,6 +2452,7 @@ func _build_chunk(key: Vector2i, until := 0) -> void:
 	Venue.paint(self, key)
 	Airport.paint(self, key)
 	Railway.paint(self, key)
+	Highway.paint(self, key)
 	_draw_flat(key)
 	_ox = ox
 	_oy = oy
@@ -5003,7 +5017,7 @@ func _draw_vehicle(car: Vehicle) -> void:
 	var f := car.heading
 	var up := car.height() * WorldMap.LOW_H
 	var col := _car_color(car)
-	var ground := _iso(car.position) - Vector2(0, 0.0 if car.air else world.lift_of(car.level) * WorldMap.LOW_H)
+	var ground := _iso(car.position) - Vector2(0, 0.0 if car.air else (world.lift_of(car.level) + car.ramp) * WorldMap.LOW_H)
 	var dark := Color("1c1d20")
 	if Art.ready():
 		_vehicle_art(car, ground, up, col)
@@ -5092,7 +5106,7 @@ func _strip_skin(car: Vehicle) -> Array:
 
 ## 긴 차의 한 조각. 가장 뒤 조각에서 그림자를, 마지막 조각에서 포탑을 그려요
 func _vehicle_strip(car: Vehicle, skin: Array, strip: Array, first: bool, last: bool) -> void:
-	var at := _iso(car.position)
+	var at := _iso(car.position) - Vector2(0, car.height() * WorldMap.LOW_H)
 	if first and not skin[0].is_empty() and world.depth_at(car.position) < 0.2:
 		_m.sprite(skin[0], at, Color.BLACK)
 	for layer: Array in skin[1]:
@@ -5103,7 +5117,7 @@ func _vehicle_strip(car: Vehicle, skin: Array, strip: Array, first: bool, last: 
 			_m.strip(e, at - Vector2(e[3].x, 0), layer[1], x0, x1)
 	if last and car.stats().has("gun"):
 		var mount := car.position + car.heading * float(car.stats()["mount"]) * WorldMap.TILE
-		_prop_art(_vehicle_id(car, car.aim, "_gun"), _iso(mount), skin[1][0][1])
+		_prop_art(_vehicle_id(car, car.aim, "_gun"), _iso(mount) - Vector2(0, car.height() * WorldMap.LOW_H), skin[1][0][1])
 	if last:
 		_plates(car)
 

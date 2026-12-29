@@ -22,6 +22,10 @@ if __name__ == "__main__":
                 if name.startswith(("m_", "v_hauler", "v_bigtrailer")) and name.endswith("s") and max(im.shape) > 120:      # 그림자는 흐릿하니까 4분의 1로
                     h, w = im.shape[:2]
                     im, ax, ay, k = np.asarray(Image.fromarray(im).resize((max(1, w // 4), max(1, h // 4)), Image.BOX)), ax / 4, ay / 4, k / 4
+                if name.startswith("m_hwpier") and not name.endswith("s"):      # 고가의 기둥은 윗면을 비워 둬요. 상판이 늘 덮는데 줄 차례로는 기둥이 나중이에요
+                    im = im.copy()
+                    y, x = np.mgrid[:im.shape[0], :im.shape[1]]
+                    im[np.abs(x + 0.5 - ax) / (64 * k) + np.abs(y + 0.5 - ay + 59 * k) / (32 * k) < 1.0] = 0
                 things[name] = (im, ax, ay, k)
         if page == "civil":              # 세탁소와 이발소의 앞면과 간판
             import facades

@@ -270,6 +270,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] An elementary, a middle and a high school in every one of the twenty-two cities, built in the local style: a rainbow-paneled school with a rubber playground, a brick one with a gym turned shelter, and a five-story one with a clock tower and a running track, all with classrooms to search
 - [x] A small elementary school in each of the thirty villages, built from the same walls and roofs as the houses around it, with a dirt field, a playground and a vegetable patch
 - [x] A train waiting outside every station in its own colors: silver double-deckers, a green steam engine, glass-domed observation cars, a black and gold streamliner
+- [x] Highways that link ten cities, climbing over roads, rails and rivers on overpasses you can walk, drive or shelter under, with a different viaduct through each of three downtowns, toll plazas and six themed rest areas
 - [x] Sewers under six of the big old cities, each with its own walls, water, side rooms and hidden den, reached by manhole ladders the dead cannot climb
 - [x] Golf courses, mini golf, aquariums and campgrounds shaped by the towns that have them, plus street laundromats and barbers in the cities where they fit
 - [x] Water works, sewage plants, broadcasters, hilltop masts and nursing homes, each only in the towns that suit it. Fill bottles at the big valve, tap sewer gas for the stove, put a song on the air to pull a horde across town, or climb a mast to map the country around it

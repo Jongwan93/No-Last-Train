@@ -6,7 +6,7 @@ func _plan(seeds: Array) -> void:
 	for sd in seeds:
 		var p := Region.new(sd); var got := {}; var bad := []
 		for one in p.grands:
-			if not Amenity.has(one["kind"]): continue
+			if not Amenity.has(one["kind"]) or Roadside.has(one["kind"]): continue      # 요금소와 휴게소는 고속도로를 따라 서요 (highway.gd)
 			if not Amenity.due(one["name"]).has(one["kind"]): bad.append([one["name"], one["kind"], "someone else's kind"])      # 군부대도 "camp"라는 갈래예요
 			got.get_or_add(one["name"], {})[one["kind"]] = got.get(one["name"], {}).get(one["kind"], 0) + 1
 			var k: Vector2i = one["at"]
@@ -24,6 +24,7 @@ func differ(_m) -> void:
 	for name in Civic.LOOK: sets[str(Amenity.due(name))] = sets.get(str(Amenity.due(name)), 0) + 1
 	print(sets.size(), " different sets")
 	for kind in Amenity.KIND:
+		if Roadside.has(kind): continue
 		var n := Civic.LOOK.keys().filter(func(c): return Amenity.due(c).has(kind)).size(); ok(n >= 1 and (n < Civic.LOOK.size() or kind == "hall"), "%s: in %d of %d cities" % [kind, n, Civic.LOOK.size()])
 	ok(Amenity.CITY.keys().all(func(c): return Civic.LOOK.has(c)) and Civic.LOOK.keys().all(func(c): return Amenity.CITY.has(c)) and Amenity.VILLAGE.keys().all(func(c): return Villages.LIST.has(c)), "every name is a real town")
 	var looks := {}
@@ -46,6 +47,8 @@ const WANT := {
 	"mini": [Vector2i(20, 6), [Rect2i(12, 14, 7, 2), Rect2i(46, 8, 8, 1), Rect2i(46, 47, 10, 3)], ["golfflag", "mgdino", "mgoctopus", "clubrack"]],
 	"aqua": [Vector2i(35, 9), [Rect2i(30, 17, 9, 2), Rect2i(28, 32, 5, 5), Rect2i(44, 27, 5, 5), Rect2i(37, 35, 8, 4)], ["tankring", "fishwall", "jellytube", "penguinice", "whalebone"]],
 	"campsite": [Vector2i(63, 6), [Rect2i(75, 13, 5, 3), Rect2i(43, 13, 4, 2), Rect2i(74, 91, 12, 1), Rect2i(30, 70, 2, 20)], ["firering", "canoerack", "canoe", "picnic"]],
+	"toll": [Vector2i(5, 32), [Rect2i(58, 27, 4, 10), Rect2i(28, 53, 6, 2), Rect2i(27, 28, 8, 3)], ["tollbooth", "frontdesk"]],
+	"rest": [Vector2i(19, 1), [Rect2i(10, 29, 44, 1), Rect2i(12, 36, 8, 2), Rect2i(24, 45, 10, 2), Rect2i(50, 36, 2, 6), Rect2i(46, 57, 10, 2)], ["foodcounter", "foodtable", "fuelisle", "atm"]],
 	"dump": [Vector2i(95, 9), [Rect2i(63, 60, 5, 30), Rect2i(126, 70, 5, 20), Rect2i(108, 14, 8, 4), Rect2i(90, 104, 6, 12)], ["compactor", "bintruck", "trashheap0", "ventpipe"]],
 }
 func inside0(_m) -> void: await _inside(0)

@@ -68,6 +68,7 @@ var target := Vector2.ZERO          # 지금 향하는 곳
 var level := 0                      # 0 = 땅이나 지금 보는 층, 1부터 = 옥상, -1 = 안 보이는 다른 층
 var floor_at := 0                   # 건물의 몇 층에 있는지 (floors.gd가 정해요)
 var lift := 0.0                     # 화면에 보이는 높이
+var _on_way := false                # 고속도로의 비탈이나 고가에 있는지
 var attack_t := -1.0                # 0 이상이면 공격 동작 중
 var bashing := false                # 바리케이드나 울타리를 치는 중
 var max_health := 100.0
@@ -341,6 +342,11 @@ func _process(delta: float) -> void:
 func _to_stairs(delta: float) -> bool:
 	if state == State.WANDER or (state == State.INVESTIGATE and level == 0 and target.distance_to(player.position) > 260.0):
 		return false
+	var ramp := Highway.way_to(world, self, player)
+	if ramp.is_finite():               # 고가로 오르내리는 비탈로 돌아가요
+		_walk(delta, chase_speed(), ramp, true)
+		_blocked = false
+		return true
 	var stair := world.floors.way_to(self, player)
 	if not stair.is_finite():
 		return false
@@ -701,6 +707,10 @@ func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void
 		position.x += step.x
 	if world.can_stand(position + Vector2(0, step.y), RADIUS, level):
 		position.y += step.y
+	if world.deck_at(world.cell_of(position)) > 0 or _on_way:
+		var up := Highway.tread(world, self)
+		_on_way = world.deck_at(world.cell_of(position)) > 0
+		lift = world.lift_of(level) + up
 	# 덫을 밟으면 크게 다쳐요.
 	_trap_cd -= delta
 	if level == 0 and _trap_cd <= 0.0 and world.traps.has(world.cell_of(position)):

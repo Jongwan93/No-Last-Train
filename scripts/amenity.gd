@@ -5,6 +5,7 @@ extends RefCounted
 ##   fuel.gd     gas 주유소, junk 폐차장, dump 쓰레기 매립지
 ##   offices.gd  hall 시청, court 법원, bank 은행, carpark 주차 빌딩
 ##   utility.gd  water 정수장, sewage 하수처리장, tv 방송국, mast 송신탑, care 요양원
+##   roadside.gd toll 요금소, rest 휴게소 (고속도로를 놓을 때 자리를 잡아요)
 ##   leisure.gd  golf 골프장, mini 미니 골프장, aqua 수족관, camp 캠핑장
 ## 시내의 것은 빈 구역 하나를 쓰고, OUT에 있는 것은 도시 바깥의 들판에 크게 지어요.
 ## 이 파일은 다른 스레드에서도 돌아가니 노드를 건드리면 안 돼요.
@@ -13,6 +14,7 @@ extends RefCounted
 const KIND := {
 	"gas": ["주유소", 0.75, "fuel"], "junk": ["폐차장", 0.95, "fuel"], "dump": ["쓰레기 매립지", 0.0, "fuel"],
 	"hall": ["시청", 0.35, "offices"], "court": ["법원", 0.45, "offices"], "bank": ["은행", 0.4, "offices"], "carpark": ["주차 빌딩", 0.45, "offices"],
+	"toll": ["요금소", 0.0, "roadside"], "rest": ["휴게소", 0.0, "roadside"],
 	"water": ["정수장", 0.0, "utility"], "sewage": ["하수처리장", 0.0, "utility"], "tv": ["방송국", 0.55, "utility"], "mast": ["송신소", 0.0, "utility"], "care": ["요양원", 0.85, "utility"],
 	"golf": ["골프장", 0.0, "leisure"], "mini": ["미니 골프장", 0.7, "leisure"], "aqua": ["수족관", 0.6, "leisure"], "campsite": ["캠핑장", 0.0, "leisure"],
 }
@@ -65,7 +67,7 @@ static func due(name: String) -> Dictionary:
 
 
 static func title(one: Dictionary) -> String:
-	return "%s %s" % [one["name"], KIND[one["kind"]][0]]
+	return Roadside.title(one) if Roadside.has(one["kind"]) else "%s %s" % [one["name"], KIND[one["kind"]][0]]
 
 
 static func claim(plan: Region) -> void:
@@ -151,6 +153,7 @@ static func book(one: Dictionary) -> Dictionary:
 		"offices": return Offices.book(one)
 		"utility": return Utility.book(one)
 		"leisure": return Leisure.book(one)
+		"roadside": return Roadside.book(one)
 	return blank()
 
 
@@ -160,6 +163,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
 		"offices": Offices.lay(s, rng, one)
 		"utility": Utility.lay(s, rng, one)
 		"leisure": Leisure.lay(s, rng, one)
+		"roadside": Roadside.lay(s, rng, one)
 
 
 # ---------------------------------------------------------------- 놓기 도우미

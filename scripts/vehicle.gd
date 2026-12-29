@@ -110,7 +110,9 @@ var fuel := 0.0
 var hp := 100.0
 var air := false                 # 떠 있는지
 var alt := 0.0                   # 화면에 보이는 높이 (0 = 내려앉음, 1 = 다 떴음)
-var level := 0                   # 내려앉은 옥상의 층수 (0 = 땅. 헬기만)
+var level := 0                   # 내려앉은 옥상의 층수 (0 = 땅). 고가 위면 1
+var ramp := 0.0                  # 고속도로의 비탈에서 지금 층보다 높은 만큼 (highway.gd)
+var _perch: Array[Vector2i] = []  # 고가 위에서 막고 있는 칸들
 var _clear := 0.0                 # 아래 건물에 닿지 않게 더 떠오른 높이
 var used := false                # 플레이어가 타거나 연료를 넣거나 고치거나 짐을 실은 적이 있는지 (그런 것만 저장해요)
 var keyed := false               # 열쇠가 있거나 배선을 이어 둔 차 (locks.gd)
@@ -157,6 +159,7 @@ var _was := []
 
 func _ready() -> void:
 	add_to_group("vehicles")
+	_tread()
 	update_parking()
 
 
@@ -164,10 +167,15 @@ func _exit_tree() -> void:
 	if not _parked.is_empty() and is_instance_valid(world) and world.is_inside_tree():
 		world.unpark(self, _parked)
 	_parked = []
+	for c in _perch:
+		if is_instance_valid(world) and world.parked_up.get(c) == self:
+			world.parked_up.erase(c)
+	_perch = []
 
 
 ## 세워 두면 길을 막고, 타거나 망가지면 풀어요. 바뀐 게 없으면 아무 일도 안 해요. 새 안전 구역이 생겼으면 true
 func update_parking() -> bool:
+	_perch_on()
 	var cells: Array[Vector2i] = []
 	if rider == null and not air and level == 0 and (not broken() or fate != "") and blocks() and (towed_by == null or not is_instance_valid(towed_by) or towed_by.rider == null):
 		var reach := reach_of() * 0.8
@@ -186,7 +194,33 @@ func update_parking() -> bool:
 
 ## 화면에 보이는 높이 (낮은 건물 높이를 1로 쳤을 때)
 func height() -> float:
-	return lerpf(world.lift_of(level), FLY_LIFT + _clear, alt) + hop
+	return lerpf(world.lift_of(level) + ramp, FLY_LIFT + _clear, alt) + hop
+
+
+## 고가 위에 세워 두면 그 위의 길을 막아요
+func _perch_on() -> void:
+	for c in _perch:
+		if world.parked_up.get(c) == self:
+			world.parked_up.erase(c)
+	_perch.clear()
+	if rider == null and not air and level == 1 and blocks() and (towed_by == null or not is_instance_valid(towed_by) or towed_by.rider == null):
+		var reach := reach_of() * 0.8
+		var steps := ceili(reach / 24.0)
+		for i in steps * 2 + 1:
+			var c := world.cell_of(position + heading * reach * (float(i) / maxi(1, steps) - 1.0))
+			if world.deck_at(c) > Highway.LIP and not _perch.has(c):
+				_perch.append(c)
+				world.parked_up[c] = self
+
+
+## 비탈을 오르내리면 층과 높이를 맞춰요
+func _tread() -> void:
+	if air or kind in Railcar.KINDS or KINDS[kind]["medium"] == "water":
+		return
+	if level > 1 or level == 1 and world.deck_at(world.cell_of(position)) == 0:
+		ramp = 0.0
+		return
+	ramp = Highway.tread(world, self)
 
 
 ## 높은 건물 위를 지날 때는 부딪히지 않게 더 높이 떠요.
@@ -199,6 +233,9 @@ func _rise_over(delta: float) -> void:
 
 ## 여기 내려앉으면 몇 층인지. 못 내리면 -1. 헬기는 평평한 지붕에도 내려요.
 func landing_level(pos: Vector2) -> int:
+	var deck := world.deck_at(world.cell_of(pos))
+	if deck > 1:                   # 고가 위에는 헬기만, 비탈에는 아무도 못 내려요
+		return 1 if deck == Highway.FLAT and kind == "helicopter" and not world.parked_up.has(world.cell_of(pos)) else -1
 	var was := air
 	air = false
 	var ok := fits(pos)
@@ -313,7 +350,10 @@ func pull() -> void:
 	tow.position = knot - tow.heading * arm
 	tow.speed = 0.0
 	tow.used = true
-	tow.level = 0
+	if level == 0 and ramp == 0.0 and tow.ramp == 0.0:
+		tow.level = 0
+	else:
+		tow._tread()
 
 
 ## 내 가운데에서 뒤에 단 것을 잇는 자리까지
@@ -414,6 +454,15 @@ const CORNERS: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1)
 
 
 func _ground_ok(c: Vector2i) -> bool:
+	if world.plan != null and KINDS[kind]["medium"] == "ground" and not world.plan.ways.is_empty():
+		var to := world.deck_at(c)
+		var here := world.deck_at(world.cell_of(position))
+		if level == 1 and here > 0:
+			return to > 0                  # 고가 위: 난간을 못 넘어요
+		if here > Highway.FOOT and here < Highway.FLAT:
+			return to > 0                  # 비탈 위
+		if to > Highway.FOOT and to < Highway.FLAT and (here == 0 or here >= Highway.FLAT):
+			return false                   # 비탈의 옆벽과 고가 밑의 끝벽
 	var t := world.tile_at(c)
 	match kind:
 		"boat":
@@ -439,15 +488,16 @@ func _over(c: Vector2i) -> bool:
 
 ## 다른 세워 둔 탈것과 겹치는지. 이미 겹쳐 있던 칸은 빠져나올 수 있게 봐줘요.
 func _hits_parked(pos: Vector2, way: Vector2) -> bool:
-	if kind == "boat" or world.parked.is_empty():
+	var there: Dictionary = world.parked_up if level == 1 else world.parked
+	if kind == "boat" or there.is_empty():
 		return false
 	var r := radius()
 	var end := reach_of()
 	for k: float in [-1.0, 0.0, 1.0] if end > 0.0 else [0.0]:
 		for off: Vector2 in CORNERS:
 			var c := world.cell_of(pos + way * end * k + off * r * (0.7 if k != 0.0 else 1.0))
-			if world.parked.has(c) and world.parked[c] != self and world.parked[c] != tow and not _over(c):
-				if _crush(world.parked[c]):
+			if there.has(c) and there[c] != self and there[c] != tow and not _over(c):
+				if _crush(there[c]):
 					continue
 				return true
 	return false
@@ -539,14 +589,17 @@ func step(delta: float, gas: float, steer: float) -> void:
 			back = 0.0 if kind == "helicopter" else top * 0.3
 	else:
 		# 길이 아닌 곳에서는 느려요.
-		var under := world.tile_at(world.cell_of(position))
+		var way := world.deck_at(world.cell_of(position))
+		var under := world.tile_at(world.cell_of(position)) if level == 0 else "."
+		if way > 0 and (level == 1 or way < Highway.FLAT) and motor:
+			top *= Highway.BOOST           # 곧고 넓은 길
 		if under == ",":
 			top *= st["rough"]
 		elif under == ":":
 			top *= st["rough"] * 0.75
 		# 물에 잠긴 길과 눈길. 물이 엔진까지 차면 서 버려요
 		if st["medium"] == "ground":
-			var depth := world.depth_at(position)
+			var depth := world.depth_at(position) if level == 0 else 0.0
 			top *= 1.0 - 0.75 * depth
 			if world.drift > 0.0 and world.roof_of(world.cell_of(position)) <= 0:
 				top *= 1.0 - (0.62 if motor else 0.4) * world.drift
@@ -638,6 +691,7 @@ func step(delta: float, gas: float, steer: float) -> void:
 		_wear("tires", km / (90.0 if rough_road else 260.0))
 		_wear("engine", km / (420.0 if tow == null else 260.0))
 		drain(-delta / 320.0)
+	_tread()
 	pull()
 	if kind == "boat":
 		Boating.step(self)
@@ -674,7 +728,7 @@ func _ram(st: Dictionary) -> void:
 		var big := float(a.info()["r"])
 		if kind == "horse" and not a.rec.is_empty():
 			continue                  # 말은 제 식구를 피해 가요
-		if a.lift > 0.5 or gap_to(a.position) > 6.0 + big + radius():
+		if a.lift > 0.5 or level > 0 or gap_to(a.position) > 6.0 + big + radius():
 			continue
 		# 큰 짐승을 치면 차도 크게 상하고 휘청해요. 작은 것은 밟고 지나가요
 		a.hurt(fast * 0.42 * maxf(0.3, st["ram"]), position, false)
@@ -686,7 +740,7 @@ func _ram(st: Dictionary) -> void:
 			if a.is_in_group("prey"):
 				a.push(position, 60.0, 0.6)
 	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
-		if z.level != 0 or gap_to(z.position) > hit_at:
+		if z.level != level or gap_to(z.position) > hit_at:
 			continue
 		var ram: float = st["ram"] + (0.0 if st["ram"] <= 0.0 else 0.35 * mini(1, plate) + 0.1 * plate)
 		if ram <= 0.0:

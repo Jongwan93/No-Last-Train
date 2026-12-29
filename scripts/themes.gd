@@ -16,6 +16,7 @@ const SIZE := {
 	# 절의 해태와 돌탑, 다리, 등 (temple.gd)
 	"haetae": [4, 4, 240], "pgmir": [10, 10, 660], "pgsk": [6, 6, 510], "pgda": [7, 7, 430], "pgjn": [5, 5, 480], "cairn": [2, 2, 112], "turtlestele": [4, 4, 226], "giwawall": [8, 1, 82], "bridgeside0": [16, 2, 106], "bridgeside1": [16, 2, 106], "stonerail": [4, 1, 45],
 	# 주유소, 폐차장, 매립지 (fuel.gd)
+	"gantry": [16, 1, 196], "tollbooth": [4, 1, 104], "hwpierc": [2, 2, 60], "hwpiers": [2, 2, 60], "hwpiern": [2, 2, 60], "hwpierr": [2, 2, 60],
 	"fuelisle": [6, 2, 124], "fuelretro": [6, 2, 158], "fuelold": [3, 2, 150], "priceboard": [6, 2, 470], "gasglobe": [4, 2, 400], "airpost": [2, 1, 112], "washbrush": [6, 2, 142],
 	"wreckstack0": [5, 3, 190], "wreckstack1": [5, 3, 190], "wreckstack2": [5, 3, 190], "crushbale": [4, 3, 96], "crusher": [12, 6, 214], "clawcrane": [8, 6, 520], "tirehill": [6, 5, 104], "partshelf": [6, 1, 112], "junkfence": [6, 1, 116],
 	"courtbench": [10, 4, 128], "jurybox": [7, 3, 76], "scales": [4, 4, 262], "tellerdesk": [8, 2, 106], "vaultdoor": [5, 2, 158], "depositwall": [6, 1, 118], "atm": [2, 1, 96], "councildesk": [14, 6, 66], "mapmodel": [6, 4, 72], "filewall": [6, 1, 112], "flagset": [2, 1, 138], "paybooth": [3, 2, 108], "ticketgate": [6, 1, 64],
@@ -88,7 +89,7 @@ const SIZE := {
 const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot", "curtainwall", "gatehouse", "armor", "parkgate", "sboard", "dugout", "ticketbox", "foodstand", "winpodium", "pitcart",
 	"ilsmast", "papi", "bagtrain", "airstairs", "fueltruck", "beltloader", "airboxes", "checkin", "selfkiosk", "flightboard", "xray", "bagbelt", "gateseat", "gatedesk", "dutyfree", "queue", "airplanter",
 	"basegate", "boomgate", "howitzer", "rocketrig", "shellrack", "igloo", "berm", "pillbox", "hardshelter", "climbtower", "logbars", "ropenet", "targets", "firingline", "podium", "oldtank",
-	"pumpset", "valvewheel", "pipebank", "gasvalve", "screwpump", "obvan", "newsdesk", "tvcam", "lightrig", "mixdesk", "medcab", "carebed", "wheelchair", "cardtable",
+	"gantry", "tollbooth", "pumpset", "valvewheel", "pipebank", "gasvalve", "screwpump", "obvan", "newsdesk", "tvcam", "lightrig", "mixdesk", "medcab", "carebed", "wheelchair", "cardtable",
 	"golfcart", "drivemat", "teemark", "clubrack", "yardsign", "mgpirate", "mgcastle", "mgdino", "mgloop", "mgoctopus", "mgwhale", "aqshark", "aqwhale", "aqocto", "aqshell", "sharkjaw", "whalebone", "touchpool", "fishwall", "penguinice", "bigtent", "aframe", "pyeongsang", "canoerack", "canoe",
 	"courtbench", "jurybox", "scales", "tellerdesk", "vaultdoor", "depositwall", "atm", "councildesk", "mapmodel", "filewall", "flagset", "paybooth", "ticketgate",
 	"fuelisle", "fuelretro", "fuelold", "priceboard", "gasglobe", "airpost", "washbrush", "wreckstack0", "wreckstack1", "wreckstack2", "crushbale", "crusher", "partshelf", "junkfence", "compactor", "bintruck",

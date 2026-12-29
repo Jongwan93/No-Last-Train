@@ -454,7 +454,7 @@ func garage(m) -> void:
 	for i in 3:
 		if m.ask == null: g.ask(wreck)
 		m.ask.pressed(1, false); await work(p)
-	ok(p.scrap >= 6 and p.parts >= 3, "salvaged %d %d %s" % [p.scrap, p.parts, p.stuff]); ok(m.vehicles.get_children().all(func(x): return x.kind != "car") and m._veh_used.has("devcar" + str(c)), "nothing left"); ok(w.loot.get(Vector3i(w.cell_of(p.position).x, w.cell_of(p.position).y, 0), {}).get("items", {}).get("food", 0) == 2, "cargo on the ground")
+	ok(p.scrap >= 6 and p.parts >= 3, "salvaged %d %d %s" % [p.scrap, p.parts, p.stuff]); ok(m.vehicles.get_children().all(func(x): return x.kind != "car" or x.position.distance_to(p.position) > 900.0) and m._veh_used.has("devcar" + str(c)), "nothing left %s" % [m.vehicles.get_children().filter(func(x): return x.kind == "car").map(func(x): return [x.id, x.position.distance_to(p.position), x.level])]); ok(w.loot.get(Vector3i(w.cell_of(p.position).x, w.cell_of(p.position).y, 0), {}).get("items", {}).get("food", 0) == 2, "cargo on the ground")
 	var bad = car_at(m, "van", c, 0.0, 0.0); await wait(0.2); g.ask(bad); p.scrap = 9; p.parts = 9; m.ask.pressed(has.call("트레일러로"), false); await work(p); ok(bad.kind == "trailer" and not bad.broken(), "a trailer from a wreck")
 	var n := 0; var all := 0
 	for id in ["a", "b"]: n += 1

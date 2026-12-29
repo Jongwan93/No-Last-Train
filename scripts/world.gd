@@ -144,6 +144,7 @@ var trader_cells := {}
 var parked := {}
 ## 옥상 사이에 걸친 널빤지 다리. Vector3i(x, y, 층) → 방향 (Vector2i). 짚라인처럼 구역과 따로 저장해요
 var bridges := {}
+var parked_up := {}                # 고가 위에 세워 둔 차가 막은 칸 → 탈것
 var floors := Floors.new(self)   # 건물의 위층과 계단
 var ziplines: Array[Dictionary] = []   # 걸어 둔 짚라인: {"a", "la", "b", "lb"} = 양 끝 칸과 층 (개수가 적어서 구역과 따로 저장해요)
 var player_zone := -1         # 플레이어가 지금 들어가 있는 안전 구역 번호
@@ -229,6 +230,7 @@ func _reset() -> void:
 	things_at.clear()
 	ziplines.clear()
 	bridges.clear()
+	parked_up.clear()
 	floors.reset()
 	_forget_paths()
 	_want.clear()
@@ -381,6 +383,9 @@ static func _cook(p_plan: Region, key: Vector2i, snap: Dictionary, path: String)
 		s = Sector.generate(p_plan, key)
 	Subway.open_ways(s, p_plan)
 	Sewer.open_lids(s, p_plan)
+	if p_plan != null and p_plan.ways.has(key):
+		s.deck = Highway.heights(p_plan, key)
+		s.span = Highway.pieces(p_plan, key)
 	if s.built:
 		s.find_zones()
 	return s
@@ -801,7 +806,17 @@ func walkable(cell: Vector2i, level: int) -> bool:
 	if level == 0:
 		var t := tile_at(cell)
 		return (GROUND.contains(t) or t == "d" and edge_of(cell) > 15) and inside(cell) and not parked.has(cell)
-	return inside(cell) and (roof_of(cell) == level and not _tops_block.has(cell) or bridges.has(Vector3i(cell.x, cell.y, level)))
+	return inside(cell) and (roof_of(cell) == level and not _tops_block.has(cell) or bridges.has(Vector3i(cell.x, cell.y, level)) or level == 1 and deck_at(cell) > Highway.LIP and not parked_up.has(cell))
+
+
+## 이 칸의 고속도로 높이 (highway.gd). 0 = 길이 아님
+func deck_at(cell: Vector2i) -> int:
+	var s := _sector_at(cell)
+	return 0 if s == null or s.deck.is_empty() else s.deck[(cell.y & 63) * 64 + (cell.x & 63)]
+
+
+func deck_of(key: Vector2i) -> PackedByteArray:
+	return _sectors[key].deck if _sectors.has(key) else PackedByteArray()
 
 
 ## 옥상 끝에서 그 방향으로 널빤지를 걸칠 칸들. 건너편에 같은 높이의 옥상이 없거나 너무 멀면 빈 목록
