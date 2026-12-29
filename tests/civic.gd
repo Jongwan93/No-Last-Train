@@ -57,12 +57,14 @@ func _hq(from: int, to: int) -> void:
 	ok(looks.size() == 22 and Art.has("cv_cop_0") and Art.has("cv_fire_21"), "%d different police buildings" % looks.size()); await process_frame
 ## 감옥: 정문에서 걸어서 관제탑, 식당, 수용동 스물넷, 작업장까지. 담과 울타리는 끊긴 데 말고는 이어져요
 func jail(_m) -> void:
-	var p := Region.new(777); var one: Dictionary = p.grands.filter(func(o): return o["kind"] == "jail")[0]; var tiles := {}; var things := {}; var blocks := []; var slow := 0; var loot := 0; var things_at := {}
+	var p := Region.new(777); var one: Dictionary = p.grands.filter(func(o): return o["kind"] == "jail")[0]; var tiles := {}; var things := {}; var blocks := []; var slow := 0; var loot := 0; var shut := 0; var things_at := {}
 	for i in 56:
 		var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, one["at"] + Vector2i(i % 8, i / 8)); slow = maxi(slow, Time.get_ticks_msec() - t0)
 		for j in 4096: tiles[Vector2i(s.ox + j % 64, s.oy + j / 64)] = s.tiles[j]
 		for c in s.things: var id: String = s.things[c].get("m", s.things[c]["id"]); things[id] = things.get(id, 0) + 1; things_at[c] = id
 		blocks.append_array(s.buildings.filter(func(b): return b["type"] == "cellblock")); loot += s.loot.size()
+		for c in s.things: if s.tile_at(c) == "J" and s.things[c].get("under") == "f": s.set_tile(c, "f")
+		for b in s.buildings: shut += int(not Buildings._all_reachable(s, Buildings.rect_of(b)))
 	var at := func(u: float, v: float) -> Vector2i: return Vector2i(Airport.spot(one, u + 0.5, v + 0.5).floor())
 	var seen := {at.call(257, 8): true}; var queue := seen.keys()
 	while not queue.is_empty():
@@ -75,6 +77,7 @@ func jail(_m) -> void:
 		cells += Prison.cells_of(b).size() * int(b["roof"]); var hit := 0
 		for y in b["h"]: for x in b["w"]: hit += int(seen.has(Vector2i(b["x"] + x, b["y"] + y)))
 		open += int(hit > 150)
+	ok(shut == 0, "no door opens onto a stairwell (%d)" % shut)
 	ok(blocks.size() == 24 and open == 24 and cells >= 1400, "%d cellblocks, %d open to walk in, %d cells" % [blocks.size(), open, cells])
 	for e in [["the hall", 262, 110], ["the visiting room", 224, 104], ["the tower", 257, 226], ["the mess", 257, 344], ["the kitchen", 257, 366], ["the long corridor", 197, 200], ["the other corridor", 316, 300], ["the chapel", 220, 290], ["the yard", 100, 350], ["the workshops", 257, 424]]:
 		var hit := 0

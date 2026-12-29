@@ -101,6 +101,7 @@ func _init(p_seed: int) -> void:
 	Bowls.claim(self)
 	Speedway.claim(self)
 	Temple.claim(self)
+	Malls.claim(self)
 	Railway.claim(self)
 	Civic.claim(self)
 	Faith.claim(self)

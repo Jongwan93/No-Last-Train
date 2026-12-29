@@ -21,7 +21,7 @@ func _plan(seeds: Array) -> void:
 		for one in big:
 			for y in one["size"].y: for x in one["size"].x:
 				var k: Vector2i = one["at"] + Vector2i(x, y)
-				if not p.town_at(k).is_empty() or p.is_wet(k) or p.sites.has(k) or p.ports.get(k, {}) != one: bad.append(k)
+				if p.kind_at(k) != Region.WILD or p.is_wet(k) or p.sites.has(k) or p.ports.get(k, {}) != one: bad.append(k)
 			var back: Vector2i = one["way"][-1][0]; var town: Dictionary = p.towns[one["town"]]; var d := Vector2(back.x - town["x"], back.y - town["y"]).length() - float(town["r"]); if d >= 4.0: bad.append([one["name"], d])
 		ok(bad.is_empty(), "main stations stand outside their cities, on a road %s" % [bad.slice(0, 4)])
 		# 선로의 끝은 모두 옆 구역의 선로나 완충기와 만나요

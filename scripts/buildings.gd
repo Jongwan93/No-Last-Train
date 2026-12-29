@@ -442,7 +442,7 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 		elif type == "carrier":
 			Harbor.doors(w, r, gaps)
 		else:
-			_front_doors(w, rng, r, gaps, public, lift)
+			_front_doors(w, rng, r, gaps, public, lift, Vector2i(-1, -1) if b.get("thin", false) else stair_up(b, k))
 
 	if named.is_empty():
 		_name_rooms(rng, b, k, flats, rooms, named)
@@ -510,14 +510,14 @@ static func _name_rooms(rng: RandomNumberGenerator, b: Dictionary, k: int, flats
 		named.append([rooms[i], kind])
 
 
-## 바깥문: 밖이 길이고 안이 바닥인 벽 칸 중에서 골라요. public = 손님이 들어올 만한 방들 (여기로 문이 나면 좋아요), lift = 승강기가 있는 벽
-static func _front_doors(w: Sector, rng: RandomNumberGenerator, r: Rect2i, gaps: Dictionary, public: Array[Rect2i], lift: Vector2i) -> void:
+## 바깥문: 밖이 길이고 안이 바닥인 벽 칸 중에서 골라요. public = 손님이 들어올 만한 방들 (여기로 문이 나면 좋아요), lift = 승강기가 있는 벽, stair = 바로 앞에 문이 나면 안 되는 계단
+static func _front_doors(w: Sector, rng: RandomNumberGenerator, r: Rect2i, gaps: Dictionary, public: Array[Rect2i], lift: Vector2i, stair := Vector2i(-1, -1)) -> void:
 	var spots: Array[Vector2i] = []
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
 			var c := Vector2i(x, y)
 			for dir: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				if w.tile_at(c) == "w" and w.is_open(c + dir) and w.tile_at(c - dir) == "f" and c != lift and not gaps.has(c):
+				if w.tile_at(c) == "w" and w.is_open(c + dir) and w.tile_at(c - dir) == "f" and c != lift and c - dir != stair and not gaps.has(c):
 					spots.append(c)
 	var good := spots.filter(func(c: Vector2i) -> bool:
 		for room in public:

@@ -16,7 +16,7 @@ const WALL := 1                        # 칸의 갈래: 1 바깥벽, 2 칸막이
 const PART := 2
 const POST := 3
 const KEEP := 10                       # 바닥의 갈래: 도시의 길이 지나는 자리라 손대지 않아요
-const KINDS := {"rail": "", "cop": "", "fire": "", "jail": "", "temple": "", "church": ""}
+const KINDS := {"rail": "", "cop": "", "fire": "", "jail": "", "temple": "", "church": "", "mall": ""}
 
 static var _books := {}
 static var _sheets := {}
@@ -41,6 +41,7 @@ static func book(one: Dictionary) -> Dictionary:
 		"jail": got = BigJail.book(one)
 		"temple": got = Temple.book(one)
 		"church": got = Faith.book(one)
+		"mall": got = Malls.book(one)
 	for key: String in ["blocks", "doors", "walls", "posts", "signs", "floors", "marks"]:
 		if not got.has(key):
 			got[key] = []
@@ -59,6 +60,7 @@ static func title(one: Dictionary) -> String:
 		"jail": return BigJail.title(one)
 		"temple": return Temple.title(one)
 		"church": return Faith.title(one)
+		"mall": return Malls.title(one)
 	return one["name"]
 
 
@@ -91,6 +93,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary, plan: Re
 		"jail": BigJail.lay(s, rng, one)
 		"temple": Temple.lay(s, rng, one, plan)
 		"church": Faith.lay(s, rng, one)
+		"mall": Malls.lay(s, rng, one)
 
 
 ## 구역 하나의 칸표: mask (0 바깥, 1 벽, 3 지붕 있는 안, 4 처마 밑), who = 덩이의 번호 + 1, part = 칸의 갈래, floor = 바닥의 갈래
