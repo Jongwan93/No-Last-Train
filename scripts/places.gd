@@ -100,6 +100,8 @@ const LIST := {
 	"rs_fore": {"name": "역 광장", "how": "layout", "zombies": 1.1}, "rs_hall": {"name": "역사", "how": "layout", "zombies": 1.5}, "rs_shed": {"name": "승강장", "how": "layout", "zombies": 1.0},
 	"rs_yard": {"name": "역 구내 선로", "how": "layout", "zombies": 0.4}, "rs_halt": {"name": "승강장", "how": "layout", "zombies": 0.6},
 	"hq_cop": {"name": "경찰 본부", "how": "layout", "zombies": 1.2}, "hq_fire": {"name": "소방 본부", "how": "layout", "zombies": 1.0},
+	"cs_shell": {"name": "공사장", "how": "layout", "zombies": 0.8},
+	"uc_gate": {"name": "대학 정문", "how": "layout", "zombies": 1.2}, "uc_yard": {"name": "대학 캠퍼스", "how": "layout", "zombies": 1.4}, "uc_back": {"name": "대학 캠퍼스", "how": "layout", "zombies": 1.2},
 	"ml_lot": {"name": "쇼핑몰 주차장", "how": "layout", "zombies": 0.9}, "ml_hall": {"name": "대형 쇼핑몰", "how": "layout", "zombies": 1.5},
 	"sc_elem": {"name": "초등학교", "how": "layout", "zombies": 1.2}, "sc_mid": {"name": "중학교", "how": "layout", "zombies": 1.2}, "sc_high": {"name": "고등학교", "how": "layout", "zombies": 1.2},
 	"fa_church": {"name": "큰 교회", "how": "layout", "zombies": 0.9},
@@ -408,7 +410,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String, plan: Region)
 		"stad_a", "stad_b", "stad_c", "stad_d": Stadium.lay(s, rng, id)
 		_ when Venue.KIND.has(id.get_slice("_", 0)) or Bowls.has(id.get_slice("_", 0)) or Speedway.has(id.get_slice("_", 0)) or id == "alley":
 			Venue.lay(s, rng, plan)
-		_ when id.begins_with("air_") or id.begins_with("mil_") or id.begins_with("hb_") or id.begins_with("rs_") or id.begins_with("sc_") or id.begins_with("uc_") or id.begins_with("hq_") or id.begins_with("jl_") or id.begins_with("tm_") or id.begins_with("fa_") or id.begins_with("ml_"):
+		_ when id.begins_with("air_") or id.begins_with("mil_") or id.begins_with("hb_") or id.begins_with("rs_") or id.begins_with("sc_") or id.begins_with("uc_") or id.begins_with("cs_") or id.begins_with("hq_") or id.begins_with("jl_") or id.begins_with("tm_") or id.begins_with("fa_") or id.begins_with("ml_"):
 			Airport.lay(s, rng, plan)
 		_ when id.begins_with("heart_"):
 			Villages.lay(s, rng, id)
@@ -497,7 +499,8 @@ static func _trees(s: Sector, rng: RandomNumberGenerator, r: Rect2i, ratio: floa
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
 			if rng.randf() < ratio:
-				s.set_tile(Vector2i(x, y), "t")
+				if not s.things.has(Vector2i(x, y)):      # 놓인 물건 위에는 자라지 않아요
+					s.set_tile(Vector2i(x, y), "t")
 			elif s.tile_at(Vector2i(x, y)) == ".":
 				s.set_tile(Vector2i(x, y), ",")
 

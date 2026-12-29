@@ -627,7 +627,7 @@ func plaza_things() -> Dictionary:
 
 func sight() -> Dictionary:
 	var out := {"clk0": tower_grey(), "clk1": tower_ash(), "clk2": tower_mill(), "clk3": tower_iron(), "clk4": tower_pine(), "clk5": tower_red(), "clk6": tower_north(), "clk7": tower_stone(), "clk8": tower_maple(), "clk9": tower_fog()}
-	return out.merged(halt_towers()).merged(plaza_things()).merged(temple_things()).merged(guard_things()).merged(school_things())
+	return out.merged(halt_towers()).merged(plaza_things()).merged(temple_things()).merged(guard_things()).merged(school_things()).merged(campus_things()).merged(shell_things())
 
 
 # ---------------------------------------------------------------- 절
@@ -1117,4 +1117,176 @@ func school_things() -> Dictionary:
 	for i in 3:
 		row += [b(0, 2.0 - i, 12, 3.0 - i, 0, 20 + i * 20, "b8b4a8", ST), b(0, 2.0 - i, 12, 2.96 - i, 20 + i * 20, 24 + i * 20, [BLUE, "e8e4da", GREEN][i], C)]
 	out["bleacher"] = row
+	return out
+
+
+# ---------------------------------------------------------------- 대학 (campus.gd)
+
+func campus_things() -> Dictionary:
+	var out := {}
+	# 실험대 (5×3): 검은 상판, 개수대, 시약 선반, 비커와 현미경
+	var row: Array = [b(0.1, 0.5, 4.9, 2.5, 0, 34, "e4e8ea", C, 0.02), b(0.0, 0.4, 5.0, 2.6, 34, 38, "26282c", ST), b(0.3, 1.36, 4.7, 1.64, 58, 60, "c8dce4", G)]
+	for u: float in [0.35, 2.5, 4.65]:
+		row.append(cz(u, 1.5, 0.05, 38, 60, STEEL))
+	for i in 9:
+		row.append(cz(0.65 + i * 0.47, 1.5, 0.09, 60, 66, ["d8483a", "4a90c8", "8ab04a", "f0c040"][i % 4], G))
+	for i in 5:
+		row.append(cz(0.5 + i * 0.4, 0.9 + (i % 2) * 0.2, 0.11, 38, 46 + (i % 3) * 3, ["bfe0ea", "8ad0a0", "e8b0c0"][i % 3], G))
+	row += [b(3.3, 0.7, 4.3, 1.15, 38, 39, "9aa2a8"), cz(3.8, 1.22, 0.04, 38, 54, STEEL), rod(Vector3(3.8, 1.22, 54), Vector3(3.8, 0.95, 52), 0.035, 0.035, 0.0, STEEL)]
+	row += [b(2.55, 0.75, 2.95, 1.1, 38, 41, INK), rod(Vector3(2.75, 1.05, 41), Vector3(2.75, 0.98, 58), 0.05, 0.05, 0.0, "e8ecee"), rod(Vector3(2.75, 0.8, 60), Vector3(2.75, 1.0, 48), 0.06, 0.05, 0.0, INK)]
+	for i in 3:
+		row += [cz(0.9 + i * 1.6, 2.82, 0.16, 20, 23, INK), cz(0.9 + i * 1.6, 2.82, 0.04, 0, 20, STEEL)]
+	out["labbench"] = row
+	# 초록 갓등이 놓인 긴 열람 책상 (6×3)
+	row = [b(0.1, 0.85, 5.9, 2.15, 32, 36, "7a4a2c", W), b(0.3, 1.45, 5.7, 1.55, 36, 44, "6a3e24", W)]
+	for u: float in [0.4, 5.6]:
+		row.append(b(u - 0.12, 1.0, u + 0.12, 2.0, 0, 32, "6a3e24", W))
+	for i in 3:
+		var u := 1.0 + i * 2.0
+		row += [cz(u, 1.5, 0.05, 44, 54, GOLD), rod(Vector3(u - 0.34, 1.5, 55), Vector3(u + 0.34, 1.5, 55), 0.17, 0.17, 0.0, "2f8a5a")]
+		for v: float in [0.25, 2.35]:
+			row += [b(u - 0.32, v, u + 0.32, v + 0.45, 18, 21, "8a5a34", W), b(u - 0.32, v if v < 1 else v + 0.39, u + 0.32, v + 0.06 if v < 1 else v + 0.45, 21, 46, "8a5a34", W), b(u - 0.28, v + 0.08, u - 0.2, v + 0.4, 0, 18, "8a5a34", W), b(u + 0.2, v + 0.08, u + 0.28, v + 0.4, 0, 18, "8a5a34", W)]
+	row += [b(1.4, 0.95, 1.85, 1.3, 36, 38, "f0ece0", C), b(3.4, 1.7, 3.8, 2.05, 36, 41, "a83a3a", C), b(3.42, 1.72, 3.8, 2.03, 41, 45, "3a5a8a", C)]
+	out["readtable"] = row
+	# 도서관의 높은 책장 (6×1)
+	row = [b(0.05, 0.42, 5.95, 0.5, 0, 108, "5a3a24", W), b(0.05, 0.12, 5.95, 0.88, 0, 6, "6a4428", W), b(0.0, 0.08, 6.0, 0.92, 106, 111, "6a4428", W)]
+	for u: float in [0.05, 1.98, 3.94, 5.85]:
+		row.append(b(u, 0.12, u + 0.1, 0.88, 6, 106, "6a4428", W))
+	for k in 5:
+		var z := 6.0 + k * 20.0
+		if k > 0:
+			row.append(b(0.1, 0.14, 5.9, 0.86, z - 2, z, "6a4428", W))
+		for i in 30:
+			if posmod(i * 7 + k * 11, 13) == 0:
+				continue
+			var u := 0.17 + i * 0.19
+			row.append(b(u, 0.52, u + 0.16, 0.8, z, z + 11 + posmod(i * 5 + k * 3, 6), ["8a3030", "2f4a7a", "3a6a4a", "c8a860", "5a3a5a", "d8ccb0", "7a5a34"][posmod(i * 3 + k * 5, 7)], C))
+	out["bookstack"] = row
+	# 이름을 새긴 큰 바위 (7×3)
+	row = [b(0.2, 0.4, 6.8, 2.6, 0, 8, "8a877e", ST, 0.06)]
+	row += [[0.7, 0.8, 6.2, 2.2, 8, 64, "a8a59a", ST, 0.35, 0], [1.4, 0.95, 5.2, 2.1, 50, 90, "b4b0a4", ST, 0.4, 0], [4.4, 0.9, 6.4, 2.1, 8, 50, "9a978c", ST, 0.35, 0]]
+	for i in 5:
+		row.append(b(1.7 + i * 0.72, 2.12, 2.2 + i * 0.72, 2.24, 34, 56, "2a3a34", O))
+	for i in 6:
+		row.append(ball(0.5 + i * 1.2, 2.5, 0.3, 4, 20, ["c85a7a", "4a8a4a", "e0b04a"][i % 3], C))
+	out["namestone"] = row
+	# 책을 무릎에 편 어머니상 (5×5)
+	row = [sq(2.5, 2.4, 0, 10, "b0aca0"), sq(2.5, 2.0, 10, 20, "bcb8ac"), sq(2.5, 1.5, 20, 72, "c8c4b8"), sq(2.5, 1.62, 68, 76, "dcd8cc")]
+	row += [b(1.6, 1.6, 3.2, 3.2, 76, 104, BRONZE, M, 0.05), b(1.5, 1.5, 1.8, 3.3, 76, 146, BRONZE2, M, 0.05), b(1.5, 1.5, 3.3, 1.8, 76, 146, BRONZE2, M, 0.05)]
+	row += [rod(Vector3(2.35, 2.35, 100), Vector3(2.4, 2.4, 140), 0.46, 0.36, 0.2, BRONZE), rod(Vector3(2.5, 2.3, 108), Vector3(3.3, 2.7, 102), 0.3, 0.26, 0.1, BRONZE), rod(Vector3(2.3, 2.5, 108), Vector3(2.7, 3.3, 102), 0.3, 0.26, 0.1, BRONZE), rod(Vector3(3.3, 2.7, 104), Vector3(3.4, 2.8, 78), 0.28, 0.36, 0.1, BRONZE), rod(Vector3(2.7, 3.3, 104), Vector3(2.8, 3.4, 78), 0.28, 0.36, 0.1, BRONZE), ball(2.45, 2.45, 0.29, 142, 168, BRONZE), ball(2.36, 2.36, 0.33, 148, 172, BRONZE2)]
+	row += [rod(Vector3(2.75, 2.1, 134), Vector3(3.3, 1.7, 152), 0.13, 0.11, 0.1, BRONZE), rod(Vector3(3.3, 1.7, 148), Vector3(3.3, 1.7, 172), 0.07, 0.11, 0.0, BRONZE2), ball(3.3, 1.7, 0.17, 172, 188, GOLD), rod(Vector3(2.1, 2.75, 134), Vector3(2.6, 3.0, 114), 0.13, 0.11, 0.1, BRONZE), b(2.6, 2.6, 3.3, 3.3, 113, 117, "e0d4a8", M)]
+	out["almamater"] = row
+	# 포스터가 겹겹이 붙은 게시판 (5×1)
+	row = [b(0.15, 0.4, 4.85, 0.6, 30, 88, "8a6a48", W), hip(0.0, 0.1, 5.0, 0.95, 88, 98, "4a5a54", C)]
+	for u: float in [0.3, 4.7]:
+		row.append(b(u - 0.08, 0.4, u + 0.08, 0.6, 0, 88, "5a4430", W))
+	for i in 11:
+		var u := 0.35 + (i % 6) * 0.72
+		var z := 34.0 + (i / 6) * 26.0 + (i % 3) * 2
+		row.append(b(u, 0.6, u + 0.56, 0.62 + i * 0.004, z, z + 21, ["f4f0e4", "e8b84a", "d86a5a", "8ac0d8", "f4f0e4", "a8d08a", "e0a8c8"][i % 7], O))
+		row.append(b(u + 0.08, 0.64, u + 0.48, 0.665, z + 13, z + 17, "3a3a40", O))
+	out["campusboard"] = row
+	# 축제 때 세운 천막 (5×4)
+	row = [hip(0.1, 0.1, 4.9, 3.9, 74, 108, "f0ece4", C), b(0.1, 0.1, 4.9, 3.9, 66, 74, "3a7ac0", C), b(0.5, 2.7, 4.5, 3.5, 30, 33, "e8e4d8", C), b(0.55, 3.42, 4.45, 3.5, 8, 31, "e85a4a", C)]
+	for e: Vector2 in [Vector2(0.2, 0.2), Vector2(4.8, 0.2), Vector2(0.2, 3.8), Vector2(4.8, 3.8)]:
+		row.append(cz(e.x, e.y, 0.05, 0, 70, "d8dcde"))
+	for i in 6:
+		row.append(cz(0.9 + i * 0.6, 3.0 + (i % 2) * 0.2, 0.09, 33, 40, ["f0c040", "4aa060", "f4f0e4"][i % 3], C))
+	row += [b(1.0, 0.9, 1.9, 1.7, 0, 20, "c8a070", W), b(3.0, 0.8, 3.8, 1.5, 0, 16, "4a8ac0", C)]
+	out["festtent"] = row
+	return out
+
+
+# ---------------------------------------------------------------- 공사판 (shells.gd)
+
+func shell_things() -> Dictionary:
+	var out := {}
+	const RUST := "8a4c2e"
+	# 가림막 (6×1): 골판과 받침대
+	var row: Array = [b(0, 0.3, 6, 0.42, 4, 88, "e8ece8", C)]
+	for i in 12:
+		row.append(b(i * 0.5 + 0.04, 0.42, i * 0.5 + 0.26, 0.5, 4, 88, "2f7a58" if i / 3 % 2 else "e8ece8", C))
+	row += [b(0, 0.28, 6, 0.54, 84, 90, "c8ccc8"), b(0, 0.28, 6, 0.54, 2, 8, "8a8e8c")]
+	for u: float in [0.3, 3.0, 5.7]:
+		row += [cz(u, 0.2, 0.05, 0, 88, "9aa09c"), rod(Vector3(u, 0.2, 60), Vector3(u, 0.02, 2), 0.04, 0.04, 0.0, "9aa09c")]
+	out["hoarding"] = row
+	# 이동식 화장실 (2×2)
+	row = [b(0.15, 0.15, 1.85, 1.85, 0, 6, "4a4e50"), b(0.2, 0.2, 1.8, 1.8, 6, 98, "2f7ab0", C, 0.04), hip(0.12, 0.12, 1.88, 1.88, 98, 110, "e8ecec", C), b(0.4, 1.8, 1.6, 1.85, 12, 90, "4a94c8", C), b(1.35, 1.85, 1.48, 1.9, 46, 54, INK)]
+	for i in 4:
+		row.append(b(0.6, 1.85, 1.4, 1.87, 74 + i * 4, 76 + i * 4, "1f5a88", O))
+	out["toiletbox"] = row
+	# 굴착기 (7×4)
+	row = []
+	for v: float in [0.35, 2.85]:
+		row += [b(0.5, v, 4.3, v + 0.8, 4, 24, "2c2c2e", C, 0.12), b(0.8, v - 0.03, 4.0, v + 0.83, 9, 18, "4a4a4c")]
+		for i in 9:
+			row.append(b(0.55 + i * 0.42, v - 0.02, 0.72 + i * 0.42, v + 0.82, 23, 26, "3a3a3c"))
+	row += [b(1.2, 1.1, 3.6, 2.9, 14, 30, "3a3a3c"), b(0.5, 0.6, 4.1, 3.4, 30, 58, "e8a820", C, 0.08), b(0.45, 0.8, 1.2, 3.2, 34, 70, "d89818", C, 0.1), b(2.5, 2.1, 4.1, 3.35, 58, 108, "e8a820", C, 0.05), b(2.66, 3.34, 3.95, 3.38, 64, 100, "2f4450", O), b(4.08, 2.24, 4.13, 3.22, 58, 100, "2f4450", O), b(2.4, 2.0, 4.2, 3.45, 106, 112, "3a3a3c")]
+	row += [rod(Vector3(3.7, 1.4, 52), Vector3(5.0, 1.4, 150), 0.24, 0.2, 0.0, "e8a820"), rod(Vector3(5.0, 1.4, 150), Vector3(6.3, 1.4, 66), 0.2, 0.15, 0.0, "e8a820"), rod(Vector3(3.9, 1.4, 60), Vector3(4.6, 1.4, 118), 0.09, 0.09, 0.0, STEEL), rod(Vector3(4.7, 1.4, 146), Vector3(5.7, 1.4, 116), 0.09, 0.09, 0.0, STEEL)]
+	row += [b(5.7, 0.9, 6.7, 1.9, 22, 50, "4a4c4e", C, 0.12), rod(Vector3(6.3, 1.4, 68), Vector3(6.2, 1.4, 48), 0.16, 0.2, 0.0, "4a4c4e")]
+	for i in 4:
+		row.append(b(5.75, 0.95 + i * 0.25, 5.9, 1.07 + i * 0.25, 12, 24, "8a8c8e"))
+	out["excavator"] = row
+	# 콘크리트 비비는 통 (3×2)
+	row = [rod(Vector3(0.5, 1, 30), Vector3(1.4, 1, 44), 0.34, 0.62, 0.0, "e07a28"), rod(Vector3(1.4, 1, 44), Vector3(2.2, 1, 58), 0.62, 0.3, 0.0, "e07a28"), rod(Vector3(2.18, 1, 57.5), Vector3(2.26, 1, 59), 0.26, 0.26, 0.0, "3a3a38")]
+	for v: float in [0.35, 1.65]:
+		row += [rod(Vector3(1.3, v, 40), Vector3(0.5, v, 2), 0.05, 0.05, 0.0, "3a3a3c"), rod(Vector3(1.3, v, 40), Vector3(2.1, v, 2), 0.05, 0.05, 0.0, "3a3a3c")]
+		row.append(cv(0.5, v - 0.06, v + 0.06, 10, 0.3, "2a2a2c"))
+	row += [b(0.2, 0.7, 0.7, 1.3, 16, 34, "b83a28", C), b(2.2, 0.5, 2.8, 1.5, 0, 9, "a5a196", ST)]
+	out["cementmixer"] = row
+	# 모래 더미와 꽂힌 삽 (7×6)
+	row = [trunk(3.2, 1.6, 0, 24, 3.5, 3.0, "c8a874", ST), trunk(2.0, 0.4, 20, 58, 3.4, 2.9, "d0b280", ST), trunk(1.6, 0.3, 0, 26, 5.2, 4.3, "c4a470", ST), rod(Vector3(4.6, 3.4, 22), Vector3(5.1, 3.7, 64), 0.05, 0.05, 0.0, "a87a48")]
+	out["sandmound"] = row
+	# 철근 다발 (8×2)
+	row = []
+	for u: float in [1.0, 4.0, 7.0]:
+		row.append(b(u - 0.12, 0.1, u + 0.12, 1.9, 0, 6, "a88458", W))
+	for i in 15:
+		var v := 0.3 + (i % 8) * 0.19
+		row.append(rod(Vector3(0.1 + (i * 7 % 5) * 0.08, v, 8 + (i / 8) * 5), Vector3(7.5 + (i * 3 % 5) * 0.1, v + (i % 3) * 0.03, 8 + (i / 8) * 5), 0.055, 0.055, 0.0, RUST if i % 3 else "6e3a24"))
+	for u: float in [2.2, 5.6]:
+		row.append(b(u, 0.2, u + 0.1, 1.8, 6, 17, "3a3a3c"))
+	out["rebarpile"] = row
+	# 벽돌 깔판 (3×2)
+	row = [b(0.1, 0.1, 2.9, 1.9, 2, 7, "b08c5a", W), b(0.1, 0.1, 2.9, 0.4, 0, 3, "a07c4c", W), b(0.1, 1.6, 2.9, 1.9, 0, 3, "a07c4c", W)]
+	for k in 4:
+		for i in 5:
+			for j in 3:
+				if k == 3 and (i > 2 or j == 2 and i == 2):
+					continue
+				row.append(b(0.22 + i * 0.52, 0.2 + j * 0.54, 0.7 + i * 0.52, 0.7 + j * 0.54, 7 + k * 11, 17 + k * 11, ["a8553c", "9a4a34", "b4614a"][(i + j * 2 + k) % 3], C))
+	out["brickpallet"] = row
+	# 큰 콘크리트 관 (8×4)
+	row = []
+	for e: Array in [[0.75, 0.0], [2.05, 0.0], [3.3, 0.0], [1.4, 27.0], [2.7, 27.0]]:
+		var z: float = 15.0 + e[1]
+		row += [rod(Vector3(0.3, e[0], z), Vector3(7.6, e[0], z), 0.6, 0.6, 0.0, "b4b0a4"), rod(Vector3(7.58, e[0], z), Vector3(7.7, e[0], z), 0.46, 0.46, 0.0, "2c2a26")]
+	row += [b(1.6, 0.0, 1.9, 0.3, 0, 12, "a88458", W), b(5.6, 0.0, 5.9, 0.3, 0, 12, "a88458", W)]
+	out["pipestack"] = row
+	# 바퀴 달린 비계 (5×3)
+	row = []
+	for u: float in [0.2, 2.5, 4.8]:
+		for v: float in [0.3, 2.7]:
+			row.append(cz(u, v, 0.06, 0, 226, "c8ccca"))
+	for k in 4:
+		var z := 20.0 + k * 60.0
+		for v: float in [0.3, 2.7]:
+			row.append(rod(Vector3(0.2, v, z), Vector3(4.8, v, z), 0.045, 0.045, 0.0, "c8ccca"))
+			if k < 3:
+				row += [rod(Vector3(0.2, v, z), Vector3(2.5, v, z + 60), 0.035, 0.035, 0.0, "a8aeac"), rod(Vector3(4.8, v, z), Vector3(2.5, v, z + 60), 0.035, 0.035, 0.0, "a8aeac")]
+		for u: float in [0.2, 2.5, 4.8]:
+			row.append(rod(Vector3(u, 0.3, z), Vector3(u, 2.7, z), 0.045, 0.045, 0.0, "c8ccca"))
+		if k > 0:
+			for j in 4:
+				if k != 2 or j != 2:
+					row.append(b(0.1, 0.4 + j * 0.58, 4.9, 0.9 + j * 0.58, z + 1, z + 4, "c8a468", W))
+	out["scafftower"] = row
+	# 각목과 널빤지 더미 (6×2)
+	row = [b(1.0, 0.1, 1.2, 1.9, 0, 5, "8a6a44", W), b(4.8, 0.1, 5.0, 1.9, 0, 5, "8a6a44", W)]
+	for k in 4:
+		for j in 6:
+			if k == 3 and j > 3:
+				continue
+			row.append(b(0.1 + (j * 5 + k * 3) % 4 * 0.07, 0.15 + j * 0.29, 5.6 + (j * 3 + k) % 4 * 0.1, 0.41 + j * 0.29, 5 + k * 8, 12 + k * 8, ["d8b078", "c89c62", "e0bc84"][(j + k) % 3], W))
+	out["timberpile"] = row
 	return out

@@ -12,8 +12,10 @@ func reach(s: Sector, from: Vector2i, doors := "od") -> Dictionary:
 			var nb: Vector2i = c + d
 			if not seen.has(nb) and s.has(nb) and (".,:f^v" + doors).contains(s.tile_at(nb)): seen[nb] = true; queue.append(nb)
 	return seen
-func plan(m) -> void:
-	for sd in [777, 5, 91, 12, 99]:
+func plan0(m) -> void: await _plan([777, 5])
+func plan1(m) -> void: await _plan([91, 12, 99])
+func _plan(seeds: Array) -> void:
+	for sd in seeds:
 		var p := Region.new(sd); var n := {}
 		for k in p.places:
 			if not Places.BEYOND.has(p.places[k]): continue
@@ -211,8 +213,10 @@ func ports(m) -> void:
 		ok(names.size() == 10 and p.ports.values().filter(func(o): return o["kind"] == "port").size() == n and bad == 0, "outside the city, on dry land (%d bad)" % bad); ok(Region.new(sd).ports.keys() == p.ports.keys(), "same seed, same airports")
 	await process_frame
 ## 초대형 군부대: 지도마다 다섯 곳, 모든 마을에서 멀찍이, 길로 이어져 있어요. 작은 군부대도 마을에 안 붙어요
-func bases(m) -> void:
-	for sd in [777, 5, 1, 42, 12, 99]:
+func bases0(m) -> void: await _bases([777, 5, 1])
+func bases1(m) -> void: await _bases([42, 12, 99])
+func _bases(seeds: Array) -> void:
+	for sd in seeds:
 		var p := Region.new(sd); var bad := 0; var works := {}; var fates := {}; var near := 999.0; ok(p.bases.size() == 5, "seed %d: %d bases" % [sd, p.bases.size()])
 		for one in p.bases:
 			works[one["work"]] = true; fates[one["fate"]] = true; near = minf(near, Garrison.gap(p, Rect2i(one["at"], one["size"])))
@@ -563,6 +567,7 @@ func midway(m) -> void:
 	ok(M.thirst() < 0.3, "the castle alone is not"); for k in Park.RING: M.land(k)["cut"] = false
 	M.wait = 0.2; await create_timer(0.5).timeout; ok(M.up, "the clock starts it"); ok(M.land("")["spin"] >= 0.0 and M.land("world")["spin"] == 0.0, "one land after another")
 	for i in 260: M._process(0.1)
+	await process_frame      # 소리의 크기는 프레임마다 한 번 재요
 	ok(Park.RING.all(func(k): return M.land(k)["spin"] == 1.0) and M.spin(box) == 1.0, "all awake"); ok(M.music().x > 0.4 and is_equal_approx(M.music().y, 1.0) and m.ambience.mix(false, false)["organ"] > 0.2, "music %s" % M.music()); ok(m.signals.sources().any(func(s): return s[0] == M.beacon()), "seen from afar")
 	w.darkness = 1.0; M._relight(); ok(M.level(box) == 4 and M.level(Vector2i(100, 100)) == 0 and M.tone(box).r > 2.0 and M.tone(Vector2i(100, 100)) == Color.WHITE, "flooded with light, the city is not")
 	# 차단기
