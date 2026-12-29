@@ -12,6 +12,9 @@ const SIZE := {
 	"ht0": [5, 5, 460], "ht1": [5, 5, 445], "ht2": [5, 5, 410], "ht3": [5, 5, 435], "ht4": [5, 5, 412], "ht5": [5, 5, 410], "ht6": [5, 5, 415], "ht7": [5, 5, 405], "ht8": [5, 5, 440], "ht9": [5, 5, 400],
 	"pzgrand": [14, 14, 305], "pziron": [10, 10, 220], "pzpool": [16, 5, 52], "pzgear": [8, 6, 250], "pzrock": [10, 8, 260], "pzneon": [12, 12, 172], "pzorb": [10, 10, 255], "pzsail": [10, 8, 250], "pzlotus": [12, 8, 150],
 	"pzbed0": [5, 3, 34], "pzbed1": [5, 3, 34], "pzbed2": [5, 3, 34], "pzlamp": [2, 2, 216], "pzbench": [6, 1, 26],
+	# 절의 해태와 돌탑, 다리, 등 (temple.gd)
+	"haetae": [4, 4, 240], "pgmir": [10, 10, 660], "pgsk": [6, 6, 510], "pgda": [7, 7, 430], "pgjn": [5, 5, 480], "cairn": [2, 2, 112], "turtlestele": [4, 4, 226], "giwawall": [8, 1, 82], "bridgeside0": [16, 2, 106], "bridgeside1": [16, 2, 106], "stonerail": [4, 1, 45],
+	"lotusbed0": [6, 5, 54], "lotusbed1": [6, 5, 54], "lotusglow": [2, 2, 28], "lampline": [12, 1, 146], "lamptower": [4, 4, 284], "silklamp": [2, 2, 200],
 	# 경찰과 소방 본부, 초대형 감옥, 교회와 절, 쇼핑몰 (civic.gd, bigjail.gd, faith.gd, malls.gd)
 	"frontdesk": [9, 3, 86], "policerack": [5, 1, 98], "holdcage": [6, 5, 106], "dispatch": [9, 4, 66], "wallscreen": [12, 1, 202], "gearrack": [7, 1, 106], "hoserack": [4, 2, 76], "firebell": [1, 1, 78],
 	"watchpost": [5, 5, 442], "visitbooth": [10, 3, 98], "messrow": [8, 3, 38], "pew": [7, 1, 50], "altar": [8, 4, 102], "pulpit": [2, 2, 74], "organ": [12, 4, 354], "font": [2, 2, 50], "candlestand": [4, 1, 66], "confess": [5, 2, 148], "rood": [3, 1, 252],
@@ -76,7 +79,7 @@ const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", 
 	"coacha", "coachb", "coachc", "expresscar", "expressnose", "expresstail", "locoa", "locob", "freightbox", "tankcar", "hopper", "buffer", "levelgate", "telegraph", "truss", "platbench", "platsign", "platclock", "haltsign", "signalbox", "bigboard", "ticketwall", "railshopa", "railshopb", "railshopc",
 	"frontdesk", "policerack", "holdcage", "dispatch", "wallscreen", "gearrack", "hoserack", "visitbooth", "messrow", "pew", "altar", "organ", "candlestand", "confess", "rood", "bigbuddha", "goldtriad", "king0", "king1", "king2", "king3",
 	"escalator", "mallkiosk", "mallmap", "planterseat", "clothrack", "dummies", "foodcounter", "cartcorral", "pylonsign", "popcorn", "mallshelf", "showcase", "seatrow",
-	"pzpool", "pzbed0", "pzbed1", "pzbed2", "pzbench"]
+	"pzpool", "pzbed0", "pzbed1", "pzbed2", "pzbench", "giwawall", "bridgeside0", "bridgeside1", "stonerail", "lampline"]
 
 ## 도시 이름 → 성격. 이름은 등급 차례로 붙어서 (region.gd) 처음 아홉은 늘 큰 도시예요
 const TOWN := {

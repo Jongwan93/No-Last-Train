@@ -72,7 +72,8 @@ def words():
         src = src[src.index("const SIGNS"):]
         for name, text in re.findall(r'"(\w+)": "([^"]+)"', src[:src.index("}")]):
             im = Image.new("L", (1300, 90), 0)
-            ImageDraw.Draw(im).text((650, 41), text, font=ImageFont.truetype(FONT, 58), fill=255, anchor="mm")
+            brush = ImageFont.truetype("C:/Windows/Fonts/batang.ttc", 66, index=2) if file == "temple" else ImageFont.truetype(FONT, 58)      # 절의 현판은 붓글씨
+            ImageDraw.Draw(im).text((650, 41), text, font=brush, fill=255, anchor="mm", stroke_width=2 if file == "temple" else 0)
             a = np.asarray(im.crop(im.getbbox()))
             made[name] = (np.dstack([np.full((*a.shape, 3), 255, np.uint8), a]), 0, 0, 2)
     # 경주장은 speedway.gd에서

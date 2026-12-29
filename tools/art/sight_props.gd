@@ -627,4 +627,232 @@ func plaza_things() -> Dictionary:
 
 func sight() -> Dictionary:
 	var out := {"clk0": tower_grey(), "clk1": tower_ash(), "clk2": tower_mill(), "clk3": tower_iron(), "clk4": tower_pine(), "clk5": tower_red(), "clk6": tower_north(), "clk7": tower_stone(), "clk8": tower_maple(), "clk9": tower_fog()}
-	return out.merged(halt_towers()).merged(plaza_things())
+	return out.merged(halt_towers()).merged(plaza_things()).merged(temple_things())
+
+
+# ---------------------------------------------------------------- 절
+
+const GRAN := "b9b4a6"                 # 화강암
+const GRAN2 := "a39e90"
+const LAMPS := ["f05a7a", "f0b030", "5ab05a", "4a8ad0", "f07a30", "b060c0", "f8f0e0"]
+
+
+## 돌탑의 지붕돌: 밑면은 층층이 들여 깎고, 네 귀가 살짝 들려요
+func slabroof(c: float, h: float, z: float, tall: float, steps := 4, col := GRAN) -> Array:
+	var row: Array = []
+	for i in steps:
+		row.append(sq(c, h * (0.62 + 0.34 * i / steps), z - (steps - i) * 5.0, z - (steps - i - 1) * 5.0 + 0.5, GRAN2, ST))
+	row += [sq(c, h, z, z + 8, col, ST), [c - h, c - h, c + h, c + h, z + 7, z + tall, col, ST, 0.0, 0, 0.52, 0.0, 0.52]]
+	for e: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		row += [rod(Vector3(c + e.x * h * 1.02, c + e.y * h * 1.02, z + 11), Vector3(c + e.x * h * 0.78, c + e.y * h * 0.78, z + tall * 0.4), 0.09, 0.07, 0.0, col)]
+	return row
+
+
+## 꼭대기 장식: 이슬받이, 엎은 그릇, 바퀴들, 구슬
+func finial(c: float, z: float, r: float, col := GRAN2) -> Array:
+	var row: Array = [sq(c, r * 1.1, z, z + r * 20, col, ST), ball(c, c, r, z + r * 14, z + r * 56, col, ST), cz(c, c, r * 0.16, z + r * 40, z + r * 190, "5a5a54")]
+	for i in 4:
+		row.append(cz(c, c, r * (0.86 - i * 0.12), z + r * (64 + i * 22), z + r * (72 + i * 22), col, ST))
+	return row + [ball(c, c, r * 0.4, z + r * 158, z + r * 190, GOLD)]
+
+
+## 돌짐승: 앉아서 고개를 든 해태. 보는 쪽은 화면의 앞(+u +v)
+func haetae() -> Array:
+	var s := "b4b0a4"
+	var hi := "cac5b7"
+	var row: Array = [sq(2, 1.95, 0, 14, GRAN2), sq(2, 1.75, 14, 58, GRAN), sq(2, 1.9, 54, 66, "c8c3b4", ST)]
+	for a: float in [-1.0, 0.0, 1.0]:
+		row += two(2, a - 0.38, a + 0.38, 1.75, 1.8, 22, 48, GRAN2, ST)
+	var f := Vector2(0.7071, 0.7071)      # 앞
+	var g := Vector2(0.7071, -0.7071)     # 옆
+	var at := func(fwd: float, side: float, z: float) -> Vector3: return Vector3(2 + f.x * fwd + g.x * side, 2 + f.y * fwd + g.y * side, z)
+	row += [rod(at.call(-0.7, 0, 92), at.call(0.5, 0, 136), 0.74, 0.66, 0.3, s), rod(at.call(0.5, 0, 136), at.call(0.85, 0, 166), 0.62, 0.56, 0.3, s)]
+	for e: float in [-1.0, 1.0]:
+		row += [rod(at.call(-0.6, e * 0.62, 90), at.call(0.05, e * 0.86, 78), 0.44, 0.36, 0.3, s), rod(at.call(0.05, e * 0.86, 76), at.call(0.55, e * 0.86, 72), 0.24, 0.26, 0.2, s),      # 접은 뒷다리
+			rod(at.call(0.72, e * 0.46, 132), at.call(1.02, e * 0.5, 74), 0.26, 0.22, 0.2, s), rod(at.call(1.0, e * 0.5, 73), at.call(1.3, e * 0.52, 72), 0.24, 0.24, 0.1, hi)]
+	# 머리: 넓적한 코, 부리부리한 눈, 뿔 하나, 곱슬곱슬한 갈기
+	row += [ball(at.call(1.0, 0, 0).x, at.call(1.0, 0, 0).y, 0.76, 150, 206, hi), rod(at.call(1.4, -0.26, 172), at.call(1.4, 0.26, 172), 0.36, 0.36, 0.2, hi), rod(at.call(1.62, -0.12, 184), at.call(1.62, 0.12, 184), 0.17, 0.17, 0.1, hi), rod(at.call(1.5, -0.42, 163), at.call(1.5, 0.42, 163), 0.08, 0.08, 0.0, "4a453c"), rod(at.call(1.28, -0.3, 156), at.call(1.28, 0.3, 156), 0.24, 0.24, 0.1, s)]
+	for e: float in [-1.0, 1.0]:
+		var p: Vector3 = at.call(1.5, e * 0.34, 190)
+		row += [ball(p.x, p.y, 0.19, 182, 198, "f0ece0"), ball(at.call(1.62, e * 0.36, 0).x, at.call(1.62, e * 0.36, 0).y, 0.1, 186, 194, "2a2620"), rod(at.call(1.34, e * 0.14, 201), at.call(1.3, e * 0.6, 206), 0.13, 0.1, 0.1, s), rod(at.call(0.7, e * 0.68, 192), at.call(0.5, e * 0.92, 212), 0.17, 0.08, 0.1, s), spike(at.call(1.5, e * 0.2, 0).x, at.call(1.5, e * 0.2, 0).y, 0.07, 152, 166, "f0ece0", ST)]
+	row += [rod(at.call(1.0, 0, 204), at.call(0.62, 0, 236), 0.17, 0.07, 0.1, hi)]
+	for i in 26:                         # 갈기의 소용돌이
+		var a := TAU * (i % 9) / 9.0
+		var ring_ := i / 9
+		var c: Vector3 = at.call(0.42 - ring_ * 0.26 + cos(a) * 0.12, sin(a) * (0.74 + ring_ * 0.04), 172 + cos(a) * 26 - ring_ * 20)
+		row.append(ball(c.x, c.y, 0.24, c.z - 9, c.z + 9, s if i % 2 else hi))
+	for i in 24:                         # 등의 비늘
+		var c: Vector3 = at.call(-0.95 + (i / 6) * 0.36, -0.55 + (i % 6) * 0.22 + (i / 6 % 2) * 0.11, 118 + (i / 6) * 13 - absf(i % 6 - 2.5) * 5)
+		row.append(ball(c.x, c.y, 0.17, c.z - 7, c.z + 7, hi if i % 2 else s))
+	for i in 5:                          # 말린 꼬리
+		var c: Vector3 = at.call(-1.2 - sin(i * 0.8) * 0.18, (i - 2) * 0.24, 104 + sin(i * 0.9) * 26)
+		row.append(ball(c.x, c.y, 0.27, c.z - 12, c.z + 14, hi))
+	var bell: Vector3 = at.call(1.34, 0, 132)
+	return row + [rod(at.call(0.9, -0.62, 146), at.call(1.3, 0, 138), 0.07, 0.07, 0.0, "a8402c"), rod(at.call(0.9, 0.62, 146), at.call(1.3, 0, 138), 0.07, 0.07, 0.0, "a8402c"), ball(bell.x, bell.y, 0.21, 122, 140, GOLD)]
+
+
+func temple_things() -> Dictionary:
+	var out := {"haetae": haetae()}
+	# 큰 돌탑 (10×10): 나무집을 돌로 옮긴 듯 여러 조각으로 짠 넓은 탑. 네 면에 문, 처마가 얇고 길어요
+	var row: Array = [sq(5, 4.95, 0, 14, GRAN2), sq(5, 4.4, 12, 40, GRAN), sq(5, 4.6, 36, 46, "c8c3b4", ST)] + two(5, -0.9, 0.9, 4.4, 4.95, 14, 26, GRAN2, ST) + two(5, -0.9, 0.9, 4.4, 4.68, 24, 38, GRAN2, ST)
+	var z := 46.0
+	for i in 6:
+		var h := 3.35 - i * 0.36
+		var tall := 96.0 if i == 0 else 40.0 - i * 2.0
+		row += [sq(5, h - 0.14, z, z + tall, "aaa597", ST)]
+		for j in 4:                      # 층마다 네 기둥과 그 위의 가로돌
+			row += two(5, -h + j * (h * 2.0 - 0.36) / 3.0, -h + 0.36 + j * (h * 2.0 - 0.36) / 3.0, h - 0.2, h + 0.02, z, z + tall, "c4bfb0", ST)
+		row += two(5, -h, h, h - 0.2, h + 0.06, z + tall - 9, z + tall, "c4bfb0", ST)
+		if i == 0:
+			row += two(5, -0.62, 0.62, h - 0.1, h + 0.05, z, z + 74, "1e1c18", O) + two(5, -0.85, -0.62, h - 0.1, h + 0.1, z, z + 78, "c8c3b4", ST) + two(5, 0.62, 0.85, h - 0.1, h + 0.1, z, z + 78, "c8c3b4", ST)
+		z += tall + 15.0
+		row += slabroof(5, h + 1.05, z, 30.0, 3, "c0bbac")
+		z += 27.0
+	out["pgmir"] = row + finial(5, z, 0.62)
+	# 삼층석탑 (6×6): 두 겹 받침, 날씬한 몸돌 셋, 밑면이 다섯 층인 지붕돌
+	row = [sq(3, 2.95, 0, 12, GRAN2), sq(3, 2.45, 12, 46, GRAN), sq(3, 2.65, 44, 53, "c8c3b4", ST), sq(3, 1.95, 53, 104, GRAN), sq(3, 2.15, 102, 112, "c8c3b4", ST)]
+	for e: Array in [[2.45, 12.0, 44.0], [1.95, 53.0, 102.0]]:
+		for a: float in [-1.0, -0.34, 0.34, 1.0]:
+			row += two(3, a * (e[0] - 0.17) - 0.15, a * (e[0] - 0.17) + 0.15, e[0] - 0.05, e[0] + 0.05, e[1], e[2], "c8c3b4", ST)
+	z = 112.0
+	for i in 3:
+		var h := 1.45 - i * 0.2
+		var tall: float = [76.0, 30.0, 26.0][i]
+		row += [sq(3, h, z, z + tall, "bdb8a9", ST)]
+		for a: float in [-1.0, 1.0]:
+			row += two(3, a * (h - 0.14) - 0.14, a * (h - 0.14) + 0.14, h - 0.05, h + 0.05, z, z + tall, "cbc6b8", ST)
+		z += tall + 25.0
+		row += slabroof(3, 2.2 - i * 0.27, z, 32.0, 5, "c4bfb0")
+		z += 27.0
+	out["pgsk"] = row + finial(3, z, 0.5)
+	# 층계 넷을 두른 화려한 돌탑 (7×7): 네모난 받침에 층계 넷, 기둥으로 띄운 네모 지붕, 팔각 난간, 꽃잎
+	row = [sq(3.5, 2.6, 0, 50, GRAN), sq(3.5, 2.8, 46, 56, "c8c3b4", ST)] + two(3.5, -0.8, 0.8, 2.6, 3.45, 0, 14, GRAN2, ST) + two(3.5, -0.8, 0.8, 2.6, 3.15, 12, 30, GRAN2, ST) + two(3.5, -0.8, 0.8, 2.6, 2.9, 28, 46, GRAN2, ST) + two(3.5, -1.0, -0.8, 2.6, 3.5, 0, 34, "c8c3b4", ST) + two(3.5, 0.8, 1.0, 2.6, 3.5, 0, 34, "c8c3b4", ST)
+	row += corners(3.5, 1.7, func(u: float, v: float) -> Array: return [b(u - 0.28, v - 0.28, u + 0.28, v + 0.28, 56, 128, GRAN, ST), b(u - 0.5, v - 0.5, u + 0.5, v + 0.5, 116, 128, GRAN2, ST)])
+	row += [cz(3.5, 3.5, 0.6, 56, 128, GRAN2, ST), sq(3.5, 2.6, 128, 142, "c8c3b4", ST)] + rail(3.5, 3.5, 1.9, 160, 16, "c4bfb0")
+	for i in 8:
+		var d := Vector2.from_angle(TAU * i / 8.0 + 0.39)
+		row += [cz(3.5 + d.x * 1.9, 3.5 + d.y * 1.9, 0.12, 142, 172, "c8c3b4", ST), cz(3.5 + d.x * 1.0, 3.5 + d.y * 1.0, 0.14, 142, 198, GRAN, ST), rod(Vector3(3.5 + d.x * 0.6, 3.5 + d.y * 0.6, 236), Vector3(3.5 + d.x * 1.35, 3.5 + d.y * 1.35, 252), 0.2, 0.26, 0.1, "c8c3b4")]
+	row += [cz(3.5, 3.5, 1.75, 196, 206, "c8c3b4", ST), cz(3.5, 3.5, 0.75, 204, 236, GRAN, ST), cz(3.5, 3.5, 1.3, 250, 260, "c8c3b4", ST), cz(3.5, 3.5, 0.55, 258, 292, GRAN, ST), trunk(2.0, 0.9, 292, 322, 3.5, 3.5, "c4bfb0", ST)]
+	out["pgda"] = row + finial(3.5, 318, 0.55)
+	# 오층석탑 (5×5): 좁고 낮은 받침 위로 늘씬하게
+	row = [sq(2.5, 2.45, 0, 10, GRAN2), sq(2.5, 1.75, 10, 40, GRAN), sq(2.5, 1.95, 38, 48, "c8c3b4", ST)]
+	z = 48.0
+	for i in 5:
+		var h := 1.25 - i * 0.13
+		var tall := 84.0 if i == 0 else 26.0
+		row += [sq(2.5, h, z, z + tall, "b5b0a1", ST)]
+		for a: float in [-1.0, 1.0]:
+			row += two(2.5, a * (h - 0.13) - 0.13, a * (h - 0.13) + 0.13, h - 0.05, h + 0.05, z, z + tall, "c8c3b4", ST)
+		z += tall + 12.0
+		row += slabroof(2.5, 2.0 - i * 0.2, z, 22.0, 2, "c4bfb0")
+		z += 19.0
+	out["pgjn"] = row + finial(2.5, z, 0.42)
+	# 누군가 하나씩 얹은 돌무더기
+	row = []
+	for i in 13:
+		var a := i * 2.4
+		var r := 0.74 * (1.0 - i / 14.0)
+		row.append([1 - r + cos(a) * 0.1, 1 - r * 0.8 + sin(a) * 0.1, 1 + r + cos(a) * 0.1, 1 + r * 0.8 + sin(a) * 0.1, i * 8.0 - 3, i * 8.0 + 8.5, ["a39e90", "8f8a7c", "b9b4a6"][i % 3], RK, 0.2, 3])
+	out["cairn"] = row
+	# 거북이 등에 선 비석 (4×4)
+	row = [sq(2, 1.95, 0, 10, GRAN2), [0.35, 0.5, 3.4, 3.5, 6, 66, "a8a394", ST, 0.0, 3], cz(2, 2, 1.5, 10, 24, "b9b4a6", ST), rod(Vector3(3.0, 2.6, 34), Vector3(3.6, 3.3, 62), 0.36, 0.34, 0.2, "b4b0a4"), ball(3.7, 3.4, 0.42, 50, 80, "c4bfb0"), ball(3.95, 3.35, 0.09, 66, 74, "2a2620"), ball(3.6, 3.75, 0.09, 66, 74, "2a2620"), b(1.0, 1.7, 2.9, 2.2, 56, 190, "8d897d", ST, 0.02)]
+	for i in 18:
+		row.append(b(1.25 + (i % 3) * 0.55, 2.2, 1.5 + (i % 3) * 0.55, 2.23, 78 + (i / 3) * 17, 88 + (i / 3) * 17, "55524a", O))
+	for e: Vector2 in [Vector2(0.7, 3.4), Vector2(3.4, 0.8), Vector2(2.6, 3.6)]:
+		row.append(ball(e.x, e.y, 0.36, 6, 24, "b4b0a4"))
+	for i in 7:                          # 비석 머리의 용
+		row.append(ball(1.0 + i * 0.32, 1.95, 0.34, 184 + sin(i * 1.1) * 8, 214 + sin(i * 1.1) * 8, "b9b4a6" if i % 2 else "a39e90"))
+	out["turtlestele"] = row
+	# 기와를 얹은 흙담 (8×1)
+	row = [b(0, 0.18, 8, 0.82, 0, 18, GRAN2, BD, 0.02), b(0, 0.24, 8, 0.76, 16, 58, "d8bc94", BD), b(0, 0.22, 8, 0.78, 30, 33, "8f8a7c", ST), b(0, 0.22, 8, 0.78, 44, 47, "8f8a7c", ST), roof(0, -0.05, 8, 1.05, 57, 78, "4a5159", 1, RF, 0.7), cu(0, 8, 0.5, 76, 0.13, "5f666e")]
+	for i in 32:                         # 수키와의 골과 막새
+		var u := 0.125 + i * 0.25
+		row += [rod(Vector3(u, 0.5, 76), Vector3(u, 1.06, 60), 0.055, 0.06, 0.0, "5a6169"), rod(Vector3(u, 0.5, 76), Vector3(u, -0.06, 60), 0.055, 0.06, 0.0, "5a6169"), ball(u, 1.07, 0.07, 57, 63, "8a9098")]
+	out["giwawall"] = row
+	# 무지개다리의 옆면과 난간 (16×2): 물가에 세워요
+	for n in 2:                          # 0 앞쪽(아치가 보여요), 1 뒤쪽(난간만)
+		row = []
+		var arc := func(t: float) -> float: return sin(PI * t) * 46.0
+		for i in 32:
+			var t := (i + 0.5) / 32.0
+			var u := i * 0.5
+			var under: float = maxf(0.0, 1.0 - pow((t - 0.5) / 0.2, 2.0))
+			var low := sqrt(under) * 40.0 if under > 0.0 else 0.0
+			var side := maxf(0.0, 1.0 - pow((absf(t - 0.5) - 0.32) / 0.07, 2.0))
+			low = maxf(low, sqrt(side) * 16.0)
+			if n == 0:
+				row += [b(u, 0.5, u + 0.5, 1.3, low, arc.call(t) + 6, "a9a496" if i % 2 else "b4afa1", ST)]
+				if low > 0.0:
+					row.append(b(u, 0.5, u + 0.5, 0.56, -2, low, "1a2426", O))
+			row += [b(u, 0.7, u + 0.5, 1.5, arc.call(t) + 2, arc.call(t) + 9, "c8c3b4", ST), b(u, 0.9, u + 0.5, 1.2, arc.call(t) + 28, arc.call(t) + 35, "c8c3b4", ST, 0.02)]
+			if i % 4 == 0 or i == 31:
+				row += [b(u, 0.8, u + 0.36, 1.3, arc.call(t) + 6, arc.call(t) + 42, "bdb8a9", ST, 0.02), ball(u + 0.18, 1.05, 0.22, arc.call(t) + 40, arc.call(t) + 56, "d0cbbd")]
+		if n == 0:
+			row += [ball(8.0, 1.5, 0.34, 28, 48, "c8c3b4"), ball(8.0, 1.75, 0.2, 26, 38, "b4afa1")]      # 아치 꼭대기의 용머리
+		out["bridgeside%d" % n] = row
+	# 낮은 돌난간 (4×1)
+	row = [b(0, 0.3, 4, 0.7, 0, 7, "b4afa1", ST), b(0, 0.38, 4, 0.62, 20, 27, "c8c3b4", ST, 0.03)]
+	for i in 5:
+		row += [b(minf(i * 1.0, 3.7), 0.32, minf(i * 1.0, 3.7) + 0.3, 0.68, 4, 34, "bdb8a9", ST, 0.02), ball(minf(i * 1.0, 3.7) + 0.15, 0.5, 0.17, 32, 43, "d0cbbd")]
+	out["stonerail"] = row
+	# 연꽃밭 셋 (6×5): 물 위에 떠요
+	for n in 2:
+		row = lilies(0.2, 0.2, 5.8, 4.8, 3.0, 30, 11 + n * 7)
+		for i in 7:                      # 물 위로 솟은 잎과 봉오리
+			var u := 0.8 + fposmod(i * 0.7549 + n * 0.4, 1.0) * 4.4
+			var v := 0.7 + fposmod(i * 0.5698 + n * 0.3, 1.0) * 3.6
+			row += [cz(u, v, 0.04, 0, 24 + i * 3 % 9, "5a8a4a"), trunk(0.12, 0.52, 22 + i * 3 % 9, 29 + i * 3 % 9, u, v, "5f9a52", O)]
+			if i % 2:
+				row += [cz(u + 0.4, v + 0.2, 0.03, 0, 36, "5a8a4a")]
+				for j in 7:
+					var a := TAU * j / 7.0
+					row.append(rod(Vector3(u + 0.4, v + 0.2, 36), Vector3(u + 0.4 + cos(a) * 0.26, v + 0.2 + sin(a) * 0.26, 49), 0.12, 0.03, 0.0, "f08ab0" if (i + n) % 3 else "fff4f6"))
+		out["lotusbed%d" % n] = row
+	# 물에 띄운 연꽃 등 (2×2)
+	row = [cz(1, 1, 0.75, 0, 3, "4f8a4a", O), cz(1, 1, 0.16, 6, 22, "ffe6a0", X)]
+	for k in 2:
+		for j in 9:
+			var a := TAU * j / 9.0 + k * 0.35
+			row.append(rod(Vector3(1 + cos(a) * 0.2, 1 + sin(a) * 0.2, 4), Vector3(1 + cos(a) * (0.72 - k * 0.24), 1 + sin(a) * (0.72 - k * 0.24), 17 + k * 8), 0.17, 0.05, 0.05, "f27aa6" if k == 0 else "ffc0d4"))
+	row = row.map(func(e: Array) -> Array:
+		if e[0] is Vector3:
+			e[5] = X
+		return e)
+	out["lotusglow"] = row
+	# 줄에 매단 연등 (12×1)
+	row = [cz(0.2, 0.5, 0.09, 0, 132, "7a3a2a", W), cz(11.8, 0.5, 0.09, 0, 132, "7a3a2a", W), cz(0.2, 0.5, 0.24, 0, 8, GRAN, ST), cz(11.8, 0.5, 0.24, 0, 8, GRAN, ST), ball(0.2, 0.5, 0.15, 130, 142, GOLD), ball(11.8, 0.5, 0.15, 130, 142, GOLD)]
+	for k in 2:
+		var hang := func(t: float) -> float: return 130.0 - k * 34.0 - sin(PI * t) * 12.0
+		for i in 12:
+			var t := i / 12.0
+			row.append(rod(Vector3(0.2 + t * 11.6, 0.5, hang.call(t)), Vector3(0.2 + (t + 1 / 12.0) * 11.6, 0.5, hang.call(t + 1 / 12.0)), 0.025, 0.025, 0.0, INK))
+			if i < 12 - k:
+				var u := 0.2 + (t + (0.5 + k * 0.5) / 12.0) * 11.6
+				var zz: float = hang.call(t + 0.5 / 12.0)
+				var col: String = LAMPS[(i * 3 + k * 2) % 7]
+				row += [ball(u, 0.5, 0.36, zz - 26, zz - 3, col, X), cz(u, 0.5, 0.17, zz - 5, zz - 1, "3a2a20", W), cz(u, 0.5, 0.15, zz - 28, zz - 25, GOLD), cz(u, 0.5, 0.04, zz - 38, zz - 27, "d83a3a", C)]
+	out["lampline"] = row
+	# 연등으로 쌓은 탑 (4×4)
+	row = [cz(2, 2, 1.8, 0, 12, GRAN, ST), cz(2, 2, 0.14, 10, 250, "7a3a2a", W)]
+	for i in 7:
+		var r := 1.7 - i * 0.22
+		var zz := 34.0 + i * 31.0
+		row.append(cz(2, 2, r, zz + 21, zz + 23, "7a3a2a", W))
+		var many := maxi(4, 14 - i * 2)
+		for j in many:
+			var a := TAU * j / many + i * 0.3
+			row.append(ball(2 + cos(a) * r, 2 + sin(a) * r, 0.36 - i * 0.015, zz - 3, zz + 20, LAMPS[(j + i * 2) % 7], X))
+	for j in 9:
+		var a := TAU * j / 9.0
+		row.append(rod(Vector3(2, 2, 246), Vector3(2 + cos(a) * 0.62, 2 + sin(a) * 0.62, 276), 0.24, 0.06, 0.05, "f27aa6"))
+	row = row.map(func(e: Array) -> Array:
+		if e[0] is Vector3:
+			e[5] = X
+		return e)
+	out["lamptower"] = row + [ball(2, 2, 0.24, 256, 280, "ffe6a0", X)]
+	# 육각 비단등을 매단 등대 (2×2)
+	row = [cz(1, 1, 0.6, 0, 12, GRAN, ST), cz(1, 1, 0.11, 10, 168, "8e3a2a", W), hip(0.2, 0.2, 1.8, 1.8, 164, 186, "454c54", RF), ball(1, 1, 0.14, 182, 196, GOLD)]
+	for e: Vector2 in [Vector2(0.72, 0), Vector2(-0.72, 0), Vector2(0, 0.72), Vector2(0, -0.72)]:
+		row += [rod(Vector3(1, 1, 152), Vector3(1 + e.x, 1 + e.y, 156), 0.05, 0.05, 0.0, "8e3a2a"), cz(1 + e.x, 1 + e.y, 0.32, 104, 140, "ff9a4a", X), cz(1 + e.x, 1 + e.y, 0.38, 138, 146, "8e3a2a", W, 0.3), cz(1 + e.x, 1 + e.y, 0.36, 99, 105, "8e3a2a", W), cz(1 + e.x, 1 + e.y, 0.06, 80, 100, "d83a3a", C), cz(1 + e.x, 1 + e.y, 0.34, 119, 124, "d83a3a", O)]
+	out["silklamp"] = row
+	return out

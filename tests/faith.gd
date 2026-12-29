@@ -56,7 +56,7 @@ func climb(_m) -> void:
 		var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, one["at"] + Vector2i(i % size.x, i / size.x)); slow = maxi(slow, Time.get_ticks_msec() - t0); gather(s, tiles, things); loot += s.loot.size()
 	var at := func(u: float, v: float) -> Vector2i: return Vector2i(Airport.spot(one, u + 0.5, v + 0.5).floor())
 	var seen := reach(tiles, at.call(160, 2))
-	for e in [["the gate", 160, 40], ["the first stairs", 160, 67], ["the hall of kings", 160, 92], ["the second stairs", 160, 126], ["the courtyard", 160, 150], ["the main hall", 160, 186], ["the living quarters", 112, 150], ["the kitchen", 206, 152], ["the third stairs", 160, 211], ["the Buddha", 160, 238], ["the summit", 160, 332]]:
+	for e in [["the gate", 160, 16], ["the arched bridge", 160, 32], ["the west pavilion", 88, 34], ["the east pavilion", 238, 35], ["a small stone bridge", 53, 34], ["the first stairs", 160, 67], ["the hall of kings", 160, 92], ["the second stairs", 160, 126], ["the courtyard", 160, 150], ["the main hall", 160, 186], ["the living quarters", 112, 150], ["the kitchen", 206, 152], ["the third stairs", 160, 211], ["the Buddha", 160, 238], ["the summit", 160, 332]]:
 		var hit := 0
 		for y in range(-3, 4): for x in range(-3, 4): hit += int(seen.has(at.call(e[1] + x, e[2] + y)))
 		ok(hit > 12, "%s can be reached (%d)" % [e[0], hit])
@@ -65,6 +65,20 @@ func climb(_m) -> void:
 		if p.relief.sheer(Vector2i(x, y)): sheer += 1; open += int(seen.has(Vector2i(x, y)))
 	ok(sheer > 300 and open == 0, "%d cells of cliff and wall, %d of them walkable" % [sheer, open])
 	var count := func(id: String) -> int: return things.values().filter(func(t): return t == id).size()
+	ok(count.call("pgmir") == 2 and count.call("pgsk") >= 4 and count.call("pgda") == 2 and count.call("pgjn") >= 3 and count.call("haetae") == 2, "stone pagodas: %d great, %d of three tiers, %d ornate, %d slim, and %d haetae at the gate" % [count.call("pgmir"), count.call("pgsk"), count.call("pgda"), count.call("pgjn"), count.call("haetae")])
+	var pond := {}; var queue: Array = [at.call(28, 36)]; var wide := 0
+	while not queue.is_empty():          # 물 위의 연꽃 밑도 물이고, 다리 밑으로도 흘러요
+		var c: Vector2i = queue.pop_back()
+		if pond.has(c): continue
+		pond[c] = true; wide += int(tiles.get(c, "#") == "~")
+		for d in WorldMap.DIRS:
+			var q := Airport.local(one, c + d)
+			if Temple.wet(q.x + 0.5, q.y + 0.5): queue.append(c + d)
+	ok(wide > 2500 and pond.has(at.call(292, 34)) and pond.has(at.call(182, 32)), "one water from pond to pond, %d cells of it open" % wide)
+	var lamps := 0
+	for id in Lanterns.KINDS: lamps += count.call(id)
+	ok(count.call("lotusbed0") + count.call("lotusbed1") >= 12 and count.call("lotusglow") >= 20 and lamps >= 80 and count.call("giwawall") >= 20, "%d lotus beds, %d lanterns, %d lengths of tiled wall" % [count.call("lotusbed0") + count.call("lotusbed1"), lamps, count.call("giwawall")])
+	ok(count.call("bridgeside0") == 1 and count.call("bridgeside1") == 1 and count.call("stonerail") >= 20 and Temple.SIGNS.values().all(func(t): return RegEx.create_from_string("^[\\x{4E00}-\\x{9FFF}]+$").search(t) != null), "stone bridges, and every board in Chinese")
 	ok(count.call("bigbuddha") == 1 and count.call("goldtriad") == 1 and Themes.SIZE["bigbuddha"][2] > 1000, "one great Buddha, taller than a tower"); ok(range(4).all(func(i): return count.call("king%d" % i) == 1), "four guardian kings"); ok(loot >= 6 and slow < 1500, "%d finds, %d ms at worst" % [loot, slow]); await process_frame
 ## 교회 스물하나: 앞마당에서 본당과 제단까지 걸어가고, 의자와 묘지가 있고, 생김새가 모두 달라요
 func rooms0(_m) -> void: await _rooms(0, 11)
@@ -94,3 +108,4 @@ func walk(m) -> void:
 	var c: Vector2i = w.cell_of(p.position); ok(w.relief.at(c.x, c.y) > 500.0 and w.walkable(c, 0), "standing in the courtyard, %d px up" % w.relief.at(c.x, c.y))
 	var s: Vector2 = w.iso_t(c.x + 0.5, c.y + 0.5); ok(w.from_iso(s).distance_to(w.center_of(c)) < 6.0, "the pointer lands on the same cell")
 	var up := (Airport.spot(one, 160, 210) - Airport.spot(one, 160, 205)).normalized(); var on := Airport.spot(one, 160.5, 208.5) * WorldMap.TILE; ok(w.relief.pace(on, up) < 0.95 and w.relief.pace(p.position, up) > 0.99, "slower on the stairs (%.2f)" % w.relief.pace(on, up))
+	var lit := Lanterns.lights(w, p.position); ok(lit.size() >= 6 and float(lit[0][4]) > 1.0, "%d lanterns around the courtyard" % lit.size())

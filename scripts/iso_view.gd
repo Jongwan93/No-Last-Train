@@ -407,7 +407,7 @@ func _draw_shade() -> void:
 				var a := i * RINGS + k
 				var b := ((i + 1) % n) * RINGS + k
 				_shade_order.append_array([a, b, b + 1, a, b + 1, a + 1])
-	var murk := _murk * (1.0 - 0.78 * midway.glare * world.darkness) if midway != null else _murk      # 불이 환한 놀이동산에서는 그늘이 옅어요
+	var murk := _murk * (1.0 - 0.78 * maxf(midway.glare, Lanterns.glare) * world.darkness) if midway != null else _murk      # 불이 환한 놀이동산과 등을 건 절에서는 그늘이 옅어요
 	var far := lerpf(DARK_FAR.x, DARK_FAR.y, world.darkness) * murk
 	var rear := lerpf(DARK_BACK.x, DARK_BACK.y, world.darkness) * murk
 	var pts := PackedVector2Array()
@@ -678,6 +678,7 @@ func _draw_layer() -> void:
 	_draw_corpses()
 	for u: Node in under:
 		u.draw_on(self)
+	Lanterns.glow(self)
 	_flush()
 	_draw_drops()
 	if world.floors.now == 0:
@@ -2930,6 +2931,8 @@ func _draw_mach(cell: Vector2i, t: String, sec: Sector, body: Vector2, veil: boo
 		_put_prop(cell, t, seen, _mach_light(main, Plants.span(id, int(one["rot"]))))
 		if id == "flare" and cell == main:
 			Plants.draw_flame(self, main, _time)
+		elif cell == main and Lanterns.KINDS.has(id):
+			Lanterns.shine(self, main, id, int(one["rot"]))
 		return
 	var up := _high_of(one) if t == "J" and veil and absf(_iso_t(cell.x + 0.5, cell.y + 0.5).x - body.x) < 50.0 else 0.0
 	_put_prop(cell, t, 0.35 if up > 0.0 and _covers(cell, up, body) else 1.0)

@@ -775,7 +775,7 @@ func _update_street_lamps() -> void:
 	var flood := forts.floodlights() if forts != null and world.darkness > 0.05 else ([] as Array[Vector2i])
 	on = flood + on
 	var below := underground.lamps()
-	var fairs := midway.lights() + funfair.lights() if world.darkness > 0.05 and world.floors.now == 0 else ([] as Array[Array])
+	var fairs := midway.lights() + funfair.lights() + Lanterns.lights(world, player.position) if world.darkness > 0.05 and world.floors.now == 0 else ([] as Array[Array])
 	for i in STREET_LAMPS:
 		var l := street_lamps[i]
 		if world.deep:

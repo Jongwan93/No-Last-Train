@@ -74,7 +74,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary, plan: Re
 			var what := floor_of[y * 64 + x] if x < 64 else 255
 			if x > 0 and what != floor_of[y * 64 + from]:
 				var was := floor_of[y * 64 + from]
-				if was != Airport.GRASS and was != KEEP:
+				if was != Airport.GRASS and was != KEEP and was != Harbor.WATER:
 					s._paint.append([Rect2i(s.ox + from, s.oy + y, x - from, 1), Sector.ASPHALT if was in [Airport.ROAD, Airport.LOT] else Sector.WALK])
 				from = x
 			if x == 64:
@@ -82,7 +82,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary, plan: Re
 			var i := y * 64 + x
 			if what == KEEP:
 				continue
-			s.tiles[i] = "," if what == Airport.GRASS else "."
+			s.tiles[i] = "," if what == Airport.GRASS else ("~" if what == Harbor.WATER else ".")
 			if mask[i] == 1:
 				var c := Vector2i(s.ox + x, s.oy + y)
 				s.set_tile(c, "J")
@@ -192,7 +192,7 @@ static func tint(one: Dictionary, c: Vector2i) -> Color:
 	for b: Dictionary in book(one)["blocks"]:
 		if (b["r"] as Rect2i).has_point(p) and not b.has("lift"):
 			return Color(b.get("tint", "8a9094"))
-	return {Airport.GRASS: Color("7f9a5c"), Airport.ROAD: Color("8d8a80"), Airport.LOT: Color("9a978e"), Stations.BALLAST: Color("7d766b")}.get(surf(one, p.x, p.y), Color("c4bfb0"))
+	return {Airport.GRASS: Color("7f9a5c"), Airport.ROAD: Color("8d8a80"), Airport.LOT: Color("9a978e"), Stations.BALLAST: Color("7d766b"), Harbor.WATER: Color("4f86a0")}.get(surf(one, p.x, p.y), Color("c4bfb0"))
 
 
 static func mask_at(one: Dictionary, c: Vector2i) -> int:
@@ -541,7 +541,9 @@ static func _roof(v: IsoView, b: Dictionary, c: Vector2i, uv: Array[Vector2], z:
 		"slate":
 			v._m.line(level[0], level[1], col.darkened(0.22), 1.3)
 			v._m.line((pts[0] + pts[1]) * 0.5, (pts[2] + pts[3]) * 0.5, col.darkened(0.1), 0.8)
-		"tile", "giwa":
+		"giwa":
+			_tiles(v, b, uv, pts, col, across_x)
+		"tile":
 			for i in 3:
 				var k := (i + 0.5) / 3.0
 				v._m.line((level[0] as Vector2).lerp(level[1], k), (slope[1] as Vector2).lerp(far[1], k), col.darkened(0.3) if i % 2 else col.lightened(0.12), 2.2)
@@ -551,6 +553,80 @@ static func _roof(v: IsoView, b: Dictionary, c: Vector2i, uv: Array[Vector2], z:
 				v._m.poly(PackedVector2Array([g + Vector2(-13, 0), g + Vector2(0, 7), g + Vector2(0, -14), g + Vector2(-13, -21)]), Color("a7adae"))
 				v._m.poly(PackedVector2Array([g + Vector2(0, 7), g + Vector2(13, 0), g + Vector2(13, -21), g + Vector2(0, -14)]), Color("7f8688"))
 				v._m.poly(PackedVector2Array([g + Vector2(-13, -21), g + Vector2(0, -14), g + Vector2(13, -21), g + Vector2(0, -28)]), Color("c5cacb"))
+
+
+## 기와 한 칸: 골을 따라 볼록한 수키와 세 줄, 겹친 이음매, 처마 끝의 막새, 회를 바른 굵은 용마루와 귀마루
+static func _tiles(v: IsoView, b: Dictionary, uv: Array[Vector2], pts: PackedVector2Array, col: Color, across_x: bool) -> void:
+	var r: Rect2i = b["r"]
+	var at := (uv[0] + uv[2]) * 0.5
+	var du := minf(at.x - r.position.x, r.end.x - at.x)
+	var dv := minf(at.y - r.position.y, r.end.y - at.y)
+	var down_y := (dv < du) == across_x      # 골이 화면의 y를 따라 내려가는지
+	var a: Array = [pts[0], pts[1], pts[3], pts[2]] if down_y else [pts[0], pts[3], pts[1], pts[2]]
+	for i in 3:
+		var k := i / 3.0
+		v._m.line((a[0] as Vector2).lerp(a[1], k), (a[2] as Vector2).lerp(a[3], k), col.darkened(0.42), 3.2)
+		k += 1.0 / 6.0
+		var p: Vector2 = (a[0] as Vector2).lerp(a[1], k)
+		var q: Vector2 = (a[2] as Vector2).lerp(a[3], k)
+		v._m.line(p, q, col.lightened(0.1), 5.0)
+		v._m.line(p + Vector2(0, -1.2), q + Vector2(0, -1.2), col.lightened(0.3), 1.5)
+	for i in 2:
+		var k := i * 0.5
+		v._m.line((a[0] as Vector2).lerp(a[2], k), (a[1] as Vector2).lerp(a[3], k), Color(0.05, 0.06, 0.08, 0.34), 1.3)
+	var d := minf(du, dv)
+	if d < 1.0:                          # 막새: 처마의 끝에 늘어선 둥근 기와
+		var u_side := du < dv
+		var low := (at.x - r.position.x < 1.0) if u_side else (at.y - r.position.y < 1.0)
+		var rim: Array[int] = []
+		for i in 4:
+			var far := (uv[i].x if u_side else uv[i].y) - float((r.position.x if low else r.end.x) if u_side else (r.position.y if low else r.end.y))
+			if absf(far) < 0.1:
+				rim.append(i)
+		if rim.size() == 2:
+			for i in 3:
+				var e := pts[rim[0]].lerp(pts[rim[1]], (i + 0.5) / 3.0)
+				v._m.circle(e + Vector2(0, 1), 4.0, col.darkened(0.35))
+				v._m.circle(e + Vector2(0, 1), 2.7, Color("b4bab8"))
+	var bone := col.lightened(0.16)
+	var lime := Color("e6e2d4")
+	var half := mini(r.size.x, r.size.y) * 0.5
+	if absf(du - dv) < 0.1:              # 귀마루: 귀에서 용마루까지
+		var out := 0
+		for i in 4:
+			var near := minf(uv[i].x - r.position.x, r.end.x - uv[i].x) + minf(uv[i].y - r.position.y, r.end.y - uv[i].y)
+			if near < minf(uv[out].x - r.position.x, r.end.x - uv[out].x) + minf(uv[out].y - r.position.y, r.end.y - uv[out].y):
+				out = i
+		var p := pts[out] - Vector2(0, 3)
+		var q := pts[(out + 2) % 4] - Vector2(0, 3)
+		v._m.line(p + Vector2(0, 5), q + Vector2(0, 5), col.darkened(0.45), 9.0)
+		v._m.line(p, q, bone, 8.0)
+		v._m.line(p + Vector2(0, 2), q + Vector2(0, 2), lime, 2.0)
+		if d < 1.0:                      # 귀 끝에 앉은 잡상
+			for i in 3:
+				var g := p.lerp(q, 0.12 + i * 0.36) - Vector2(0, 4)
+				v._m.poly(PackedVector2Array([g + Vector2(-3, 0), g + Vector2(-2, -9), g + Vector2(2, -10), g + Vector2(3, 0)]), col.darkened(0.2))
+	if d > half - 1.0:                   # 용마루
+		var top: Array[int] = []
+		var flat_u := r.size.x >= r.size.y
+		for i in 4:
+			if absf((uv[i].y - r.position.y if flat_u else uv[i].x - r.position.x) - half) < 0.1:
+				top.append(i)
+		if top.size() == 2:
+			var p := pts[top[0]] - Vector2(0, 7)
+			var q := pts[top[1]] - Vector2(0, 7)
+			v._m.line(p + Vector2(0, 7), q + Vector2(0, 7), col.darkened(0.45), 8.0)
+			v._m.line(p, q, bone, 12.0)
+			v._m.line(p + Vector2(0, 3), q + Vector2(0, 3), lime, 2.4)
+			v._m.line(p - Vector2(0, 5), q - Vector2(0, 5), col.lightened(0.34), 2.0)
+			for i in 2:                  # 끝에 세운 망새
+				var g := uv[top[i]]
+				var end := minf(g.x - r.position.x, r.end.x - g.x) if flat_u else minf(g.y - r.position.y, r.end.y - g.y)
+				if absf(end - half) < 0.1:
+					var e := pts[top[i]] - Vector2(0, 8)
+					var away := (e - (pts[top[1 - i]] - Vector2(0, 8))).normalized()
+					v._m.poly(PackedVector2Array([e - away * 12.0 + Vector2(0, 4), e + away * 5.0 + Vector2(0, 6), e + away * 12.0 - Vector2(0, 15), e + away * 3.0 - Vector2(0, 25), e - away * 6.0 - Vector2(0, 9)]), bone)
+					v._m.line(e + away * 10.0 - Vector2(0, 14), e - Vector2(0, 2), lime, 2.0)
 
 
 # ---------------------------------------------------------------- 벽의 생김새
