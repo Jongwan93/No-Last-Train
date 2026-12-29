@@ -560,7 +560,38 @@ func _park(rng: RandomNumberGenerator, flags: int) -> void:
 		elif r < 0.13 and tile_at(road_cell) == ".":
 			_add_vehicle(rng, "any", road_cell, along, 0.4)
 	_shore_boat(rng)
+	_precinct()
 	_trailers()
+
+
+## 동네의 경찰서와 소방서 앞에는 순찰차와 소방차가 서 있어요. 난수를 따로 써요
+func _precinct() -> void:
+	if not place in ["police", "fire"]:
+		return
+	var own := RandomNumberGenerator.new()
+	own.seed = hash([key, "precinct"])
+	var kinds: Array = ["police", "police", "police", "police"] if place == "police" else ["firetruck", "firetruck", "ambulance"]
+	for b in buildings:
+		if b["type"] != Places.LIST[place]["type"]:
+			continue
+		var r := Buildings.rect_of(b)
+		var spots: Array = []            # 길가에 나란히. 화면에서 보이는 남쪽과 동쪽 벽 앞이 먼저예요
+		for off in range(2, 6):
+			for x in range(r.position.x - 1, r.end.x + 2):
+				spots.append([off, Vector2i(x, r.end.y + off - 1), 0.0])
+				spots.append([off + 5, Vector2i(x, r.position.y - off), 0.0])
+			for y in range(r.position.y - 1, r.end.y + 2):
+				spots.append([off, Vector2i(r.end.x + off - 1, y), PI * 0.5])
+				spots.append([off + 5, Vector2i(r.position.x - off, y), PI * 0.5])
+		spots.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0])
+		for e: Array in spots:
+			if kinds.is_empty():
+				return
+			var c: Vector2i = e[1]
+			if not has(c - Vector2i(3, 3)) or not has(c + Vector2i(3, 3)) or tile_at(c) != "." or _vehicle_near(c, 5.4 if place == "fire" else 3.8) or not _room_for(kinds[0], c, e[2]):
+				continue
+			_add_vehicle(own, kinds.pop_front(), c, e[2] + (PI if own.randf() < 0.5 else 0.0), 0.12)
+		return
 
 
 ## 가끔 짐차 뒤에 트레일러가 서 있어요. 난수를 따로 써서 다른 것들의 자리는 그대로예요

@@ -16,7 +16,7 @@ const WALL := 1                        # 칸의 갈래: 1 바깥벽, 2 칸막이
 const PART := 2
 const POST := 3
 const KEEP := 10                       # 바닥의 갈래: 도시의 길이 지나는 자리라 손대지 않아요
-const KINDS := {"rail": "", "cop": "", "fire": "", "jail": "", "temple": "", "church": "", "mall": ""}
+const KINDS := {"rail": "", "cop": "", "fire": "", "jail": "", "temple": "", "church": "", "mall": "", "elem": "", "mid": "", "high": ""}
 
 static var _books := {}
 static var _sheets := {}
@@ -42,6 +42,7 @@ static func book(one: Dictionary) -> Dictionary:
 		"temple": got = Temple.book(one)
 		"church": got = Faith.book(one)
 		"mall": got = Malls.book(one)
+		"elem", "mid", "high": got = Schools.book(one)
 	for key: String in ["blocks", "doors", "walls", "posts", "signs", "floors", "marks"]:
 		if not got.has(key):
 			got[key] = []
@@ -61,6 +62,7 @@ static func title(one: Dictionary) -> String:
 		"temple": return Temple.title(one)
 		"church": return Faith.title(one)
 		"mall": return Malls.title(one)
+		"elem", "mid", "high": return Schools.title(one)
 	return one["name"]
 
 
@@ -94,6 +96,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary, plan: Re
 		"temple": Temple.lay(s, rng, one, plan)
 		"church": Faith.lay(s, rng, one)
 		"mall": Malls.lay(s, rng, one)
+		"elem", "mid", "high": Schools.lay(s, rng, one)
 
 
 ## 구역 하나의 칸표: mask (0 바깥, 1 벽, 3 지붕 있는 안, 4 처마 밑), who = 덩이의 번호 + 1, part = 칸의 갈래, floor = 바닥의 갈래
@@ -192,7 +195,7 @@ static func tint(one: Dictionary, c: Vector2i) -> Color:
 	for b: Dictionary in book(one)["blocks"]:
 		if (b["r"] as Rect2i).has_point(p) and not b.has("lift"):
 			return Color(b.get("tint", "8a9094"))
-	return {Airport.GRASS: Color("7f9a5c"), Airport.ROAD: Color("8d8a80"), Airport.LOT: Color("9a978e"), Stations.BALLAST: Color("7d766b"), Harbor.WATER: Color("4f86a0")}.get(surf(one, p.x, p.y), Color("c4bfb0"))
+	return {Airport.GRASS: Color("7f9a5c"), Airport.ROAD: Color("8d8a80"), Airport.LOT: Color("9a978e"), Stations.BALLAST: Color("7d766b"), Harbor.WATER: Color("4f86a0"), Schools.SAND: Color("c8ae7e"), Schools.SOFT: Color("6aa06a"), Schools.TRACK: Color("b0563e"), Schools.TURF: Color("5f9048")}.get(surf(one, p.x, p.y), Color("c4bfb0"))
 
 
 static func mask_at(one: Dictionary, c: Vector2i) -> int:
@@ -462,6 +465,16 @@ static func ground(v: IsoView, x: int, y: int, one: Dictionary) -> bool:
 			elif a in [5, 6, 7] and b in [5, 6, 7]:
 				col = Color("94806e")
 			v._m.tiled(Art.at("floor_tile"), pts, near, col.darkened(blot + 0.03 * (h % 4)))
+		Schools.SAND:                    # 운동장의 다진 흙
+			v._m.tiled(Art.at("sand"), pts, near, Color("d8bf90").darkened(0.02 + blot * 2.0 + 0.02 * (h % 3)))
+		Schools.SOFT:                    # 놀이터와 농구장의 고무 바닥: 색색의 둥근 무늬
+			var d := Vector2(posmod(p.x + 3, 9) - 4, posmod(p.y + 2, 9) - 4).length()
+			var tone: Color = [Color("e8b848"), Color("e07a58"), Color("4a86c8")][(p.x + 3) / 9 % 3] if d < 3.2 and one["kind"] == "elem" else (Color("7ab08e") if one["kind"] == "elem" else Color("4a7a9a"))
+			v._m.tiled(Art.at("floor_bare"), pts, near, tone.lightened(0.12).darkened(blot + 0.015 * (h % 3)))
+		Schools.TRACK:
+			v._m.tiled(Art.at("floor_bare"), pts, near, Color("c8664a").darkened(blot * 1.5 + 0.02 * (h % 3)))
+		Schools.TURF:                    # 줄지어 깎은 인조 잔디
+			v._m.tiled(Art.at("floor_bare"), pts, near, (Color("6faa50") if p.x / 4 % 2 else Color("649c48")).darkened(blot * 1.5 + 0.02 * (h % 3)))
 		_:
 			v._m.tiled(Art.at("floor_bare"), pts, near, Color("bdb9ae").darkened(0.02 + blot + 0.02 * (h % 3)))
 			if (p.x if absi(p.y) % 2 else p.y) % 4 == 0:
@@ -925,6 +938,23 @@ static func skin(style: String, quad: Callable, s0: float, s1: float, long: floa
 			Venue._each(s0, s1, 2.0, 1.86, func(x0: float, x1: float, i: int) -> void: quad.call(x0, x1, z - 88.0, z - 22.0, b.lerp(Color("bcd6de"), 0.3 + 0.08 * posmod(i * 3, 5))))
 			quad.call(0.0, 1.0, z - 72.0, z - 68.0, Color("4a5054"))
 			quad.call(0.0, 1.0, z - 18.0, top, a.lightened(0.12))
+		"classes", "rainbow":           # 학교: 층마다 길게 이어진 교실 창과 그 밑의 벽. rainbow는 칸마다 색이 달라요
+			quad.call(0.0, 1.0, z0, top, a)
+			var floors := maxi(1, roundi(z / 88.0))
+			var tall := z / floors
+			var n := maxf(1.0, roundf(long / 4.0))
+			var bay := long / n
+			for i in floors:
+				var y := z0 + i * tall
+				if style == "rainbow":
+					Venue._each(s0, s1, bay, bay, func(x0: float, x1: float, no: int) -> void: quad.call(x0, x1, y + 4.0, y + tall * 0.34, Color(Schools.PASTEL[posmod(no + i * 2, 5)])))
+				else:
+					quad.call(0.0, 1.0, y + tall * 0.26, y + tall * 0.33, a.lightened(0.22))
+				Venue._each(s0 - bay * 0.09, s1 - bay * 0.09, bay, bay * 0.82, func(x0: float, x1: float, no: int) -> void:
+					quad.call(x0, x1, y + tall * 0.36, y + tall * 0.84, b.lerp(glow if posmod(no * 5 + i * 3, 11) == 0 else Color("bcd6de"), 0.16 + 0.07 * posmod(no * 7 + i * 5, 4)))
+					quad.call(x0, x1, y + tall * 0.68, y + tall * 0.7, Color("f2efe6")))
+				Venue._each(s0 - bay * 0.09, s1 - bay * 0.09, bay * 0.41 if bay > 0.0 else 1.0, 0.09, func(x0: float, x1: float, _no: int) -> void: quad.call(x0, x1, y + tall * 0.36, y + tall * 0.84, Color("f2efe6")))
+			quad.call(0.0, 1.0, top - 10.0, top, a.lightened(0.28))
 		"edge":                         # 뜬 지붕의 얇은 옆면
 			quad.call(0.0, 1.0, z0, top, a)
 			quad.call(0.0, 1.0, z0, z0 + 4.0, a.darkened(0.35))
@@ -969,6 +999,39 @@ static func badge(v: IsoView, s: Dictionary) -> void:
 					var out := pad.normalized() * float(k[0])
 					v._m.poly(PackedVector2Array([a - pad - out + up, b + pad + out + up, b + pad + out - up - Vector2(0, high), a - pad - out - up - Vector2(0, high)]), k[1])
 			Airport._draw_sign(v, [s["a"], s["b"], 0, e["art"], z] + ([1] if e.has("flat") else []))
+		"stripe":                        # 벽을 두르는 띠: 경찰은 파란 띠 밑의 바둑무늬, 소방은 흰 줄을 낀 빨간 띠
+			var a := v._iso_t(s["a"].x, s["a"].y) - Vector2(0, z)
+			var b := v._iso_t(s["b"].x, s["b"].y) - Vector2(0, z)
+			var bar := func(t0: float, t1: float, z0: float, z1: float, col: Color) -> void:
+				var p := a.lerp(b, t0)
+				var q := a.lerp(b, t1)
+				v._m.poly(PackedVector2Array([p - Vector2(0, z0), q - Vector2(0, z0), q - Vector2(0, z1), p - Vector2(0, z1)]), col)
+			var dim := 1.0 if s["k"] == 0 else 0.82
+			var shade := func(hex: String) -> Color: return Color(hex) * Color(dim, dim, dim)
+			if e["style"] == "cop":
+				bar.call(0.0, 1.0, 0.0, 26.0, shade.call("f2f5f8"))
+				bar.call(0.0, 1.0, 14.0, 26.0, shade.call("2458a8"))
+				var n := maxi(2, roundi(a.distance_to(b) / 22.0))
+				for i in n:
+					bar.call(float(i) / n, (i + 1.0) / n, 0.0 if i % 2 else 7.0, 7.0 if i % 2 else 14.0, shade.call("2458a8"))
+			else:
+				bar.call(0.0, 1.0, -2.0, 18.0, shade.call("f6f0e6"))
+				bar.call(0.0, 1.0, 1.0, 15.0, shade.call("cc2a1e"))
+		"beacon":                        # 지붕 끝에 얹은 경광등
+			var a := v._iso_t(s["a"].x, s["a"].y) - Vector2(0, z)
+			var b := v._iso_t(s["b"].x, s["b"].y) - Vector2(0, z)
+			var deep := Vector2(26.0, -13.0) if s["k"] == 0 else Vector2(-26.0, -13.0)
+			var up := Vector2(0, -26)
+			v._m.poly(PackedVector2Array([a, b, b + deep, a + deep]), Color("2a2e33"))
+			for i in 5:
+				var p := a.lerp(b, i / 5.0)
+				var q := a.lerp(b, (i + 1) / 5.0)
+				var col := Color("e8eef2") if i == 2 else Color(e["cols"][0 if i < 2 else 1])
+				v._m.poly(PackedVector2Array([p, q, q + up, p + up]), col.darkened(0.08))
+				v._m.poly(PackedVector2Array([p + up, q + up, q + up + deep, p + up + deep]), col.lightened(0.3))
+				v._m.line(p + up * 0.62, q + up * 0.62, col.lightened(0.45), 2.0)
+				v._m.line(p, p + up, Color("2a2e33"), 1.6)
+			v._m.poly(PackedVector2Array([b, b + deep, b + deep + up, b + up]) if s["k"] == 0 else PackedVector2Array([a, a + deep, a + deep + up, a + up]), Color(e["cols"][1 if s["k"] == 0 else 0]).darkened(0.3))
 		"clock":
 			var r: float = e["r"]
 			var disc := func(k: float, col: Color) -> void:

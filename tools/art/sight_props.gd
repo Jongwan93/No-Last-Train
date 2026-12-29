@@ -627,7 +627,7 @@ func plaza_things() -> Dictionary:
 
 func sight() -> Dictionary:
 	var out := {"clk0": tower_grey(), "clk1": tower_ash(), "clk2": tower_mill(), "clk3": tower_iron(), "clk4": tower_pine(), "clk5": tower_red(), "clk6": tower_north(), "clk7": tower_stone(), "clk8": tower_maple(), "clk9": tower_fog()}
-	return out.merged(halt_towers()).merged(plaza_things()).merged(temple_things())
+	return out.merged(halt_towers()).merged(plaza_things()).merged(temple_things()).merged(guard_things()).merged(school_things())
 
 
 # ---------------------------------------------------------------- 절
@@ -855,4 +855,266 @@ func temple_things() -> Dictionary:
 	for e: Vector2 in [Vector2(0.72, 0), Vector2(-0.72, 0), Vector2(0, 0.72), Vector2(0, -0.72)]:
 		row += [rod(Vector3(1, 1, 152), Vector3(1 + e.x, 1 + e.y, 156), 0.05, 0.05, 0.0, "8e3a2a"), cz(1 + e.x, 1 + e.y, 0.32, 104, 140, "ff9a4a", X), cz(1 + e.x, 1 + e.y, 0.38, 138, 146, "8e3a2a", W, 0.3), cz(1 + e.x, 1 + e.y, 0.36, 99, 105, "8e3a2a", W), cz(1 + e.x, 1 + e.y, 0.06, 80, 100, "d83a3a", C), cz(1 + e.x, 1 + e.y, 0.34, 119, 124, "d83a3a", O)]
 	out["silklamp"] = row
+	return out
+
+
+# ---------------------------------------------------------------- 경찰과 소방 본부 앞 (civic.gd)
+
+func guard_things() -> Dictionary:
+	var out := {}
+	const RED := "cc2a1e"
+	const RED2 := "a31f16"
+	const BLUE := "24508e"
+	# 돌받침 위의 큰 별 문장 (4×3)
+	var row: Array = [b(0.1, 0.4, 3.9, 2.6, 0, 12, "a8a59c", ST), b(0.4, 0.7, 3.6, 2.3, 12, 46, BLUE, ST), b(0.3, 0.6, 3.7, 2.4, 44, 52, "e8ecf0", ST), cv(2, 1.25, 1.75, 104, 1.38, GOLD, M), cv(2, 1.2, 1.85, 104, 1.2, BLUE, O)]
+	for i in 5:
+		var a := TAU * i / 5.0 + PI * 0.5
+		for k in 7:                      # 별의 다섯 팔: 끝으로 갈수록 가늘게
+			var t := k / 7.0
+			row.append(rod(Vector3(2 + cos(a) * t * 1.12, 1.88, 104 + sin(a) * t * 1.12 * Z), Vector3(2 + cos(a) * (t + 0.14) * 1.12, 1.88, 104 + sin(a) * (t + 0.14) * 1.12 * Z), 0.34 * (1.0 - t), 0.34 * (0.86 - t) + 0.02, 0.0, GOLD))
+	row += [cv(2, 1.9, 2.24, 104, 0.32, "f4e2a0", M), rod(Vector3(0.7, 1.9, 56), Vector3(3.3, 1.9, 56), 0.16, 0.16, 0.0, "e8ecf0")]
+	for i in 6:
+		row.append(b(0.8 + i * 0.42, 2.3, 1.08 + i * 0.42, 2.34, 22, 36, "e8ecf0", O))
+	out["copstar"] = row
+	# 파란 등: 경찰서 문 앞에 켜는 옛 등
+	row = [cz(1, 1, 0.5, 0, 10, "3a4048"), cz(1, 1, 0.28, 10, 30, "2c3138"), cz(1, 1, 0.12, 28, 104, "2c3138"), cz(1, 1, 0.34, 102, 110, "2c3138"), ball(1, 1, 0.5, 108, 147, "3a78f0", X), cz(1, 1, 0.24, 144, 150, "2c3138")]
+	out["coplamp"] = row
+	# 무전 안테나 탑 (4×4)
+	row = [b(0.2, 0.2, 3.8, 3.8, 0, 8, "a8a59c", ST)]
+	for i in 12:
+		var z0 := 8.0 + i * 46.0
+		var h0 := 1.5 - i * 0.115
+		var h1 := h0 - 0.115
+		var col := RED if i % 2 else "eef0f0"
+		var pts := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+		for j in 4:
+			var p: Vector2 = pts[j]
+			var q: Vector2 = pts[(j + 1) % 4]
+			row += [rod(Vector3(2 + p.x * h0, 2 + p.y * h0, z0), Vector3(2 + p.x * h1, 2 + p.y * h1, z0 + 46), 0.075, 0.075, 0.0, col), rod(Vector3(2 + p.x * h0, 2 + p.y * h0, z0), Vector3(2 + q.x * h1, 2 + q.y * h1, z0 + 46), 0.045, 0.045, 0.0, col), rod(Vector3(2 + p.x * h1, 2 + p.y * h1, z0 + 46), Vector3(2 + q.x * h1, 2 + q.y * h1, z0 + 46), 0.045, 0.045, 0.0, col)]
+	for e: Array in [[1.0, 0.0, 380.0], [0.0, 1.0, 330.0], [0.7, 0.7, 440.0]]:
+		row += [rod(Vector3(2, 2, e[2]), Vector3(2 + e[0] * 1.0, 2 + e[1] * 1.0, e[2]), 0.06, 0.06, 0.0, "8b9094"), ball(2 + e[0] * 1.1, 2 + e[1] * 1.1, 0.52, e[2] - 20, e[2] + 20, "eef0f0")]
+	row += [cz(2, 2, 0.05, 560, 612, "8b9094"), ball(2, 2, 0.16, 606, 620, "ff4a3a", X)]
+	out["radiomast"] = row
+	# 사다리를 뽑아 올린 사다리차 (11×4). 앞은 -u, 사다리는 뒤에서 앞 위로
+	row = [b(0.3, 0.75, 10.7, 3.25, 20, 34, "2a2c30"), b(0.25, 0.6, 3.0, 3.4, 26, 98, RED, C, 0.1), b(0.2, 0.75, 0.32, 3.25, 60, 92, "22303a", G), b(0.7, 3.38, 1.5, 3.44, 58, 90, "22303a", G), b(1.8, 3.38, 2.7, 3.44, 58, 90, "22303a", G), b(0.22, 0.6, 3.02, 3.42, 44, 50, "f4f0e6"), b(0.6, 1.0, 1.4, 3.0, 98, 108, "3a78f0", X), b(0.1, 0.5, 0.4, 3.5, 22, 36, "d8dcde"),
+		b(3.2, 0.6, 10.6, 3.4, 32, 70, RED, C, 0.04), b(3.2, 0.6, 10.64, 3.44, 46, 51, "f4f0e6"), b(3.2, 0.7, 10.6, 3.3, 70, 75, "c4cacd")]
+	for i in 6:
+		row += [b(3.4 + i * 1.2, 3.4, 4.4 + i * 1.2, 3.45, 35, 45, "c4cacd"), b(3.4 + i * 1.2, 3.4, 4.4 + i * 1.2, 3.45, 53, 68, RED2)]
+	for u: float in [1.6, 7.0, 8.7]:
+		for v: float in [0.62, 3.1]:
+			row += [cv(u, v, v + 0.32, 19, 0.5, "1a1b1d", C), cv(u, v + 0.05, v + 0.36, 19, 0.24, "c4cacd")]
+	for u: float in [4.2, 10.0]:           # 땅을 짚은 버팀다리
+		row += [b(u - 0.1, 0.05, u + 0.1, 3.95, 24, 30, "d8a02a"), cz(u, 3.8, 0.12, 0, 28, "c4cacd"), cz(u, 3.8, 0.28, 0, 4, "2a2c30"), cz(u, 0.2, 0.12, 0, 28, "c4cacd"), cz(u, 0.2, 0.28, 0, 4, "2a2c30")]
+	row += [cz(8.4, 2, 0.95, 74, 92, "3a3f44"), b(7.8, 1.3, 9.0, 2.7, 90, 112, RED2)]
+	var foot := Vector3(8.7, 2, 112)
+	var tip := Vector3(1.6, 2, 300)
+	for k in 3:                          # 세 마디: 위로 갈수록 좁아요
+		var p := foot.lerp(tip, k * 0.31)
+		var q := foot.lerp(tip, 0.38 + k * 0.31)
+		var w := 0.62 - k * 0.13
+		for e: float in [-1.0, 1.0]:
+			row += [rod(p + Vector3(0, e * w, k * 6), q + Vector3(0, e * w, k * 6), 0.075, 0.075, 0.0, "e8ecee"), rod(p + Vector3(0, e * w, 20 + k * 6), q + Vector3(0, e * w, 20 + k * 6), 0.05, 0.05, 0.0, "e8ecee")]
+			for j in 7:
+				row.append(rod(p.lerp(q, j / 7.0) + Vector3(0, e * w, k * 6), p.lerp(q, (j + 0.5) / 7.0) + Vector3(0, e * w, 20 + k * 6), 0.03, 0.03, 0.0, "c4cacd"))
+		for j in 12:
+			var m := p.lerp(q, (j + 0.5) / 12.0) + Vector3(0, 0, k * 6)
+			row.append(rod(m + Vector3(0, -w, 0), m + Vector3(0, w, 0), 0.035, 0.035, 0.0, "c4cacd"))
+	row += [b(0.7, 1.2, 1.8, 2.8, 300, 306, "3a3f44"), b(0.7, 1.2, 0.78, 2.8, 304, 328, RED), b(0.7, 2.72, 1.8, 2.8, 304, 328, RED), b(0.7, 1.2, 1.8, 1.28, 304, 328, RED), rod(Vector3(8.4, 3.0, 84), Vector3(9.8, 3.0, 84), 0.14, 0.14, 0.0, "f0e2b0")]
+	out["laddertruck"] = row
+	# 받침 위의 커다란 빨간 소방모 (4×4)
+	row = [sq(2, 1.9, 0, 12, "a8a59c"), sq(2, 1.6, 12, 54, "6e2a22"), sq(2, 1.75, 52, 62, "e8dcc4"), [0.2, 0.55, 3.6, 3.45, 66, 78, RED2, C, 0.0, 3], ball(1.95, 2, 1.3, 40, 142, RED, C)]
+	for i in 8:                          # 모자의 골
+		var a := TAU * i / 8.0
+		for k in 5:
+			var t0 := k / 5.0 * PI * 0.5
+			var t1 := (k + 1) / 5.0 * PI * 0.5
+			row.append(rod(Vector3(1.95 + cos(a) * cos(t0) * 1.3, 2 + sin(a) * cos(t0) * 1.3, 91 + sin(t0) * 51), Vector3(1.95 + cos(a) * cos(t1) * 1.3, 2 + sin(a) * cos(t1) * 1.3, 91 + sin(t1) * 51), 0.09, 0.09, 0.0, RED2))
+	row += two(2, -0.42, 0.42, 1.2, 1.36, 84, 122, GOLD, M) + two(2, -0.3, 0.3, 1.3, 1.42, 90, 116, RED2, M) + two(2, -0.7, 0.7, 1.6, 1.64, 22, 44, GOLD, M)
+	out["firehelmet"] = row
+	# 사이렌 나팔을 단 기둥 (2×2)
+	row = [cz(1, 1, 0.5, 0, 10, "a8a59c", ST), cz(1, 1, 0.13, 8, 300, "c4cacd"), cz(1, 1, 0.3, 252, 260, "3a3f44"), ball(1, 1, 0.24, 298, 324, "ff4a3a", X)]
+	for e: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1)]:
+		for z: float in [266.0, 288.0]:
+			row += [rod(Vector3(1 + e.x * 0.1, 1 + e.y * 0.1, z), Vector3(1 + e.x * 0.75, 1 + e.y * 0.75, z), 0.08, 0.27, 0.0, "e8b428"), rod(Vector3(1 + e.x * 0.76, 1 + e.y * 0.76, z), Vector3(1 + e.x * 0.8, 1 + e.y * 0.8, z), 0.2, 0.2, 0.0, "3a2a10")]
+	out["sirenpole"] = row
+	# 사람 키보다 큰 소화전 조형물 (3×3)
+	row = [cz(1.5, 1.5, 1.4, 0, 8, "a8a59c", ST), cz(1.5, 1.5, 0.95, 8, 20, RED2), cz(1.5, 1.5, 0.72, 18, 104, RED), cz(1.5, 1.5, 0.9, 98, 108, RED2), ball(1.5, 1.5, 0.76, 82, 136, RED), cz(1.5, 1.5, 0.2, 130, 146, GOLD), cv(1.5, 2.0, 2.62, 72, 0.4, RED2), cv(1.5, 2.6, 2.74, 72, 0.32, GOLD), cu(2.0, 2.5, 1.5, 78, 0.3, RED2), cu(2.48, 2.6, 1.5, 78, 0.24, GOLD), cu(0.5, 1.0, 1.5, 78, 0.3, RED2), cz(1.5, 1.5, 0.75, 40, 46, "f4f0e6")]
+	out["bighydrant"] = row
+	return out
+
+
+# ---------------------------------------------------------------- 학교 (schools.gd)
+
+func school_things() -> Dictionary:
+	var out := {}
+	const TOP := "d8b078"
+	const BLUE := "3a80c8"
+	const REDD := "d8483a"
+	const YELL := "f0b830"
+	const GREEN := "4aa060"
+	# 책상 여섯과 걸상 (4×3). 하나는 넘어져 있어요
+	var row: Array = []
+	for i in 3:
+		for j in 2:
+			var u := 0.15 + i * 1.3
+			var v := 0.15 + j * 1.45
+			row += [b(u, v, u + 0.95, v + 0.62, 33, 37, TOP, W, 0.02), b(u + 0.06, v + 0.05, u + 0.89, v + 0.57, 26, 32, "8a9298")]
+			for e: Vector2 in [Vector2(0.06, 0.06), Vector2(0.86, 0.06), Vector2(0.06, 0.54), Vector2(0.86, 0.54)]:
+				row.append(cz(u + e.x + 0.02, v + e.y, 0.035, 0, 33, "6a7278"))
+			if i == 2 and j == 1:
+				row += [b(u + 0.1, v + 0.8, u + 0.7, v + 1.24, 2, 6, TOP, W), b(u + 0.7, v + 0.8, u + 0.76, v + 1.24, 2, 22, TOP, W)]
+			else:
+				row += [b(u + 0.16, v + 0.72, u + 0.78, v + 1.18, 18, 21, TOP, W), b(u + 0.16, v + 1.14, u + 0.78, v + 1.2, 28, 42, TOP, W)]
+				for e: float in [0.2, 0.74]:
+					row += [cz(u + e, v + 0.76, 0.03, 0, 18, "6a7278"), cz(u + e, v + 1.17, 0.03, 0, 40, "6a7278")]
+	row += [b(0.4, 0.3, 0.75, 0.55, 37, 40, BLUE, C), b(1.8, 1.8, 2.1, 2.0, 37, 39, "f0ece0", C)]
+	out["classdesks"] = row
+	# 칠판 (5×1)
+	row = [b(0.1, 0.3, 4.9, 0.55, 34, 100, "a87a4a", W), b(0.22, 0.5, 4.78, 0.6, 39, 95, "2c5a44", O), b(0.3, 0.55, 4.7, 0.78, 33, 37, "a87a4a", W)]
+	for i in 9:
+		row.append(b(0.5 + (i % 3) * 0.5, 0.6, 0.86 + (i * 7 % 4) * 0.12 + (i % 3) * 0.5, 0.61, 80 - (i / 3) * 12, 82.5 - (i / 3) * 12, "e8f0ea", O))
+	row += [cv(3.9, 0.6, 0.62, 72, 0.32, "e8f0ea", O), cv(3.9, 0.61, 0.63, 72, 0.27, "2c5a44", O)]
+	for u: float in [0.4, 4.6]:
+		row.append(b(u - 0.06, 0.3, u + 0.06, 0.5, 0, 36, "8a6238", W))
+	out["chalkboard"] = row
+	# 신발장 (4×1)
+	row = [b(0.05, 0.15, 3.95, 0.8, 0, 58, "c89a62", W)]
+	for i in 8:
+		for j in 3:
+			row.append(b(0.13 + i * 0.48, 0.8, 0.53 + i * 0.48, 0.82, 5 + j * 17.5, 19 + j * 17.5, "4a3828", O))
+			if (i * 5 + j * 3) % 4:
+				row.append(b(0.18 + i * 0.48, 0.6, 0.46 + i * 0.48, 0.9, 5 + j * 17.5, 11 + j * 17.5, [REDD, "f0ece0", BLUE, "3a3a40", YELL][(i + j * 2) % 5], C, 0.03))
+	out["shoeshelf"] = row
+	# 트로피 진열장 (5×1)
+	row = [b(0.05, 0.12, 4.95, 0.85, 0, 24, "6a4a30", W), b(0.05, 0.12, 4.95, 0.2, 24, 88, "5a3e28", W), b(0.05, 0.12, 4.95, 0.85, 86, 91, "6a4a30", W), b(0.1, 0.2, 4.9, 0.78, 55, 57, "c8dce4", G)]
+	for i in 9:
+		var u := 0.4 + i * 0.52
+		var z := 24.0 if i % 2 else 57.0
+		row += [cz(u, 0.5, 0.12, z, z + 4, "3a2a20", W), cz(u, 0.5, 0.04, z + 4, z + 12, GOLD), ball(u, 0.5, 0.13, z + 10, z + 22, GOLD if i % 3 else STEEL)]
+	out["trophycase"] = row
+	# 그랜드피아노 (4×3)
+	row = [[0.3, 0.7, 3.4, 2.7, 24, 40, "1c1a1c", C, 0.02, 0], b(0.3, 2.3, 3.4, 2.85, 24, 32, "1c1a1c", C), b(0.42, 2.45, 3.28, 2.82, 32, 34, "f4f0e6"), rod(Vector3(3.2, 0.9, 42), Vector3(3.2, 0.9, 60), 0.03, 0.03, 0.0, INK)]
+	for i in 16:
+		if not i % 7 in [2, 6]:
+			row.append(b(0.56 + i * 0.17, 2.45, 0.64 + i * 0.17, 2.66, 34, 36, INK))
+	for e: Vector2 in [Vector2(0.6, 1.0), Vector2(3.1, 1.0), Vector2(0.6, 2.5), Vector2(3.1, 2.5)]:
+		row.append(cz(e.x, e.y, 0.09, 0, 26, "1c1a1c", C))
+	out["piano"] = row
+	# 급식실의 긴 식탁 (6×2)
+	row = [b(0.1, 0.62, 5.9, 1.38, 32, 36, "dfe6e8", C), b(0.1, 0.1, 5.9, 0.42, 17, 20, BLUE, C), b(0.1, 1.58, 5.9, 1.9, 17, 20, BLUE, C)]
+	for u: float in [0.8, 3.0, 5.2]:
+		row += [b(u - 0.06, 0.2, u + 0.06, 1.8, 8, 12, "8a9298"), cz(u, 1.0, 0.08, 0, 32, "8a9298"), cz(u, 0.26, 0.05, 0, 17, "8a9298"), cz(u, 1.74, 0.05, 0, 17, "8a9298")]
+	for i in 4:
+		row.append(b(0.5 + i * 1.4, 0.7 + (i % 2) * 0.25, 1.05 + i * 1.4, 1.05 + (i % 2) * 0.25, 36, 38, "b4bcc0"))
+	out["lunchtable"] = row
+	# 미끄럼틀 놀이 탑 (10×6)
+	row = []
+	for t: Array in [[3.0, 1.6, 84.0, REDD], [6.4, 1.6, 104.0, BLUE]]:
+		for e: Vector2 in [Vector2(-0.95, -0.95), Vector2(0.95, -0.95), Vector2(-0.95, 0.95), Vector2(0.95, 0.95)]:
+			row.append(cz(t[0] + e.x, t[1] + e.y, 0.1, 0, t[2] + 66, YELL))
+		row += [b(t[0] - 1.0, t[1] - 1.0, t[0] + 1.0, t[1] + 1.0, t[2], t[2] + 6, GREEN, C), hip(t[0] - 1.25, t[1] - 1.25, t[0] + 1.25, t[1] + 1.25, t[2] + 62, t[2] + 106, t[3], C)]
+		for i in 5:
+			row.append(cz(t[0] - 0.8 + i * 0.4, t[1] - 0.95, 0.04, t[2] + 6, t[2] + 34, t[3]))
+		row.append(b(t[0] - 1.0, t[1] - 1.0, t[0] + 1.0, t[1] - 0.9, t[2] + 32, t[2] + 38, t[3], C))
+	row += [b(3.9, 1.1, 5.5, 2.1, 86, 92, GREEN, C), rod(Vector3(3.9, 2.15, 118), Vector3(5.5, 2.15, 126), 0.05, 0.05, 0.0, YELL)]
+	for s: Array in [[3.0, 84.0, YELL, 4.9], [6.4, 104.0, "f07a30", 5.6]]:      # 앞으로 뻗은 미끄럼틀
+		for i in 12:
+			var t0 := i / 12.0
+			var t1 := (i + 1) / 12.0
+			var y0: float = 2.5 + t0 * (float(s[3]) - 2.5)
+			var y1: float = 2.5 + t1 * (float(s[3]) - 2.5)
+			var z0: float = lerpf(s[1], 8.0, smoothstep(0.0, 1.0, t0 * 0.92 + 0.04))
+			var z1: float = lerpf(s[1], 8.0, smoothstep(0.0, 1.0, t1 * 0.92 + 0.04))
+			row.append(b(s[0] - 0.42, y0, s[0] + 0.42, y1 + 0.04, minf(z0, z1) - 3, maxf(z0, z1), s[2], C))
+			for e: float in [-0.46, 0.46]:
+				row.append(rod(Vector3(s[0] + e, y0, z0 + 11), Vector3(s[0] + e, y1, z1 + 11), 0.075, 0.075, 0.0, s[2]))
+	for i in 6:                          # 사다리와 그물
+		row.append(rod(Vector3(1.5, 1.2, 8 + i * 13), Vector3(1.5, 2.1, 8 + i * 13), 0.05, 0.05, 0.0, "e8ecee"))
+	row += [rod(Vector3(1.4, 1.15, 0), Vector3(2.0, 1.15, 90), 0.06, 0.06, 0.0, YELL), rod(Vector3(1.4, 2.15, 0), Vector3(2.0, 2.15, 90), 0.06, 0.06, 0.0, YELL), cz(8.7, 1.6, 0.09, 0, 150, YELL), rod(Vector3(7.3, 1.6, 150), Vector3(8.7, 1.6, 150), 0.07, 0.07, 0.0, YELL)]
+	for i in 7:
+		row.append(ball(8.7 + cos(i * 1.1) * 0.0, 1.6, 0.14, 14 + i * 18, 24 + i * 18, [REDD, BLUE, GREEN][i % 3]))
+	out["playtower"] = row
+	# 둥근 정글짐 (6×6)
+	row = []
+	for i in 10:
+		var a := TAU * i / 10.0
+		for k in 4:
+			var t0 := k / 4.0 * PI * 0.5
+			var t1 := (k + 1) / 4.0 * PI * 0.5
+			var p := Vector3(3 + cos(a) * cos(t0) * 2.7, 3 + sin(a) * cos(t0) * 2.7, sin(t0) * 122)
+			row.append(rod(p, Vector3(3 + cos(a) * cos(t1) * 2.7, 3 + sin(a) * cos(t1) * 2.7, sin(t1) * 122), 0.055, 0.055, 0.0, [REDD, YELL, BLUE, GREEN, "f07a30"][i % 5]))
+			var a2 := TAU * (i + 1) / 10.0
+			if k > 0:
+				row.append(rod(p, Vector3(3 + cos(a2) * cos(t0) * 2.7, 3 + sin(a2) * cos(t0) * 2.7, sin(t0) * 122), 0.05, 0.05, 0.0, "e8ecee"))
+	out["junglegym"] = row
+	# 그네 셋 (6×3). 하나는 줄이 끊어졌어요
+	row = [rod(Vector3(0.6, 1.5, 114), Vector3(5.4, 1.5, 114), 0.09, 0.09, 0.0, REDD)]
+	for u: float in [0.6, 5.4]:
+		row += [rod(Vector3(u, 0.3, 0), Vector3(u, 1.5, 114), 0.08, 0.08, 0.0, BLUE), rod(Vector3(u, 2.7, 0), Vector3(u, 1.5, 114), 0.08, 0.08, 0.0, BLUE)]
+	for i in 3:
+		var u := 1.5 + i * 1.5
+		var out_ := [0.0, 0.35, 0.0][i] as float
+		row += [rod(Vector3(u - 0.3, 1.5, 112), Vector3(u - 0.3, 1.5 + out_, 24), 0.025, 0.025, 0.0, "5a6268")]
+		if i != 2:
+			row += [rod(Vector3(u + 0.3, 1.5, 112), Vector3(u + 0.3, 1.5 + out_, 24), 0.025, 0.025, 0.0, "5a6268"), b(u - 0.36, 1.36 + out_, u + 0.36, 1.64 + out_, 20, 24, YELL, C)]
+		else:
+			row += [rod(Vector3(u - 0.3, 1.5, 24), Vector3(u + 0.2, 1.7, 3), 0.12, 0.12, 0.0, YELL)]
+	out["swings"] = row
+	# 시소 (5×2)
+	row = [b(2.2, 0.6, 2.8, 1.4, 0, 22, BLUE, C, 0.04), rod(Vector3(0.2, 1, 8), Vector3(4.8, 1, 38), 0.14, 0.14, 0.0, REDD)]
+	for e: Array in [[0.9, 14.0], [4.1, 34.0]]:
+		row += [rod(Vector3(e[0], 0.7, e[1] + 12), Vector3(e[0], 1.3, e[1] + 12), 0.04, 0.04, 0.0, YELL), cz(e[0], 1.0, 0.04, e[1], e[1] + 12, YELL)]
+	out["seesaw"] = row
+	# 구름사다리 (6×2)
+	row = [rod(Vector3(0.6, 0.4, 104), Vector3(5.4, 0.4, 104), 0.06, 0.06, 0.0, GREEN), rod(Vector3(0.6, 1.6, 104), Vector3(5.4, 1.6, 104), 0.06, 0.06, 0.0, GREEN)]
+	for i in 11:
+		row.append(rod(Vector3(0.6 + i * 0.48, 0.4, 104), Vector3(0.6 + i * 0.48, 1.6, 104), 0.04, 0.04, 0.0, YELL))
+	for u: float in [0.6, 5.4]:
+		for v: float in [0.4, 1.6]:
+			row.append(cz(u, v, 0.07, 0, 106, GREEN))
+		for i in 4:
+			row.append(rod(Vector3(u, 0.4, 20 + i * 20), Vector3(u, 1.6, 20 + i * 20), 0.04, 0.04, 0.0, YELL))
+	out["monkeybars"] = row
+	# 반쯤 묻은 색색의 타이어 (5×1)
+	row = []
+	for i in 5:
+		row += [cu(0.3 + i * 0.95, 0.62 + i * 0.95, 0.5, 0, 0.46, [REDD, YELL, GREEN, BLUE, "f07a30"][i], C)]
+	out["tirerow"] = row
+	# 축구 골대 (6×2)
+	row = [rod(Vector3(0.2, 1.7, 84), Vector3(5.8, 1.7, 84), 0.07, 0.07, 0.0, "f4f4f0")]
+	for u: float in [0.2, 5.8]:
+		row += [cz(u, 1.7, 0.07, 0, 86, "f4f4f0"), rod(Vector3(u, 1.7, 84), Vector3(u, 0.9, 80), 0.05, 0.05, 0.0, "f4f4f0"), rod(Vector3(u, 0.9, 80), Vector3(u, 0.2, 2), 0.05, 0.05, 0.0, "f4f4f0")]
+	for i in 15:
+		row.append(rod(Vector3(0.2 + i * 0.4, 0.9, 80), Vector3(0.2 + i * 0.4, 0.2, 2), 0.014, 0.014, 0.0, "d8dcdc"))
+	for i in 7:
+		row.append(rod(Vector3(0.2, 0.9 - i * 0.1, 80 - i * 12), Vector3(5.8, 0.9 - i * 0.1, 80 - i * 12), 0.014, 0.014, 0.0, "d8dcdc"))
+	out["goalpost"] = row
+	# 책 읽는 아이의 동상 (3×3)
+	row = [sq(1.5, 1.4, 0, 10, "a8a59c"), sq(1.5, 1.0, 10, 52, "c4bfb2"), sq(1.5, 1.1, 50, 56, "d8d4c8")]
+	row += [ball(1.4, 1.4, 0.62, 56, 84, BRONZE), rod(Vector3(1.4, 1.4, 70), Vector3(1.45, 1.45, 98), 0.36, 0.3, 0.2, BRONZE), ball(1.5, 1.5, 0.27, 100, 124, BRONZE), ball(1.42, 1.42, 0.3, 106, 128, BRONZE2), rod(Vector3(1.75, 1.15, 94), Vector3(1.95, 1.7, 84), 0.12, 0.1, 0.1, BRONZE), rod(Vector3(1.15, 1.75, 94), Vector3(1.7, 1.95, 84), 0.12, 0.1, 0.1, BRONZE), [1.6, 1.6, 2.15, 2.15, 80, 85, "d8c890", M], rod(Vector3(1.4, 1.5, 62), Vector3(2.1, 1.9, 62), 0.2, 0.14, 0.1, BRONZE), rod(Vector3(1.5, 1.4, 62), Vector3(1.9, 2.1, 60), 0.2, 0.14, 0.1, BRONZE)]
+	out["readstatue"] = row
+	# 칼을 짚은 옛 장수의 동상 (4×4)
+	row = [sq(2, 1.9, 0, 14, "a8a59c"), sq(2, 1.4, 14, 100, "b8b4a8"), sq(2, 1.5, 96, 106, "d0ccc0")] + two(2, -0.8, 0.8, 1.4, 1.44, 44, 78, "4a4e50", M)
+	row += [rod(Vector3(1.72, 2.08, 108), Vector3(1.76, 2.04, 152), 0.24, 0.26, 0.1, BRONZE), rod(Vector3(2.28, 1.72, 108), Vector3(2.24, 1.76, 152), 0.24, 0.26, 0.1, BRONZE), trunk(0.78, 0.5, 134, 166, 2.0, 2.0, BRONZE, M), rod(Vector3(2, 2, 160), Vector3(2, 2, 200), 0.5, 0.52, 0.2, BRONZE), ball(1.5, 2.5, 0.27, 188, 208, BRONZE2), ball(2.5, 1.5, 0.27, 188, 208, BRONZE2), rod(Vector3(1.48, 2.5, 196), Vector3(2.4, 2.5, 160), 0.15, 0.13, 0.1, BRONZE), rod(Vector3(2.5, 1.48, 196), Vector3(2.5, 2.4, 160), 0.15, 0.13, 0.1, BRONZE), ball(2.05, 2.05, 0.28, 208, 232, BRONZE), trunk(0.42, 0.16, 222, 244, 2.02, 2.02, BRONZE2, M), cz(2.02, 2.02, 0.05, 242, 258, BRONZE2), rod(Vector3(2.55, 2.55, 106), Vector3(2.5, 2.5, 166), 0.05, 0.07, 0.0, STEEL), rod(Vector3(2.35, 2.65, 158), Vector3(2.65, 2.35, 158), 0.06, 0.06, 0.0, GOLD), rod(Vector3(1.4, 1.4, 196), Vector3(1.1, 1.1, 120), 0.46, 0.6, 0.2, BRONZE2)]
+	out["generalstatue"] = row
+	# 지붕을 씌운 자전거 보관대 (6×2)
+	row = [[0.0, 0.0, 6.0, 1.8, 78, 82, "a8c8d4", G, 0.0]]
+	for u: float in [0.3, 3.0, 5.7]:
+		row += [cz(u, 0.3, 0.06, 0, 80, "8a9298"), rod(Vector3(u, 0.3, 70), Vector3(u, 1.6, 79), 0.045, 0.045, 0.0, "8a9298")]
+	for i in 6:
+		var u := 0.6 + i * 0.92
+		var col: String = [REDD, BLUE, "e8ecee", GREEN, YELL, "3a3a40"][i]
+		row += [rod(Vector3(u, 0.45, 0), Vector3(u, 0.45, 26), 0.03, 0.03, 0.0, "8a9298")]
+		if i != 3:
+			for v: float in [0.7, 1.5]:
+				for j in 8:
+					var a := TAU * j / 8.0
+					row.append(rod(Vector3(u, v + cos(a) * 0.3, 12 + sin(a) * 11.5), Vector3(u, v + cos(a + TAU / 8) * 0.3, 12 + sin(a + TAU / 8) * 11.5), 0.035, 0.035, 0.0, "2a2c30"))
+			row += [rod(Vector3(u, 0.7, 12), Vector3(u, 1.0, 32), 0.03, 0.03, 0.0, col), rod(Vector3(u, 1.0, 14), Vector3(u, 1.4, 34), 0.03, 0.03, 0.0, col), rod(Vector3(u, 0.92, 32), Vector3(u, 1.42, 34), 0.03, 0.03, 0.0, col), rod(Vector3(u, 1.5, 12), Vector3(u, 1.4, 38), 0.03, 0.03, 0.0, col), rod(Vector3(u - 0.2, 1.4, 38), Vector3(u + 0.2, 1.4, 38), 0.03, 0.03, 0.0, "2a2c30"), b(u - 0.07, 0.86, u + 0.07, 1.08, 35, 38, "2a2c30")]
+	out["bikerack"] = row
+	# 돌 스탠드 (12×3)
+	row = []
+	for i in 3:
+		row += [b(0, 2.0 - i, 12, 3.0 - i, 0, 20 + i * 20, "b8b4a8", ST), b(0, 2.0 - i, 12, 2.96 - i, 20 + i * 20, 24 + i * 20, [BLUE, "e8e4da", GREEN][i], C)]
+	out["bleacher"] = row
 	return out

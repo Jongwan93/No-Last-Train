@@ -1,11 +1,12 @@
 class_name Lanterns
 extends RefCounted
-## 밤에 빛나는 등: 절의 연등과 석등, 역 광장의 등. 등마다 볕을 먹는 판이 달려 있어서 전기가 끊겨도 켜지고, 역의 등만 도시의 전기를 써요.
+## 밤에 빛나는 등: 절의 연등과 석등, 역 광장의 등, 경찰서 앞의 파란 등. 등마다 볕을 먹는 판이 달려 있어서 전기가 끊겨도 켜지고, 역과 경찰서의 등만 도시의 전기를 써요.
 ## 빛은 셋으로 나눠요: 가까운 몇 개는 진짜 불빛(main.gd), 나머지는 땅에 번지는 빛(glow)과 등갓의 빛(shine).
 
 ## 물건 → [불빛의 색, 높이, 불빛의 크기, 땅에 번지는 반지름(칸)]
 const KINDS := {
 	"lampline": ["ffb070", 100.0, 3.6, 7.0], "lamptower": ["ffa868", 120.0, 4.2, 6.5], "silklamp": ["ff9240", 120.0, 3.2, 5.0], "lotusglow": ["ff8ab8", 14.0, 1.8, 2.6], "stonelamp": ["ffc070", 78.0, 2.0, 3.2], "pzlamp": ["ffe2a8", 170.0, 3.0, 4.6],
+	"coplamp": ["6a9cff", 128.0, 2.6, 4.0],
 }
 const PAPER: Array[String] = ["ff5a78", "ffb430", "60d060", "50a0ff", "ff8030", "c868e0", "fff4e0"]
 
@@ -15,7 +16,7 @@ static var _spots := {}
 
 
 static func on(world: WorldMap, id: String) -> bool:
-	return id != "pzlamp" or world.mains
+	return not id in ["pzlamp", "coplamp"] or world.mains
 
 
 ## 구역에 든 등들: [가운데(칸), 물건]
@@ -97,6 +98,8 @@ static func _bulbs(id: String) -> Array:
 			out.append([1.0, 1.0, 14.0, "ff80b0", 1.5])
 		"stonelamp":
 			out.append([1.2, 1.2, 78.0, "ffb858", 1.3])
+		"coplamp":
+			out.append([1.0, 1.0, 128.0, "5a90ff", 2.4])
 		"pzlamp":
 			out.append([1.0, 1.0, 186.0, "ffe8b8", 1.3])
 			for d: Vector2 in [Vector2(0.72, 0), Vector2(-0.72, 0), Vector2(0, 0.72), Vector2(0, -0.72)]:

@@ -51,10 +51,20 @@ func _hq(from: int, to: int) -> void:
 			if hit < r.get_area() * 0.3: miss.append([r, hit])
 		var cars: int = s.vehicles.filter(func(v): return v["kind"] in (["police"] if cop else ["firetruck", "ambulance"])).size()
 		ok(miss.is_empty() and road > 70 and s.loot.size() >= 3, "%s: every room open %s, city roads kept (%d), %d finds" % [Airport.title(one), miss, road, s.loot.size()])
-		ok(cars >= 2 and (named(s, "policerack") >= 3 and named(s, "holdcage") == 1 and named(s, "wallscreen") == 1 if cop else named(s, "gearrack") == 2 and named(s, "firebell") == 1) and ms < 1500, "%d of its own cars, fitted out, %d ms" % [cars, ms])
+		ok(cars >= (9 if cop else 5) and (named(s, "copstar") == 1 and named(s, "coplamp") == 2 and named(s, "radiomast") == 1 and named(s, "policerack") >= 3 and named(s, "holdcage") == 1 and named(s, "wallscreen") == 1 if cop else named(s, "gearrack") == 2 and named(s, "firebell") == 1 and named(s, "laddertruck") == 1 and named(s, "firehelmet") == 1) and ms < 1500, "%d of its own cars, fitted out, %d ms" % [cars, ms])
 	var looks := {}
 	for one in p.grands: if one["kind"] == "cop": looks[str(Grand.book(one)["blocks"])] = true
 	ok(looks.size() == 22 and Art.has("cv_cop_0") and Art.has("cv_fire_21"), "%d different police buildings" % looks.size()); await process_frame
+## 동네의 작은 경찰서와 소방서 앞에도 순찰차와 소방차가 서 있어요
+func corner(_m) -> void:
+	var p := Region.new(777); var seen := {"police": 0, "fire": 0}; var none := []
+	for k in p.places:
+		var what: String = p.places[k]
+		if not seen.has(what) or seen[what] >= 9: continue
+		seen[what] += 1; var s := Sector.generate(p, k)
+		var n: int = s.vehicles.filter(func(v): return v["kind"] == ("police" if what == "police" else "firetruck")).size()
+		if n == 0: none.append([what, k])
+	ok(seen["police"] >= 4 and seen["fire"] >= 4 and none.is_empty(), "%s small stations, none without its own cars %s" % [seen, none]); await process_frame
 ## 감옥: 정문에서 걸어서 관제탑, 식당, 수용동 스물넷, 작업장까지. 담과 울타리는 끊긴 데 말고는 이어져요
 func jail(_m) -> void:
 	var p := Region.new(777); var one: Dictionary = p.grands.filter(func(o): return o["kind"] == "jail")[0]; var tiles := {}; var things := {}; var blocks := []; var slow := 0; var loot := 0; var shut := 0; var things_at := {}

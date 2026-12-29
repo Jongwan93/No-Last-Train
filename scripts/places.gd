@@ -101,6 +101,7 @@ const LIST := {
 	"rs_yard": {"name": "역 구내 선로", "how": "layout", "zombies": 0.4}, "rs_halt": {"name": "승강장", "how": "layout", "zombies": 0.6},
 	"hq_cop": {"name": "경찰 본부", "how": "layout", "zombies": 1.2}, "hq_fire": {"name": "소방 본부", "how": "layout", "zombies": 1.0},
 	"ml_lot": {"name": "쇼핑몰 주차장", "how": "layout", "zombies": 0.9}, "ml_hall": {"name": "대형 쇼핑몰", "how": "layout", "zombies": 1.5},
+	"sc_elem": {"name": "초등학교", "how": "layout", "zombies": 1.2}, "sc_mid": {"name": "중학교", "how": "layout", "zombies": 1.2}, "sc_high": {"name": "고등학교", "how": "layout", "zombies": 1.2},
 	"fa_church": {"name": "큰 교회", "how": "layout", "zombies": 0.9},
 	"tm_foot": {"name": "운해사 산기슭", "how": "layout", "zombies": 1.0}, "tm_gate": {"name": "운해사 일주문", "how": "layout", "zombies": 0.6}, "tm_hall": {"name": "운해사 대웅전", "how": "layout", "zombies": 0.7}, "tm_buddha": {"name": "운해사 큰 불상", "how": "layout", "zombies": 0.4}, "tm_peak": {"name": "운해사 뒷산", "how": "layout", "zombies": 0.2},
 	"jl_way": {"name": "교도소 앞길", "how": "layout", "zombies": 0.8}, "jl_gate": {"name": "교도소 정문", "how": "layout", "zombies": 1.0}, "jl_cell": {"name": "수용동", "how": "layout", "zombies": 0.5}, "jl_hub": {"name": "교도소 한복판", "how": "layout", "zombies": 0.9},
@@ -407,7 +408,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String, plan: Region)
 		"stad_a", "stad_b", "stad_c", "stad_d": Stadium.lay(s, rng, id)
 		_ when Venue.KIND.has(id.get_slice("_", 0)) or Bowls.has(id.get_slice("_", 0)) or Speedway.has(id.get_slice("_", 0)) or id == "alley":
 			Venue.lay(s, rng, plan)
-		_ when id.begins_with("air_") or id.begins_with("mil_") or id.begins_with("hb_") or id.begins_with("rs_") or id.begins_with("hq_") or id.begins_with("jl_") or id.begins_with("tm_") or id.begins_with("fa_") or id.begins_with("ml_"):
+		_ when id.begins_with("air_") or id.begins_with("mil_") or id.begins_with("hb_") or id.begins_with("rs_") or id.begins_with("sc_") or id.begins_with("uc_") or id.begins_with("hq_") or id.begins_with("jl_") or id.begins_with("tm_") or id.begins_with("fa_") or id.begins_with("ml_"):
 			Airport.lay(s, rng, plan)
 		_ when id.begins_with("heart_"):
 			Villages.lay(s, rng, id)

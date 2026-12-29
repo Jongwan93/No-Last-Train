@@ -65,7 +65,7 @@ def words():
         a = np.asarray(im.crop(im.getbbox()))
         made[f"rs_{i}"] = (np.dstack([np.full((*a.shape, 3), 255, np.uint8), a]), 0, 0, 2)
     # 본부, 감옥, 교회와 절, 쇼핑몰의 간판: 저마다의 SIGNS에 그림 이름과 글씨가 있어요
-    for file in ("civic", "bigjail", "temple", "faith", "malls"):
+    for file in ("civic", "bigjail", "temple", "faith", "malls", "schools"):
         if not os.path.exists(f"scripts/{file}.gd"):
             continue
         src = open(f"scripts/{file}.gd", encoding="utf-8").read()
@@ -76,6 +76,15 @@ def words():
             ImageDraw.Draw(im).text((650, 41), text, font=brush, fill=255, anchor="mm", stroke_width=2 if file == "temple" else 0)
             a = np.asarray(im.crop(im.getbbox()))
             made[name] = (np.dstack([np.full((*a.shape, 3), 255, np.uint8), a]), 0, 0, 2)
+    # 도시마다의 초중고 이름과 대학 이름 (schools.gd, campus.gd). 도시의 차례는 civic.gd의 LOOK
+    src = open("scripts/civic.gd", encoding="utf-8").read()
+    towns = re.findall(r'^\t"([^"]+)": \["', src[src.index("const LOOK"):src.index("const SIGNS")], re.M)
+    for i, town in enumerate(towns):
+        for kind, word in (("elem", "초등학교"), ("mid", "중학교"), ("high", "고등학교")):
+            im = Image.new("L", (1000, 90), 0)
+            ImageDraw.Draw(im).text((500, 41), f"{town} {word}", font=ImageFont.truetype(FONT, 58), fill=255, anchor="mm")
+            a = np.asarray(im.crop(im.getbbox()))
+            made[f"sc_{kind}_{i}"] = (np.dstack([np.full((*a.shape, 3), 255, np.uint8), a]), 0, 0, 2)
     # 경주장은 speedway.gd에서
     src = open("scripts/speedway.gd", encoding="utf-8").read()
     names = re.findall(r'"([^"]+)"', re.search(r"const TEAMS: Array\[String\] = \[(.*?)\]", src)[1])

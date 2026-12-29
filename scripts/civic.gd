@@ -2,6 +2,8 @@ class_name Civic
 extends RefCounted
 ## 도시 스물두 곳의 경찰 본부와 소방 본부. 시내의 구역 하나를 통째로 써요. 덩이로 짓는 틀은 grand.gd.
 ## 정면은 늘 화면에서 보이는 쪽(남쪽이나 동쪽)의 큰길을 봐요. 이 구역의 북쪽과 서쪽 변에 난 길은 도시의 것이라 그대로 둬요 (Grand.KEEP).
+## 멀리서도 알아보게 겉은 어디서나 같은 표시를 달아요. 경찰은 파란 띠와 흰 바둑무늬, 파란 등을 단 현관, 지붕의 POLICE와 경광등, 줄지어 선 순찰차.
+## 소방은 빨간 차고 문과 빨간 띠, 탑에 붙은 커다란 119, 앞터의 소방차와 사다리차.
 ##   경찰  앞마당 → 본관(로비, 무기고, 상황실, 유치장)과 차고 → 울타리를 두른 순찰차 마당
 ##   소방  차가 뛰어나가는 앞터 → 소방차가 든 차고 다섯 칸과 대기실 → 훈련탑이 선 뒷마당
 ## 생김새는 도시마다 달라요: form = 몸통을 쌓는 법, 나머지는 재료와 색. 작은 도시의 것은 조금 낮아요.
@@ -61,6 +63,7 @@ const SIGNS := {
 	"cv_cop_19": "폭스런 경찰 본부", "cv_fire_19": "폭스런 소방 본부",
 	"cv_cop_20": "글렌데일 경찰 본부", "cv_fire_20": "글렌데일 소방 본부",
 	"cv_cop_21": "헤이즐턴 경찰 본부", "cv_fire_21": "헤이즐턴 소방 본부",
+	"cv_police": "POLICE", "cv_119": "119", "cv_112": "112",
 }
 const NOTES_COP: Array[String] = [
 	"당직 일지\n\n신고 전화 412통. 출동 9건.\n10건째부터는 순찰차가 돌아오지 않았다.\n전화선을 뽑은 건 나다. 이름은 적지 않겠다.",
@@ -98,7 +101,7 @@ static func claim(plan: Region) -> void:
 
 
 ## 시내의 빈 구역 하나를 골라요. ring = 한복판에서 얼마나 떨어진 데를 좋아하는지 (도시 반지름의 배수), taken = 멀리 떨어질 자리들. 없으면 빈 사전
-static func find(plan: Region, i: int, kind: String, ring: float, taken: Array[Vector2i], salt := 0) -> Dictionary:
+static func find(plan: Region, i: int, kind: String, ring: float, taken: Array[Vector2i], salt := 0, like := Region.COM) -> Dictionary:
 	var t: Dictionary = plan.towns[i]
 	var best := INF
 	var pick := {}
@@ -109,7 +112,7 @@ static func find(plan: Region, i: int, kind: String, ring: float, taken: Array[V
 			var k := Vector2i(x, y)
 			if not fit(plan, k):
 				continue
-			var score := absf(Vector2(k - c).length() - r * ring) + float(Region._hash(x * 3 + 1 + salt, y * 7) % 100) * 0.012 + (0.0 if plan.kind_at(k) == Region.COM else 1.5)
+			var score := absf(Vector2(k - c).length() - r * ring) + float(Region._hash(x * 3 + 1 + salt, y * 7) % 100) * 0.012 + (0.0 if plan.kind_at(k) == like else 1.5)
 			for o in taken:
 				score += maxf(0.0, r * 0.7 - Vector2(k - o).length()) * 2.0
 			if score >= best:
@@ -149,6 +152,14 @@ static func _flag(out: Dictionary, r: Rect2i, z: float, col: String, long := 90.
 	out["signs"].append({"what": "mast", "at": Vector2(r.position) + Vector2(r.size) * 0.5, "z": z, "long": long, "flag": col, "late": r.size.x / 2 + r.size.y / 2})
 
 
+## 벽을 두르는 띠와 지붕 끝에 얹은 경광등 (그리기는 grand.gd의 badge)
+static func _stripe(out: Dictionary, r: Rect2i, z: float, style: String, sides := "nesw") -> void:
+	var m := Vector2(r.position) + Vector2(r.size) * 0.5
+	for e: Array in [["n", Vector2(m.x, r.position.y), r.size.x], ["s", Vector2(m.x, r.end.y), r.size.x], ["e", Vector2(r.end.x, m.y), r.size.y], ["w", Vector2(r.position.x, m.y), r.size.y]]:
+		if e[0] in sides:
+			out["signs"].append({"what": "stripe", "at": e[1], "side": e[0], "z": z, "wide": float(e[2]), "style": style})
+
+
 static func book(one: Dictionary) -> Dictionary:
 	var out := {"blocks": [], "doors": [], "walls": [], "posts": [], "signs": [], "floors": [], "marks": []}
 	var small := int(one["look"]) >= 10
@@ -165,11 +176,21 @@ static func _cop(one: Dictionary, out: Dictionary, k: Array, tall: float) -> voi
 	f.append_array([[Rect2i(7, 0, 57, 57), Airport.LOT], [Rect2i(7, 0, 57, 12), Stations.PLAZA], [Rect2i(56, 0, 7, 57), Airport.ROAD], [MAIN, Stations.MARBLE], [PORT, Stations.PLATFORM]])
 	for i in 11:
 		out["marks"].append([9.0 + i * 4.2, 48.0, 0.16, 7.5, Airport.WHITE])
+	for i in 3:                                     # 앞마당의 순찰차 자리
+		out["marks"].append_array([[12.6 + i * 3.6, 1.0, 0.16, 6.0, Airport.WHITE], [33.6 + i * 3.6, 1.0, 0.16, 6.0, Airport.WHITE]])
 	out["walls"].append_array([Rect2i(12, 22, 30, 1), Rect2i(21, 23, 1, 12), Rect2i(34, 23, 1, 12)])
 	out["doors"].append_array([Rect2i(23, 12, 3, 1), Rect2i(28, 12, 3, 1), Rect2i(15, 22, 2, 1), Rect2i(26, 22, 3, 1), Rect2i(37, 22, 2, 1), Rect2i(42, 17, 2, 3), Rect2i(44, 15, 4, 1), Rect2i(50, 15, 4, 1), Rect2i(44, 35, 4, 1), Rect2i(50, 35, 4, 1)])
 	stack(out, k[0], MAIN, k, 200.0, 620.0 * tall)
 	out["blocks"].append({"r": PORT, "z": 130.0, "roof": "flat", "top": "flat", "tint": Color(k[5]).lightened(0.05).to_html(false), "trim": k[6], "skin": k[2], "tone": k[3], "face": {"n": ["bays", [k[3][0], "3a4650"]], "s": ["bays", [k[3][0], "3a4650"]]}})
-	_word(one, out, 27.0, 12.0, 132.0, 17.0, "1c3050")
+	_word(one, out, 27.0, 12.0, 136.0, 17.0, "1c3050")
+	_stripe(out, MAIN, 100.0, "cop", "nsw")
+	_stripe(out, PORT, 100.0, "cop", "nes")
+	# 파란 현관 지붕과 그 위의 경광등, 차고 지붕에 선 글씨
+	out["blocks"].append({"r": Rect2i(21, 8, 12, 4), "z": 112.0, "lift": 16.0, "roof": "flat", "step": Vector2i(11, 3), "post": "e8ecf0", "top": "flat", "tint": "24508e", "trim": "f0f4f8", "skin": "edge", "tone": ["24508e", "f0f4f8"]})
+	out["signs"].append({"what": "beacon", "at": Vector2(27, 8), "side": "n", "z": 114.0, "wide": 6.0, "cols": ["2f6af0", "e8302a"]})
+	out["signs"].append({"what": "word", "at": Vector2(49, 15), "side": "n", "z": 142.0, "wide": 9.0, "art": "cv_police", "flat": true, "board": "24508e"})
+	out["signs"].append({"what": "word", "at": Vector2(11, 26), "side": "w", "z": 136.0, "wide": 9.0, "art": "cv_police", "flat": true, "board": "24508e"})
+	out["signs"].append({"what": "word", "at": Vector2(55, 25), "side": "e", "z": 142.0, "wide": 9.0, "art": "cv_police", "flat": true, "board": "24508e"})
 	for u: float in [14.5, 39.5]:
 		_seal(out, u, 12.0, 160.0, 34.0, "star")
 
@@ -179,10 +200,12 @@ static func _fire(one: Dictionary, out: Dictionary, k: Array, tall: float) -> vo
 	f.append_array([[Rect2i(7, 0, 57, 57), Airport.LOT], [Rect2i(7, 0, 57, 14), Airport.ROAD], [Rect2i(59, 0, 5, 57), Stations.PLAZA], [HALL, Stations.PLATFORM], [WING, Stations.MARBLE]])
 	for i in 5:                                     # 차마다 뛰어나가는 줄
 		out["marks"].append_array([[15.2 + i * 6.0, 1.0, 0.2, 12.4, Airport.AMBER], [20.6 + i * 6.0, 1.0, 0.2, 12.4, Airport.AMBER]])
-		out["doors"].append_array([Rect2i(16 + i * 6, 14, 4, 1), Rect2i(16 + i * 6, 33, 4, 1)])
+		if (i + int(one["look"])) % 5 in [1, 3]:   # 나머지는 빨간 문이 내려져 있어요
+			out["doors"].append(Rect2i(16 + i * 6, 14, 4, 1))
+		out["doors"].append(Rect2i(16 + i * 6, 33, 4, 1))
 	out["walls"].append(Rect2i(46, 23, 11, 1))
 	out["doors"].append_array([Rect2i(44, 18, 2, 3), Rect2i(50, 14, 3, 1), Rect2i(50, 23, 2, 1), Rect2i(46, 35, 2, 1)])
-	var bays := ["bays", [k[3][0], k[7]]]
+	var bays := ["bays", [k[3][0], ["c9281e", "b8231c", "d8362a"][int(one["look"]) % 3]]]
 	var hall := {"r": HALL, "z": 206.0, "roof": "flat", "top": k[4], "tint": k[5], "trim": k[6], "skin": k[2], "tone": k[3], "face": {"n": bays, "s": bays}, "inner": "d8d2c4"}
 	hall.merge({"castle": {"roof": "gable_u", "rise": 90.0}, "gable": {"roof": "saw_v", "n": 3, "rise": 96.0}, "timber": {"roof": "sweep_u", "rise": 90.0}, "giwa": {"roof": "giwa", "rise": 96.0}, "court": {"roof": "hip", "rise": 70.0}, "wave": {"roof": "vault_v", "n": 6, "rise": 44.0}, "west": {"roof": "gable_u", "rise": 60.0}, "deco": {"roof": "flat"}}.get(k[1], {}), true)
 	out["blocks"].append(hall)
@@ -195,7 +218,13 @@ static func _fire(one: Dictionary, out: Dictionary, k: Array, tall: float) -> vo
 	_flag(out, r, z + float(top[1]) - 6.0, "c8322a")
 	out["blocks"].append({"r": DRILL, "z": 330.0, "roof": "flat", "top": "flat", "tint": "6a6660", "trim": "8a857c", "skin": "burnt", "tone": ["a09a8e", "141210"], "solid": true})
 	out["blocks"].append({"r": Rect2i(DRILL.position, Vector2i(5, 9)), "z": 420.0, "roof": "flat", "top": "flat", "tint": "6a6660", "trim": "8a857c", "skin": "burnt", "tone": ["a09a8e", "141210"], "over": true})
-	_word(one, out, 30.0, 14.0, 146.0, 15.0, "6a1814")
+	_word(one, out, 30.0, 14.0, 152.0, 15.0, "a81c16")
+	_stripe(out, HALL, 136.0, "fire", "nsw")
+	_stripe(out, WING, 136.0, "fire", "nes")
+	_stripe(out, r, z - 24.0, "fire")
+	for e: Array in [["n", Vector2(52.5, 26)], ["e", Vector2(57, 30.5)], ["w", Vector2(48, 30.5)]]:
+		out["signs"].append({"what": "word", "at": e[1], "side": e[0], "z": z - 142.0, "wide": 5.4, "art": "cv_119", "flat": true, "board": "c9281e"})
+	out["signs"].append({"what": "beacon", "at": Vector2(12.5, 14), "side": "n", "z": 208.0, "wide": 5.0, "cols": ["e8302a", "ff7a20"]})
 	_seal(out, 51.5, 14.0, 172.0, 34.0, "cross")
 
 
@@ -307,14 +336,19 @@ static func _stand(s: Sector, one: Dictionary, id: String, u: int, v: int) -> bo
 
 static func _lay_cop(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
 	# 앞마당: 깃대, 화단, 막아 세운 순찰차와 방호벽
-	Airport._put_as(s, one, "flagpole", 13, 4, Vector2i(2, 2))
-	for u: int in [17, 34, 42]:
-		Airport._put_as(s, one, "airplanter", u, 5, Vector2i(4, 2))
-	for e: Array in [[14, 2, 0.2], [24, 2, -0.15], [36, 2, 0.1]]:
-		if rng.randf() < 0.8:
-			Airport._car(s, rng, one, "police", e[0], e[1], Vector2.from_angle(e[2]), 0.6)
-	for i in 5:
-		Airport._drop(s, one, "jersey" if i % 2 else "sand", 20 + i * 3, 8)
+	Airport._put_as(s, one, "flagpole", 9, 4, Vector2i(2, 2))
+	for u: int in [13, 37]:
+		Airport._put_as(s, one, "airplanter", u, 9, Vector2i(4, 2))
+	_set_at(s, one, "copstar", 25, 2)
+	for u: int in [20, 33]:
+		_set_at(s, one, "coplamp", u, 9)
+	for i in 4:                            # 언제나 앞에 줄지어 선 순찰차
+		Airport._car(s, rng, one, "police", [14.0, 17.6, 35.0, 38.6][i], 4, Vector2(0, -1), 0.12)
+	for i in 2:
+		Airport._car(s, rng, one, "police", 45.5 + i * 6, 6, Vector2(0.12 - i * 0.2, -1), 0.12)
+	for i in 4:
+		Airport._drop(s, one, "jersey" if i % 2 else "sand", [21, 23, 30, 32][i], 6)
+	_set_at(s, one, "radiomast", 47, 41)
 	# 로비
 	_set_at(s, one, "frontdesk", 23, 17)
 	for u: int in [13, 35]:
@@ -341,8 +375,8 @@ static func _lay_cop(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> 
 	for r: Rect2i in [Rect2i(8, 38, 1, 18), Rect2i(8, 56, 47, 1), Rect2i(8, 38, 34, 1)]:
 		Airport._strip(s, one, r, "F")
 	for i in 10:
-		if rng.randf() < 0.55:
-			Airport._car(s, rng, one, ["police", "police", "police", "van", "suv", "bus"][rng.randi_range(0, 5)], 10 + i * 4.2, 51, Vector2(0, -1), 0.45)
+		if rng.randf() < 0.85:
+			Airport._car(s, rng, one, ["police", "police", "police", "police", "van", "suv"][rng.randi_range(0, 5)], 10 + i * 4.2, 51, Vector2(0, -1), 0.3)
 	Airport._drop(s, one, "mast", 11, 41)
 	for u: int in [16, 34]:
 		Airport._drop(s, one, "lightpost", u, 41)
@@ -359,7 +393,12 @@ static func _lay_fire(s: Sector, rng: RandomNumberGenerator, one: Dictionary) ->
 	for i in 5:
 		if (i + int(one["look"])) % 5 in [0, 2] or rng.randf() < 0.35:
 			Airport._car(s, rng, one, "ambulance" if i == 4 else "firetruck", 17.5 + i * 6, 23, Vector2(0, -1), 0.3)
-	Airport._car(s, rng, one, "firetruck", 24, 5, Vector2(0.95, -0.3), 0.7)
+	for i in 4:                            # 앞터에 머리를 길 쪽으로 두고 선 차들
+		Airport._car(s, rng, one, ["firetruck", "firetruck", "ambulance", "firetruck"][i], [17.5, 23.5, 29.5, 35.5][i], 7, Vector2(0, -1), 0.12)
+	_set_at(s, one, "laddertruck", 46, 3)
+	_set_at(s, one, "firehelmet", 40, 4)
+	_set_at(s, one, "sirenpole", 59, 10)
+	_set_at(s, one, "bighydrant", 10, 4)
 	for v: int in [16, 24]:
 		_stand(s, one, "gearrack", 10, v)
 	_set_at(s, one, "hoserack", 11, 31)
