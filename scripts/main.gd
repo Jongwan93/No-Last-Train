@@ -68,6 +68,7 @@ var prison: Prison
 var funfair: Funfair
 var midway: Midway
 var crafts: Crafts                 # 작은 마을마다 하나씩 있는 일 (crafts.gd)
+var deeds: Deeds                   # 주유소와 폐차장 같은 시설에서 하는 일 (deeds.gd)
 var laps: Laps                     # 경주장 한 바퀴의 기록 (laps.gd)
 var zoo: Zoo
 var music: Music
@@ -395,6 +396,11 @@ func _ready() -> void:
 	crafts.player = player
 	add_child(crafts)
 	view.over.append(crafts)
+	deeds = Deeds.new()
+	deeds.main = self
+	deeds.world = world
+	deeds.player = player
+	add_child(deeds)
 	laps = Laps.new()
 	laps.main = self
 	laps.world = world
@@ -617,7 +623,7 @@ func _process(delta: float) -> void:
 	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + radio.eaves.marks()
 	player.talk_hint = prison.hint() if prison.near != "" else funfair.hint() if funfair.near else midway.hint() if midway.near != "" else forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null or bonds.near != null else (choices.hint() if infants.near == "" else infants.hint()))
 	if player.talk_hint == "":
-		player.talk_hint = crafts.hint()
+		player.talk_hint = crafts.hint() if crafts.near != "" else deeds.hint()
 	hud.refresh(player)
 	_update_settlements(delta)
 	_greet_town()
@@ -937,7 +943,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						_touch_pet()
 					elif player.near_lift:
 						lift.press()
-					elif player.vehicle == null and (rig.touch() or infants.touch() or prison.touch() or funfair.touch() or midway.touch() or forts.touch() or story.touch() or people.touch() or choices.touch() or bonds.touch() or crafts.touch()):
+					elif player.vehicle == null and (rig.touch() or infants.touch() or prison.touch() or funfair.touch() or midway.touch() or forts.touch() or story.touch() or people.touch() or choices.touch() or bonds.touch() or crafts.touch() or deeds.touch()):
 						pass
 					elif player.near_note.x >= 0:
 						read_note()

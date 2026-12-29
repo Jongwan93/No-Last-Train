@@ -1,0 +1,120 @@
+extends "res://tests/base.gd"
+## 어느 도시에나 있을 법한 시설들 (amenity.gd와 갈래마다의 파일): 표대로 있는지, 도시마다 다른지, 걸어서 닿는지, 하는 일이 되는지 (deeds.gd)
+func plan0(_m) -> void: await _plan([777, 5])
+func plan1(_m) -> void: await _plan([12, 42])
+func _plan(seeds: Array) -> void:
+	for sd in seeds:
+		var p := Region.new(sd); var got := {}; var bad := []
+		for one in p.grands:
+			if not Amenity.has(one["kind"]): continue
+			got.get_or_add(one["name"], {})[one["kind"]] = got.get(one["name"], {}).get(one["kind"], 0) + 1
+			var k: Vector2i = one["at"]
+			for y in one["size"].y: for x in one["size"].x:
+				var q := k + Vector2i(x, y)
+				if p.places.get(q, "") != "am_" + String(one["kind"]) or p.is_wet(q) or p.sites.has(q) or p.stops.has(q) or p.lines.has(q) or q == p.start_key: bad.append([one["name"], one["kind"], q])
+			if not Amenity.OUT.has(one["kind"]) and not Villages.LIST.has(one["name"]) and p.town_at(k) != p.towns[one["town"]]: bad.append([one["name"], "outside"])
+		var short := p.towns.filter(func(t): return got.get(t["name"], {}) != Amenity.due(t["name"])).map(func(t): return [t["name"], got.get(t["name"], {})])
+		ok(short.is_empty() and bad.is_empty(), "seed %d: every town has just what it should %s %s" % [sd, short, bad])
+		var again := Region.new(sd); ok(again.grands == p.grands and again.places == p.places, "same seed, same places")
+	await process_frame
+## 도시마다 있는 것과 없는 것이 달라요
+func differ(_m) -> void:
+	var sets := {}
+	for name in Civic.LOOK: sets[str(Amenity.due(name))] = sets.get(str(Amenity.due(name)), 0) + 1
+	print(sets.size(), " different sets")
+	for kind in Amenity.KIND:
+		var n := Civic.LOOK.keys().filter(func(c): return Amenity.due(c).has(kind)).size(); ok(n >= 1 and n < Civic.LOOK.size(), "%s: in %d of %d cities" % [kind, n, Civic.LOOK.size()])
+	ok(Amenity.CITY.keys().all(func(c): return Civic.LOOK.has(c)) and Civic.LOOK.keys().all(func(c): return Amenity.CITY.has(c)) and Amenity.VILLAGE.keys().all(func(c): return Villages.LIST.has(c)), "every name is a real town")
+	var looks := {}
+	for name in Civic.LOOK:
+		if Amenity.due(name).has("gas"): looks[Fuel.STYLE[Themes.TOWN[name]]["roof"] + str(Fuel.STYLE[Themes.TOWN[name]]["tint"])] = true
+	ok(looks.size() >= 12, "%d kinds of station roof" % looks.size()); await process_frame
+## 갈래마다: 길에서 걸어 들어가 정해 둔 자리까지 닿고, 물건과 쪽지와 얻을 것이 있어요. {갈래: [들어오는 점, 닿아야 하는 네모들, 있어야 하는 물건들]}
+const WANT := {
+	"gas": [Vector2i(34, 4), [Rect2i(18, 40, 18, 3), Rect2i(30, 26, 8, 3)], []], "junk": [Vector2i(32, 5), [Rect2i(15, 9, 7, 4), Rect2i(30, 45, 5, 8)], ["wreckstack0", "crusher", "clawcrane", "tirehill"]],
+	"dump": [Vector2i(95, 9), [Rect2i(63, 60, 5, 30), Rect2i(126, 70, 5, 20), Rect2i(108, 14, 8, 4), Rect2i(90, 104, 6, 12)], ["compactor", "bintruck", "trashheap0", "ventpipe"]],
+}
+func inside0(_m) -> void: await _inside(0)
+func inside1(_m) -> void: await _inside(1)
+func inside2(_m) -> void: await _inside(2)
+func _inside(part: int) -> void:
+	var p := Region.new(777); var i := 0; var hits := {}
+	for one in p.grands:
+		if not Amenity.has(one["kind"]): continue
+		i += 1
+		if i % 3 != part: continue
+		var want: Array = WANT[one["kind"]].duplicate(); var tiles := {}; var n := {}; var loot := 0; var notes := 0; var odd := 0; var slow := 0; var foes := 0
+		if one["kind"] == "gas" and Fuel.small(one): want = [Vector2i(20, 4), [Rect2i(24, 28, 12, 5)], ["fuelold", "gasglobe"]]
+		for y in one["size"].y: for x in one["size"].x:
+			var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, one["at"] + Vector2i(x, y)); slow = maxi(slow, Time.get_ticks_msec() - t0); loot += s.loot.size(); foes += s.foes.size() if "foes" in s else 0
+			for yy in 64: for xx in 64: tiles[Vector2i(s.ox + xx, s.oy + yy)] = s.tile_at(Vector2i(s.ox + xx, s.oy + yy))
+			for c in s.things:
+				n[s.things[c].get("m", "")] = n.get(s.things[c].get("m", ""), 0) + 1; notes += int(s.things[c].has("text")); odd += int(Traces.THINGS[s.things[c]["id"]].get("solid", false) != (s.tile_at(c) == "J"))
+		var at := func(u: int, v: int) -> Vector2i: return Airport.area(one, Rect2i(u, v, 1, 1)).position
+		var start: Vector2i = at.call(want[0].x, want[0].y); var seen := {start: true}; var queue := [start]
+		while not queue.is_empty():
+			var c: Vector2i = queue.pop_back()
+			for d in WorldMap.DIRS:
+				if not seen.has(c + d) and ".,:fod^v=".contains(tiles.get(c + d, "#")): seen[c + d] = true; queue.append(c + d)
+		var miss := []
+		for r in want[1]:
+			var hit := 0
+			for y in r.size.y: for x in r.size.x: hit += int(seen.has(at.call(r.position.x + x, r.position.y + y)))
+			if hit < r.get_area() * 0.4: miss.append([r, hit])
+		var lack: Array = want[2].filter(func(id): return n.get(id, 0) == 0); hits[one["kind"]] = hits.get(one["kind"], 0) + 1
+		if one["kind"] == "gas" and n.get("fuelisle", 0) + n.get("fuelretro", 0) + n.get("fuelold", 0) < 2: lack.append("pumps")
+		ok(miss.is_empty() and lack.is_empty() and odd == 0 and loot >= 3 and notes >= 1 and slow < 900, "%s %s: far %s, lacks %s, odd %d, loot %d, notes %d, %d ms" % [one["name"], one["kind"], miss, lack, odd, loot, notes, slow])
+	print(hits); await process_frame
+func calm(m) -> void:
+	m.events.auto = false; m.player.ghost = true; m.player.set_process(true)
+	for z in m.zombies.get_children(): z.queue_free()
+## 물건 옆에 서요. 돌려주는 것은 그 물건의 본래 칸
+func by(m, kind: String, ids: Array, name := "") -> Vector2i:
+	var w = m.world
+	for one in w.plan.grands:
+		if one["kind"] != kind or name != "" and one["name"] != name: continue
+		m.player.position = w.center_of(Vector2i(Airport.spot(one, 32, 5))); w.focus(m.player.position)
+		for i in 60:
+			await wait(0.1)
+			if w._jobs.is_empty() and w._want.is_empty(): break
+		calm(m)
+		for y in one["size"].y: for x in one["size"].x:
+			var s = w._sectors.get(one["at"] + Vector2i(x, y))
+			if s == null: continue
+			for c in s.things:
+				if not ids.has(s.things[c].get("m", "")): continue
+				for r in range(1, 9): for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -r), Vector2i(-r, 0)]:
+					if w.is_open(c + d) and w.tile_at(c + d) != "J":
+						m.player.position = w.center_of(c + d); m.player.near_vehicle = null; m.deeds._scan()
+						if m.deeds.what in ids: return m.deeds.near
+	return Vector2i(-1, -1)
+func work(p) -> void:
+	await wait(0.05)
+	if not p._chore.is_empty(): p._chore["need"] = 0.02
+	await wait(0.25)
+func pump(m) -> void:
+	calm(m); var w = m.world; var p = m.player; var c: Vector2i = await by(m, "gas", ["fuelisle"]); var one: Dictionary = m.deeds.site(c)
+	ok(c.x >= 0 and one["kind"] == "gas" and m.deeds.hint().contains("주유기"), "at a pump of %s" % one.get("name", "?")); if c.x < 0: return
+	for v in m.vehicles.get_children(): v.free()
+	var key := "%d,%d" % [one["at"].x, one["at"].y]; m.deeds.tanks[key] = 3; w.mains = false; p.fuel = 0
+	ok(m.deeds.touch() and m.ask != null if "ask" in m else true, "E opens the window"); var acts: Array = m.deeds.acts(c, "fuelisle"); ok(acts.size() == 2 and acts[0][2] != "", "no power: the hand crank")
+	acts[0][1].call(); ok(is_equal_approx(p._chore["need"], 12.0), "twelve seconds a can"); await work(p); ok(p.fuel == 1 and m.deeds.left(one) == 2, "one can, two left")
+	w.mains = true; var v = m._make_vehicle({"id": "g1", "kind": "car", "x": p.position.x + 120, "y": p.position.y, "dir": 0.0, "fuel": 0.0, "hp": Vehicle.KINDS["car"]["hp"], "keyed": true})
+	acts = m.deeds.acts(c, "fuelisle"); ok(acts.size() == 3 and acts[0][2] == "", "with power and a car beside"); acts[1][1].call(); await work(p)
+	ok(is_equal_approx(v.fuel, minf(float(Vehicle.KINDS["car"]["tank"]), 2 * Vehicle.FUEL_PER_CAN)) and m.deeds.left(one) == 0, "the rest goes into the car (%.0f)" % v.fuel)
+	m.deeds.acts(c, "fuelisle")[0][1].call(); await work(p); ok(p.fuel == 1, "a dry tank gives nothing")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(m.deeds.to_save())); m.deeds.tanks = {}; m.deeds.from_save(d); ok(m.deeds.left(one) == 0, "and stays dry after loading")
+	var dry := 0; var sum := 0; var n := 0
+	for g in w.plan.grands:
+		if g["kind"] == "gas": n += 1; sum += Deeds.stock(g); dry += int(Deeds.stock(g) == 0)
+	ok(n >= 40 and sum > n * 2 and sum < n * 12, "%d stations, %d cans in all, %d dry" % [n, sum, dry])
+func scrap(m) -> void:
+	calm(m); var w = m.world; var p = m.player; var c: Vector2i = await by(m, "junk", ["wreckstack0", "wreckstack1", "wreckstack2"]); ok(c.x >= 0, "by a stack of wrecks"); if c.x < 0: return
+	var id: String = m.deeds.what; var had: int = p.get_item("scrap")
+	for i in 3: m.deeds.acts(c, id)[0][1].call(); await work(p)
+	ok(p.get_item("scrap") >= had + 6 and m.deeds.acts(c, id).is_empty(), "three rounds of parts, then nothing"); p.health = 100.0
+	c = await by(m, "junk", ["crusher"]); ok(c.x >= 0, "by the crusher"); p.fuel = 2; had = p.get_item("scrap"); m.deeds.acts(c, "crusher")[0][1].call(); await work(p); ok(p.get_item("scrap") >= had + 9 and p.fuel == 1, "a can for a heap of scrap")
+	m.deeds.acts(c, "crusher")[0][1].call(); ok(p._chore.is_empty() and p.fuel == 1, "not again so soon")
+	c = await by(m, "dump", ["trashheap0", "trashheap1"]); ok(c.x >= 0, "by a trash heap"); id = m.deeds.what; p.vit.dirt = 0.0
+	for i in 3: m.deeds.acts(c, id)[0][1].call(); await work(p)
+	ok(p.vit.dirt >= 30.0 and m.deeds.acts(c, id).is_empty(), "dirty hands, and no more to find")

@@ -101,6 +101,8 @@ const LIST := {
 	"rs_yard": {"name": "역 구내 선로", "how": "layout", "zombies": 0.4}, "rs_halt": {"name": "승강장", "how": "layout", "zombies": 0.6},
 	"hq_cop": {"name": "경찰 본부", "how": "layout", "zombies": 1.2}, "hq_fire": {"name": "소방 본부", "how": "layout", "zombies": 1.0},
 	"cs_shell": {"name": "공사장", "how": "layout", "zombies": 0.8},
+	# 어느 도시에나 있을 법한 시설 (amenity.gd)
+	"am_gas": {"name": "주유소", "how": "layout", "zombies": 1.0}, "am_junk": {"name": "폐차장", "how": "layout", "zombies": 0.9}, "am_dump": {"name": "쓰레기 매립지", "how": "layout", "zombies": 0.9},
 	"uc_gate": {"name": "대학 정문", "how": "layout", "zombies": 1.2}, "uc_yard": {"name": "대학 캠퍼스", "how": "layout", "zombies": 1.4}, "uc_back": {"name": "대학 캠퍼스", "how": "layout", "zombies": 1.2},
 	"ml_lot": {"name": "쇼핑몰 주차장", "how": "layout", "zombies": 0.9}, "ml_hall": {"name": "대형 쇼핑몰", "how": "layout", "zombies": 1.5},
 	"sc_elem": {"name": "초등학교", "how": "layout", "zombies": 1.2}, "sc_mid": {"name": "중학교", "how": "layout", "zombies": 1.2}, "sc_high": {"name": "고등학교", "how": "layout", "zombies": 1.2},
@@ -410,7 +412,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, id: String, plan: Region)
 		"stad_a", "stad_b", "stad_c", "stad_d": Stadium.lay(s, rng, id)
 		_ when Venue.KIND.has(id.get_slice("_", 0)) or Bowls.has(id.get_slice("_", 0)) or Speedway.has(id.get_slice("_", 0)) or id == "alley":
 			Venue.lay(s, rng, plan)
-		_ when id.begins_with("air_") or id.begins_with("mil_") or id.begins_with("hb_") or id.begins_with("rs_") or id.begins_with("sc_") or id.begins_with("uc_") or id.begins_with("cs_") or id.begins_with("hq_") or id.begins_with("jl_") or id.begins_with("tm_") or id.begins_with("fa_") or id.begins_with("ml_"):
+		_ when id.begins_with("air_") or id.begins_with("mil_") or id.begins_with("hb_") or id.begins_with("rs_") or id.begins_with("sc_") or id.begins_with("uc_") or id.begins_with("cs_") or id.begins_with("am_") or id.begins_with("hq_") or id.begins_with("jl_") or id.begins_with("tm_") or id.begins_with("fa_") or id.begins_with("ml_"):
 			Airport.lay(s, rng, plan)
 		_ when id.begins_with("heart_"):
 			Villages.lay(s, rng, id)

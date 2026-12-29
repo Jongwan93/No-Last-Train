@@ -1,0 +1,176 @@
+class_name Amenity
+extends RefCounted
+## 어느 도시에나 있을 법한 시설들. 다 있으면 도시가 서로 닮아 보이니까, 도시의 크기와 성격에 따라 있는 곳과 없는 곳을 여기 표로 정해요.
+## 덩이로 짓는 틀은 grand.gd이고, 갈래마다 짓는 파일이 따로 있어요:
+##   fuel.gd     gas 주유소, junk 폐차장, dump 쓰레기 매립지
+## 시내의 것은 빈 구역 하나를 쓰고, OUT에 있는 것은 도시 바깥의 들판에 크게 지어요.
+## 이 파일은 다른 스레드에서도 돌아가니 노드를 건드리면 안 돼요.
+
+## 갈래 → [이름, 한복판에서 떨어진 정도 (도시 반지름의 배수), 짓는 파일]
+const KIND := {
+	"gas": ["주유소", 0.75, "fuel"], "junk": ["폐차장", 0.95, "fuel"], "dump": ["쓰레기 매립지", 0.0, "fuel"],
+}
+## 바깥에 짓는 것 → [가로 구역, 세로 구역, 도시 끝에서 떨어질 거리의 최소와 최대]
+const OUT := {"dump": [3, 2, 2, 22]}
+## 도시 → 갈래마다의 수. 여기 없으면 그 도시에는 없는 거예요
+##   밀브룩은 배로 다니는 도시, 콜드워터는 걸어 다니는 온천장이라 주유소가 없어요. 애쉬포드는 놀이공원의 도시라 지저분한 것을 두지 않아요.
+const CITY := {
+	"그레이하버": {"gas": 4, "junk": 1, "dump": 1},
+	"애쉬포드": {"gas": 1},
+	"밀브룩": {},
+	"아이언턴": {"gas": 2, "junk": 2, "dump": 1},
+	"파인릿지": {"gas": 1},
+	"레드필드": {"gas": 3, "dump": 1},
+	"노스게이트": {"gas": 1},
+	"스톤크릭": {"gas": 2},
+	"메이플턴": {"gas": 1},
+	"포그헤이븐": {"gas": 2},
+	"샌디코브": {"gas": 2},
+	"웨스트엔드": {"gas": 1, "junk": 1},
+	"레이크뷰": {"gas": 1},
+	"올드밀": {"gas": 1},
+	"브라이어": {"gas": 1, "junk": 1},
+	"콜드워터": {},
+	"하츠빌": {"gas": 1},
+	"던모어": {"gas": 1},
+	"엘름허스트": {"gas": 1},
+	"폭스런": {"gas": 2, "dump": 1},
+	"글렌데일": {"gas": 1},
+	"헤이즐턴": {"gas": 1, "junk": 1, "dump": 1},
+}
+const VILLAGE := {
+	"윈터셋": {"gas": 1}, "블랙우드": {"gas": 1, "junk": 1}, "이스트포트": {"gas": 1}, "선셋베이": {"gas": 1}, "버치우드": {"gas": 1}, "리버사이드": {"gas": 1},
+	"코퍼힐": {"junk": 1}, "플레전트": {"gas": 1}, "호손": {"gas": 1}, "베이커스필": {"gas": 1}, "스프링데일": {"gas": 1}, "애플턴": {"gas": 1},
+}
+
+
+static func has(kind: String) -> bool:
+	return KIND.has(kind)
+
+
+## 이 도시에 있기로 한 것
+static func due(name: String) -> Dictionary:
+	return CITY.get(name, VILLAGE.get(name, {}))
+
+
+static func title(one: Dictionary) -> String:
+	return "%s %s" % [one["name"], KIND[one["kind"]][0]]
+
+
+static func claim(plan: Region) -> void:
+	for i in plan.towns.size():
+		var name: String = plan.towns[i]["name"]
+		var due_here := due(name)
+		var taken := {}
+		for kind: String in KIND:
+			for n in int(due_here.get(kind, 0)):
+				var one := {}
+				if OUT.has(kind):
+					var o: Array = OUT[kind]
+					var rows: Array = []
+					rows.resize(o[1])
+					rows.fill(kind)
+					one = Grand.seat(plan, i, kind, o[0], o[1], rows, {"gap": [o[2], o[3]]})
+				else:
+					one = _find(plan, i, kind, taken.get(kind, []))
+				if one.is_empty():
+					push_warning("자리가 없어요: %s %s" % [name, kind])
+					break
+				one["look"] = look_of(name)
+				one["n"] = n
+				taken.get_or_add(kind, []).append(one["at"])
+				Grand.settle(plan, one, "am_")
+
+
+## 도시는 civic.gd의 LOOK 차례, 마을은 그 다음 번호
+static func look_of(name: String) -> int:
+	var i := Civic.LOOK.keys().find(name)
+	return i if i >= 0 else Civic.LOOK.size() + Villages.LIST.keys().find(name)
+
+
+## 시내의 빈 구역 하나. taken = 같은 갈래가 이미 선 자리들. 마을이 꽉 찼으면 바로 바깥의 들판에
+static func _find(plan: Region, i: int, kind: String, taken: Array) -> Dictionary:
+	var far: Array[Vector2i] = []
+	far.assign(taken)
+	var salt := absi(hash(kind)) % 97 + taken.size() * 13
+	var one := Civic.find(plan, i, kind, KIND[kind][1], far, salt, Region.IND if kind == "junk" else Region.RES)
+	if one.is_empty() and Villages.LIST.has(plan.towns[i]["name"]):
+		one = Schools._edge(plan, i)
+		if not one.is_empty():
+			one["kind"] = kind
+			one["rows"] = [kind]
+	return one
+
+
+# ---------------------------------------------------------------- 도시의 성격
+
+static func mood(one: Dictionary) -> String:
+	return Themes.TOWN[one["name"]] if Themes.TOWN.has(one["name"]) else Villages.LIST[one["name"]]["how"]
+
+
+## civic.gd의 LOOK과 같은 차례의 여덟: [몸통, 몸통, 벽, 벽의 색 둘, 지붕의 재료, 지붕의 색, 테두리, 도드라진 색]
+static func dress(one: Dictionary) -> Array:
+	if Civic.LOOK.has(one["name"]):
+		return Civic.LOOK[one["name"]]
+	var v: Dictionary = Villages.LIST[one["name"]]
+	var skin: Array = Schools.HOMELY.get(v["wall"]["home"][0], Schools.HOMELY[""])
+	return ["gable", "gable", skin[0], [v.get("tint", [skin[1]])[0], skin[2]], "tin" if skin[0] == "planks" else "slate", v["top"][0], "f0ece0", v.get("tint", [skin[1]])[-1]]
+
+
+static func blank(floor_of := Airport.LOT) -> Dictionary:
+	return {"blocks": [], "doors": [], "walls": [], "posts": [], "signs": [], "floors": [[Rect2i(7, 0, 57, 57), floor_of]], "marks": []}
+
+
+## 도시의 길이 지나는 북쪽과 서쪽 변을 비워요. 도면의 맨 끝에 불러요
+static func keep(out: Dictionary) -> Dictionary:
+	out["floors"].append_array([[Rect2i(0, 0, 7, 64), Grand.KEEP], [Rect2i(0, 57, 64, 7), Grand.KEEP]])
+	return out
+
+
+static func word(out: Dictionary, art: String, u: float, v: float, z: float, wide: float, board := "", side := "n") -> void:
+	var e := {"what": "word", "at": Vector2(u, v), "side": side, "z": z, "wide": wide, "art": art, "flat": true}
+	if board != "":
+		e["board"] = board
+	out["signs"].append(e)
+
+
+static func book(one: Dictionary) -> Dictionary:
+	match String(KIND[one["kind"]][2]):
+		"fuel": return Fuel.book(one)
+	return blank()
+
+
+static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
+	match String(KIND[one["kind"]][2]):
+		"fuel": Fuel.lay(s, rng, one)
+
+
+# ---------------------------------------------------------------- 놓기 도우미
+
+static func put(s: Sector, one: Dictionary, id: String, u: int, v: int) -> bool:
+	return Stations._set_at(s, one, id, u, v)
+
+
+## 긴 쪽이 v를 따라가게
+static func stand(s: Sector, one: Dictionary, id: String, u: int, v: int) -> bool:
+	return Airport._put_as(s, one, id, u, v, Vector2i(Themes.SIZE[id][1], Themes.SIZE[id][0]))
+
+
+static func note(s: Sector, one: Dictionary, u: int, v: int, texts: Array[String], salt: int) -> void:
+	Airport._drop(s, one, "note", u, v, {"text": texts[(int(one["look"]) + int(one.get("n", 0)) * 3 + salt * 2) % texts.size()]})
+
+
+## 물건 묶음 여러 개: [[u, v, {물건: 수}], ...]
+static func piles(s: Sector, one: Dictionary, list: Array) -> void:
+	for e: Array in list:
+		Airport._pile(s, one, e[0], e[1], e[2], e.size() > 3)
+
+
+static func foes(s: Sector, rng: RandomNumberGenerator, one: Dictionary, r: Rect2i, n: int, asleep := 0.35) -> void:
+	for i in n:
+		Airport._foe(s, one, rng.randi_range(r.position.x, r.end.x - 1), rng.randi_range(r.position.y, r.end.y - 1), "walker~" if rng.randf() < asleep else "walker")
+
+
+static func litter(s: Sector, rng: RandomNumberGenerator, one: Dictionary, r: Rect2i, n: int, what: Array = ["trash", "blood", "trash"]) -> void:
+	for i in n:
+		Airport._drop(s, one, what[i % what.size()], rng.randi_range(r.position.x, r.end.x - 1), rng.randi_range(r.position.y, r.end.y - 1), {"n": rng.randi_range(0, 3)})

@@ -15,6 +15,10 @@ const SIZE := {
 	"pzbed0": [5, 3, 34], "pzbed1": [5, 3, 34], "pzbed2": [5, 3, 34], "pzlamp": [2, 2, 216], "pzbench": [6, 1, 26],
 	# 절의 해태와 돌탑, 다리, 등 (temple.gd)
 	"haetae": [4, 4, 240], "pgmir": [10, 10, 660], "pgsk": [6, 6, 510], "pgda": [7, 7, 430], "pgjn": [5, 5, 480], "cairn": [2, 2, 112], "turtlestele": [4, 4, 226], "giwawall": [8, 1, 82], "bridgeside0": [16, 2, 106], "bridgeside1": [16, 2, 106], "stonerail": [4, 1, 45],
+	# 주유소, 폐차장, 매립지 (fuel.gd)
+	"fuelisle": [6, 2, 124], "fuelretro": [6, 2, 158], "fuelold": [3, 2, 150], "priceboard": [6, 2, 470], "gasglobe": [4, 2, 400], "airpost": [2, 1, 112], "washbrush": [6, 2, 142],
+	"wreckstack0": [5, 3, 190], "wreckstack1": [5, 3, 190], "wreckstack2": [5, 3, 190], "crushbale": [4, 3, 96], "crusher": [12, 6, 214], "clawcrane": [8, 6, 520], "tirehill": [6, 5, 104], "partshelf": [6, 1, 112], "junkfence": [6, 1, 116],
+	"compactor": [8, 5, 184], "bintruck": [9, 3, 164], "trashheap0": [6, 5, 78], "trashheap1": [5, 4, 62], "ventpipe": [1, 1, 210],
 	"hoarding": [6, 1, 92], "toiletbox": [2, 2, 112], "excavator": [7, 4, 170], "cementmixer": [3, 2, 66], "sandmound": [7, 6, 64], "rebarpile": [8, 2, 26], "brickpallet": [3, 2, 54], "pipestack": [8, 4, 66], "scafftower": [5, 3, 230], "timberpile": [6, 2, 40],
 	"labbench": [5, 3, 66], "readtable": [6, 3, 58], "bookstack": [6, 1, 112], "namestone": [7, 3, 96], "almamater": [5, 5, 190], "campusboard": [5, 1, 100], "festtent": [5, 4, 112],
 	"classdesks": [4, 3, 46], "chalkboard": [5, 1, 104], "shoeshelf": [4, 1, 60], "trophycase": [5, 1, 92], "piano": [4, 3, 60], "lunchtable": [6, 2, 40], "playtower": [10, 6, 210], "junglegym": [6, 6, 130], "swings": [6, 3, 120], "seesaw": [5, 2, 44], "monkeybars": [6, 2, 112], "tirerow": [5, 1, 24], "goalpost": [6, 2, 92], "readstatue": [3, 3, 130], "generalstatue": [4, 4, 260], "bikerack": [6, 2, 86], "bleacher": [12, 3, 70],
@@ -79,6 +83,7 @@ const SIZE := {
 const TURN: Array[String] = ["paifang", "lanterns", "stallc", "stallf", "cart", "tram", "coaster", "container", "wagon", "jars", "rampart", "slot", "curtainwall", "gatehouse", "armor", "parkgate", "sboard", "dugout", "ticketbox", "foodstand", "winpodium", "pitcart",
 	"ilsmast", "papi", "bagtrain", "airstairs", "fueltruck", "beltloader", "airboxes", "checkin", "selfkiosk", "flightboard", "xray", "bagbelt", "gateseat", "gatedesk", "dutyfree", "queue", "airplanter",
 	"basegate", "boomgate", "howitzer", "rocketrig", "shellrack", "igloo", "berm", "pillbox", "hardshelter", "climbtower", "logbars", "ropenet", "targets", "firingline", "podium", "oldtank",
+	"fuelisle", "fuelretro", "fuelold", "priceboard", "gasglobe", "airpost", "washbrush", "wreckstack0", "wreckstack1", "wreckstack2", "crushbale", "crusher", "partshelf", "junkfence", "compactor", "bintruck",
 	"rwall", "pitberm", "pitback", "camonet", "dometent", "domegreen", "peaktent", "duckbunker", "washbox", "watercart", "conex", "armyfuel", "pullup", "wedge", "searchroof", "detector", "searchtable", "kennel",
 	"shed", "newsstand", "streetcar", "houseboat", "boxcar", "pipebridge", "skygreen", "silklamps", "pennants", "bulbs", "bunting", "bigneon", "terrace", "tilewall",
 	"cth0", "ctc0", "cth1", "ctc1", "cth2", "ctc2", "cth3", "ctc3", "cth4", "ctc4", "cth5", "ctc5", "cth6", "ctc6", "cth7", "ctc7", "cth8", "ctc8", "cth9", "ctc9",

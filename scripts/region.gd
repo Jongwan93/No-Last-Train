@@ -110,6 +110,7 @@ func _init(p_seed: int) -> void:
 	Campus.claim(self)
 	Shells.claim(self)
 	Schools.villages(self)
+	Amenity.claim(self)
 	Garrison._outskirts(self)      # 역이 생기며 커진 마을에 가까워진 군부대를 한 번 더 옮겨요
 
 

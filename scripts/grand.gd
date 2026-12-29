@@ -16,7 +16,7 @@ const WALL := 1                        # 칸의 갈래: 1 바깥벽, 2 칸막이
 const PART := 2
 const POST := 3
 const KEEP := 10                       # 바닥의 갈래: 도시의 길이 지나는 자리라 손대지 않아요
-const KINDS := {"rail": "", "cop": "", "fire": "", "jail": "", "temple": "", "church": "", "mall": "", "elem": "", "mid": "", "high": "", "univ": "", "shell": ""}
+const KINDS := {"rail": "", "cop": "", "fire": "", "jail": "", "temple": "", "church": "", "mall": "", "elem": "", "mid": "", "high": "", "univ": "", "shell": ""}      # amenity.gd의 KIND도 모두 이 틀로 지어요
 
 static var _books := {}
 static var _sheets := {}
@@ -24,7 +24,7 @@ static var _lock := Mutex.new()
 
 
 static func has(kind: String) -> bool:
-	return KINDS.has(kind)
+	return KINDS.has(kind) or Amenity.has(kind)
 
 
 ## 이 자리의 덩이와 문과 간판. 한 번만 만들어요
@@ -45,6 +45,7 @@ static func book(one: Dictionary) -> Dictionary:
 		"univ": got = Campus.book(one)
 		"shell": got = Shells.book(one)
 		"elem", "mid", "high": got = Schools.book(one)
+		_: got = Amenity.book(one)
 	for key: String in ["blocks", "doors", "walls", "posts", "signs", "floors", "marks"]:
 		if not got.has(key):
 			got[key] = []
@@ -67,7 +68,7 @@ static func title(one: Dictionary) -> String:
 		"univ": return Campus.title(one)
 		"shell": return Shells.title(one)
 		"elem", "mid", "high": return Schools.title(one)
-	return one["name"]
+	return Amenity.title(one)
 
 
 static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary, plan: Region) -> void:
@@ -103,6 +104,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary, plan: Re
 		"univ": Campus.lay(s, rng, one)
 		"shell": Shells.lay(s, rng, one)
 		"elem", "mid", "high": Schools.lay(s, rng, one)
+		_: Amenity.lay(s, rng, one)
 
 
 ## 구역 하나의 칸표: mask (0 바깥, 1 벽, 3 지붕 있는 안, 4 처마 밑), who = 덩이의 번호 + 1, part = 칸의 갈래, floor = 바닥의 갈래
@@ -201,7 +203,7 @@ static func tint(one: Dictionary, c: Vector2i) -> Color:
 	for b: Dictionary in book(one)["blocks"]:
 		if (b["r"] as Rect2i).has_point(p) and not b.has("lift"):
 			return Color(b.get("tint", "8a9094"))
-	return {Airport.GRASS: Color("7f9a5c"), Airport.ROAD: Color("8d8a80"), Airport.LOT: Color("9a978e"), Stations.BALLAST: Color("7d766b"), Harbor.WATER: Color("4f86a0"), Schools.SAND: Color("c8ae7e"), Schools.SOFT: Color("6aa06a"), Schools.TRACK: Color("b0563e"), Schools.TURF: Color("5f9048"), Shells.MUD: Color("94744e")}.get(surf(one, p.x, p.y), Color("c4bfb0"))
+	return {Airport.GRASS: Color("7f9a5c"), Airport.ROAD: Color("8d8a80"), Airport.LOT: Color("9a978e"), Stations.BALLAST: Color("7d766b"), Harbor.WATER: Color("4f86a0"), Schools.SAND: Color("c8ae7e"), Schools.SOFT: Color("6aa06a"), Schools.TRACK: Color("b0563e"), Schools.TURF: Color("5f9048"), Shells.MUD: Color("94744e"), Fuel.TRASH: Color("8a8070")}.get(surf(one, p.x, p.y), Color("c4bfb0"))
 
 
 static func mask_at(one: Dictionary, c: Vector2i) -> int:
@@ -259,6 +261,9 @@ static func high(b: Dictionary, p: Vector2) -> float:
 		"wave_u": return z + up * (0.5 + 0.5 * sin(p.x * TAU / float(b.get("n", 48))))
 		"sweep_u": return z + up * (0.35 * sin(PI * x) + 0.65 * sin(PI * y) * (0.6 + 0.4 * sin(PI * x)))
 		"spire": return z + up * minf(1.0 - absf(2.0 * x - 1.0), 1.0 - absf(2.0 * y - 1.0))
+		"mound":                           # 쌓아 올린 산: 가장자리는 땅에 닿고 등성이가 울퉁불퉁해요
+			var k := clampf((1.0 - (2.0 * x - 1.0) * (2.0 * x - 1.0)) * (1.0 - (2.0 * y - 1.0) * (2.0 * y - 1.0)) * 1.7, 0.0, 1.0)
+			return z + up * pow(k, 0.8) * (0.86 + 0.09 * sin(p.x * 0.37 + p.y * 0.19) + 0.07 * sin(p.y * 0.61 - p.x * 0.23))
 		"dome": return z + up * sqrt(maxf(0.0, 1.0 - (2.0 * x - 1.0) * (2.0 * x - 1.0) - (2.0 * y - 1.0) * (2.0 * y - 1.0)))
 	var d := minf(minf(p.x - r.position.x, r.end.x - p.x), minf(p.y - r.position.y, r.end.y - p.y))
 	match String(b["roof"]):
@@ -371,6 +376,14 @@ static func _cut(v: IsoView, one: Dictionary, sh: Dictionary, key: Vector2i, c: 
 	if me.x != 1:
 		return
 	var b: Dictionary = book(one)["blocks"][me.y - 1]
+	if b["roof"] == "mound":                # 산은 납작하게 눌러서 그려요
+		var o := Vector2(c)
+		var uv: Array[Vector2] = [flat(one, o), flat(one, o + Vector2(1, 0)), flat(one, o + Vector2(1, 1)), flat(one, o + Vector2(0, 1))]
+		var z: Array[float] = []
+		for p: Vector2 in uv:
+			z.append(high(b, p) * 0.2)
+		_roof(v, b, c, uv, z)
+		return
 	var g := v._iso_t(c.x + 0.5, c.y + 0.5)
 	if me.z == POST:                      # 쇠기둥
 		var col := Color(b.get("post", "56636a"))
@@ -477,6 +490,11 @@ static func ground(v: IsoView, x: int, y: int, one: Dictionary) -> bool:
 			v._m.tiled(Art.at("sand"), pts, near, Color("a88660").darkened(blot * 3.0 + 0.03 * (h % 3)))
 			if posmod(p.x + p.y / 9, 23) in [4, 7] and h % 5:
 				v._m.line((pts[0] + pts[1]) * 0.5, (pts[2] + pts[3]) * 0.5, Color(0.25, 0.17, 0.1, 0.32), 9.0)
+		Fuel.TRASH:                      # 쓰레기가 밟혀 다져진 흙
+			v._m.tiled(Art.at("sand"), pts, near, Color("9c8f78").darkened(0.04 + blot * 3.0 + 0.03 * (h % 4)))
+			for i in h % 3:
+				var g := v._iso_t(x + (h >> i * 3) % 8 / 8.0, y + (h >> (i * 3 + 9)) % 8 / 8.0)
+				v._m.poly(PackedVector2Array([g + Vector2(-5, 0), g + Vector2(-1, -3), g + Vector2(5, -1), g + Vector2(1, 2.5)]), [Color("d8d4c8"), Color("3c3e42"), Color("8a6a4a"), Color("6a86a0")][(h >> 4 + i) % 4])
 		Schools.SOFT:                    # 놀이터와 농구장의 고무 바닥: 색색의 둥근 무늬
 			var d := Vector2(posmod(p.x + 3, 9) - 4, posmod(p.y + 2, 9) - 4).length()
 			var tone: Color = [Color("e8b848"), Color("e07a58"), Color("4a86c8")][(p.x + 3) / 9 % 3] if d < 3.2 and one["kind"] == "elem" else (Color("7ab08e") if one["kind"] == "elem" else Color("4a7a9a"))
@@ -574,6 +592,22 @@ static func _roof(v: IsoView, b: Dictionary, c: Vector2i, uv: Array[Vector2], z:
 				v._m.line(g + Vector2(-9, -20), g + Vector2(9, -20), Color("6a3a22"), 1.6)
 			elif h % 41 == 0:
 				v._m.line(pts[3].lerp(pts[0], 0.4), pts[2].lerp(pts[1], 0.6), Color("c8a468"), 6.0)
+		"trash":                         # 다져 쌓은 쓰레기: 봉지와 상자와 천 조각, 가끔 큰 것
+			for i in 5:
+				var n0 := Region._hash(c.x * 5 + i, c.y * 3 + i * 7)
+				var g := pts[0].lerp(pts[1], (n0 % 17) / 17.0).lerp(pts[3].lerp(pts[2], (n0 % 17) / 17.0), (n0 / 17 % 13) / 13.0)
+				var w0 := 4.0 + n0 % 9
+				var bit: Color = [Color("e6e2d8"), Color("2c2e33"), Color("4a7aa8"), Color("b8503a"), Color("c8a45c"), Color("6a8a5a"), Color("8a8f94"), Color("3a3c42"), Color("d8c8a8")][n0 / 221 % 9]
+				v._m.poly(PackedVector2Array([g + Vector2(-w0, 1), g + Vector2(-w0 * 0.3, -w0 * 0.7), g + Vector2(w0, -w0 * 0.3), g + Vector2(w0 * 0.5, w0 * 0.5)]), bit.darkened(clampf(-lit, 0.0, 0.3) + 0.06))
+				if i == 0 and n0 % 23 == 0:      # 비죽 솟은 냉장고나 매트리스
+					v._m.poly(PackedVector2Array([g + Vector2(-12, 4), g + Vector2(4, 10), g + Vector2(10, -22), g + Vector2(-6, -28)]), bit.lightened(0.12))
+					v._m.poly(PackedVector2Array([g + Vector2(4, 10), g + Vector2(14, 4), g + Vector2(20, -26), g + Vector2(10, -22)]), bit.darkened(0.25))
+		"sod":                           # 흙을 덮고 씨를 뿌린 산
+			for i in 2:
+				var n0 := Region._hash(c.x * 3 + i, c.y * 5 + i)
+				var g := pts[0].lerp(pts[2], (n0 % 11) / 11.0) + Vector2(n0 % 23 - 11, 0)
+				v._m.line(g, g + Vector2(-2, -7), col.lightened(0.16), 2.0)
+				v._m.line(g + Vector2(3, 1), g + Vector2(5, -6), col.darkened(0.2), 2.0)
 		"rafters":                       # 덮지 않은 서까래와 도리
 			v._m.line(slope[0], slope[1], Color("d8b078") if b["skin"] == "studs" else Color("b8502e"), 8.0)
 			if h % 3:
