@@ -474,7 +474,7 @@ func _stage_tip(at: Vector2, good: bool) -> void:
 func trapped_in(key: Vector2i) -> bool:
 	if world.plan == null or not Era.traced() or saved.has(key) or world.plan.sites.has(key) or world.plan.kind_at(key) == Region.WILD or world.plan.ash_at(key) > 0:
 		return false
-	return absi(hash([key.x, key.y, world.seed, "trapped"])) % 100 < TRAPPED and Traces._cheb(key, world.plan.start_key) > 0
+	return absi(hash([key.x, key.y, world.seed, "trapped"])) % 100 < TRAPPED and key != world.sector_key(world.start_cell)
 
 
 ## 이 둘레에서 무전으로 도와 달라는 구역들, 가까운 것부터 셋. 말하던 사람이 아직 살아 있는지는 가 봐야 알아요

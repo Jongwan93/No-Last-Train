@@ -148,6 +148,7 @@ func _ready() -> void:
 	world = WorldMap.new()
 	world.test_map = test_map
 	world.seed = map_seed
+	world.start_town = String(newcomer.get("town", ""))
 	add_child(world)
 	if not test_map:
 		world.zombie_target = Difficulty.zombie_count
@@ -1504,9 +1505,10 @@ func _begin_story(newcomer: Dictionary) -> void:
 
 ## 시작 칸에서 가장 가까운, 문이 다 닫힌 집의 침대 옆으로 가요. 그 집에는 좀비가 없어요.
 func _wake_at_home() -> void:
-	var best := Vector2i(-1, -1)
+	var chosen := world.building_at(world.start_cell)      # 도시를 골랐으면 벌써 어느 집 안이에요 (world.gd의 _start_in)
+	var best := world.start_cell if chosen >= 0 else Vector2i(-1, -1)
 	var least := INF
-	for id: int in world.buildings:
+	for id: int in world.buildings if chosen < 0 else {}:
 		var b: Dictionary = world.buildings[id]
 		var mid := Vector2i(b["x"] + b["w"] / 2, b["y"] + b["h"] / 2)
 		if b["type"] != "house" or world.sector_key(mid) != world.sector_key(world.start_cell):
@@ -1517,7 +1519,7 @@ func _wake_at_home() -> void:
 				var cell := Vector2i(x, y)
 				if world.tile_at(cell) != "f" or not world.walkable(cell, 0) or world.building_at(cell) != id:
 					continue
-				var cost := far + (0.0 if world.zone_of(cell) >= 0 else 1000.0) + (0.0 if _by_bed(cell) else 3.0)
+				var cost := far + (0.0 if world.zone_of(cell) >= 0 else 1000.0) + (0.0 if world.by_bed(cell) else 3.0)
 				if cost < least:
 					least = cost
 					best = cell
@@ -1531,13 +1533,6 @@ func _wake_at_home() -> void:
 			zombies.remove_child(z)
 			z.queue_free()
 	goals.done["zone"] = true        # 이미 문을 닫고 숨어 있었으니까요
-
-
-func _by_bed(cell: Vector2i) -> bool:
-	for dir: Vector2i in WorldMap.DIRS:
-		if String(world.furniture.get(cell + dir, {}).get("type", "")).contains("bed"):
-			return true
-	return false
 
 
 ## 첫 화면의 이어하기 옆에 적는 한 줄: 누가 어디에 있는지
@@ -1617,7 +1612,7 @@ func _greet_town() -> void:
 			return
 		var town: Dictionary = world.plan.town_at(key)
 		name = town.get("name", "")
-		if name == "" or town.get("start", false):
+		if name == "" or world.plan.towns.find(town) == world.plan.home_town():
 			return
 	if arrived.has(name):
 		return
@@ -2350,7 +2345,7 @@ func _on_player_died() -> void:
 		if not beds.is_empty():
 			world.focus(world.center_of(beds[0]))
 	var heir := world.random_name()
-	var spot := world.center_of(world.start_cell)
+	var spot := world.center_of(world.street_by_start())
 	if not mates.is_empty():
 		heir = mates[0].who
 		spot = mates[0].position

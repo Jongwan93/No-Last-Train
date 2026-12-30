@@ -503,6 +503,44 @@ func town_at(key: Vector2i) -> Dictionary:
 	return {}
 
 
+## 이야기를 시작한 마을이 towns의 몇 번째인지. 고른 도시에서 시작했으면 그 도시예요. 없으면 -1
+func home_town() -> int:
+	var t := town_at(Vector2i(start_cell.x >> 6, start_cell.y >> 6))
+	return towns.find(t) if not t.is_empty() else -1
+
+
+## 이야기를 시작한 마을은 불타지 않아요 (불탄 마을로 뽑혀 있었으면 빼요). 새로 시작할 때와 불러올 때 똑같이 불러요
+func spare(name: String) -> void:
+	ashes = ashes.filter(func(a: Dictionary) -> bool: return a["name"] != name)
+
+
+## 이 도시에서 눈을 뜰 만한 구역들: 집이 늘어선 평범한 동네. 섞어서 돌려줘요
+func home_keys(name: String, rng: RandomNumberGenerator) -> Array[Vector2i]:
+	var good: Array[Vector2i] = []
+	var rest: Array[Vector2i] = []
+	for t in towns:
+		if t["name"] != name:
+			continue
+		var r := int(t["r"]) + 1
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var k := Vector2i(int(t["x"]) + dx, int(t["y"]) + dy)
+				if not has(k) or town_at(k) != t or not kind_at(k) in [RES, SETTLE, COM, START] or ash_at(k) > 0 or ports.has(k) or venues.has(k):
+					continue
+				if places.has(k) or sites.has(k) or canals.has(k) or kind_at(k) == COM:
+					rest.append(k)
+				else:
+					good.append(k)
+	for list: Array[Vector2i] in [good, rest]:
+		for i in range(list.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var keep := list[i]
+			list[i] = list[j]
+			list[j] = keep
+	good.append_array(rest)
+	return good
+
+
 ## 화면에 보여 줄 지금 위치 이름: "애쉬포드 · 주택가", 마을 밖이면 "야외"
 func place_name(key: Vector2i) -> String:
 	if key.y < 0:

@@ -89,6 +89,7 @@ const LAYOUT: Array[String] = [
 
 var test_map := false         # true면 자동 시험용 손그림 지도를 써요
 var start_cell := Vector2i.ZERO   # 플레이어가 시작하는 칸
+var start_town := ""              # 새 지도를 만들 때, 이 도시의 어느 집에서 시작해요 (비었으면 조용한 시작 마을)
 var zombie_target := 12       # (자동 시험용 지도에서만) 평소 좀비 수
 ## 지도가 바뀌었을 때 (바리케이드 설치/해체, 불러오기). 미니맵이 다시 그려져요.
 signal changed
@@ -217,10 +218,98 @@ func new_world(p_seed: int) -> void:
 	width = Region.TW
 	height = Region.TH
 	low = -Subway.DEEP * 64
+	if start_town != "" and _start_in(start_town):
+		focus(center_of(start_cell))
+		return
 	var s := _ensure(plan.start_key)
 	start_cell = s.start_cell if s.start_cell.x >= 0 else plan.start_cell
 	plan.start_cell = start_cell
 	focus(center_of(start_cell))
+
+
+## 고른 도시의 아무 주거 건물 하나를 시작 자리로 정해요. 얼마나 위험한지도 여기서부터 재요
+func _start_in(name: String) -> bool:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var was := plan.start_cell
+	var tries := 0
+	plan.spare(name)
+	for key in plan.home_keys(name, rng):
+		tries += 1
+		if tries > 24:
+			break
+		plan.start_cell = key * Region.S + Vector2i(32, 32)
+		start_cell = plan.start_cell
+		_ensure(key)
+		var at := _home_in(key, rng)
+		if at.x >= 0 and _way_out(at):
+			start_cell = at
+			plan.start_cell = at
+			return true
+	plan.start_cell = was
+	return false
+
+
+## 이 구역의 주거 건물 하나에서 눈을 뜰 칸: 되도록 문이 다 닫힌 집의 침대 곁. 좀비가 숨어 있는 집은 빼요
+func _home_in(key: Vector2i, rng: RandomNumberGenerator) -> Vector2i:
+	var bad := {}
+	for f: Array in foes_of(key):
+		bad[building_at(Vector2i(int(f[0]), int(f[1])))] = true
+	var best := Vector2i(-1, -1)
+	var least := INF
+	for id: int in buildings:
+		var b: Dictionary = buildings[id]
+		if not b["type"] in Buildings.HOMES or bad.has(id) or sector_key(Vector2i(int(b["x"]), int(b["y"]))) != key:
+			continue
+		var luck := rng.randf() * 4.0
+		for y in range(int(b["y"]), int(b["y"]) + int(b["h"])):
+			for x in range(int(b["x"]), int(b["x"]) + int(b["w"])):
+				var c := Vector2i(x, y)
+				if tile_at(c) != "f" or not walkable(c, 0) or building_at(c) != id or is_settlement(c):
+					continue
+				var cost := luck + rng.randf() + (0.0 if by_bed(c) else 20.0) + (0.0 if zone_of(c) >= 0 else 8.0)
+				if cost < least:
+					least = cost
+					best = c
+	return best
+
+
+## 이 칸에서 문과 방을 지나 바깥 땅까지 나갈 수 있는지
+func _way_out(from: Vector2i) -> bool:
+	var seen := {from: true}
+	var queue: Array[Vector2i] = [from]
+	var i := 0
+	while i < queue.size() and i < 4000:
+		var c := queue[i]
+		i += 1
+		if building_at(c) < 0 and is_open(c):
+			return true
+		for d: Vector2i in DIRS:
+			var q := c + d
+			if not seen.has(q) and (door_beside(c, d).x >= 0 or not barred(c, d) and walkable(q, 0)):
+				seen[q] = true
+				queue.append(q)
+	return false
+
+
+func by_bed(cell: Vector2i) -> bool:
+	for dir: Vector2i in DIRS:
+		if String(furniture.get(cell + dir, {}).get("type", "")).contains("bed"):
+			return true
+	return false
+
+
+## 시작 자리에서 가장 가까운 길바닥. 뒤를 이을 사람이 남의 방 안에서 나타나지 않게
+func street_by_start() -> Vector2i:
+	if building_at(start_cell) < 0:
+		return start_cell
+	for r in range(1, 40):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var c := start_cell + Vector2i(dx, dy)
+				if maxi(absi(dx), absi(dy)) == r and is_open(c) and building_at(c) < 0 and zone_of(c) < 0:
+					return c
+	return start_cell
 
 
 func _reset() -> void:
@@ -2083,6 +2172,8 @@ func from_save(data: Dictionary) -> void:
 	low = -Subway.DEEP * 64
 	start_cell = Vector2i(int(data["start"][0]), int(data["start"][1]))
 	plan.start_cell = start_cell
+	if plan.home_town() >= 0:
+		plan.spare(plan.towns[plan.home_town()]["name"])
 	for k: Array in data.get("sectors", []):
 		_on_disk[Vector2i(int(k[0]), int(k[1]))] = true
 	for b: Array in data.get("beds", []):

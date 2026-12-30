@@ -25,9 +25,8 @@ func begin() -> void:
 	walked.clear()
 	if world.plan == null:
 		return
-	for i in world.plan.towns.size():
-		if world.plan.towns[i]["start"]:
-			known[i] = true
+	if world.plan.home_town() >= 0:
+		known[world.plan.home_town()] = true
 	changed.emit()
 
 

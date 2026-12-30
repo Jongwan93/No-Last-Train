@@ -163,6 +163,9 @@ const ISLANDS := {
 	"gallery": "display", "loading": "pallet", "assembly": "machine", "armydepot": "crates", "lounge": "bench",
 }
 
+## 사람이 살던 건물. 시작할 때 이런 집에서 눈을 떠요
+const HOMES: Array[String] = ["house", "apt_brick", "apt_cement", "apt_korea"]
+
 ## 건물 종류. rooms = 방을 나눈 순서대로 붙는 방 종류. roof/wall/floor = 색
 ## floors = 몇 층짜리로 지을지 [최소, 최대] (없으면 1층), upper = 2층부터의 방 (없으면 rooms), pitched = 뾰족지붕 (옥상이 없어요)
 ## plan "flats" = 복도 하나에 집들이 늘어선 아파트, "hall" = 땅 층은 보통 건물이고 위층만 복도에 방이 늘어서요 (호텔, 모텔)

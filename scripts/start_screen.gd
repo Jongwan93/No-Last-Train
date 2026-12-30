@@ -1,13 +1,21 @@
 class_name StartScreen
 extends UiPanel
 ## 게임을 켜면 나오는 첫 화면, 새 사람 만들기, 도입 글. 떠 있는 동안 게임은 멈춰 있고, 뒤로 진짜 동네가 보여요.
-## mode: title 첫 화면, new 사람 만들기, set 설정, hard 어려운 선택, help 조작 안내, story 도입 글
+## mode: title 첫 화면, new 사람 만들기, town 시작할 도시 고르기, set 설정, hard 어려운 선택, help 조작 안내, story 도입 글
 ## 저장된 이야기는 새 사람으로 정말 시작할 때만 지워요 (main.gd의 _ready가 next를 보고 지워요).
 
 const NAME := "막차 끊김"         # 게임 이름. 여기만 바꾸면 돼요
 const GOLD := Color("d8c9a4")
 const SOFT := Color(0.9, 0.88, 0.82, 0.72)
-const NEAR := {"title": 1.75, "new": 2.3, "set": 1.75, "hard": 1.75, "help": 1.75, "story": 1.05}   # 뒤에 보이는 동네를 얼마나 가까이 볼지
+const NEAR := {"title": 1.75, "new": 2.3, "town": 2.3, "set": 1.75, "hard": 1.75, "help": 1.75, "story": 1.05}   # 뒤에 보이는 동네를 얼마나 가까이 볼지
+
+const ANY := "?"
+const GROUPS := ["작은 마을", "도시", "큰 도시"]
+const RISKS := [
+	"저들이 적고 숨 돌릴 틈이 있다. 대신 주울 것도 금방 바닥난다.",
+	"거리마다 저들이 서성인다. 가게도 그만큼 많다.",
+	"어디를 봐도 저들이다. 무엇이든 있지만, 가지러 가는 길이 멀다.",
+]
 
 signal chosen(job: String, who: String)
 
@@ -22,6 +30,7 @@ var who := ""
 var job := 0
 var era := 1                      # 언제 시작하는지 (Era.LIST의 몇 번째)
 var maps := false                 # 모든 도시의 지도를 갖고 시작할지 (시작한 뒤에는 못 바꿔요)
+var town := ""                    # 어느 도시에서 눈을 뜰지. "" 조용한 시작 마을, ANY 아무 데나
 var line := 0                     # 글쇠로 고르고 있는 줄
 var lines: Array[String] = []     # 도입 글
 var _hot: Array[Array] = []       # [Rect2, 눌렀을 때]
@@ -131,7 +140,7 @@ func begin() -> void:
 		chosen.emit(id, who)
 		leave()
 		return
-	next = {"job": id, "name": who, "era": Era.LIST[era]["id"], "maps": maps}
+	next = {"job": id, "name": who, "era": Era.LIST[era]["id"], "maps": maps, "town": _towns(-1).pick_random() if town == ANY else town}
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
@@ -170,6 +179,8 @@ func press(key: int, echo: bool = false) -> void:
 		return
 	if key == KEY_ESCAPE and mode == "hard":
 		open("set")
+	elif key == KEY_ESCAPE and mode == "town":
+		open("new")
 	elif key == KEY_ESCAPE and mode != "title" and not heir:
 		open("title")
 	elif mode == "title":
@@ -182,6 +193,10 @@ func press(key: int, echo: bool = false) -> void:
 		job = posmod(job + step, Jobs.LIST.size())
 		if enter:
 			begin()
+	elif mode == "town":
+		_walk(turn, step)
+		if enter:
+			open("new")
 	elif mode == "set":
 		line = posmod(line + step, _settings().size())
 		if turn != 0 or enter:
@@ -210,6 +225,7 @@ func _draw() -> void:
 	match mode:
 		"title": _draw_title()
 		"new": _draw_new()
+		"town": _draw_town()
 		"set": _draw_settings()
 		"hard": _draw_hard()
 		"help": _draw_help()
@@ -299,7 +315,7 @@ func _draw_new() -> void:
 	text(Vector2(x, y + 16), "지닌 것", 16, GOLD)
 	_write(Vector2(x, y + 22), Jobs.items_text(j), wide, 15, SOFT)
 
-	y = card.end.y - (190.0 if heir else 520.0)
+	y = card.end.y - (190.0 if heir else 566.0)
 	draw_line(Vector2(x, y), Vector2(x + wide, y), LINE)
 	text(Vector2(x, y + 32), "이름", 16, GOLD)
 	_name_box.position = Vector2(x, y + 44)
@@ -328,6 +344,9 @@ func _draw_new() -> void:
 		for i in 2:
 			var w := (wide - 8.0 - 60.0) / 2.0
 			_button(Rect2(x + 60.0 + i * (w + 8.0), y + 100, w, 34), ["찾아서 채운다", "처음부터 다 보인다"][i], maps == (i == 1), func() -> void: maps = i == 1, 15)
+		y += 44.0
+		text(Vector2(x, y + 122), "장소", 16, GOLD)
+		_button(Rect2(x + 60.0, y + 100, wide - 60.0, 34), {"": "조용한 시작 마을", ANY: "아무 데나"}.get(town, town) + "  ▶", town != "", open.bind("town"), 15)
 	var foot := card.end.y - 70.0
 	if heir:
 		_button(Rect2(x, foot, wide, 48), "시작", true, begin, 19)
@@ -336,6 +355,113 @@ func _draw_new() -> void:
 		_button(Rect2(x + 130, foot, wide - 130, 48), "시작", true, begin, 19)
 		if saved or broken:
 			text(Vector2(x, foot - 12), "시작하면 저장된 이야기는 지워진다.", 14, Color("d99a80"))
+
+
+## 이 크기의 도시 이름들. rank -1이면 전부
+func _towns(rank: int) -> Array[String]:
+	var out: Array[String] = []
+	if main.world.plan != null:
+		for t: Dictionary in main.world.plan.towns:
+			if rank < 0 or mini(int(t["rank"]), 2) == rank:
+				out.append(t["name"])
+	return out
+
+
+## 고르는 차례대로: 줄마다 [이름들]. 글쇠로 오갈 때와 그릴 때 같이 써요
+func _rows() -> Array[Array]:
+	var out: Array[Array] = [["", ANY]]
+	var per := _per_row()
+	for rank in [2, 1, 0]:
+		var names := _towns(rank)
+		for i in range(0, names.size(), per):
+			out.append(names.slice(i, i + per))
+	return out
+
+
+func _per_row() -> int:
+	return clampi(floori((size.x - 236.0) / 168.0), 4, 10)
+
+
+func _walk(turn: int, step: int) -> void:
+	var rows := _rows()
+	var r := 0
+	var c := 0
+	for i in rows.size():
+		if rows[i].has(town):
+			r = i
+			c = rows[i].find(town)
+	if step != 0:
+		r = posmod(r + step, rows.size())
+		c = mini(c, rows[r].size() - 1)
+	elif turn != 0:
+		c = posmod(c + turn, rows[r].size())
+		Sfx.play("ui")
+	town = rows[r][c]
+
+
+## 어느 도시에서 시작할지. 어느 집인지는 고르지 않아요: 그 도시의 아무 주거 건물에서 눈을 떠요
+func _draw_town() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.035, 0.045, 0.84))
+	var rows := _rows()
+	var y := maxf(56.0, size.y * 0.5 - (rows.size() * 44.0 + 420.0) * 0.5)
+	text(Vector2(118, y + 20), "어디에서 눈을 뜰까?", 34, Color("efe8d8"))
+	text(Vector2(120, y + 52), "고른 도시의 어느 집에서 시작한다. 어느 집인지는 눈을 떠 봐야 안다.", 16, SOFT)
+	y += 76.0
+	var each := (size.x - 236.0 + 8.0) / _per_row()
+	var over := town
+	var last := -2
+	for row: Array in rows:
+		var rank := -1
+		for t: Dictionary in main.world.plan.towns if main.world.plan != null else []:
+			if t["name"] == row[0]:
+				rank = mini(int(t["rank"]), 2)
+		if rank != last and rank >= 0:
+			y += 34.0
+			text(Vector2(118, y - 8), GROUPS[rank], 16, GOLD)
+		last = rank
+		for i in row.size():
+			var name: String = row[i]
+			var wide := 200.0 if rank < 0 else each - 8.0
+			var r := Rect2(118 + i * (208.0 if rank < 0 else each), y, wide, 36)
+			if _over(r):
+				over = name
+			_button(r, {"": "조용한 시작 마을", ANY: "아무 데나"}.get(name, name), town == name, func() -> void: town = name, 16)
+		y += 44.0
+	y += 16.0
+	draw_line(Vector2(118, y), Vector2(size.x - 118, y), LINE)
+	var told := _about(over)
+	text(Vector2(118, y + 36), told[0], 22, INK)
+	for i in range(1, told.size()):
+		text(Vector2(118, y + 38 + i * 26.0), told[i], 16, SOFT)
+	_button(Rect2(size.x - 118 - 220, y + 22, 220, 48), "여기로 정한다", true, open.bind("new"), 18)
+
+
+## 그 도시를 두고 떠도는 말 몇 줄
+func _about(name: String) -> Array[String]:
+	if name == "":
+		return ["조용한 시작 마을", "큰 도시에서 가장 먼 동네다. 가까이에 생존자 거점이 있어서 처음 살아남기에 좋다."]
+	if name == ANY:
+		return ["아무 데나", "눈을 떠 봐야 안다. 큰 도시 한복판일 수도, 외딴 마을일 수도 있다."]
+	var rank := 0
+	for t: Dictionary in main.world.plan.towns:
+		if t["name"] == name:
+			rank = mini(int(t["rank"]), 2)
+	var out: Array[String] = ["%s  ·  %s" % [name, GROUPS[rank]]]
+	var line: String = Villages.LIST[name]["line"] if Villages.LIST.has(name) else Themes.LINES.get(Themes.TOWN.get(name, ""), "")
+	var see := "애쉬포드의 " + Park.NAME if name == "애쉬포드" else String(Icons.LIST[name][0]) if Icons.LIST.has(name) else ""
+	if see != "":
+		line += ("" if line == "" else ". ") + "명소는 " + see
+	if line != "":
+		out.append(line + ".")
+	var had: Array[String] = []
+	var due := Amenity.due(name)
+	for kind: String in due:
+		if kind != "icon":
+			had.append(Amenity.KIND[kind][0])
+	if not had.is_empty():
+		out.append("있는 곳: " + ", ".join(had))
+	out.append(RISKS[rank])
+	return out
 
 
 func _settings() -> Array[Array]:

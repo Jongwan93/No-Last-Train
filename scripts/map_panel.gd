@@ -327,6 +327,7 @@ func _paint_metro(plan: Region) -> void:
 func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 	var names: Array = []             # 도시 이름은 점에 안 가리게 맨 나중에
 	var taken: Array[Rect2] = []      # 글씨끼리 겹치지 않게, 이미 쓴 자리
+	var home := plan.home_town()
 	for i in plan.towns.size():
 		var t: Dictionary = plan.towns[i]
 		var grade: int = t["rank"]
@@ -338,7 +339,7 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 			var wide := font().get_string_size(t["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 			at -= Vector2(wide * 0.5, 10.0 + minf(zoom, 16.0) * 0.6)
 			taken.append(Rect2(at - Vector2(4, px), Vector2(wide + 8, px + 6)))
-			names.append([at, t["name"], px, Color("ffd9a0") if t["start"] else Color("fffaf0")])
+			names.append([at, t["name"], px, Color("ffd9a0") if i == home else Color("fffaf0")])
 	if zoom >= 5.0 and not plan.park.is_empty() and maps.shows(plan.park["castle"]):
 		var wide := font().get_string_size(Park.NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		var at := to * (Vector2(plan.park["castle"]) + Vector2(0.5, 0.5)) - Vector2(wide * 0.5, 12.0)
