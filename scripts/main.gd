@@ -95,7 +95,11 @@ var _raid_time := 0.0              # 오늘 약탈단이 올 수도 있는 시�
 var _raid_checked := false
 var _raid_luck := 1.0               # 오늘 약탈단이 올 운. 아침에 정해요
 
-const ZOOM := 1.05                # 보이는 크기. 늘 똑같고 바꿀 수 없어요 (숫자를 키우면 더 가까이 보여요)
+const ZOOM := 1.05                # 평소에 보이는 크기이자 가장 먼 크기 (숫자를 키우면 더 가까이 보여요)
+const ZOOM_IN := 2.3              # 휠로 가장 가까이 당겼을 때
+const ZOOM_STEP := 1.14           # 휠 한 칸에 몇 배씩 당기는지
+var near := ZOOM                  # 휠로 맞춰 둔 크기. 화면은 여기까지 부드럽게 따라가요
+var _nearing: Tween = null
 var bag_open := false
 var body_open := false
 var build_open := false
@@ -903,6 +907,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if player.asleep and event is InputEventMouseButton and event.pressed:
 		sleep.wake("")
 		return
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		# 휠은 창이 받고도 여기까지 내려와요. 창이나 주변 지도 위에서 돌린 것은 그쪽 거예요.
+		if get_viewport().gui_get_hovered_control() == null:
+			var turn: float = event.factor if event.factor > 0.0 else 1.0
+			_zoom_to(near * pow(ZOOM_STEP, turn if event.button_index == MOUSE_BUTTON_WHEEL_UP else -turn))
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if player.asleep:
@@ -1451,6 +1461,9 @@ func mount_saved(id: String) -> void:
 
 
 func _show_start(screen: StartScreen) -> void:
+	if _nearing != null:
+		_nearing.kill()
+	near = ZOOM
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	screen.main = self
@@ -1829,13 +1842,25 @@ func _update_fx(delta: float) -> void:
 	Sfx.hum(nearest)
 
 
+## 휠로 가까이, 멀리. 평소보다 멀리는 못 봐요
+func _zoom_to(to: float) -> void:
+	to = clampf(to, ZOOM, ZOOM_IN)
+	if is_equal_approx(to, near):
+		return
+	near = to
+	if _nearing != null:
+		_nearing.kill()
+	_nearing = create_tween()
+	_nearing.tween_property(cam, "zoom", Vector2.ONE * near, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
 func _follow() -> void:
 	cam.position = world.iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H + 24)
 	# 조준경으로 겨누면 화면이 마우스 쪽으로 옮겨 가서 더 멀리 보여요 (크기는 그대로)
 	var ahead := player.look_ahead()
 	if ahead > 0.0:
 		var room := get_viewport_rect().size
-		cam.position += (get_viewport().get_mouse_position() - room * 0.5).clamp(room * -0.5, room * 0.5) / ZOOM * ahead
+		cam.position += (get_viewport().get_mouse_position() - room * 0.5).clamp(room * -0.5, room * 0.5) / cam.zoom.x * ahead
 
 
 ## 시작 지점에서 떨어진 거리 칸에 좀비를 흩어 놓아요. 멀수록 많아요.

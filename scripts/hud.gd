@@ -113,7 +113,7 @@ func setup(player: Player, cycle: DayCycle) -> void:
 
 
 const HELP := """[ 움직이기 ]
-W A S D  걷기        Shift  달리기        Space  울타리나 세워 둔 차 넘기
+W A S D  걷기        Shift  달리기        Space  울타리나 세워 둔 차 넘기        마우스 휠  가까이, 멀리 보기
 계단은 걸어서 오르내린다. 상가나 병원에는 승강기도 있다 (문 앞에서 E, 문이 열리면 한 번 더 E). 옥상 끝에는 난간이 없으니 발밑을 조심하자.
 [ 싸우기 ]
 오른쪽 버튼 누르고 있기  조준        왼쪽 클릭  공격        조준 중 Space  밀치기        Z  무기 바꾸기        R  재장전

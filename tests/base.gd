@@ -488,6 +488,23 @@ func tumble(m) -> void:
 		var w = load("res://scripts/zombie.gd").new(); w.world = m.world; w.player = p; w.salt = i; w._build(); got[w.build] = [w.arm(), w._stats["damage"], w._stats["health"]]; w.free()
 	ok(got["ztall"][0] > got["zombie"][0] and got["zarm"][1] < got["zombie"][1] and got["zburn"][2] > got["zombie"][2], "bodies differ: %s" % got)
 ## 지도 모으기: 사는 동네만 알고 시작하고, 지도를 주우면 그 도시와 둘레의 길이 그려져요
+## 휠로 가까이, 멀리 보기
+func wheel(m) -> void:
+	await wait(0.4); var far: float = m.ZOOM; var spot := Vector2(500, 330)
+	var turn := func(up: bool, at: Vector2, n := 1) -> void:
+		var mv := InputEventMouseMotion.new(); mv.position = at; mv.global_position = at; root.push_input(mv, true); await process_frame
+		for i in n:
+			var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_WHEEL_UP if up else MOUSE_BUTTON_WHEEL_DOWN; e.pressed = true; e.factor = 1.0; e.position = at; e.global_position = at; root.push_input(e, true)
+		await wait(0.4)
+	await turn.call(false, spot); ok(is_equal_approx(m.cam.zoom.x, far), "no farther than usual")
+	await turn.call(true, spot); ok(is_equal_approx(m.cam.zoom.x, far * m.ZOOM_STEP), "one notch closer: %.2f" % m.cam.zoom.x)
+	await turn.call(true, spot, 30); ok(is_equal_approx(m.cam.zoom.x, m.ZOOM_IN), "stops at the closest")
+	await turn.call(false, spot, 30); ok(is_equal_approx(m.cam.zoom.x, far), "and back to usual")
+	m.hud._map_root.visible = true; await process_frame; var px: float = m.hud._map_px; var on: Vector2 = m.hud._map_root.get_global_rect().get_center()
+	await turn.call(true, on); ok(m.hud._map_px > px and is_equal_approx(m.cam.zoom.x, far), "over the minimap only the minimap zooms")
+	m.hud._map_root.visible = false; m.bag_open = true; await wait(0.2)
+	await turn.call(true, m.hud.bag.get_global_rect().get_center()); ok(is_equal_approx(m.cam.zoom.x, far), "over a window the view stays")
+	m.bag_open = false; await wait(0.2); await turn.call(true, spot); m.cam.zoom = Vector2.ONE * 1.6; await wait(0.3); ok(is_equal_approx(m.cam.zoom.x, 1.6), "left alone once it settles")
 func maps(m) -> void:
 	var a = m.maps; var plan = m.world.plan; var h = m.hud; await wait(0.5)
 	ok(a.known.size() == 1 and plan.towns[a.known.keys()[0]]["start"], "I know only my own town"); var metro := Vector2i(plan.towns[0]["x"], plan.towns[0]["y"])
