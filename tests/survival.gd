@@ -437,7 +437,7 @@ func garage(m) -> void:
 	p.stuff["tire"] = 1; m.ask.pressed(2, false); await work(p); ok(v.part("tires") > 0.75 and not p.stuff.has("tire"), "new tire"); p.stuff["carbattery"] = 1; print(m.ask.text())
 	var has := func(word: String) -> int: return m.ask.acts().find_custom(func(a): return a[0].contains(word)) + 1
 	m.ask.pressed(has.call("배터리 갈기"), false); await work(p); ok(v.part("battery") == 1.0, "new battery")
-	m.ask.pressed(has.call("덧대기"), false); await wait(0.1); ok(m.craft_open and m.hud.craft._cat == "car", "opens the craft window at the car"); m.craft_open = false; v.armor = {"front": ["bumper", 1.0], "side": ["sheets", 1.0], "window": ["bars", 1.0]}; g.ask(v)
+	m.ask.pressed(has.call("덧대거나"), false); await wait(0.1); ok(m.craft_open and m.hud.craft._cat == "car", "opens the craft window at the car"); m.craft_open = false; v.armor = {"front": ["bumper", 1.0], "side": ["sheets", 1.0], "window": ["bars", 1.0]}; g.ask(v)
 	# 트레일러
 	var t = car_at(m, "trailer", c + Vector2(-170, 10)); await wait(0.1); ok(has.call("트레일러 달기") > 0, "a trailer behind"); m.ask.pressed(has.call("트레일러 달기"), false); ok(v.tow == t and t.towed_by == v, "hitched"); m.ask = null
 	p.near_vehicle = v; ok(p.use_vehicle(), "in"); p.set_process(false); p.prof["drive"] = 2; await wait(0.1); var from: Vector2 = t.position; for i in 30: v.step(0.05, 1.0, 0.0)
