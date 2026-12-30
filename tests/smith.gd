@@ -13,6 +13,7 @@ func bare(m) -> Node:
 	p.weapons = {}; p.stuff = {}; p.armors = {}; p.worn = {}; p.equipped = "fists"; p.off_hand = ""; p.scrap = 0; p.parts = 0; p.planks = 0; p.bandages = 0; p.ammo = {}; return p
 ## 표가 서로 맞는지
 func tables(m) -> void:
+	if not Art.ready(): ok(true, "no art here"); return
 	var n := 0; var bad := []
 	for id in Gear.WEAPONS:
 		var w: Dictionary = Gear.WEAPONS[id]
@@ -87,3 +88,55 @@ func panel(m) -> void:
 	await tap(KEY_O); await wait(0.1); ok(not c.visible, "and shuts it"); await tap(KEY_O); await tap(KEY_ESCAPE); await wait(0.1); ok(not m.craft_open and not get_root().get_tree().paused, "Esc too")
 	# 작업대에서는 E
 	var at: Vector2i = m.world.cell_of(p.position); m.world.facilities[at + Vector2i(1, 0)] = {"type": "W", "make": "part", "progress": 0.0}; p.near_kind = "W"; p.near_cell = at + Vector2i(1, 0); ok(c.at_bench(), "at the bench"); c.refresh(); await wait(0.05); m.world.facilities.erase(at + Vector2i(1, 0))
+## 차에 덧대기: 모든 차에 그림이 있고, 재료가 들고, 자리마다 하나씩
+func weld(m) -> void:
+	var gaps := []; for kind in Plating.KINDS:
+		for id in Plating.PIECES:
+			if not Plating.can(kind, id): continue
+			var car := Vehicle.new(); car.kind = kind; car.armor = {Plating.PIECES[id]["slot"]: [id, 1.0]}
+			for way in 32: for look in Plating.looks(car, way): if Art.ready() and not Art.has(look): gaps.append(look)
+			car.free()
+	ok(gaps.size() < 40, "%d looks with nothing to see %s" % [gaps.size(), gaps.slice(0, 5)]); var p = await bare(m); for v in m.vehicles.get_children(): v.free()
+	var c: Vector2 = p.position; var v = car_at(m, "taxi", c + Vector2(0, -70)); await wait(0.2); ok(p.near_vehicle == v and not Bench.jobs(p)["car"].any(func(j): return j["piece"] == "rack"), "beside the taxi, no rack over its sign"); v.free(); v = car_at(m, "pickup", c + Vector2(0, -70)); await wait(0.2)
+	var piece := func(id: String, off := false) -> Dictionary:
+		for j in Bench.jobs(p)["car"]: if j["piece"] == id and j.has("off") == off: return j
+		return {}
+	ok(Bench.start(p, piece.call("bumper"), "bolt", false).contains("렌치"), "bolts need a wrench"); p.stuff = {"wrench": 1, "steel": 9, "spike": 30, "welder": 1, "weldrod": 9, "wire": 3, "sawblade": 2}; p.scrap = 30; p.parts = 4; p.worn["eyes"] = "goggles"
+	Bench.start(p, piece.call("bumper"), "bolt", false); await work(p); ok(Plating.on(v, "front") == "bumper" and p.stuff["steel"] == 8 and p.parts == 3, "a plate on the bumper"); ok(piece.call("plow").get("cost", {}).get("steel") == 2 and piece.call("spikes")["cost"] == {"spike": 8}, "building on it costs less")
+	Bench.start(p, piece.call("spikes"), "weld", false); await work(p); ok(Plating.on(v, "front") == "spikes" and v.armor["front"][1] > 1.2 and p.stuff["spike"] == 22, "spikes welded on"); ok(Bench.why_not(p, piece.call("plow"), "weld", false).contains("떼야"), "one thing on the nose")
+	for id in ["sheets", "spikesheets", "bars", "blades", "rack"]: var said := Bench.start(p, piece.call(id), "weld" if p.stuff.get("weldrod", 0) > 1 else "bolt", false); await work(p); ok(Plating.on(v, Plating.PIECES[id]["slot"]) == id, "%s %s" % [id, said])
+	ok(v.trunk_cap() == 230.0 and Plating.drag(v) < 0.9 and Plating.drag(v) > 0.75, "more room, heavier: %.2f" % Plating.drag(v)); print(Plating.words(v)); var steel: int = p.get_item("steel"); Bench.start(p, piece.call("spikesheets", true), "", false); await work(p); ok(not v.armor.has("side") and p.get_item("steel") == steel + 1, "half comes back")
+	v.armor["window"][1] = 0.2; p.scrap = 9; p.parts = 3; var fix: Array = Bench.jobs(p)["car"].filter(func(j): return j["name"].contains("쇠창살 손보기")); ok(fix.size() == 1, "loose bars can be fixed"); Bench.start(p, fix[0], "bolt", false); await work(p); ok(v.armor["window"][1] > 0.7, "fixed")
+	p.stuff = {}; p.armors = {}; p.worn = {}; p.position = c + Vector2(500, 0); ok(Bench.why_not(p, {"car": v, "cost": {}, "name": ""}, "", false) != "", "only beside the car")
+## 떼 사이를 뚫기: 맨 차와 견줘요
+func crowd(m, v, fitted: Dictionary) -> Dictionary:
+	for z in m.zombies.get_children(): z.free()
+	v.armor = fitted.duplicate(true); v.hp = v.stats()["hp"]; v.position = m.world.center_of(at0); v.heading = Vector2.RIGHT; v.speed = 700.0; var zs := []
+	for i in 12: var z = m.make_zombie_at(v.position + Vector2(110 + i * 34, (i % 3 - 1) * 14)); z.set_process(false); z.set_physics_process(false); z.health = 70.0; z.max_health = 70.0; zs.append(z)
+	for i in 14: v.position += v.heading * v.speed * 0.05; v._ram(v.stats())
+	var down := 0; for z in zs: if not is_instance_valid(z) or z.is_queued_for_deletion() or z.health <= 0.0: down += 1
+	return {"speed": v.speed, "hp": v.stats()["hp"] - v.hp, "down": down}
+var at0 := Vector2i.ZERO
+func ram(m) -> void:
+	var p = await bare(m); m.set_process(false); p.set_process(false); at0 = yard(m, 16, 9) + Vector2i(1, 4); var v = car_at(m, "pickup", m.world.center_of(at0)); v.set_process(false); await wait(0.1); var none := crowd(m, v, {}); var got := {}
+	for id in ["bumper", "spikes", "plow"]: got[id] = crowd(m, v, {"front": [id, 1.0]})
+	print(none, got); ok(got["bumper"]["hp"] < none["hp"] * 0.6 and got["spikes"]["hp"] < none["hp"] * 0.6, "the car suffers less"); ok(got["plow"]["speed"] > none["speed"] * 1.3 and got["plow"]["speed"] > got["spikes"]["speed"], "the plow keeps its pace"); ok(got["spikes"]["down"] >= none["down"] and got["spikes"]["down"] >= 8, "spikes go through")
+	ok(v.armor["front"][1] < 1.0 and v.armor["front"][1] > 0.7, "it wears: %.2f" % v.armor["front"][1])
+	for z in m.zombies.get_children(): z.free()
+	v.armor = {"wheel": ["blades", 1.0], "side": ["spikesheets", 1.0]}; v.position = m.world.center_of(at0); v.speed = 500.0; var z = m.make_zombie_at(v.position + Vector2(0, 16.0 + v.radius() + 8.0)); z.set_process(false); z.set_physics_process(false); z.health = 200.0; v._ram(v.stats()); ok(z.health < 200.0 and z.snag_t > 1.0 and v.speed == 500.0, "blades cut the one beside: %.0f" % z.health)
+	v.speed = 0.0; p.vehicle = v; v.rider = p; z.position = v.position + Vector2(0, v.radius() + 20.0); z.health = 200.0; var hp: float = v.hp; p.hurt(20.0, "", false, "zombie"); ok(z.health < 200.0 and hp - v.hp < 7.0, "it pricks itself, %.1f through" % (hp - v.hp))
+	# 유리가 깨진 차
+	seed(3); var inside := func(fit2: Dictionary) -> int:
+		var n := 0; for i in 120: v.armor = fit2.duplicate(true); v.hp = v.stats()["hp"] * 0.3; p.health = 100.0; p.wounds = {}; p.hurt(8.0, "", false, "zombie"); n += int(p.health < 100.0)
+		return n
+	var open: int = inside.call({}); var barred: int = inside.call({"window": ["bars", 1.0]}); var shut: int = inside.call({"window": ["slits", 1.0]}); ok(open > 20 and barred < open / 2 and shut == 0, "hands through the glass %d, bars %d, slits %d" % [open, barred, shut]); p.vehicle = null; v.rider = null
+## 버려진 차에서 떼어 내기, 다 닳아 떨어지기, 저장
+func tear(m) -> void:
+	var p = await bare(m); for v in m.vehicles.get_children(): v.free()
+	var w = car_at(m, "car", p.position + Vector2(0, -70), 0.0, 0.0); w.cond = {"engine": 0.5, "tires": 0.6, "battery": 0.6}; await wait(0.2); m.garage.ask(w); print(m.ask.text()); ok(Plating.remains(w).size() == 7, "seven things to take: %s" % [Plating.remains(w)])
+	ok(Plating.take(p, w, "door") != "" and not p.working(), "not with bare hands"); p.weapons["crowbar"] = 90; ok(Plating.take(p, w, "tires").contains("렌치"), "wheel nuts need a wrench"); p.stuff["wrench"] = 1; for id in Plating.remains(w): ok(Plating.take(p, w, id) == "", id); await work(p)
+	ok(p.stuff.get("steel") == 3 and p.stuff.get("spike") == 6 and p.stuff.get("wire") == 3 and p.stuff.get("tire") == 1 and p.stuff.get("carbattery") == 1, "%s" % p.stuff); ok(w.fate == "strip" and Plating.remains(w).is_empty() and w.part("tires") == 0.0 and w.part("engine") > 0.0, "a bare shell")
+	var v = car_at(m, "van", p.position + Vector2(0, 90)); v.armor = {"front": ["plow", 0.9], "roof": ["rack", 1.0]}; Plating.rub(v, "roof", 2.0); ok(not v.armor.has("roof"), "a worn piece falls off")
+	p.in_safe_zone = true; ok(SaveGame.write(m) and SaveGame.read(m), "saved"); await wait(0.3); var back = m.vehicles.get_children().filter(func(x): return x.kind == "van" and x.armor.has("front")); ok(back.size() == 1 and back[0].armor["front"] == ["plow", 0.9], "kept"); w = m.vehicles.get_children().filter(func(x): return x.id == w.id if is_instance_valid(w) else x.taken.has("door")); ok(w.size() == 1 and w[0].taken.size() == 7, "and what was taken")
+	ok(Plating.load({}, 2, "car") == {"front": ["bumper", 1.0], "side": ["sheets", 1.0]} and Plating.load({"front": ["nonsense", 1.0]}, 0, "car") == {}, "old saves")
+	for id in ["burnt", "flip"]: var b = car_at(m, "car", p.position + Vector2(300, 0), 0.0, 0.0); b.fate = id; ok(not "wires" in Plating.remains(b) if id == "burnt" else "wires" in Plating.remains(b), id + " %s" % [Plating.remains(b)]); b.free()

@@ -112,6 +112,8 @@ void fragment() {
 		float near = clamp(mapd(g) * (bent() ? 18.0 : 9.0), 0.0, 1.0);
 		float dark = 1.0 - min(clamp(m, 0.0, 1.0), near);
 		COLOR = dark > 0.3 ? vec4(vec3(dark), 15.0 / 16.0) : vec4(0.0);
+	} else if (c2[who].y > 31.5) {
+		COLOR = vec4(0.0);      // 투명하게 세워 둔 차 (armor_parts.gd): 가리기만 하고 안 찍혀요
 	} else {
 		vec3 p = ro + rd * t; vec3 q = into(bend(p), who); int m = int(c2[who].y);
 		bool coat = m == 6 || m == 9;      // 게임에서 색을 곱하는 곳 (6 칠한 쇠, 9 천)

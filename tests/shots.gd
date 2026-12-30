@@ -616,7 +616,7 @@ func shot_convoy(m) -> void:
 	await create_timer(0.1).timeout
 	var i := 0
 	for row in [["pickup", 0.45, Vector2(-90, -150)], ["suv", 2.0, Vector2(150, 60)], ["bus", -0.5, Vector2(330, -330)]]:
-		var v = m._make_vehicle({"id": "dev%d" % i, "kind": row[0], "x": p.x + row[2].x, "y": p.y + row[2].y, "dir": row[1], "fuel": 300.0, "hp": 300.0, "tint": i + 1}); v.used = true; v.plate = 3 - (i % 2)
+		var v = m._make_vehicle({"id": "dev%d" % i, "kind": row[0], "x": p.x + row[2].x, "y": p.y + row[2].y, "dir": row[1], "fuel": 300.0, "hp": 300.0, "tint": i + 1}); v.used = true; v.armor = {"front": ["spikes", 1.0], "side": ["sheets", 1.0], "window": ["bars", 1.0]}
 		var t = m._make_vehicle({"id": "devt%d" % i, "kind": "trailer" if i < 2 else "car", "x": v.position.x - v.heading.x * 180, "y": v.position.y - v.heading.y * 180, "dir": row[1], "fuel": 0.0, "hp": 200.0, "tint": 3}); m.garage.hitch(v, t); t.position = v.position; v.pull(); v.pull()
 		if i == 0: t.add_cargo("scrap", 70)
 		i += 1

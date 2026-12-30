@@ -21,6 +21,7 @@ var _rects: Array[ColorRect] = []
 var _shader := Shader.new()
 var _out := ""
 var _far := 6.0                    # 얼마나 먼 데서부터 살피는지 (큰 기계는 멀리서)
+var _spin := false                 # 둥근 막대도 차와 함께 돌려요 (armor_parts.gd)
 var _lay := 0                      # 1이면 가로세로를 바꿔 찍어요 (큰 기계)
 var _harm := {}                    # 지금 굽는 차가 어떻게 부서졌는지 (prop.gdshader의 값들)
 const HARM := {"crush": Vector4.ZERO, "crushb": Vector4.ZERO, "roll": Vector4.ZERO, "roofk": Vector2(9.0, 1.0), "burn": 0.0, "bare": 0.0}
@@ -143,6 +144,18 @@ func _initialize() -> void:
 			var foot := Vector2i(ceili(r) + 6, ceili(r * 0.5 + maxf(v["h"], shade * 0.6)) + 8)
 			var cell := Vector2i(ceili((r * 2.0 + 12.0 + shade * 0.8) / 20.0) * 20, ceili((foot.y + r * 0.5 + 8.0) / 20.0) * 20)
 			await _sheet("v_" + id, v["parts"], 32, cell, foot, 1, v["shadow"])
+	if part == "armor":
+		# 차에 덧댄 철판과 쇠창살. 차는 투명하게 세워 두고 덧댄 것만 찍어요 (armor_parts.gd)
+		var all: Dictionary = load(get_script().resource_path.get_base_dir() + "/armor_parts.gd").new().armor()
+		_spin = true
+		for id: String in all:
+			if args.size() > 2 and not args[2].split(",").has(id.get_slice("_", 0)) and not args[2].split(",").has(id):
+				continue
+			var v: Dictionary = all[id]
+			var r := Vector2(v["l"], v["w"]).length() * 0.5 * 45.2548
+			var foot := Vector2i(ceili(r) + 6, ceili(r * 0.5 + v["h"]) + 8)
+			await _sheet("v_arm_" + id, v["parts"], 32, Vector2i(ceili((r * 2.0 + 12.0) / 20.0) * 20, ceili((foot.y + r * 0.5 + 8.0) / 20.0) * 20), foot, 1, false)
+		_spin = false
 	if part == "wreck":
 		# 부서진 차들. 열여섯 방향이면 충분해요. animals.py가 둘째 장에 모아요
 		var all: Dictionary = load(get_script().resource_path.get_base_dir() + "/vehicles.gd").new().wrecks()
@@ -181,7 +194,7 @@ func _sheet(id: String, parts: Array, n: int, cell: Vector2i, foot: Vector2i, wa
 			r.size = cell * SS
 			r.position = Vector2(k * cell.x, 0) * SS
 			_send(r.material, parts, i, n, way)
-			var veh := id.begins_with("v_") or id.begins_with("w_")
+			var veh := (id.begins_with("v_") or id.begins_with("w_")) and not _spin
 			r.material.set_shader_parameter("yaw", TAU * i / n)
 			for key: String in HARM:
 				r.material.set_shader_parameter(key, _harm.get(key, HARM[key]))
@@ -263,6 +276,8 @@ func _send(mat: ShaderMaterial, parts: Array, i: int, n: int, way: int) -> void:
 				var at := Vector2(e[0].x - 0.5, e[0].y - 0.5)
 				if _lay == 1:
 					at = Vector2(at.y, at.x)
+				if _spin:
+					at = Vector2(e[0].x, e[0].y).rotated(turn)
 				e[2].append(Vector4(at.x, at.y, e[0].z / ZPX, e[1]))
 			var tone := Color(String(p[4]))
 			c.append(Vector4(8.0 + p[6] * 0.5, p[5], 0.0, 0.0))

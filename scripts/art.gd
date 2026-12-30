@@ -154,6 +154,12 @@ static func at(id: String) -> Array:
 	return _at[id]
 
 
+## 이 그림이 담긴 장과, 무늬 자리의 x에 더해 둔 수 (창 안에 그림을 직접 그릴 때)
+static func sheet_of(e: Array) -> Array:
+	var n := int(minf(e[0].x, e[0].x + e[1].x) / 2.0)
+	return [[tex, beasts, turns, plant, town, ride, air, base, street, harbor, sight, civil, mark, armed][n], n * 2.0]
+
+
 ## 벽 그림에서 유리가 있는 자리들 [왼쪽, 위, 오른쪽, 아래] (비율)
 static func panes(wall: String) -> Array:
 	return _lit.get(wall, [])

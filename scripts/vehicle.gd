@@ -132,7 +132,8 @@ var reload := 0.0                # 다음 포를 쏠 때까지
 
 # 손보고 덧댄 것 (garage.gd)
 var cond := {}                   # 부속의 상태 0 ~ 1: engine, tires, battery. 비어 있으면 처음 볼 때 정해요
-var plate := 0                   # 덧댄 정도 0 ~ 3 (쇠범퍼, 철판, 쇠창살)
+var armor := {}                  # 덧댄 것 (plating.gd): 자리 → [이름, 남은 정도]
+var taken := {}                  # 버려진 차에서 이미 떼어 낸 것
 var fitted := false              # 살림을 들였는지
 var water := 0.0                 # 살림차의 물통 (병)
 var curtain := false
@@ -564,7 +565,7 @@ func step(delta: float, gas: float, steer: float) -> void:
 		top = 0.0
 	if motor():
 		# 엔진이 낡으면 힘이 빠지고, 타이어가 닳으면 미끄러지고, 배터리가 비면 시동이 안 걸려요.
-		top *= lerpf(0.4, 1.0, minf(1.0, part("engine") * 2.0)) * lerpf(0.45, 1.0, minf(1.0, part("tires") * 2.5)) * (1.0 - 0.05 * plate)
+		top *= lerpf(0.4, 1.0, minf(1.0, part("engine") * 2.0)) * lerpf(0.45, 1.0, minf(1.0, part("tires") * 2.5)) * Plating.drag(self)
 		if part("engine") <= 0.0 or part("battery") < 0.08 and absf(speed) < 5.0:
 			top = 0.0
 			if gas != 0.0 and not _need_told:
@@ -675,10 +676,10 @@ func step(delta: float, gas: float, steer: float) -> void:
 			else:
 				speed = 0.0
 			if hit > 320.0:
-				damage((hit - 320.0) * (0.25 if kind == "plane" else 0.06))
+				damage((hit - 320.0) * (0.25 if kind == "plane" else 0.06), "front")
 				if motor():
 					_wear("engine", (hit - 320.0) * 0.00012)
-					_wear("tires", (hit - 320.0) * 0.00005)
+					_wear("tires", (hit - 320.0) * 0.00005 * Plating.tires(self))
 				if kind != "horse":
 					rider.message.emit("쿵! %s이(가) 상했다" % label())
 				Sfx.play("bash" if kind != "horse" else "neigh", position)
@@ -688,7 +689,7 @@ func step(delta: float, gas: float, steer: float) -> void:
 	trip += km
 	if motor() and km > 0.0:
 		var rough_road := world.tile_at(world.cell_of(position)) != "."
-		_wear("tires", km / (90.0 if rough_road else 260.0))
+		_wear("tires", km / (90.0 if rough_road else 260.0) * Plating.tires(self))
 		_wear("engine", km / (420.0 if tow == null else 260.0))
 		drain(-delta / 320.0)
 	_tread()
@@ -734,15 +735,21 @@ func _ram(st: Dictionary) -> void:
 		a.hurt(fast * 0.42 * maxf(0.3, st["ram"]), position, false)
 		Sfx.play("hit", position)
 		if big >= 8.0:
-			damage(fast * 0.022 / maxf(0.5, st["ram"]))
+			damage(fast * 0.022 / maxf(0.5, st["ram"]), "front")
 			speed *= 0.62 if st["ram"] < 1.6 else 0.9
 			get_tree().call_group("fx_shake", "shake", 5.0)
 			if a.is_in_group("prey"):
 				a.push(position, 60.0, 0.6)
+	var blades := Plating.on(self, "wheel") == "blades"
 	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
-		if z.level != level or gap_to(z.position) > hit_at:
+		if z.level != level:
 			continue
-		var ram: float = st["ram"] + (0.0 if st["ram"] <= 0.0 else 0.35 * mini(1, plate) + 0.1 * plate)
+		var near := gap_to(z.position)
+		if near > hit_at:
+			if blades and near < hit_at + 16.0:
+				Plating.slash(self, z, fast)
+			continue
+		var ram: float = st["ram"] + (0.0 if st["ram"] <= 0.0 else Plating.ram(self))
 		if ram <= 0.0:
 			speed *= 0.3
 			z.push(position, 40.0, 0.3)
@@ -750,13 +757,14 @@ func _ram(st: Dictionary) -> void:
 		z.hurt(fast * 0.22 * ram, position, false)
 		z.push(position, 70.0 * ram, 0.5)
 		var tough := 0.5 if skill_level() >= 3 else 1.0
-		damage(3.0 * tough / ram)
-		speed *= clampf(0.86 + (ram - 1.0) * 0.07, 0.86, 0.99) if ram >= 0.9 else 0.5
+		damage(3.0 * tough / ram, "front")
+		speed *= maxf(Plating.keep(self), clampf(0.86 + (ram - 1.0) * 0.07, 0.86, 0.99) if ram >= 0.9 else 0.5)
 		Sfx.play("hit", position)
 
 
-func damage(amount: float) -> void:
-	hp -= amount * float(KINDS[kind].get("armor", 1.0)) * (1.0 - 0.2 * plate)
+## how = 어디로 받은 충격인지 (plating.gd의 자리). 비면 온몸으로
+func damage(amount: float, how := "") -> void:
+	hp -= Plating.soak(self, amount * float(KINDS[kind].get("armor", 1.0)), how)
 	if hp <= 0.0:
 		hp = 0.0
 		speed = 0.0
@@ -925,7 +933,7 @@ func repair() -> void:
 # ---------------------------------------------------------------- 짐칸
 
 func trunk_cap() -> float:
-	return KINDS[kind]["trunk"]
+	return KINDS[kind]["trunk"] + Plating.trunk(self)
 
 
 func cargo_weight() -> float:
@@ -955,7 +963,7 @@ func to_record() -> Dictionary:
 	return {"id": id, "kind": kind, "x": position.x, "y": position.y, "dir": heading.angle(),
 		"fuel": fuel, "hp": hp, "air": air, "tint": tint, "cargo": cargo.duplicate(), "wear": wear.duplicate(), "level": level,
 		"shells": shells, "meter": meter, "trip": trip, "keyed": keyed, "looked": looked,
-		"cond": cond.duplicate(), "plate": plate, "fitted": fitted, "water": water, "curtain": curtain, "stripped": stripped, "tow": tow_id, "fate": fate}
+		"cond": cond.duplicate(), "armor": armor.duplicate(true), "taken": taken.duplicate(), "fitted": fitted, "water": water, "curtain": curtain, "stripped": stripped, "tow": tow_id, "fate": fate}
 
 
 func from_record(d: Dictionary) -> void:
@@ -978,7 +986,10 @@ func from_record(d: Dictionary) -> void:
 	cond = {}
 	for what: String in d.get("cond", {}):
 		cond[what] = float(d["cond"][what])
-	plate = int(d.get("plate", 0))
+	armor = Plating.load(d.get("armor", {}), int(d.get("plate", 0)), kind)
+	taken = {}
+	for what: String in d.get("taken", {}):
+		taken[what] = true
 	fitted = bool(d.get("fitted", false))
 	water = float(d.get("water", 0.0))
 	curtain = bool(d.get("curtain", false))

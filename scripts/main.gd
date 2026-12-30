@@ -1283,6 +1283,14 @@ func close_text() -> bool:
 
 
 ## 열린 창을 모두 닫아요. 닫은 게 있으면 true
+## 만들기 창을 이 갈래로 열어요 (garage.gd)
+func open_craft(cat: String) -> void:
+	craft_open = true
+	craft_here = false
+	hud.craft.show_cat(cat)
+	hud.craft.refresh()
+
+
 func close_menus() -> bool:
 	var any := close_text()
 	any = hud.close_help() or bag_open or craft_open or body_open or hud.admin.visible or any

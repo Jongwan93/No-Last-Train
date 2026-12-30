@@ -5,7 +5,7 @@ extends RefCounted
 ## 일 하나 = {"cat" 갈래, "name", "icon" 그림으로 쓸 물건, "cost" 드는 것, "tools" 있어야 하는 연장, "binds" 붙이는 방법들,
 ##   "bench" 작업대가 있어야 하는지, "secs" 걸리는 시간, "sound", "loud" 소리가 퍼지는 거리, "note", "why" 못 하는 까닭, "done" 다 되면 할 일(붙인 방법을 받아요)}
 
-const CATS := {"up": "무기 손질", "arm": "무기", "ammo": "탄약", "mat": "재료", "wear": "옷과 방어구", "etc": "그 밖"}
+const CATS := {"up": "무기 손질", "arm": "무기", "ammo": "탄약", "mat": "재료", "wear": "옷과 방어구", "car": "자동차", "etc": "그 밖"}
 
 ## 붙이는 방법. k = 다 만든 것이 얼마나 튼튼한지, metal = 쇠끼리만 돼요
 const BINDS := {
@@ -13,13 +13,14 @@ const BINDS := {
 	"rope": {"name": "밧줄", "cost": {"rope": 1}, "k": 0.92, "secs": 8.0, "sound": "step", "note": "제법 버틴다"},
 	"glue": {"name": "본드", "cost": {"glue": 1}, "k": 1.05, "secs": 14.0, "sound": "", "note": "마를 때까지 오래 걸린다"},
 	"weld": {"name": "용접", "cost": {"weldrod": 2}, "tools": ["welder"], "k": 1.3, "secs": 9.0, "sound": "crackle", "loud": 260.0, "metal": true, "note": "가장 단단하다"},
+	"bolt": {"name": "볼트", "cost": {"part": 1}, "tools": ["wrench"], "k": 0.75, "secs": 6.0, "sound": "clatter", "note": "달리다 보면 조금씩 풀린다"},
 }
 
 ## 연장. 이 가운데 하나만 있으면 돼요
 const TOOLS := {
 	"hammer": {"name": "망치", "any": ["w:hammer", "w:sledge", "w:maul"]}, "press": {"name": "탄약 틀", "any": ["press"]}, "welder": {"name": "용접기", "any": ["welder"]},
 	"whetstone": {"name": "숫돌", "any": ["whetstone"]}, "blade": {"name": "깎을 날", "any": ["w:knife", "w:machete", "w:hatchet", "w:axe", "w:scrapblade", "saw"]},
-	"pry": {"name": "지렛대나 렌치", "any": ["wrench", "w:crowbar", "w:pipe", "w:hatchet", "w:maul"]},
+	"wrench": {"name": "렌치", "any": ["wrench"]}, "pry": {"name": "지렛대나 렌치", "any": ["wrench", "w:crowbar", "w:pipe", "w:hatchet", "w:maul"]},
 }
 
 ## 덧붙이기: [드는 것, 연장, 붙이는 방법, 시간, 소리, 퍼지는 거리]
@@ -89,6 +90,7 @@ static func jobs(p: Player) -> Dictionary:
 			continue                       # 손질하는 일과 창끝 묶는 일에 들어 있어요
 		out["arm" if id.begins_with("w:") else ("wear" if id.begins_with("a:") else ("mat" if id == "part" else "etc"))].append({"name": r["name"], "icon": id, "cost": p.recipe_cost(i), "bench": true,
 			"secs": 8.0, "sound": "hammer", "loud": 200.0, "note": r["desc"], "pays": true, "done": func(_b: String) -> void: p.message.emit(p.craft(i))})
+	out["car"] = Plating.jobs(p, p.near_vehicle if p.vehicle == null else null)
 	return out
 
 
@@ -221,6 +223,8 @@ static func best_bind(p: Player, job: Dictionary) -> String:
 static func why_not(p: Player, job: Dictionary, bind: String, at_bench: bool) -> String:
 	if job.get("why", "") != "":
 		return job["why"]
+	if job.has("car") and (not is_instance_valid(job["car"]) or job["car"].gap_to(p.position) > 130.0 or absf(job["car"].speed) > 5.0 or p.vehicle != null):
+		return "세워 둔 차 곁에서 한다"
 	if job.has("from") and not p.weapons.has(job["from"]):
 		return "손질할 무기가 없다"
 	if job.get("bench", false) and not at_bench:

@@ -602,7 +602,7 @@ func _charge(delta: float) -> void:
 	var next := position + _rush_way * RUSH_SPEED * delta
 	if player.level == level and player.position.distance_to(next) < 36.0 and absf(player.lift - lift) < 0.3:
 		if player.vehicle != null:
-			player.vehicle.damage(170.0)      # 차째로 들이받아요
+			player.vehicle.damage(170.0, "side")      # 차째로 들이받아요
 		player.hurt(_stats["damage"] * (1.2 if player.vehicle == null else 0.5), "", true, "zombie")
 		player.knock(position, 1.0)
 		get_tree().call_group("fx_shake", "shake", 10.0)
@@ -664,6 +664,8 @@ func _can_see(dist: float) -> bool:
 		return dist < SIGHT_RANGE_ROOF
 	var sight := SIGHT_RANGE * float(_stats.get("sight", 1.0)) * lerpf(1.0, LIGHT_SIGHT if player.has_light() else NIGHT_SIGHT, world.darkness) * lerpf(1.0, FOG_SIGHT, world.fog) * lerpf(1.0, RAIN_SIGHT, world.rain) * (0.6 if player.asleep else 1.0) * player.perk_f("seen_range", 1.0)
 	sight *= player.vit.hidden()
+	if player.vehicle != null and absf(player.vehicle.speed) < 5.0 and Plating.on(player.vehicle, "window") == "slits":
+		sight *= 0.45                  # 틈만 남긴 창으로는 안이 잘 안 보여요
 	return not player.away and dist < sight and world.sight_clear(position, player.position)
 
 

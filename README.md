@@ -296,6 +296,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Choose where you wake up: any of the ten big cities, twelve towns or thirty villages, or leave it to chance. You pick the town, not the house; you come to beside a bed in some home there, and the danger grows with distance from it
 - [x] Cinemas, libraries, playgrounds, cemeteries, swimming pools and pharmacies, spread unevenly and never built the same way twice: a multiplex in one city, a drive-in in the next, burial mounds, above-ground vaults or a woodland cemetery, a sea pool or a drained one. Run a last film to lift your spirits or as bait, search the shelves, ride a swing, tend a grave or rob it, brew medicine at a herbalist
 - [x] Crafting in a floating window that never stops the clock: drive nails through a bat, wrap it in barbed wire or chain, bolt on a saw blade, lash a fork or a machete to a wooden spear, and hold it all together with tape, rope, glue or a welder. Guns cannot be made, but rounds can: pick up your spent casings and press them full again
+- [x] Armoured cars built from scrap: strip doors, bonnets, springs and wiring off the wrecks in the street, then bolt or weld a steel bumper, spikes or a plow to the nose, plates along the sides, bars over the windows, blades on the wheels and a rack on the roof. Drive through the crowd until the pieces wear out and fall off
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

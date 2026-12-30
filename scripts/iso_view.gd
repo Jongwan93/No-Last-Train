@@ -4987,33 +4987,6 @@ func _draw_trailer(car: Vehicle) -> void:
 		_obox(c, f, p[0], p[1], p[2], p[3], p[4], p[5], p[6])
 
 
-## 덧댄 쇠범퍼와 철판, 쇠창살. 화면 쪽을 향한 면에만 그려요
-func _plates(car: Vehicle) -> void:
-	if car.plate <= 0 or car.broken():
-		return
-	var c := car.position / WorldMap.TILE
-	var f := car.heading
-	var r := Vector2(-f.y, f.x)
-	var st := car.stats()
-	var long := float(st["len"]) * 0.5
-	var half := float(st["wide"]) * 0.5
-	var steel := Color("7a8086")
-	if car.plate >= 2:
-		var s := 1.0 if r.x + r.y > 0.0 else -1.0
-		for k in 3:
-			var a := lerpf(-long * 0.62, long * 0.5, k / 3.0)
-			_obox(c, f, a, a + long * 0.34, minf(s * half, s * (half + 0.05)), maxf(s * half, s * (half + 0.05)), 6.0 + k % 2, 17.0 + k % 2, [steel, Color("8a5a40"), Color("5f6a60")][k])
-		if car.plate >= 3:
-			for k in 7:
-				var at := c + f * lerpf(-long * 0.45, long * 0.3, k / 6.0) + r * s * half * 0.96
-				var q := _iso_t(at.x, at.y)
-				_m.line(q - Vector2(0, 17), q - Vector2(0, 29), Color("2c2f33"), 1.8)
-	if f.x + f.y > -0.25:
-		_obox(c, f, long, long + 0.1, -half * 0.95, half * 0.95, 5.0, 12.0, Color("4a4f55"))
-		for k: float in [-0.6, 0.0, 0.6]:
-			_obox(c, f, long + 0.02, long + 0.1, k * half - 0.03, k * half + 0.03, 4.0, 18.0, Color("33373c"))
-
-
 func _draw_vehicle(car: Vehicle) -> void:
 	if car.kind == "horse":
 		_draw_horse(car)
@@ -5035,7 +5008,6 @@ func _draw_vehicle(car: Vehicle) -> void:
 	var dark := Color("1c1d20")
 	if Art.ready():
 		_vehicle_art(car, ground, up, col)
-		_plates(car)
 		return
 	# 그림자: 떠 있으면 작고 옅어져요.
 	var sh := 1.0 - car.alt * 0.45
@@ -5115,7 +5087,16 @@ func _strip_skin(car: Vehicle) -> Array:
 		lays.append([Art.at(id), Color(0.5, 0.45, 0.41) if car.broken() and car.fate == "" else Color.WHITE])
 	if Art.has(id + "p"):
 		lays.append([Art.at(id + "p"), _faded(_car_color(car), 0.06, 1.12)])
+	for more: String in _armor(car):
+		lays.append([Art.at(more), lays[0][1]])
 	return [Art.at(id + "s") if Art.has(id + "s") else [], lays, car.rider == null and not sight.sees(car.position, true)]
+
+
+## 차에 덧댄 것들의 그림 이름 (plating.gd)
+func _armor(car: Vehicle) -> Array[String]:
+	if car.armor.is_empty():
+		return []
+	return Plating.looks(car, posmod(roundi(car.heading.angle() / TAU * 32.0), 32)).filter(Art.has)
 
 
 ## 긴 차의 한 조각. 가장 뒤 조각에서 그림자를, 마지막 조각에서 포탑을 그려요
@@ -5132,8 +5113,6 @@ func _vehicle_strip(car: Vehicle, skin: Array, strip: Array, first: bool, last: 
 	if last and car.stats().has("gun"):
 		var mount := car.position + car.heading * float(car.stats()["mount"]) * WorldMap.TILE
 		_prop_art(_vehicle_id(car, car.aim, "_gun"), _iso(mount) - Vector2(0, car.height() * WorldMap.LOW_H), skin[1][0][1])
-	if last:
-		_plates(car)
 
 
 ## 새 그림으로 탈것 하나. 구워 둔 여러 방향 가운데 가장 가까운 것을 써요.
@@ -5148,6 +5127,8 @@ func _vehicle_art(car: Vehicle, ground: Vector2, up: float, col: Color) -> void:
 		var sh := 1.0 - car.alt * 0.45
 		_m.poly(_ellipse(ground + Vector2(4, 3), 50.0 * sh, 22.0 * sh), Color(0, 0, 0, 0.34 * sh))
 	_prop_art(id, _iso(car.position) - Vector2(0, up), own, _faded(col, 0.06, 1.12), 1.0, car.kind != "boat" and world.depth_at(car.position) < 0.2)
+	for more: String in _armor(car):
+		_prop_art(more, _iso(car.position) - Vector2(0, up), own)
 	var riding := Vector2(car.heading.x - car.heading.y, car.heading.x + car.heading.y)
 	if car.rider != null and SEATS.has(car.kind):
 		_player_art(car.position, 0.0, riding, SEATS[car.kind], 0.0, false)

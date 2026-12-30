@@ -158,18 +158,49 @@ func _draw_list() -> void:
 	_scroll = snappedf(clampf(_scroll, 0.0, maxf(0.0, all.size() * ROW - LIST.size.y)), ROW)
 	var mouse := get_local_mouse_position()
 	if all.is_empty():
-		text(LIST.position + Vector2(10, 26), "손질할 무기가 없다" if _cat == "up" else "만들 것이 없다", 14, DIM)
+		text(LIST.position + Vector2(10, 26), {"up": "손질할 무기가 없다", "car": "덧댈 차 곁에서 연다"}.get(_cat, "만들 것이 없다"), 14, DIM)
 	for i in range(int(_scroll / ROW), mini(all.size(), int(_scroll / ROW) + int(LIST.size.y / ROW))):
 		var job: Dictionary = all[i]
 		var r := Rect2(LIST.position.x, LIST.position.y + i * ROW - _scroll, LIST.size.x, ROW - 3.0)
 		var on: bool = job["name"] == _pick and job.get("from", "") == _from
 		box(r, Color("4c5a40") if on else (Color(1, 1, 1, 0.1) if r.has_point(mouse) else Color(1, 1, 1, 0.045)), 4)
 		draw_set_transform(Vector2.ZERO)
-		Figure.icon(self, job["icon"], Rect2(r.position + Vector2(4, 2), Vector2(44, 35)))
+		if job.has("car"):
+			_car(job["car"], Rect2(r.position + Vector2(3, 2), Vector2(47, 35)), job["piece"], job.has("off"))
+		else:
+			Figure.icon(self, job["icon"], Rect2(r.position + Vector2(4, 2), Vector2(44, 35)))
 		text(r.position + Vector2(54, 25), job["name"], 14, INK if job["no"] == "" else Color(1, 1, 1, 0.42), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 60)
 	if all.size() * ROW > LIST.size.y:
 		var h := LIST.size.y * LIST.size.y / (all.size() * ROW)
 		box(Rect2(LIST.end.x + 4, LIST.position.y + (LIST.size.y - h) * _scroll / (all.size() * ROW - LIST.size.y), 4, h), Color(1, 1, 1, 0.35), 2)
+
+
+## 덧댄 것까지 그린 차. add = 새로 달아 볼 것 (off면 떼어 냈을 때의 모습)
+func _car(v: Vehicle, r: Rect2, add: String, off: bool) -> void:
+	if not is_instance_valid(v) or not Art.ready():
+		return
+	var way := 0                   # 앞과 옆구리가 함께 보이는 쪽
+	var ids: Array[String] = ["v_%s/%d" % [v.kind, way], "v_%s/%dp" % [v.kind, way]]
+	var was: Dictionary = v.armor
+	v.armor = was.duplicate()
+	if off:
+		v.armor.erase(Plating.PIECES[add]["slot"])
+	else:
+		v.armor[Plating.PIECES[add]["slot"]] = [add, 1.0]
+	ids.append_array(Plating.looks(v, way))
+	v.armor = was
+	if not Art.has(ids[0]):
+		return
+	var body: Array = Art.at(ids[0])
+	var k := minf(r.size.x / body[2].x, r.size.y / body[2].y) * 0.98
+	var from: Vector2 = r.get_center() - body[2] * k * 0.5 + body[3] * k
+	for id: String in ids:
+		if not Art.has(id):
+			continue
+		var e: Array = Art.at(id)
+		var sheet := Art.sheet_of(e)
+		var full: Vector2 = sheet[0].get_size()
+		draw_texture_rect_region(sheet[0], Rect2(from - e[3] * k, e[2] * k), Rect2((e[0] - Vector2(sheet[1], 0)) * full, e[1] * full), Color("8f9aa0") if id.ends_with("p") else Color.WHITE)
 
 
 func _draw_info() -> void:
@@ -180,7 +211,10 @@ func _draw_info() -> void:
 	var bind := _bind if _bind != "" else Bench.best_bind(player, job)
 	var at := INFO.position
 	box(Rect2(at, Vector2(96, 82)), Color(1, 1, 1, 0.05), 5, LINE)
-	Figure.icon(self, job["icon"], Rect2(at + Vector2(6, 5), Vector2(84, 72)))
+	if job.has("car"):
+		_car(job["car"], Rect2(at + Vector2(3, 3), Vector2(90, 76)), job["piece"], job.has("off"))
+	else:
+		Figure.icon(self, job["icon"], Rect2(at + Vector2(6, 5), Vector2(84, 72)))
 	_wrap(at + Vector2(106, 18), job["name"], INFO.size.x - 108, Color("f0dfb4"))
 	if job.has("from"):
 		text(at + Vector2(106, 76), "지금 %d%%" % roundi(100.0 * minf(1.0, Bench.worn(player, job["from"]))), 14, DIM)

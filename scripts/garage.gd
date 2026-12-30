@@ -1,7 +1,7 @@
 class_name Garage
 extends Node
 ## 차를 손보고, 뜯고, 그 안에서 사는 일. X로 열어요.
-##  - 밖에서: 엔진·타이어·배터리를 따로 손보고, 철판을 덧대고, 폐차를 뜯어 고철과 부품을 건지고, 뒤에 트레일러나 다른 차를 달아요.
+##  - 밖에서: 엔진·타이어·배터리를 따로 손보고, 철판을 덧대고(plating.gd), 폐차에서 문짝과 배선과 타이어를 떼고, 뒤에 트레일러나 다른 차를 달아요.
 ##  - 안에서: 좌석을 젖히고 자요. 캠핑카나 살림을 들인 차에서는 요리하고 씻고 커튼을 치고, 음식이 천천히 상해요.
 
 const HITCH := 190.0              # 뒤에 달 수 있는 거리
@@ -117,10 +117,10 @@ func strip(v: Vehicle) -> void:
 		var m := randi_range(1, 2)
 		player.parts += m
 		var extra := ""
-		if v.stripped == 0 and v.part("battery") > 0.4 and randf() < 0.7:
+		if v.stripped == 0 and not v.taken.has("battery") and v.part("battery") > 0.4 and randf() < 0.7:
 			player.add_item("carbattery", 1)
 			extra = ", 자동차 배터리"
-		elif v.stripped == 1 and v.part("tires") > 0.4 and randf() < 0.7:
+		elif v.stripped == 1 and not v.taken.has("tires") and v.part("tires") > 0.4 and randf() < 0.7:
 			player.add_item("tire", 1)
 			extra = ", 타이어"
 		v.stripped += 1
@@ -186,21 +186,10 @@ class HoodAsk extends Ask:
 						world.make_noise(player.position, 380.0)
 						Sfx.play("engine", player.position)
 						player.message.emit("부르릉! 걸렸다. 꺼뜨리지 말아야 한다"), "step")])
-			if v.stats()["cover"] and not v.stats().has("armor") and v.plate < 3:
-				var cost := {"scrap": 5 + v.plate * 2, "part": 2}
-				out.append(["%s   ← %s" % [["앞에 쇠범퍼 달기", "옆구리에 철판 대기", "창문에 쇠창살 달기"][v.plate], player.cost_text(cost)], func() -> void:
-					if not player._has_cost(cost):
-						player.message.emit("재료가 모자란다")
-						return
-					player.begin_chore(9.0, func() -> void:
-						if not player._has_cost(cost):
-							return
-						player._pay(cost)
-						v.plate += 1
-						v.used = true
-						player.gain_tree_xp("engineer", 10.0)
-						world.make_noise(player.position, 420.0)
-						player.message.emit("단단해졌다. 그만큼 무거워졌고"), "hammer")])
+			if v.kind in Plating.KINDS:
+				out.append(["철판과 쇠창살 덧대기…", func() -> void:
+					done = true
+					yard.main.open_craft("car")])
 			if v.kind in Garage.HOMES and not v.fitted:
 				out.append(["안에 살림 들이기   ← 판자 5, 부품 3", func() -> void:
 					if not player._has_cost({"plank": 5, "part": 3}):
@@ -234,6 +223,11 @@ class HoodAsk extends Ask:
 					player.message.emit("지렛대나 쇠파이프 같은 게 있어야 뜯는다")
 					return
 				yard.strip(v)])
+			for id: String in Plating.remains(v):
+				out.append([Plating.PARTS[id][0], func() -> void:
+					var said := Plating.take(player, v, id)
+					if said != "":
+						player.message.emit(said)])
 			if v.kind in ["pickup", "van", "truck"] and v.stripped == 0:
 				out.append(["바퀴와 짐받이만 남겨 트레일러로   ← 고철 2, 부품 4", func() -> void:
 					var cost := {"scrap": 2, "part": 4}
@@ -262,8 +256,8 @@ class HoodAsk extends Ask:
 			out.append("타이어   " + Garage.word(v.part("tires")))
 			out.append("배터리   " + Garage.word(v.part("battery")))
 			out.append("차체   " + Garage.word(v.hp / v.stats()["hp"]))
-			if v.plate > 0:
-				out.append(["", "쇠범퍼를 달았다", "철판을 둘렀다", "철판과 쇠창살로 덮었다"][v.plate])
+			if not v.armor.is_empty():
+				out.append("덧댄 것   " + Plating.words(v))
 		elif v.kind == Rig.KIND:
 			var h: Dictionary = yard.main.rig.homes.get(v.id, {})
 			out.append("바퀴가 마흔 개다. 견인차만 끌 수 있다")

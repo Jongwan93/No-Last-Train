@@ -3479,13 +3479,23 @@ func become(new_name: String, pos: Vector2) -> void:
 
 # ---------------------------------------------------------------- 피해
 
+var _grabbed := false             # 깨진 차창으로 들어온 손에 맞는 중
+
 ## part = 맞은 부위 (비우면 아무 데나), blunt = 부딪히거나 떨어져서 다쳤는지, by = 누구한테 ("zombie"면 물릴 수 있어요)
 func hurt(amount: float, part: String = "", blunt: bool = false, by: String = "") -> void:
 	if dead or away or god:
 		return
-	if vehicle != null and vehicle.stats()["cover"] and not vehicle.broken() and amount < 50.0:
-		# 차 안에 있으면 좀비는 차체를 두드려요.
-		vehicle.damage(amount * 0.6)
+	if vehicle != null and vehicle.stats()["cover"] and not vehicle.broken() and amount < 50.0 and not _grabbed:
+		# 차 안에 있으면 좀비는 차체를 두드려요. 차가 많이 상하면 유리가 깨져서, 창을 막지 않은 느린 차에는 팔이 들어와요
+		vehicle.damage(amount * 0.6, "side")
+		if by == "zombie":
+			Plating.prick(vehicle)
+			if not vehicle.stats().has("armor") and vehicle.hp < vehicle.stats()["hp"] * 0.4 and absf(vehicle.speed) < 160.0 and randf() < 0.3 * Plating.gap(vehicle):
+				message.emit("깨진 창으로 손이 들어온다!")
+				_grabbed = true
+				hurt(amount * 0.6, ["l_arm", "r_arm", "head"][randi() % 3], false, by)
+				_grabbed = false
+				return
 		if asleep:
 			woken.emit("차가 흔들린다!")
 		hurt_flash = 0.12

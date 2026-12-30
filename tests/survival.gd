@@ -437,15 +437,14 @@ func garage(m) -> void:
 	p.stuff["tire"] = 1; m.ask.pressed(2, false); await work(p); ok(v.part("tires") > 0.75 and not p.stuff.has("tire"), "new tire"); p.stuff["carbattery"] = 1; print(m.ask.text())
 	var has := func(word: String) -> int: return m.ask.acts().find_custom(func(a): return a[0].contains(word)) + 1
 	m.ask.pressed(has.call("배터리 갈기"), false); await work(p); ok(v.part("battery") == 1.0, "new battery")
-	for i in 3: m.ask.pressed(has.call("고철"), false); await work(p)
-	ok(v.plate == 3 and has.call("쇠창살") == 0, "armoured"); var hp: float = v.hp; v.damage(100.0); ok(absf(hp - v.hp - 40.0) < 0.1, "takes less: %.0f" % (hp - v.hp))
+	m.ask.pressed(has.call("덧대기"), false); await wait(0.1); ok(m.craft_open and m.hud.craft._cat == "car", "opens the craft window at the car"); m.craft_open = false; v.armor = {"front": ["bumper", 1.0], "side": ["sheets", 1.0], "window": ["bars", 1.0]}; g.ask(v)
 	# 트레일러
 	var t = car_at(m, "trailer", c + Vector2(-170, 10)); await wait(0.1); ok(has.call("트레일러 달기") > 0, "a trailer behind"); m.ask.pressed(has.call("트레일러 달기"), false); ok(v.tow == t and t.towed_by == v, "hitched"); m.ask = null
 	p.near_vehicle = v; ok(p.use_vehicle(), "in"); p.set_process(false); p.prof["drive"] = 2; await wait(0.1); var from: Vector2 = t.position; for i in 30: v.step(0.05, 1.0, 0.0)
 	ok(t.position.x > from.x + 60.0 and absf(v.position.distance_to(t.position) - 48.0 * (3.45 + 2.6) * 0.5) < 30.0, "it follows: %.0f" % v.position.distance_to(t.position)); var top: float = v.speed; print("speed ", top)
 	for i in 14: v.step(0.05, 1.0, 1.0)
 	ok(absf(t.heading.angle_to(v.heading)) > 0.1 and absf(t.heading.angle_to(v.heading)) < 1.2, "bends round the corner"); for i in 20: v.step(0.05, -1.0, 0.0)
-	v.speed = 0.0; t.add_cargo("scrap", 50); p.in_safe_zone = true; ok(SaveGame.write(m) and SaveGame.read(m), "saved"); await wait(0.3); v = m.vehicles.get_children().filter(func(x): return x.kind == "pickup" and x.plate == 3)[0]; ok(v.tow != null and v.tow.cargo.get("scrap") == 50, "still hitched after loading")
+	v.speed = 0.0; t.add_cargo("scrap", 50); p.in_safe_zone = true; ok(SaveGame.write(m) and SaveGame.read(m), "saved"); await wait(0.3); v = m.vehicles.get_children().filter(func(x): return x.kind == "pickup" and x.armor.size() == 3)[0]; ok(v.tow != null and v.tow.cargo.get("scrap") == 50, "still hitched after loading")
 	p.set_process(true); if p.vehicle != null: p.dismount()
 	await wait(0.2); g.ask(v); m.ask.pressed(has.call("떼기"), false); ok(v.tow == null and v.tow_id == "", "let go"); m.ask = null
 	# 폐차
