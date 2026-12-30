@@ -7,6 +7,7 @@ func _initialize() -> void:
 	var out := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
 	out.store_string("This game uses Godot Engine, available under the following license:\n\n" + Engine.get_license_text())
 	out.store_string("\n\nThe music is played with instrument samples from VSCO 2 Community Edition by Versilian Studios (CC0 1.0).\n")
+	out.store_string("\nThe Godot logo shown at startup is by Andrea Calabró, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), used unmodified.\n")
 	out.store_string("\n\nGodot Engine includes the following third-party components:\n\n")
 	for part in Engine.get_copyright_info():
 		out.store_string("- %s\n" % part["name"])

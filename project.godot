@@ -11,7 +11,9 @@ config_version=5
 [application]
 
 config/name="mygame"
-run/main_scene="res://main.tscn"
+run/main_scene="res://boot.tscn"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.051, 0.0627, 0.0902, 1)
 config/features=PackedStringArray("4.8")
 config/icon="res://assets/icon.png"
 
