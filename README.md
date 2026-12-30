@@ -303,8 +303,8 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Life in the woods: footprints and blood trails to follow, hides to cure and sew into leather and fur clothes, seasonal mushrooms, herbs, berries and acorns to forage, and tents and campfires anywhere outdoors
 - [x] Clothes that tear and get mended: sew them up, patch sleeves and knees with cloth, denim or leather against bites, dye them in six colors, and cut, shave or dye hair and beards that grow day by day
 - [x] Custom cars: spray paint in eight colors, stripes, flames, shark teeth, camouflage and daisies, a machine gun on the roof that you or a passenger can man, and shields, leg plates and saddlebags for motorcycles
+- [x] A packaged Windows build that runs without the editor
 - [ ] Multiplayer
-- [ ] A packaged build that runs without the editor
 
 <details>
 <summary><b>Engine room (for developers)</b></summary>
@@ -315,6 +315,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - To add a gun, a building or a job, add a row to the tables in `scripts/arsenal.gd`, `scripts/buildings.gd` or `scripts/jobs.gd`.
 - The art is baked by the scripts in `tools/art/`. The voices, footsteps and gunshots are synthesized by `tools/sound/bake.py`, and the remaining sound effects are generated in code.
 - The background score is written as notes in `tools/sound/music.py` and played with real instrument samples from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios (CC0 1.0). The script downloads the samples it needs. Nothing else in the game uses recordings.
+- To package the game for Windows, install the export templates that match your Godot version and run `GODOT=/path/to/godot bash tools/export.sh`. The result lands in `build/NoLastTrain/`. It needs the `assets/` folder, which is not part of this repository.
 - Run the tests from Git Bash, with `GODOT` set to your Godot executable:
   ```bash
   GODOT=/path/to/godot bash tests/run.sh

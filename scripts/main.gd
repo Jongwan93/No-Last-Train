@@ -140,7 +140,7 @@ func _ready() -> void:
 	if not newcomer.is_empty():
 		SaveGame.delete()
 	if not test_map and not skip_intro:
-		DisplayServer.window_set_title(StartScreen.NAME)
+		get_window().title = StartScreen.NAME
 	if not test_map and not skip_intro and not Difficulty.fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)      # 화면을 꽉 채워서 시작해요
 	add_to_group("fx_shake")
