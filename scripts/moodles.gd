@@ -34,7 +34,7 @@ func _draw() -> void:
 		box(r, Color(TINT[lv - 1] if lv > 0 else GOOD, 0.92), 8, Color(0, 0, 0, 0.6))
 		_icon(m[0], r.get_center())
 		if r.has_point(mouse):
-			var long := font().get_string_size(m[2], HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15).x
+			var long := UiPanel.wide(m[2], 15)
 			var at := Vector2(-wide - long - 18.0, r.position.y + 26.0)
 			box(Rect2(at + Vector2(-8, -19), Vector2(long + 16.0, 27)), PAPER, 6)
 			text(at, m[2], 15)

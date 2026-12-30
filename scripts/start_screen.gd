@@ -53,7 +53,7 @@ func _ready() -> void:
 	_shade.width = 256
 	_shade.height = 4
 	_name_box = LineEdit.new()
-	_name_box.max_length = 8
+	_name_box.max_length = 12
 	_name_box.visible = false
 	_name_box.add_theme_font_override("font", font())
 	_name_box.add_theme_font_size_override("font_size", 20)
@@ -82,6 +82,7 @@ func open(to: String) -> void:
 	line = 0
 	_age = 0.0
 	_name_box.visible = mode == "new"
+	who = Lang.t(who)
 	_name_box.text = who
 	_name_box.release_focus()
 
@@ -134,7 +135,7 @@ func begin() -> void:
 	var id: String = Jobs.LIST[job]["id"]
 	who = who.strip_edges()
 	if who == "":
-		who = main.world.random_name()
+		who = Lang.t(main.world.random_name())
 	Sfx.play("levelup")
 	if heir:
 		chosen.emit(id, who)
@@ -250,6 +251,7 @@ func _button(r: Rect2, label: String, on: bool, what: Callable, px: int = 17) ->
 
 ## 폭에 맞춰 줄을 바꿔 쓰고, 다음 글이 올 높이를 돌려줘요.
 func _write(at: Vector2, s: String, wide: float, px: int, col: Color) -> float:
+	s = Lang.t(s)
 	draw_multiline_string(font(), at + Vector2(0, px), s, HORIZONTAL_ALIGNMENT_LEFT, wide, px, -1, col)
 	return at.y + font().get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, wide, px).y
 
@@ -279,7 +281,7 @@ func _draw_title() -> void:
 			draw_rect(Rect2(100, y + 12, 3, 26), GOLD)
 		text(Vector2(122, y + 34), items[i][0], 25, INK if line == i else SOFT)
 		if saved and i == 0:
-			text(Vector2(250, y + 33), main.story_line(), 15, DIM)
+			text(Vector2(145 + wide(items[i][0], 25), y + 33), main.story_line(), 15, DIM)
 		_hot.append([r, items[i][1]])
 		y += 54.0
 	if broken:
@@ -321,7 +323,7 @@ func _draw_new() -> void:
 	_name_box.position = Vector2(x, y + 44)
 	_name_box.size = Vector2(wide - 130, 40)
 	_button(Rect2(x + wide - 118, y + 44, 118, 40), "다른 이름", false, func() -> void:
-		who = main.world.random_name()
+		who = Lang.t(main.world.random_name())
 		_name_box.text = who, 15)
 	if not heir:
 		text(Vector2(x, y + 122), "언제", 16, GOLD)
@@ -473,6 +475,7 @@ func _settings() -> Array[Array]:
 		["수첩에 할 만한 일 적기", "켬" if Difficulty.show_goals else "끔"],
 		["화면 아래에 조작 힌트", "켬" if Difficulty.show_hints else "끔"],
 		["어려운 선택", Difficulty.choices_text()],
+		["언어 (Language)", Lang.LIST[int(Lang.id == "en")][1]],
 	]
 
 
@@ -488,6 +491,9 @@ func _change(i: int, by: int) -> void:
 			Sfx.play("ui")
 			open("hard")
 			return
+		7:
+			Difficulty.next_lang()
+			main.speak()
 	Difficulty.save_settings()
 	PauseMenu.apply()
 	Sfx.play("ui")
@@ -524,16 +530,19 @@ func _draw_hard() -> void:
 	text(Vector2(118, y), "어려운 선택", 40, Color("efe8d8"))
 	text(Vector2(120, y + 34.0), "어느 쪽을 골라도 마음에 남는 일들이다. 며칠 뒤에 결과를 보게 된다.", 16, SOFT)
 	y += 60.0
+	var side := 0.0                     # 이름이 긴 언어에서는 설명을 그만큼 밀어요
+	for c: Array in Choices.LIST:
+		side = maxf(side, wide(c[1], 19) - 164.0)
 	for i in Choices.LIST.size() + 1:
 		var row: Array = ["", "전부", ""] if i == 0 else Choices.LIST[i - 1]
 		var on := Difficulty.hard if i == 0 else Choices.allowed(row[0])
-		if _over(Rect2(100, y, 620, 44)) and Input.get_last_mouse_velocity() != Vector2.ZERO:
+		if _over(Rect2(100, y, 620 + side, 44)) and Input.get_last_mouse_velocity() != Vector2.ZERO:
 			line = i
 		if line == i:
 			draw_rect(Rect2(100, y + 9, 3, 26), GOLD)
 		text(Vector2(122, y + 29), row[1], 19, INK if line == i else SOFT)
-		text(Vector2(300, y + 29), row[2], 15, SOFT)
-		_button(Rect2(600, y + 3, 72, 36), "켬" if on else "끔", on, _flip.bind(i), 16)
+		text(Vector2(300 + side, y + 29), row[2], 15, SOFT)
+		_button(Rect2(600 + side, y + 3, 72, 36), "켬" if on else "끔", on, _flip.bind(i), 16)
 		y += 50.0 if i == 0 else 46.0
 	_button(Rect2(122, y + 18, 130, 44), "뒤로", false, open.bind("set"))
 
@@ -544,7 +553,7 @@ func _draw_help() -> void:
 	text(Vector2(118, y), "조작 안내", 40, Color("efe8d8"))
 	y += 44.0
 	for raw: String in Hud.HELP.split("\n"):
-		var row := raw.strip_edges()
+		var row := Lang.t(raw.strip_edges())
 		var head := row.begins_with("[")
 		y += 8.0 if head else 0.0
 		text(Vector2(122, y + 18), row.trim_prefix("[ ").trim_suffix(" ]") if head else row, 16, GOLD if head else SOFT)

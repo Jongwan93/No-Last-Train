@@ -7,6 +7,7 @@ extends CanvasLayer
 ##  - H: 몸 상태 (body_panel.gd), I: 소지품 (bag_panel.gd), J: 수첩, F1: 조작 안내
 
 var _font := UiPanel.font()
+var _help_text: Label
 var watch: WatchFace
 var moodles: Moodles
 var dash: Dashboard
@@ -79,11 +80,17 @@ func _ready() -> void:
 	for w: UiWindow in [body, bag, craft, admin, page, _help]:
 		add_child(w)
 	var l := _make_label(Vector2(18, UiWindow.BAR + 10), Vector2(10, 10), 14)
-	l.text = HELP.replace("\r", "")      # 윈도에서 내려받으면 줄 끝에 \r이 붙어요
 	remove_child(l)
 	_help.add_child(l)
-	_help.size = l.get_combined_minimum_size() + Vector2(36, UiWindow.BAR + 24)
+	_help_text = l
+	speak()
 	_help.closed.connect(close_help)
+
+
+## 조작 안내를 지금 언어로 적고 창을 그 크기로
+func speak() -> void:
+	_help_text.text = Lang.t(HELP.replace("\r", ""))      # 윈도에서 내려받으면 줄 끝에 \r이 붙어요
+	_help.size = _help_text.get_combined_minimum_size() + Vector2(36, UiWindow.BAR + 24)
 
 
 ## 화면 아래쪽 가운데에 뜨는 한 줄 글. up = 화면 아래 끝에서 떨어진 거리 (음수)
@@ -203,7 +210,7 @@ func refresh(player: Player) -> void:
 	if map != null and map.visible:
 		map.signs = signs
 		map.job_at = job_at
-	_hint.text = player.hint if Difficulty.show_hints and not player.dead else ""
+	_hint.text = Lang.t(player.hint) if Difficulty.show_hints and not player.dead else ""
 
 
 func setup_minimap(world: WorldMap) -> void:
@@ -368,5 +375,5 @@ func set_trade(text: String) -> void:
 
 
 func show_message(text: String, seconds: float = 1.8) -> void:
-	_msg.text = text
+	_msg.text = Lang.t(text)
 	_msg_time = seconds

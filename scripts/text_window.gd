@@ -7,7 +7,7 @@ signal key_clicked(key: int, shift: bool)
 const FONT := 15
 const LINE_H := 21.0
 const GAP := 9.0                  # 빈 줄의 높이
-const KEYS := {"C": KEY_C, "E": KEY_E, "J": KEY_J, "K": KEY_K, "Q": KEY_Q, "V": KEY_V, "Y": KEY_Y, "Tab": KEY_TAB, "F2": KEY_F2, "F4": KEY_F4, "Esc": KEY_ESCAPE}
+const KEYS := {"C": KEY_C, "E": KEY_E, "J": KEY_J, "K": KEY_K, "L": KEY_L, "Q": KEY_Q, "V": KEY_V, "Y": KEY_Y, "Tab": KEY_TAB, "F2": KEY_F2, "F4": KEY_F4, "Esc": KEY_ESCAPE}
 
 var _text := ""
 var _lines: Array = []            # [글, y]
@@ -24,12 +24,14 @@ func _ready() -> void:
 
 func show_text(s: String) -> void:
 	visible = s != ""
-	if s == _text or s == "":
+	if Lang.id + s == _text or s == "":
 		return
-	_text = s
+	_text = Lang.id + s
 	_lines.clear()
 	_hot.clear()
 	var rows := s.split("\n")
+	for i in rows.size():
+		rows[i] = Lang.t(rows[i])
 	title = rows[0].strip_edges()
 	var wide := font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 60.0
 	for i in range(1, rows.size()):

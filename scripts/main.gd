@@ -140,7 +140,8 @@ func _ready() -> void:
 	if not newcomer.is_empty():
 		SaveGame.delete()
 	if not test_map and not skip_intro:
-		get_window().title = StartScreen.NAME
+		Lang.use(Lang.home() if Difficulty.lang == "" else Difficulty.lang)
+		get_window().title = Lang.t(StartScreen.NAME)
 	if not test_map and not skip_intro and not Difficulty.fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)      # 화면을 꽉 채워서 시작해요
 	add_to_group("fx_shake")
@@ -1565,6 +1566,13 @@ func _wake_at_home() -> void:
 			zombies.remove_child(z)
 			z.queue_free()
 	goals.done["zone"] = true        # 이미 문을 닫고 숨어 있었으니까요
+
+
+## 언어를 바꿨을 때 (difficulty.gd의 next_lang 다음에 불러요)
+func speak() -> void:
+	get_window().title = Lang.t(StartScreen.NAME)
+	hud.speak()
+	view.reword()
 
 
 ## 첫 화면의 이어하기 옆에 적는 한 줄: 누가 어디에 있는지

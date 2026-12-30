@@ -16,6 +16,7 @@ static var infect_pct := 100      # 물려서 병이 옮을 위험(%). 0이면 �
 static var volume := 80           # 소리 크기(%). Esc 창에서 바꿔요
 static var bgm := 70              # 배경음악 크기(%)
 static var fullscreen := false
+static var lang := ""             # 화면의 언어 (lang.gd). 비었으면 컴퓨터의 언어를 따라요
 static var ui_pct := 100          # 보조창 크기(%). Esc 창에서 바꿔요
 static var windows := {}          # 보조창 이름 → 끌어다 놓은 자리 [x, y]
 static var show_goals := true     # 수첩에 첫 목표를 적어 둘지
@@ -73,6 +74,7 @@ static func load_settings() -> void:
 	volume = clampi(int(d.get("volume", volume)), 0, 100)
 	bgm = clampi(int(d.get("bgm", bgm)), 0, 100)
 	fullscreen = bool(d.get("fullscreen", fullscreen))
+	lang = String(d.get("lang", lang))
 	ui_pct = clampi(int(d.get("ui_pct", ui_pct)), 80, 160)
 	var spots: Variant = d.get("windows", {})
 	windows.clear()
@@ -98,9 +100,16 @@ static func save_settings() -> void:
 	f.store_string(JSON.stringify({
 		"zombie_count": zombie_count, "runner_pct": runner_pct,
 		"special_pct": special_pct, "raid_pct": raid_pct, "loot_pct": loot_pct, "infect_pct": infect_pct,
-		"volume": volume, "bgm": bgm, "fullscreen": fullscreen, "ui_pct": ui_pct, "windows": windows, "show_goals": show_goals, "show_hints": show_hints, "hard": hard, "kids_turn": kids_turn, "choices": choices,
+		"volume": volume, "bgm": bgm, "fullscreen": fullscreen, "lang": lang, "ui_pct": ui_pct, "windows": windows, "show_goals": show_goals, "show_hints": show_hints, "hard": hard, "kids_turn": kids_turn, "choices": choices,
 	}))
 	f.close()
+
+
+## 화면의 언어를 다음 것으로
+static func next_lang() -> void:
+	lang = "ko" if Lang.id == "en" else "en"
+	Lang.use(lang)
+	save_settings()
 
 
 ## 어려운 선택을 켜고 꺼요. id를 비우면 전부. 하나를 켜면 전체도 켜져요

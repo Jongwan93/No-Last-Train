@@ -25,6 +25,9 @@ static var civil: Texture2D            # 주유소와 시청 같은 도시 시�
 static var mark: Texture2D             # 도시마다의 커다란 랜드마크 (mark.png). x에 24를 더해요
 static var armed: Texture2D            # 새 근접 무기와 차에 덧댄 것들 (armed.png). x에 26을 더해요
 static var own: Texture2D              # 손으로 지은 것들 (own.png). x에 28을 더해요
+static var words: Texture2D            # 간판과 표지판의 영어판 (sign_en.png). x에 30을 더해요. 영어로 둘 때만 써요
+static var _english := {}              # 이름 → 영어판
+static var _korean := {}               # 이름 → 갈아 끼운 동안 치워 둔 원래 그림
 static var _held := {}                 # "누구" → armed.png에 있는 것
 static var _px4 := Vector2.ONE
 static var street: Texture2D           # 도시마다 다른 길거리 (street.png). x에 16을 더해요
@@ -110,7 +113,28 @@ static func ready() -> bool:
 				own = load("res://assets/art/own.png")
 				_add_sheet(own, "own", 28.0)
 			_mirror()
+			if ResourceLoader.exists("res://assets/art/sign_en.png"):
+				words = load("res://assets/art/sign_en.png")
+				var px := Vector2.ONE / words.get_size()
+				var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/sign_en.json"))
+				for id: String in book:
+					var e: Array = book[id]
+					var k: float = e[6]
+					_english[id] = [Vector2(e[0], e[1]) * px + Vector2(30.0, 0), Vector2(e[2], e[3]) * px, Vector2(e[2], e[3]) / k, Vector2(e[4], e[5]) / k, px * k]
+			speak(Lang.id)
 	return on and tex != null
+
+
+## 글씨가 있는 그림을 그 언어의 것으로 갈아 끼워요 (lang.gd)
+static func speak(to: String) -> void:
+	_at.merge(_korean, true)
+	_korean.clear()
+	if to != "en":
+		return
+	for id: String in _english:
+		if _at.has(id):
+			_korean[id] = _at[id]
+			_at[id] = _english[id]
 
 
 ## 한쪽으로만 구운 큰 물건은 옆으로 놓였을 때 좌우를 뒤집어 써요 (가로세로를 바꾼 것과 같은 모양이에요)
@@ -161,7 +185,7 @@ static func at(id: String) -> Array:
 ## 이 그림이 담긴 장과, 무늬 자리의 x에 더해 둔 수 (창 안에 그림을 직접 그릴 때)
 static func sheet_of(e: Array) -> Array:
 	var n := int(minf(e[0].x, e[0].x + e[1].x) / 2.0)
-	return [[tex, beasts, turns, plant, town, ride, air, base, street, harbor, sight, civil, mark, armed, own][n], n * 2.0]
+	return [[tex, beasts, turns, plant, town, ride, air, base, street, harbor, sight, civil, mark, armed, own, words][n], n * 2.0]
 
 
 ## 벽 그림에서 유리가 있는 자리들 [왼쪽, 위, 오른쪽, 아래] (비율)

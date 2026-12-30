@@ -151,6 +151,7 @@ func _ready() -> void:
 		both.set_shader_parameter("mark", Art.mark)
 		both.set_shader_parameter("armed", Art.armed)
 		both.set_shader_parameter("hand", Art.own)
+		both.set_shader_parameter("words", Art.words)
 		material = both
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world.changed.connect(_forget)
@@ -176,9 +177,10 @@ uniform sampler2D civil : filter_linear_mipmap;
 uniform sampler2D mark : filter_linear_mipmap;
 uniform sampler2D armed : filter_linear_mipmap;
 uniform sampler2D hand : filter_linear_mipmap;
+uniform sampler2D words : filter_linear_mipmap;
 varying vec4 own;
 void vertex() { own = COLOR; }
-void fragment() { if (UV.x > 27.5) COLOR = own * texture(hand, UV - vec2(28.0, 0.0)); else if (UV.x > 25.5) COLOR = own * texture(armed, UV - vec2(26.0, 0.0)); else if (UV.x > 23.5) COLOR = own * texture(mark, UV - vec2(24.0, 0.0)); else if (UV.x > 21.5) COLOR = own * texture(civil, UV - vec2(22.0, 0.0)); else if (UV.x > 19.5) COLOR = own * texture(sight, UV - vec2(20.0, 0.0)); else if (UV.x > 17.5) COLOR = own * texture(harbor, UV - vec2(18.0, 0.0)); else if (UV.x > 15.5) COLOR = own * texture(street, UV - vec2(16.0, 0.0)); else if (UV.x > 13.5) COLOR = own * texture(base, UV - vec2(14.0, 0.0)); else if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
+void fragment() { if (UV.x > 29.5) COLOR = own * texture(words, UV - vec2(30.0, 0.0)); else if (UV.x > 27.5) COLOR = own * texture(hand, UV - vec2(28.0, 0.0)); else if (UV.x > 25.5) COLOR = own * texture(armed, UV - vec2(26.0, 0.0)); else if (UV.x > 23.5) COLOR = own * texture(mark, UV - vec2(24.0, 0.0)); else if (UV.x > 21.5) COLOR = own * texture(civil, UV - vec2(22.0, 0.0)); else if (UV.x > 19.5) COLOR = own * texture(sight, UV - vec2(20.0, 0.0)); else if (UV.x > 17.5) COLOR = own * texture(harbor, UV - vec2(18.0, 0.0)); else if (UV.x > 15.5) COLOR = own * texture(street, UV - vec2(16.0, 0.0)); else if (UV.x > 13.5) COLOR = own * texture(base, UV - vec2(14.0, 0.0)); else if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
 
 
 ## 쓰러져 있는 것들의 자리 (까마귀가 모여요)
@@ -1739,6 +1741,7 @@ func _draw_signs() -> void:
 		var text: String = look["name"]
 		if b["type"] == "apt_korea":
 			text = "%d동" % (101 + (int(b["y"]) & 63) / 18)
+		text = Lang.t(text)
 		var size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
 		draw_rect(Rect2(at - Vector2(size.x * 0.5 + 6.0, 17.0), Vector2(size.x + 12.0, 20.0)), Color(0.07, 0.08, 0.1, 0.85))
 		draw_rect(Rect2(at - Vector2(size.x * 0.5 + 6.0, 17.0), Vector2(size.x + 12.0, 20.0)), Color(look["wall"], 0.9), false, 1.5)
@@ -2200,6 +2203,11 @@ func _forget() -> void:
 	_rev += 1
 	for key: Vector2i in _chunks:
 		_chunks[key].dirty = true
+
+
+## 간판 그림이 바뀌었어요 (main.gd의 speak)
+func reword() -> void:
+	_forget()
 
 
 ## 새 구역이 올라왔을 때: 그 구역과 맞닿은 곳만 다시 만들어요.

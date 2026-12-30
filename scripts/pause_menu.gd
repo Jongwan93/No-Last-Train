@@ -69,7 +69,8 @@ func text() -> String:
 		"  6 ◀  창 크기  %d%%  ▶ 7" % Difficulty.ui_pct,
 		"  4   수첩에 첫 목표 적기: %s" % ("켬" if Difficulty.show_goals else "끔"),
 		"  5   화면 아래 조작 힌트: %s" % ("켬" if Difficulty.show_hints else "끔"),
-		"  9   어려운 선택: %s" % Difficulty.choices_text(), "",
+		"  9   어려운 선택: %s" % Difficulty.choices_text(),
+		"  L   언어 (Language): %s" % Lang.LIST[int(Lang.id == "en")][1], "",
 		"  8   %s" % ("저장하고 처음 화면으로" if main.can_save() else "처음 화면으로"),
 		"  0   %s" % ("저장하고 끝내기" if main.can_save() else "끝내기"),
 	]
@@ -133,6 +134,10 @@ func press(key: int) -> void:
 		KEY_6, KEY_7:
 			Difficulty.ui_pct = clampi(Difficulty.ui_pct + (-10 if key == KEY_6 else 10), 80, 160)
 			Difficulty.save_settings()
+		KEY_L:
+			Difficulty.next_lang()
+			main.speak()
+			Sfx.play("ui")
 		KEY_9:
 			_page = "hard"
 			Sfx.play("ui")

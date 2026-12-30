@@ -728,6 +728,11 @@ def pczone(f, g, st):
         f.rect(0, 7, W, 24, "0d1013"); neon(f, 0, 25, W, 25.6, "9dff5a", 1.4)
 
 
+def pair(f, word):
+    """창에 크게 붙인 두 글자 (영어판은 english.py가 바꿔요)"""
+    text(f, 8.6, 30.2, word[0], 10, "ffffff"); text(f, 23.4, 30.2, word[1], 10, "ffffff")
+
+
 def tutor(f, g, st):
     """학원: 층마다 넓은 창에 과목 이름을 크게 붙였어요"""
     f.bricks("c9a184", bw=5, bh=1.7, vary=0.1, joint="ddd0c0"); plain(f, 0.04)
@@ -739,7 +744,7 @@ def tutor(f, g, st):
         words = ["수학", "영어", "국어", "과학", "논술", "입시"]
         k = (f.seed * 2 + st) % 6
         f.rect(1.8, 24, 30.2, 37, ["1f5fae", "c2321f", "1f8a4a"][k % 3], 0.88)
-        text(f, 8.6, 30.2, words[k][0], 10, "ffffff"); text(f, 23.4, 30.2, words[k][1], 10, "ffffff")
+        pair(f, words[k])
     f.rect(0, 43, W, 50, "f0c62a"); f.shade(0, 49.2, W, 50, 0.65)
 
 
@@ -967,6 +972,21 @@ MORE_SIGNS = {
 }
 
 
+def blade(text, back, ink):
+    """세로로 다는 돌출 간판"""
+    n = [c for c in text if c != " "][:6]
+    v = Image.new("RGB", (13 * Q, (len(n) * 10 + 4) * Q), "#" + back)
+    dv = ImageDraw.Draw(v)
+    fv = ImageFont.truetype(FONT, 8 * Q)
+    for k, ch in enumerate(n):
+        b2 = dv.textbbox((0, 0), ch, font=fv)
+        dv.text(((13 * Q - b2[2] - b2[0]) / 2, (k * 10 + 7) * Q - (b2[3] + b2[1]) / 2), ch, font=fv, fill="#" + ink)
+    f = Face(13, len(n) * 10 + 4, clear=True)
+    f.a[..., :3] = np.asarray(v, np.float32); f.a[..., 3] = 255
+    f.rect(0, 0, 13, 0.6, "1a1c1e"); f.rect(0, f.h - 0.6, 13, f.h, "1a1c1e"); f.rect(0, 0, 0.5, f.h, "1a1c1e"); f.rect(12.5, 0, 13, f.h, "1a1c1e")
+    return f.out()
+
+
 def signs(table=SIGNS):
     out = {}
     for kind, rows in table.items():
@@ -997,18 +1017,7 @@ def signs(table=SIGNS):
             f.shade(0, 0, w, 0.6, 1.25); f.shade(0, h - 0.9, w, h, 0.6)
             f.rect(0, 0, 0.5, h, "1a1c1e"); f.rect(w - 0.5, 0, w, h, "1a1c1e")
             out[f"sign_{kind}_{i}"] = f.out()
-            # 세로로 다는 돌출 간판
-            n = [c for c in text if c != " "][:6]
-            v = Image.new("RGB", (13 * Q, (len(n) * 10 + 4) * Q), "#" + back)
-            dv = ImageDraw.Draw(v)
-            fv = ImageFont.truetype(FONT, 8 * Q)
-            for k, ch in enumerate(n):
-                b2 = dv.textbbox((0, 0), ch, font=fv)
-                dv.text(((13 * Q - b2[2] - b2[0]) / 2, (k * 10 + 7) * Q - (b2[3] + b2[1]) / 2), ch, font=fv, fill="#" + ink)
-            f = Face(13, len(n) * 10 + 4, clear=True)
-            f.a[..., :3] = np.asarray(v, np.float32); f.a[..., 3] = 255
-            f.rect(0, 0, 13, 0.6, "1a1c1e"); f.rect(0, f.h - 0.6, 13, f.h, "1a1c1e"); f.rect(0, 0, 0.5, f.h, "1a1c1e"); f.rect(12.5, 0, 13, f.h, "1a1c1e")
-            out[f"blade_{kind}_{i}"] = f.out()
+            out[f"blade_{kind}_{i}"] = blade(text, back, ink)
     return out
 
 

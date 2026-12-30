@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/Godot-4.8-478cbf?style=flat-square&logo=godotengine&logoColor=white" alt="Godot 4.8">
   <img src="https://img.shields.io/badge/GDScript-355570?style=flat-square" alt="GDScript">
   <img src="https://img.shields.io/badge/service_status-in_development-c43a2c?style=flat-square" alt="In development">
-  <img src="https://img.shields.io/badge/in--game_language-Korean-d6aa48?style=flat-square" alt="In-game language: Korean">
+  <img src="https://img.shields.io/badge/in--game_language-Korean%20%7C%20English-d6aa48?style=flat-square" alt="In-game language: Korean or English">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-all_rights_reserved-4a4f55?style=flat-square" alt="License: all rights reserved"></a>
 </p>
 
@@ -211,7 +211,7 @@ If you have the `assets/` folder:
    ```
 3. In Godot, choose **Import**, open `project.godot` and press **F5**. The first launch takes longer while the art is imported.
 
-All in-game text is currently in Korean, and the game has only been tested on Windows.
+The game is in Korean and English, signs and graffiti included. Switch in the settings or with L in the Esc window. It has only been tested on Windows.
 
 ## 🎮 Controls
 
@@ -304,6 +304,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Clothes that tear and get mended: sew them up, patch sleeves and knees with cloth, denim or leather against bites, dye them in six colors, and cut, shave or dye hair and beards that grow day by day
 - [x] Custom cars: spray paint in eight colors, stripes, flames, shark teeth, camouflage and daisies, a machine gun on the roof that you or a passenger can man, and shields, leg plates and saddlebags for motorcycles
 - [x] A packaged Windows build that runs without the editor
+- [x] The whole game in Korean or English, down to shop signs, station boards and graffiti, switchable while playing
 - [ ] Multiplayer
 
 <details>

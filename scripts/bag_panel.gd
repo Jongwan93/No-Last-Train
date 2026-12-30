@@ -319,7 +319,7 @@ func _draw_tip(mouse: Vector2) -> void:
 		tip += "   ·   " + Tailor.note(player, item.substr(2))
 	text(Vector2(14, size.y - 11), tip if tip != "" else Gear.label(item), 14, INK, HORIZONTAL_ALIGNMENT_LEFT, size.x - 28)
 	var name := Gear.label(item)
-	var wide := font().get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 14.0
+	var wide := UiPanel.wide(name, 14) + 14.0
 	var r := Rect2(Vector2(clampf(mouse.x + 12, 4, size.x - wide - 4), maxf(mouse.y - 28, BAR)), Vector2(wide, 23))
 	box(r, Color(0.03, 0.035, 0.04, 0.96), 4, Color(1, 1, 1, 0.3))
 	text(r.position + Vector2(7, 16), name, 14)

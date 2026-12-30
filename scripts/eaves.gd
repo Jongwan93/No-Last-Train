@@ -95,7 +95,7 @@ func hear(slot: int) -> String:
 		notes[id] = {"slot": slot, "name": "모르는 목소리"}
 		if notes.size() > 6:
 			notes.erase(notes.keys()[0])
-	if line.size() > 1 and said.count("…") - String(line[0]).count("…") <= 1:
+	if line.size() > 1 and said.count("…") - Lang.t(line[0]).count("…") <= 1:
 		_learn(g, line[1])
 	Sfx.play("chatter", player.position, -9.0, 1.0, absi(hash([id, line[0].begins_with("  ")])))
 	return said

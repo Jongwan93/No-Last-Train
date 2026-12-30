@@ -143,6 +143,11 @@ def cafe(f, v):
         f.rect(18, 17, 21, 22, "c8925a"); f.rect(23, 16, 26, 22, "e6e0d2"); f.rect(6, 33, 9, 38, "8a4a34")
 
 
+def strip(f, x, s):
+    """세로로 붙인 차림표 한 장 (영어판은 english.py가 바꿔요)"""
+    text(f, x, 20, s[0], 5, "2a1c14"); text(f, x, 27, s[1], 5, "2a1c14")
+
+
 def eat(f, v):
     """밥집: 크림색 벽, 나무 띠, 손글씨 차림표"""
     base(f, "ecdcb8", "8a5a34"); slats(f, 0, 48, W, 67, "a8764a", 3.2); f.rect(0, 47, W, 48.4, "6e4628")
@@ -150,7 +155,7 @@ def eat(f, v):
         for k, s in enumerate(("김밥", "국밥", "라면", "돈까스"[:2])):
             x = 2.4 + k * 7.1
             f.rect(x, 12, x + 5.8, 40, "f8f2e0"); f.rect(x, 12, x + 5.8, 14, "c2392a")
-            text(f, x + 2.9, 20, s[0], 5, "2a1c14"); text(f, x + 2.9, 27, s[1], 5, "2a1c14"); f.rect(x + 1, 34, x + 4.8, 35, "c2392a")
+            strip(f, x + 2.9, s); f.rect(x + 1, 34, x + 4.8, 35, "c2392a")
     elif v == 3:
         poster(f, 6, 14, 20, 26, "c8371f", "ffe9c0"); f.poly([(16 + np.cos(a) * 7, 24 + np.sin(a) * 5) for a in np.arange(0, 6.3, 0.4)], "f4ead2"); f.poly([(16 + np.cos(a) * 5.4, 24 + np.sin(a) * 3.6) for a in np.arange(0, 6.3, 0.4)], "c8642a")
 

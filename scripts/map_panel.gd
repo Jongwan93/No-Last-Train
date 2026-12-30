@@ -336,12 +336,12 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 		var at := to * Vector2(t["x"] + 0.5, t["y"] + 0.5)
 		if room.grow(120.0).has_point(at):
 			var px: int = [16, 18, 21, 26][grade]
-			var wide := font().get_string_size(t["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+			var wide := UiPanel.wide(t["name"], px)
 			at -= Vector2(wide * 0.5, 10.0 + minf(zoom, 16.0) * 0.6)
 			taken.append(Rect2(at - Vector2(4, px), Vector2(wide + 8, px + 6)))
 			names.append([at, t["name"], px, Color("ffd9a0") if i == home else Color("fffaf0")])
 	if zoom >= 5.0 and not plan.park.is_empty() and maps.shows(plan.park["castle"]):
-		var wide := font().get_string_size(Park.NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		var wide := UiPanel.wide(Park.NAME, 17)
 		var at := to * (Vector2(plan.park["castle"]) + Vector2(0.5, 0.5)) - Vector2(wide * 0.5, 12.0)
 		taken.append(Rect2(at - Vector2(4, 17), Vector2(wide + 8, 23)))
 		_say(at, Park.NAME, 17, Color("ffd0ec"))
@@ -351,7 +351,7 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 		var spot := Vector2(one["at"]) + Vector2(one["size"]) * 0.5
 		if maps.shows(Vector2i(spot)):
 			var what := Airport.title(one)
-			var wide := font().get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+			var wide := UiPanel.wide(what, 17)
 			var at := to * spot - Vector2(wide * 0.5, 0.0)
 			var ink := Color("ffe08a") if one["kind"] == "icon" else Color("bfe6ff") if one["kind"] in ["port", "quay", "rail"] else Color("ffc0a8")
 			var spread := Rect2(at - Vector2(4, 17), Vector2(wide + 8, 23))
@@ -373,7 +373,7 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 			_view.draw_circle(at, 4.0, MARKS.get(kind, Color("d8c890")))
 			if zoom >= 11.0:
 				var name_of := Venue.title(plan.venues[key]) if plan.venues.has(key) else Places.name_of(kind)
-				var spot := Rect2(at + Vector2(7, -10), Vector2(font().get_string_size(name_of, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 6, 20))
+				var spot := Rect2(at + Vector2(7, -10), Vector2(UiPanel.wide(name_of, 15) + 6, 20))
 				if not taken.any(func(o: Rect2) -> bool: return o.intersects(spot)):
 					taken.append(spot)
 					_say(at + Vector2(9, 5), name_of, 15, Color(1, 1, 1, 0.95))
@@ -396,5 +396,6 @@ func _tag(at: Vector2, what: String, col: Color) -> void:
 ## 어디 위에서도 읽히게 테두리를 두른 글씨
 func _say(at: Vector2, what: String, px: int, col: Color) -> void:
 	at = at.round()
+	what = Lang.t(what)
 	_view.draw_string_outline(font(), at, what, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(0.06, 0.06, 0.07, 0.88))
 	_view.draw_string(font(), at, what, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)

@@ -5,3 +5,4 @@ __pycache__/
 /assets/
 # 내보낸 게임
 /build/
+/lang/todo.json

@@ -25,7 +25,7 @@ func _ready() -> void:
 	spot.position = BOX.position
 	spot.size = BOX.size
 	spot.max_length = 20
-	spot.placeholder_text = "가로, 세로"
+	spot.placeholder_text = Lang.t("가로, 세로")
 	spot.visible = false
 	spot.add_theme_font_override("font", font())
 	spot.add_theme_font_size_override("font_size", 12)

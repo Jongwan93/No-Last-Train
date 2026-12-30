@@ -116,7 +116,7 @@ func _button(r: Rect2, label: String, act: Callable, on := false, dim := false) 
 ## 긴 글을 낱말마다 끊어서 여러 줄로. 끝난 자리의 y를 돌려줘요
 func _wrap(at: Vector2, s: String, wide: float, col := DIM) -> float:
 	var line := ""
-	for word: String in s.split(" "):
+	for word: String in Lang.t(s).split(" "):
 		var more := word if line == "" else line + " " + word
 		if line != "" and font().get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > wide:
 			text(at, line, 14, col)

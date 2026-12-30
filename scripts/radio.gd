@@ -152,7 +152,7 @@ func say() -> void:
 static func garble(text: String, k: float) -> String:
 	if k <= 0.02:
 		return text
-	var words := text.split(" ")
+	var words := Lang.t(text).split(" ")      # 끊긴 말은 옮길 수 없으니 먼저 옮겨요
 	var out: Array[String] = []
 	for w in words:
 		if randf() < k:
