@@ -1,11 +1,11 @@
 class_name Plating
 extends RefCounted
 ## 차에 덧대는 것들: 쇠범퍼, 대못, 쐐기, 철판, 쇠창살, 바퀴 덮개, 지붕 짐대. 재료는 거의 다 버려진 차에서 떼어 내요 (PARTS).
-## 자리마다 하나씩이고(앞, 옆, 창, 바퀴, 지붕) 저마다 따로 닳아서, 다 닳으면 달리다가 떨어져 나가요.
+## 자리마다 하나씩이고(앞, 옆, 창, 바퀴, 지붕, 뒤) 저마다 따로 닳아서, 다 닳으면 달리다가 떨어져 나가요.
 ## 차에는 v.armor = {자리: [이름, 남은 정도]}로 들어 있어요. 볼트로 조이면 빨리 되지만 헐겁고, 용접하면 오래 가요 (bench.gd의 BINDS).
 ## 그림은 tools/art/armor_parts.gd가 구운 것을 차 위에 그대로 겹쳐요.
 
-const SLOTS := {"front": "앞", "side": "옆구리", "window": "창", "wheel": "바퀴", "roof": "지붕"}
+const SLOTS := {"front": "앞", "side": "옆구리", "window": "창", "wheel": "바퀴", "roof": "지붕", "back": "뒤"}
 
 ## ram = 들이받는 힘, keep = 좀비를 칠 때 남는 속도(적어도), save = 그 자리로 받는 충격을 막는 정도, mass = 느려지는 정도, tough = 얼마나 버티는지, over = 이것이 이미 달려 있으면 cost 대신 add만 들어요
 const PIECES := {
@@ -29,12 +29,25 @@ const PIECES := {
 		"note": "바퀴 옆에 톱날을 단다. 스쳐 지나간 놈까지 다리를 벤다"},
 	"rack": {"name": "지붕 짐대", "slot": "roof", "icon": "part", "cost": {"scrap": 6, "wire": 1}, "secs": 9.0, "save": 0.0, "mass": 0.02, "tough": 1.0, "trunk": 60.0,
 		"note": "지붕에도 짐을 싣는다"},
+	"gunmount": {"name": "기관총 받침", "slot": "roof", "icon": "steel", "cost": {"steel": 2, "scrap": 4, "part": 2}, "secs": 16.0, "save": 0.0, "mass": 0.04, "tough": 2.0,
+		"note": "지붕을 둥글게 도려내고 받침을 세운다. 기관총은 따로 얹는다"},
+	# 두 바퀴 (BIKES)
+	"bikeshield": {"name": "앞 방패", "slot": "front", "bike": true, "icon": "steel", "cost": {"steel": 1, "scrap": 2}, "secs": 9.0, "ram": 0.3, "keep": 0.82, "save": 0.5, "mass": 0.03, "tough": 0.9, "hide": 0.25,
+		"note": "손잡이 앞에 철판을 세운다. 하나쯤은 치고 지나가도 안 넘어간다"},
+	"bikespikes": {"name": "대못 박은 방패", "slot": "front", "bike": true, "icon": "spike", "cost": {"steel": 1, "scrap": 2, "spike": 6}, "over": "bikeshield", "add": {"spike": 6}, "secs": 9.0, "ram": 0.65, "keep": 0.86, "save": 0.5, "mass": 0.04, "tough": 0.85, "hide": 0.25,
+		"note": "방패에서 대못이 창처럼 뻗는다"},
+	"leggings": {"name": "다리 철판", "slot": "side", "bike": true, "icon": "steel", "cost": {"steel": 2, "scrap": 1}, "secs": 9.0, "save": 0.4, "mass": 0.05, "tough": 1.0, "hide": 0.4,
+		"note": "양옆에서 뻗는 손이 다리 대신 쇠를 긁는다"},
+	"saddlebag": {"name": "가죽 짐가방", "slot": "back", "bike": true, "icon": "leather", "cost": {"leather": 2, "rope": 1}, "tie": true, "secs": 9.0, "save": 0.0, "mass": 0.02, "tough": 1.0, "trunk": 28.0,
+		"note": "뒷바퀴 양옆에 건다. 며칠치 짐이 들어간다"},
 }
 ## 덧댈 수 있는 차. 택시와 경찰차는 승용차와 뼈대가 같아요
 const KINDS: Array[String] = ["car", "taxi", "police", "suv", "compact", "sports", "racer", "pickup", "van", "ambulance", "camper", "truck", "dump", "firetruck", "bus", "jeep", "armytruck", "hauler"]
+## 두 바퀴. 다는 것이 따로 있어요
+const BIKES: Array[String] = ["motorcycle", "scooter"]
 const NO_RACK: Array[String] = ["taxi", "police", "dump", "firetruck", "hauler", "sports", "racer"]
 ## 그림을 겹치는 순서
-const ORDER: Array[String] = ["side", "wheel", "window", "roof", "front"]
+const ORDER: Array[String] = ["side", "wheel", "window", "roof", "back", "front"]
 
 ## 버려진 차에서 떼어 낼 수 있는 것: [할 일, 나오는 것, 시간, 소리, 렌치가 꼭 있어야 하는지]. 저마다 한 번씩만 돼요
 const PARTS := {
@@ -50,7 +63,9 @@ const LOST := {"burnt": ["wires", "tires", "battery", "bumper"], "half": ["batte
 # ---------------------------------------------------------------- 덧대기
 
 static func can(kind: String, piece: String) -> bool:
-	return kind in KINDS and not (piece == "rack" and kind in NO_RACK)
+	if kind in BIKES or PIECES[piece].has("bike"):
+		return kind in BIKES and PIECES[piece].has("bike")
+	return kind in KINDS and not (piece == "rack" and kind in NO_RACK) and (piece != "gunmount" or Roofgun.can(kind))
 
 
 static func on(v: Vehicle, slot: String) -> String:
@@ -60,8 +75,11 @@ static func on(v: Vehicle, slot: String) -> String:
 ## 이 차에 할 수 있는 일들 (bench.gd의 일과 같은 모양)
 static func jobs(p: Player, v: Vehicle) -> Array:
 	var out: Array = []
-	if v == null or not v.kind in KINDS or v.broken():
+	if v == null or not (v.kind in KINDS or v.kind in BIKES):
 		return out
+	if v.broken():
+		return Roofgun.jobs(p, v)
+	out.append_array(Roofgun.jobs(p, v))
 	for id: String in PIECES:
 		var a: Dictionary = PIECES[id]
 		var had := on(v, a["slot"])
@@ -71,9 +89,9 @@ static func jobs(p: Player, v: Vehicle) -> Array:
 		var why := ""
 		if had != "" and not add:
 			why = "%s 먼저 떼야 한다" % Items.ko(PIECES[had]["name"], "을를")
-		out.append({"name": a["name"], "icon": a["icon"], "cost": a["add"] if add else a["cost"], "binds": ["bolt", "weld"], "secs": a["secs"], "sound": "hammer", "loud": 380.0, "note": a["note"], "why": why, "car": v, "piece": id,
+		out.append({"name": a["name"], "icon": a["icon"], "cost": a["add"] if add else a["cost"], "binds": [] if a.has("tie") else ["bolt", "weld"], "secs": a["secs"], "sound": "hammer", "loud": 380.0, "note": a["note"], "why": why, "car": v, "piece": id,
 			"done": func(b: String) -> void:
-				v.armor[a["slot"]] = [id, Bench.BINDS[b]["k"]]
+				v.armor[a["slot"]] = [id, Bench.BINDS[b]["k"] if b != "" else 1.0]
 				v.used = true
 				p.gain_tree_xp("engineer", 6.0)
 				p.message.emit("%s에 %s 달았다" % [v.label(), Items.ko(a["name"], "을를")])})
@@ -82,14 +100,14 @@ static func jobs(p: Player, v: Vehicle) -> Array:
 		var a: Dictionary = PIECES[id]
 		var left: float = v.armor[slot][1]
 		if left < 0.6:
-			out.append({"name": "%s 손보기" % a["name"], "icon": a["icon"], "cost": {"scrap": 2}, "binds": ["bolt", "weld"], "secs": 5.0, "sound": "hammer", "loud": 300.0, "note": "덜렁거리는 것을 다시 붙인다", "car": v, "piece": id,
+			out.append({"name": "%s 손보기" % a["name"], "icon": a["icon"], "cost": {"scrap": 2} if not a.has("tie") else {"rope": 1}, "binds": [] if a.has("tie") else ["bolt", "weld"], "secs": 5.0, "sound": "hammer", "loud": 300.0, "note": "덜렁거리는 것을 다시 붙인다", "car": v, "piece": id,
 				"done": func(b: String) -> void:
 					if v.armor.has(slot):
-						v.armor[slot][1] = maxf(v.armor[slot][1], Bench.BINDS[b]["k"])
+						v.armor[slot][1] = maxf(v.armor[slot][1], Bench.BINDS[b]["k"] if b != "" else 1.0)
 						p.message.emit("다시 단단히 붙였다")})
-		out.append({"name": "%s 떼어 내기" % a["name"], "icon": a["icon"], "cost": {}, "tools": ["pry"], "secs": 7.0, "sound": "clatter", "loud": 200.0, "note": "절반쯤은 다시 쓸 수 있다", "car": v, "piece": id, "off": true,
+		out.append({"name": "%s 떼어 내기" % a["name"], "icon": a["icon"], "cost": {}, "tools": ["pry"], "secs": 7.0, "sound": "clatter", "loud": 200.0, "note": "절반쯤은 다시 쓸 수 있다", "why": "기관총부터 내려야 한다" if id == "gunmount" and not v.mg.is_empty() else "", "car": v, "piece": id, "off": true,
 			"done": func(_b: String) -> void:
-				if not v.armor.has(slot):
+				if not v.armor.has(slot) or slot == "roof" and not v.mg.is_empty():
 					return
 				v.armor.erase(slot)
 				v.used = true
@@ -120,7 +138,21 @@ static func drag(v: Vehicle) -> float:
 
 
 static func trunk(v: Vehicle) -> float:
-	return PIECES["rack"]["trunk"] if v.armor.has("roof") else 0.0
+	var sum := 0.0
+	for slot: String in v.armor:
+		sum += PIECES[v.armor[slot][0]].get("trunk", 0.0)
+	return sum
+
+
+## 두 바퀴에 탄 사람 대신 맞아 줄 철판의 자리. 없으면 빈 글자
+static func shelter(v: Vehicle) -> String:
+	var k := randf()
+	for slot: String in ["side", "front"]:
+		if v.armor.has(slot):
+			k -= float(PIECES[v.armor[slot][0]].get("hide", 0.0))
+			if k < 0.0:
+				return slot
+	return ""
 
 
 static func tires(v: Vehicle) -> float:
@@ -158,7 +190,11 @@ static func rub(v: Vehicle, slot: String, amount: float) -> void:
 	v.armor.erase(slot)
 	Sfx.play("clatter", v.position, 2.0)
 	v.world.make_noise(v.position, 420.0)
-	v.world.drop_loot(v.world.cell_of(v.position), v.level, {"scrap": 2})
+	var left := {"scrap": 2}
+	if slot == "roof" and not v.mg.is_empty():
+		left["w:" + v.mg["id"]] = 1           # 얹어 둔 기관총도 함께 떨어져요
+		v.mg = {}
+	v.world.drop_loot(v.world.cell_of(v.position), v.level, left)
 	if v.rider != null:
 		v.rider.message.emit("쨍그랑! %s 떨어져 나갔다" % Items.ko(a["name"], "이가"))
 
@@ -192,9 +228,10 @@ static func prick(v: Vehicle) -> void:
 static func looks(v: Vehicle, way: int) -> Array[String]:
 	var out: Array[String] = []
 	var shape := "car" if v.kind in ["taxi", "police"] else v.kind
+	var on_it := "_on" if v.rider != null and v.kind in BIKES else ""      # 앉은 사람에게 가리는 데를 뺀 그림
 	for slot: String in ORDER:
-		if v.armor.has(slot):
-			out.append("v_arm_%s_%s/%d" % [shape, v.armor[slot][0], way])
+		if v.armor.has(slot) and v.armor[slot][0] != "gunmount":      # 받침은 총과 함께 돌아서 따로 그려요
+			out.append("v_arm_%s_%s%s/%d" % [shape, v.armor[slot][0], on_it, way])
 	return out
 
 
@@ -212,7 +249,7 @@ static func words(v: Vehicle) -> String:
 static func load(d: Dictionary, plate: int, kind: String) -> Dictionary:
 	var out := {}
 	for slot: String in d:
-		if SLOTS.has(slot) and PIECES.has(d[slot][0]) and PIECES[d[slot][0]]["slot"] == slot:
+		if SLOTS.has(slot) and PIECES.has(d[slot][0]) and PIECES[d[slot][0]]["slot"] == slot and can(kind, d[slot][0]):
 			out[slot] = [String(d[slot][0]), float(d[slot][1])]
 	if out.is_empty() and plate > 0 and kind in KINDS:
 		for i in mini(plate, 3):

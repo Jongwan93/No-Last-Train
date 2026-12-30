@@ -133,6 +133,12 @@ var reload := 0.0                # 다음 포를 쏠 때까지
 # 손보고 덧댄 것 (garage.gd)
 var cond := {}                   # 부속의 상태 0 ~ 1: engine, tires, battery. 비어 있으면 처음 볼 때 정해요
 var armor := {}                  # 덧댄 것 (plating.gd): 자리 → [이름, 남은 정도]
+var paint := ""                  # 칠한 색 (paintwork.gd). 비면 공장에서 나온 색
+var art := ""                    # 그 위에 그린 무늬
+var ink := ""                    # 줄무늬의 색
+var mg := {}                     # 지붕에 얹은 기관총 (roofgun.gd)
+var mg_load := 0.0               # 새 탄띠를 거는 데 남은 시간
+var gunner: Node2D = null        # 지붕 구멍에 올라선 사람
 var taken := {}                  # 버려진 차에서 이미 떼어 낸 것
 var fitted := false              # 살림을 들였는지
 var water := 0.0                 # 살림차의 물통 (병)
@@ -971,7 +977,7 @@ func to_record() -> Dictionary:
 	return {"id": id, "kind": kind, "x": position.x, "y": position.y, "dir": heading.angle(),
 		"fuel": fuel, "hp": hp, "air": air, "tint": tint, "cargo": cargo.duplicate(), "wear": wear.duplicate(), "level": level,
 		"shells": shells, "meter": meter, "trip": trip, "keyed": keyed, "looked": looked,
-		"cond": cond.duplicate(), "armor": armor.duplicate(true), "taken": taken.duplicate(), "fitted": fitted, "water": water, "curtain": curtain, "stripped": stripped, "tow": tow_id, "fate": fate}
+		"cond": cond.duplicate(), "armor": armor.duplicate(true), "paint": paint, "art": art, "ink": ink, "mg": mg.duplicate(true), "taken": taken.duplicate(), "fitted": fitted, "water": water, "curtain": curtain, "stripped": stripped, "tow": tow_id, "fate": fate}
 
 
 func from_record(d: Dictionary) -> void:
@@ -995,6 +1001,10 @@ func from_record(d: Dictionary) -> void:
 	for what: String in d.get("cond", {}):
 		cond[what] = float(d["cond"][what])
 	armor = Plating.load(d.get("armor", {}), int(d.get("plate", 0)), kind)
+	paint = String(d.get("paint", ""))
+	art = String(d.get("art", ""))
+	ink = String(d.get("ink", ""))
+	mg = Roofgun.load(d.get("mg", {}))
 	taken = {}
 	for what: String in d.get("taken", {}):
 		taken[what] = true

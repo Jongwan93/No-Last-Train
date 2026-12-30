@@ -401,6 +401,7 @@ func _process(delta: float) -> void:
 		building = false
 		hint = ""
 		return
+	manning = manning and vehicle != null
 	if vehicle != null:
 		aiming = false
 		building = false
@@ -561,6 +562,8 @@ func _input_dir() -> Vector2:
 	return inp
 
 
+var manning := false              # 지붕 기관총을 잡고 있는지 (roofgun.gd)
+
 ## 타고 있는 동안: 방향키로 몰고, 내 위치는 탈것을 따라가요.
 func _drive(delta: float) -> void:
 	# W 앞으로, S 브레이크와 후진, A / D 핸들
@@ -568,6 +571,9 @@ func _drive(delta: float) -> void:
 	var v := vehicle
 	if locks != null and locks.no_key(v):
 		inp = Vector2.ZERO             # 열쇠가 없으면 시동이 안 걸려요
+	manning = Roofgun.tick(self, v, delta, Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and (manning or not mouse_busy))
+	if manning:
+		inp = Vector2.ZERO             # 지붕으로 몸을 내민 동안은 핸들을 못 잡아요
 	v.step(delta, -inp.y, inp.x)
 	if vehicle == null:
 		return   # 망가지거나 추락해서 내렸어요
@@ -2131,6 +2137,10 @@ func _launch(d: Vector2, w: Dictionary) -> void:
 
 ## R키: 재장전. 탄창이 비면 저절로 시작해요.
 func start_reload() -> void:
+	if vehicle != null:
+		if not vehicle.mg.is_empty():
+			Roofgun.reload(self, vehicle)
+		return
 	var id := gun_in_hand()
 	if id == "" or reload_t > 0.0:
 		return
@@ -3678,7 +3688,7 @@ var _grabbed := false             # 깨진 차창으로 들어온 손에 맞는 
 func hurt(amount: float, part: String = "", blunt: bool = false, by: String = "") -> void:
 	if dead or away or god:
 		return
-	if vehicle != null and vehicle.stats()["cover"] and not vehicle.broken() and amount < 50.0 and not _grabbed:
+	if vehicle != null and vehicle.stats()["cover"] and not vehicle.broken() and amount < 50.0 and not _grabbed and not (manning and randf() < Roofgun.BARED):
 		# 차 안에 있으면 좀비는 차체를 두드려요. 차가 많이 상하면 유리가 깨져서, 창을 막지 않은 느린 차에는 팔이 들어와요
 		vehicle.damage(amount * 0.6, "side")
 		if by == "zombie":
@@ -3694,6 +3704,12 @@ func hurt(amount: float, part: String = "", blunt: bool = false, by: String = ""
 		hurt_flash = 0.12
 		Sfx.play("bash", position)
 		return
+	if vehicle != null and vehicle.kind in Plating.BIKES and not blunt:
+		var plate := Plating.shelter(vehicle)
+		if plate != "":
+			vehicle.damage(amount * 0.4, plate)      # 다리나 가슴 앞의 철판이 대신 맞아요
+			Sfx.play("clatter", position, -4.0)
+			return
 	if vehicle != null and vehicle.kind == "horse" and randf() < 0.45:
 		# 말 위에 있으면 반쯤은 말이 대신 맞아요
 		vehicle.damage(amount)

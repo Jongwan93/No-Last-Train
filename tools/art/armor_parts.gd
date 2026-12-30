@@ -10,6 +10,8 @@ const DULL := "5c6468"
 const BLACK := "34383c"
 const SHINE := "a4abb0"
 const PIECES: Array[String] = ["bumper", "spikes", "plow", "sheets", "spikesheets", "bars", "slits", "guards", "blades", "rack"]
+## 두 바퀴에 다는 것. 앉은 사람을 투명하게 세워 두고도 한 번 더 구워요 (이름 끝에 _on): 탄 채로는 사람 위에 겹쳐요
+const BIKES: Array[String] = ["bikeshield", "bikespikes", "leggings", "saddlebag"]
 
 ## 차마다의 치수(미터). front = [앞 끝, 폭의 반, 아래, 위], side = [[뒤, 앞, 폭의 반, 아래, 위]…], glass = 옆 창 [뒤, 앞, 아래쪽 폭의 반, 위쪽 폭의 반, 아래, 위],
 ## shield = 앞 유리 [아래쪽 x, 위쪽 x, 폭의 반, 아래, 위], back = 뒤 유리, wheels = [자리들, 폭의 반, 반지름], roof = [뒤, 앞, 폭의 반, 높이]
@@ -75,6 +77,40 @@ func armor() -> Dictionary:
 			_new()
 			call("_put_" + piece, b)
 			out[id + "_" + piece] = {"parts": ghost + _out, "l": car["l"] + 1.3 * _k, "w": car["w"] + 0.7 * _k, "h": car["h"] + (0.7 * _z if piece == "rack" else 0.0)}
+	for id: String in ["motorcycle", "scooter"]:
+		var bike: Dictionary = cars[id]
+		for piece: String in BIKES:
+			for rider: bool in [false, true]:
+				_new(0.7734, 30.31)
+				if rider:
+					_sitter(id)
+				var ghost: Array = (bike["parts"] + _out).map(_clear)
+				_out = []
+				call("_put_" + piece, -0.1 if id == "scooter" else 0.0)
+				out["%s_%s%s" % [id, piece, "_on" if rider else ""]] = {"parts": ghost + _out, "l": bike["l"] + 1.0 * _k, "w": bike["w"] + 0.7 * _k, "h": 1.95 * _z}
+	_new()
+	_roofring()
+	out["roofring"] = {"parts": _out, "l": 1.4 * _k, "w": 1.4 * _k, "h": 0.5 * _z}
+	_new()
+	_roofgun()
+	out["roofgun"] = {"parts": _out, "l": 3.4 * _k, "w": 1.4 * _k, "h": 1.2 * _z}
+	return out
+
+
+## 투명하게: 뒤의 것을 가리기만 해요
+func _clear(p: Array) -> Array:
+	var q := p.duplicate()
+	q[5 if p[0] is Vector3 else 7] += GHOST
+	return q
+
+
+## 게임에서 지붕 기관총을 얹을 자리: 차 → [앞뒤(칸), 높이(픽셀)] (plating.gd의 MOUNT)
+func mounts() -> Dictionary:
+	var out := {}
+	for id: String in CARS.keys() + BODIES.keys():
+		var b: Dictionary = _of_car(CARS[id]) if CARS.has(id) else BODIES[id]
+		if b.has("roof") and not id in NO_RACK:
+			out[id] = [snappedf((b["roof"][0] + b["roof"][1]) * 0.5 * 0.64, 0.01), snappedf(b["roof"][3] * 26.0, 0.1)]
 	return out
 
 
@@ -309,3 +345,109 @@ func _put_rack(b: Dictionary) -> void:
 	# 앞을 비추는 작은 등
 	for y: float in [hw * 0.75, hw * 0.28]:
 		_two(x1 + 0.0, x1 + 0.08, y - 0.08, y + 0.08, z + 0.2, z + 0.36, "e6ddb8", F, 0.03)
+
+
+# ---------------------------------------------------------------- 칠해서 그린 무늬 (paintwork.gd)
+
+## prop.gdshader의 art 번호. 차의 칠한 자리에만 무늬를 그리고 나머지는 투명하게 찍어요
+const PATTERNS: Array[String] = ["stripe", "flames", "shark", "camo", "daisy", "solid"]
+## 정해진 색으로 구운 차. 칠 말고 색이 정해진 쇠와 얼룩무늬에도 그리고, 통째로 덮는 칠(solid)도 구워요 (paintwork.gd의 FIXED)
+const FIXED: Array[String] = ["taxi", "police", "ambulance", "firetruck", "jeep", "armytruck", "hauler", "camper", "truck", "bus"]
+
+## 차마다의 무늬 치수(미터): [앞 끝, 폭의 반, 옆 아래, 옆 위, 앞면 아래, 앞면 위, 앞바퀴의 앞쪽 끝, 상어 눈 자리]
+func coaches() -> Dictionary:
+	var out := {}
+	var cars := all()
+	for id: String in CARS.keys() + BODIES.keys() + ["taxi", "police"]:
+		var shape := "car" if id in ["taxi", "police"] else id
+		var b: Dictionary = _of_car(CARS[shape]) if CARS.has(shape) else BODIES[shape]
+		var s: Array = b["side"][b["side"].size() - 1]
+		out[id] = {"car": cars[id], "dims": [b["front"][0], s[2], s[3], s[4], b["front"][2], b["front"][3], b["wheels"][0][0] + b["wheels"][2], b["wheels"][0][0] - b["wheels"][2] - 0.24], "all": id in FIXED}
+	return out
+
+
+# ---------------------------------------------------------------- 두 바퀴. dx = 스쿠터는 조금 뒤로
+
+## 앉은 사람 (bake_people.gd의 RIDES와 같은 자리)
+func _sitter(id: String) -> void:
+	var low := id == "scooter"
+	var hip := Vector3(-0.36 if low else -0.28, 0.1, 0.92)
+	var foot := Vector3(0.12, 0.13, 0.38) if low else Vector3(-0.1, 0.2, 0.3)
+	var hand := Vector3(0.29, 0.29, 1.06) if low else Vector3(0.36, 0.33, 1.1)
+	var top := Vector3(-0.3 if low else -0.07, 0.17, 1.42)
+	var knee := Vector3(0.1, 0.22, 0.86)
+	_rods(hip, knee, 0.085, 0.07, STEEL)
+	_rods(knee, foot, 0.07, 0.055, STEEL)
+	_rod(Vector3(hip.x, 0, hip.z), Vector3(top.x, 0, top.z - 0.05), 0.17, 0.19, STEEL)
+	_rods(top, (top + hand) * 0.5 + Vector3(0, 0.06, -0.08), 0.06, 0.05, STEEL)
+	_rods((top + hand) * 0.5 + Vector3(0, 0.06, -0.08), hand, 0.05, 0.045, STEEL)
+	_rod(Vector3(top.x + 0.05, 0, 1.6), Vector3(top.x + 0.07, 0, 1.7), 0.11, 0.11, STEEL)
+
+
+## 손잡이 앞에 세운 방패. 위쪽에 내다볼 틈이 있어요
+func _put_bikeshield(dx: float) -> void:
+	var x := 0.62 + dx
+	_w(x, x + 0.045, 0.36, 0.72, 1.14, STEEL, M, 0.02, 0, 0.0, -0.05)
+	_w(x - 0.05, x - 0.005, 0.33, 1.2, 1.42, DULL, M, 0.02, 0, 0.0, -0.05, 0.12)
+	_two(x - 0.05, x + 0.01, 0.27, 0.35, 1.12, 1.24, BLACK, M, 0.01)
+	_w(x + 0.03, x + 0.07, 0.38, 0.72, 0.8, OLD, M, 0.01)
+	_two(x + 0.02, x + 0.065, 0.12, 0.33, 0.86, 1.06, "6a7466", M, 0.01)
+	for z: float in [0.76, 1.1]:
+		_two(x + 0.04, x + 0.085, 0.27, 0.32, z - 0.02, z + 0.03, SHINE, M, 0.01)
+	_rods(Vector3(x + 0.02, 0.2, 0.8), Vector3(x - 0.2, 0.1, 0.72), 0.022, 0.022, BLACK)
+
+
+func _put_bikespikes(dx: float) -> void:
+	_put_bikeshield(dx)
+	for y: float in [-0.27, -0.09, 0.09, 0.27]:
+		_rod(Vector3(0.67 + dx, y, 0.82), Vector3(1.12 + dx, y * 1.25, 0.86), 0.034, 0.006, SHINE)
+	for y: float in [-0.18, 0.18]:
+		_rod(Vector3(0.66 + dx, y, 1.02), Vector3(1.0 + dx, y * 1.25, 1.07), 0.03, 0.006, SHINE)
+
+
+## 다리를 가리는 옆 철판
+func _put_leggings(dx: float) -> void:
+	_two(-0.12 + dx, 0.42 + dx, 0.34, 0.375, 0.34, 0.9, STEEL, M, 0.02)
+	_two(-0.46 + dx, -0.1 + dx, 0.33, 0.36, 0.36, 0.72, OLD, M, 0.02)
+	_two(-0.14 + dx, 0.44 + dx, 0.355, 0.395, 0.82, 0.9, BLACK, M, 0.01)
+	for x: float in [-0.06, 0.34]:
+		for z: float in [0.42, 0.76]:
+			_two(x + dx, x + 0.045 + dx, 0.36, 0.41, z, z + 0.05, SHINE, M, 0.01)
+	_rods(Vector3(0.2 + dx, 0.12, 0.5), Vector3(0.2 + dx, 0.35, 0.55), 0.022, 0.022, BLACK)
+	_rods(Vector3(-0.3 + dx, 0.12, 0.5), Vector3(-0.3 + dx, 0.34, 0.52), 0.022, 0.022, BLACK)
+
+
+## 뒷바퀴 양옆에 거는 가죽 짐가방
+func _put_saddlebag(dx: float) -> void:
+	_two(-1.0 - dx, -0.52 - dx, 0.14, 0.33, 0.42, 0.8, "7a4f2c", C, 0.06)
+	_two(-1.02 - dx, -0.5 - dx, 0.13, 0.35, 0.66, 0.83, "8c5d36", C, 0.05)
+	for x: float in [-0.9, -0.62]:
+		_two(x - dx, x + 0.045 - dx, 0.3, 0.362, 0.5, 0.82, "4a2f1a", C, 0.01)
+		_two(x - 0.008 - dx, x + 0.053 - dx, 0.345, 0.37, 0.58, 0.63, SHINE, M, 0.005)
+	_w(-0.84 - dx, -0.68 - dx, 0.2, 0.86, 0.9, "4a2f1a", C, 0.01)
+	_w(-1.02 - dx, -0.6 - dx, 0.17, 0.9, 1.12, "5c6b52", C, 0.09)
+
+
+# ---------------------------------------------------------------- 지붕 기관총 (바닥 0 = 지붕. 앞 = 총구)
+
+func _roofring() -> void:
+	_w(-0.42, 0.42, 0.42, 0.0, 0.07, BLACK, M, 0.02, 2)
+	_w(-0.33, 0.33, 0.33, 0.03, 0.085, "15171a", O, 0.01, 2)
+	_rod(Vector3(0.34, 0, 0.05), Vector3(0.3, 0, 0.42), 0.05, 0.04, DULL)
+
+
+func _roofgun() -> void:
+	_roofring()
+	_rods(Vector3(0.36, 0.16, 0.05), Vector3(0.3, 0.02, 0.36), 0.026, 0.026, DULL)
+	_w(0.12, 0.5, 0.055, 0.42, 0.56, "2b2e31", M, 0.02)
+	_w(-0.22, 0.14, 0.045, 0.41, 0.53, "23262a", M, 0.02)
+	_rod(Vector3(0.5, 0, 0.5), Vector3(1.3, 0, 0.5), 0.028, 0.022, "2b2e31")
+	_rod(Vector3(0.52, 0, 0.5), Vector3(0.95, 0, 0.5), 0.042, 0.042, "35393d")
+	_rod(Vector3(1.26, 0, 0.5), Vector3(1.36, 0, 0.5), 0.034, 0.034, "1a1c1e")
+	_rods(Vector3(-0.22, 0.02, 0.47), Vector3(-0.3, 0.12, 0.5), 0.02, 0.02, "1a1c1e")
+	_b(0.14, 0.42, 0.07, 0.24, 0.34, 0.56, "4d5a38", F, 0.02)
+	_b(0.2, 0.36, 0.02, 0.1, 0.52, 0.58, "c79a3c", M, 0.01)
+	# 양옆으로 벌어진 방패
+	_two(0.46, 0.5, 0.08, 0.42, 0.26, 0.82, STEEL, M, 0.015)
+	_two(0.45, 0.51, 0.36, 0.43, 0.28, 0.8, OLD, M, 0.01)
+	_w(0.46, 0.5, 0.1, 0.62, 0.82, DULL, M, 0.01)

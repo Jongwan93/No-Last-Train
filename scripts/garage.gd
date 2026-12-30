@@ -186,8 +186,8 @@ class HoodAsk extends Ask:
 						world.make_noise(player.position, 380.0)
 						Sfx.play("engine", player.position)
 						player.message.emit("부르릉! 걸렸다. 꺼뜨리지 말아야 한다"), "step")])
-			if v.kind in Plating.KINDS:
-				out.append(["철판과 쇠창살 덧대기…", func() -> void:
+			if v.kind in Plating.KINDS or Paintwork.can(v):
+				out.append(["덧대거나 칠하기…", func() -> void:
 					done = true
 					yard.main.open_craft("car")])
 			if v.kind in Garage.HOMES and not v.fitted:

@@ -23,6 +23,9 @@ var _out := ""
 var _far := 6.0                    # 얼마나 먼 데서부터 살피는지 (큰 기계는 멀리서)
 var _spin := false                 # 둥근 막대도 차와 함께 돌려요 (armor_parts.gd)
 var _lay := 0                      # 1이면 가로세로를 바꿔 찍어요 (큰 기계)
+var _art := 0                      # 차에 칠하는 무늬 (prop.gdshader의 art)
+var _cover := false                # 정해진 색의 쇠에도 그려요
+var _coach: Array = [0, 0, 0, 0, 0, 0, 0, 0]
 var _harm := {}                    # 지금 굽는 차가 어떻게 부서졌는지 (prop.gdshader의 값들)
 const HARM := {"crush": Vector4.ZERO, "crushb": Vector4.ZERO, "roll": Vector4.ZERO, "roofk": Vector2(9.0, 1.0), "burn": 0.0, "bare": 0.0}
 
@@ -175,6 +178,22 @@ func _initialize() -> void:
 			var foot := Vector2i(ceili(r) + 6, ceili(r * 0.5 + v["h"]) + 8)
 			await _sheet("v_arm_" + id, v["parts"], 32, Vector2i(ceili((r * 2.0 + 12.0) / 20.0) * 20, ceili((foot.y + r * 0.5 + 8.0) / 20.0) * 20), foot, 1, false)
 		_spin = false
+	if part == "paint":
+		# 차에 칠하는 무늬. 칠한 쇠에만 그려요 (armor_parts.gd의 PATTERNS)
+		var made: Object = load(get_script().resource_path.get_base_dir() + "/armor_parts.gd").new()
+		var all: Dictionary = made.coaches()
+		for id: String in all:
+			if args.size() > 2 and args[2] != "" and not args[2].split(",").has(id):
+				continue
+			var v: Dictionary = all[id]["car"]
+			_coach = all[id]["dims"]
+			var r := Vector2(v["l"], v["w"]).length() * 0.5 * 45.2548
+			var foot := Vector2i(ceili(r) + 6, ceili(r * 0.5 + v["h"]) + 8)
+			_cover = all[id]["all"]
+			for k in made.PATTERNS.size() - (0 if _cover else 1):
+				_art = k + 1
+				await _sheet("v_arm_%s_%s" % [id, made.PATTERNS[k]], v["parts"], 32, Vector2i(ceili((r * 2.0 + 12.0) / 20.0) * 20, ceili((foot.y + r * 0.5 + 8.0) / 20.0) * 20), foot, 1, false)
+		_art = 0
 	if part == "wreck":
 		# 부서진 차들. 열여섯 방향이면 충분해요. animals.py가 둘째 장에 모아요
 		var all: Dictionary = load(get_script().resource_path.get_base_dir() + "/vehicles.gd").new().wrecks()
@@ -215,6 +234,10 @@ func _sheet(id: String, parts: Array, n: int, cell: Vector2i, foot: Vector2i, wa
 			_send(r.material, parts, i, n, way)
 			var veh := (id.begins_with("v_") or id.begins_with("w_")) and not _spin
 			r.material.set_shader_parameter("yaw", TAU * i / n)
+			r.material.set_shader_parameter("art", _art)
+			r.material.set_shader_parameter("cover", 1 if _cover else 0)
+			r.material.set_shader_parameter("coach", Vector4(_coach[0], _coach[1], _coach[2], _coach[3]))
+			r.material.set_shader_parameter("coach2", Vector4(_coach[4], _coach[5], _coach[6], _coach[7]))
 			for key: String in HARM:
 				r.material.set_shader_parameter(key, _harm.get(key, HARM[key]))
 			for pair: Array in [["cell", Vector2(cell)], ["foot", Vector2(foot)], ["dirt", (0.1 if _harm.is_empty() else 0.75) if veh else 0.35], ["glossy", (1.0 if _harm.is_empty() else 0.35) if veh else 0.0],

@@ -23,6 +23,14 @@ const BINDS := {
 	"d_blue": {"name": "파랑", "cost": {"dyeblue": 1}, "k": 1.0, "secs": 0.0, "sound": "splash", "note": "가게나 옷장에서 찾는 수밖에 없다"},
 	"d_black": {"name": "검정", "cost": {"dyeblack": 1}, "k": 1.0, "secs": 0.0, "sound": "splash", "note": "도토리 물에 녹슨 못을 담가 둔다"},
 	"d_white": {"name": "하양", "cost": {"bleach": 1}, "k": 1.0, "secs": 0.0, "sound": "splash", "note": "색을 빼서 하얗게 만든다"},
+	"s_red": {"name": "빨강", "cost": {"sprayred": 1}, "k": 1.0, "secs": 0.0, "sound": "spray", "note": "공구 상자나 창고에서 나온다"},
+	"s_orange": {"name": "주황", "cost": {"sprayorange": 1}, "k": 1.0, "secs": 0.0, "sound": "spray", "note": "공구 상자나 창고에서 나온다"},
+	"s_yellow": {"name": "노랑", "cost": {"sprayyellow": 1}, "k": 1.0, "secs": 0.0, "sound": "spray", "note": "공구 상자나 창고에서 나온다"},
+	"s_green": {"name": "초록", "cost": {"spraygreen": 1}, "k": 1.0, "secs": 0.0, "sound": "spray", "note": "공구 상자나 창고에서 나온다"},
+	"s_blue": {"name": "파랑", "cost": {"sprayblue": 1}, "k": 1.0, "secs": 0.0, "sound": "spray", "note": "공구 상자나 창고에서 나온다"},
+	"s_pink": {"name": "분홍", "cost": {"spraypink": 1}, "k": 1.0, "secs": 0.0, "sound": "spray", "note": "공구 상자나 창고에서 나온다"},
+	"s_black": {"name": "검정", "cost": {"sprayblack": 1}, "k": 1.0, "secs": 0.0, "sound": "spray", "note": "공구 상자나 창고에서 나온다"},
+	"s_white": {"name": "하양", "cost": {"spraywhite": 1}, "k": 1.0, "secs": 0.0, "sound": "spray", "note": "공구 상자나 창고에서 나온다"},
 }
 
 ## 연장. 이 가운데 하나만 있으면 돼요
@@ -136,7 +144,8 @@ static func jobs(p: Player) -> Dictionary:
 		out["arm" if id.begins_with("w:") else ("wear" if id.begins_with("a:") else ("mat" if id == "part" else "etc"))].append({"name": r["name"], "icon": id, "cost": p.recipe_cost(i), "bench": true,
 			"secs": 8.0, "sound": "hammer", "loud": 200.0, "note": r["desc"], "pays": true, "done": func(_b: String) -> void: p.message.emit(p.craft(i))})
 	out["sew"] = Tailor.jobs(p)
-	out["car"] = Plating.jobs(p, p.near_vehicle if p.vehicle == null else null)
+	var near: Vehicle = p.near_vehicle if p.vehicle == null else null
+	out["car"] = Plating.jobs(p, near) + Paintwork.jobs(p, near)
 	return out
 
 
@@ -248,7 +257,7 @@ static func cost_of(job: Dictionary, bind: String) -> Dictionary:
 	var out: Dictionary = job["cost"].duplicate()
 	if bind != "":
 		for item: String in BINDS[bind]["cost"]:
-			out[item] = out.get(item, 0) + BINDS[bind]["cost"][item]
+			out[item] = out.get(item, 0) + BINDS[bind]["cost"][item] * int(job.get("times", 1))
 	return out
 
 

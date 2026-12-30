@@ -161,6 +161,14 @@ const LIST := {
 	"dyeblue": {"name": "파란 물감", "weight": 0.1, "color": "3d62a4", "group": "k", "use": "물들이기", "price": 14, "rep": 0, "note": "옷이나 머리를 물들인다. 물이 한 병 든다"},
 	"dyeblack": {"name": "검은 물감", "weight": 0.1, "color": "37383f", "group": "k", "use": "물들이기", "price": 12, "rep": 0, "note": "옷이나 머리를 물들인다. 물이 한 병 든다"},
 	"bleach": {"name": "탈색제", "weight": 0.15, "color": "e4dfd2", "group": "k", "use": "물들이기", "price": 12, "rep": 0, "note": "옷이나 머리의 색을 뺀다. 물이 한 병 든다"},
+	"sprayred": {"name": "빨간 스프레이", "weight": 0.35, "color": "b9302a", "group": "k", "use": "", "price": 14, "rep": 0, "note": "차를 칠한다. 승용차 한 대에 세 통이 든다"},
+	"sprayorange": {"name": "주황 스프레이", "weight": 0.35, "color": "dd7426", "group": "k", "use": "", "price": 14, "rep": 0, "note": "차를 칠한다. 승용차 한 대에 세 통이 든다"},
+	"sprayyellow": {"name": "노란 스프레이", "weight": 0.35, "color": "e6b92f", "group": "k", "use": "", "price": 14, "rep": 0, "note": "차를 칠한다. 승용차 한 대에 세 통이 든다"},
+	"spraygreen": {"name": "초록 스프레이", "weight": 0.35, "color": "4c7d4a", "group": "k", "use": "", "price": 14, "rep": 0, "note": "차를 칠한다. 승용차 한 대에 세 통이 든다"},
+	"sprayblue": {"name": "파란 스프레이", "weight": 0.35, "color": "2f5fae", "group": "k", "use": "", "price": 14, "rep": 0, "note": "차를 칠한다. 승용차 한 대에 세 통이 든다"},
+	"spraypink": {"name": "분홍 스프레이", "weight": 0.35, "color": "dd8fa6", "group": "k", "use": "", "price": 14, "rep": 0, "note": "차를 칠한다. 승용차 한 대에 세 통이 든다"},
+	"sprayblack": {"name": "검은 스프레이", "weight": 0.35, "color": "26272b", "group": "k", "use": "", "price": 14, "rep": 0, "note": "차를 칠한다. 승용차 한 대에 세 통이 든다"},
+	"spraywhite": {"name": "하얀 스프레이", "weight": 0.35, "color": "eceae4", "group": "k", "use": "", "price": 14, "rep": 0, "note": "차를 칠한다. 승용차 한 대에 세 통이 든다"},
 	"tent": {"name": "천막", "weight": 4.2, "color": "5a7a52", "group": "o", "price": 90, "rep": 0, "note": "짓기 창(B)에서 골라 친다"},
 	"peg": {"name": "나무 의족", "weight": 1.0, "color": "a07848", "group": "o", "use": "달기", "note": "잃은 발 자리에 묶는다. 절뚝거리지만 뛸 수는 있다"},
 }
@@ -186,7 +194,7 @@ const LOOT := {
 }
 ## 씨앗이 나오는 곳: 씨앗마다 이 비율로 (farm.gd)
 const SEEDS := {"goods": 0.02, "planks": 0.05, "kitchen": 0.011, "food": 0.012, "locker": 0.006, "herbs": 0.02}
-const GROWING := {"planks": [["wateringcan", 0.1, 1], ["fertilizer", 0.14, 2], ["vinyl", 0.14, 2]], "goods": [["scissors", 0.03, 1], ["dyeblue", 0.015, 1], ["dyegreen", 0.015, 1], ["tent", 0.012, 1], ["sewkit", 0.02, 1], ["wateringcan", 0.02, 1], ["fertilizer", 0.03, 1], ["vinyl", 0.04, 1]], "parts": [["vinyl", 0.07, 1]], "clothes": [["sewkit", 0.09, 1], ["denim", 0.12, 2], ["dyeblue", 0.03, 1], ["dyered", 0.02, 1]], "desk": [["sewkit", 0.03, 1], ["scissors", 0.06, 1]],
+const GROWING := {"planks": [["sprayred", 0.045, 2], ["spraywhite", 0.05, 2], ["sprayblack", 0.05, 2], ["spraygreen", 0.045, 2], ["sprayblue", 0.04, 2], ["sprayyellow", 0.04, 2], ["wateringcan", 0.1, 1], ["fertilizer", 0.14, 2], ["vinyl", 0.14, 2]], "goods": [["scissors", 0.03, 1], ["dyeblue", 0.015, 1], ["dyegreen", 0.015, 1], ["tent", 0.012, 1], ["sewkit", 0.02, 1], ["wateringcan", 0.02, 1], ["fertilizer", 0.03, 1], ["vinyl", 0.04, 1]], "parts": [["vinyl", 0.07, 1], ["sprayblack", 0.05, 2], ["spraywhite", 0.05, 2], ["sprayred", 0.04, 2], ["sprayyellow", 0.035, 2], ["sprayorange", 0.04, 2], ["spraypink", 0.03, 2], ["sprayblue", 0.035, 2], ["spraygreen", 0.035, 2]], "clothes": [["sewkit", 0.09, 1], ["denim", 0.12, 2], ["dyeblue", 0.03, 1], ["dyered", 0.02, 1]], "desk": [["sewkit", 0.03, 1], ["scissors", 0.06, 1]],
 	"medicine": [["razor", 0.1, 1], ["scissors", 0.06, 1], ["dyeblack", 0.04, 1], ["bleach", 0.04, 1], ["dyeyellow", 0.02, 1]], "locker": [["razor", 0.03, 1]]}
 const LOOT_FAR := {
 	"medicine": [["cure", 0.02, 1], ["antibiotic", 0.08, 1], ["booster", 0.05, 1]],

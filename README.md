@@ -302,6 +302,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Real farming: ten crops with their own seasons, seeds to find and save, watering, compost, bugs, birds and scarecrows, and plastic tunnels that carry a garden through the winter
 - [x] Life in the woods: footprints and blood trails to follow, hides to cure and sew into leather and fur clothes, seasonal mushrooms, herbs, berries and acorns to forage, and tents and campfires anywhere outdoors
 - [x] Clothes that tear and get mended: sew them up, patch sleeves and knees with cloth, denim or leather against bites, dye them in six colors, and cut, shave or dye hair and beards that grow day by day
+- [x] Custom cars: spray paint in eight colors, stripes, flames, shark teeth, camouflage and daisies, a machine gun on the roof that you or a passenger can man, and shields, leg plates and saddlebags for motorcycles
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

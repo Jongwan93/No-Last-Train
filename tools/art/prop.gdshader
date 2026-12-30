@@ -20,6 +20,10 @@ uniform vec4 roll = vec4(0.0);         // x = 옆으로 구른 각도, y = 들�
 uniform vec2 roofk = vec2(9.0, 1.0);   // 이 높이부터 위가 이만큼 눌려요
 uniform float burn = 0.0;
 uniform float bare = 0.0;              // 유리가 다 깨졌어요
+uniform int art = 0;                   // 칠한 자리에 그릴 무늬: 1 줄, 2 불길, 3 상어, 4 얼룩, 5 들꽃, 6 통째로 (armor_parts.gd의 PATTERNS)
+uniform int cover = 0;                 // 1이면 정해진 색의 쇠와 얼룩무늬에도 그려요
+uniform vec4 coach = vec4(0.0);        // 앞 끝, 폭의 반, 옆 아래, 옆 위 (미터)
+uniform vec4 coach2 = vec4(0.0);       // 앞면 아래, 앞면 위, 앞바퀴의 앞쪽 끝, 눈 자리
 uniform float reach = 2.5;   // 그림자가 얼마나 멀리 지는지 (칸)
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -92,6 +96,61 @@ float mapd(vec3 p) { int w; return map(p, w); }
 const float R2 = 0.70710678;
 vec3 turn(vec3 v) { return vec3((v.x + v.z) * R2, (v.z - v.x) * R2, v.y); }      // 화면 기준 → 칸 기준
 
+// 무늬를 그릴 수 있는 조각. 어두운 테두리와 받침은 빼요
+bool canvas(int i) {
+	float m = c2[i].y;
+	return m == 6.0 || (cover == 1 && (m == 10.0 || m == 11.0) && dot(c3[i].rgb, vec3(0.34)) > 0.17);
+}
+
+float saw(float x) { return abs(fract(x) - 0.5) * 2.0; }
+
+// 차에 칠한 무늬. w = 0이면 안 칠한 자리. p = 차 기준 미터 (x 앞, y 옆, z 높이), n = 겉면의 방향
+vec4 painted(vec3 p, vec3 n) {
+	bool side = abs(n.y) > 0.55; bool top = n.z > 0.5; bool front = n.x > 0.55;
+	float tall = coach.w - coach.z; float v = (p.z - coach.z) / tall; float s = coach.x - p.x;
+	if (art == 1) {
+		float y = abs(p.y);
+		if (!side && y > 0.1 && y < 0.36) return vec4(0.93, 0.92, 0.88, 1.0);
+		if (side && (abs(v - 0.66) < 0.07 || abs(v - 0.5) < 0.025)) return vec4(0.93, 0.92, 0.88, 1.0);
+	} else if (art == 2) {
+		// 앞에서 뒤로 날리는 불길. 뒤로 갈수록 가늘어지고 위로 휘어요
+		float w = side ? p.z / 0.3 : p.y / 0.36 + 0.5; float len = side ? 2.3 : 1.25; if (abs(p.y) > coach.y + 0.04 || (front && s > 0.6)) return vec4(0.0); if (front) s = 0.0;
+		if (!side && !top && !front) return vec4(0.0);
+		w -= side ? 0.55 * s / len : 0.0; w += 0.16 * sin(s * 3.1);
+		float id = floor(w); float far_k = 0.6 + 0.4 * hash(vec3(id, 3.0, side ? 1.0 : 5.0));
+		float edge = len * (0.22 + (far_k - 0.22) * pow(1.0 - abs(fract(w) - 0.5) * 2.0, 0.8));
+		float k = s / edge; if (k > 1.0) return vec4(0.0);
+		return vec4(k > 0.86 ? vec3(0.62, 0.08, 0.05) : mix(vec3(0.98, 0.83, 0.25), vec3(0.86, 0.22, 0.07), smoothstep(0.1, 0.85, k)), 1.0);
+	} else if (art == 3) {
+		// 상어 입과 눈
+		float low = coach2.x; float up = coach2.y; float h = (up - low) * 0.5; float m = low + (up - low) * 0.42;
+		vec2 eye = vec2(p.x - coach2.w, p.z - (coach.w - tall * 0.27));
+		if (side) {
+			float r = length(eye * vec2(0.8, 1.15));
+			if (r < 0.05) return vec4(0.05, 0.05, 0.06, 1.0); if (r < 0.12) return vec4(0.95, 0.94, 0.9, 1.0); if (r < 0.15) return vec4(0.08, 0.08, 0.09, 1.0);
+		}
+		if ((!side && !front) || s > 2.6 || (front && s > 0.6)) return vec4(0.0);
+		float x = side ? coach.x - p.x : 0.0; float reachb = coach.x - coach2.z + 0.75; float t = x / reachb;
+		float half_h = h * 0.5 * (side ? sqrt(max(1.0 - t, 0.0)) : 1.0); float mid = m + 0.16 * t * t;
+		float d = (p.z - mid) / max(half_h, 0.01); if (t > 1.0 || abs(d) > 1.0) return vec4(0.0);
+		float along = side ? p.x : p.y; float tooth = saw(along / 0.17); float edge = 1.0 - abs(d);
+		if (edge < 0.1) return vec4(0.08, 0.07, 0.08, 1.0);
+		return vec4(edge < 0.1 + 0.62 * (d > 0.0 ? tooth : 1.0 - tooth) ? vec3(0.95, 0.94, 0.9) : vec3(0.55, 0.08, 0.07), 1.0);
+	} else if (art == 4) {
+		vec3 q = p * vec3(0.95, 1.2, 1.5) + 7.0; float a = noise(q * 1.5) * 0.75 + noise(q * 4.0) * 0.25; float b = noise(q * 1.6 + 19.0) * 0.75 + noise(q * 4.4 + 5.0) * 0.25;
+		return vec4(b > 0.6 ? vec3(0.12, 0.13, 0.11) : (a > 0.56 ? vec3(0.3, 0.23, 0.15) : (a < 0.4 ? vec3(0.52, 0.49, 0.34) : vec3(0.28, 0.32, 0.2))), 1.0);
+	} else if (art == 5) {
+		// 손으로 그린 들꽃
+		vec2 g = (side ? p.xz : (front || n.x < -0.55 ? p.yz : p.xy)) / 0.52 + (side ? 0.0 : 11.0); vec2 c = floor(g); vec3 k = vec3(c, side ? sign(n.y) : 3.0);
+		vec2 f = fract(g) - 0.5 - (vec2(hash(k + 1.3), hash(k + 7.7)) - 0.5) * 0.42; float big = 0.2 + 0.09 * hash(k + 4.1); float r = length(f);
+		if (hash(k + 2.9) < 0.22) return vec4(0.0);
+		if (r < big * 0.32) return vec4(0.94, 0.72, 0.16, 1.0);
+		float petal = big * (0.72 + 0.28 * cos(atan(f.y, f.x) * 6.0 + hash(k) * 6.0)); float t = hash(k + 5.5);
+		if (r < petal) return vec4(t < 0.4 ? vec3(0.96, 0.95, 0.92) : (t < 0.7 ? vec3(0.93, 0.55, 0.66) : vec3(0.55, 0.68, 0.9)), 1.0);
+	} else if (art == 6) return vec4(0.82, 0.82, 0.82, 1.0);
+	return vec4(0.0);
+}
+
 void fragment() {
 	vec2 px = (UV * cell - foot) / 45.2548;
 	vec3 rd = turn(vec3(0.0, -0.5, -0.8660254));
@@ -112,7 +171,7 @@ void fragment() {
 		float near = clamp(mapd(g) * (bent() ? 18.0 : 9.0), 0.0, 1.0);
 		float dark = 1.0 - min(clamp(m, 0.0, 1.0), near);
 		COLOR = dark > 0.3 ? vec4(vec3(dark), 15.0 / 16.0) : vec4(0.0);
-	} else if (c2[who].y > 31.5) {
+	} else if (c2[who].y > 31.5 || (art > 0 && !canvas(who))) {
 		COLOR = vec4(0.0);      // 투명하게 세워 둔 차 (armor_parts.gd): 가리기만 하고 안 찍혀요
 	} else {
 		vec3 p = ro + rd * t; vec3 q = into(bend(p), who); int m = int(c2[who].y);
@@ -190,6 +249,11 @@ void fragment() {
 			done = mix(done, vec3(0.33, 0.31, 0.29), 0.6 * smoothstep(0.5, 0.9, n.z) * smoothstep(0.52, 0.7, noise(p * 5.5 + 13.0)));
 			col = void_in ? vec3(0.02) : mix(col, done, burn); shine = 0.0; m = 2;
 		}
+		if (art > 0) {
+			mat2 back = mat2(vec2(cos(yaw), -sin(yaw)), vec2(sin(yaw), cos(yaw)));
+			vec4 mark = m == 6 || (cover == 1 && (m == 10 || m == 11)) ? painted(vec3(back * p.xy / 0.64, p.z * 39.192 / 26.0), vec3(back * n.xy, n.z)) : vec4(0.0);
+			col = mark.rgb * (0.94 + 0.12 * noise(q * 13.0)); coat = false; m = mark.w > 0.5 ? 6 : -1;
+		}
 		if (m != 7) col *= mix(1.0, 0.62 + 0.56 * noise(p * 5.0 + 9.0), 0.55 * dirt);
 		float sh = 1.0; float st = 0.02;
 		for (int i = 0; i < 24; i++) { float d = mapd(p + n * 0.006 + L * st) * (bent() ? 1.8 : 1.0); sh = min(sh, 10.0 * d / st); st += clamp(d, 0.012, 0.1); if (d < 0.0008 || st > 1.6) break; }
@@ -205,6 +269,7 @@ void fragment() {
 			vec3 r = reflect(rd, n); float sky = smoothstep(0.05, 0.9, r.z); float rim = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
 			col += glossy * ((m == 4 ? 0.26 : 0.09) * sky + 0.2 * rim) * vec3(0.82, 0.92, 1.0) * (0.35 + 0.65 * ao);
 		}
-		COLOR = vec4(clamp(col, 0.0, 1.0), float((m == 7 ? 7 : (coat && m != 2 ? 6 : 1)) + 1) / 16.0);     // 7 = 스스로 빛나는 것
+		if (m < 0) COLOR = vec4(0.0);
+		else COLOR = vec4(clamp(col, 0.0, 1.0), float((m == 7 ? 7 : (coat && m != 2 ? 6 : 1)) + 1) / 16.0);     // 7 = 스스로 빛나는 것
 	}
 }

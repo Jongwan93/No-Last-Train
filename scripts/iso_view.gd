@@ -1790,9 +1790,21 @@ func _draw_scorch() -> void:
 				_m.poly(_ellipse(_iso(s[0]), s[1] * (1.0 - i * 0.2), s[1] * (0.5 - i * 0.1)), Color(0.05, 0.045, 0.04, 0.2))
 
 
+## 지붕 기관총을 잡고 있을 때: 총구가 향한 줄
+func _draw_sweep(car: Vehicle) -> void:
+	var up := Vector2(0, car.height() * WorldMap.LOW_H + Roofgun.MOUNT[car.kind][1] + 12.0)
+	var from := Roofgun.spot(car)
+	var busy := car.mg_load > 0.0
+	for side: float in [-0.035, 0.035]:
+		var d := Vector2.from_angle(car.aim + side)
+		draw_line(_iso(from + d * 90.0) - up, _iso(from + d * 520.0) - Vector2(0, 26.0), Color(1, 1, 1, 0.07 if busy else 0.18), 1.6, true)
+
+
 ## 포가 달린 차를 몰 때: 포탄이 떨어질 자리
 func _draw_reticle() -> void:
 	var car := player.vehicle
+	if car != null and player.manning and not player.dead:
+		_draw_sweep(car)
 	if car == null or not car.stats().has("gun") or player.dead:
 		return
 	var gun: Dictionary = Vehicle.GUNS[car.stats()["gun"]]
@@ -4892,20 +4904,6 @@ func _draw_actor_full(node: Node2D) -> void:
 
 # ---------------------------------------------------------------- 탈것
 
-const CAR_COLORS: Array[Color] = [Color("e9eaea"), Color("2a2c30"), Color("b4b8bc"), Color("6b7076"), Color("e9eaea"), Color("26426e"), Color("a22a2c"), Color("3a6fae"), Color("2a2c30"), Color("44604e"), Color("c4b59a"), Color("8fb0c0")]
-## 이런 차는 어울리는 색이 따로 있어요
-const OWN_COLORS := {
-	"sports": [Color("d8342a"), Color("f0b01e"), Color("2b2d31"), Color("e9eaea"), Color("2f6fd0"), Color("e8641e")],
-	"racer": [Color("d8342a"), Color("2f5fc0"), Color("f0b01e"), Color("2b2d31"), Color("2c8a4a"), Color("e8641e"), Color("7a3aa0"), Color("e9eaea")],
-	"formula": [Color("c8242a"), Color("1f8a8a"), Color("e8781e"), Color("26345e"), Color("e9eaea"), Color("2c7a4a"), Color("f0c23c")],
-	"dump": [Color("e2a02a"), Color("e2a02a"), Color("d86a24"), Color("5a7f9a")],
-	"truck": [Color("3a6fae"), Color("e9eaea"), Color("4a8f6a"), Color("a22a2c")],
-	"bus": [Color("2f6fc0"), Color("3f9a55"), Color("c8392e")],
-	"camper": [Color("4a86a8"), Color("8a6a4a"), Color("6a8f5a")],
-	"scooter": [Color("7fbfae"), Color("e9eaea"), Color("d8a23a"), Color("c8392e"), Color("2b2d31")],
-	"motorcycle": [Color("c8302a"), Color("2b2d31"), Color("2f5fb0"), Color("3f8a4a"), Color("d87a1e")],
-	"bicycle": [Color("3a7fb8"), Color("c8392e"), Color("2b2d31"), Color("4f9a6a")],
-}
 
 ## 탈것의 한 부분인 상자. c = 탈것 중심(칸 좌표), f = 향한 방향, f0~f1 = 앞뒤, s0~s1 = 좌우 (칸 단위), z0~z1 = 높이(픽셀)
 func _obox(c: Vector2, f: Vector2, f0: float, f1: float, s0: float, s1: float, z0: float, z1: float, col: Color) -> void:
@@ -4940,8 +4938,7 @@ func _quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color) -> void:
 
 
 func _car_color(car: Vehicle) -> Color:
-	var all: Array = OWN_COLORS.get(car.kind, CAR_COLORS)
-	var col: Color = all[car.tint % all.size()]
+	var col := Paintwork.color(car)
 	return col.lerp(Color("4a3a30"), 0.6 if car.fate == "" else 0.16) if car.broken() else col
 
 
@@ -5024,6 +5021,7 @@ func _draw_handcar(car: Vehicle) -> void:
 	_aboard = false
 
 
+var _waist := 0.0                    # 지붕 구멍에 선 사람의 가려진 아랫몸 (픽셀)
 var _aboard := false                 # 수레 위에 선 사람을 그리는 중 (땅에 그림자를 안 드리워요)
 
 func _iso_t2(p: Vector2) -> Vector2:
@@ -5156,16 +5154,59 @@ func _strip_skin(car: Vehicle) -> Array:
 		lays.append([Art.at(id), Color(0.5, 0.45, 0.41) if car.broken() and car.fate == "" else Color.WHITE])
 	if Art.has(id + "p"):
 		lays.append([Art.at(id + "p"), _faded(_car_color(car), 0.06, 1.12)])
-	for more: String in _armor(car):
-		lays.append([Art.at(more), lays[0][1]])
+	for more: Array in _armor(car):
+		lays.append([Art.at(more[0]), more[1] * lays[0][1]])
 	return [Art.at(id + "s") if Art.has(id + "s") else [], lays, car.rider == null and not sight.sees(car.position, true)]
 
 
-## 차에 덧댄 것들의 그림 이름 (plating.gd)
-func _armor(car: Vehicle) -> Array[String]:
-	if car.armor.is_empty():
+## 차에 칠한 무늬와 덧댄 것들 [그림, 색] (paintwork.gd, plating.gd)
+func _armor(car: Vehicle) -> Array:
+	if car.armor.is_empty() and car.paint == "" and car.art == "":
 		return []
-	return Plating.looks(car, posmod(roundi(car.heading.angle() / TAU * 32.0), 32)).filter(Art.has)
+	var way := posmod(roundi(car.heading.angle() / TAU * 32.0), 32)
+	var out := Paintwork.looks(car, way).filter(func(e: Array) -> bool: return Art.has(e[0]))
+	for e: Array in out:
+		e[1] = _faded(e[1], 0.06, 1.05)
+	for id: String in Plating.looks(car, way):
+		if Art.has(id):
+			out.append([id, Color.WHITE])
+	return out
+
+
+## 지붕 기관총과, 구멍으로 몸을 내민 사람 (roofgun.gd). 총이 화면 앞쪽을 향하면 사람을 먼저 그려요
+func _roof_gun(car: Vehicle, own: Color) -> void:
+	if Plating.on(car, "roof") != "gunmount":
+		return
+	var at := Roofgun.spot(car)
+	var up: float = car.height() + Roofgun.MOUNT[car.kind][1] / WorldMap.LOW_H
+	var id := "v_arm_%s/%d" % ["roofring" if car.mg.is_empty() else "roofgun", posmod(roundi((car.heading.angle() if car.mg.is_empty() else car.aim) / TAU * 32.0), 32)]
+	var gun := func() -> void: _prop_art(id, _iso(at) - Vector2(0, up * WorldMap.LOW_H), own)
+	var who := car.gunner if is_instance_valid(car.gunner) and car.rider != null else null
+	if who == null:
+		gun.call()
+		return
+	var d := Vector2.from_angle(car.aim)
+	var look := Vector2(d.x - d.y, d.x + d.y)
+	var near := look.y >= 0.0
+	if not near:
+		gun.call()
+	_aboard = true
+	_waist = Roofgun.WAIST
+	var back := at - d * 0.16 * WorldMap.TILE
+	if who == player:
+		_player_art(back, up - Roofgun.WAIST / WorldMap.LOW_H, look, "aim", 0.0, false, true)
+	else:
+		_mate_art(who, back, up - Roofgun.WAIST / WorldMap.LOW_H, look, "aim", 0.0)
+	_waist = 0.0
+	_aboard = false
+	if near:
+		gun.call()
+
+
+## 그림의 아래쪽을 잘라요. up = 발에서 이만큼 위부터만 보여요 (픽셀)
+func _above(e: Array, up: float) -> Array:
+	var tall: float = clampf(e[3].y - up, 0.0, e[2].y)
+	return [e[0], Vector2(e[1].x, e[1].y * tall / e[2].y), Vector2(e[2].x, tall), e[3], e[4]]
 
 
 ## 긴 차의 한 조각. 가장 뒤 조각에서 그림자를, 마지막 조각에서 포탑을 그려요
@@ -5182,6 +5223,8 @@ func _vehicle_strip(car: Vehicle, skin: Array, strip: Array, first: bool, last: 
 	if last and car.stats().has("gun"):
 		var mount := car.position + car.heading * float(car.stats()["mount"]) * WorldMap.TILE
 		_prop_art(_vehicle_id(car, car.aim, "_gun"), _iso(mount) - Vector2(0, car.height() * WorldMap.LOW_H), skin[1][0][1])
+	if last:
+		_roof_gun(car, skin[1][0][1])
 
 
 ## 새 그림으로 탈것 하나. 구워 둔 여러 방향 가운데 가장 가까운 것을 써요.
@@ -5196,11 +5239,17 @@ func _vehicle_art(car: Vehicle, ground: Vector2, up: float, col: Color) -> void:
 		var sh := 1.0 - car.alt * 0.45
 		_m.poly(_ellipse(ground + Vector2(4, 3), 50.0 * sh, 22.0 * sh), Color(0, 0, 0, 0.34 * sh))
 	_prop_art(id, _iso(car.position) - Vector2(0, up), own, _faded(col, 0.06, 1.12), 1.0, car.kind != "boat" and world.depth_at(car.position) < 0.2)
-	for more: String in _armor(car):
-		_prop_art(more, _iso(car.position) - Vector2(0, up), own)
+	var worn := func() -> void:
+		for more: Array in _armor(car):
+			_prop_art(more[0], _iso(car.position) - Vector2(0, up), more[1] * own)
+	var astride: bool = car.rider != null and SEATS.has(car.kind)      # 두 바퀴에 단 것은 앉은 사람 위에 겹쳐요
+	if not astride:
+		worn.call()
+	_roof_gun(car, own)
 	var riding := Vector2(car.heading.x - car.heading.y, car.heading.x + car.heading.y)
 	if car.rider != null and SEATS.has(car.kind):
 		_player_art(car.position, 0.0, riding, SEATS[car.kind], 0.0, false)
+		worn.call()
 	elif car.rider != null and car.kind == "boat":
 		_player_art(car.position, 0.12, riding, "sit", 0.0, false)
 	elif car.kind == "helicopter":
@@ -5599,7 +5648,7 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 			if hurt > 0.0:
 				c = c.lerp(Color(1.0, 0.3, 0.25), hurt)
 			c.a = alpha
-			_m.sprite(lay[1], at, c, big)
+			_m.sprite(lay[1] if _waist <= 0.0 else _above(lay[1], _waist), at, c, big)
 
 
 ## 사람 모양 하나를 그려요. 플레이어와 좀비, 손님이 같이 써요.
