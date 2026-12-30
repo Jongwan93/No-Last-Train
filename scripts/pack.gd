@@ -13,7 +13,7 @@ const SIZES := {
 	"feed": [2, 1, 2], "wool": [2, 1, 2],
 	"tire": [3, 3, 1], "carbattery": [2, 2, 1], "rod": [1, 1, 1], "saw": [2, 1, 1], "burner": [2, 1, 1], "boombox": [3, 2, 1], "guitar": [2, 2, 1], "extinguisher": [2, 3, 1],
 	"lp_a": [2, 2, 4], "lp_b": [2, 2, 4], "lp_c": [2, 2, 4], "lp_d": [2, 2, 4], "noisemaker": [2, 1, 1], "peg": [2, 1, 1],
-	"nails": [1, 1, 60], "casing": [1, 1, 60], "weldrod": [1, 1, 20], "spike": [1, 1, 8], "steel": [2, 2, 1], "welder": [2, 2, 1], "press": [2, 1, 1], "chain": [1, 1, 2], "barbwire": [1, 1, 2], "wrench": [1, 1, 1],
+	"nails": [1, 1, 60], "casing": [1, 1, 60], "weldrod": [1, 1, 20], "spike": [1, 1, 8], "steel": [2, 2, 1], "welder": [2, 2, 1], "press": [2, 1, 1], "chain": [1, 1, 2], "tent": [3, 2, 1], "rawhide": [2, 1, 2], "pelt": [2, 1, 2], "barbwire": [1, 1, 2], "wrench": [1, 1, 1],
 }
 const SLOT := {"body": [3, 2], "head": [2, 2], "back": [3, 2], "feet": [2, 1], "legs": [2, 2], "shoulder": [2, 1], "shin": [2, 1]}
 

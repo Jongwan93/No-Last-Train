@@ -19,8 +19,14 @@ func hand() -> Dictionary:
 		"o_wire": [wire_line(), 4, Vector2i(100, 80), Vector2i(50, 54)],
 		"o_cans": [can_line(), 4, Vector2i(100, 80), Vector2i(50, 54)],
 		"o_pit": [pit(false), 1, Vector2i(100, 80), Vector2i(50, 50)],
+		# 숲 생활 (woods.gd)
+		"o_tent": [tent(), 4, Vector2i(150, 130), Vector2i(75, 88)],
+		"o_fire0": [campfire(false), 1, Vector2i(100, 80), Vector2i(50, 50)],
+		"o_fire1": [campfire(true), 1, Vector2i(100, 80), Vector2i(50, 50)],
 		"o_pitfull": [pit(true), 1, Vector2i(100, 80), Vector2i(50, 50)],
 	})
+	for id: String in ["mushroom", "badcap", "greens", "herb", "berry", "acorn", "ginseng"]:
+		out["o_" + id] = [forage(id), 2, Vector2i(64, 60), Vector2i(32, 44)]
 	return out
 
 
@@ -301,4 +307,90 @@ func hoops() -> Array:
 			var c := PI * (i + 1) / 10.0
 			out.append(stick(Vector3(0.5 - cos(a) * 0.43, v, 6.0 + sin(a) * 27.0), Vector3(0.5 - cos(c) * 0.43, v, 6.0 + sin(c) * 27.0), 0.011, 0.011, "c8ced0", M))
 	out.append(stick(Vector3(0.5, 0.07, 33.4), Vector3(0.5, 0.93, 33.4), 0.01, 0.01, "c8ced0", M))
+	return out
+
+
+# ---------------------------------------------------------------- 숲 생활 (woods.gd)
+
+## 기둥 둘에 천을 씌운 천막. 0 = 남쪽으로 열려요
+func tent() -> Array:
+	var hut := func(u: float, v0: float, v1: float, z: float, col: String) -> Array: return [0.5 - u, v0, 0.5 + u, v1, 0, z, col, O, 0.008, 0, 0.965, 0.0, 0.0]
+	var out: Array = [b(-0.04, -0.2, 1.04, 1.14, 0, 0.7, "4a4636", C, 0.05), hut.call(0.5, -0.18, 1.1, 46.0, "6a7552"), hut.call(0.52, 1.075, 1.105, 47.5, "535d40"), hut.call(0.52, -0.185, -0.155, 47.5, "535d40"),
+		hut.call(0.31, 1.09, 1.116, 33.0, "1c1d16"), hut.call(0.52, -0.185, 1.105, 3.5, "4b5539")]
+	out[-1][10] = 0.06
+	for v: float in [0.25, 0.67]:                    # 천을 이은 자리
+		out.append(hut.call(0.508, v, v + 0.02, 46.8, "535d40"))
+	for side: float in [-1.0, 1.0]:                  # 걷어 놓은 문 자락과 땅에 박은 줄
+		out.append(stick(Vector3(0.5 + side * 0.03, 1.125, 33), Vector3(0.5 + side * 0.3, 1.14, 3), 0.018, 0.04, "7d8763", C))
+		out.append(stick(Vector3(0.5 + side * 0.17, 1.135, 19), Vector3(0.5 + side * 0.2, 1.16, 16), 0.034, 0.03, "d8c79a", C))
+		for v: float in [-0.16, 0.46, 1.08]:
+			out.append(stick(Vector3(0.5 + side * 0.36, v, 14), Vector3(0.5 + side * 0.68, v, 1), 0.007, 0.007, "d8d2c0", O))
+			out.append(stick(Vector3(0.5 + side * 0.68, v, 0), Vector3(0.5 + side * 0.7, v, 5), 0.015, 0.012, PINE3))
+	for v: float in [-0.17, 1.09]:
+		out.append(stick(Vector3(0.5, v, 40), Vector3(0.5, v, 53), 0.02, 0.018, PINE2))
+	out.append(stick(Vector3(0.42, 1.12, 1.5), Vector3(0.62, 1.18, 1.5), 0.05, 0.05, "9a5a3c", C))      # 문간에 나온 담요 끝
+	return out
+
+
+## 돌을 두른 모닥불. 0 = 꺼진 것, 1 = 타는 것
+func campfire(lit: bool) -> Array:
+	var out: Array = [cz(0.5, 0.5, 0.27, 0, 1.0, "2a2420" if not lit else "3a1c10", ST)]
+	for i in 11:
+		var a := i * TAU / 11.0
+		var r := 0.055 + 0.012 * sin(i * 2.7)
+		out.append(ball(0.5 + cos(a) * 0.31, 0.5 + sin(a) * 0.31, r, 0, 8.0 + 2.5 * sin(i * 1.9), ["8a867e", "77736c", "98948a"][i % 3], ST))
+	for i in 6:
+		var a := i * TAU / 6.0 + 0.3
+		out.append(stick(Vector3(0.5 + cos(a) * 0.25, 0.5 + sin(a) * 0.25, 1.5), Vector3(0.5 - cos(a) * 0.03, 0.5 - sin(a) * 0.03, 13.0 if lit else 6.0), 0.036, 0.028, ["5a3c24", "3a2a1e", "6a4a2c"][i % 3] if lit else ["2c2622", "3a322c", "241f1c"][i % 3]))
+	for i in 7 if lit else 0:
+		out.append(ball(0.5 + 0.12 * cos(i * 2.4), 0.5 + 0.12 * sin(i * 2.4), 0.03, 1, 4.5, "ff8a2a" if i % 2 else "e8541c", O))
+	return out
+
+
+func cap(at: Vector2, tall: float, r: float, top: String, stem: String, ring := false) -> Array:
+	var lean := Vector2(0.02 * sin(at.x * 40.0), 0.02 * cos(at.y * 33.0))
+	var q := at + lean
+	var out: Array = [stick(Vector3(at.x, at.y, 0), Vector3(q.x, q.y, tall), r * 0.34, r * 0.28, stem, O), ball(q.x, q.y, r, tall - 1.5, tall + r * 34.0, top, O), cz(q.x, q.y, r * 0.93, tall - 1.6, tall - 0.2, stem, O)]
+	if ring:
+		out.append(cz(at.x + lean.x * 0.6, at.y + lean.y * 0.6, r * 0.5, tall * 0.58, tall * 0.58 + 1.0, "f0ece0", O))
+	return out
+
+
+func forage(id: String) -> Array:
+	var c := Vector2(0.5, 0.5)
+	match id:
+		"mushroom":
+			return cap(Vector2(0.44, 0.46), 8.0, 0.105, "9a6432", "e8dcc2") + cap(Vector2(0.62, 0.52), 5.5, 0.075, "a87040", "e8dcc2") + cap(Vector2(0.46, 0.66), 4.0, 0.055, "8c5a2c", "e8dcc2")
+		"badcap":
+			return cap(Vector2(0.46, 0.46), 11.0, 0.1, "8d9d78", "eceadc", true) + cap(Vector2(0.62, 0.58), 7.5, 0.07, "9aa888", "eceadc", true)
+		"greens":
+			return tuft(c, 7, 0.17, 8.0, 0.034, ["6aa648", "5c963e", "78b456"], 0.0) + tuft(c, 4, 0.08, 12.0, 0.026, ["8cc466", "7ab456"], 0.0, 0.5)
+		"herb":
+			var out := tuft(c, 6, 0.15, 7.0, 0.024, ["5a8a5c", "6a9a6a"], 0.0)
+			for i in 5:
+				var d := Vector2.from_angle(i * 1.26) * 0.07
+				out.append(stick(Vector3(c.x, c.y, 0), Vector3(c.x + d.x, c.y + d.y, 15.0 + 2.0 * sin(i * 2.0)), 0.008, 0.006, "6a9a5a", L))
+				out.append(ball(c.x + d.x, c.y + d.y, 0.026, 14.0 + 2.0 * sin(i * 2.0), 17.0 + 2.0 * sin(i * 2.0), "b49ae0" if i % 2 else "cbb6ee", O))
+			return out
+		"berry":
+			var out := tuft(c, 9, 0.24, 11.0, 0.05, ["3f7a3a", "4a8a42", "356a32"], 0.0) + tuft(c, 6, 0.13, 16.0, 0.045, ["4f9048", "5a9a50"], 0.0, 0.4)
+			for i in 9:
+				var a := i * 2.4
+				out.append(ball(c.x + cos(a) * (0.09 + 0.02 * (i % 4)), c.y + sin(a) * (0.09 + 0.02 * (i % 4)), 0.03, 10.5 + 2.0 * (i % 3), 14.0 + 2.0 * (i % 3), ["cc2444", "b01a3a", "dc3a50"][i % 3], G))
+			return out
+		"acorn":
+			var out: Array = []
+			for i in 6:
+				var at := c + Vector2.from_angle(i * 2.4) * (0.06 + 0.03 * i)
+				var way := Vector2.from_angle(i * 1.7) * 0.05
+				out.append(stick(Vector3(at.x, at.y, 1.8), Vector3(at.x + way.x, at.y + way.y, 1.8), 0.036, 0.022, "b07c3c", O))
+				out.append(stick(Vector3(at.x - way.x * 0.35, at.y - way.y * 0.35, 1.9), Vector3(at.x, at.y, 1.9), 0.026, 0.042, "6a4a2a", O))
+			for i in 4:
+				out += leaf(c + Vector2.from_angle(i * 1.57 + 0.4) * 0.1, i * 1.57, 0.12, 1.4, 0.045, ["a8742c", "8a5a28", "b88a3c"][i % 3], 0.2)
+			return out
+	var out := tuft(c, 5, 0.17, 10.0, 0.04, ["4a8a48", "5a9a52"], 0.0)        # 산삼: 빨간 열매
+	out.append(stick(Vector3(0.5, 0.5, 0), Vector3(0.5, 0.5, 15), 0.01, 0.008, "7aa05a", L))
+	for i in 7:
+		var d := Vector2.from_angle(i * 0.9) * 0.035
+		out.append(ball(0.5 + d.x, 0.5 + d.y, 0.024, 14.0 + (i % 2) * 1.6, 17.0 + (i % 2) * 1.6, "d8241c", G))
 	return out

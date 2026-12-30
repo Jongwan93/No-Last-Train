@@ -63,7 +63,7 @@ func _choices() -> Array:
 	if _picked == "":
 		return out
 	var w: Dictionary = player.wounds.get(_picked, {})
-	if not w.is_empty() and w["kind"] != "bruise" and player.stuff.get("disinfect", 0) > 0:
+	if not w.is_empty() and w["kind"] != "bruise" and player.stuff.get("disinfect", 0) + player.stuff.get("poultice", 0) > 0:
 		out.append(["소독하기", func() -> void: player.message.emit(player.vit.clean(_picked))])
 	if (w.get("bite", false) or w.get("germ", 0.0) > 30.0) and Vitals.CUTS.has(_picked) and not player.vit.missing.has(_picked):
 		out.append(["정말 잘라 내기" if _sure == _picked else "잘라 내기", func() -> void:

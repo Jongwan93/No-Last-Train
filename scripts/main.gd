@@ -88,6 +88,7 @@ var home: Homestead               # 물, 요리, 보관함
 var build_page := 0
 var lures: Lures                  # 던져서 소리로 꾀어내는 것들
 var ask: Ask = null               # 옆에 있는 것에 할 일을 고르는 창 (ask.gd)
+var woods: Woods
 var ranch: Ranch                  # 내가 기르는 짐승들
 var pet_of: Animal = null         # 돌보기 창을 띄운 짐승
 var _raid_time := 0.0              # 오늘 약탈단이 올 수도 있는 시각 (그날 아침부터의 초)
@@ -468,6 +469,10 @@ func _ready() -> void:
 	wildlife.auto = not skip_intro
 	add_child(wildlife)
 	view.animals = wildlife
+	woods = Woods.new()
+	woods.world = world
+	woods.player = player
+	add_child(woods)
 	ranch = Ranch.new()
 	ranch.main = self
 	ranch.world = world
@@ -867,7 +872,11 @@ func _update_home_lamps() -> void:
 		for cell: Vector2i in world.facilities:
 			var kind: String = world.facilities[cell]["type"]
 			var fire: bool = kind == "C" and (int(world.facilities[cell].get("heat", 0)) > 0 or not bonds.seats.is_empty())
-			if not fire and not kind in ["W", "D", "S"] or not world.by_zone(cell):
+			if kind == "Q":
+				if int(world.facilities[cell].get("heat", 0)) <= 0:
+					continue
+				fire = true
+			elif not fire and not kind in ["W", "D", "S"] or not world.by_zone(cell):
 				continue
 			# 지붕에 덮여 안 보이는 방의 불빛은 새어 나오지 않아요.
 			if world.is_indoor(cell) and world.building_at(cell) != world.building_at(world.cell_of(player.position)):
@@ -882,9 +891,10 @@ func _update_home_lamps() -> void:
 		var cell: Vector2i = near[i][1]
 		var power := world.power_at(cell)
 		l.position = world.iso(world.center_of(cell)) - Vector2(0, 18)
-		l.texture_scale = 2.4 if power else 1.5
+		var pit: bool = world.facilities[cell]["type"] == "Q"
+		l.texture_scale = 3.4 if pit else (2.4 if power else 1.5)
 		var t := Time.get_ticks_msec() / 1000.0 + i * 7.0
-		l.energy = world.darkness * (0.55 if power else 0.62 + 0.04 * sin(t * 7.0) + 0.03 * sin(t * 17.0))
+		l.energy = world.darkness * (1.15 + 0.07 * sin(t * 7.0) + 0.05 * sin(t * 17.0) if pit else 0.55 if power else 0.62 + 0.04 * sin(t * 7.0) + 0.03 * sin(t * 17.0))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -987,6 +997,8 @@ func _unhandled_input(event: InputEvent) -> void:
 						pass
 					elif player.bed_first():
 						_lie_down(player.near_bed)
+					elif player.near_door.x < 0 and Woods.pick(player):
+						pass
 					elif player.near_door.x < 0 and player.vehicle == null and company.touch():
 						pass
 					elif player.near_door.x < 0 and player.level == 0 and home.water_near() != "":
@@ -1018,7 +1030,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					hud.show_message(player.fill_trough(), 2.5)
 				"M":
 					player.try_action()
-				"C":
+				"I":
+					_lie_down(player.near_cell)
+				"C", "Q":
 					open_ask(home.cook_ask(player.near_cell))
 				"V":
 					open_ask(home.water_ask())

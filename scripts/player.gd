@@ -106,6 +106,8 @@ const BUILDABLES: Array[Dictionary] = [
 	{"id": "E", "name": "냉장고", "cost": {"part": 4, "scrap": 4}, "zone": true, "desc": "전기가 있으면 음식이 훨씬 천천히 상한다 (안전 구역 안)"},
 	{"id": "O", "name": "전축", "cost": {"part": 3, "plank": 2}, "zone": true, "desc": "전기로 돌아간다. 음반을 걸면 방 안이 달라진다 (안전 구역 안)"},
 	{"id": "Y", "name": "건조대와 장독", "cost": {"plank": 3}, "zone": true, "desc": "고기와 과일을 말리고 김치와 술을 담근다 (안전 구역 안)"},
+	{"id": "Q", "name": "모닥불", "cost": {"plank": 2}, "zone": false, "desc": "어디서나 몸을 녹이고 요리한다. 밤에는 불빛이 멀리서도 보인다"},
+	{"id": "I", "name": "천막", "cost": {"tent": 1}, "zone": false, "desc": "치고 들어가 잔다. 걷으면 도로 들고 다닌다"},
 	{"id": "f:bed", "name": "나무 침대", "cost": {"plank": 5, "bandage": 1}, "zone": true, "desc": "누워 잘 수 있다 (안전 구역 안)"},
 	{"id": "f:table", "name": "식탁", "cost": {"plank": 3}, "zone": true, "desc": "밥은 상에서 먹어야 한다 (안전 구역 안)"},
 	{"id": "f:desk", "name": "책상", "cost": {"plank": 3}, "zone": true, "desc": "벽에 붙여 두면 좋다 (안전 구역 안)"},
@@ -445,6 +447,8 @@ func _process(delta: float) -> void:
 				"Z": hint = "축전지 (%s)   X: 철거" % BaseSim.charge_word(world.facilities[near_cell])
 				"O": hint = "E: 음반 고르기   X: 철거"
 				"M": hint = "망루   X: 철거"
+				"Q": hint = "E: %s   X: 치우기" % Woods.fire_word(world.facilities.get(near_cell, {}))
+				"I": hint = "E: 들어가 눕기   X: 걷기"
 				"":
 					if near_pet != null:
 						hint = get_tree().get_first_node_in_group("ranch").touch_hint(near_pet)
@@ -460,6 +464,8 @@ func _process(delta: float) -> void:
 						hint = "E: 눕기"
 					elif near_door.x >= 0 and not world.broken_doors.has(near_door):
 						hint = "E: 문 닫기" if world.tile_at(near_door) == "o" else "E: 문 열기"
+					else:
+						hint = Woods.hint(self)
 		if near_kind == "" and near_vehicle == null and near_pet == null and Snares.near(self) != Snares.NONE:
 			hint += ("   " if hint != "" else "") + "X: %s 걷기" % Snares.KINDS[world.snares[Snares.near(self)]["k"]]["name"]
 		elif near_kind == "" and near_vehicle == null and near_pet == null and Carpentry.facing(self) != Carpentry.NONE:
@@ -1111,8 +1117,7 @@ func _move(delta: float) -> void:
 		if hunger > 70.0:
 			regen *= 0.6 if hunger > 90.0 else 0.8
 		var cold: float = WorldMap.SEASON_REGEN[world.season] * (0.6 if world.spell in ["cold", "blizzard", "heat"] and not sheltered() else 1.0)   # 겨울에는 쉽게 지쳐요
-		var warm := (0.5 if worn.get("neck", "") == "scarf" else 0.0) + (0.5 if body_armor == "fleece" else 0.0)
-		regen *= lerpf(cold, 1.0, warm) * vit.vigor()
+		regen *= lerpf(cold, 1.0, warmth()) * vit.vigor()
 		regen *= (1.0 - CHILL[world.season] * wet / 100.0) * (1.0 - 0.45 * drowsy())
 		stamina = minf(max_stamina(), stamina + regen * delta)
 	if exhausted and stamina >= EXHAUST_RECOVER:
@@ -2595,6 +2600,8 @@ func try_build() -> void:
 				hauling = {}
 		_:
 			ok = world.place_facility(cell, b["id"])
+			if ok and b["id"] == "I":
+				world.facilities[cell]["rot"] = Movers.rot(self)
 			if ok and b["id"] == "G":
 				world.facilities[cell].merge({"wear": 0.6, "rot": Movers.rot(self)}, true)
 	if not ok:
@@ -2729,6 +2736,8 @@ func dismantle() -> void:
 	elif id == "O":
 		for song: String in f["items"]:
 			add_item("lp_" + song, 1)
+	elif id == "I":
+		add_item("tent", 1)
 	world.remove_facility(near_cell)
 	for b in build_list():
 		if b["id"] == id:
@@ -2736,7 +2745,7 @@ func dismantle() -> void:
 			var back: int = int(b["cost"].get("plank", 0))
 			planks += back if perk_f("refund", 0.0) > 0.0 else back / 2
 	world.make_noise(position, NOISE_BUILD)
-	message.emit("철거했다")
+	message.emit({"I": "천막을 걷었다", "Q": "불을 밟아 껐다"}.get(id, "철거했다"))
 
 
 func open_door(cell: Vector2i) -> void:
@@ -3222,9 +3231,12 @@ func carve(a: Animal) -> void:
 	var blade := weapons.has("knife") or weapons.has("hatchet")
 	var n := a.butcher(blade)
 	add_item("meat", n)
+	var hide: Array = Woods.skin(a.kind, blade)
+	if hide[1] > 0:
+		add_item(hide[0], hide[1])
 	world.make_noise(position, NOISE_SEARCH * 0.6)
 	Sfx.play("pickup")
-	message.emit("고기 %d개를 얻었다%s" % [n, "" if blade or n <= 1 else ". 날붙이가 있었으면 더 건졌을 거다"])
+	message.emit("고기 %d개%s를 얻었다%s" % [n, ", %s %d개" % [Items.LIST[hide[0]]["name"], hide[1]] if hide[1] > 0 else "", "" if blade or n <= 1 else ". 날붙이가 있었으면 가죽까지 건졌을 거다"])
 
 
 ## 붕대를 감아요. part가 비어 있으면 가장 급한 상처부터
@@ -3305,7 +3317,17 @@ func roof_down(cells: Array) -> void:
 
 
 ## 비를 안 맞는 곳에 있는지: 지붕 아래나, 지붕 있는 차 안
+## 걸친 것이 얼마나 따뜻한지 0 ~ 1
+func warmth() -> float:
+	var k := 0.0
+	for slot: String in worn:
+		k += float(Gear.ARMORS[worn[slot]].get("warm", 0.0))
+	return minf(1.0, k)
+
+
 func sheltered() -> bool:
+	if Woods.tented(self):
+		return true
 	if vehicle != null:
 		return vehicle.stats()["cover"]
 	return level == 0 and (world.is_indoor(world.cell_of(position)) or world.floors.now == 0 and Venue.covers(world, world.cell_of(position)))

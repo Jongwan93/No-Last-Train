@@ -19,7 +19,7 @@ const BINDS := {
 ## 연장. 이 가운데 하나만 있으면 돼요
 const TOOLS := {
 	"hammer": {"name": "망치", "any": ["w:hammer", "w:sledge", "w:maul"]}, "press": {"name": "탄약 틀", "any": ["press"]}, "welder": {"name": "용접기", "any": ["welder"]},
-	"whetstone": {"name": "숫돌", "any": ["whetstone"]}, "blade": {"name": "깎을 날", "any": ["w:knife", "w:machete", "w:hatchet", "w:axe", "w:scrapblade", "saw"]},
+	"whetstone": {"name": "숫돌", "any": ["whetstone"]}, "sew": {"name": "반짇고리", "any": ["sewkit"]}, "blade": {"name": "깎을 날", "any": ["w:knife", "w:machete", "w:hatchet", "w:axe", "w:scrapblade", "saw"]},
 	"wrench": {"name": "렌치", "any": ["wrench"]}, "pry": {"name": "지렛대나 렌치", "any": ["wrench", "w:crowbar", "w:pipe", "w:hatchet", "w:maul"]},
 }
 
@@ -46,6 +46,7 @@ const ROUNDS := {
 ## 화살: [갈래, 수, 드는 것, 설명]
 const SHAFTS := [
 	["arrow", 6, {"plank": 1, "nails": 6, "bandage": 1}, "널을 가늘게 켜서 촉을 박고 천 깃을 단다. 맞히고 나서 도로 주울 수 있다"],
+	["arrow", 8, {"plank": 1, "nails": 6, "feather": 2}, "깃털을 달아 곧게 난다"],
 	["bolt", 6, {"plank": 1, "scrap": 1, "nails": 2}, "짧고 굵은 석궁 화살. 쇠촉을 물린다"],
 ]
 
@@ -58,6 +59,9 @@ const MATERIALS := [
 	["sawblade", 1, {"steel": 1, "part": 1}, ["hammer"], true, 16.0, "squeak", "철판을 둥글게 자르고 이를 세운다"],
 	["steel", 1, {"scrap": 5, "weldrod": 2}, ["welder"], false, 12.0, "crackle", "고철을 이어 붙여 판을 만든다"],
 	["weldrod", 4, {"wire": 1, "scrap": 1}, [], true, 8.0, "squeak", "철사에 가루를 입혀 굳힌다"],
+	["sewkit", 1, {"wire": 1, "bandage": 2}, ["blade"], false, 14.0, "squeak", "철사를 갈아 바늘을 만들고 천에서 실을 뽑는다"],
+	["poultice", 2, {"herb": 2, "bandage": 1}, [], false, 6.0, "rustle", "약초를 찧어 천에 바른다. 곪은 상처에 붙인다"],
+	["tent", 1, {"vinyl": 2, "rope": 1, "plank": 2, "bandage": 2}, ["blade"], false, 24.0, "step", "비닐과 천을 이어 기둥에 씌운다"],
 	["rope", 1, {"bandage": 3}, [], false, 8.0, "step", "천을 길게 꼬아 줄을 만든다"],
 	["whetstone", 1, {"scrap": 1, "lime": 1}, [], true, 14.0, "squeak", "석회 반죽에 쇳가루를 섞어 굳힌다"],
 	["powder", 1, {"firecracker": 2}, [], false, 8.0, "step", "폭죽을 까서 화약만 모은다"],
@@ -65,6 +69,18 @@ const MATERIALS := [
 	["casing", 12, {"scrap": 1}, ["press"], true, 8.0, "clack", "얇은 쇠를 눌러 탄피를 뜬다"],
 	["press", 1, {"part": 5, "scrap": 4, "spike": 1}, ["hammer"], true, 24.0, "hammer", "손잡이를 누르면 탄이 물리는 틀"],
 	["wrench", 1, {"scrap": 3, "part": 1}, ["hammer"], true, 12.0, "hammer", "버려진 차에서 부속을 뗄 때 쓴다"],
+]
+
+
+## 가죽으로 짓는 옷: [옷, 드는 것, 시간, 설명]
+const SEWN := [
+	["gloves", {"leather": 1}, 12.0, "손을 물려도 이빨이 덜 들어간다"],
+	["moccasins", {"leather": 2}, 16.0, "바닥이 부드러워 발소리가 거의 안 난다"],
+	["leatherpants", {"leather": 4}, 24.0, "질긴 가죽을 겹쳐 박는다"],
+	["jacket", {"leather": 5}, 28.0, "가슴과 두 팔을 덮는다"],
+	["hidebag", {"leather": 5, "rope": 1}, 28.0, "등산 가방만은 못해도 넉넉하다"],
+	["furhat", {"fur": 1, "leather": 1}, 14.0, "귀까지 덮는다. 겨울에 덜 지친다"],
+	["furcoat", {"fur": 4, "leather": 2}, 32.0, "눈보라 속에서도 한참 버틴다"],
 ]
 
 
@@ -96,6 +112,9 @@ static func jobs(p: Player) -> Dictionary:
 	for m: Array in MATERIALS:
 		out["mat"].append({"name": Gear.label(m[0]) + (" %d개" % m[1] if m[1] > 1 else ""), "icon": m[0], "cost": m[2], "tools": m[3], "bench": m[4], "secs": m[5], "sound": m[6], "loud": 260.0 if m[6] == "hammer" else 80.0,
 			"note": m[7], "weld": "welder" in m[3], "done": func(_b: String) -> void: _make(p, m[0], m[1])})
+	for s: Array in SEWN:
+		out["wear"].append({"name": Gear.ARMORS[s[0]]["name"], "icon": "a:" + s[0], "cost": s[1], "tools": ["sew"], "secs": s[2], "sound": "step", "note": s[3],
+			"done": func(_b: String) -> void: _make(p, "a:" + s[0], 1)})
 	for i in Player.RECIPES.size():
 		var r: Dictionary = Player.RECIPES[i]
 		var id: String = r["id"]

@@ -15,6 +15,8 @@ const BLANK := {
 	"Z": {"type": "Z", "charge": 0.0, "live": false},              # 축전지. charge = 모아 둔 전기 (시설 하나가 쓰는 초)
 	"O": {"type": "O", "items": {}, "powered": false},              # 전축 (music.gd). items = 꽂아 둔 음반
 	"M": {"type": "M", "hp": 260.0, "rot": 0},                      # 망루 (carpentry.gd). rot = 사다리가 남쪽(0)인지 동쪽(1)인지
+	"Q": {"type": "Q", "heat": 0, "at": 0.0},                       # 모닥불 (woods.gd). at = 마지막으로 셈한 때
+	"I": {"type": "I", "rot": 0},                                  # 천막
 	"Y": {"type": "Y", "jobs": []},                                 # 건조대와 장독. jobs = [[만들 것, 수, 다 되는 때]]
 }
 const HOLDS := {"N": 120.0, "E": 45.0}          # 들어가는 무게 (kg)
@@ -37,6 +39,11 @@ const COOK: Array[Dictionary] = [
 	{"name": "감자 굽기", "need": {"potato": 1}, "make": {"bakedpotato": 1}},
 	{"name": "옥수수 삶기", "need": {"corn": 2, "water": 1}, "make": {"boiledcorn": 2}},
 	{"name": "호박죽 쑤기", "need": {"pumpkin": 1, "water": 1}, "make": {"porridge": 2}},
+	{"name": "버섯 굽기", "need": {"mushroom": 2}, "make": {"roastmush": 1}},
+	{"name": "버섯국 끓이기", "need": {"mushroom": 2, "greens": 1, "water": 1}, "make": {"soup": 2}},
+	{"name": "나물 무치기", "need": {"greens": 2}, "make": {"namul": 1}},
+	{"name": "도토리묵 쑤기", "need": {"acorn": 6, "water": 1}, "make": {"acornjelly": 2}},
+	{"name": "약초 달이기", "need": {"herb": 2, "water": 1}, "make": {"herbtea": 1}},
 ]
 const ALT: Array[String] = ["meat", "fish"]
 ## 말리고 삭히기. days = 걸리는 날
@@ -46,6 +53,8 @@ const KEEPING: Array[Dictionary] = [
 	{"name": "과일 말리기", "need": {"fruit": 2}, "make": "driedfruit", "n": 2, "days": 0.6},
 	{"name": "김치 담그기", "need": {"veg": 3}, "make": "kimchi", "n": 3, "days": 1.5},
 	{"name": "과일주 담그기", "need": {"fruit": 3, "bottle": 2}, "make": "fruitwine", "n": 2, "days": 3.0},
+	{"name": "가죽 말리기", "need": {"rawhide": 2}, "make": "leather", "n": 2, "days": 0.8},
+	{"name": "털가죽 말리기", "need": {"pelt": 1}, "make": "fur", "n": 1, "days": 0.8},
 	{"name": "퇴비 삭히기", "need": {"rotten": 3}, "make": "compost", "n": 2, "days": 1.0},
 ]
 const COOK_TIME := 6.0
@@ -151,7 +160,10 @@ func eat(id: String) -> String:
 	if e[0] >= 25:
 		player.stamina = player.max_stamina()
 		player.exhausted = false
-	if id in ["soup", "hotramen"]:
+	if id == "ginseng":
+		player.tired = maxf(0.0, player.tired - 40.0)
+		player.health = minf(player.health_cap(), player.health + 25.0)
+	if id in ["soup", "hotramen", "herbtea", "ginseng"]:
 		player.vit.warm_up()
 	if it.has("left"):
 		player.add_item(it["left"], 1)
@@ -367,11 +379,14 @@ class CookAsk extends Ask:
 	func stove() -> bool:
 		return cell.x >= 0
 
+	func camp() -> bool:
+		return world.facilities.get(cell, {}).get("type", "") == "Q"
+
 	func heat() -> int:
 		return int(world.facilities.get(cell, {}).get("heat", 0)) if stove() else player.stuff.get("butane", 0) * 4 + player.gas
 
 	func text() -> String:
-		var lines: Array[String] = ["화덕" if stove() else "휴대용 버너", "", "[ %s ]" % ("불씨가 남아 있다" if heat() > 0 else ("불이 꺼졌다" if stove() else "가스가 떨어졌다"))]
+		var lines: Array[String] = [("모닥불" if camp() else "화덕") if stove() else "휴대용 버너", "", "[ %s ]" % ("불씨가 남아 있다" if heat() > 0 else ("불이 꺼졌다" if stove() else "가스가 떨어졌다"))]
 		for i in dishes().size():
 			var c: Dictionary = dishes()[i]
 			lines.append("  %d   %s   ← %s%s" % [i + 1, c["name"], Homestead.need_text(c["need"]), "" if home.has_need(c["need"]) else "      (모자람)"])
@@ -385,10 +400,12 @@ class CookAsk extends Ask:
 		var all := Homestead.COOK.filter(func(c: Dictionary) -> bool: return stove() or not c.get("slow", false))
 		return all.slice(page * 8, page * 8 + 8)
 
-	func turned(_way: int) -> void:
-		page = 1 - page
+	func turned(way: int) -> void:
+		page = posmod(page + way, ceili(Homestead.COOK.filter(func(c: Dictionary) -> bool: return stove() or not c.get("slow", false)).size() / 8.0))
 
 	func pressed(n: int, _shift: bool) -> String:
+		if n == 9 and stove() and camp():
+			return Woods.feed(player, cell)
 		if n == 9 and stove():
 			if player.planks <= 0:
 				return "땔 판자가 없다"
@@ -423,7 +440,7 @@ class CookAsk extends Ask:
 
 	func alive() -> bool:
 		if stove():
-			return player.near_kind == "C" and player.near_cell == cell
+			return player.near_kind in ["C", "Q"] and player.near_cell == cell
 		if player.vehicle != null:
 			return Garage.homely(player.vehicle) and absf(player.vehicle.speed) < 5.0   # 살림차의 버너
 		return player.stuff.get("burner", 0) > 0 and not player.moving
@@ -561,10 +578,11 @@ class Chest extends RefCounted:
 
 
 func to_save() -> Dictionary:
-	return {"tapped": tapped}
+	return {"tapped": tapped, "picked": Woods.save_picked(world)}
 
 
 func from_save(d: Dictionary) -> void:
+	Woods.load_picked(world, d.get("picked", []))
 	tapped = {}
 	for k: String in d.get("tapped", {}):
 		tapped[k] = int(d["tapped"][k])

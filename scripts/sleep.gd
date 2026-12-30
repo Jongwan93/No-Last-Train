@@ -54,7 +54,7 @@ func lie_down(bed: Vector2i, soft: float = 0.0) -> String:
 		return "배가 고파서 잠이 안 온다"
 	if player.tired < ENOUGH and not cycle.is_night:
 		return "아직 안 졸리다"
-	_soft = soft if soft > 0.0 else float(BEDS.get(world.furniture.get(bed, {}).get("type", ""), COT))
+	_soft = soft if soft > 0.0 else float(BEDS.get(world.furniture.get(bed, {}).get("type", ""), Woods.TENT if world.facilities.get(bed, {}).get("type", "") == "I" else COT))
 	player.asleep = true
 	player.lying = world.center_of(bed) if soft <= 0.0 else player.position
 	player.building = false
@@ -95,7 +95,7 @@ func passes_by() -> bool:
 func _on_noise(pos: Vector2, radius: float) -> void:
 	if not player.asleep or _deep < 0.5 or pos.distance_to(player.position) > radius * 1.5:
 		return
-	if world.facilities.get(world.cell_of(pos), {}).get("type", "") == "G":
+	if world.facilities.get(world.cell_of(pos), {}).get("type", "") in ["G", "Q"]:
 		return
 	wake("무슨 소리에 잠이 깼다")
 
@@ -164,6 +164,8 @@ func _prowl(passed: float) -> void:
 				close = z
 	# 차 안은 문이 잠겨 있고, 커튼까지 치면 거의 못 알아채요.
 	var odds := PROWL if player.vehicle == null else (PROWL * (0.12 if player.vehicle.curtain else 0.5))
+	if Woods.tented(player):
+		odds *= 0.6                       # 천막 안은 겉에서 안 보여요
 	if close != null and randf() > pow(1.0 - odds, n):
 		close.alert(player.position)
 

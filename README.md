@@ -300,6 +300,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Build a house by hand: thin plank walls, windows you can shoot and climb through, doors, fences, floors, roofs you can walk on, stairs and lookout towers, all of which the dead can break down
 - [x] Bows and crossbows that hardly make a sound, arrows you carve and pull back out of the dead, and tripwires of tin cans, barbed wire lines and spike pits to set around your home
 - [x] Real farming: ten crops with their own seasons, seeds to find and save, watering, compost, bugs, birds and scarecrows, and plastic tunnels that carry a garden through the winter
+- [x] Life in the woods: footprints and blood trails to follow, hides to cure and sew into leather and fur clothes, seasonal mushrooms, herbs, berries and acorns to forage, and tents and campfires anywhere outdoors
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

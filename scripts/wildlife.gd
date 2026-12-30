@@ -110,7 +110,7 @@ func _populate() -> void:
 		if not at.is_finite():
 			continue
 		_wait[kind] = _rng.randf_range(h["wait"][0], h["wait"][1])
-		appear(kind, at, _rng.randi_range(h["n"][0], h["n"][1]))
+		Woods.trail(world, player.position, appear(kind, at, _rng.randi_range(h["n"][0], h["n"][1])))
 		return
 
 

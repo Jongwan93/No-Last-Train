@@ -132,6 +132,26 @@ const LIST := {
 	"casing": {"name": "빈 탄피", "weight": 0.008, "color": "d0a540", "group": "k", "note": "총을 쏜 자리에 떨어진다. 다시 채워 쓴다"},
 	"powder": {"name": "화약", "weight": 0.1, "color": "4a4a46", "group": "k", "price": 16, "rep": 10, "note": "폭죽을 뜯어도 조금 나온다"},
 	"lead": {"name": "납", "weight": 0.25, "color": "7a7f88", "group": "k", "price": 9, "rep": 0, "note": "녹여서 탄알을 만든다. 자동차 배터리 속에도 있다"},
+	# 숲에서 나는 것과 가죽 (woods.gd)
+	"mushroom": {"name": "밤색 버섯", "weight": 0.1, "color": "9a6a3c", "group": "d", "use": "먹기", "eat": [6, 2, -1], "risk": 0.12, "keep": 12000.0, "price": 9, "rep": 0, "note": "갓이 밤색이고 냄새가 구수하다. 구우면 맛있다"},
+	"badcap": {"name": "푸르스름한 버섯", "weight": 0.1, "color": "8a9a78", "group": "d", "use": "먹기", "eat": [5, 2, -8], "risk": 1.0, "keep": 12000.0, "note": "대에 고리가 있고 갓이 푸르스름하다. 영 꺼림칙하다"},
+	"greens": {"name": "산나물", "weight": 0.1, "color": "5f9a48", "group": "d", "use": "먹기", "eat": [6, 3, 0], "keep": 14000.0, "price": 6, "rep": 0, "note": "무치거나 국에 넣는다"},
+	"herb": {"name": "약초", "weight": 0.05, "color": "7aa86a", "group": "k", "price": 12, "rep": 0, "note": "달여 마시거나 찧어서 상처에 붙인다"},
+	"berry": {"name": "산딸기", "weight": 0.05, "color": "b02a48", "group": "d", "use": "먹기", "eat": [5, 5, 4], "keep": 9000.0, "price": 6, "rep": 0, "note": "새콤하다"},
+	"acorn": {"name": "도토리", "weight": 0.03, "color": "9a6c34", "group": "k", "price": 3, "rep": 0, "note": "떫어서 그냥은 못 먹는다. 묵을 쑨다"},
+	"ginseng": {"name": "산삼", "weight": 0.05, "color": "d8c08a", "group": "t", "use": "먹기", "eat": [6, 0, 16], "price": 260, "rep": 0, "say": "쓴맛이 온몸으로 퍼진다. 눈이 번쩍 뜨인다", "note": "평생 한 번 볼까 말까 한 것"},
+	"roastmush": {"name": "구운 버섯", "weight": 0.15, "color": "8a5a30", "group": "d", "use": "먹기", "eat": [20, 0, 6], "keep": 12000.0, "note": "소금만 있으면 더 바랄 게 없다"},
+	"namul": {"name": "나물 무침", "weight": 0.2, "color": "4f8a3c", "group": "d", "use": "먹기", "eat": [18, 4, 6], "keep": 12000.0, "note": "향긋하다"},
+	"acornjelly": {"name": "도토리묵", "weight": 0.3, "color": "8a6a4a", "group": "d", "use": "먹기", "eat": [24, 8, 6], "keep": 16000.0, "note": "탱글탱글하다"},
+	"herbtea": {"name": "약초 달인 물", "weight": 0.4, "color": "7a6a30", "group": "t", "use": "마시기", "eat": [2, 30, 4], "left": "bottle", "say": "쓰다. 몸속이 데워진다", "note": "감기와 언 몸에 듣는다"},
+	"poultice": {"name": "약초 찜질", "weight": 0.1, "color": "8ab07a", "group": "t", "use": "붙이기", "price": 14, "rep": 0, "note": "곪은 상처를 가라앉힌다. 소독약만은 못하다"},
+	"rawhide": {"name": "날가죽", "weight": 0.9, "color": "c09a82", "group": "k", "keep": 14400.0, "price": 10, "rep": 0, "note": "이틀 안에 건조대에 걸지 않으면 썩는다"},
+	"pelt": {"name": "날 털가죽", "weight": 0.9, "color": "8a6a4c", "group": "k", "keep": 14400.0, "price": 16, "rep": 0, "note": "이틀 안에 건조대에 걸지 않으면 썩는다"},
+	"leather": {"name": "가죽", "weight": 0.5, "color": "8a5c34", "group": "k", "price": 22, "rep": 0, "note": "반짇고리가 있으면 옷을 짓는다"},
+	"fur": {"name": "털가죽", "weight": 0.6, "color": "7a5c40", "group": "k", "price": 34, "rep": 0, "note": "겨울옷을 짓는다"},
+	"feather": {"name": "깃털", "weight": 0.01, "color": "a8acb4", "group": "k", "note": "화살에 단다"},
+	"sewkit": {"name": "반짇고리", "weight": 0.2, "color": "b84a5a", "group": "k", "price": 24, "rep": 0, "note": "바늘과 실, 골무. 옷을 짓고 깁는다"},
+	"tent": {"name": "천막", "weight": 4.2, "color": "5a7a52", "group": "o", "price": 90, "rep": 0, "note": "짓기 창(B)에서 골라 친다"},
 	"peg": {"name": "나무 의족", "weight": 1.0, "color": "a07848", "group": "o", "use": "달기", "note": "잃은 발 자리에 묶는다. 절뚝거리지만 뛸 수는 있다"},
 }
 
@@ -156,7 +176,7 @@ const LOOT := {
 }
 ## 씨앗이 나오는 곳: 씨앗마다 이 비율로 (farm.gd)
 const SEEDS := {"goods": 0.02, "planks": 0.05, "kitchen": 0.011, "food": 0.012, "locker": 0.006, "herbs": 0.02}
-const GROWING := {"planks": [["wateringcan", 0.1, 1], ["fertilizer", 0.14, 2], ["vinyl", 0.14, 2]], "goods": [["wateringcan", 0.02, 1], ["fertilizer", 0.03, 1], ["vinyl", 0.04, 1]], "parts": [["vinyl", 0.07, 1]]}
+const GROWING := {"planks": [["wateringcan", 0.1, 1], ["fertilizer", 0.14, 2], ["vinyl", 0.14, 2]], "goods": [["tent", 0.012, 1], ["sewkit", 0.02, 1], ["wateringcan", 0.02, 1], ["fertilizer", 0.03, 1], ["vinyl", 0.04, 1]], "parts": [["vinyl", 0.07, 1]], "clothes": [["sewkit", 0.09, 1]], "desk": [["sewkit", 0.03, 1]]}
 const LOOT_FAR := {
 	"medicine": [["cure", 0.02, 1], ["antibiotic", 0.08, 1], ["booster", 0.05, 1]],
 	"arms": [["cure", 0.012, 1]],

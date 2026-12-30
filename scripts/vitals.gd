@@ -298,8 +298,11 @@ func _daily(delta: float) -> float:
 			p.world.make_noise(p.position, 150.0)
 	# 눈보라 속에서는 몸이 얼어요. 바람을 막으면 천천히, 불 옆이나 땅속에서는 금방 녹아요
 	var icy: float = p.world.blizzard if not p.sheltered() and not p.world.away else 0.0
-	if icy > 0.05:
-		p.chill = minf(100.0, p.chill + 100.0 / 430.0 * icy * (1.0 + p.wet / 100.0) * (0.7 if p.worn.has("body") else 1.0) * delta)
+	if p.world.fireside:
+		p.chill = maxf(0.0, p.chill - 100.0 / 110.0 * delta)
+		p.wet = maxf(0.0, p.wet - 100.0 / 150.0 * delta)
+	elif icy > 0.05:
+		p.chill = minf(100.0, p.chill + 100.0 / 430.0 * icy * (1.0 + p.wet / 100.0) * (0.7 if p.worn.has("body") else 1.0) * (1.0 - 0.5 * p.warmth()) * delta)
 	else:
 		p.chill = maxf(0.0, p.chill - 100.0 / (150.0 if p.world.away or p.in_safe_zone else 320.0) * delta)
 	if p.chill > 78.0:
@@ -599,8 +602,8 @@ func attach(id: String) -> String:
 
 func use(id: String) -> String:
 	match id:
-		"disinfect":
-			return clean("")
+		"disinfect", "poultice":
+			return clean("", id)
 		"hook", "peg":
 			return attach(id)
 		"thermometer":
@@ -635,7 +638,9 @@ func use(id: String) -> String:
 
 
 ## 상처를 소독해요. part가 비어 있으면 가장 많이 곪은 곳부터
-func clean(part: String) -> String:
+func clean(part: String, with := "") -> String:
+	if with == "":
+		with = "disinfect" if p.stuff.get("disinfect", 0) > 0 or p.stuff.get("poultice", 0) <= 0 else "poultice"
 	if part == "":
 		var worst := 0.0
 		for id: String in p.wounds:
@@ -644,11 +649,15 @@ func clean(part: String) -> String:
 				part = id
 	if not p.wounds.has(part) or p.wounds[part]["kind"] == "bruise":
 		return "소독할 상처가 없다"
-	if p.stuff.get("disinfect", 0) <= 0:
+	if p.stuff.get(with, 0) <= 0:
 		return "소독약이 없다"
-	p.add_item("disinfect", -1)
-	p.wounds[part].erase("germ")
+	p.add_item(with, -1)
 	Sfx.play("pickup")
+	if with == "poultice":                # 약초는 덜 듣지만 상처도 조금 아물려요
+		p.wounds[part]["germ"] = maxf(0.0, p.wounds[part].get("germ", 0.0) - 45.0)
+		p.wounds[part]["sev"] *= 0.92
+		return "%s 찧은 약초를 붙였다. 시원하다" % (Body.PARTS[part]["name"] + "에")
+	p.wounds[part].erase("germ")
 	return "%s 소독했다. 눈물이 핑 돈다" % Items.ko(Body.PARTS[part]["name"], "을를")
 
 

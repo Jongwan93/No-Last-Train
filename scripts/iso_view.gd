@@ -718,6 +718,9 @@ func _draw_layer() -> void:
 		_draw_aftermath()
 	Stadium.draw_lines(self)
 	_draw_stains()
+	_m = _batch
+	Woods.draw_tracks(self)
+	_flush()
 	if storms != null and world.floors.now == 0:
 		_m = _batch
 		storms.draw_prints(self)
@@ -1001,6 +1004,15 @@ func _gather_strewn() -> void:
 		cells[Vector2i(k.x, k.y)] = true
 	for c: Vector2i in world.snares:
 		cells[c] = true
+	var fresh := false                 # 새 구역의 풀은 한 번에 한 구역씩만 셈해요
+	for s: Sector in world._sectors.values():
+		if s.wild_of != world.season:
+			if fresh:
+				_strewn_of = Vector2i(-1, -1)
+				continue
+			fresh = true
+		for c: Vector2i in Woods.grown(world, s):
+			cells[c] = true
 	for k: Vector3i in world.loot:
 		if k.z == 0:
 			cells[Vector2i(k.x, k.y)] = true
@@ -1159,6 +1171,8 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 		_draw_bridge(cell)
 	if not world.snares.is_empty() and world.snares.has(cell):
 		Snares.draw(self, cell, false)
+	if not sec.wild.is_empty() and sec.wild.has(cell) and world.floors.now == 0 and Woods.at(world, cell) != "":
+		Woods.draw_wild(self, cell, sec.wild[cell])
 	if t == ".":
 		if sec.paving[i] == Sector.PIER:
 			Boating.posts(self, cell)
@@ -2538,6 +2552,8 @@ func _ground_cell(x: int, y: int) -> bool:
 	var tile := world.tile_at(Vector2i(x, y))
 	if tile == "J":
 		tile = world.thing_at(Vector2i(x, y)).get("under", ".")
+	elif Homestead.BLANK.has(tile):              # 시설 밑의 땅은 그대로예요
+		tile = world._under.get(Vector2i(x, y), tile)
 	if tile == " ":
 		return false   # 아직 안 만들어진 먼 구역
 	if y < 0:
@@ -4464,6 +4480,9 @@ func _draw_box(cx: float, cy: float, r: float, h: float, base: Color) -> void:
 
 ## 거점 시설: 작업대, 발전기, 텃밭
 func _draw_facility(cell: Vector2i, t: String) -> void:
+	if t in ["Q", "I"]:
+		Woods.draw_camp(self, cell, world.facilities.get(cell, {}))
+		return
 	var cx := cell.x + 0.5
 	var cy := cell.y + 0.5
 	var f: Dictionary = world.facilities.get(cell, {})
@@ -5236,6 +5255,8 @@ func _draw_player() -> void:
 		pose = "aim"
 	if player.aiming and not player.dead:
 		_draw_aim()
+	if Woods.tented(player):
+		return
 	if player.asleep and Art.ready():
 		_player_art(player.lying, BED_TOP, Vector2(1, -0.5), "down", 1.0, false)
 		return

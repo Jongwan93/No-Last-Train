@@ -1043,6 +1043,7 @@ func _moved(to: Vector2, way: Vector2, speed: float) -> void:
 	anim_phase += d * (0.045 if fast else 0.075) * (14.0 / maxf(5.0, float(_k["body"])))
 	_face(way)
 	_step_on_trap()
+	Woods.step(self, way, d)
 
 
 ## 길을 찾아서 쫓아가요
@@ -1214,6 +1215,16 @@ func push(from_pos: Vector2, distance: float, seconds: float) -> void:
 		if not world.can_stand(next, _k["r"], 0):
 			break
 		position = next
+
+
+## 피가 빠져요 (woods.gd). 다 빠지면 쓰러져요
+func bleed(amount: float) -> void:
+	health -= amount
+	if health <= 0.0 and state != State.DEAD:
+		_fall()
+
+
+var trod := 0.0                   # 마지막 발자국에서 얼마나 걸었는지
 
 
 ## 쓰러진 짐승을 손질해요. blade = 날붙이가 있는지 (없으면 절반만 건져요). 나온 음식의 수를 돌려줘요

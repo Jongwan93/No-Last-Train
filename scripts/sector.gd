@@ -57,6 +57,8 @@ var paving := PackedByteArray()   # 바닥에 칠해진 것: 위의 ASPHALT, WAL
 var _paint: Array[Array] = []     # 다 지은 뒤에 칠할 것들 [네모, 무엇]
 var buildings: Array[Dictionary] = []
 var bid_base := 0                 # 지도에 올릴 때 받는 건물 번호의 시작값
+var wild := {}                    # 숲에 나 있는 버섯과 풀 (woods.gd). wild_of = 어느 철의 것인지
+var wild_of := -1
 var furniture := {}               # 칸 → 가구
 var loot := {}                    # Vector3i(x, y, 층) → 상자
 var traders: Array[Vector2i] = []
