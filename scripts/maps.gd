@@ -1,6 +1,8 @@
 class_name Maps
 extends Node
-## 지도 모으기. 전체 지도(M)에는 지도를 주운 도시와 그 둘레의 길, 그리고 내가 걸어 본 데만 그려져요.
+## 지도 모으기. 전체 지도(M)에는 지도를 주운 도시와 그 둘레의 땅, 그리고 내가 걸어 본 데만 그려져요.
+## 온 땅을 가장 가까운 도시끼리 빈틈없이 나눠 가져서, 도시의 지도를 다 모으면 사이의 들판까지 전부 밝혀져요.
+## 드물게 나오는 전국 지도("nationmap")는 온 땅의 모양과 길, 도시 이름을 한 번에 보여 줘요. 자세한 거리와 장소는 그 도시의 지도가 있어야 나와요.
 ## 지도는 책장, 계산대, 책상 같은 데서 나와요 (buildings.gd의 "citymap"). 집어 들면 어느 도시의 지도인지 정해져요.
 ## 새로 시작할 때 "처음부터 다 보인다"를 고르면 전부 보여요. 시작한 뒤에는 못 바꿔요.
 
@@ -16,6 +18,9 @@ var player: Player
 var open_all := false
 var known := {}                   # 도시 번호 (Region.towns의 몇 번째) → true
 var walked := {}                  # 지나온 구역 → true
+var nation := false               # 전국 지도를 주웠는지
+var _owner := PackedByteArray()   # 구역마다 그 땅이 그려진 도시의 번호
+var _lands: Array[Rect2i] = []    # 도시마다 그 지도가 닿는 네모 (구역)
 var _tick := 0.0
 
 
@@ -23,6 +28,9 @@ var _tick := 0.0
 func begin() -> void:
 	known.clear()
 	walked.clear()
+	nation = false
+	_owner.clear()
+	_lands.clear()
 	if world.plan == null:
 		return
 	if world.plan.home_town() >= 0:
@@ -43,27 +51,82 @@ func shows(key: Vector2i) -> bool:
 	if all() or walked.has(key):
 		return true
 	for i: int in known:
-		if _covers(world.plan.towns[i], key):
+		if covers(i, key):
 			return true
 	return false
 
 
-func _covers(t: Dictionary, key: Vector2i) -> bool:
+## 이 도시의 지도에 이 구역이 그려져 있는지: 다른 도시보다 가까운 땅은 모두, 그리고 이웃 땅으로 넘어간 둘레 조금
+func covers(town: int, key: Vector2i) -> bool:
+	var t: Dictionary = world.plan.towns[town]
+	if not world.plan.has(key):
+		return false
+	_share()
+	if _owner[key.y * Region.SW + key.x] == town:
+		return true
 	if world.plan.ports.has(key):
-		return world.plan.ports[key]["name"] == t["name"]      # 공항은 그 도시의 지도에 끝까지 그려져 있어요
+		return false              # 공항 같은 큰 시설은 한 도시의 지도에만 끝까지 그려져 있어요
 	var d := Vector2(key.x - int(t["x"]), key.y - int(t["y"])).length() - float(t["r"])
 	return d < AROUND or d < ROADS and world.plan.roads_at(key) != 0
 
 
-## 도시의 지도가 한가운데에서 몇 구역까지 닿는지
-func reach(t: Dictionary, more: int) -> int:
-	var r := int(t["r"]) + more
-	for one: Dictionary in world.plan.airports:
-		if one["name"] == t["name"]:
-			var a: Vector2i = one["at"] - Vector2i(t["x"], t["y"])
-			var b: Vector2i = a + one["size"]
-			r = maxi(r, maxi(maxi(absi(a.x), absi(b.x)), maxi(absi(a.y), absi(b.y))) + 1)
-	return r
+## 이 도시의 지도가 닿는 네모 (구역)
+func land(town: int) -> Rect2i:
+	_share()
+	return _lands[town]
+
+
+## 온 땅을 가장 가까운 도시에 나눠 줘요. 한 번만 해요.
+## 네모난 덩어리마다 가까울 수 있는 도시만 먼저 추려서, 구역마다 모든 도시를 재지 않아요.
+func _share() -> void:
+	if not _owner.is_empty():
+		return
+	const BLOCK := 8
+	var towns: Array[Dictionary] = world.plan.towns
+	var mids := PackedVector2Array()
+	var rims := PackedFloat32Array()
+	for t in towns:
+		mids.append(Vector2(t["x"], t["y"]))
+		rims.append(float(t["r"]))
+	var full := Rect2i(0, 0, Region.SW, Region.SH)
+	for i in towns.size():
+		var r := int(rims[i]) + ROADS
+		_lands.append(Rect2i(Vector2i(mids[i]) - Vector2i(r, r), Vector2i(r, r) * 2 + Vector2i.ONE).intersection(full))
+	_owner.resize(Region.SW * Region.SH)
+	for by in range(0, Region.SH, BLOCK):
+		for bx in range(0, Region.SW, BLOCK):
+			var mid := Vector2(bx, by) + Vector2.ONE * BLOCK * 0.5
+			var far := PackedFloat32Array()
+			var least := INF
+			for i in mids.size():
+				far.append(mid.distance_to(mids[i]) - rims[i])
+				least = minf(least, far[i])
+			var some := PackedInt32Array()
+			for i in mids.size():
+				if far[i] <= least + BLOCK * 1.4143:
+					some.append(i)
+			for y in range(by, mini(by + BLOCK, Region.SH)):
+				for x in range(bx, mini(bx + BLOCK, Region.SW)):
+					var best := some[0]
+					var gap := INF
+					for i in some:
+						var d := Vector2(x, y).distance_to(mids[i]) - rims[i]
+						if d < gap:
+							gap = d
+							best = i
+					_owner[y * Region.SW + x] = best
+					var box := _lands[best]
+					if not box.has_point(Vector2i(x, y)):
+						_lands[best] = box.merge(Rect2i(x, y, 1, 1))
+	# 도시의 이름이 붙은 공항과 역은 가까운 도시가 아니라 그 도시의 것이에요
+	var names := {}
+	for i in towns.size():
+		names[towns[i]["name"]] = i
+	for key: Vector2i in world.plan.ports:
+		var whose: int = names.get(world.plan.ports[key]["name"], -1)
+		if whose >= 0 and full.has_point(key):
+			_owner[key.y * Region.SW + key.x] = whose
+			_lands[whose] = _lands[whose].merge(Rect2i(key, Vector2i.ONE))
 
 
 func _process(delta: float) -> void:
@@ -105,18 +168,28 @@ func found(at: Vector2) -> String:
 	return "%s 지도" % world.plan.towns[town]["name"]
 
 
+## 전국 지도를 집어 들었어요. 이미 있으면 도시 지도 하나로 쳐요
+func found_nation(at: Vector2) -> String:
+	if nation:
+		return found(at)
+	nation = true
+	changed.emit()
+	return "전국 지도"
+
+
 func learn(town: int) -> void:
 	known[town] = true
 	changed.emit()
 
 
 func to_save() -> Dictionary:
-	return {"all": open_all, "known": known.keys(), "walked": walked.keys().map(func(k: Vector2i) -> int: return k.y * Region.SW + k.x)}
+	return {"all": open_all, "known": known.keys(), "nation": nation, "walked": walked.keys().map(func(k: Vector2i) -> int: return k.y * Region.SW + k.x)}
 
 
 func from_save(d: Dictionary) -> void:
 	begin()
 	open_all = bool(d.get("all", false))
+	nation = bool(d.get("nation", false))
 	for i: Variant in d.get("known", []):
 		known[int(i)] = true
 	for i: Variant in d.get("walked", []):

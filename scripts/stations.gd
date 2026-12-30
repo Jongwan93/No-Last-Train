@@ -679,7 +679,13 @@ static func _hall(s: Sector, rng: RandomNumberGenerator, one: Dictionary, c: int
 		_set_at(s, one, "bigboard", c + d, 104)
 	for d: int in [-23, 15]:
 		_set_at(s, one, "ticketwall", c + d, 80)
-	_set_at(s, one, "infodesk", c - 3 if c & 63 else c + 1, 90)
+	var info := c - 3 if c & 63 else c + 1
+	_set_at(s, one, "infodesk", info, 90)
+	if hash([one["name"], one["at"]]) % 3 == 0:      # 셋에 하나쯤은 안내소 앞에 전국 지도가 한 장 남아 있어요
+		for d in 6:
+			var spot := Airport.area(one, Rect2i(info + d, 96, 1, 1)).position
+			if s.has(spot) and Traces.pile(s, spot, {"nationmap": 1}, false):
+				break
 	for e: Array in [["railshopa", -48, 82], ["railshopb", 42, 82], ["railshopc", -68, 82], ["railshopa", 60, 82], ["railshopb", -48, 96], ["railshopc", 42, 96]]:
 		if _set_at(s, one, e[0], c + int(e[1]), e[2]):
 			Airport._pile(s, one, c + int(e[1]) + 2, int(e[2]) + 5, [{"food": 3, "water": 2}, {"soju": 2, "food": 2}, {"candle": 2, "battery": 1}][rng.randi_range(0, 2)], false)

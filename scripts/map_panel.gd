@@ -99,7 +99,7 @@ func _process(delta: float) -> void:
 		_stale = true
 	if _stale:
 		_stale = false
-		_far = ImageTexture.create_from_image(_full if maps.all() else _masked())
+		_far = ImageTexture.create_from_image(_full if maps.all() or maps.nation else _masked())
 	for t: int in _jobs.keys():
 		if WorkerThreadPool.is_task_completed(_jobs[t]):
 			WorkerThreadPool.wait_for_task_completion(_jobs[t])
@@ -114,27 +114,25 @@ func _masked() -> Image:
 	for key: Vector2i in maps.walked:
 		out.set_pixelv(key, _full.get_pixelv(key))
 	for i: int in maps.known:
-		var t: Dictionary = world.plan.towns[i]
-		var r := maps.reach(t, Maps.ROADS)
-		for y in range(maxi(0, int(t["y"]) - r), mini(Region.SH, int(t["y"]) + r + 1)):
-			for x in range(maxi(0, int(t["x"]) - r), mini(Region.SW, int(t["x"]) + r + 1)):
-				if maps._covers(t, Vector2i(x, y)):
+		var land := maps.land(i)
+		for y in range(land.position.y, land.end.y):
+			for x in range(land.position.x, land.end.x):
+				if maps.covers(i, Vector2i(x, y)):
 					out.set_pixel(x, y, _full.get_pixel(x, y))
 	return out
 
 
 ## 도시 하나를 자세히. 다른 일꾼이 그려요 (plan은 읽기만 해요)
 func _detail(town: int) -> void:
-	var t: Dictionary = world.plan.towns[town]
-	var r := maps.reach(t, Maps.AROUND)
-	var o := Vector2i(int(t["x"]) - r, int(t["y"]) - r)
-	var n := r * 2 + 1
-	var img := Image.create(n * FINE, n * FINE, true, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var key := o + Vector2i(x, y)
-			if world.plan.has(key) and maps._covers(t, key):
+	var land := maps.land(town)
+	var img := Image.create(land.size.x * FINE, land.size.y * FINE, true, Image.FORMAT_RGBA8)
+	for y in land.size.y:
+		for x in land.size.x:
+			var key := land.position + Vector2i(x, y)
+			if maps.covers(town, key):
 				paint_sector(world.plan, img, Vector2i(x, y) * FINE, key)
+			elif world.plan.has(key):
+				img.fill_rect(Rect2i(Vector2i(x, y) * FINE, Vector2i(FINE, FINE)), Color(_full.get_pixelv(key), 0.0))      # 안 비치지만, 줄여 볼 때 가장자리에 검은 금이 안 가게
 	img.generate_mipmaps()
 	_near[town] = img
 
@@ -242,12 +240,10 @@ func _paint() -> void:
 	v.draw_set_transform_matrix(to)
 	v.draw_texture_rect(_far, Rect2(0, 0, Region.SW, Region.SH), false)
 	for i in plan.towns.size():
-		var t: Dictionary = plan.towns[i]
 		if not maps.knows(i) or zoom < 3.2:
 			continue
-		var r := float(maps.reach(t, Maps.AROUND))
-		var at := to * Vector2(t["x"], t["y"])
-		if not room.grow(r * zoom).has_point(at):
+		var land := Rect2(maps.land(i))
+		if not room.intersects(to * land):
 			continue
 		if not _near.has(i):
 			if _jobs.size() < 2:
@@ -255,7 +251,7 @@ func _paint() -> void:
 				_jobs[i] = WorkerThreadPool.add_task(_detail.bind(i))
 			continue
 		if not _jobs.has(i) and _near[i] is ImageTexture:
-			v.draw_texture_rect(_near[i], Rect2(float(t["x"]) - r, float(t["y"]) - r, r * 2.0 + 1.0, r * 2.0 + 1.0), false)
+			v.draw_texture_rect(_near[i], land, false)
 	_paint_ways(plan)
 	_paint_rails(plan)
 	if underground != null and not underground.pipes.is_empty():
@@ -331,7 +327,7 @@ func _paint_marks(plan: Region, to: Transform2D, room: Rect2) -> void:
 	for i in plan.towns.size():
 		var t: Dictionary = plan.towns[i]
 		var grade: int = t["rank"]
-		if not maps.knows(i) or zoom < [4.5, 2.6, 0.0, 0.0][grade]:
+		if not (maps.nation or maps.knows(i)) or zoom < [4.5, 2.6, 0.0, 0.0][grade]:
 			continue
 		var at := to * Vector2(t["x"] + 0.5, t["y"] + 0.5)
 		if room.grow(120.0).has_point(at):

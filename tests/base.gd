@@ -506,6 +506,55 @@ func maps(m) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 3; var n := 0
 	for i in 1000: n += int(Buildings.roll(rng, "books", 0.5).has("citymap"))
 	ok(n > 50 and n < 160, "bookshelves hold maps: %d in 1000" % n)
+## 도시의 지도를 다 모으면 온 땅이 빈틈없이 밝혀지고, 전국 지도는 한 번에 온 땅의 모양과 도시 이름을 보여 줘요
+func atlas(m) -> void:
+	var a = m.maps; var plan = m.world.plan; var h = m.hud; var p = m.player; await wait(0.3)
+	var t0 := Time.get_ticks_msec(); a._share(); var took := Time.get_ticks_msec() - t0; ok(took < 700, "sharing out the land: %d ms" % took)
+	var wrong := 0; var some := RandomNumberGenerator.new(); some.seed = 5
+	for i in 400:
+		var k := Vector2i(some.randi() % Region.SW, some.randi() % Region.SH); var least := INF
+		for t in plan.towns: least = minf(least, Vector2(k.x - t["x"], k.y - t["y"]).length() - t["r"])
+		var t: Dictionary = plan.towns[a._owner[k.y * Region.SW + k.x]]; wrong += int(Vector2(k.x - t["x"], k.y - t["y"]).length() - t["r"] > least + 0.01 or not a.land(a._owner[k.y * Region.SW + k.x]).has_point(k))
+	ok(wrong == 0, "every place belongs to the nearest town, %d wrong" % wrong)
+	h.map._full = plan.map_image(); h.map._full.convert(Image.FORMAT_RGBA8)
+	var lit := func() -> int:
+		var data: PackedByteArray = h.map._masked().get_data(); var n := 0
+		for i in range(3, data.size(), 4): n += int(data[i] > 0)
+		return n
+	var before: int = lit.call(); var last := before; var grew := true
+	for i in plan.towns.size():
+		if i == 20 or i == 35: var now: int = lit.call(); grew = grew and now > last; last = now
+		a.learn(i)
+	ok(before < 336 * 336 / 5 and grew and lit.call() == 336 * 336, "from %d patches to all %d with all %d maps" % [before, lit.call(), plan.towns.size()])
+	ok(a.shows(Vector2i(0, 0)) and a.shows(Vector2i(335, 335)) and not a.shows(Vector2i(-1, 4)) and a.pick(plan.start_key) == -1, "to the corners, and no more to find")
+	# 전국 지도
+	a.begin(); var far: Dictionary = plan.towns[0]; var there := Vector2i(far["x"], far["y"]); ok(not a.nation and not a.shows(there), "blank again")
+	p.near_furniture = Vector2i(5, 5); var known: int = a.known.size(); ok(a.found_nation(p.position) == "전국 지도" and a.nation and a.known.size() == known and not a.knows(0), "the national map")
+	key(m, KEY_M); await wait(0.6); var img: Image = h.map._far.get_image(); ok(img.get_pixel(0, 0).a > 0.9 and img.get_pixel(335, 335).a > 0.9 and img.get_pixelv(there).a > 0.9, "shows all the land"); ok(not a.shows(there), "but the places of a city need its own map"); key(m, KEY_M)
+	var d: Dictionary = JSON.parse_string(JSON.stringify(a.to_save())); a.begin(); a.from_save(d); ok(a.nation, "comes back"); d.erase("nation"); a.from_save(d); ok(not a.nation, "an old save has none")
+	a.nation = true; ok(a.found_nation(p.position).ends_with("지도") and a.known.size() == known + 1, "a second one counts as a town map")
+	# 진짜로 바닥에서 주워요
+	for z in m.zombies.get_children(): z.queue_free()
+	a.begin(); p.near_furniture = Vector2i(-1, -1); p.position = m.world.center_of(yard(m, 3, 3) + Vector2i.ONE); await wait(0.1); m.world.drop_loot(m.world.cell_of(p.position), p.level, {"nationmap": 1})
+	var e := InputEventKey.new(); e.physical_keycode = KEY_F; e.keycode = KEY_F; e.pressed = true; Input.parse_input_event(e); Input.flush_buffered_events(); var said := [""]; p.message.connect(func(s): said[0] = s)
+	for i in 60: if not a.nation: await wait(0.1)
+	e = e.duplicate(); e.pressed = false; Input.parse_input_event(e); ok(a.nation and said[0].contains("전국 지도"), "picked up off the ground: " + said[0])
+	# 나오는 곳: 총기함과 무기고에서 드물게, 역 셋에 하나쯤의 안내소
+	var rng := RandomNumberGenerator.new(); rng.seed = 4; var got := [0, 0, 0]
+	for i in 3000:
+		got[0] += int(Buildings.roll(rng, "guns", 0.5).has("nationmap")); got[1] += int(Buildings.roll(rng, "arms", 0.5).has("nationmap")); got[2] += int(Buildings.roll(rng, "books", 0.5).has("nationmap"))
+	ok(got[0] in range(80, 170) and got[1] in range(100, 210) and got[2] == 0, "rare in armories: %s in 3000" % str(got))
+## 역의 안내소에 남은 전국 지도
+func atlasrail(_m) -> void:
+	var with := 0; var all := 0
+	for one in Region.new(777).grands.filter(func(o): return o["kind"] == "rail" and not o.has("small")):
+		all += 1; var due: bool = hash([one["name"], one["at"]]) % 3 == 0; var n := 0; if not due: continue
+		var p := Region.new(777); var size: Vector2i = one["size"]
+		for i in size.x * size.y:
+			var s := Sector.generate(p, one["at"] + Vector2i(i % size.x, i / size.x))
+			for k in s.loot: n += int(s.loot[k]["items"].has("nationmap"))
+		with += 1; ok(n == 1, "%s has %d" % [Airport.title(one), n])
+	ok(with >= 1 and with < all, "%d stations of %d" % [with, all])
 func key(m, code: int) -> void:
 	var e := InputEventKey.new(); e.physical_keycode = code; e.keycode = code; e.pressed = true; m._unhandled_input(e)
 func body(m) -> void:
