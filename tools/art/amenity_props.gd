@@ -1,4 +1,4 @@
-extends "sight_props.gd"
+extends "commons_props.gd"
 ## 어느 도시에나 있을 법한 시설들의 물건 (amenity.gd, fuel.gd ...). sight.py가 sight.png에 모아요. 화면에는 +u 끝과 +v 쪽 옆면이 보여요
 const TYRE := "24262a"
 const CHROME := "d6dcde"
@@ -56,6 +56,7 @@ func amenity() -> Dictionary:
 	out.merge(golf_things())
 	out.merge(aqua_things())
 	out.merge(camp_things())
+	out.merge(commons_things())
 	out.merge(sewer_things())
 	out.merge(highway_things())
 	return out

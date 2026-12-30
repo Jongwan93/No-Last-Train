@@ -89,6 +89,10 @@ const FURNITURE := {
 	"dryer": {"name": "건조기", "loot": "clothes"},
 	"foldtable": {"name": "빨래 개는 탁자", "loot": "clothes"},
 	"barberchair": {"name": "이발 의자와 거울", "loot": ""},
+	"drugshelf": {"name": "약 진열장", "loot": "medicine"},
+	"drugdesk": {"name": "조제대", "loot": "medicine"},
+	"herbwall": {"name": "약재장", "loot": "herbs"},
+	"herbtable": {"name": "약탕기와 작두", "loot": ""},
 	"loungesofa": {"name": "안락의자", "loot": ""},
 	# 공장 (plants.gd). 큰 기계는 앞 모퉁이 칸에 있고 나머지 칸은 mpart
 	"mpart": {"name": "기계", "loot": ""},
@@ -202,6 +206,10 @@ const TYPES := {
 		"roof": Color("6a8a94"), "wall": Color("dfe8ea"), "floor": Color("b8c8cc")},
 	"barber": {"name": "이발소", "sign": true, "most": 3, "split": 2, "rooms": ["barberhall", "storage"], "upper": ["storage", "oneroom"], "floors": [1, 2],
 		"roof": Color("7a4a42"), "wall": Color("e0d4c0"), "floor": Color("c8c0b0")},
+	"drugstore": {"name": "약국", "sign": true, "most": 3, "split": 2, "rooms": ["drughall", "storage"], "upper": ["clinic", "oneroom"], "floors": [1, 2],
+		"roof": Color("7a8f86"), "wall": Color("e8efec"), "floor": Color("ccd6d2")},
+	"herbshop": {"name": "한약방", "sign": true, "most": 2, "split": 2, "rooms": ["herbhall", "storage"], "upper": ["storage", "oneroom"], "floors": [1, 2],
+		"roof": Color("4a4a48"), "wall": Color("d8c8a8"), "floor": Color("8a6440")},
 	"restaurant": {"name": "음식점", "sign": true, "most": 4, "split": 2, "rooms": ["eatroom", "cookroom"], "upper": ["eatroom", "oneroom"], "floors": [1, 3],
 		"roof": Color("8a6a4a"), "wall": Color("c9b08a"), "floor": Color("8a6a50")},
 	"academy": {"name": "학원", "sign": true, "most": 7, "split": 1, "rooms": ["waitlobby", "classroom", "staffroom", "classroom"], "upper": ["classroom", "classroom", "staffroom", "classroom"], "floors": [3, 5],
@@ -867,6 +875,9 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 		"medicine":
 			if rng.randf() < 0.7:
 				items["bandage"] = rng.randi_range(1, 2)
+		"herbs":                       # 서랍마다 난수를 뽑아야 옆 서랍과 달라져요
+			if rng.randf() < 0.2:
+				items["bandage"] = 1
 		"goods":
 			for i in rng.randi_range(1, 2) + bonus:
 				var pick: String = ["food", "bandage", "plank", "scrap", "scrap"][rng.randi_range(0, 4)]

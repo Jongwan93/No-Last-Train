@@ -294,6 +294,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Something to do in every village: grind corn at the watermill and bake it two towns over, patch up a steam engine to boil water, search the horizon from the observatory, mend a stopped clock tower and live with the bell
 - [x] Portable generators: find one in a garage or build one, carry it home in both arms or in a trunk, fill it and pull the cord. Every house, fridge, workbench, turret and fuel pump within about twenty paces comes back to life. It drinks more the more you plug in, wears out, calls the dead, and will poison you if you run it indoors
 - [x] Choose where you wake up: any of the ten big cities, twelve towns or thirty villages, or leave it to chance. You pick the town, not the house; you come to beside a bed in some home there, and the danger grows with distance from it
+- [x] Cinemas, libraries, playgrounds, cemeteries, swimming pools and pharmacies, spread unevenly and never built the same way twice: a multiplex in one city, a drive-in in the next, burial mounds, above-ground vaults or a woodland cemetery, a sea pool or a drained one. Run a last film to lift your spirits or as bait, search the shelves, ride a swing, tend a grave or rob it, brew medicine at a herbalist
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

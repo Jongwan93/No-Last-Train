@@ -823,7 +823,60 @@ def barberfront(f, g, st):
         f.window(8, 9, 24, 41, st, "6a231f", 1.0, (0.5,), (0.5,), "4a4640", 0.45, "e4dccb")
 
 
+def drugfront(f, g, st):
+    """약국: 흰 타일에 초록 띠, 튀어나온 초록 십자, 약상자가 쌓인 진열창"""
+    f.rect(0, 0, W, f.h, "eef2f0"); plain(f, 0.04)
+    if g:
+        f.rect(0, 0, W, 24, "1f8a4c"); f.rect(0, 0, W, 1.4, "a8e0bc"); f.shade(0, 23, W, 24.2, 0.55)
+        lit = st == 3
+        f.glass(1.5, 27, 30.5, 63, 3 if lit else (0 if st in (1, 2) else st), "46625a", f.seed + 4, 0.35)
+        if st not in (4, 5):
+            k = 1.0 if lit else 0.64
+            cols = ["f8f8f4", "4a90c8", "e87a5a", "8ac0a0", "f0d060", "d86a8a"]
+            for row, y in enumerate((40.0, 50.5, 61.0)):
+                f.rect(2.4, y, 29.6, y + 1.0, dim("c8d8d2", k))
+                for i in range(9):
+                    n = (i * 5 + row * 3 + f.seed) % 7
+                    if n == 6:
+                        continue
+                    x = 3.0 + i * 2.95
+                    h = 5.0 + n % 3 * 1.4
+                    f.rect(x, y - h, x + 2.4, y, dim(cols[n % 6], k)); f.rect(x + 0.4, y - h * 0.62, x + 2.0, y - h * 0.4, dim(cols[(n + 2) % 6], k))
+        f.frame(1.5, 27, 30.5, 63, "f8fbf9", 1.0, (0.5,))
+        f.rect(12.6, 27.6, 19.4, 36.4, "ffffff"); f.rect(14.9, 28.6, 17.1, 35.4, "1f9a4c"); f.rect(13.4, 30.9, 18.6, 33.1, "1f9a4c")
+        f.rect(0, 64.5, W, 67, "1f8a4c"); ground_line(f)
+    else:
+        f.window(7, 9, 25, 41, st, "f8fbf9", 0.9, (0.5,), (0.5,), "3f5650", 0.5, "a8d0b8")
+
+
+def herbfront(f, g, st):
+    """한약방: 옻칠한 나무 살문, 회벽, 처마 밑에 매단 약봉지와 마른 풀"""
+    f.rect(0, 0, W, f.h, "e4d8bc"); plain(f, 0.05)
+    f.rect(0, 0, 1.8, f.h, "5a3822"); f.rect(30.2, 0, W, f.h, "5a3822")
+    if g:
+        f.rect(0, 0, W, 24, "3a2618"); f.rect(0, 0, W, 1.4, "7a5434"); f.shade(0, 23, W, 25.5, 0.5, 1.0)
+        lit = st == 3
+        f.rect(1.8, 33, 30.2, 63, "f0dca8" if lit else ("d8ccb0" if st in (0, 3) else "b8ac94"))
+        for x in np.arange(1.8, 30.4, 2.84):                  # 창호지 문의 살
+            f.rect(x - 0.28, 33, x + 0.28, 63, "4a2e1a")
+        for y in (36.5, 47.0, 48.6, 50.2, 59.5):
+            f.rect(1.8, y, 30.2, y + 0.6, "4a2e1a")
+        f.rect(15.4, 33, 16.6, 63, "3a2212"); f.rect(1.8, 32, 30.2, 33.2, "3a2212")
+        if st in (4, 5):
+            f.poly([(6, 38), (11, 37), (12, 45), (7, 47)], "17120c"); f.poly([(20, 51), (26, 50), (25, 58), (21, 58)], "17120c")
+        for i, x in enumerate((4.5, 9.0, 13.5, 18.5, 23.0, 27.5)):      # 매단 약봉지와 풀 묶음
+            f.rect(x - 0.15, 24.5, x + 0.15, 27, "8a2a20")
+            if i % 2:
+                f.poly([(x - 1.7, 33.5), (x - 0.4, 27), (x + 0.4, 27), (x + 1.7, 33.5), (x, 35)], "7a7a3c"); f.rect(x - 0.6, 28, x + 0.6, 28.7, "c8a860")
+            else:
+                f.rect(x - 1.7, 27, x + 1.7, 31.2, "f0e4c4"); f.rect(x - 0.25, 27, x + 0.25, 31.2, "b8382a"); f.rect(x - 1.7, 28.9, x + 1.7, 29.4, "b8382a")
+        slats(f, 1.8, 63, 30.2, 71, "5a3822", 3.2); ground_line(f)
+    else:
+        f.window(7, 12, 25, 40, st, "4a2e1a", 1.0, (0.25, 0.5, 0.75), (0.3, 0.6), "5a4a34", 0.4, "e8dcb8")
+
+
 STYLES = {
+    "drugfront": drugfront, "herbfront": herbfront,
     "washfront": washfront, "barberfront": barberfront,
     "conv": conv, "cafe": cafe, "bookshop": bookshop, "eatery": eatery, "chinahouse": chinahouse, "grillhouse": grillhouse,
     "pub": pub, "hostclub": hostclub, "singroom": singroom, "pczone": pczone, "tutor": tutor, "greengrocer": greengrocer,
@@ -901,8 +954,10 @@ SIGNS = {
 CIVIL_SIGNS = {
     "laundromat": [("24시 빨래방", "1f7f9e", "ffffff"), ("거품 세탁소", "f4fafa", "1f7f9e"), ("뽀송 코인세탁", "f7d24a", "1f4a5a"), ("하얀 세탁소", "2a4a7a", "ffffff")],
     "barber": [("삼거리 이발소", "f4efe2", "8a1f1a"), ("가위손 미용실", "2a1a2c", "ff9ac8"), ("신사 이발관", "1f2a3a", "e8cf95"), ("머리하는 집", "e8586a", "ffffff")],
+    "drugstore": [("새봄약국", "1f8a4c", "ffffff"), ("삼거리약국", "ffffff", "1a7a42"), ("큰사랑약국", "f4f8f4", "c8342a"), ("밤샘약국", "16324a", "9af0b8")],
+    "herbshop": [("백년 한약방", "2c1c12", "e8cf95"), ("약초마을", "e8dcbc", "4a2e1a"), ("감초당", "7a1f18", "f4e4b8"), ("다린 약 달인 약", "3a4a2c", "f0e4c0")],
 }
-CIVIL_STYLES = ["washfront", "barberfront"]
+CIVIL_STYLES = ["washfront", "barberfront", "drugfront", "herbfront"]
 
 
 MORE_SIGNS = {

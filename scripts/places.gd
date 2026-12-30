@@ -108,6 +108,7 @@ const LIST := {
 	"am_toll": {"name": "요금소", "how": "layout", "zombies": 0.7}, "am_rest": {"name": "휴게소", "how": "layout", "zombies": 1.0},
 	"am_icon": {"name": "랜드마크", "how": "layout", "zombies": 1.2},
 	"am_golf": {"name": "골프장", "how": "layout", "zombies": 0.6}, "am_mini": {"name": "미니 골프장", "how": "layout", "zombies": 0.8}, "am_aqua": {"name": "수족관", "how": "layout", "zombies": 1.0}, "am_campsite": {"name": "캠핑장", "how": "layout", "zombies": 0.5},
+	"am_cinema": {"name": "영화관", "how": "layout", "zombies": 1.1}, "am_books": {"name": "도서관", "how": "layout", "zombies": 0.9}, "am_playpark": {"name": "놀이터", "how": "layout", "zombies": 0.8}, "am_graves": {"name": "공동묘지", "how": "layout", "zombies": 0.9}, "am_swim": {"name": "수영장", "how": "layout", "zombies": 1.0},
 	"uc_gate": {"name": "대학 정문", "how": "layout", "zombies": 1.2}, "uc_yard": {"name": "대학 캠퍼스", "how": "layout", "zombies": 1.4}, "uc_back": {"name": "대학 캠퍼스", "how": "layout", "zombies": 1.2},
 	"ml_lot": {"name": "쇼핑몰 주차장", "how": "layout", "zombies": 0.9}, "ml_hall": {"name": "대형 쇼핑몰", "how": "layout", "zombies": 1.5},
 	"sc_elem": {"name": "초등학교", "how": "layout", "zombies": 1.2}, "sc_mid": {"name": "중학교", "how": "layout", "zombies": 1.2}, "sc_high": {"name": "고등학교", "how": "layout", "zombies": 1.2},

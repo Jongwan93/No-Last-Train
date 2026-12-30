@@ -3119,7 +3119,7 @@ func _storey_art(b: Dictionary, type: String, mat: String, right: bool, foot: Ve
 	# 간판: 세 칸짜리라서 칸마다 3분의 1씩 그려요.
 	var many_shops := type == "mall"        # 가게가 여럿인 건물은 네 칸마다 하나씩 달아요
 	var kind := _sign_kind(b, mix, at / 4, k)
-	if b.has("th") and Themes.SIGN.has(b["th"]) and Themes.GROUP.get(type, "") == "shop" and not type in ["laundromat", "barber"] and (mix / 3 + at / 4 * 5 + k * 7) % 10 < 7 and Art.signs(Themes.SIGN[b["th"]]) > 0:
+	if b.has("th") and Themes.SIGN.has(b["th"]) and Themes.GROUP.get(type, "") == "shop" and not type in ["laundromat", "barber", "drugstore", "herbshop"] and (mix / 3 + at / 4 * 5 + k * 7) % 10 < 7 and Art.signs(Themes.SIGN[b["th"]]) > 0:
 		kind = Themes.SIGN[b["th"]]
 	var many := Art.signs(kind)
 	if many == 0:

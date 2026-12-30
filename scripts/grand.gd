@@ -81,7 +81,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary, plan: Re
 			var what := floor_of[y * 64 + x] if x < 64 else 255
 			if x > 0 and what != floor_of[y * 64 + from]:
 				var was := floor_of[y * 64 + from]
-				if was != Airport.GRASS and was != KEEP and was != Harbor.WATER:
+				if was != Airport.GRASS and was != KEEP and not was in [Harbor.WATER, Commons.POOLW]:
 					s._paint.append([Rect2i(s.ox + from, s.oy + y, x - from, 1), Sector.ASPHALT if was in [Airport.ROAD, Airport.LOT] else Sector.WALK])
 				from = x
 			if x == 64:
@@ -89,7 +89,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary, plan: Re
 			var i := y * 64 + x
 			if what == KEEP:
 				continue
-			s.tiles[i] = "," if what == Airport.GRASS else ("~" if what == Harbor.WATER else ".")
+			s.tiles[i] = "," if what == Airport.GRASS else ("~" if what in [Harbor.WATER, Commons.POOLW] else ".")
 			if mask[i] == 1:
 				var c := Vector2i(s.ox + x, s.oy + y)
 				s.set_tile(c, "J")
@@ -203,7 +203,7 @@ static func tint(one: Dictionary, c: Vector2i) -> Color:
 	for b: Dictionary in book(one)["blocks"]:
 		if (b["r"] as Rect2i).has_point(p) and not b.has("lift"):
 			return Color(b.get("tint", "8a9094"))
-	return {Airport.GRASS: Color("7f9a5c"), Airport.ROAD: Color("8d8a80"), Airport.LOT: Color("9a978e"), Stations.BALLAST: Color("7d766b"), Harbor.WATER: Color("4f86a0"), Schools.SAND: Color("c8ae7e"), Schools.SOFT: Color("6aa06a"), Schools.TRACK: Color("b0563e"), Schools.TURF: Color("5f9048"), Shells.MUD: Color("94744e"), Fuel.TRASH: Color("8a8070"), Leisure.FAIR: Color("86ad58"), Leisure.GREEN: Color("a4cc70"), Leisure.DUST: Color("c0a070"), Leisure.DECK: Color("9a7650")}.get(surf(one, p.x, p.y), Color("c4bfb0"))
+	return {Airport.GRASS: Color("7f9a5c"), Airport.ROAD: Color("8d8a80"), Airport.LOT: Color("9a978e"), Stations.BALLAST: Color("7d766b"), Harbor.WATER: Color("4f86a0"), Schools.SAND: Color("c8ae7e"), Schools.SOFT: Color("6aa06a"), Schools.TRACK: Color("b0563e"), Schools.TURF: Color("5f9048"), Shells.MUD: Color("94744e"), Fuel.TRASH: Color("8a8070"), Commons.POOL: Color("a8d4e0"), Commons.POOLW: Color("4ab8d8"), Commons.CARPET: Color("7a3038"), Commons.TILE: Color("c4d8dc"), Leisure.FAIR: Color("86ad58"), Leisure.GREEN: Color("a4cc70"), Leisure.DUST: Color("c0a070"), Leisure.DECK: Color("9a7650")}.get(surf(one, p.x, p.y), Color("c4bfb0"))
 
 
 static func mask_at(one: Dictionary, c: Vector2i) -> int:
@@ -444,6 +444,35 @@ static func _low(one: Dictionary, sh: Dictionary, key: Vector2i, c: Vector2i, me
 
 # ---------------------------------------------------------------- 바닥
 
+## 수영장: 하늘빛 타일과 짙은 레인 줄. 북쪽과 서쪽 가장자리에는 안쪽 벽이 보여요. 물이 있으면 그 위에 맑은 물과 어른거리는 빛
+static func _pool(v: IsoView, x: int, y: int, one: Dictionary, p: Vector2i, pts: PackedVector2Array, near: Vector2, full: bool, h: int) -> void:
+	var base := Color("a4dcea") if full else Color("bcdce2")
+	var how: String = Commons.swim_of(one)
+	if how == "sea":                         # 바위를 막아 가둔 바닷물
+		base = Color("5f9a94")
+	elif p.y % 4 == 1 and how != "park":
+		base = base.lerp(Color("2f6f9a"), 0.5)
+	v._m.tiled(Art.at("floor_small"), pts, near, base.darkened(0.015 * (h % 3)))
+	if not full and h % 5 == 0:                 # 마른 바닥의 물때와 낙엽
+		v._m.poly(v._ellipse(v._iso_t(x + 0.5, y + 0.5), 14.0 + h % 9, 6.0 + h % 4), Color(0.35, 0.34, 0.2, 0.2))
+	var deep := 15.0 if not full else 7.0
+	for k in 2:
+		var c := Vector2i(x, y) + (Vector2i.UP if k == 0 else Vector2i.LEFT)
+		if surf(one, Airport.local(one, c).x, Airport.local(one, c).y) in [Commons.POOL, Commons.POOLW]:
+			continue
+		var a := pts[0]
+		var b := pts[1] if k == 0 else pts[3]
+		v._m.poly(PackedVector2Array([a, b, b + Vector2(0, deep), a + Vector2(0, deep)]), Color("7fb4c4") if k == 0 else Color("94c6d4"))
+		v._m.line(a, b, Color("eef8fa"), 2.6)
+		v._m.line(a + Vector2(0, deep), b + Vector2(0, deep), Color(0.1, 0.3, 0.4, 0.35), 1.6)
+	if full:
+		v._m.poly(pts, Color(0.1, 0.55, 0.72, 0.34 + 0.05 * sin(v._time * 0.7 + x * 0.6 + y * 0.5)))
+		if h % 3 == 0:                       # 어른거리는 빛의 그물
+			var g := v._iso_t(x + 0.5, y + 0.5) + Vector2(sin(v._time * 0.8 + x) * 5.0, cos(v._time * 0.6 + y) * 2.0)
+			v._m.line(g + Vector2(-11, 1), g + Vector2(-1, -3), Color(1, 1, 1, 0.26), 1.3)
+			v._m.line(g + Vector2(-1, -3), g + Vector2(10, 2), Color(1, 1, 1, 0.2), 1.3)
+
+
 ## 대리석, 광장의 돌, 승강장, 자갈. 길과 풀밭은 여느 땅처럼 그려요
 static func ground(v: IsoView, x: int, y: int, one: Dictionary) -> bool:
 	var what: int = sheet(one, Vector2i(x >> 6, y >> 6))["floor"][(y & 63) * 64 + (x & 63)]
@@ -501,6 +530,13 @@ static func ground(v: IsoView, x: int, y: int, one: Dictionary) -> bool:
 				var g := v._iso_t(x + (h >> 3) % 8 / 8.0, y + (h >> 6) % 8 / 8.0)
 				v._m.line(g, g + Vector2(2, -7), Color("5f8a3e", 0.8), 1.4)
 				v._m.line(g, g + Vector2(-3, -6), Color("6f9a48", 0.8), 1.4)
+		Commons.POOL, Commons.POOLW:
+			_pool(v, x, y, one, p, pts, near, what == Commons.POOLW, h)
+			return true
+		Commons.TILE:                    # 수영장 둘레의 작은 타일
+			v._m.tiled(Art.at("floor_small"), pts, near, Color("d2e6ea").darkened(blot + 0.02 * (h % 3)))
+		Commons.CARPET:                  # 영화관은 붉은 무늬, 도서관은 초록
+			v._m.tiled(Art.at("floor_pattern" if one["kind"] == "cinema" else "floor_carpet"), pts, near, Color("a8383e" if one["kind"] == "cinema" else "6f9a7c").darkened(blot + 0.02 * (h % 3)))
 		Leisure.GREEN:
 			v._m.tiled(Art.at("floor_bare"), pts, near, (Color("a8d474") if p.x / 2 % 2 else Color("a0cc6c")).darkened(blot + 0.01 * (h % 3)))
 		Leisure.DUST:

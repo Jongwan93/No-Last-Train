@@ -17,6 +17,7 @@ static func build(s: Sfx) -> void:
 	var bite := s._noise(0.07, 2.4, 0.5)
 	s.add("chew", s._stream(s._join(s._join(bite, s._noise(0.08, 1.0, 0.02)), bite), 0.3))
 	s.add("sizzle", s._stream(s._noise(0.9, 0.5, 0.95), 0.12))
+	s.add("whistle", s._stream(s._mix(s._tone(0.55, 2850.0, 2900.0, 0.8), s._tone(0.55, 2935.0, 2990.0, 0.8), 0.5), 0.3))      # 안전 요원의 호루라기: 가까운 두 음이 떨려요
 	s.add("crackle", s._stream(s._join(s._noise(0.05, 4.0, 0.8), s._join(s._noise(0.09, 1.0, 0.03), s._noise(0.05, 4.0, 0.9))), 0.4))
 	s.add("splash", s._stream(s._mix(s._noise(0.4, 1.8, 0.4), s._tone(0.2, 420.0, 180.0, 2.0), 0.3), 0.35))
 	# 불과 소화기

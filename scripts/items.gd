@@ -97,6 +97,7 @@ const LIST := {
 ## 뒤지는 곳마다 더 나오는 것들: [물건, 나올 비율, 가장 많이 몇 개]. far = 멀고 위험한 곳에서만 나오는 것들
 const LOOT := {
 	"medicine": [["soap", 0.12, 1], ["disinfect", 0.32, 2], ["painkiller", 0.32, 2], ["antibiotic", 0.12, 1], ["booster", 0.07, 1], ["shield", 0.05, 1], ["thermometer", 0.08, 1], ["saw", 0.03, 1]],
+	"herbs": [["painkiller", 0.34, 2], ["disinfect", 0.12, 1], ["antibiotic", 0.05, 1], ["booster", 0.05, 1], ["soap", 0.12, 1], ["soju", 0.1, 1]],
 	"kitchen": [["lighter", 0.07, 1], ["extinguisher", 0.03, 1], ["painkiller", 0.03, 1], ["glassbottle", 0.14, 2], ["can", 0.14, 2], ["ramen", 0.14, 2], ["water", 0.16, 2], ["bottle", 0.15, 2], ["butane", 0.06, 2], ["burner", 0.025, 1], ["soju", 0.08, 1]],
 	"snack": [["glassbottle", 0.1, 2], ["juice", 0.32, 3], ["water", 0.3, 3], ["soju", 0.08, 2]],
 	"food": [["glassbottle", 0.08, 1], ["water", 0.2, 2], ["juice", 0.12, 2], ["kimchi", 0.07, 1], ["rotten", 0.24, 2]],

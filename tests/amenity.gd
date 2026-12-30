@@ -51,6 +51,21 @@ const WANT := {
 	"rest": [Vector2i(19, 1), [Rect2i(10, 29, 44, 1), Rect2i(12, 36, 8, 2), Rect2i(24, 45, 10, 2), Rect2i(50, 36, 2, 6), Rect2i(46, 57, 10, 2)], ["foodcounter", "foodtable", "fuelisle", "atm"]],
 	"dump": [Vector2i(95, 9), [Rect2i(63, 60, 5, 30), Rect2i(126, 70, 5, 20), Rect2i(108, 14, 8, 4), Rect2i(90, 104, 6, 12)], ["compactor", "bintruck", "trashheap0", "ventpipe"]],
 }
+## 영화관과 수영장은 짜임새마다, 도서관은 큰 것과 작은 것, 놀이터와 묘지는 성격마다 달라요 (commons.gd)
+static func commons(one: Dictionary) -> Array:
+	var mood := Amenity.mood(one); var m := func(u: int, wide: int) -> int: return Commons._m(one, u, wide)
+	match one["kind"]:
+		"cinema": return {"plex": [Vector2i(35, 11), [Rect2i(13, 23, 40, 2), Rect2i(12, 30, 14, 2), Rect2i(28, 38, 14, 1), Rect2i(45, 46, 12, 4)], ["cinescreen", "projector", "seatrow", "popcorn"]], "palace": [Vector2i(34, 12), [Rect2i(20, 24, 24, 2), Rect2i(17, 45, 34, 3)], ["cinescreen", "projector", "seatrow", "showcase"]],
+			"small": [Vector2i(33, 12), [Rect2i(20, 23, 24, 1), Rect2i(19, 44, 26, 2)], ["cinescreen", "projector", "seatrow", "ticketbox"]], "drive": [Vector2i(35, 7), [Rect2i(30, 17, 9, 2), Rect2i(16, 48, 36, 2)], ["driveboard", "projector", "speakerpost", "popcorn"]]}[Commons.film_of(one)]
+		"books": return [Vector2i(34, 12), [Rect2i(29, 21, 5, 12), Rect2i(37, 24, 8, 2)], ["bookstack", "bookwall", "cardfile", "readtable", "bigglobe"]] if Commons.cosy(one) else [Vector2i(35, 12), [Rect2i(14, 21, 40, 2), Rect2i(13, 26, 16, 2), Rect2i(30, 37, 8, 2), Rect2i(46, 30, 10, 1)], ["bookstack", "bookwall", "cardfile", "frontdesk", "readstatue"]]
+		"playpark": return [Vector2i(35, 4), [Rect2i(m.call(18, 16), 26, 16, 1), Rect2i(m.call(46, 8), 19, 8, 2), Rect2i(m.call(46, 8), 35, 8, 2)], [Commons.centre(one), "swings", "merrygo", "springhorse", "seesaw"]]
+		"graves": return [Vector2i(64, 6), [Rect2i(78, 11, 4, 3), Rect2i(61, 50, 6, 40), Rect2i(20, 44, 90, 4), Rect2i(20, 84, 80, 4)], [Commons.TOMBS[mood][0][0], "filewall"]]
+	match Commons.swim_of(one):
+		"hall": return [Vector2i(34, 11), [Rect2i(26, 20, 18, 1), Rect2i(18, 26, 30, 1), Rect2i(53, 27, 5, 3), Rect2i(18, 48, 14, 1)], ["startblock", "lifechair", "showerwall", "chlorine", "gearrack"]]
+		"park": return [Vector2i(35, 5), [Rect2i(9, 39, 26, 2), Rect2i(14, 45, 6, 3)], ["bigslide", "lifechair", "lounger", "showerwall", "chlorine"]]
+		"lido": return [Vector2i(35, 5), [Rect2i(18, 32, 5, 2), Rect2i(18, 45, 14, 3), Rect2i(42, 45, 10, 3)], ["divetower", "lounger", "showerwall", "chlorine"]]
+		"dry": return [Vector2i(35, 5), [Rect2i(16, 22, 22, 5), Rect2i(14, 45, 6, 3)], ["trashheap1", "lifechair", "showerwall", "chlorine"]]
+	return [Vector2i(35, 5), [Rect2i(12, 40, 18, 1), Rect2i(14, 45, 6, 3)], ["lifechair", "lounger", "showerwall", "chlorine"]]
 ## 랜드마크는 도시마다 달라요 (icons.gd)
 const ICON := {
 	"그레이하버": [Vector2i(35, 6), [Rect2i(18, 14, 24, 3), Rect2i(30, 25, 9, 2), Rect2i(27, 29, 16, 2)], ["mkneedle", "infodesk", "queue"]],
@@ -78,13 +93,16 @@ const ICON := {
 func inside0(_m) -> void: await _inside(0)
 func inside1(_m) -> void: await _inside(1)
 func inside2(_m) -> void: await _inside(2)
+func inside3(_m) -> void: await _inside(3)
+func inside4(_m) -> void: await _inside(4)
+func inside5(_m) -> void: await _inside(5)
 func _inside(part: int) -> void:
 	var p := Region.new(777); var i := 0; var hits := {}
 	for one in p.grands:
 		if not Amenity.has(one["kind"]): continue
 		i += 1
-		if i % 3 != part: continue
-		var want: Array = (ICON[one["name"]] if one["kind"] == "icon" else WANT[one["kind"]]).duplicate(); var tiles := {}; var n := {}; var loot := 0; var notes := 0; var odd := 0; var slow := 0; var foes := 0
+		if i % 6 != part: continue
+		var want: Array = (ICON[one["name"]] if one["kind"] == "icon" else commons(one) if Amenity.KIND[one["kind"]][2] == "commons" else WANT[one["kind"]]).duplicate(); var tiles := {}; var n := {}; var loot := 0; var notes := 0; var odd := 0; var slow := 0; var foes := 0
 		if one["kind"] == "gas" and Fuel.small(one): want = [Vector2i(20, 4), [Rect2i(24, 28, 12, 5)], ["fuelold", "gasglobe"]]
 		for y in one["size"].y: for x in one["size"].x:
 			var t0 := Time.get_ticks_msec(); var s := Sector.generate(p, one["at"] + Vector2i(x, y)); slow = maxi(slow, Time.get_ticks_msec() - t0); loot += s.loot.size(); foes += s.foes.size() if "foes" in s else 0

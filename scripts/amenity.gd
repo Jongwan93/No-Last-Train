@@ -7,6 +7,7 @@ extends RefCounted
 ##   utility.gd  water 정수장, sewage 하수처리장, tv 방송국, mast 송신탑, care 요양원
 ##   roadside.gd toll 요금소, rest 휴게소 (고속도로를 놓을 때 자리를 잡아요)
 ##   icons.gd    icon 도시마다 하나씩 있는 커다란 랜드마크
+##   commons.gd  cinema 영화관, books 도서관, playpark 놀이터, graves 공동묘지, swim 수영장
 ##   leisure.gd  golf 골프장, mini 미니 골프장, aqua 수족관, camp 캠핑장
 ## 시내의 것은 빈 구역 하나를 쓰고, OUT에 있는 것은 도시 바깥의 들판에 크게 지어요.
 ## 이 파일은 다른 스레드에서도 돌아가니 노드를 건드리면 안 돼요.
@@ -19,43 +20,54 @@ const KIND := {
 	"water": ["정수장", 0.0, "utility"], "sewage": ["하수처리장", 0.0, "utility"], "tv": ["방송국", 0.55, "utility"], "mast": ["송신소", 0.0, "utility"], "care": ["요양원", 0.85, "utility"],
 	"golf": ["골프장", 0.0, "leisure"], "mini": ["미니 골프장", 0.7, "leisure"], "aqua": ["수족관", 0.6, "leisure"], "campsite": ["캠핑장", 0.0, "leisure"],
 	"icon": ["랜드마크", 0.25, "icons"],
+	"cinema": ["영화관", 0.5, "commons"], "books": ["도서관", 0.5, "commons"], "playpark": ["놀이터", 0.7, "commons"], "graves": ["공동묘지", 0.0, "commons"], "swim": ["수영장", 0.7, "commons"],
 }
 ## 바깥에 짓는 것 → [가로 구역, 세로 구역, 도시 끝에서 떨어질 거리의 최소와 최대]
-const OUT := {"dump": [3, 2, 2, 22], "water": [3, 2, 1, 20], "sewage": [3, 2, 1, 20], "mast": [1, 1, 3, 22], "golf": [3, 3, 1, 24], "campsite": [2, 2, 2, 24]}
+const OUT := {"dump": [3, 2, 2, 22], "water": [3, 2, 1, 20], "sewage": [3, 2, 1, 20], "mast": [1, 1, 3, 22], "golf": [3, 3, 1, 24], "campsite": [2, 2, 2, 24], "graves": [2, 2, 1, 20]}
 ## 도시 → 갈래마다의 수. 여기 없으면 그 도시에는 없는 거예요
 ##   법원은 큰 도시와 옛 도시에만, 주차 빌딩은 차가 넘치던 도시에만 있어요. 작은 산골 도시에는 은행도 없어요.
 ##   요양원은 큰 도시와 물 좋고 조용한 도시에만, 정수장은 물이 맑은 데에, 하수처리장은 크고 바다나 강을 낀 데에, 송신탑은 산골과 외딴 데에 있어요.
 ##   골프장은 여유 있는 다섯 도시에만, 수족관은 바다를 낀 데와 놀러 오는 도시에, 캠핑장은 숲과 호수와 산에 있어요.
+##   영화관은 돈과 사람이 도는 도시에 (서부와 바닷가 길가는 자동차 극장), 도서관은 오래되고 점잖은 도시에. 메이플턴과 던모어는 대학과 랜드마크에 이미 있고, 노름의 도시 레드필드와 거친 도시에는 없어요.
+##   놀이터는 아이들이 살던 도시에, 공동묘지는 오래된 도시의 바깥에, 수영장은 물이 귀한 데와 겨울이 긴 데에. 온천 도시 콜드워터와 호수 도시에는 필요 없어요.
 ##   밀브룩은 배로 다니는 도시, 콜드워터는 걸어 다니는 온천장이라 주유소가 없어요. 애쉬포드는 놀이공원의 도시라 지저분한 것을 두지 않아요.
 const CITY := {
-	"그레이하버": {"gas": 4, "junk": 1, "dump": 1, "hall": 1, "court": 1, "bank": 2, "carpark": 3, "water": 1, "sewage": 1, "tv": 1, "mast": 1, "care": 2, "aqua": 1, "icon": 1},
-	"애쉬포드": {"gas": 1, "hall": 1, "bank": 1, "carpark": 1, "aqua": 1},
-	"밀브룩": {"hall": 1, "court": 1, "bank": 1, "sewage": 1, "care": 1, "icon": 1},
-	"아이언턴": {"gas": 2, "junk": 2, "dump": 1, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "sewage": 1, "icon": 1},
-	"파인릿지": {"gas": 1, "hall": 1, "bank": 1, "carpark": 1, "water": 1, "care": 1, "golf": 1, "campsite": 1, "icon": 1},
-	"레드필드": {"gas": 3, "dump": 1, "hall": 1, "court": 1, "bank": 2, "carpark": 2, "sewage": 1, "tv": 1, "golf": 1, "mini": 1, "icon": 1},
-	"노스게이트": {"gas": 1, "hall": 1, "court": 1, "bank": 1, "water": 1, "care": 1, "icon": 1},
-	"스톤크릭": {"gas": 2, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "water": 1, "tv": 1, "care": 1, "icon": 1},
-	"메이플턴": {"gas": 1, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "water": 1, "tv": 1, "golf": 1, "icon": 1},
-	"포그헤이븐": {"gas": 2, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "sewage": 1, "golf": 1, "aqua": 1, "icon": 1},
-	"샌디코브": {"gas": 2, "hall": 1, "bank": 1, "mini": 1, "aqua": 1, "icon": 1},
-	"웨스트엔드": {"gas": 1, "junk": 1, "hall": 1, "court": 1, "bank": 1, "icon": 1},
-	"레이크뷰": {"gas": 1, "hall": 1, "bank": 1, "water": 1, "care": 1, "campsite": 1, "icon": 1},
-	"올드밀": {"gas": 1, "hall": 1, "mast": 1, "campsite": 1, "icon": 1},
-	"브라이어": {"gas": 1, "junk": 1, "hall": 1, "campsite": 1, "icon": 1},
+	"그레이하버": {"gas": 4, "junk": 1, "dump": 1, "hall": 1, "court": 1, "bank": 2, "carpark": 3, "water": 1, "sewage": 1, "tv": 1, "mast": 1, "care": 2, "aqua": 1, "icon": 1, "cinema": 2, "books": 1, "playpark": 2, "graves": 1, "swim": 1},
+	"애쉬포드": {"gas": 1, "hall": 1, "bank": 1, "carpark": 1, "aqua": 1, "books": 1},
+	"밀브룩": {"hall": 1, "court": 1, "bank": 1, "sewage": 1, "care": 1, "icon": 1, "books": 1, "playpark": 1},
+	"아이언턴": {"gas": 2, "junk": 2, "dump": 1, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "sewage": 1, "icon": 1, "cinema": 1, "playpark": 1, "graves": 1, "swim": 1},
+	"파인릿지": {"gas": 1, "hall": 1, "bank": 1, "carpark": 1, "water": 1, "care": 1, "golf": 1, "campsite": 1, "icon": 1, "books": 1, "playpark": 2, "graves": 1},
+	"레드필드": {"gas": 3, "dump": 1, "hall": 1, "court": 1, "bank": 2, "carpark": 2, "sewage": 1, "tv": 1, "golf": 1, "mini": 1, "icon": 1, "cinema": 1, "swim": 1},
+	"노스게이트": {"gas": 1, "hall": 1, "court": 1, "bank": 1, "water": 1, "care": 1, "icon": 1, "cinema": 1, "books": 1, "playpark": 1, "graves": 1},
+	"스톤크릭": {"gas": 2, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "water": 1, "tv": 1, "care": 1, "icon": 1, "cinema": 1, "books": 1, "playpark": 1, "graves": 1, "swim": 1},
+	"메이플턴": {"gas": 1, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "water": 1, "tv": 1, "golf": 1, "icon": 1, "cinema": 1, "swim": 1},
+	"포그헤이븐": {"gas": 2, "hall": 1, "court": 1, "bank": 1, "carpark": 1, "sewage": 1, "golf": 1, "aqua": 1, "icon": 1, "cinema": 1, "books": 1, "playpark": 1, "graves": 1, "swim": 1},
+	"샌디코브": {"gas": 2, "hall": 1, "bank": 1, "mini": 1, "aqua": 1, "icon": 1, "cinema": 1, "playpark": 1, "swim": 1},
+	"웨스트엔드": {"gas": 1, "junk": 1, "hall": 1, "court": 1, "bank": 1, "icon": 1, "cinema": 1, "playpark": 1, "graves": 1},
+	"레이크뷰": {"gas": 1, "hall": 1, "bank": 1, "water": 1, "care": 1, "campsite": 1, "icon": 1, "books": 1, "playpark": 1, "graves": 1},
+	"올드밀": {"gas": 1, "hall": 1, "mast": 1, "campsite": 1, "icon": 1, "playpark": 1},
+	"브라이어": {"gas": 1, "junk": 1, "hall": 1, "campsite": 1, "icon": 1, "playpark": 1},
 	"콜드워터": {"hall": 1, "water": 1, "care": 1, "icon": 1},
-	"하츠빌": {"gas": 1, "hall": 1, "bank": 1, "icon": 1},
-	"던모어": {"gas": 1, "hall": 1, "court": 1, "care": 1, "icon": 1},
-	"엘름허스트": {"gas": 1, "hall": 1, "campsite": 1, "icon": 1},
-	"폭스런": {"gas": 2, "dump": 1, "hall": 1, "mast": 1, "campsite": 1, "icon": 1},
-	"글렌데일": {"gas": 1, "hall": 1, "bank": 1, "mast": 1, "golf": 1, "campsite": 1, "icon": 1},
-	"헤이즐턴": {"gas": 1, "junk": 1, "dump": 1, "hall": 1, "carpark": 1, "icon": 1},
+	"하츠빌": {"gas": 1, "hall": 1, "bank": 1, "icon": 1, "cinema": 1, "books": 1, "playpark": 1, "swim": 1},
+	"던모어": {"gas": 1, "hall": 1, "court": 1, "care": 1, "icon": 1, "graves": 1, "swim": 1},
+	"엘름허스트": {"gas": 1, "hall": 1, "campsite": 1, "icon": 1, "books": 1, "playpark": 1, "graves": 1},
+	"폭스런": {"gas": 2, "dump": 1, "hall": 1, "mast": 1, "campsite": 1, "icon": 1, "cinema": 1},
+	"글렌데일": {"gas": 1, "hall": 1, "bank": 1, "mast": 1, "golf": 1, "campsite": 1, "icon": 1, "books": 1, "playpark": 1, "graves": 1},
+	"헤이즐턴": {"gas": 1, "junk": 1, "dump": 1, "hall": 1, "carpark": 1, "icon": 1, "cinema": 1, "swim": 1},
 }
 const VILLAGE := {
-	"윈터셋": {"gas": 1}, "블랙우드": {"gas": 1, "junk": 1}, "이스트포트": {"gas": 1}, "선셋베이": {"gas": 1}, "버치우드": {"gas": 1, "campsite": 1}, "리버사이드": {"gas": 1},
-	"코퍼힐": {"junk": 1}, "플레전트": {"gas": 1}, "호손": {"gas": 1}, "베이커스필": {"gas": 1}, "스프링데일": {"gas": 1}, "애플턴": {"gas": 1},
-	"페어뷰": {"mast": 1}, "하이랜드": {"mast": 1}, "노스필드": {"mast": 1},
-	"실버레이크": {"campsite": 1}, "오크헤이븐": {"campsite": 1}, "시더폴스": {"campsite": 1}, "그린밸리": {"campsite": 1},
+	"서머셋": {"swim": 1},
+	"크레스트뷰": {"books": 1},
+	"라임스톤": {"graves": 1},
+	"메도우브룩": {"playpark": 1},
+	"화이트록": {"swim": 1},
+	"체스터필드": {"books": 1},
+	"로즈힐": {"playpark": 1},
+	"킹스포드": {"books": 1},
+	"윈터셋": {"gas": 1, "graves": 1}, "블랙우드": {"gas": 1, "junk": 1, "graves": 1}, "이스트포트": {"gas": 1}, "선셋베이": {"gas": 1, "cinema": 1}, "버치우드": {"gas": 1, "campsite": 1}, "리버사이드": {"gas": 1},
+	"코퍼힐": {"junk": 1}, "플레전트": {"gas": 1, "cinema": 1}, "호손": {"gas": 1}, "베이커스필": {"gas": 1}, "스프링데일": {"gas": 1}, "애플턴": {"gas": 1, "playpark": 1},
+	"페어뷰": {"mast": 1}, "하이랜드": {"mast": 1, "books": 1}, "노스필드": {"mast": 1},
+	"실버레이크": {"campsite": 1, "books": 1}, "오크헤이븐": {"campsite": 1}, "시더폴스": {"campsite": 1, "playpark": 1}, "그린밸리": {"campsite": 1, "playpark": 1},
 }
 
 
@@ -157,6 +169,7 @@ static func book(one: Dictionary) -> Dictionary:
 		"offices": return Offices.book(one)
 		"utility": return Utility.book(one)
 		"leisure": return Leisure.book(one)
+		"commons": return Commons.book(one)
 		"roadside": return Roadside.book(one)
 		"icons": return Icons.book(one)
 	return blank()
@@ -168,6 +181,7 @@ static func lay(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
 		"offices": Offices.lay(s, rng, one)
 		"utility": Utility.lay(s, rng, one)
 		"leisure": Leisure.lay(s, rng, one)
+		"commons": Commons.lay(s, rng, one)
 		"roadside": Roadside.lay(s, rng, one)
 		"icons": Icons.lay(s, rng, one)
 
