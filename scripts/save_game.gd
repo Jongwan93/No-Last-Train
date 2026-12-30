@@ -23,7 +23,10 @@ static func delete() -> void:
 static func write(main: Node) -> bool:
 	var spots: Array = []
 	for z: Zombie in main.zombies.get_children():
-		spots.append([z.position.x, z.position.y, z.kind, z.runs])
+		var spot: Array = [z.position.x, z.position.y, z.kind, z.runs]
+		if z.has_meta("nest"):             # 어느 마을에 살던 놈인지. 없으면 불러온 뒤 떠날 때 잊혀요
+			spot.append_array([z.get_meta("nest").x, z.get_meta("nest").y, z.dozing])
+		spots.append(spot)
 	var data := {
 		"version": VERSION,
 		"era": Era.id,
@@ -158,5 +161,8 @@ static func read(main: Node) -> bool:
 		var z: Zombie = main.make_zombie_at(Vector2(spot[0], spot[1]), String(spot[2]) if spot.size() > 2 else "walker")
 		if spot.size() > 3:
 			z.runs = bool(spot[3])
+		if spot.size() > 6:
+			z.set_meta("nest", Vector2i(int(spot[4]), int(spot[5])))
+			z.dozing = bool(spot[6])
 	main.player.settle()
 	return true

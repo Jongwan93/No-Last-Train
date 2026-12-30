@@ -2011,20 +2011,38 @@ func _stream_zombies() -> void:
 	# 멀어진 구역의 좀비를 거두면서 수를 세요. 풀어 둔 구역 밖으로 흘러나간 놈도 치워요.
 	for z: Zombie in zombies.get_children():
 		var key := world.sector_key(world.cell_of(z.position))
-		if far.has(key):
-			if z.has_meta("nest") and z.get_meta("nest") == key:
-				var c := world.cell_of(z.position)
-				_nests[key].append([c.x, c.y, z.kind + ("~" if z.dozing else "")])
-			elif not z.has_meta("cell"):
-				far[key] += 1
-		elif _zactive.has(key) or _cheb(key, pk) < 3:
+		if not far.has(key) and (_zactive.has(key) or _cheb(key, pk) < 3):
 			continue
+		var home: Vector2i = z.get_meta("nest", Vector2i(-99, -99))
+		if _nests.has(home) and _cheb(home, key) <= 1:
+			_nests[home].append(_nest_note(z, home))      # 옆 동네로 조금 흘러나갔어도 제 마을로 돌아가요
+		elif far.has(key) and not z.has_meta("cell"):
+			far[key] += 1
 		zombies.remove_child(z)
 		z.queue_free()
 	var day: int = cycle.day if cycle != null else 1
 	for key: Vector2i in far:
 		_zpop[key] = [far[key], day]
 		_zactive.erase(key)
+
+
+## 두고 떠난 마을 좀비 [x, y, 종류, 1]. 끝의 1은 벌써 한 번 풀렸던 놈이라는 표시예요
+func _nest_note(z: Zombie, home: Vector2i) -> Array:
+	var o := home * Region.S
+	var c := world.cell_of(z.position).clamp(o, o + Vector2i(Region.S - 1, Region.S - 1))
+	return [c.x, c.y, z.kind + ("^" if z.level == 1 else ("~" if z.dozing else "")), 1]
+
+
+## at에서 가장 가까운, 이 구역 안의 설 수 있는 칸. 없으면 (-1, -1)
+func _nest_spot(key: Vector2i, at: Vector2i, up: int) -> Vector2i:
+	var box := Rect2i(key * Region.S, Vector2i(Region.S, Region.S))
+	for r in 24:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var c := at + Vector2i(dx, dy)
+				if maxi(absi(dx), absi(dy)) == r and box.has_point(c) and world.walkable(c, up):
+					return c
+	return Vector2i(-1, -1)
 
 
 func _activate(key: Vector2i) -> void:
@@ -2047,7 +2065,11 @@ func _activate(key: Vector2i) -> void:
 	for f: Array in nest:
 		var at := Vector2i(int(f[0]), int(f[1]))
 		var up := int(String(f[2]).ends_with("^"))      # 고가 위에 있는 놈 (highway.gd)
-		if randf() > 0.35 + Difficulty.zombie_count / 110.0 or not world.walkable(at, up):
+		if f.size() > 3:                               # 두고 떠났던 놈은 하나도 빠짐없이 돌아와요
+			at = _nest_spot(key, at, up)
+			if at.x < 0:
+				continue
+		elif randf() > 0.35 + Difficulty.zombie_count / 110.0 or not world.walkable(at, up):
 			continue
 		var z := _make_zombie(at, String(f[2]).trim_suffix("~").trim_suffix("^"))
 		z.level = up

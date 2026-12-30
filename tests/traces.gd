@@ -125,6 +125,23 @@ func heap(m) -> void:
 	m.world.take_thing(c + Vector2i(4, 4)); ok(m.world.tile_at(c + Vector2i(4, 4)) == ".", "the ground came back")
 func tap(k: int, down: bool) -> InputEventKey:
 	var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; return e
+## 마을에 두고 떠난 좀비는 몇 번을 갔다 와도, 옆 구역으로 흘러나갔어도, 저장했다 불러와도 그대로예요
+func villagers(m) -> void:
+	var of := func(key) -> Array: return m.zombies.get_children().filter(func(z): return z.get_meta("nest", Vector2i(-1, -1)) == key)
+	var k: Vector2i = await at_site(m, "village", Vector2i(60, 60)); var p = m.player; var here: Vector2 = p.position
+	m.cycle.set_process(false); m.zombies.process_mode = Node.PROCESS_MODE_DISABLED; var n: int = of.call(k).size(); ok(n >= 5, "%d villagers" % n)
+	var was := Difficulty.zombie_count; Difficulty.zombie_count = 10       # 전에는 적게 두면 올 때마다 절반이 사라졌어요
+	for i in 3: await leave(m); ok(of.call(k).is_empty(), "gone from sight"); await back(m); ok(of.call(k).size() == n, "trip %d: %d of %d" % [i + 1, of.call(k).size(), n])
+	# 하나는 옆 구역으로 흘러나가고, 하나는 벽 속 칸에 적혔고, 하나는 죽어요
+	var all: Array = of.call(k); var out := Vector2i(-1, -1)
+	for y in 64: if out.x < 0 and m.world.walkable(k * 64 + Vector2i(66, y), 0): out = k * 64 + Vector2i(66, y)
+	ok(out.x >= 0 and m.world.sector_key(out) != k, "a spot next door"); all[0].position = m.world.center_of(out); all[1].queue_free(); m.zombies.remove_child(all[1])
+	await leave(m); m._nests[k][0][0] = k.x * 64; await back(m); ok(of.call(k).size() == n - 1, "one strayed, one killed: %d of %d" % [of.call(k).size(), n])
+	ok(of.call(k).all(func(z): return m.world.sector_key(m.world.cell_of(z.position)) == k), "all at home again")
+	# 저장하고 불러온 뒤에
+	all = of.call(k); all[0].dozing = true; ok(SaveGame.write(m) and SaveGame.read(m), "saved"); m.zombies.process_mode = Node.PROCESS_MODE_DISABLED; await wait(0.3)
+	ok(of.call(k).size() == n - 1 and of.call(k).filter(func(z): return z.dozing).size() == 1, "loaded with their village: %d" % of.call(k).size())
+	p.position = here; await leave(m); await back(m); ok(of.call(k).size() == n - 1, "and still there after leaving: %d" % of.call(k).size()); Difficulty.zombie_count = was
 ## 버려진 마을: 한쪽이 뚫려 있고, 메우면 거점이 돼요
 func village(m) -> void:
 	var k: Vector2i = await at_site(m, "village", Vector2i(60, 60))

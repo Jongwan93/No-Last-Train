@@ -171,6 +171,7 @@ func mood(m) -> void:
 	p.set_process(false); m.cycle.set_process(false)
 	var c := yard(m, 8, 1); p.position = w.center_of(c)
 	var z = m.make_zombie_at(w.center_of(c + Vector2i(5, 0))); z.set_process(false)   # 240 떨어진 곳
+	z._stats = z._stats.duplicate(); z._stats["sight"] = 1.0      # 놈마다 눈이 달라서 보통 눈으로 맞춰요
 	w.darkness = 0.0; w.fog = 0.0; ok(z._can_see(240.0), "clear day: seen")
 	w.fog = 1.0; ok(not z._can_see(240.0), "fog hides me")
 	w.fog = 0.0; w.darkness = 1.0; p.light_on = true; ok(z._can_see(240.0), "torch gives me away")
