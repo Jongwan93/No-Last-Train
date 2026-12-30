@@ -1379,6 +1379,8 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 	for t: Array in d["broken"]:
 		broken[Vector2i(int(t[0]), int(t[1]))] = true
 	s.extra = {"facilities": fac, "traps": traps, "bhp": bhp, "under": under, "broken": broken, "left": float(d.get("left", -1.0))}
+	if not d.get("own", {}).is_empty():
+		s.extra["own"] = Carpentry.read(d["own"])
 	s._pave()
 	if d.has("pave"):
 		var raw := Marshalls.base64_to_raw(String(d["pave"])).decompress(S * S, FileAccess.COMPRESSION_DEFLATE)

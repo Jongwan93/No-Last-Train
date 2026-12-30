@@ -51,6 +51,7 @@ var _open := -1   # 지금 플레이어가 들어가 있는 건물 번호 (지�
 
 var lift_open := Vector2i(-1, -1)  # 문이 열려 있는 승강기 (lift.gd가 정해요)
 var rooms: Rooms                  # 들어가 있는 건물의 방과 얇은 벽
+var built: Carpentry.Look           # 내가 지은 벽과 지붕을 그려요 (carpentry.gd)
 var _looks := {}                   # 들어가 있는 층의 칸 → 생김새 (Interiors.LOOKS의 이름)
 var _looks_of := Vector2i(-1, -1)  # 그것이 어느 건물의 몇 층인지
 var _soft: GradientTexture2D       # 불과 연기를 그리는 부드러운 동그라미
@@ -128,6 +129,7 @@ const FURN_ART := {
 
 func _ready() -> void:
 	rooms = Rooms.new(self, world)
+	built = Carpentry.Look.new(self)
 	add_to_group("fx_view")
 	if Art.ready() and Art.beasts != null:
 		# 짐승 그림은 다른 장에 있어요. 무늬 자리의 x가 2부터면 그쪽에서 가져와요 (한 번에 다 그릴 수 있게)
@@ -147,6 +149,7 @@ func _ready() -> void:
 		both.set_shader_parameter("civil", Art.civil)
 		both.set_shader_parameter("mark", Art.mark)
 		both.set_shader_parameter("armed", Art.armed)
+		both.set_shader_parameter("hand", Art.own)
 		material = both
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world.changed.connect(_forget)
@@ -171,9 +174,10 @@ uniform sampler2D sight : filter_linear_mipmap;
 uniform sampler2D civil : filter_linear_mipmap;
 uniform sampler2D mark : filter_linear_mipmap;
 uniform sampler2D armed : filter_linear_mipmap;
+uniform sampler2D hand : filter_linear_mipmap;
 varying vec4 own;
 void vertex() { own = COLOR; }
-void fragment() { if (UV.x > 25.5) COLOR = own * texture(armed, UV - vec2(26.0, 0.0)); else if (UV.x > 23.5) COLOR = own * texture(mark, UV - vec2(24.0, 0.0)); else if (UV.x > 21.5) COLOR = own * texture(civil, UV - vec2(22.0, 0.0)); else if (UV.x > 19.5) COLOR = own * texture(sight, UV - vec2(20.0, 0.0)); else if (UV.x > 17.5) COLOR = own * texture(harbor, UV - vec2(18.0, 0.0)); else if (UV.x > 15.5) COLOR = own * texture(street, UV - vec2(16.0, 0.0)); else if (UV.x > 13.5) COLOR = own * texture(base, UV - vec2(14.0, 0.0)); else if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
+void fragment() { if (UV.x > 27.5) COLOR = own * texture(hand, UV - vec2(28.0, 0.0)); else if (UV.x > 25.5) COLOR = own * texture(armed, UV - vec2(26.0, 0.0)); else if (UV.x > 23.5) COLOR = own * texture(mark, UV - vec2(24.0, 0.0)); else if (UV.x > 21.5) COLOR = own * texture(civil, UV - vec2(22.0, 0.0)); else if (UV.x > 19.5) COLOR = own * texture(sight, UV - vec2(20.0, 0.0)); else if (UV.x > 17.5) COLOR = own * texture(harbor, UV - vec2(18.0, 0.0)); else if (UV.x > 15.5) COLOR = own * texture(street, UV - vec2(16.0, 0.0)); else if (UV.x > 13.5) COLOR = own * texture(base, UV - vec2(14.0, 0.0)); else if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
 
 
 ## 쓰러져 있는 것들의 자리 (까마귀가 모여요)
@@ -542,6 +546,7 @@ func _draw() -> void:
 	_update_view_range()
 	_find_cutaway()
 	rooms.check()
+	built.update()
 	_redo = BLOCK_BUDGET
 	_fresh = 0
 	if world.floors.now == 0:
@@ -623,9 +628,10 @@ func _draw_storey() -> void:
 ## 사람과 좀비를 깊이(뒤 → 앞) 순서로 줄 세워요. 화면 밖이나 다른 층에 있는 이는 건너뛰어요.
 func _line_up() -> Array[Dictionary]:
 	var up := world.floors.now > 0
+	var near_own := not built.rows.is_empty() and not up
 	var actors: Array[Dictionary] = []
 	if (not up or _within) and not (player.asleep and player.vehicle != null):
-		actors.append({"depth": _depth(player.lying, 0.0) + 0.6 if player.asleep else _depth(player.position, player.lift) + rooms.nudge(player.position), "node": player})
+		actors.append({"depth": _depth(player.lying, 0.0) + 0.6 if player.asleep else _depth(player.position, player.lift) + rooms.nudge(player.position) + (Carpentry.nudge(world, player.position) if near_own else 0.0), "node": player})
 	for group: Node in [zombies, residents, raiders, customers, animals]:
 		for n: Node2D in group.get_children():
 			if not n.visible or n.get_meta("seen", 1.0) <= 0.02:
@@ -633,7 +639,7 @@ func _line_up() -> Array[Dictionary]:
 			var high: float = n.lift if (n is Zombie or n is Raider or n is Animal) else 0.0
 			if _view.has_point(_iso(n.position) - Vector2(0, high * WorldMap.LOW_H)) and not _hidden(n.position, high) \
 					and (not up or world.floors.has(world.cell_of(n.position)) == _within):
-				actors.append({"depth": 1e12 if n is Animal and high > 1.0 else _depth(n.position, high) - (0.4 if n is Animal and n.dead() else 0.0) + rooms.nudge(n.position), "node": n})
+				actors.append({"depth": 1e12 if n is Animal and high > 1.0 else _depth(n.position, high) - (0.4 if n is Animal and n.dead() else 0.0) + rooms.nudge(n.position) + (Carpentry.nudge(world, n.position) if near_own and high <= 0.3 else 0.0), "node": n})
 	if funfair != null and not up:
 		funfair.line_up(self, actors)
 		zoo.line_up(self, actors)
@@ -720,6 +726,7 @@ func _draw_layer() -> void:
 		last = maxi(last, t.end.x + t.end.y - 2)
 	var player_drawn := false
 	var inside := rooms.on and world.floors.now == 0
+	var own := not built.rows.is_empty()
 	var next := 0
 	_gather_marks()
 	_gather_strewn()
@@ -738,17 +745,19 @@ func _draw_layer() -> void:
 			Airport.draw_row(self, d - 1)
 		if _marks.has(d):
 			_draw_marks(d)
-		if inside:
+		if inside or own and built.rows.has(d):
 			while next < actors.size() and actors[next]["depth"] <= d + 0.5:
 				player_drawn = player_drawn or actors[next]["node"] == player
 				_draw_actor(actors[next]["node"], actors[next])
 				next += 1
 			rooms.draw_row(d)
+			built.draw_row(d)
 		while next < actors.size() and actors[next]["depth"] <= d + 1:
 			var node: Node2D = actors[next]["node"]
+			_draw_actor(node, actors[next])
 			if node == player:
 				player_drawn = true
-			_draw_actor(node, actors[next])
+				Carpentry.draw_rail(self)
 			next += 1
 		var xr := _x_range(d)
 		if d > _d1:
@@ -1085,6 +1094,9 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 			var r := world.floors.rect
 			if x == r.end.x - 1 or cell.y == r.end.y - 1:
 				_draw_block(cell, world.floors.now, _sunk, 0.999)
+			return
+		if id < 0 and (world.slabs.has(cell) or t == "M"):
+			Carpentry.draw_cell(self, built, cell)      # 내가 지은 지붕과 망루. 안의 것은 벌써 그렸어요
 			return
 		if _open < 0 or id != _open:
 			var h := WorldMap.height_of(top)
@@ -2501,6 +2513,11 @@ func _ground_cell(x: int, y: int) -> bool:
 		return true
 	if arena.is_empty() and world.plan != null and not world.test_map and world.plan.ports.has(Vector2i(x >> 6, y >> 6)) and Airport.ground(self, x, y, tile, world.plan.ports[Vector2i(x >> 6, y >> 6)]):
 		return true
+	if not world.slabs.is_empty() and world.slabs.get(Vector2i(x, y), {}).has("floor"):
+		Carpentry.draw_floor(self, x, y, PackedVector2Array([_iso_t(x, y), _iso_t(x + 1, y), _iso_t(x + 1, y + 1), _iso_t(x, y + 1)]))
+		return true
+	if not world.built.is_empty():
+		tile = Carpentry.ground_of(world, Vector2i(x, y), tile)
 	var paved := world.is_sidewalk(x, y)
 	var pts := PackedVector2Array([
 		_iso_t(x, y), _iso_t(x + 1, y),
@@ -4703,6 +4720,8 @@ func _draw_build_cursor() -> void:
 			for c in world.bridge_spot(world.cell_of(player.position), player.facing, player.level, player.bridge_reach()):
 				_roof_marks.append(PackedVector2Array([_iso_t(c.x, c.y) + up, _iso_t(c.x + 1, c.y) + up, _iso_t(c.x + 1, c.y + 1) + up, _iso_t(c.x, c.y + 1) + up, _iso_t(c.x, c.y) + up]))
 		return
+	if player.hauling.is_empty() and Carpentry.draw_ghost(self, player.build_list()[player.build_index]):
+		return
 	var cell := player.build_cell()
 	var t := world.tile_at(cell)
 	if not world.is_open(cell) and t != "f" and t != "B":
@@ -4712,7 +4731,7 @@ func _draw_build_cursor() -> void:
 		col = Color(1.0, 0.75, 0.3, 0.6)
 	elif not player.hauling.is_empty():
 		col = Color(1, 1, 1, 0.45) if Movers.can_put(player) else Color(1.0, 0.3, 0.3, 0.4)
-	elif not player._has_cost(Player.BUILDABLES[player.build_index]["cost"]):
+	elif not player._has_cost(player.build_list()[player.build_index]["cost"]):
 		col = Color(1.0, 0.3, 0.3, 0.4)
 	var pts := PackedVector2Array([
 		_iso_t(cell.x, cell.y), _iso_t(cell.x + 1, cell.y),

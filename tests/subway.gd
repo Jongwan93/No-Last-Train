@@ -289,7 +289,7 @@ func handcar(m) -> void:
 	ok(not p.build_list().any(func(b): return b["id"] == "handcar"), "not in the list before I know how")
 	m.page = ""; p.tree_level["engineer"] = 0; p.near_note = Vector2i(-1, -1); w.put_thing(w.cell_of(p.position) + Vector2i(1, 0), {"id": "note", "rot": 0, "text": Railcar.DRAWING}); p.near_note = w.cell_of(p.position) + Vector2i(1, 0); m.read_note(); ok(not Railcar.can_make(p), "too clumsy yet")
 	p.tree_level["engineer"] = 1; m.read_note(); ok(Railcar.can_make(p) and p.build_list()[-1]["id"] == "handcar", "learned from the drawing"); m.close_text()
-	p.build_index = Player.BUILDABLES.size() - 1; p.planks = 0; p.try_build(); ok(p._chore.is_empty(), "needs things"); p.planks = 9; p.parts = 9; p.scrap = 9
+	p.build_index = p.build_list().size() - 1; p.planks = 0; p.try_build(); ok(p._chore.is_empty(), "needs things"); p.planks = 9; p.parts = 9; p.scrap = 9
 	p.facing = Vector2i(0, 1); p.position = w.center_of(k * 64 + Vector2i(10, 29)); w.set_process(true); var side: Dictionary = Railcar.site(w, k * 64 + Vector2i(10, 24), Vector2.RIGHT); ok(side.has("why"), "only on the rails"); p.try_build(); ok(not p._chore.is_empty(), "working on it")
 	p._chore["t"] = 15.9; await wait(0.5); var car: Vehicle = null
 	for v in m.vehicles.get_children(): if v.kind == "handcar": car = v

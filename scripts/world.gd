@@ -26,6 +26,9 @@ signal zone_formed
 signal barricade_broken(cell: Vector2i)
 ## 덩치 좀비가 울타리를 부쉈을 때
 signal fence_broken(cell: Vector2i)
+## 내가 지은 벽이 무너졌을 때, 받쳐 줄 벽을 잃은 지붕이 내려앉았을 때 (carpentry.gd)
+signal wall_broken(e: Vector3i)
+signal roof_fell(cells: Array)
 ## 좀비가 문을 부쉈을 때
 signal door_broken(cell: Vector2i)
 ## 좀비가 길을 막고 세워 둔 차를 망가뜨렸을 때
@@ -33,6 +36,10 @@ signal car_broken(cell: Vector2i)
 ## 주민이 들어오거나 나갔을 때
 signal residents_changed
 var taken := {}                    # 거점 사람들이 쓰는 이름 (bonds.gd). 새로 오는 사람은 다른 이름을 써요
+
+var built := {}                    # 내가 세운 벽과 문과 울타리: Vector3i(칸, 쪽) → {"id", "hp", "plate"} (carpentry.gd)
+var slabs := {}                    # 내가 깐 마루와 지붕과 계단: 칸 → {"floor", "roof", "stair"}
+var built_rev := 0                 # 위의 둘이 바뀔 때마다 올라가요
 
 var relief: Relief = null           # 높낮이가 있는 산 (relief.gd)
 
@@ -494,10 +501,13 @@ func _arrive(s: Sector) -> void:
 
 ## 내가 지은 것이 있는 구역인지. 시설과 덫, 바리케이드는 수시로 바뀌니까 늘 새로 적어야 해요.
 func _has_builds(s: Sector) -> bool:
-	for d: Dictionary in [facilities, barricade_hp, traps]:
+	for d: Dictionary in [facilities, barricade_hp, traps, slabs]:
 		for c: Vector2i in d:
 			if s.has(c):
 				return true
+	for e: Vector3i in built:
+		if s.has(Vector2i(e.x, e.y)):
+			return true
 	return false
 
 
@@ -554,6 +564,9 @@ func _install(s: Sector) -> void:
 	for c in s.traders:
 		trader_cells[c] = true
 	var beds := false
+	var own: Dictionary = s.extra.get("own", {})
+	if not own.is_empty():
+		Carpentry.arrive(self, s, own)
 	if not s.extra.is_empty():
 		facilities.merge(s.extra["facilities"], true)
 		traps.merge(s.extra["traps"], true)
@@ -562,12 +575,17 @@ func _install(s: Sector) -> void:
 		broken_doors.merge(s.extra["broken"], true)
 		if s.extra["left"] >= 0.0 and not (s.extra["facilities"].is_empty() and s.extra["bhp"].is_empty()):
 			pending_left[s.key] = s.extra["left"]
-		for f: Dictionary in s.extra["facilities"].values():
-			if f["type"] == "D":
+		for c: Vector2i in s.extra["facilities"]:
+			if s.extra["facilities"][c]["type"] == "D":
 				beds = true
+			elif s.extra["facilities"][c]["type"] == "M":
+				s.roof[(c.y & 63) * 64 + (c.x & 63)] = 1
 		s.extra = {}
 	if s.built:
 		_zone_pass(s)   # 건물도 울타리도 없는 들판에는 안전 구역이 있을 수 없어요
+		_refresh_claims()
+	if not own.is_empty():
+		Carpentry.settle(self, own)
 		_refresh_claims()
 	sector_loaded.emit(s.key)
 	if _spilled:
@@ -615,7 +633,11 @@ func _evict(key: Vector2i) -> void:
 	for i in s.buildings.size():
 		buildings.erase(s.bid_base + i)
 	var beds := false
-	for d: Dictionary in [facilities, traps, barricade_hp, fence_hp, door_hp, broken_doors, _under]:
+	for e: Vector3i in built.keys():
+		if s.has(Vector2i(e.x, e.y)):
+			built.erase(e)
+			built_rev += 1
+	for d: Dictionary in [facilities, slabs, traps, barricade_hp, fence_hp, door_hp, broken_doors, _under]:
 		for c: Vector2i in d.keys():
 			if s.has(c):
 				if is_same(d, facilities) and d[c]["type"] == "D":
@@ -691,6 +713,15 @@ func set_tile(cell: Vector2i, t: String) -> void:
 func edge_of(cell: Vector2i) -> int:
 	var s := _sector_at(cell)
 	return s.edge[(cell.y & 63) * 64 + (cell.x & 63)] if s != null else 0
+
+
+## 이 칸을 덮은 지붕의 높이를 바꿔요 (내가 지은 지붕과 망루만)
+func set_roof(cell: Vector2i, n: int) -> void:
+	var s := _sector_at(cell)
+	if s != null:
+		s.roof[(cell.y & 63) * 64 + (cell.x & 63)] = n
+		s.busy_known = false
+		touch(cell)
 
 
 func bar(cell: Vector2i, k: int, on: bool) -> void:
@@ -829,6 +860,8 @@ func building_at(cell: Vector2i) -> int:
 
 ## 건물 안(지붕 아래의 바닥이나 문)인지
 func is_indoor(cell: Vector2i) -> bool:
+	if not slabs.is_empty() and slabs.has(cell):
+		return slabs[cell].has("roof")
 	return (roof_of(cell) > 0 or cell.y < 0) and "fodu^v".contains(tile_at(cell)) and inside(cell)
 
 
@@ -1115,7 +1148,7 @@ func sight_clear(a: Vector2, b: Vector2, over := false) -> bool:
 		var c := cell_of(a.lerp(b, float(i) / steps))
 		if c == last:
 			continue
-		if not joined(last, c):
+		if not joined(last, c) and (built.is_empty() or not Carpentry.over(self, last, c, false)):
 			return false
 		last = c
 		if i == steps:
@@ -1141,7 +1174,7 @@ func reach_clear(a: Vector2, b: Vector2, level: int = 0) -> bool:
 	for i in range(1, steps + 1):
 		var c := cell_of(a.lerp(b, float(i) / steps))
 		if level == 0 and c != last:
-			if not joined(last, c):
+			if not joined(last, c) and (built.is_empty() or not Carpentry.over(self, last, c, true)):
 				return false
 			last = c
 		# 서 있는 칸은 계단이라도 트여 있어요.
@@ -1484,6 +1517,8 @@ func place_facility(cell: Vector2i, type: String) -> bool:
 				facilities[cell] = Homestead.BLANK[type].duplicate(true)
 				if type == "V":
 					facilities[cell]["at"] = maxf(1.0, now)
+				elif type == "M":
+					set_roof(cell, 1)
 	_rezone(cell)
 	changed.emit()
 	return true
@@ -1493,6 +1528,8 @@ func remove_facility(cell: Vector2i) -> bool:
 	if not facilities.has(cell):
 		return false
 	var was_bed: bool = facilities[cell]["type"] == "D"
+	if facilities[cell]["type"] == "M":
+		set_roof(cell, 0)
 	set_tile(cell, _under.get(cell, "."))
 	_under.erase(cell)
 	facilities.erase(cell)
@@ -1793,6 +1830,13 @@ func damage_barrier(cell: Vector2i, amount: float) -> void:
 			car_broken.emit(cell)
 	elif tile_at(cell) == "B":
 		damage_barricade(cell, amount)
+	elif tile_at(cell) == "M":
+		facilities[cell]["hp"] -= amount
+		if facilities[cell]["hp"] <= 0.0:
+			remove_facility(cell)
+			roof_fell.emit([cell])
+	elif tile_at(cell) == "d" and Carpentry.door_at(self, cell) != Carpentry.NONE:
+		Carpentry.hit(self, Carpentry.door_at(self, cell), amount)
 	elif tile_at(cell) == "d":
 		door_hp[cell] = door_hp.get(cell, DOOR_HP) - amount
 		if door_hp[cell] <= 0.0:
@@ -1879,6 +1923,11 @@ func zone_barricades(zone: int) -> Array:
 	return _zones[zone]["walls"] if _zones.has(zone) else []
 
 
+## 그 안전 구역을 막고 있는, 내가 세운 벽들
+func zone_built(zone: int) -> Array:
+	return _zones[zone].get("own", []) if _zones.has(zone) else []
+
+
 func _on_border(cell: Vector2i) -> bool:
 	return cell.x <= 0 or cell.y == 0 or cell.x >= width - 1 or cell.y >= height - 1
 
@@ -1889,6 +1938,7 @@ func _flood_zone(start: Vector2i, open: Dictionary) -> int:
 	var cells: Array[Vector2i] = [start]
 	var seen := {start: true}
 	var walls := {}
+	var own := {}
 	var trader := false
 	var mine := false
 	var is_open_land := _on_border(start)
@@ -1902,6 +1952,9 @@ func _flood_zone(start: Vector2i, open: Dictionary) -> int:
 				var leaf := door_on(c, dir)
 				if leaf.x >= 0:
 					walls[leaf] = true
+				if not built.is_empty() and built.has(Carpentry.key(c, dir)):
+					mine = true
+					own[Carpentry.key(c, dir)] = true
 				continue
 			if seen.has(nb):
 				continue
@@ -1930,7 +1983,7 @@ func _flood_zone(start: Vector2i, open: Dictionary) -> int:
 		for c in cells:
 			open[c] = true
 		return -1
-	return _add_zone({"cells": cells, "walls": walls.keys(), "trader": trader, "mine": mine})
+	return _add_zone({"cells": cells, "walls": walls.keys(), "trader": trader, "mine": mine, "own": own.keys()})
 
 
 func _add_zone(z: Dictionary) -> int:
@@ -2132,7 +2185,7 @@ func _write_down(s: Sector) -> Dictionary:
 		for c: Vector2i in side:
 			side[c]["x"] = c.x
 			side[c]["y"] = c.y
-	return {"kind": s.kind, "tier": s.tier, "edge": Marshalls.raw_to_base64(s.edge.compress(FileAccess.COMPRESSION_DEFLATE)), "things": s.things.values().duplicate(true), "tops": s.tops.values().duplicate(true), "foes": s.foes, "pave": Marshalls.raw_to_base64(s.paving.compress(FileAccess.COMPRESSION_DEFLATE)), "w": s.w, "h": s.h, "vehicles": s.vehicles.duplicate(true), "rows": rows, "buildings": s.buildings.duplicate(true), "furniture": furn,
+	return {"own": Carpentry.write(self, s), "kind": s.kind, "tier": s.tier, "edge": Marshalls.raw_to_base64(s.edge.compress(FileAccess.COMPRESSION_DEFLATE)), "things": s.things.values().duplicate(true), "tops": s.tops.values().duplicate(true), "foes": s.foes, "pave": Marshalls.raw_to_base64(s.paving.compress(FileAccess.COMPRESSION_DEFLATE)), "w": s.w, "h": s.h, "vehicles": s.vehicles.duplicate(true), "rows": rows, "buildings": s.buildings.duplicate(true), "furniture": furn,
 		"loot": crates, "facilities": fac, "traps": trap_list, "bhp": bhp, "under": under, "broken": broken,
 		"upper": Floors.pack(s.upper), "left": pending_left.get(s.key, now)}
 

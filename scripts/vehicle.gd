@@ -437,6 +437,8 @@ func fits(pos: Vector2, way := Vector2.ZERO) -> bool:
 	if _hits_parked(pos, way):
 		return false
 	var r := radius()
+	if not world.built.is_empty() and level == 0 and Carpentry.bump(world, pos, way, reach_of(), r * 0.8) != Carpentry.NONE:
+		return false
 	for off: Vector2 in CORNERS:
 		if not _ground_ok(world.cell_of(pos + off * r)):
 			return false
@@ -667,6 +669,7 @@ func step(delta: float, gas: float, steer: float) -> void:
 			position += move
 		else:
 			var hit := absf(speed)
+			var wall := Carpentry.bump(world, position + move, heading, reach_of(), radius() * 0.8) if hit > 120.0 and not world.built.is_empty() else Carpentry.NONE
 			if fits(position + Vector2(move.x, 0)):
 				position.x += move.x
 				speed *= 0.6
@@ -675,6 +678,9 @@ func step(delta: float, gas: float, steer: float) -> void:
 				speed *= 0.6
 			else:
 				speed = 0.0
+			if wall != Carpentry.NONE:
+				Carpentry.hit(world, wall, hit * 0.45)      # 벽을 들이받았어요
+				Sfx.play("bash", position)
 			if hit > 320.0:
 				damage((hit - 320.0) * (0.25 if kind == "plane" else 0.06), "front")
 				if motor():

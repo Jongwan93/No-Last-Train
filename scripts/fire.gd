@@ -212,6 +212,8 @@ func _key_of(pos: Vector2) -> Vector3i:
 ## 다 탔을 때: 그 칸에 있던 것들이 못 쓰게 돼요
 func _consume(cell: Vector2i, key: Vector3i) -> void:
 	burnt[key] = true
+	if key.z == 0 and not (world.built.is_empty() and world.slabs.is_empty()):
+		Carpentry.burn(world, cell)
 	if burnt.size() > BURNT_MAX:
 		burnt.erase(burnt.keys()[0])
 	match world.tile_at(cell):

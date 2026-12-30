@@ -142,5 +142,5 @@ func found(m) -> void:
 	w.set_furniture(c, {"type": "genny", "rot": 1, "items": {}, "searched": true}); await wait(0.2); ok(p.hint.contains("X: 휴대용 발전기 들기"), "hint: " + p.hint)
 	ok(Movers.lift(p), "lift"); await work(p); ok(p.hauling.get("type", "") == "genny" and p.hauling.has("gas") and p.hauling["wear"] >= 0.3, "%s" % p.hauling); p.unload_arms(); await wait(0.1); ok(w.facilities.get(c, {}).get("type", "") == "G", "set down and ready")
 	w.remove_facility(c); p.parts = 10; p.scrap = 6; p.building = true
-	for i in Player.BUILDABLES.size(): if Player.BUILDABLES[i]["id"] == "G": p.build_index = i
+	for i in p.build_list().size(): if p.build_list()[i]["id"] == "G": p.build_index = i
 	await wait(0.1); p.try_build(); ok(w.facilities.get(c, {}).get("wear", 0.0) == 0.6 and p.parts == 0 and w.facilities[c]["gas"] == 0.0, "home-made: empty and rough")

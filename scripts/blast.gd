@@ -51,6 +51,7 @@ func _go() -> void:
 	var far := int(_r / WorldMap.TILE)
 	if _power >= 60.0:
 		tree.call_group("player", "ignite_near", _at)
+	Carpentry.shake(_world, _at, _r, _power)
 	for dy in range(-far, far + 1):
 		for dx in range(-far, far + 1):
 			var c := here + Vector2i(dx, dy)

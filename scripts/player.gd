@@ -443,6 +443,7 @@ func _process(delta: float) -> void:
 				"Y": hint = "E: 말리고 삭히기   X: 철거"
 				"Z": hint = "축전지 (%s)   X: 철거" % BaseSim.charge_word(world.facilities[near_cell])
 				"O": hint = "E: 음반 고르기   X: 철거"
+				"M": hint = "망루   X: 철거"
 				"":
 					if near_pet != null:
 						hint = get_tree().get_first_node_in_group("ranch").touch_hint(near_pet)
@@ -458,6 +459,8 @@ func _process(delta: float) -> void:
 						hint = "E: 눕기"
 					elif near_door.x >= 0 and not world.broken_doors.has(near_door):
 						hint = "E: 문 닫기" if world.tile_at(near_door) == "o" else "E: 문 열기"
+		if near_kind == "" and near_vehicle == null and near_pet == null and Carpentry.facing(self) != Carpentry.NONE:
+			hint += ("   " if hint != "" else "") + "X: %s 뜯기" % Carpentry.name_of(world, Carpentry.facing(self))
 		if near_vehicle == null and Movers.target(self).x >= 0:
 			hint += ("   " if hint != "" else "") + "X: %s 들기" % Movers.name(world.furniture[build_cell()])
 		if talk_hint != "" and near_kind == "" and near_pet == null and not hint.begins_with("E"):
@@ -1118,6 +1121,8 @@ func _can_step(pos: Vector2) -> bool:
 			var t := world.tile_at(c)
 			if t != "^" and t != "v":
 				return false
+		elif world.tile_at(world.cell_of(position)) == "M":
+			return false                          # 망루의 난간
 		elif world.roof_of(c) > level or world.tile_at(c) == " " or not world.inside(c) or level == 1 and world.parked_up.has(c):
 			return false
 		elif level == 1 and world.deck_at(world.cell_of(position)) in range(Highway.LIP, Highway.TORN):      # 고가의 난간
@@ -1127,6 +1132,8 @@ func _can_step(pos: Vector2) -> bool:
 
 ## 이 칸이 지금 층의 계단인지 (옥상에서는 내려가는 문)
 func is_stair(cell: Vector2i) -> bool:
+	if level < 2 and world.floors.now == 0 and world.slabs.get(cell, {}).has("stair"):
+		return true
 	if level == 0:
 		var t := world.tile_at(cell)
 		return t == "^" or t == "v"
@@ -1168,6 +1175,8 @@ func _on_stairs(before: Vector2, delta: float) -> void:
 
 ## 지금 층에서 다음 층까지의 높이
 func _storey(up: bool) -> float:
+	if world.slabs.has(_stair):
+		return world.lift_of(1)                 # 내가 놓은 계단
 	if world.building_at(_stair) < 0:
 		return Underground.HALF * 2.0        # 지하철 입구
 	var at := level if level > 0 else world.floors.now
@@ -1286,7 +1295,7 @@ func try_action() -> void:
 	_end_noise = a["noise"]
 	_end_xp = a["xp"]
 	_fall = a.get("fall", 0.0)
-	pose = "climb" if a["kind"] in ["pipe", "zip"] else "air"
+	pose = "climb" if a["kind"] in ["pipe", "zip", "climb"] else "air"
 	if a.get("sharp", false):
 		hurt(5.0, ["l_shin", "r_shin", "l_hand", "r_hand"].pick_random())   # 철조망은 그냥 못 넘어요
 	Sfx.play("whoosh")
@@ -1300,6 +1309,10 @@ func _find_action() -> Dictionary:
 	var cell := world.cell_of(position)
 	var front := cell + facing
 	var t := world.tile_at(front)
+	if not world.built.is_empty() or t == "M" or level == 1:
+		var own := Carpentry.action(self)
+		if not own.is_empty():
+			return own
 	if level == 0 and world.edge_of(cell) | world.edge_of(front) != 0:
 		# 얇은 벽 앞: 문만 있어요
 		var leaf := world.door_beside(cell, facing)
@@ -1359,6 +1372,15 @@ func _find_action() -> Dictionary:
 func _change_floor(going_up: bool) -> void:
 	var fl := world.floors
 	var b := world.building_at(_stair)
+	if world.slabs.has(_stair):
+		_stair_done = true
+		level = 1 if going_up else 0
+		_rise = _storey(going_up) * (1.0 - STAIR_TURN) * (-1.0 if going_up else 1.0)
+		lift = world.lift_of(level) + _rise
+		world.set_view_level(level)
+		stamina = maxf(0.0, stamina - STAIR_COST)
+		world.make_noise(position, NOISE_WALK * perk_f("step_noise", 1.0))
+		return
 	if b < 0:
 		_go_under(going_up)
 		return
@@ -2362,7 +2384,32 @@ func facing_barricade() -> bool:
 func build_list() -> Array[Dictionary]:
 	if level > 0:
 		return ROOF_BUILDABLES
-	return BUILDABLES if has_skill("railcar") else BUILDABLES.slice(0, -1)
+	# 시설 다음에 집 짓기 (carpentry.gd), 그다음이 가구예요
+	if _build_all.is_empty():
+		var n := BUILDABLES.find_custom(func(b: Dictionary) -> bool: return String(b["id"]).begins_with("f:"))
+		_build_all.assign(BUILDABLES.slice(0, n) + Carpentry.ALL + BUILDABLES.slice(n))
+	return _build_all if has_skill("railcar") else _build_all.slice(0, -1)
+
+
+static var _build_all: Array[Dictionary] = []
+
+## 짓기 창의 쪽마다 [제목, 목록에서 몇 번째부터, 몇 개]
+func build_groups() -> Array[Array]:
+	var list := build_list()
+	if level > 0:
+		return [["옥상", 0, list.size()]]
+	var n := BUILDABLES.find_custom(func(b: Dictionary) -> bool: return String(b["id"]).begins_with("f:"))
+	var out: Array[Array] = []
+	for g: Array in [["거점 시설", 0, n], ["집 짓기", n, Carpentry.ALL.size()], ["가구와 탈것", n + Carpentry.ALL.size(), list.size() - n - Carpentry.ALL.size()]]:
+		for from in range(0, g[2], 10):
+			out.append([g[0], g[1] + from, mini(10, g[2] - from)])
+	return out
+
+
+## 짓기 창의 이 쪽에서 i번째 것이 목록의 몇 번째인지. 없으면 -1
+func build_at(page: int, i: int) -> int:
+	var g := build_groups()[page]
+	return g[1] + i if i < g[2] else -1
 
 
 func pick_build(index: int) -> void:
@@ -2377,16 +2424,17 @@ func pick_build(index: int) -> void:
 
 ## B키로 여는 짓기 창
 func build_pages() -> int:
-	return ceili(build_list().size() / 10.0)
+	return build_groups().size()
 
 
 func build_menu_text(page: int = 0) -> String:
 	var list := build_list()
 	var lines: Array[String] = ["짓기", ""]
+	var g := build_groups()[page]
 	if list.size() > 10:
-		lines.insert(1, "◀      지을 것   (%d / %d쪽)      ▶" % [page + 1, build_pages()])
-	for i in mini(10, list.size() - page * 10):
-		var b := list[page * 10 + i]
+		lines.insert(1, "◀      %s   (%d / %d쪽)      ▶" % [g[0], page + 1, build_pages()])
+	for i: int in g[2]:
+		var b := list[g[1] + i]
 		lines.append("  %d   %s   ← %s%s" % [(i + 1) % 10, b["name"], cost_text(b["cost"]), "" if _has_cost(b["cost"]) else "   (재료 모자람)"])
 		lines.append("        %s" % b["desc"])
 	lines.append("")
@@ -2404,6 +2452,10 @@ func try_build() -> void:
 		else:
 			_build_zipline()
 		return
+	var b := build_list()[build_index]
+	if String(b["id"]).begins_with("c:") or b["id"] == "M":
+		Carpentry.build(self, b)
+		return
 	var cell := build_cell()
 	var t := world.tile_at(cell)
 	if t == "B":
@@ -2413,7 +2465,6 @@ func try_build() -> void:
 		return
 	if not world.is_open(cell) and t != "f":
 		return
-	var b := BUILDABLES[build_index]
 	if not _has_cost(b["cost"]):
 		message.emit("재료가 모자란다 (%s 필요)" % cost_text(b["cost"]))
 		return
@@ -2565,6 +2616,8 @@ func dismantle() -> void:
 				add_item(item, ZIP_COST[item])
 			message.emit("짚라인을 걷었다")
 		return
+	if near_kind == "" and not can_tear() and level == 0 and Carpentry.tear(self):
+		return
 	if near_kind == "" or near_kind == "T" or can_tear():
 		return
 	var id := near_kind
@@ -2583,7 +2636,7 @@ func dismantle() -> void:
 		for song: String in f["items"]:
 			add_item("lp_" + song, 1)
 	world.remove_facility(near_cell)
-	for b in BUILDABLES:
+	for b in build_list():
 		if b["id"] == id:
 			# 재활용 달인은 판자를 전부 돌려받아요.
 			var back: int = int(b["cost"].get("plank", 0))
@@ -3153,6 +3206,23 @@ func limp() -> float:
 ## 팔을 다친 정도 (0~1). 휘두르는 힘과 조준이 나빠져요.
 func arm_pain() -> float:
 	return clampf(_pain(Body.ARMS) + 0.25 * vit.hands_lost(), 0.0, 1.0)
+
+
+## 내 지붕이나 망루가 내려앉았어요. 위에 있었으면 떨어지고, 밑에 있었으면 맞아요
+func roof_down(cells: Array) -> void:
+	var here := world.cell_of(position)
+	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
+		if z.level == 0 and world.cell_of(z.position) in cells:
+			z.hurt(40.0, z.position)
+	if not here in cells or dead:
+		return
+	if level > 0:
+		if vehicle == null and world.roof_of(here) == 0:
+			_fall_off(Vector2.ZERO)
+		message.emit("발밑이 무너졌다!")
+	elif world.floors.now == 0 and vehicle == null:
+		hurt(12.0, ["head", "chest", "l_arm", "r_arm"].pick_random(), true)
+		message.emit("지붕이 내려앉았다!")
 
 
 ## 비를 안 맞는 곳에 있는지: 지붕 아래나, 지붕 있는 차 안

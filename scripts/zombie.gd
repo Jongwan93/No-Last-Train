@@ -395,8 +395,12 @@ func _on_ground(delta: float, dist: float, same_level: bool) -> void:
 					_repath = 0.0
 					_blocked = not world.walkable(wall, 0)
 					return
+			# 망루 위에 있으면 밑동을 두드려요
+			if player.level == 1 and level == 0 and world.tile_at(world.cell_of(player.position)) == "M" and position.distance_to(player.position) < 62.0:
+				_bash_at(delta, world.cell_of(player.position))
+				return
 			_update_siege()
-			if _siege != NO_CELL:
+			if _siege != NO_CELL or _plank != Carpentry.NONE:
 				_do_siege(delta)
 			# 같은 높이의 사람에게는 팔 닿는 거리까지만 다가가요.
 			elif not same_level or dist > arm() - 5.0:
@@ -620,8 +624,12 @@ func _charge(delta: float) -> void:
 	Sfx.play("break", position, 4.0, 0.7)
 	get_tree().call_group("fx_shake", "shake", 9.0)
 	world.make_noise(position, 500.0)
-	if world.can_bash(cell) or world.can_break_fence(cell):
-		world.damage_barrier(cell, 420.0)      # 부수고 그대로 지나가요
+	var wall := Carpentry.bump(world, next, _rush_way, 0.0, RADIUS + 4.0) if not world.built.is_empty() else Carpentry.NONE
+	if wall != Carpentry.NONE or world.can_bash(cell) or world.can_break_fence(cell):
+		if wall != Carpentry.NONE:
+			Carpentry.hit(world, wall, 420.0)
+		else:
+			world.damage_barrier(cell, 420.0)  # 부수고 그대로 지나가요
 		rush_t -= 0.25
 		if world.can_stand(next, RADIUS, level):
 			return
@@ -731,9 +739,17 @@ func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void
 		_face(to)
 
 
+var _plank := Carpentry.NONE       # 두드리는 중인, 사람이 세운 벽 (carpentry.gd)
+
 ## 쫓는 사람이 안전 구역 안에 있어서 닿을 수 없으면, 그 구역의 바리케이드를 노려요.
 func _update_siege() -> void:
 	var zone := world.zone_of(world.cell_of(player.position))
+	if _plank != Carpentry.NONE and (zone < 0 or not world.built.has(_plank)):
+		_plank = Carpentry.NONE
+		_blocked = false
+		_repath = 0.0
+	if _plank != Carpentry.NONE:
+		return
 	if _siege != NO_CELL:
 		if not world.can_bash(_siege) or zone < 0:
 			_siege = NO_CELL
@@ -748,11 +764,25 @@ func _update_siege() -> void:
 		if d < best_d:
 			best_d = d
 			_siege = cell
+	for e: Vector3i in world.zone_built(zone):
+		var d := position.distance_squared_to(Carpentry.middle(e))
+		if d < best_d and not Carpentry.leaf_cell(world.built[e]).x >= 0:
+			best_d = d
+			_siege = NO_CELL
+			_plank = e
 	_repath = 0.0
 
 
 func _do_siege(delta: float) -> void:
 	var here := world.cell_of(position)
+	if _plank != Carpentry.NONE:
+		var two := Carpentry.sides(_plank)
+		var out := two[0] if world.zone_of(two[0]) != world.zone_of(world.cell_of(player.position)) else two[1]
+		if here != out and here != two[0] and here != two[1]:
+			_walk(delta, chase_speed(), world.center_of(out), false)
+			return
+		_pound(delta, Carpentry.middle(_plank), func() -> void: Carpentry.hit(world, _plank, _stats["bash"]))
+		return
 	var gap := (here - _siege).abs()
 	var by_door := WorldMap.DIRS.any(func(d: Vector2i) -> bool: return world.door_on(here, d) == _siege)
 	if gap.x + gap.y != 1 and not by_door or gap.x + gap.y == 1 and world.barred(here, _siege - here) and not by_door:
@@ -763,15 +793,19 @@ func _do_siege(delta: float) -> void:
 
 ## 바로 옆 칸의 바리케이드나 울타리를 쳐요.
 func _bash_at(delta: float, cell: Vector2i) -> void:
-	bashing = true
 	var k := Sector.leaf_of(world.edge_of(cell))
-	_face(world.center_of(cell) + (Vector2(WorldMap.DIRS[k]) * WorldMap.TILE * 0.5 if k >= 0 else Vector2.ZERO) - position)
+	_pound(delta, world.center_of(cell) + (Vector2(WorldMap.DIRS[k]) * WorldMap.TILE * 0.5 if k >= 0 else Vector2.ZERO), func() -> void: world.damage_barrier(cell, _stats["bash"]))
+
+
+func _pound(delta: float, at: Vector2, blow: Callable) -> void:
+	bashing = true
+	_face(at - position)
 	_bash -= delta
 	if _bash <= 0.0:
 		_bash = BASH_INTERVAL
 		world.make_noise(position, BASH_NOISE)
 		Sfx.play("bash", position)
-		world.damage_barrier(cell, _stats["bash"])
+		blow.call()
 
 
 func _face(world_dir: Vector2) -> void:

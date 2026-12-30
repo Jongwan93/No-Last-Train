@@ -574,6 +574,14 @@ func _ready() -> void:
 		hud.show_message("덩치가 울타리를 부쉈다!", 2.0)
 		Sfx.play("break", world.center_of(c))
 		shake(4.0))
+	world.wall_broken.connect(func(e: Vector3i) -> void:
+		Sfx.play("break", Carpentry.middle(e))
+		get_tree().call_group("fx_view", "burst", Carpentry.middle(e), 0.4, Color("a88256"), 16)
+		shake(4.0))
+	world.roof_fell.connect(func(cells: Array) -> void:
+		Sfx.play("break", world.center_of(cells[0]), 3.0, 0.8)
+		shake(7.0)
+		player.roof_down(cells))
 	world.car_broken.connect(func(c: Vector2i) -> void:
 		hud.show_message("길을 막아 둔 차가 망가졌다!", 2.5)
 		Sfx.play("break", world.center_of(c))
@@ -1000,6 +1008,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					hud.show_message(player.load_turret(), 2.5)
 				"K":
 					hud.show_message(player.fill_trough(), 2.5)
+				"M":
+					player.try_action()
 				"C":
 					open_ask(home.cook_ask(player.near_cell))
 				"V":
@@ -1129,9 +1139,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			build_page = posmod(build_page + (-1 if key == KEY_LEFT else 1), player.build_pages())
 			Sfx.play("ui")
 			return
-		if n >= 0 and n <= 9 and build_page * 10 + (n + 9) % 10 < player.build_list().size():
+		if n >= 0 and n <= 9 and player.build_at(build_page, (n + 9) % 10) >= 0:
 			Sfx.play("ui")
-			player.pick_build(build_page * 10 + (n + 9) % 10)
+			player.pick_build(player.build_at(build_page, (n + 9) % 10))
 			build_open = false
 		return
 	if n >= 0 and n <= 9 and (diff_open or skills_open or bed_open or shop_open or trade_open or books_open or trunk_open):

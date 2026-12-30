@@ -24,6 +24,7 @@ static var sight: Texture2D            # 시계탑과 절과 학교의 큰 물�
 static var civil: Texture2D            # 주유소와 시청 같은 도시 시설의 물건들 (civil.png). x에 22를 더해요
 static var mark: Texture2D             # 도시마다의 커다란 랜드마크 (mark.png). x에 24를 더해요
 static var armed: Texture2D            # 새 근접 무기와 차에 덧댄 것들 (armed.png). x에 26을 더해요
+static var own: Texture2D              # 손으로 지은 것들 (own.png). x에 28을 더해요
 static var _held := {}                 # "누구" → armed.png에 있는 것
 static var _px4 := Vector2.ONE
 static var street: Texture2D           # 도시마다 다른 길거리 (street.png). x에 16을 더해요
@@ -105,6 +106,9 @@ static func ready() -> bool:
 				armed = load("res://assets/art/armed.png")
 				_px4 = Vector2.ONE / armed.get_size()
 				_add_sheet(armed, "armed", 26.0)
+			if ResourceLoader.exists("res://assets/art/own.png"):
+				own = load("res://assets/art/own.png")
+				_add_sheet(own, "own", 28.0)
 			_mirror()
 	return on and tex != null
 
@@ -157,7 +161,7 @@ static func at(id: String) -> Array:
 ## 이 그림이 담긴 장과, 무늬 자리의 x에 더해 둔 수 (창 안에 그림을 직접 그릴 때)
 static func sheet_of(e: Array) -> Array:
 	var n := int(minf(e[0].x, e[0].x + e[1].x) / 2.0)
-	return [[tex, beasts, turns, plant, town, ride, air, base, street, harbor, sight, civil, mark, armed][n], n * 2.0]
+	return [[tex, beasts, turns, plant, town, ride, air, base, street, harbor, sight, civil, mark, armed, own][n], n * 2.0]
 
 
 ## 벽 그림에서 유리가 있는 자리들 [왼쪽, 위, 오른쪽, 아래] (비율)

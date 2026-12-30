@@ -13,6 +13,7 @@ const BLANK := {
 	"E": {"type": "E", "items": {}, "wear": {}, "powered": false},  # 냉장고
 	"Z": {"type": "Z", "charge": 0.0, "live": false},              # 축전지. charge = 모아 둔 전기 (시설 하나가 쓰는 초)
 	"O": {"type": "O", "items": {}, "powered": false},              # 전축 (music.gd). items = 꽂아 둔 음반
+	"M": {"type": "M", "hp": 260.0, "rot": 0},                      # 망루 (carpentry.gd). rot = 사다리가 남쪽(0)인지 동쪽(1)인지
 	"Y": {"type": "Y", "jobs": []},                                 # 건조대와 장독. jobs = [[만들 것, 수, 다 되는 때]]
 }
 const HOLDS := {"N": 120.0, "E": 45.0}          # 들어가는 무게 (kg)

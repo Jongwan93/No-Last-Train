@@ -74,9 +74,9 @@ func home(m) -> void:
 	p.facing = Vector2i.LEFT; var to := c + Vector2i(-1, 1); ok(Movers.can_put(p), "room for it"); p.unload_arms(); ok(p.hauling.is_empty() and w.furniture[to]["type"] == "locker" and w.tile_at(to) == "u", "and down again")
 	# 짜 맞추기
 	p.position = w.center_of(r.position + Vector2i(4, 1)); p.facing = Vector2i.DOWN; p.planks = 40; p.bandages = 5; p.parts = 9; p.scrap = 9
-	for i in p.BUILDABLES.size(): if p.BUILDABLES[i]["id"] == "f:bed": p.build_index = i
+	for i in p.build_list().size(): if p.build_list()[i]["id"] == "f:bed": p.build_index = i
 	p.try_build(); var bed := r.position + Vector2i(4, 2); ok(w.furniture.get(bed, {}).get("type", "") == "bed" and int(w.furniture[bed]["rot"]) == 2 and p.planks == 35, "a bed against the wall"); p._look_around(); ok(p.near_bed == bed, "to sleep in")
-	p.facing = Vector2i.UP; for i in p.BUILDABLES.size(): if p.BUILDABLES[i]["id"] == "N": p.build_index = i
+	p.facing = Vector2i.UP; for i in p.build_list().size(): if p.build_list()[i]["id"] == "N": p.build_index = i
 	p.try_build(); ok(w.tile_at(r.position + Vector2i(4, 0)) == "N", "and a storage box")
 	# 밖에 버린 좀비 떼
 	m._spawn_raid(10, "x"); ok(m.rig.siege > 0 and m.zombies.get_children().filter(func(z): return r.grow(9).has_point(w.cell_of(z.position))).is_empty(), "raids stay outside")

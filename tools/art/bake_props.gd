@@ -86,6 +86,25 @@ func _initialize() -> void:
 				await _whole(id, all[id], town.SIZE[id], 2 if id in town.TURN else 1, made.WING.get(id, 0) if "WING" in made else 0)
 		quit()
 		return
+	if part == "hand":
+		# 손으로 지은 것들. own.py가 한 장에 모아요
+		var made: Dictionary = load(get_script().resource_path.get_base_dir() + "/hand_props.gd").new().hand()
+		_far = 9.0
+		_spin = true                   # 둥근 막대도 함께 돌려요
+		for id: String in made:
+			if args.size() <= 2 or args[2].split(",").has(id):
+				var parts: Array = made[id][0].map(func(q: Array) -> Array:
+					var e := q.duplicate()
+					if e[0] is Vector3:
+						e[0] -= Vector3(0.5, 0.5, 0)
+						e[1] -= Vector3(0.5, 0.5, 0)
+						return e
+					for k in 4:
+						e[k] -= 0.5
+					return e)
+				await _sheet(id, parts, made[id][1], made[id][2], made[id][3], 1, false)
+		quit()
+		return
 	if part == "street":
 		# 도시마다 다른 길거리. 한 칸짜리는 네 방향으로. street.py가 한 장에 모아요
 		var made: Object = load(get_script().resource_path.get_base_dir() + "/street_props.gd").new()

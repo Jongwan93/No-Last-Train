@@ -114,7 +114,10 @@ func _learn(world: WorldMap, i: int) -> int:
 	var c := _corner + Vector2i(i % G, i / G)
 	var w := 2 if _blocks(world, c) else 1
 	if _level == 0:
-		w |= (world.edge_of(c) & 15) << 2
+		var shut := world.edge_of(c) & 15
+		if shut > 0 and not world.built.is_empty():
+			shut &= ~Carpentry.see_through(world, c)      # 내 울타리와 창 너머는 보여요
+		w |= shut << 2
 	_wall[i] = w
 	return w
 
