@@ -9,7 +9,7 @@ const LAYERS := {"nude": 0, "doll": 1, "parts": 2, "shirt": 10,
 	"jacket": 11, "raincoat": 12, "fleece": 13, "vest": 14, "riot": 15, "tirevest": 16, "platevest": 17, "furcoat": 18,
 	"jeans": 20, "cargo": 21, "leatherpants": 22, "sneakers": 25, "workboots": 26, "armyboots": 27, "moccasins": 28, "shinguard": 30, "ironshin": 31,
 	"gloves": 35, "tapeglove": 36, "watch": 37, "pads": 40, "ironpads": 41, "scarf": 45, "chainneck": 46,
-	"helmet": 50, "hardhat": 51, "armyhelmet": 52, "potlid": 53, "furhat": 54, "glasses": 55, "goggles": 56, "dustmask": 57, "gasmask": 58, "hair": 60,
+	"helmet": 50, "hardhat": 51, "armyhelmet": 52, "potlid": 53, "furhat": 54, "glasses": 55, "goggles": 56, "dustmask": 57, "gasmask": 58, "hair": 60, "hair2": 61, "hair3": 62, "beard": 63, "beard2": 64,
 	"schoolbag": 65, "hikebag": 66, "armybag": 67, "schoolbag_": 68, "hikebag_": 69, "armybag_": 70, "hidebag": 71, "hidebag_": 72}
 
 ## 칸에 넣을 그림은 옷만 따로, 잘 보이는 쪽으로 돌려서 구워요. [옆, 위]
@@ -33,7 +33,7 @@ func _initialize() -> void:
 	var jobs: Array = []                    # [파일 이름, 무엇, 따로 구울 때의 각도 [옆, 위]]
 	for id: String in LAYERS:
 		jobs.append([id, LAYERS[id], []])
-		if LAYERS[id] > 10 and (LAYERS[id] < 68 or id == "hidebag") and id != "hair":
+		if LAYERS[id] > 10 and (LAYERS[id] < 68 or id == "hidebag") and not (LAYERS[id] >= 60 and LAYERS[id] < 65):
 			jobs.append(["i_" + id, LAYERS[id], TURN.get(id, [0.0, 0.0])])
 	view.size = Vector2i(CELL * PX * SS)
 	r.size = view.size

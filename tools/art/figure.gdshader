@@ -416,14 +416,38 @@ float wear(vec3 w) {
 		vec3 f = p - vec3(0.052, 1.578, 0.094); f.xz = rot(f.xz, 0.65); d = min(d, smax(length(f.xy) - 0.0300, abs(f.z) - 0.0190, 0.004)); d = min(d, smax(length(f.xy) - 0.0325, abs(f.z - 0.010) - 0.0035, 0.002)); d = min(d, smax(length(p.xy - vec2(0.0, 1.590)) - 0.0170, abs(p.z - 0.118) - 0.0100, 0.003));
 		return min(d, smax(skull(p, 0.011), min(abs(p.y - 1.695), abs(p.y - 1.640)) - 0.0070, 0.003));
 	}
-	if (layer == 60) {                                                   // 머리카락
-		if (p.y < 1.50) return 0.12;
+	if (layer == 63 || layer == 64) {                                    // 수염: 짧은 것, 가슴까지 내려온 것
+		if (p.y < 1.36 || p.y > 1.72) return 0.12;
+		float edge = 1.632 + 0.62 * max(p.x - 0.030, 0.0) + 0.5 * max(p.x - 0.058, 0.0);                       // 볼의 수염이 난 금
+		d = nude(p, false) - 0.0085 * smoothstep(edge + 0.004, edge - 0.018, p.y) - 0.0005;
+		d = smax(d, p.y - edge, 0.004); d = smax(d, 1.558 - p.y + 0.30 * max(0.070 - p.z, 0.0) + 0.012 * noise(vec3(w.x * 90.0, 1.0, 3.0)), 0.010); d = max(d, 0.006 - p.z);
+		if (layer == 64) d = smin(d, smax(cone(vec3(p.x * 0.62, p.y, p.z), vec3(0.0, 1.580, 0.066), vec3(0.0, 1.452, 0.118), 0.034, 0.010), p.y - 1.590, 0.008), 0.016);
+		d = smax(d, -ell(p - vec3(0.0, 1.5995, 0.100), vec3(0.0225, 0.0062, 0.030)), 0.003);                    // 입은 비워 둬요
+		d -= 0.0040 * (noise(vec3(w.x * 210.0, w.y * 34.0, w.z * 60.0)) - 0.5);
+		return d;
+	}
+	if (layer >= 60 && layer < 63) {                                     // 머리카락: 짧은 것, 귀를 덮는 것, 어깨를 넘는 것
+		if (p.y < (layer == 62 ? 1.30 : 1.50)) return 0.12;
 		d = skull(p, 0.013); d = smin(d, ell(w - vec3(0.010, 1.755, 0.010), vec3(0.070, 0.050, 0.085)), 0.04); d = smax(d, -ell(p - vec3(0.0, 1.640, 0.105), vec3(0.0760, 0.088, 0.086)), 0.010);
 		d = smax(d, 1.652 - p.y + 0.30 * min(p.z + 0.03, 0.0) + 1.50 * max(p.z - 0.002, 0.0), 0.008); d = smax(d, -ell(p - vec3(0.086, 1.655, 0.000), vec3(0.018, 0.030, 0.020)), 0.006);
 		for (int i = 0; i < 8; i++) {
 			float f = float(i) / 7.0; float x = mix(-0.060, 0.062, f); float j = hash(vec3(float(i), 3.0, 1.0));
 			vec3 a = vec3(x * 0.80 - 0.012, 1.768 - 0.10 * abs(x), 0.030); vec3 b = vec3(x * 1.02 - 0.006, 1.752 - 0.12 * abs(x), 0.080 - 5.0 * x * x); vec3 c = vec3(x * 1.08 + 0.010 + 0.008 * j, 1.722 - 0.016 * j - 0.10 * abs(x), 0.094 - 9.0 * x * x);
 			d = smin(d, smin(cone(w, a, b, 0.024, 0.0135), cone(w, b, c, 0.0135, 0.0030), 0.008), 0.007);
+		}
+		if (layer > 60) {
+			float low = layer == 61 ? 1.588 : 1.400; float fall = clamp((1.690 - p.y) / 0.25, 0.0, 1.0);
+			vec3 q = p - vec3(0.0, 0.0, -0.022 - 0.045 * fall); vec2 r = vec2(0.093 + 0.016 * fall, 0.099 - 0.004 * fall);
+			float sheet = (length(vec2(q.x / r.x, q.z / r.y)) - 1.0) * 0.092;
+			sheet = smax(sheet, max(low + 0.020 * noise(vec3(w.x * 60.0, 2.0, w.z * 40.0)) - p.y, p.y - 1.735), 0.012);
+			sheet = smax(sheet, p.z - 0.030 + 0.55 * max(1.700 - p.y, 0.0) * step(p.x, 0.07), 0.010);
+			d = smin(d, sheet, 0.016);
+			if (layer == 62) {                                           // 어깨 앞으로 넘어온 가닥
+				float lock_ = smin(cone(p, vec3(0.083, 1.690, 0.018), vec3(0.092, 1.560, 0.040), 0.017, 0.022), cone(p, vec3(0.092, 1.560, 0.040), vec3(0.088, 1.395, 0.118), 0.022, 0.008), 0.012);
+				float back_ = smin(cone(p, vec3(0.090, 1.660, -0.010), vec3(0.108, 1.540, 0.008), 0.018, 0.026), cone(p, vec3(0.108, 1.540, 0.008), vec3(0.122, 1.425, 0.066), 0.026, 0.010), 0.012);
+				float in_ = cone(p, vec3(0.086, 1.560, 0.046), vec3(0.066, 1.432, 0.116), 0.018, 0.007);
+				d = smin(d, smin(smin(lock_, back_, 0.014), in_, 0.010), 0.012);
+			}
 		}
 		vec3 g = w; g.x += 0.25 * (w.z - 0.02); d -= 0.0042 * (noise(vec3(g.x * 150.0, w.y * 16.0, w.z * 34.0)) - 0.5) + 0.0045 * (noise(vec3(g.x * 60.0, w.y * 12.0, w.z * 20.0) + 5.0) - 0.5);
 		return d;
@@ -569,7 +593,7 @@ Skin paint(vec3 w, vec3 n) {
 		else if (layer == 56) { s.col = vec3(0.135, 0.140, 0.150); s.spec = 0.15; if (max(abs(p.y - 1.673) - 0.0200, p.x - 0.0605) < 0.0 && p.z > 0.02) { s.col = mix(vec3(0.14, 0.33, 0.52), vec3(0.62, 0.82, 0.95), smoothstep(1.660, 1.690, p.y + 0.18 * w.x)); s.spec = 1.4; s.gloss = 60.0; } }
 		else if (layer == 57) { s.col = vec3(0.90, 0.91, 0.91) * (0.90 + 0.12 * grime); if (abs(p.y - 1.640) < 0.0030 && p.x < 0.022 && p.z > 0.08) { s.col = vec3(0.60); s.spec = 0.8; } }
 		else { s.col = vec3(0.150, 0.162, 0.150) * (0.85 + 0.3 * grime); s.spec = 0.26; s.gloss = 18.0; vec3 q = p - vec3(0.0345, 1.671, 0.100); q.xz = rot(q.xz, 0.30); if (length(q.xy) < 0.0218 && q.z > 0.0) { s.col = mix(vec3(0.09, 0.12, 0.12), vec3(0.50, 0.60, 0.60), smoothstep(1.665, 1.69, p.y + 0.3 * w.x)); s.spec = 1.4; s.gloss = 60.0; } vec3 f = p - vec3(0.052, 1.578, 0.094); f.xz = rot(f.xz, 0.65); if (length(f.xy) < 0.0328 && abs(f.z) < 0.024 && f.z > -0.016) { s.col = vec3(0.34, 0.37, 0.30); if (f.z > 0.015 && fract(length(f.xy) * 130.0) > 0.6) s.col *= 0.45; } }
-	} else if (layer == 60) {
+	} else if (layer >= 60 && layer < 65) {
 		vec3 g = w; g.x += 0.25 * (w.z - 0.02); float st = noise(vec3(g.x * 230.0, w.y * 14.0, w.z * 40.0)); s.col = vec3(0.185, 0.130, 0.092) * (0.55 + 0.95 * st); s.spec = 0.20 * st + 0.05; s.gloss = 16.0;
 	} else {
 		int kind = (layer - 65) % 3; s.col = (kind == 0 ? vec3(0.225, 0.345, 0.530) : (kind == 1 ? vec3(0.355, 0.420, 0.225) : vec3(0.290, 0.320, 0.215))) * weave(w, 260.0) * (0.84 + 0.3 * grime); s.spec = 0.06;

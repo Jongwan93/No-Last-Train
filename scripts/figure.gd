@@ -19,6 +19,7 @@ const FACE_HID: Array[String] = ["helmet", "potlid"]      # 머리카락까지 �
 static var tex: Texture2D
 static var at := {}
 static var _tried := false
+static var _gray := {}               # 색을 뺀 그림들 (물들인 옷과 머리)
 
 
 static func ready() -> bool:
@@ -76,7 +77,7 @@ static func has(item: String) -> bool:
 
 
 ## 물건을 r 안에 꼭 맞게. seen = 보이는 곳 (굴리다가 반만 걸친 것). 총은 arsenal.gd가 그려요
-static func icon(ci: CanvasItem, item: String, r: Rect2, mods := {}, seen := Rect2()) -> void:
+static func icon(ci: CanvasItem, item: String, r: Rect2, mods := {}, seen := Rect2(), dye := Color(0, 0, 0, 0)) -> void:
 	if item.begins_with("w:") and Arsenal.GUNS.has(item.substr(2)):
 		Arsenal.draw(ci, item.substr(2), r, mods)
 	elif has(item):
@@ -87,7 +88,11 @@ static func icon(ci: CanvasItem, item: String, r: Rect2, mods := {}, seen := Rec
 		var part := to.intersection(seen) if seen.has_area() else to
 		if part.has_area():
 			var k := float(e[2]) / size.x
-			ci.draw_texture_rect_region(tex, part, Rect2(Vector2(e[0], e[1]) + (part.position - to.position) * k, part.size * k))
+			var from := (part.position - to.position) * k
+			if dye.a > 0.0:
+				ci.draw_texture_rect_region(_plain("i:" + _name(item), e), part, Rect2(from, part.size * k), dye)
+			else:
+				ci.draw_texture_rect_region(tex, part, Rect2(Vector2(e[0], e[1]) + from, part.size * k))
 	else:
 		ci.draw_circle(r.get_center(), minf(r.size.x, r.size.y) * 0.3, Color("8a7a5a"))
 
@@ -101,14 +106,29 @@ static func person(ci: CanvasItem, p: Player, foot: Vector2, k: float) -> void:
 	var on := p.worn
 	var all: Dictionary = at["layers"]
 	var put := func(id: String) -> void:
-		if all.has(id):
+		if not all.has(id):
+			return
+		var own := id.trim_suffix("_")
+		var dye := Tailor.tint(p, own) if p.cloth.has(own) else Color(0, 0, 0, 0)
+		if dye.a > 0.0:
+			_dyed(ci, id, all[id], foot, k, dye)
+		else:
 			_piece(ci, all[id], foot, k)
+		if p.cloth.has(id):
+			_mends(ci, p, id, foot, k)
 	put.call(on.get("back", ""))                 # 등에 멘 가방은 몸 뒤에
 	_held(ci, p, p.equipped, false, foot, k)     # 손에 쥔 것은 손가락 뒤에
 	_held(ci, p, p.off_hand, true, foot, k)
 	put.call("nude")
 	if not on.get("head", "") in FACE_HID:
-		put.call("hair")
+		var mop := Tailor.hair_step(p)
+		var chin := Tailor.beard_step(p)
+		var tone := Tailor.hair_color(p)
+		if mop > 0:
+			var cut: String = ["", "hair", "hair2", "hair3"][mop]
+			_dyed(ci, cut, all.get(cut, all["hair"]), foot, k, tone)
+		if chin > 0 and all.has("beard"):
+			_dyed(ci, "beard2" if chin == 3 else "beard", all["beard2" if chin == 3 else "beard"], foot, k, Color(tone, 0.4 if chin == 1 else 1.0))
 	var shoes: String = on.get("feet", "")
 	if shoes == "sneakers":                      # 운동화는 바짓단 아래, 장화는 바지 위
 		put.call(shoes)
@@ -122,6 +142,64 @@ static func person(ci: CanvasItem, p: Player, foot: Vector2, k: float) -> void:
 		put.call(on["back"] + "_")               # 앞으로 온 멜빵
 	for slot: String in ["neck", "shoulder", "hands", "wrist", "eyes", "mask", "head"]:
 		put.call(on.get(slot, ""))
+
+
+## 색을 뺀 그림. 여기에 물감 색을 곱해요
+static func _plain(key: String, e: Array) -> Texture2D:
+	if not _gray.has(key):
+		var sheet := tex.get_image()
+		if sheet.is_compressed():
+			sheet.decompress()
+		var im := sheet.get_region(Rect2i(e[0], e[1], e[2], e[3]))
+		im.convert(Image.FORMAT_RGBA8)
+		var sum := 0.0
+		var n := 0
+		for y in range(0, im.get_height(), 4):
+			for x in range(0, im.get_width(), 4):
+				var c := im.get_pixel(x, y)
+				if c.a > 0.9:
+					sum += c.get_luminance()
+					n += 1
+		im.adjust_bcs(clampf(0.62 / maxf(0.05, sum / maxi(1, n)), 0.6, 5.0), 1.0, 0.0)
+		im.generate_mipmaps()
+		_gray[key] = ImageTexture.create_from_image(im)
+	return _gray[key]
+
+
+static func _dyed(ci: CanvasItem, id: String, e: Array, foot: Vector2, k: float, col: Color) -> void:
+	ci.draw_texture_rect(_plain(id, e), Rect2(foot + (Vector2(e[4], e[5]) - MID) * k, Vector2(e[2], e[3]) * k), false, col)
+
+
+## 덧댄 조각과 찢어진 자리
+static func _mends(ci: CanvasItem, p: Player, id: String, foot: Vector2, k: float) -> void:
+	var c := Tailor.code(p, id)
+	var groups: Array = Gear.ARMORS[id]["covers"]
+	var holes := 0 if not Tailor.SOFT.has(id) else (3 if Tailor.hp(c) <= 20 else (2 if Tailor.hp(c) <= 55 else (1 if Tailor.hp(c) <= 85 else 0)))
+	for part: String in Body.PARTS:
+		var i := groups.find(Body.PARTS[part]["group"])
+		if i < 0 or i > 1 or not groups[i] in ["torso", "arms", "thighs", "shins"] or part == "chest":
+			continue
+		var s := spot(part, foot, k)
+		var u: float = METER * k * 0.01                    # 1센티미터
+		var turn := Transform2D(float(s[2]) * 0.6 + (0.12 if part.begins_with("l_") else -0.09), s[0] - Vector2(0, 5.5 * u if groups[i] == "shins" else 0.0))
+		var kind := Tailor.patch(c, i)
+		if kind > 0:
+			var half := Vector2(4.2, 4.8) * u
+			var col: Color = [Color.WHITE, Color("b9ae98"), Color("41587e"), Color("70482c")][kind]
+			var box := PackedVector2Array([turn * -half, turn * Vector2(half.x, -half.y * 0.92), turn * half, turn * Vector2(-half.x * 0.94, half.y)])
+			ci.draw_colored_polygon(box, col)
+			ci.draw_polyline(PackedVector2Array([box[0], box[1], box[2], box[3], box[0]]), col.darkened(0.4), maxf(1.0, 0.4 * u), true)
+			for e in 4:                                     # 바늘땀
+				for j in 5:
+					var at := box[e].lerp(box[(e + 1) % 4], (j + 0.5) / 5.0)
+					var way := (turn.origin - at).normalized() * 0.8 * u
+					ci.draw_line(at - way * 0.8, at + way * 0.7, Color("c4b894"), maxf(0.8, 0.22 * u), true)
+		if holes >= (1 if part in ["l_arm", "r_thigh"] else (2 if part in ["r_shin", "belly"] else 3)):
+			var at := turn * (Vector2(1.6, -9.0) * u)
+			var d := turn.basis_xform(Vector2(3.2, 1.4) * u)
+			var n := d.orthogonal() * 0.34
+			ci.draw_colored_polygon(PackedVector2Array([at - d, at - d * 0.2 + n, at + d, at + d * 0.1 - n * 0.8]), Color(0.08, 0.06, 0.05, 0.85))
+			ci.draw_line(at - d, at - d * 0.2 + n, Color(1, 1, 1, 0.28), maxf(1.0, 0.25 * u), true)
 
 
 static func _held(ci: CanvasItem, p: Player, id: String, left: bool, foot: Vector2, k: float) -> void:

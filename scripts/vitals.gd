@@ -129,12 +129,12 @@ func stay_well() -> void:
 # ---------------------------------------------------------------- 물리고 다치기
 
 ## 새 상처가 났을 때. by = "zombie"면 좀비에게 다친 거예요
-func on_wound(w: Dictionary, by: String) -> void:
+func on_wound(w: Dictionary, by: String, spare := 0.0) -> void:
 	if w["kind"] == "bruise":
 		return
 	if not w.has("germ") and randf() < (0.35 if by == "zombie" else 0.18) * (1.7 if dirt > 65.0 else 1.0):
 		w["germ"] = 1.0
-	if by != "zombie" or Difficulty.infect_pct <= 0:
+	if by != "zombie" or Difficulty.infect_pct <= 0 or randf() < spare:      # spare = 덧댄 감이 이빨을 막을 확률
 		return
 	if randf() < BITE[w["kind"]] * Difficulty.infect_pct / 100.0:
 		bite(w, randf() < CATCH * (0.15 if shield > 0.0 else 1.0) * pow(0.4, beaten))

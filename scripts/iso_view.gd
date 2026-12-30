@@ -5289,7 +5289,7 @@ func _player_look() -> Dictionary:
 	var pal := PLAYER_LOOK.duplicate()
 	for pair: Array in [["body", "shirt"], ["legs", "pants"], ["feet", "shoes"], ["head", "hair"]]:
 		if player.worn.has(pair[0]):
-			pal[pair[1]] = Color(String(Gear.ARMORS[player.worn[pair[0]]]["color"]))
+			pal[pair[1]] = Tailor.color(player, player.worn[pair[0]])
 	pal["pack"] = player.worn.has("back")
 	return pal
 
@@ -5537,11 +5537,13 @@ static func _raider_tint() -> PackedColorArray:
 
 ## 플레이어: 입은 옷의 색, 멘 가방, 쓴 모자, 손에 든 무기가 그대로 보여요.
 func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: float, moving: bool, bare := false) -> void:
-	var tint := Art.tints(Color("8a6052"), Color("dcb094"), Color("4a5160"), Color("3a3634"), Color("4a3426"))
+	var skin := Color("dcb094")
+	var bald := Tailor.hair_step(player) == 0
+	var tint := Art.tints(Color("8a6052"), skin, Color("4a5160"), Color("3a3634"), skin.darkened(0.22) if bald else Tailor.hair_color(player))
 	for pair: Array in [["body", 0], ["legs", 2], ["feet", 3], ["back", 5], ["head", 10]]:
 		if player.worn.has(pair[0]):
 			# 어두운 옷도 주름이 보이게 조금 밝혀요.
-			tint[pair[1]] = _faded(Color(String(Gear.ARMORS[player.worn[pair[0]]]["color"])).lightened(0.12), 0.12, 1.0)
+			tint[pair[1]] = _faded(Tailor.color(player, player.worn[pair[0]]).lightened(0.12), 0.12, 1.0)
 	if player.vit.guts > 5.0:
 		# 몸에 바른 것이 옷에 말라붙어 있어요.
 		for i in [0, 1, 2]:
@@ -5549,6 +5551,10 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 	var who: Array[String] = ["human"]
 	if player.worn.has("back"):
 		who.append("pack")
+	if Tailor.hair_step(player) >= 2:
+		who.append("hairl")
+	if Tailor.beard_step(player) >= 2 and not bald:
+		who.append("beardl")
 	if player.worn.has("head"):
 		who.append("hat")
 	var hand: String = player.equipped if not bare else "fists"

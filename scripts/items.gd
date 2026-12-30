@@ -151,6 +151,16 @@ const LIST := {
 	"fur": {"name": "털가죽", "weight": 0.6, "color": "7a5c40", "group": "k", "price": 34, "rep": 0, "note": "겨울옷을 짓는다"},
 	"feather": {"name": "깃털", "weight": 0.01, "color": "a8acb4", "group": "k", "note": "화살에 단다"},
 	"sewkit": {"name": "반짇고리", "weight": 0.2, "color": "b84a5a", "group": "k", "price": 24, "rep": 0, "note": "바늘과 실, 골무. 옷을 짓고 깁는다"},
+	# 옷 수선과 머리 (tailor.gd)
+	"denim": {"name": "데님 조각", "weight": 0.1, "color": "3f5578", "group": "k", "price": 8, "rep": 0, "note": "무릎이나 허벅지에 덧댄다. 찢어진 데를 깁기도 한다"},
+	"scissors": {"name": "가위", "weight": 0.15, "color": "b8c0c6", "group": "o", "use": "자르기", "price": 14, "rep": 0, "note": "머리를 자르고 옷을 뜯는다. 거울 앞에서 쓰는 게 낫다"},
+	"razor": {"name": "면도기", "weight": 0.05, "color": "8fa8b8", "group": "o", "use": "자르기", "price": 10, "rep": 0, "note": "수염과 머리를 민다"},
+	"dyered": {"name": "빨간 물감", "weight": 0.1, "color": "b8392f", "group": "k", "use": "물들이기", "price": 12, "rep": 0, "note": "옷이나 머리를 물들인다. 물이 한 병 든다"},
+	"dyeyellow": {"name": "노란 물감", "weight": 0.1, "color": "d6a93a", "group": "k", "use": "물들이기", "price": 12, "rep": 0, "note": "옷이나 머리를 물들인다. 물이 한 병 든다"},
+	"dyegreen": {"name": "초록 물감", "weight": 0.1, "color": "4f7f45", "group": "k", "use": "물들이기", "price": 12, "rep": 0, "note": "옷이나 머리를 물들인다. 물이 한 병 든다"},
+	"dyeblue": {"name": "파란 물감", "weight": 0.1, "color": "3d62a4", "group": "k", "use": "물들이기", "price": 14, "rep": 0, "note": "옷이나 머리를 물들인다. 물이 한 병 든다"},
+	"dyeblack": {"name": "검은 물감", "weight": 0.1, "color": "37383f", "group": "k", "use": "물들이기", "price": 12, "rep": 0, "note": "옷이나 머리를 물들인다. 물이 한 병 든다"},
+	"bleach": {"name": "탈색제", "weight": 0.15, "color": "e4dfd2", "group": "k", "use": "물들이기", "price": 12, "rep": 0, "note": "옷이나 머리의 색을 뺀다. 물이 한 병 든다"},
 	"tent": {"name": "천막", "weight": 4.2, "color": "5a7a52", "group": "o", "price": 90, "rep": 0, "note": "짓기 창(B)에서 골라 친다"},
 	"peg": {"name": "나무 의족", "weight": 1.0, "color": "a07848", "group": "o", "use": "달기", "note": "잃은 발 자리에 묶는다. 절뚝거리지만 뛸 수는 있다"},
 }
@@ -176,7 +186,8 @@ const LOOT := {
 }
 ## 씨앗이 나오는 곳: 씨앗마다 이 비율로 (farm.gd)
 const SEEDS := {"goods": 0.02, "planks": 0.05, "kitchen": 0.011, "food": 0.012, "locker": 0.006, "herbs": 0.02}
-const GROWING := {"planks": [["wateringcan", 0.1, 1], ["fertilizer", 0.14, 2], ["vinyl", 0.14, 2]], "goods": [["tent", 0.012, 1], ["sewkit", 0.02, 1], ["wateringcan", 0.02, 1], ["fertilizer", 0.03, 1], ["vinyl", 0.04, 1]], "parts": [["vinyl", 0.07, 1]], "clothes": [["sewkit", 0.09, 1]], "desk": [["sewkit", 0.03, 1]]}
+const GROWING := {"planks": [["wateringcan", 0.1, 1], ["fertilizer", 0.14, 2], ["vinyl", 0.14, 2]], "goods": [["scissors", 0.03, 1], ["dyeblue", 0.015, 1], ["dyegreen", 0.015, 1], ["tent", 0.012, 1], ["sewkit", 0.02, 1], ["wateringcan", 0.02, 1], ["fertilizer", 0.03, 1], ["vinyl", 0.04, 1]], "parts": [["vinyl", 0.07, 1]], "clothes": [["sewkit", 0.09, 1], ["denim", 0.12, 2], ["dyeblue", 0.03, 1], ["dyered", 0.02, 1]], "desk": [["sewkit", 0.03, 1], ["scissors", 0.06, 1]],
+	"medicine": [["razor", 0.1, 1], ["scissors", 0.06, 1], ["dyeblack", 0.04, 1], ["bleach", 0.04, 1], ["dyeyellow", 0.02, 1]], "locker": [["razor", 0.03, 1]]}
 const LOOT_FAR := {
 	"medicine": [["cure", 0.02, 1], ["antibiotic", 0.08, 1], ["booster", 0.05, 1]],
 	"arms": [["cure", 0.012, 1]],
@@ -282,6 +293,9 @@ static func use(p: Player, id: String) -> String:
 				p.add_item(id, -1)
 				return "푸시식, 소화기가 비었다"
 			return "불을 껐다" if n > 0 else "흰 가루가 뿌옇게 날린다"
+		"자르기", "물들이기":
+			p.home.main.open_ask(Tailor.TrimAsk.new(p, false, LIST[id]["use"] == "물들이기"))
+			return ""
 		"울리기":
 			return p.lures.honk() if p.lures != null else ""
 	return p.vit.use(id)

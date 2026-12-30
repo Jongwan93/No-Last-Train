@@ -5,7 +5,7 @@ extends RefCounted
 ## 일 하나 = {"cat" 갈래, "name", "icon" 그림으로 쓸 물건, "cost" 드는 것, "tools" 있어야 하는 연장, "binds" 붙이는 방법들,
 ##   "bench" 작업대가 있어야 하는지, "secs" 걸리는 시간, "sound", "loud" 소리가 퍼지는 거리, "note", "why" 못 하는 까닭, "done" 다 되면 할 일(붙인 방법을 받아요)}
 
-const CATS := {"up": "무기 손질", "arm": "무기", "ammo": "탄약", "mat": "재료", "wear": "옷과 방어구", "car": "자동차", "etc": "그 밖"}
+const CATS := {"up": "무기 손질", "arm": "무기", "ammo": "탄약", "mat": "재료", "wear": "옷과 방어구", "sew": "옷 수선", "car": "자동차", "etc": "그 밖"}
 
 ## 붙이는 방법. k = 다 만든 것이 얼마나 튼튼한지, metal = 쇠끼리만 돼요
 const BINDS := {
@@ -14,12 +14,21 @@ const BINDS := {
 	"glue": {"name": "본드", "cost": {"glue": 1}, "k": 1.05, "secs": 14.0, "sound": "", "note": "마를 때까지 오래 걸린다"},
 	"weld": {"name": "용접", "cost": {"weldrod": 2}, "tools": ["welder"], "k": 1.3, "secs": 9.0, "sound": "crackle", "loud": 260.0, "metal": true, "note": "가장 단단하다"},
 	"bolt": {"name": "볼트", "cost": {"part": 1}, "tools": ["wrench"], "k": 0.75, "secs": 6.0, "sound": "clatter", "note": "달리다 보면 조금씩 풀린다"},
+	"p_cloth": {"name": "천", "cost": {"bandage": 1}, "k": 1.0, "secs": 0.0, "sound": "rustle", "note": "흔하지만 얇다"},
+	"p_denim": {"name": "데님", "cost": {"denim": 1}, "k": 1.0, "secs": 2.0, "sound": "rustle", "note": "질기다. 청바지를 뜯으면 나온다"},
+	"p_leather": {"name": "가죽", "cost": {"leather": 1}, "k": 1.0, "secs": 5.0, "sound": "rustle", "note": "이빨이 거의 안 들어간다"},
+	"d_red": {"name": "빨강", "cost": {"dyered": 1}, "k": 1.0, "secs": 0.0, "sound": "splash", "note": "산딸기를 으깨도 이 색이 난다"},
+	"d_yellow": {"name": "노랑", "cost": {"dyeyellow": 1}, "k": 1.0, "secs": 0.0, "sound": "splash", "note": "약초를 오래 달이면 이 색이 난다"},
+	"d_green": {"name": "초록", "cost": {"dyegreen": 1}, "k": 1.0, "secs": 0.0, "sound": "splash", "note": "산나물을 삶은 물"},
+	"d_blue": {"name": "파랑", "cost": {"dyeblue": 1}, "k": 1.0, "secs": 0.0, "sound": "splash", "note": "가게나 옷장에서 찾는 수밖에 없다"},
+	"d_black": {"name": "검정", "cost": {"dyeblack": 1}, "k": 1.0, "secs": 0.0, "sound": "splash", "note": "도토리 물에 녹슨 못을 담가 둔다"},
+	"d_white": {"name": "하양", "cost": {"bleach": 1}, "k": 1.0, "secs": 0.0, "sound": "splash", "note": "색을 빼서 하얗게 만든다"},
 }
 
 ## 연장. 이 가운데 하나만 있으면 돼요
 const TOOLS := {
 	"hammer": {"name": "망치", "any": ["w:hammer", "w:sledge", "w:maul"]}, "press": {"name": "탄약 틀", "any": ["press"]}, "welder": {"name": "용접기", "any": ["welder"]},
-	"whetstone": {"name": "숫돌", "any": ["whetstone"]}, "sew": {"name": "반짇고리", "any": ["sewkit"]}, "blade": {"name": "깎을 날", "any": ["w:knife", "w:machete", "w:hatchet", "w:axe", "w:scrapblade", "saw"]},
+	"whetstone": {"name": "숫돌", "any": ["whetstone"]}, "sew": {"name": "반짇고리", "any": ["sewkit"]}, "cut": {"name": "가위나 칼", "any": ["scissors", "w:knife", "w:scrapblade"]}, "shave": {"name": "면도기나 칼", "any": ["razor", "w:knife"]}, "blade": {"name": "깎을 날", "any": ["w:knife", "w:machete", "w:hatchet", "w:axe", "w:scrapblade", "saw"]},
 	"wrench": {"name": "렌치", "any": ["wrench"]}, "pry": {"name": "지렛대나 렌치", "any": ["wrench", "w:crowbar", "w:pipe", "w:hatchet", "w:maul"]},
 }
 
@@ -62,6 +71,10 @@ const MATERIALS := [
 	["sewkit", 1, {"wire": 1, "bandage": 2}, ["blade"], false, 14.0, "squeak", "철사를 갈아 바늘을 만들고 천에서 실을 뽑는다"],
 	["poultice", 2, {"herb": 2, "bandage": 1}, [], false, 6.0, "rustle", "약초를 찧어 천에 바른다. 곪은 상처에 붙인다"],
 	["tent", 1, {"vinyl": 2, "rope": 1, "plank": 2, "bandage": 2}, ["blade"], false, 24.0, "step", "비닐과 천을 이어 기둥에 씌운다"],
+	["dyered", 1, {"berry": 4}, [], false, 8.0, "splash", "산딸기를 으깨 물을 짜낸다"],
+	["dyeyellow", 1, {"herb": 3}, [], false, 10.0, "splash", "약초를 노란 물이 나올 때까지 우린다"],
+	["dyegreen", 1, {"greens": 4}, [], false, 8.0, "splash", "산나물을 으깨 물을 짜낸다"],
+	["dyeblack", 1, {"acorn": 4, "nails": 2}, [], false, 12.0, "splash", "떫은 도토리 물에 쇠를 담그면 까매진다"],
 	["rope", 1, {"bandage": 3}, [], false, 8.0, "step", "천을 길게 꼬아 줄을 만든다"],
 	["whetstone", 1, {"scrap": 1, "lime": 1}, [], true, 14.0, "squeak", "석회 반죽에 쇳가루를 섞어 굳힌다"],
 	["powder", 1, {"firecracker": 2}, [], false, 8.0, "step", "폭죽을 까서 화약만 모은다"],
@@ -122,6 +135,7 @@ static func jobs(p: Player) -> Dictionary:
 			continue                       # 손질하는 일과 창끝 묶는 일에 들어 있어요
 		out["arm" if id.begins_with("w:") else ("wear" if id.begins_with("a:") else ("mat" if id == "part" else "etc"))].append({"name": r["name"], "icon": id, "cost": p.recipe_cost(i), "bench": true,
 			"secs": 8.0, "sound": "hammer", "loud": 200.0, "note": r["desc"], "pays": true, "done": func(_b: String) -> void: p.message.emit(p.craft(i))})
+	out["sew"] = Tailor.jobs(p)
 	out["car"] = Plating.jobs(p, p.near_vehicle if p.vehicle == null else null)
 	return out
 

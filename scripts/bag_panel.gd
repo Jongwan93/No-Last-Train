@@ -65,6 +65,8 @@ func _actions(item: String) -> Array:
 			out.append(["왼손", func() -> void: player.hold(id, true)])
 	elif item.begins_with("a:"):
 		out.append(["걸치기", func() -> void: player.wear(id)])
+		if Tailor.SOFT.has(id):
+			out.append(["뜯기", func() -> void: player.message.emit(Tailor.strip(player, id))])
 	elif item.begins_with("mod:"):
 		if Arsenal.fits(player.gun_in_hand(), item.substr(4)):
 			out.append(["달기", func() -> void: player.attach(item.substr(4))])
@@ -179,7 +181,7 @@ func _draw_grid(mouse: Vector2) -> void:
 		var col := _tone(item)
 		var on := item == _pick
 		box(r, Color("3a4047").lerp(col, 0.14) if g.end.y <= have else Color("5a2420"), 4, Color("f0e0a8") if on else (col.lightened(0.3) if item == over else Color(1, 1, 1, 0.2)))
-		Figure.icon(self, item, whole.grow(-2), player.gun_mods.get(item.substr(2), {}), r)
+		Figure.icon(self, item, whole.grow(-2), player.gun_mods.get(item.substr(2), {}), r, _dye(item))
 		if s[1] > 1:
 			_count(r, s[1])
 	if all > ROWS:
@@ -251,7 +253,7 @@ func _draw_slot(id: String, mouse: Vector2) -> void:
 	var title_of: String = {"right": "오른손", "left": "왼손"}.get(id, Gear.SLOTS.get(id, ""))
 	box(r, Color(1, 1, 1, 0.05) if item == "" else Color("3a4047").lerp(_tone(item), 0.3 if r.has_point(mouse) else 0.12), 5, LINE if item == "" else Color(1, 1, 1, 0.26))
 	if item != "" and not hand:
-		Figure.icon(self, item, Rect2(r.position + Vector2(4, 17), r.size - Vector2(8, 20)))
+		Figure.icon(self, item, Rect2(r.position + Vector2(4, 17), r.size - Vector2(8, 20)), {}, Rect2(), _dye(item))
 	text(r.position + Vector2(6, 15), title_of, 13, Color("d8b888") if item != "" else Color(0.85, 0.75, 0.6, 0.6))
 	if not hand:
 		return
@@ -268,6 +270,8 @@ func _draw_slot(id: String, mouse: Vector2) -> void:
 func _note(item: String) -> String:
 	if player.home != null and Items.LIST.has(item) and Items.LIST[item].has("keep"):
 		return Homestead.fresh_word(player.home.freshness(item, player.born.get(item, player.world.now)))
+	if item.begins_with("a:"):
+		return Tailor.word(player, item.substr(2))
 	if not item.begins_with("w:"):
 		return ""
 	var id := item.substr(2)
@@ -280,10 +284,14 @@ func _note(item: String) -> String:
 	return "새것 같음" if k > 0.8 else ("쓸 만함" if k > 0.5 else ("많이 닳음" if k > 0.2 else "곧 부서짐"))
 
 
+func _dye(item: String) -> Color:
+	return Tailor.tint(player, item.substr(2)) if item.begins_with("a:") else Color(0, 0, 0, 0)
+
+
 func _tone(item: String) -> Color:
 	var col := Color("8a7a5a")
 	if item.begins_with("a:"):
-		col = Color(String(Gear.ARMORS[item.substr(2)]["color"]))
+		col = Tailor.color(player, item.substr(2))
 	elif item.begins_with("w:"):
 		col = Color("7f8790") if Gear.WEAPONS[item.substr(2)]["gun"] else Color("8a6238")
 	elif item.begins_with("mod:"):
@@ -307,6 +315,8 @@ func _draw_tip(mouse: Vector2) -> void:
 	if item == "":
 		return
 	var tip := describe(item)
+	if item.begins_with("a:") and Tailor.note(player, item.substr(2)) != "":
+		tip += "   ·   " + Tailor.note(player, item.substr(2))
 	text(Vector2(14, size.y - 11), tip if tip != "" else Gear.label(item), 14, INK, HORIZONTAL_ALIGNMENT_LEFT, size.x - 28)
 	var name := Gear.label(item)
 	var wide := font().get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 14.0

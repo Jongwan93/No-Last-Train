@@ -140,7 +140,7 @@ func _draw() -> void:
 		_button(r, Bench.CATS[cat], show_cat.bind(cat), cat == _cat)
 		if cat != _cat and _jobs.get(cat, []).any(func(j: Dictionary) -> bool: return j["no"] == ""):
 			draw_circle(r.position + Vector2(9, 16), 2.6, Color("a8c878"))
-		y += 37.0
+		y += 35.0
 	if at_bench():
 		var f: Dictionary = player.world.facilities.get(player.near_cell, {})
 		text(Vector2(12, 330), "저절로 가공", 14, Color("d8c9a4"))

@@ -91,6 +91,7 @@ const LOOKS := {
 	"vsold": {"anims": FALLEN, "zombie": true, "helmet": true, "vest": true, "gape": 0.3, "torn": 0.15, "blood": Vector4(1.1, 1, 71, 0), "gore": Vector4(0.4, 0.0, 0, 0)},
 	"vburn": {"anims": FALLEN, "zombie": true, "thin": 0.82, "bald": true, "gape": 0.9, "torn": 0.9, "blood": Vector4(0.6, 1, 33, 0), "gore": Vector4(0.9, 0.7, 0, 1.0)},
 	"hat": {"anims": HUMAN, "hat": true, "only": true},
+	"hairl": {"anims": HUMAN, "long": true, "only": true}, "beardl": {"anims": HUMAN, "beard": true, "only": true},      # 자란 머리와 수염 (armed.py가 모아요)
 	"w_club": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "club", "only": true},
 	"w_pipe": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "pipe", "only": true},
 	"w_hatchet": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "hatchet", "only": true},
@@ -577,6 +578,9 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	if look.get("long", false):
 		# 긴 머리
 		_bone(hc - hf * 0.055, 0.08, hc - hd * 0.2 - hf * 0.07, 0.062, 4, 0.05, 0.0)
+	if look.get("beard", false):
+		_bone(hc - hd * 0.07 + hf * 0.05 - s * 0.03, 0.036, hc - hd * 0.07 + hf * 0.05 + s * 0.03, 0.036, 4, 0.03, 0.0)
+		_bone(hc - hd * 0.09 + hf * 0.065, 0.034, hc - hd * 0.16 + hf * 0.07, 0.016, 4, 0.03, 0.0)
 	if look.get("hat", false):
 		_bone(hc + hd * 0.058 - hf * 0.018 - s * 0.012, 0.121, hc + hd * 0.058 - hf * 0.018 + s * 0.012, 0.121, 10, 0.02)
 		_bone(hc + hd * 0.045 + hf * 0.09 - s * 0.05, 0.022, hc + hd * 0.045 + hf * 0.09 + s * 0.05, 0.022, 10, 0.05)

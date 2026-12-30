@@ -179,6 +179,11 @@ var ammo := {}                    # 탄약 이름 → 가진 수
 var off_hand := ""                # 왼손에 든 무기 (한 손 무기만). 오른손은 equipped
 var _left_next := false           # 양손에 근접 무기를 들면 번갈아 휘둘러요
 var armors := {}                  # 가진 옷과 방어구: 이름 → true
+var cloth := {}                   # 옷의 해진 정도, 덧댄 것, 물감 (tailor.gd)
+var hair := 1.0                   # 머리와 수염이 자란 길이 (tailor.gd)
+var beard := 0.0
+var hair_dye := 0
+var hair_own := 0
 var worn := {}                    # 걸치는 칸(gear.gd의 SLOTS) → 입은 것
 ## 예전 이름: 몸과 머리에 걸친 것
 var body_armor: String:
@@ -829,6 +834,8 @@ func _move_single(v: Object, item: String, taking: bool) -> void:
 		add_item(item, 1)
 		if item.begins_with("w:"):
 			weapons[id] = left
+		elif left > 0:
+			Tailor.put(self, id, left)
 		return
 	v.add_cargo(item, 1)
 	if item.begins_with("w:"):
@@ -836,6 +843,8 @@ func _move_single(v: Object, item: String, taking: bool) -> void:
 		unload(id)
 		_lose_weapon(id)
 		return
+	if cloth.has(id):
+		v.wear[item] = cloth[id]
 	_lose_armor(id)
 
 
@@ -1757,6 +1766,7 @@ func _lose_weapon(id: String) -> void:
 ## 옷이나 방어구가 없어졌을 때. 몸과 머리는 남은 것 중 가장 좋은 것으로 갈아입어요.
 func _lose_armor(id: String) -> void:
 	armors.erase(id)
+	cloth.erase(id)
 	var slot: String = Gear.ARMORS[id]["slot"]
 	if worn.get(slot, "") != id:
 		return
@@ -2235,9 +2245,7 @@ func give_armor(id: String) -> void:
 func block_at(part: String) -> float:
 	var through := 1.0
 	for slot: String in worn:
-		var a: Dictionary = Gear.ARMORS[worn[slot]]
-		if a["covers"].has(Body.PARTS[part]["group"]):
-			through *= 1.0 - float(a["block"])
+		through *= Tailor.through(self, worn[slot], Body.PARTS[part]["group"])
 	return minf(0.85, 1.0 - through)
 
 
@@ -3148,7 +3156,8 @@ func _search(delta: float) -> void:
 		world.touch(near_furniture)
 		world.changed.emit()
 	items = items.duplicate()
-	if not items.has("drop"):      # 내려놓은 것을 다시 줍는 건 뒤지는 게 아니에요
+	var dropped := items.has("drop")
+	if not dropped:      # 내려놓은 것을 다시 줍는 건 뒤지는 게 아니에요
 		gain_tree_xp("stealth", 4.0)
 		habits.add("search")
 		if forts != null:
@@ -3182,13 +3191,14 @@ func _search(delta: float) -> void:
 		if Gear.is_single(name) and get_item(name) > 0:
 			# 이미 있는 옷은 찢어서 붕대로 써요. 나머지는 두고 가요.
 			if name.begins_with("a:") and Gear.ARMORS[name.substr(2)].get("rip", false):
-				bandages += 1
-				parts.append("%s → 찢어서 붕대 1" % Gear.label(name))
+				var got := Tailor.scraps(name.substr(2))
+				add_item(got[0], 1)
+				parts.append("%s → 찢어서 %s 1" % [Gear.label(name), got[2]])
 			continue
 		var room := pack.fits(name, n)
 		if room < n:
 			rest[name] = n - room
-			for tag: String in ["born:" + name, name.substr(2)]:
+			for tag: String in ["born:" + name, name if name.begins_with("a:") else name.substr(2)]:
 				if wear_left.has(tag):
 					rest[tag if tag.begins_with("born:") else "wear:" + tag] = wear_left[tag]
 			n = room
@@ -3197,7 +3207,12 @@ func _search(delta: float) -> void:
 		incoming = float(wear_left["born:" + name]) if wear_left.has("born:" + name) else NAN
 		add_item(name, n)
 		incoming = NAN
-		if wear_left.has(name.substr(2)):
+		if name.begins_with("a:"):
+			if wear_left.has(name):
+				Tailor.put(self, name.substr(2), int(wear_left[name]))
+			elif not dropped:
+				Tailor.found(self, name.substr(2))
+		elif wear_left.has(name.substr(2)):
 			weapons[name.substr(2)] = wear_left[name.substr(2)]
 		parts.append(Gear.label(name) if n == 1 else "%s %d" % [Gear.label(name), n])
 	if not rest.is_empty():
@@ -3321,8 +3336,8 @@ func roof_down(cells: Array) -> void:
 func warmth() -> float:
 	var k := 0.0
 	for slot: String in worn:
-		k += float(Gear.ARMORS[worn[slot]].get("warm", 0.0))
-	return minf(1.0, k)
+		k += float(Gear.ARMORS[worn[slot]].get("warm", 0.0)) * (0.4 + 0.6 * Tailor.hp(Tailor.code(self, worn[slot])) / 100.0)
+	return minf(1.0, k + Tailor.shag(self))
 
 
 func sheltered() -> bool:
@@ -3386,6 +3401,7 @@ func _update_body(delta: float) -> void:
 	if not asleep:
 		tired = minf(100.0, tired + 100.0 / TIRE_TIME * delta)
 	_update_wet(delta)
+	Tailor.grow(self, delta)
 	var lost := vit.update(delta)
 	var resting := 3.0 if in_safe_zone and not moving else 1.0
 	for id: String in wounds.keys():
@@ -3416,6 +3432,7 @@ func _stay_well(delta: float) -> void:
 	chill = 0.0
 	exhausted = false
 	vit.stay_well()
+	Tailor.grow(self, delta)
 	vit.update(delta)
 	health = max_health()
 	stamina = max_stamina()
@@ -3464,6 +3481,8 @@ func drop_item(item: String, n: int) -> void:
 		unload(id)
 		_lose_weapon(id)
 	elif item.begins_with("a:"):
+		if cloth.has(item.substr(2)):
+			pile["wear:" + item] = cloth[item.substr(2)]
 		_lose_armor(item.substr(2))
 	else:
 		if born.has(item):
@@ -3628,6 +3647,8 @@ func become(new_name: String, pos: Vector2) -> void:
 	mags = {}
 	ammo = {}
 	armors = {}
+	cloth = {}
+	Tailor.fresh_face(self)
 	worn = {}
 	wounds = {}
 	hunger = 15.0
@@ -3684,7 +3705,12 @@ func hurt(amount: float, part: String = "", blunt: bool = false, by: String = ""
 			part = Body.random_part()
 	if asleep:
 		amount *= 1.4                  # 자다가 맞으면 막을 새가 없어요
+	if by == "zombie" and Tailor.grabbed(self, part):
+		amount *= 1.25
+		message.emit("긴 머리채를 잡혔다!")
 	var got := amount * (1.0 - block_at(part)) * perk_f("damage_taken", 1.0)
+	var spare := Tailor.guard(self, part)
+	Tailor.tear(self, part, amount, blunt)
 	health = maxf(0.0, health - got)
 	habits.add("hurt", got)
 	# 옷과 방어구가 거의 다 막았으면 상처까지는 안 나요.
@@ -3697,7 +3723,7 @@ func hurt(amount: float, part: String = "", blunt: bool = false, by: String = ""
 		for more: String in ["germ", "bite", "stump"]:
 			if old.has(more):
 				wounds[part][more] = old[more]
-		vit.on_wound(wounds[part], by)
+		vit.on_wound(wounds[part], by, spare)
 	hurt_flash = 0.3
 	Sfx.play("hurt")
 	get_tree().call_group("fx_shake", "shake", 7.0)
@@ -3738,7 +3764,7 @@ func to_save() -> Dictionary:
 		"parts": parts, "traps": traps, "stash_parts": stash_parts, "stash_ammo": stash_ammo, "stash_traps": stash_traps, "has_pipe": has_pipe,
 		"char_name": char_name, "job": job, "traits": traits,
 		"weapons": weapons, "equipped": equipped, "mags": mags, "ammo": ammo, "mods": mods, "gun_mods": gun_mods,
-		"armors": armors.keys(), "worn": worn, "off_hand": off_hand, "wounds": wounds, "hunger": hunger, "wet": wet, "tired": tired,
+		"armors": armors.keys(), "cloth": cloth, "hair": [hair, beard, hair_dye, hair_own], "worn": worn, "off_hand": off_hand, "wounds": wounds, "hunger": hunger, "wet": wet, "tired": tired,
 		"fr_level": fr_level, "fr_xp": fr_xp, "skill_points": skill_points, "skills": skills.keys(),
 		"tree_level": tree_level, "tree_xp": tree_xp, "tree_points": tree_points,
 		"light_on": light_on, "fuel": fuel, "feeds": feeds, "wool": wool, "manuals": manuals, "prof": prof, "reading": reading, "read_done": read_done,
@@ -3811,6 +3837,10 @@ func from_save(d: Dictionary) -> void:
 		for id: String in d.get("armors", []):
 			if Gear.ARMORS.has(id):
 				armors[id] = true
+		cloth = {}
+		for id: String in d.get("cloth", {}):
+			if armors.has(id):
+				cloth[id] = int(d["cloth"][id])
 		worn = {}
 		if d.has("worn"):
 			for slot: String in d["worn"]:
@@ -3824,6 +3854,11 @@ func from_save(d: Dictionary) -> void:
 		off_hand = String(d.get("off_hand", "")) if not equipped in Gear.TWO_HANDED else ""
 	elif bool(d.get("has_pipe", false)):
 		has_pipe = true   # 예전 저장
+	var mop: Array = d.get("hair", [1.0, 0.0, 0, 0])
+	hair = float(mop[0])
+	beard = float(mop[1])
+	hair_dye = int(mop[2])
+	hair_own = int(mop[3])
 	wounds = Body.from_save(d.get("wounds", {}))
 	vit.from_save(d.get("vit", {}))
 	stuff = {}

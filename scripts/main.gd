@@ -158,6 +158,7 @@ func _ready() -> void:
 	player.world = world
 	player.position = world.center_of(world.start_cell)
 	player.char_name = world.random_name()
+	Tailor.fresh_face(player)
 	add_child(player)
 
 	vehicles = Node.new()
