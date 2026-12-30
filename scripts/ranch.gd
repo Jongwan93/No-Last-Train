@@ -417,7 +417,7 @@ func feed(a: Animal) -> String:
 	var dog := a.kind == "dog"
 	var item := "feed" if not dog and player.feeds > 0 else "food"
 	if player.get_item(item) <= 0:
-		for other: String in (["meat", "fish", "roast", "smoked", "jerky", "driedfish"] if dog else (["rotten", "veg", "fruit"] if a.kind == "pig" else ["veg", "fruit"])):
+		for other: String in (["meat", "fish", "roast", "smoked", "jerky", "driedfish"] if dog else (["rotten", "veg", "potato", "corn", "pumpkin", "fruit"] if a.kind == "pig" else ["veg", "corn", "fruit"])):
 			if player.get_item(other) > 0:
 				item = other
 				break

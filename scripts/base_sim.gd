@@ -8,7 +8,7 @@ signal settled(text: String)
 ##   태양광판(L): 조용하지만 낮에만 전기를 만들어요.
 ##   작업대(W): 전기가 들어오면 창고의 재료로 부품, 덫, 탄약 중 고른 것을 자동으로 만들어요 (MAKES).
 ##   포탑(A):   전기와 창고의 9mm 탄으로 다가오는 좀비와 약탈자를 쏴요. 총소리가 또 좀비를 불러요.
-##   텃밭(P):   아침마다 음식이 하나씩 열려요.
+##   텃밭(P):   심은 것이 자라요 (farm.gd). 주민이 살면 아침마다 물을 주고 벌레를 잡아요.
 ## 조용히 살면 안전하지만 가난하고, 공장을 돌리면 벌이가 좋지만 밤이 힘들어져요.
 
 const POWER_RANGE := 6.0          # 태양광판과 축전지가 시설에 전기를 보내는 거리(칸)
@@ -25,7 +25,8 @@ const TURRET_NOISE := 240.0
 const GEN_HEAT := 0.02            # 발전기 하나가 초당 올리는 소음 수치 (소리 자체로도 따로 쌓여요. 40분쯤 돌리면 가득 차요)
 const GEN_NOISE := 260.0          # 발전기 소리가 퍼지는 거리
 const GEN_NOISE_EVERY := 2.5
-const GARDEN_MAX := 2             # 텃밭에 쌓아둘 수 있는 음식 수
+const TENDS := 3                  # 주민 하나가 돌보는 텃밭의 수
+const MEALS: Array[String] = ["veg", "potato", "corn", "bakedpotato", "boiledcorn", "porridge", "pumpkin", "fruit", "bread", "soup", "stirfry", "kimchi", "can"]   # 주민이 보관함에서 꺼내 먹는 것
 const RESTOCK_EVERY := 8.0        # 가게 보는 주민이 부품 하나를 진열하는 간격(초)
 const RESTOCK_UP_TO := 3          # 진열대의 부품을 이 개수까지 채워요
 
@@ -229,8 +230,7 @@ func _on_day(_day: int) -> void:
 	# 주민은 밤사이 다친 데가 낫고, 원한은 날마다 조금씩 풀려요.
 	for r: Resident in get_tree().get_nodes_in_group("residents"):
 		r.health = Resident.MAX_HEALTH
-	# 텃밭은 여름에 두 배로 열리고 겨울에는 안 자라요.
-	_grow_and_eat(world.facilities.keys(), world.season, {})
+	_grow_and_eat(world.facilities.keys(), world.season, {}, world.now)
 
 
 # ---------------------------------------------------------------- 떠나 있던 거점의 정산
@@ -290,7 +290,7 @@ func settle(keys: Array[Vector2i], left: float, until: float) -> String:
 			_away_burn(cells, end - t)
 			t = end
 			if end == dawn:
-				_grow_and_eat(cells, DayCycle.season_of(index + 2), r)
+				_grow_and_eat(cells, DayCycle.season_of(index + 2), r, dawn)
 	var notes: Array[String] = []
 	if r["parts"] > 0:
 		notes.append("부품 %d개 가공" % r["parts"])
@@ -433,11 +433,15 @@ func _away_night(keys: Array[Vector2i], cells: Array[Vector2i], share: float, r:
 
 
 ## 아침: 텃밭이 열리고 주민이 하나씩 먹어요. 못 먹으면 그날은 일을 안 해요.
-func _grow_and_eat(cells: Array, season: int, r: Dictionary) -> void:
+func _grow_and_eat(cells: Array, season: int, r: Dictionary, at: float) -> void:
+	var hands: int = TENDS * cells.filter(func(c: Vector2i) -> bool: return world.facilities[c]["type"] == "D" and world.facilities[c]["resident"] != "").size()
 	for c: Vector2i in cells:
 		var f: Dictionary = world.facilities[c]
 		if f["type"] == "P":
-			f["ready"] = mini(GARDEN_MAX, f["ready"] + WorldMap.SEASON_GARDEN[season])
+			Farm.grow(world, c, f, at)
+			if hands > 0:
+				hands -= 1
+				Farm.tend(f, season)
 	r["hungry"] = 0
 	for bed: Vector2i in cells:
 		var d: Dictionary = world.facilities[bed]
@@ -448,8 +452,19 @@ func _grow_and_eat(cells: Array, season: int, r: Dictionary) -> void:
 			var g: Dictionary = world.facilities[c]
 			if g["type"] == "P" and g["ready"] > 0:
 				g["ready"] -= 1
+				if g["ready"] <= 0:
+					Farm.spent(g)
 				d["hungry"] = false
 				break
+			if g["type"] in ["N", "E"]:
+				var got := MEALS.filter(func(id: String) -> bool: return g["items"].get(id, 0) > 0)
+				if not got.is_empty():
+					g["items"][got[0]] -= 1
+					if g["items"][got[0]] <= 0:
+						g["items"].erase(got[0])
+					world.touch(c)
+					d["hungry"] = false
+					break
 		if d["hungry"]:
 			r["hungry"] += 1
 	r["food"] = 0

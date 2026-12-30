@@ -1011,7 +1011,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				"G":
 					open_ask(Power.GenAsk.new(player.near_cell))
 				"P":
-					hud.show_message(player.harvest(), 2.5)
+					open_ask(Farm.ask(home, player.near_cell))
 				"A":
 					hud.show_message(player.load_turret(), 2.5)
 				"K":

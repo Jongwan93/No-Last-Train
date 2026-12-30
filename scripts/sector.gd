@@ -1359,7 +1359,6 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 			"L": fac[cell] = {"type": "L"}
 			"A": fac[cell] = {"type": "A", "powered": false, "cool": 0.0, "aim": float(f.get("aim", 0.8))}
 			"G": fac[cell] = {"type": "G", "on": bool(f["on"]), "timer": 0.0, "gas": float(f.get("gas", 2.0)), "wear": float(f.get("wear", 0.8)), "rot": int(f.get("rot", 0))}
-			"P": fac[cell] = {"type": "P", "ready": int(f["ready"])}
 			"S": fac[cell] = {"type": "S", "stock": _items(f["stock"]), "wear": _items(f.get("wear", {})), "till": int(f["till"]), "price": int(f["price"])}
 			"D": fac[cell] = {"type": "D", "resident": String(f["resident"]), "role": int(f["role"]), "hungry": bool(f["hungry"])}
 			"K": fac[cell] = {"type": "K", "feed": float(f["feed"])}

@@ -4619,14 +4619,7 @@ func _draw_facility(cell: Vector2i, t: String) -> void:
 				_m.circle(_iso_t(cx, cy - 0.24) - Vector2(0, 11), 5.0, Color("f1ede4"))
 		"P":
 			if art:
-				_prop_art("s_P/0", top)
-				var grown: int = f.get("ready", 0)
-				for i in 4:
-					var p := _iso_t(cx - 0.2 + 0.4 * (i % 2), cy - 0.2 + 0.4 * (i / 2)) - Vector2(0, 5)
-					_m.sprite(Art.at("weed%d" % (i % 3)), p.round(), Color(0.85, 1.0, 0.7), 1.0 if grown > 0 else 0.7)
-					if i < grown * 2:
-						_m.circle(p - Vector2(2, 6), 2.0, Color("b0402f"))
-						_m.circle(p - Vector2(-3, 4), 1.6, Color("a33a2c"))
+				Farm.draw(self, f, cx, cy, top)
 				return
 			_draw_box(cx, cy, 0.42, 6.0, Color("6b4a2b"))
 			var ready: int = f.get("ready", 0)

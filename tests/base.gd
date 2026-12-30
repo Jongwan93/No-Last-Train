@@ -104,14 +104,16 @@ func away(m) -> void:
 	w.place_facility(c, "P"); w.place_facility(c + Vector2i(2, 0), "D")
 	w.set_resident(c + Vector2i(2, 0), "민준")
 	p.stash_scrap = 0; p.stash_parts = 0
+	Farm.sow(w.facilities[c], "radish"); w.facilities[c].merge({"at": 1.0, "grow": 0.95, "wet": 1.0}, true)
 	b.settle(keys, 0.0, DAY * 0.9)
 	ok(w.facilities[c]["ready"] == 0, "no dawn, no harvest")
 	b.settle(keys, DAY * 0.9, DAY * 1.1)
-	ok(w.facilities[c]["ready"] == 0 and not w.facilities[c + Vector2i(2, 0)]["hungry"], "dawn: grew one, resident ate it")
+	ok(w.facilities[c]["ready"] > 0 and not w.facilities[c + Vector2i(2, 0)]["hungry"], "dawn: it ripened, resident ate one")
+	Farm.clear(w.facilities[c])
 	b.settle(keys, DAY * 17.0 + 10.0, DAY * 19.0)   # 11월 중순부터 겨울
 	ok(w.facilities[c + Vector2i(2, 0)]["hungry"], "winter: resident starves")
 	b.settle(keys, DAY * 210.0 + 10.0, DAY * 214.5)
-	ok(w.facilities[c]["ready"] == 1 and not w.facilities[c + Vector2i(2, 0)]["hungry"], "summer: leftover %d" % w.facilities[c]["ready"])
+	ok(w.facilities[c]["crop"] == "radish" and w.facilities[c]["ready"] > 0, "summer: the resident sows and tends %s" % w.facilities[c])
 	# 약탈: 재산이 많으면 언젠가 당하고, 잃는 양이 맞아요
 	w.place_facility(c + Vector2i(4, 0), "W")
 	p.stash_scrap = 1000; p.stash_parts = 0

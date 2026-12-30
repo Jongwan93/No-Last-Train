@@ -129,7 +129,6 @@ var season := 0               # 0 봄, 1 여름, 2 가을, 3 겨울 (day_cycle.g
 
 # 계절별 효과 (봄, 여름, 가을, 겨울 순서)
 const SEASON_ZOMBIE_SPEED: Array[float] = [1.0, 1.12, 1.0, 0.88]
-const SEASON_GARDEN: Array[int] = [1, 2, 1, 0]
 const SEASON_REGEN: Array[float] = [1.0, 1.0, 1.0, 0.7]
 const SEASON_RESUPPLY: Array[float] = [1.0, 1.0, 2.0, 1.0]
 var view_level := 0  # 0 = 지상을 보는 중, 1 = 지붕을 보는 중
@@ -1511,14 +1510,13 @@ func place_facility(cell: Vector2i, type: String) -> bool:
 		"G": facilities[cell] = {"type": "G", "on": false, "timer": 0.0, "gas": 0.0, "wear": 1.0, "rot": 0}
 		"L": facilities[cell] = {"type": "L"}
 		"A": facilities[cell] = {"type": "A", "powered": false, "cool": 0.0, "aim": 0.8}
-		"P": facilities[cell] = {"type": "P", "ready": 0}
 		"S": facilities[cell] = {"type": "S", "stock": {}, "wear": {}, "till": 0, "price": 1}
 		"D": facilities[cell] = {"type": "D", "resident": "", "role": 0, "hungry": false}
 		"K": facilities[cell] = {"type": "K", "feed": 0.0}
 		_:
 			if Homestead.BLANK.has(type):
 				facilities[cell] = Homestead.BLANK[type].duplicate(true)
-				if type == "V":
+				if type in ["V", "P"]:
 					facilities[cell]["at"] = maxf(1.0, now)
 				elif type == "M":
 					set_roof(cell, 1)

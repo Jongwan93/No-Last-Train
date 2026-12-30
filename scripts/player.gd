@@ -96,7 +96,7 @@ const BUILDABLES: Array[Dictionary] = [
 	{"id": "L", "name": "태양광판", "cost": {"part": 10, "plank": 2}, "zone": true, "desc": "해가 떠 있을 때 조용히 전기를 준다 (안전 구역 안)"},
 	{"id": "Z", "name": "축전지", "cost": {"part": 6, "scrap": 4}, "zone": true, "desc": "낮에 태양광판의 전기를 모았다가 밤에 푼다 (안전 구역 안)"},
 	{"id": "A", "name": "자동 포탑", "cost": {"part": 8, "scrap": 4}, "zone": true, "desc": "전기와 9mm 탄으로 다가오는 좀비를 쏜다 (안전 구역 안)"},
-	{"id": "P", "name": "텃밭", "cost": {"plank": 3}, "zone": true, "desc": "아침마다 먹을 것이 열린다 (안전 구역 안)"},
+	{"id": "P", "name": "텃밭", "cost": {"plank": 3}, "zone": false, "desc": "씨를 심고 물을 주며 가꾼다. 볕이 드는 바깥에"},
 	{"id": "D", "name": "침상", "cost": {"plank": 3}, "zone": true, "desc": "주민 한 명이 살 자리 (안전 구역 안)"},
 	{"id": "S", "name": "가판대", "cost": {"plank": 4, "part": 2}, "zone": false, "desc": "손님에게 물건을 판다 (안전 구역의 출입구 자리)"},
 	{"id": "K", "name": "먹이통", "cost": {"plank": 2}, "zone": true, "desc": "사료를 부어 두면 같은 구역의 짐승들이 아침마다 먹는다 (안전 구역 안)"},
@@ -432,7 +432,7 @@ func _process(delta: float) -> void:
 				"T": hint = "E: 거래하기"
 				"W": hint = "E: 작업대 쓰기   X: 철거"
 				"G": hint = "E: 발전기 살피기   X: 들기"
-				"P": hint = "E: 텃밭 수확   X: 철거"
+				"P": hint = "E: %s   X: 철거" % Farm.word(world.facilities.get(near_cell, Farm.BLANK))
 				"L": hint = "태양광판 (낮에만 전기를 만든다)   X: 철거"
 				"A": hint = _turret_hint()
 				"S": hint = "E: 가게 관리   X: 철거"
@@ -2565,6 +2565,9 @@ func try_build() -> void:
 	if world.floors.now > 0 and not b["id"] in ["barricade", "trap"]:
 		message.emit("너무 무거워서 위층에는 못 놓는다. 맨 아래층에 지어야 한다")
 		return
+	if b["id"] == "P" and world.roof_of(cell) > 0:
+		message.emit("볕이 안 드는 곳에서는 아무것도 안 자란다")
+		return
 	if String(b["id"]).begins_with("f:") and t != "f":
 		message.emit("가구는 방 안에 놓아야 한다")
 		return
@@ -2912,21 +2915,6 @@ func _turret_hint() -> String:
 	var f: Dictionary = world.facilities.get(near_cell, {})
 	var state := "전기 없음" if not f.get("powered", false) else ("탄 없음" if stash_ammo <= 0 else "지키는 중")
 	return "포탑: %s, 탄 %d발   E: 9mm 탄 넣기   X: 철거" % [state, stash_ammo]
-
-
-func harvest() -> String:
-	var f: Dictionary = world.facilities.get(near_cell, {})
-	if f.get("type", "") != "P":
-		return ""
-	if f["ready"] <= 0:
-		return "아직 열린 게 없다. 아침마다 하나씩 열린다"
-	var n: int = f["ready"] + int(perk_f("garden_bonus", 0.0))
-	f["ready"] = 0
-	add_item("fruit" if world.season == 2 else "veg", n)
-	if get_tree().get_first_node_in_group("ranch").count() > 0:
-		feeds += 1
-		return "먹을 것 %d개를 수확했다. 줄기와 잎은 사료로 묶었다" % n
-	return "%s %d개를 수확했다" % ["과일" if world.season == 2 else "채소", n]
 
 
 ## E키: 가진 사료를 먹이통에 부어요

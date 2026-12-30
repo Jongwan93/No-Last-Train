@@ -10,6 +10,7 @@ const RULES: Array[Dictionary] = [
 	{"key": "search", "at": 160.0, "trait": "scavenger", "say": "어디에 뭐가 있을지 손이 먼저 안다"},
 	{"key": "hurt", "at": 420.0, "trait": "scarred", "say": "온몸이 흉터다. 웬만한 건 아프지도 않다"},
 	{"key": "cook", "at": 35.0, "trait": "good_cook", "say": "이제 눈감고도 간을 맞춘다"},
+	{"key": "farm", "at": 40.0, "trait": "green_thumb", "say": "흙만 만져 봐도 목마른지 안다"},
 	{"key": "belly", "at": 5.0, "trait": "iron_belly", "say": "배 속이 단단해진 것 같다"},
 	{"key": "drink", "at": 14.0, "trait": "drinker", "say": "술 생각이 자꾸 난다"},
 	{"key": "play", "at": 70.0, "trait": "musician", "say": "손끝에서 제법 노래 같은 게 나온다"},

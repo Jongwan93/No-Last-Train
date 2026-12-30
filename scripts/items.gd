@@ -41,6 +41,27 @@ const LIST := {
 	"driedfish": {"name": "말린 생선", "weight": 0.15, "color": "9a8a70", "group": "d", "use": "먹기", "eat": [22, -6, 1], "note": "가볍고 안 상한다"},
 	"driedfruit": {"name": "말린 과일", "weight": 0.1, "color": "9a4a30", "group": "d", "use": "먹기", "eat": [15, -2, 5], "note": "달고 안 상한다"},
 	"kimchi": {"name": "김치", "weight": 0.3, "color": "c8341e", "group": "d", "use": "먹기", "eat": [16, 2, 8], "keep": 160000.0, "price": 10, "rep": 5, "say": "아삭하고 매콤하다. 집 생각이 난다", "note": "오래 두고 먹는다"},
+	# 밭에서 나는 것들 (farm.gd)
+	"potato": {"name": "감자", "weight": 0.25, "color": "b8905a", "group": "d", "use": "먹기", "eat": [8, 0, -3], "risk": 0.15, "keep": 130000.0, "price": 5, "rep": 0, "note": "보름 넘게 간다. 구워 먹는 게 낫다"},
+	"corn": {"name": "옥수수", "weight": 0.25, "color": "e8c040", "group": "d", "use": "먹기", "eat": [10, 2, 1], "keep": 45000.0, "price": 6, "rep": 0, "note": "삶으면 더 달다"},
+	"pumpkin": {"name": "호박", "weight": 1.4, "color": "d87a28", "group": "d", "use": "먹기", "eat": [12, 4, -2], "keep": 200000.0, "price": 11, "rep": 0, "note": "겨우내 두고 먹는다. 죽을 쑤면 둘이 먹는다"},
+	"bakedpotato": {"name": "구운 감자", "weight": 0.25, "color": "8a6238", "group": "d", "use": "먹기", "eat": [28, -2, 7], "keep": 14000.0, "say": "껍질째 먹었다. 속이 포슬포슬하다", "note": "이틀쯤은 간다"},
+	"boiledcorn": {"name": "삶은 옥수수", "weight": 0.25, "color": "f0cc50", "group": "d", "use": "먹기", "eat": [26, 2, 8], "keep": 14000.0, "say": "알알이 달다", "note": "이틀쯤은 간다"},
+	"porridge": {"name": "호박죽", "weight": 0.6, "color": "e89838", "group": "d", "use": "먹기", "eat": [36, 18, 12], "keep": 14000.0, "say": "달고 걸쭉하다. 몸이 녹는다", "note": "이틀쯤은 간다"},
+	"wateringcan": {"name": "물뿌리개", "weight": 0.8, "color": "5a8a6a", "group": "o", "price": 16, "rep": 0, "note": "빗물통이나 물가 가까이의 밭이면 병 없이 둘레까지 적신다"},
+	"compost": {"name": "퇴비", "weight": 0.8, "color": "4a3826", "group": "k", "price": 6, "rep": 0, "note": "밭에 섞으면 빨리, 많이 자란다"},
+	"fertilizer": {"name": "비료", "weight": 0.8, "color": "d8dcd0", "group": "k", "price": 14, "rep": 0, "note": "밭에 섞으면 빨리, 많이 자란다"},
+	"vinyl": {"name": "비닐", "weight": 0.6, "color": "c8dce0", "group": "k", "price": 12, "rep": 0, "note": "두껍고 투명하다. 밭에 씌우면 겨울에도 자란다"},
+	"seed_radish": {"name": "무 씨앗", "weight": 0.02, "color": "e8e4dc", "group": "k", "price": 4, "rep": 0, "note": "봄부터 가을까지에 심는다"},
+	"seed_spinach": {"name": "시금치 씨앗", "weight": 0.02, "color": "3f7a3a", "group": "k", "price": 5, "rep": 0, "note": "가을과 봄, 추운 겨울에 심는다"},
+	"seed_carrot": {"name": "당근 씨앗", "weight": 0.02, "color": "e07a2c", "group": "k", "price": 5, "rep": 0, "note": "여름과 가을에 심는다"},
+	"seed_cabbage": {"name": "배추 씨앗", "weight": 0.02, "color": "9ac068", "group": "k", "price": 6, "rep": 0, "note": "봄과 가을에 심는다"},
+	"seed_potato": {"name": "감자 씨앗", "weight": 0.02, "color": "b8905a", "group": "k", "price": 6, "rep": 0, "note": "봄과 가을에 심는다"},
+	"seed_tomato": {"name": "토마토 씨앗", "weight": 0.02, "color": "d0402c", "group": "k", "price": 8, "rep": 0, "note": "여름에 심는다"},
+	"seed_corn": {"name": "옥수수 씨앗", "weight": 0.02, "color": "e8c040", "group": "k", "price": 7, "rep": 0, "note": "여름에 심는다"},
+	"seed_strawberry": {"name": "딸기 씨앗", "weight": 0.02, "color": "d83048", "group": "k", "price": 10, "rep": 0, "note": "봄과 여름에 심는다"},
+	"seed_pumpkin": {"name": "호박 씨앗", "weight": 0.02, "color": "d87a28", "group": "k", "price": 8, "rep": 0, "note": "여름과 가을에 심는다"},
+	"seed_wheat": {"name": "밀 씨앗", "weight": 0.02, "color": "d8b45a", "group": "k", "price": 6, "rep": 0, "note": "봄과 가을에 심는다"},
 	# 작은 마을에서 만드는 것들 (crafts.gd)
 	"grain": {"name": "곡식 자루", "weight": 0.8, "color": "d8b45a", "group": "d", "note": "빻으면 가루가 된다. 물레방아가 있는 마을이 있다던데"},
 	"flour": {"name": "밀가루", "weight": 0.6, "color": "f0ead8", "group": "d", "note": "물과 화덕이 있으면 빵이 된다"},
@@ -133,6 +154,9 @@ const LOOT := {
 	"goods": [["candle", 0.05, 2], ["boombox", 0.015, 1], ["tape_b", 0.012, 1], ["tape_d", 0.012, 1], ["lighter", 0.08, 2], ["extinguisher", 0.02, 1], ["radio", 0.03, 1], ["battery", 0.08, 2], ["can", 0.13, 2], ["ramen", 0.14, 3], ["water", 0.13, 2], ["butane", 0.07, 2], ["burner", 0.03, 1], ["rod", 0.025, 1], ["soap", 0.07, 2], ["disinfect", 0.05, 1], ["painkiller", 0.06, 1], ["firecracker", 0.09, 3], ["alarmclock", 0.05, 1], ["airhorn", 0.03, 1], ["ducttape", 0.07, 1], ["glue", 0.05, 1], ["nails", 0.06, 12], ["rope", 0.04, 1]],
 	"arms": [["filter", 0.15, 2], ["booster", 0.05, 1], ["shield", 0.05, 1], ["antibiotic", 0.05, 1], ["casing", 0.2, 30], ["powder", 0.14, 3], ["press", 0.04, 1], ["w:machete", 0.05, 1]],
 }
+## 씨앗이 나오는 곳: 씨앗마다 이 비율로 (farm.gd)
+const SEEDS := {"goods": 0.02, "planks": 0.05, "kitchen": 0.011, "food": 0.012, "locker": 0.006, "herbs": 0.02}
+const GROWING := {"planks": [["wateringcan", 0.1, 1], ["fertilizer", 0.14, 2], ["vinyl", 0.14, 2]], "goods": [["wateringcan", 0.02, 1], ["fertilizer", 0.03, 1], ["vinyl", 0.04, 1]], "parts": [["vinyl", 0.07, 1]]}
 const LOOT_FAR := {
 	"medicine": [["cure", 0.02, 1], ["antibiotic", 0.08, 1], ["booster", 0.05, 1]],
 	"arms": [["cure", 0.012, 1]],
@@ -149,6 +173,9 @@ static func add_loot(items: Dictionary, rng: RandomNumberGenerator, kind: String
 	_put(items, own, LOOT[kind])
 	if far > 0.45:
 		_put(items, own, LOOT_FAR.get(kind, []))
+	_put(items, own, GROWING.get(kind, []))
+	if SEEDS.has(kind):
+		_put(items, own, Farm.CROPS.keys().map(func(c: String) -> Array: return ["seed_" + c, SEEDS[kind], 2]))
 	return items
 
 

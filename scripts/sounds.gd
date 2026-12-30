@@ -11,6 +11,7 @@ static func build(s: Sfx) -> void:
 	s.add("snap", s._stream(s._mix(s._noise(0.05, 4.0, 0.95), s._tone(0.05, 1500.0, 700.0, 3.0), 0.5), 0.4))
 	s.add("pry", s._stream(s._tone(0.34, 170.0, 260.0, 0.8, 0.25, 1), 0.28))
 	s.add("wire", s._stream(s._noise(0.07, 2.0, 0.95), 0.2))
+	s.add("rustle", s._stream(s._join(s._join(s._noise(0.12, 1.4, 0.7), s._noise(0.07, 1.0, 0.1)), s._noise(0.16, 1.8, 0.55)), 0.2))      # 잎과 흙을 헤치는 소리
 	# 활시위, 꽂히는 화살, 깡통 줄
 	s.add("bow", s._stream(s._join(s._mix(s._tone(0.13, 210.0, 118.0, 2.6, 0.1), s._noise(0.05, 3.0, 0.4), 0.4), s._noise(0.14, 1.6, 0.16)), 0.5))
 	s.add("xbow", s._stream(s._join(s._mix(s._tone(0.09, 150.0, 74.0, 2.6, 0.2), s._noise(0.05, 3.5, 0.75), 0.7), s._noise(0.1, 2.0, 0.2)), 0.6))

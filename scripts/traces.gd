@@ -799,7 +799,7 @@ static func lay_haven(s: Sector, rng: RandomNumberGenerator, p: Dictionary) -> v
 
 static func _stock(rng: RandomNumberGenerator, kind: String) -> Dictionary:
 	return {"apt": {"water": 3, "can": rng.randi_range(2, 4)}, "army": {"ammo:rifle": rng.randi_range(8, 18), "ammo:9mm": 10}, "clinic": {"bandage": rng.randi_range(3, 5), "disinfect": 2},
-		"farm": {"food": rng.randi_range(5, 8), "veg": 4}, "faith": {"candle": 3, "food": rng.randi_range(2, 4)}, "orphan": {"can": rng.randi_range(1, 2), "water": 1}}[kind]
+		"farm": {"food": rng.randi_range(5, 8), "veg": 4, "seed_potato": 2, "wateringcan": 1}, "faith": {"candle": 3, "food": rng.randi_range(2, 4)}, "orphan": {"can": rng.randi_range(1, 2), "water": 1}}[kind]
 
 
 ## 도로에서 옆으로 u칸, 도로를 따라 v칸 간 자리. 서쪽 도로는 남북으로, 북쪽 도로는 동서로 나 있어요
@@ -836,7 +836,7 @@ static func lay_village(s: Sector, rng: RandomNumberGenerator, f: Dictionary) ->
 		if _by_door(s, c) or made >= 2 and e[2] == "D":
 			continue
 		made += int(e[2] == "D")
-		_facility(s, c, {"type": "P", "ready": rng.randi_range(0, 2)} if e[2] == "P" else {"type": "D", "resident": "", "role": 0, "hungry": false})
+		_facility(s, c, Farm.BLANK.merged({"ready": rng.randi_range(0, 2)}, true) if e[2] == "P" else {"type": "D", "resident": "", "role": 0, "hungry": false})
 	put(s, spot(f, 6, 7), "barrel")
 	put(s, spot(f, 7, 8), "pot")
 	_stow(s, f, 3, 5, "board", {"text": _any(rng, RULES) % someone(rng), "word": "count"})

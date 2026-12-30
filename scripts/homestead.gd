@@ -7,6 +7,7 @@ extends Node
 
 ## 내가 짓는 살림 시설의 처음 모습 (world.gd와 sector.gd가 같이 써요)
 const BLANK := {
+	"P": Farm.BLANK,                                               # 텃밭 (farm.gd)
 	"C": {"type": "C", "heat": 0},                                 # 화덕. heat = 남은 불 (요리 몇 번)
 	"V": {"type": "V", "water": 0.0, "at": 0.0},                    # 빗물통. at = 마지막으로 셈한 때
 	"N": {"type": "N", "items": {}, "wear": {}},                    # 보관함
@@ -33,6 +34,9 @@ const COOK: Array[Dictionary] = [
 	{"name": "달걀 부치기", "need": {"egg": 2}, "make": {"omelet": 1}},
 	{"name": "통조림 볶음", "need": {"can": 1, "veg": 1}, "make": {"stirfry": 2}},
 	{"name": "훈제하기", "need": {"alt": 2, "plank": 1}, "make": {"smoked": 2}, "slow": true},
+	{"name": "감자 굽기", "need": {"potato": 1}, "make": {"bakedpotato": 1}},
+	{"name": "옥수수 삶기", "need": {"corn": 2, "water": 1}, "make": {"boiledcorn": 2}},
+	{"name": "호박죽 쑤기", "need": {"pumpkin": 1, "water": 1}, "make": {"porridge": 2}},
 ]
 const ALT: Array[String] = ["meat", "fish"]
 ## 말리고 삭히기. days = 걸리는 날
@@ -42,6 +46,7 @@ const KEEPING: Array[Dictionary] = [
 	{"name": "과일 말리기", "need": {"fruit": 2}, "make": "driedfruit", "n": 2, "days": 0.6},
 	{"name": "김치 담그기", "need": {"veg": 3}, "make": "kimchi", "n": 3, "days": 1.5},
 	{"name": "과일주 담그기", "need": {"fruit": 3, "bottle": 2}, "make": "fruitwine", "n": 2, "days": 3.0},
+	{"name": "퇴비 삭히기", "need": {"rotten": 3}, "make": "compost", "n": 2, "days": 1.0},
 ]
 const COOK_TIME := 6.0
 
@@ -62,6 +67,7 @@ static func parse(f: Dictionary) -> Dictionary:
 			TYPE_INT: out[k] = int(f[k])
 			TYPE_FLOAT: out[k] = float(f[k])
 			TYPE_BOOL: out[k] = bool(f[k])
+			TYPE_STRING: out[k] = String(f[k])
 			TYPE_DICTIONARY: out[k] = Sector._items(f[k])
 			TYPE_ARRAY: out[k] = f[k].map(func(j: Array) -> Array: return [String(j[0]), int(j[1]), float(j[2])])
 	return out
@@ -79,11 +85,19 @@ func _process(delta: float) -> void:
 		player.born[id] += slow
 	for cell: Vector2i in world.facilities:
 		var f: Dictionary = world.facilities[cell]
+		if f["type"] == "P" and not world.pending_left.has(world.sector_key(cell)):      # 떠나 있던 거점은 base_sim.gd가 먼저 정산해요
+			Farm.grow(world, cell, f, world.now, hens(cell))
 		if f["type"] in ["N", "E"]:
 			for k: String in f["wear"]:
 				if k.begins_with("born:"):
 					f["wear"][k] = int(f["wear"][k] + (secs * 0.86 if f.get("powered", false) else slow))
 	rot(player.stuff, player.born, "")
+
+
+## 다 자란 닭이 밭 가까이에서 돌아다니는지. 벌레를 쪼아 먹어요
+func hens(cell: Vector2i) -> bool:
+	var at := world.center_of(cell)
+	return main.ranch.pets.values().any(func(r: Dictionary) -> bool: return r["kind"] == "chicken" and not Ranch.young(r) and Vector2(r["x"], r["y"]).distance_to(at) < 480.0)
 
 
 ## 상한 것을 골라내요. holder = 물건들, ages = 생긴 때를 적어 둔 곳, pre = 거기 쓰는 이름 앞에 붙는 말
@@ -358,15 +372,21 @@ class CookAsk extends Ask:
 
 	func text() -> String:
 		var lines: Array[String] = ["화덕" if stove() else "휴대용 버너", "", "[ %s ]" % ("불씨가 남아 있다" if heat() > 0 else ("불이 꺼졌다" if stove() else "가스가 떨어졌다"))]
-		for i in Homestead.COOK.size():
-			var c: Dictionary = Homestead.COOK[i]
-			if c.get("slow", false) and not stove():
-				continue
+		for i in dishes().size():
+			var c: Dictionary = dishes()[i]
 			lines.append("  %d   %s   ← %s%s" % [i + 1, c["name"], Homestead.need_text(c["need"]), "" if home.has_need(c["need"]) else "      (모자람)"])
 		if stove():
 			lines.append("  9   장작 넣기   ← 판자 1      (가진 것 %d)" % player.planks)
-		lines.append_array(["", "E: 물러서기"])
+		lines.append_array(["", "◀      다른 요리      ▶", "E: 물러서기"])
 		return "\n".join(lines)
+
+	## 이 쪽에 적힌 요리들. 여덟 가지씩
+	func dishes() -> Array:
+		var all := Homestead.COOK.filter(func(c: Dictionary) -> bool: return stove() or not c.get("slow", false))
+		return all.slice(page * 8, page * 8 + 8)
+
+	func turned(_way: int) -> void:
+		page = 1 - page
 
 	func pressed(n: int, _shift: bool) -> String:
 		if n == 9 and stove():
@@ -377,11 +397,9 @@ class CookAsk extends Ask:
 			world.touch(cell)
 			Sfx.play("crackle", player.position)
 			return "불길이 살아났다"
-		if n < 1 or n > Homestead.COOK.size():
+		if n < 1 or n > dishes().size():
 			return ""
-		var c: Dictionary = Homestead.COOK[n - 1]
-		if c.get("slow", false) and not stove():
-			return ""
+		var c: Dictionary = dishes()[n - 1]
 		if heat() <= 0:
 			return "불이 있어야 한다"
 		if not home.has_need(c["need"]):

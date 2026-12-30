@@ -33,7 +33,7 @@ const LIST := {
 			{"id": "salt", "name": "돛대에 생선을 넌다", "need": {"fish": 2}, "make": {"driedfish": 2}, "secs": 12.0, "said": "소금기 밴 바람에 생선이 꾸덕꾸덕 말랐다"}]},
 	"그린밸리": {"at": "glasshouse", "title": "유리 온실", "line": "깨진 유리 사이로 볕이 든다. 흙은 아직 검고 부드럽다.",
 		"acts": [{"id": "sow", "name": "씨를 뿌리고 물을 준다", "note": "하루가 지나면 자란다", "need": {"water": 1}, "secs": 12.0, "sound": "splash", "fx": "sow"},
-			{"id": "crop", "name": "다 자란 것을 거둔다", "make": {"veg": 4, "fruit": 2}, "secs": 12.0, "after": "sow", "fx": "crop"}]},
+			{"id": "crop", "name": "다 자란 것을 거둔다", "make": {"veg": 4, "fruit": 2, "seed_tomato": 1, "seed_strawberry": 1}, "secs": 12.0, "after": "sow", "fx": "crop"}]},
 	"하이랜드": {"at": "stoneblocks", "title": "선돌", "line": "해가 낮게 걸리면 돌 그림자들이 한곳에서 만난다고 한다.",
 		"acts": [{"id": "shade", "name": "그림자가 만나는 자리를 판다", "note": "해 뜰 때나 질 때만 보인다", "dusk": true, "secs": 20.0, "sound": "clatter", "once": true, "make": {"silver": 3, "w:crowbar": 1, "antibiotic": 1}, "said": "흙 속에서 낡은 궤짝이 나왔다"},
 			{"id": "sit", "name": "돌 사이에 앉아 숨을 고른다", "secs": 14.0, "every": 0.25, "fx": "calm"}]},

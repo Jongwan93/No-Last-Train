@@ -355,8 +355,7 @@ func _soak(dt: float) -> void:
 			f["on"] = false
 			world.touch(c)
 			player.message.emit("발전기가 물을 먹고 꺼졌다")
-		elif f["type"] == "P" and d > 0.3 and int(f["ready"]) > 0:
-			f["ready"] = 0
+		elif f["type"] == "P" and d > 0.3 and Farm.drown(f):
 			world.touch(c)
 
 
