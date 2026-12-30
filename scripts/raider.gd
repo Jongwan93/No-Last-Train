@@ -282,6 +282,8 @@ func _walk(delta: float, speed: float, goal: Vector2) -> void:
 	if to.length() < 2.0:
 		_repath = 0.0
 		return
+	if not world.snares.is_empty():
+		speed *= Snares.drag(world, position)
 	var step := WorldMap.steer(self, to, delta) * minf(speed * world.mire(position) * delta, to.length())
 	var before := position
 	if world.can_pass_over(position + Vector2(step.x, 0), RADIUS):
@@ -294,6 +296,8 @@ func _walk(delta: float, speed: float, goal: Vector2) -> void:
 		Sfx.play("trap", position)
 		hurt(world.trigger_trap(world.cell_of(position)), position)
 		stun = 0.6
+	if not world.snares.is_empty():
+		Snares.tread(world, self, before)
 	var d := position.distance_to(before)
 	if d > 0.0:
 		moving = true

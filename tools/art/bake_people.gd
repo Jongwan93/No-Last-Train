@@ -128,6 +128,9 @@ const SPEARS := {
 const WRAPS := {"long": [0.34, 0.64, 0.036], "neck": [0.32, 0.5, 0.022], "short": [0.12, 0.27, 0.021]}
 const ADDS := {"long": ["nail", "wire", "chain", "saw", "teeth"], "neck": ["nail", "wire", "chain", "teeth"], "short": ["nail", "wire", "teeth"]}
 
+## 활과 석궁
+const BOWS: Array[String] = ["bow", "cbow", "xbow"]
+
 
 ## 무기마다의 그림과, 못과 철조망처럼 그 위에 겹쳐 그리는 그림 ("w_nail_long")
 static func _held_looks() -> Dictionary:
@@ -137,6 +140,8 @@ static func _held_looks() -> Dictionary:
 		out["w_" + id] = {"anims": anims, "weapon": id, "only": true}
 	for id: String in SPEARS:
 		out["w_" + id] = {"anims": anims.merged({"lunge": 4}), "weapon": id, "only": true}
+	for id: String in BOWS:
+		out["w_" + id] = {"anims": LONG, "weapon": id, "only": true}
 	for where: String in ADDS:
 		for add: String in ADDS[where]:
 			out["w_%s_%s" % [add, where]] = {"anims": anims, "weapon": add + ":" + where, "only": true}
@@ -255,6 +260,40 @@ func _send(mat: ShaderMaterial, look: Dictionary) -> void:
 ## 뼈대 하나. mat = 재질, k = 같은 재질끼리 섞이는 정도, tag = 무늬 구분, squash = 앞뒤 납작함(0이면 안 함)
 func _bone(a: Vector3, ra: float, b: Vector3, rb: float, mat: int, k := 0.03, tag := 0.0, squash := 0.0, front := Vector3.ZERO) -> void:
 	_prims.append([a, ra, b, rb, mat, k, tag, squash, _f if front == Vector3.ZERO else front])
+
+
+## 활은 왼손에 세워 들고, 겨눌 때는 시위를 오른손까지 당겨요. 석궁은 활이 옆으로 누워 있어요
+func _bow(id: String, drawn: bool, at: Vector3, dir: Vector3) -> void:
+	var up := (UP - dir * UP.dot(dir)).normalized()
+	var over := dir.cross(up)
+	if id == "xbow":
+		_bone(at - dir * 0.28 - up * 0.045, 0.038, at - dir * 0.02, 0.028, 7, 0.01)
+		_bone(at - dir * 0.02, 0.028, at + dir * 0.46, 0.024, 6, 0.01)
+		_bone(at + dir * 0.02 + up * 0.055, 0.017, at + dir * 0.18 + up * 0.055, 0.019, 6, 0.004)
+		_bone(at + dir * 0.44, 0.032, at + dir * 0.5, 0.026, 8, 0.004)
+		for k: float in [-1.0, 1.0]:
+			var tip := at + dir * 0.3 + over * k * 0.31
+			_bone(at + dir * 0.45, 0.024, at + dir * 0.42 + over * k * 0.17, 0.018, 8, 0.01)
+			_bone(at + dir * 0.42 + over * k * 0.17, 0.018, tip, 0.013, 8, 0.01)
+			_bone(tip, 0.008, at + dir * 0.1 + up * 0.02, 0.008, 9, 0.002)
+		_bone(at + dir * 0.1 + up * 0.03, 0.011, at + dir * 0.5 + up * 0.03, 0.009, 7, 0.002)
+		return
+	var hand := at + dir * 0.32
+	var steel := id == "cbow"
+	var tall := 0.5 if steel else 0.62
+	var back := (0.22 if steel else 0.27) if drawn else (0.12 if steel else 0.15)
+	_bone(hand - up * 0.1, 0.022, hand + up * 0.1, 0.022, 6 if steel else 7, 0.01)
+	for k: float in [-1.0, 1.0]:
+		var mid := hand + up * k * tall * 0.55 + dir * 0.03
+		var tip := hand + up * k * tall * (0.94 if drawn else 1.0) - dir * back
+		_bone(hand + up * k * 0.08, 0.021, mid, 0.019, 6 if steel else 7, 0.01)
+		_bone(mid, 0.019, tip, 0.012, 6 if steel else 7, 0.01)
+		if steel:                                  # 바퀴
+			_bone(tip - over * 0.008, 0.032, tip + over * 0.008, 0.032, 8, 0.002)
+		_bone(tip, 0.008, at if drawn else hand - dir * back, 0.008, 8, 0.002)
+	if drawn:
+		_bone(at, 0.01, hand + dir * 0.12, 0.009, 7, 0.002)
+		_bone(hand + dir * 0.12, 0.014, hand + dir * 0.17, 0.004, 8, 0.002)
 
 
 ## 두 마디 다리: 엉덩이에서 발목까지, 무릎이 앞으로 굽어요.
@@ -663,6 +702,8 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		var gu := (UP - gun_dir * UP.dot(gun_dir)).normalized()
 		for g: Array in GUNS[weapon]:
 			_bone(gun_at + gun_dir * float(g[0]) + gu * float(g[1]), g[2], gun_at + gun_dir * float(g[3]) + gu * float(g[4]), g[5], g[6], 0.01)
+	elif weapon in BOWS:
+		_bow(weapon, kind == "aiml", gun_at, gun_dir)
 	elif weapon in ["rifle", "shotgun"]:
 		var wood := weapon == "rifle"
 		_bone(gun_at + gun_dir * 0.12, 0.024, gun_at + gun_dir * (0.72 if wood else 0.6), 0.016 if wood else 0.022, 8, 0.01)

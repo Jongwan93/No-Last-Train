@@ -1,6 +1,6 @@
 """새 근접 무기와 거기 덧붙인 것(못, 철조망, 사슬…), 차에 덧댄 철판과 쇠창살을 한 장(assets/art/armed.png)에 모아요.
   godot --path . -s res://tools/art/bake_people.gd -- <폴더>/whole melee
-  godot --path . -s res://tools/art/bake_people.gd -- <폴더>/half melee bidle,bwalk,brun,swing,lunge,trip,knock,rise,riseb half
+  godot --path . -s res://tools/art/bake_people.gd -- <폴더>/half melee bidle,bwalk,brun,gidle,gwalk,grun,aiml,swing,lunge,trip,knock,rise,riseb half
   godot --path . -s res://tools/art/bake_props.gd -- <폴더2> armor
   python tools/art/armed.py <폴더> <폴더2> assets/art
 armed.json: "@whole"과 "@half" = 누구 -> 동작 -> [방향 * 장수 + 장] -> [재질, 일곱 숫자]들 (turns.json과 같아요).

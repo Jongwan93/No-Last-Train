@@ -11,6 +11,15 @@ static func build(s: Sfx) -> void:
 	s.add("snap", s._stream(s._mix(s._noise(0.05, 4.0, 0.95), s._tone(0.05, 1500.0, 700.0, 3.0), 0.5), 0.4))
 	s.add("pry", s._stream(s._tone(0.34, 170.0, 260.0, 0.8, 0.25, 1), 0.28))
 	s.add("wire", s._stream(s._noise(0.07, 2.0, 0.95), 0.2))
+	# 활시위, 꽂히는 화살, 깡통 줄
+	s.add("bow", s._stream(s._join(s._mix(s._tone(0.13, 210.0, 118.0, 2.6, 0.1), s._noise(0.05, 3.0, 0.4), 0.4), s._noise(0.14, 1.6, 0.16)), 0.5))
+	s.add("xbow", s._stream(s._join(s._mix(s._tone(0.09, 150.0, 74.0, 2.6, 0.2), s._noise(0.05, 3.5, 0.75), 0.7), s._noise(0.1, 2.0, 0.2)), 0.6))
+	s.add("nock", s._stream(s._join(s._noise(0.05, 2.0, 0.12), s._mix(s._tone(0.03, 620.0, 480.0, 3.0), s._noise(0.02, 4.0, 0.6), 0.6)), 0.18))
+	s.add("thud", s._stream(s._mix(s._tone(0.07, 190.0, 90.0, 3.0, 0.2), s._noise(0.05, 3.5, 0.5), 0.7), 0.45))
+	var cans := PackedFloat32Array()
+	for hz: float in [1180.0, 860.0, 1420.0, 980.0, 1250.0, 790.0]:
+		cans = s._join(cans, s._mix(s._mix(s._tone(0.075, hz, hz * 0.97, 2.4), s._tone(0.075, hz * 1.73, hz * 1.7, 3.0), 0.6), s._noise(0.05, 4.0, 0.8), 0.35))
+	s.add("cans", s._stream(cans, 0.5))
 	# 먹고 마시고 요리하기
 	var gulp := s._tone(0.09, 210.0, 330.0, 1.4)
 	s.add("gulp", s._stream(s._join(s._join(gulp, s._noise(0.06, 2.0, 0.05)), gulp), 0.4))

@@ -30,7 +30,7 @@ func tables(m) -> void:
 	for a in Bench.ROUNDS: ok(Arsenal.AMMO.has(a), "round " + a)
 	ok(not Bench.ROUNDS.has("rocket") and not Bench.ROUNDS.has("40mm"), "no rockets by hand")
 	var makes := []; for list in Bench.jobs(m.player).values(): for j in list: makes.append(j["icon"])
-	ok(not makes.any(func(i): return i.begins_with("w:") and Gear.WEAPONS[i.substr(2)]["gun"]), "no guns by hand")
+	ok(not makes.any(func(i): return i.begins_with("w:") and Gear.WEAPONS[i.substr(2)]["gun"] and not Gear.WEAPONS[i.substr(2)]["string"]), "no guns by hand")
 	# 뒤지면 정말 나오는지
 	var got := {}
 	for kind in Items.LOOT: for e in Items.LOOT[kind]: got[e[0]] = true

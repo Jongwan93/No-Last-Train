@@ -43,6 +43,12 @@ const ROUNDS := {
 	"556": [15, 2, 1], "762": [12, 2, 1], "rifle": [8, 2, 1], "338": [5, 2, 1], "50": [4, 3, 2],
 }
 
+## 화살: [갈래, 수, 드는 것, 설명]
+const SHAFTS := [
+	["arrow", 6, {"plank": 1, "nails": 6, "bandage": 1}, "널을 가늘게 켜서 촉을 박고 천 깃을 단다. 맞히고 나서 도로 주울 수 있다"],
+	["bolt", 6, {"plank": 1, "scrap": 1, "nails": 2}, "짧고 굵은 석궁 화살. 쇠촉을 물린다"],
+]
+
 ## 재료: [만드는 것, 수, 드는 것, 연장, 작업대, 시간, 소리, 설명]
 const MATERIALS := [
 	["nails", 10, {"scrap": 1}, ["hammer"], false, 7.0, "hammer", "고철을 두드려 가늘게 편다"],
@@ -76,6 +82,13 @@ static func jobs(p: Player) -> Dictionary:
 		"done": func(_b: String) -> void: _make(p, "w:woodspear", 1)})
 	out["arm"].append({"name": "망치", "icon": "w:hammer", "cost": {"scrap": 2, "plank": 1}, "bench": true, "secs": 10.0, "sound": "clatter", "note": "못을 박고 쇠를 편다. 만들 게 많다면 먼저 챙기자",
 		"done": func(_b: String) -> void: _make(p, "w:hammer", 1)})
+	out["arm"].append({"name": "깎아 만든 활", "icon": "w:bowself", "cost": {"plank": 2, "rope": 1}, "tools": ["blade"], "secs": 18.0, "sound": "squeak", "note": "소리가 거의 안 난다. 나를 못 본 놈에게 더 깊이 박힌다",
+		"why": "같은 것을 이미 가지고 있다" if p.weapons.has("bowself") else "", "done": func(_b: String) -> void: _make(p, "w:bowself", 1)})
+	out["arm"].append({"name": "판스프링 석궁", "icon": "w:xbowscrap", "cost": {"plank": 2, "spike": 2, "steel": 1, "part": 2, "wire": 1}, "tools": ["hammer"], "bench": true, "secs": 26.0, "sound": "hammer", "loud": 260.0,
+		"note": "차에서 뜯은 판스프링이 활이 된다. 시위를 거는 데 오래 걸리지만 둘을 꿰뚫는다", "why": "같은 것을 이미 가지고 있다" if p.weapons.has("xbowscrap") else "", "done": func(_b: String) -> void: _make(p, "w:xbowscrap", 1)})
+	for a: Array in SHAFTS:
+		out["ammo"].append({"name": "%s %d발" % [Arsenal.AMMO[a[0]]["name"], a[1]], "icon": "ammo:" + a[0], "cost": a[2], "tools": ["blade"], "secs": 12.0, "sound": "squeak", "note": a[3],
+			"done": func(_b: String) -> void: _make(p, "ammo:" + a[0], a[1])})
 	for ammo: String in ROUNDS:
 		var r: Array = ROUNDS[ammo]
 		out["ammo"].append({"name": "%s %d발" % [Arsenal.AMMO[ammo]["name"], r[0]], "icon": "ammo:" + ammo, "cost": {"casing": r[0], "powder": r[1], "lead": r[2]}, "tools": ["press"], "bench": true,

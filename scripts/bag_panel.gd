@@ -335,6 +335,9 @@ static func describe(item: String) -> String:
 		if w["gun"]:
 			var kick := "반동 거의 없음" if w["recoil"] < 0.03 else ("반동 약함" if w["recoil"] < 0.06 else ("반동 있음" if w["recoil"] < 0.11 else ("반동 큼" if w["recoil"] < 0.2 else "반동 아주 큼")))
 			var how := "누르고 있으면 이어서 나간다" if w["auto"] else ("맞은 자리에서 터진다. 가까이 쏘면 나도 다친다" if w["blast"] > 0.0 else "한 발씩 나간다")
+			if w["string"]:
+				kick = "소리가 거의 없다"
+				how = "쏜 화살은 맞은 자리에서 도로 줍는다"
 			return "%s   ·   %s   ·   %s   ·   %s   ·   %s" % [w["name"], Arsenal.KINDS[w["kind"]]["label"], Arsenal.AMMO[w["ammo"]]["name"], kick, how]
 		var more := ""
 		for up: String in Gear.UPS:

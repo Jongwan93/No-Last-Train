@@ -1068,7 +1068,12 @@ func _flee(delta: float) -> void:
 		_spin = -_spin
 
 
+var _trod := Vector2.ZERO          # 방금 전의 자리
+
 func _step_on_trap() -> void:
+	if not world.snares.is_empty() and float(_k["r"]) >= 6.0 and lift < 0.1:
+		Snares.tread(world, self, _trod)
+	_trod = position
 	_trap_cd -= get_process_delta_time()
 	if _trap_cd > 0.0 or float(_k["r"]) < 6.0 or lift > 0.1 or not world.traps.has(world.cell_of(position)):
 		return

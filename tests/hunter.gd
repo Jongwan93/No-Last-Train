@@ -1,0 +1,75 @@
+extends "res://tests/builder.gd"
+## 활과 석궁, 설치하는 함정 (arsenal.gd, player.gd의 화살, snares.gd)
+const BOWS := ["bowself", "bowrecurve", "bowcompound", "xbowscrap", "xbowhunt", "xbowrepeat"]
+func corpse_of(m, at: Vector2, state := Zombie.State.WANDER) -> Zombie:
+	var z := Zombie.new(); z.world = m.world; z.player = m.player; z.position = at; m.zombies.add_child(z); z.state = state; z.target = m.player.position; return z
+func shoot(p, at: Vector2) -> void:
+	p.aiming = true; p.aim_time = 9.0; p.moving = false; p.kick = 0.0; p.drift = 0.0; p._act_cooldown = 0.0; p.reload_t = 0.0; p.mags[p.equipped] = maxi(1, p.mags.get(p.equipped, 0)); p.stamina = 100.0; p._aim_far = p.position.distance_to(at); p.attack((at - p.position).normalized())
+## 표, 만들기
+func bows(m) -> void:
+	var p = await bare(m)
+	for id in BOWS:
+		var w: Dictionary = Gear.WEAPONS[id]; ok(w["gun"] and w["string"] and w["noise"] <= 110.0 and id in Gear.TWO_HANDED, "%s is quiet, two hands" % w["name"]); print(preload("res://scripts/bag_panel.gd").describe("w:" + id))
+		if Art.ready(): for a in Gear.held_art(id): ok(Art._people.has(a) and Art._people[a].has("aiml") and Art._people[a].has("gwalk"), "drawn " + a)
+	for a in ["arrow", "bolt"]: ok(Gear.label("ammo:" + a) != "" and (Figure.has("ammo:" + a) or not Art.ready()), a)
+	ok(Arsenal.fits("xbowhunt", "scope4") and not Arsenal.fits("bowself", "scope4") and not Arsenal.fits("xbowhunt", "suppressor"), "a scope on a crossbow only")
+	p.planks = 9; p.stuff = {"rope": 1, "nails": 20, "spike": 2, "steel": 1, "wire": 1}; p.parts = 2; p.scrap = 3; p.bandages = 2; ok((await do(p, "arm", "w:bowself")) != "", "needs a blade"); p.weapons["knife"] = 90; p.weapons["hammer"] = 90
+	ok((await do(p, "arm", "w:bowself")) == "" and p.weapons.has("bowself") and not p.stuff.has("rope"), "carved a bow"); ok((await do(p, "arm", "w:xbowscrap", "", "", true)) == "" and p.weapons.has("xbowscrap"), "a leaf spring crossbow")
+	ok((await do(p, "ammo", "ammo:arrow")) == "" and p.ammo["arrow"] == 6, "six arrows"); ok((await do(p, "ammo", "ammo:bolt")) == "" and p.ammo["bolt"] == 6, "six bolts")
+	var rng := RandomNumberGenerator.new(); rng.seed = 5; var seen := {}
+	for i in 900: var got := {}; Arsenal.put(got, rng, ["home", "crate"][i % 2]); for k in got: seen[k] = seen.get(k, 0) + 1
+	ok(seen.has("w:bowrecurve") and seen.has("w:bowcompound") and seen.has("w:xbowhunt") and seen.has("ammo:arrow") and seen.has("ammo:bolt"), "found in houses and crates")
+## 쏘고, 박히고, 도로 줍기
+func arrows(m) -> void:
+	var p = await bare(m); var w = m.world; p.god = true; p.weapons["bowcompound"] = 1; p.equipped = "bowcompound"; p.ammo = {"arrow": 20}; p.mags["bowcompound"] = 1; seed(4)
+	var o: Vector2 = p.position; var rang := [0.0]; w.noise.connect(func(_a, r): rang[0] = maxf(rang[0], r))
+	shoot(p, o + Vector2(120, 0)); ok(p.quills.size() + p.brass.size() <= 1 and p.brass.is_empty(), "no casing"); ok(p.mags["bowcompound"] == 0 and p.reload_t > 0.0, "reaches for the next arrow by itself"); p._update_reload(9.0); ok(p.mags["bowcompound"] == 1 and p.ammo["arrow"] == 19, "nocked"); ok(rang[0] < 90.0, "hardly a sound: %.0f" % rang[0])
+	p.quills = []; for i in 12: shoot(p, o + Vector2(90, 0))
+	ok(p.quills.size() >= 5, "misses stick in the ground: %d" % p.quills.size()); var far := 0.0; for q in p.quills: far = maxf(far, q[0].distance_to(o))
+	ok(far < 300.0, "just past where I aimed %.0f" % far); var n: int = p.quills.size(); var had: int = p.ammo["arrow"]
+	for q in p.quills.duplicate(): p.position = q[0]; p._pick_quills()
+	ok(p.quills.is_empty() and p.ammo["arrow"] == had + n, "picked them all up"); p.position = o
+	# 못 본 놈은 한 발, 쫓아오는 놈에게는 덜
+	var z := corpse_of(m, o + Vector2(100, 0)); z.dozing = true; var hp := z.health; shoot(p, z.position); await wait(0.1); ok(not is_instance_valid(z) or z.health <= 0.0, "one arrow for one that has not seen me (%.0f)" % hp)
+	p.weapons["bowself"] = 1; p.equipped = "bowself"; var stuck := 0; var back := 0
+	for i in 8:
+		p.quills = []; z = corpse_of(m, o + Vector2(90, 0), Zombie.State.CHASE); z.health = 150.0; z.position = o + Vector2(90, 0); shoot(p, z.position)
+		if z.has_meta("quills"): stuck += 1; ok(z.health > 0.0 and p.quills.is_empty(), "stays in it")
+		z.hurt(999.0, o); await wait(0.08); back += p.quills.size()
+	ok(stuck >= 4 and back == stuck, "%d stuck, %d fell with the body" % [stuck, back])
+	z = corpse_of(m, o + Vector2(90, 0)); z.health = 300.0; shoot(p, z.position); p.quills = []; z.free(); ok(p.quills.is_empty(), "nothing from one that only left")
+	p.quills = [[o + Vector2(200, 0), 0, 0, "bolt", 1.0], [o + Vector2(210, 0), 0, 0, "arrow", 2.0]]; p.in_safe_zone = true; ok(SaveGame.write(m) and SaveGame.read(m), "saved"); ok(p.quills.size() == 2 and p.quills[0][3] == "bolt" and p.quills[0][0] is Vector2 and p.weapons.has("bowself"), "kept %s" % [p.quills])
+	p.position = o; p.weapons["xbowrepeat"] = 1; p.equipped = "xbowrepeat"; p.ammo["bolt"] = 9; p.mags["xbowrepeat"] = 0; p.reload_t = 0.0; p.start_reload(); p._update_reload(9.0); ok(p.mags["xbowrepeat"] == 6 and p.ammo["bolt"] == 3, "six in the box")
+## 놓고, 걸리고, 걷기
+func snares(m) -> void:
+	var p = await stock(m); var w = m.world; p.stuff = {"wire": 9, "barbwire": 9, "spike": 30}; p.planks = 9; var o := field(m) + Vector2i(1, 1); var c := func(i: int) -> Vector2i: return o + Vector2i(i, 3)
+	var soft: String = w.tile_at(o); for i in 8: for j in 5: w.set_tile(o + Vector2i(i, j), ",")
+	make(m, "s:cans", c.call(0) + Vector2i.UP, Vector2i.DOWN); ok(w.snares.get(c.call(0), {}).get("k", "") == "cans" and p.stuff["wire"] == 8, "a line of cans")
+	make(m, "s:wire", c.call(2) + Vector2i.UP, Vector2i.DOWN); ok(w.snares.get(c.call(2), {}).get("k", "") == "wire" and p.stuff["barbwire"] == 7, "barbed wire")
+	make(m, "s:pit", c.call(4) + Vector2i.UP, Vector2i.DOWN); ok(not w.snares.has(c.call(4)) and heard.contains("삽"), "no shovel, no pit"); p.weapons["shovel"] = 90
+	make(m, "s:pit", c.call(4) + Vector2i.UP, Vector2i.DOWN); ok(w.snares.get(c.call(4), {}).get("k", "") == "pit" and p.stuff["spike"] == 26, "a pit of spikes"); w.set_tile(c.call(6), "."); make(m, "s:pit", c.call(6) + Vector2i.UP, Vector2i.DOWN); ok(not w.snares.has(c.call(6)), "not through a road")
+	for page in p.build_pages(): if "함정" in p.build_menu_text(page): print(p.build_menu_text(page))
+	p.position = w.center_of(o + Vector2i(0, 1)); var z := corpse_of(m, w.center_of(c.call(0))); var rang := [0]; w.rattled.connect(func(_c): rang[0] += 1); Snares.tread(w, z, z.position + Vector2(0, 60)); ok(rang[0] == 1, "the cans ring"); Snares.tread(w, z, z.position + Vector2(0, 60)); ok(rang[0] == 1, "once for one")
+	z.position = w.center_of(c.call(2)); var hp := z.health; Snares.tread(w, z, z.position); ok(z.health < hp and z.snag_t > 0.5 and Snares.drag(w, z.position) < 0.5, "torn and slowed"); var left: float = w.snares[c.call(2)]["hp"]; ok(left < 90.0, "the wire gives %.0f" % left)
+	z.health = 100.0; z.position = w.center_of(c.call(4)); Snares.tread(w, z, z.position); ok(z.health < 20.0 and z.stun > 2.0 and w.snares[c.call(4)]["hp"] == 3.0, "into the pit: %.0f" % z.health); hp = z.health; Snares.tread(w, z, z.position); ok(z.health == hp, "only falls once"); z.free()
+	for i in 3: z = corpse_of(m, w.center_of(c.call(4))); Snares.tread(w, z, z.position); z.free()
+	ok(w.snares[c.call(4)]["hp"] == 0.0, "filled up"); z = corpse_of(m, w.center_of(c.call(4))); Snares.tread(w, z, z.position); ok(z.health == 100.0, "walks over the bodies"); z.free(); make(m, "s:pit", c.call(4) + Vector2i.UP, Vector2i.DOWN); ok(w.snares[c.call(4)]["hp"] == 4.0, "dug out again")
+	# 저장
+	var s = w._sector_at(c.call(0)); var back = Sector.from_snapshot(s.key, JSON.parse_string(JSON.stringify(w._snapshot(s)))); ok(back.extra["own"]["snares"].size() == 3 and back.extra["own"]["snares"][c.call(2)]["k"] == "wire", "written down")
+	# 나와 차
+	p.god = false; p.health = 100.0; p.position = w.center_of(c.call(2)); Snares.mine(p, p.position); ok(p.health < 100.0, "it tears me too"); p.health = 100.0; p.position = w.center_of(c.call(4)); Snares.mine(p, p.position); ok(p.health < 90.0, "my own pit %.0f" % p.health); p.god = true; p.health = 100.0
+	var v = car_at(m, "car", w.center_of(c.call(2))); v.speed = 200.0; var t: float = v.part("tires"); Snares.crush(v); ok(v.part("tires") < t and not w.snares.has(c.call(2)), "a car goes through, on worse tyres"); v.position = w.center_of(c.call(4)); hp = v.hp; Snares.crush(v); ok(v.hp < hp and v.speed < 100.0, "a wheel in the pit"); v.free()
+	p.position = w.center_of(c.call(0) + Vector2i.UP); p.facing = Vector2i.DOWN; p._look_around(); ok(Snares.near(p) == c.call(0), "within reach"); var had: int = p.stuff["wire"]; p.dismantle(); ok(p.working(), "taking it up"); p._chore["t"] = 99.0; p._work_chore(0.01); ok(not w.snares.has(c.call(0)) and p.stuff["wire"] == had + 1, "some wire back")
+	Snares.put(w, c.call(1), "cans", 0); Snares.blow(w, w.center_of(c.call(1)), 90.0); ok(not w.snares.has(c.call(1)), "blown away")
+## 자다가 깨기, 걸어오는 좀비
+func alarm(m) -> void:
+	var p = await stock(m); var w = m.world; p.god = true; var o := field(m) + Vector2i(1, 1); Snares.put(w, o + Vector2i(2, 4), "cans", 0); Snares.put(w, o + Vector2i(3, 4), "wire", 0); p.position = w.center_of(o + Vector2i(2, 1))
+	ok(Snares.toward(Vector2.ZERO, Vector2(100, 100)) == "아래쪽" and Snares.toward(Vector2.ZERO, Vector2(100, -100)) == "오른쪽" and Snares.toward(Vector2.ZERO, Vector2(-100, -100)) == "위쪽", "which way")
+	p.asleep = true; w.rattled.emit(o + Vector2i(2, 4)); ok(not p.asleep, "wakes me"); await wait(0.2)
+	var z := corpse_of(m, w.center_of(o + Vector2i(3, 6)), Zombie.State.CHASE); var hp := z.health; var slow := false
+	for i in 70:
+		if not is_instance_valid(z): break
+		z.state = Zombie.State.CHASE; z._lost = 0.0; z.target = p.position; await wait(0.05); if is_instance_valid(z) and z.snag_t > 0.0: slow = true
+	ok(slow or w.snares.get(o + Vector2i(2, 4), {}).get("rang", 0) > 0, "walked into one of them on its own")
+	if is_instance_valid(z): z.queue_free()
+	var a := Vector2(4000, 4000); w._reset(); ok(w.snares.is_empty() and w.built.is_empty() and w.slabs.is_empty(), "a new world has none of it")

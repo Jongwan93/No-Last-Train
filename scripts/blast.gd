@@ -52,6 +52,7 @@ func _go() -> void:
 	if _power >= 60.0:
 		tree.call_group("player", "ignite_near", _at)
 	Carpentry.shake(_world, _at, _r, _power)
+	Snares.blow(_world, _at, _r)
 	for dy in range(-far, far + 1):
 		for dx in range(-far, far + 1):
 			var c := here + Vector2i(dx, dy)

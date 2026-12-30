@@ -298,6 +298,7 @@ The full list is under **조작 안내** (Controls) on the title screen, or pres
 - [x] Crafting in a floating window that never stops the clock: drive nails through a bat, wrap it in barbed wire or chain, bolt on a saw blade, lash a fork or a machete to a wooden spear, and hold it all together with tape, rope, glue or a welder. Guns cannot be made, but rounds can: pick up your spent casings and press them full again
 - [x] Armoured cars built from scrap: strip doors, bonnets, springs and wiring off the wrecks in the street, then bolt or weld a steel bumper, spikes or a plow to the nose, plates along the sides, bars over the windows, blades on the wheels and a rack on the roof. Drive through the crowd until the pieces wear out and fall off
 - [x] Build a house by hand: thin plank walls, windows you can shoot and climb through, doors, fences, floors, roofs you can walk on, stairs and lookout towers, all of which the dead can break down
+- [x] Bows and crossbows that hardly make a sound, arrows you carve and pull back out of the dead, and tripwires of tin cans, barbed wire lines and spike pits to set around your home
 - [ ] Multiplayer
 - [ ] A packaged build that runs without the editor
 

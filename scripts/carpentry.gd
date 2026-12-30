@@ -604,7 +604,8 @@ static func write(world: WorldMap, s: Sector) -> Dictionary:
 			one["x"] = c.x
 			one["y"] = c.y
 			flat.append(one)
-	return {} if walls.is_empty() and flat.is_empty() else {"walls": walls, "slabs": flat}
+	var snares := Snares.write(world, s)
+	return {} if walls.is_empty() and flat.is_empty() and snares.is_empty() else {"walls": walls, "slabs": flat, "snares": snares}
 
 
 static func read(d: Dictionary) -> Dictionary:
@@ -624,13 +625,14 @@ static func read(d: Dictionary) -> Dictionary:
 				"stair": s[k] = int(one[k])
 				_: s[k] = one[k]
 		flat[Vector2i(int(one["x"]), int(one["y"]))] = s
-	return {"walls": walls, "slabs": flat}
+	return {"walls": walls, "slabs": flat, "snares": Snares.read(d.get("snares", []))}
 
 
 ## 구역이 올라왔을 때: 지붕 높이를 다시 적고, 막힌 데를 다시 따져요
 static func arrive(world: WorldMap, s: Sector, own: Dictionary) -> void:
 	world.built.merge(own["walls"], true)
 	world.slabs.merge(own["slabs"], true)
+	world.snares.merge(own["snares"], true)
 	world.built_rev += 1
 	for c: Vector2i in own["slabs"]:
 		if own["slabs"][c].has("roof"):

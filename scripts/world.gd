@@ -29,6 +29,7 @@ signal fence_broken(cell: Vector2i)
 ## 내가 지은 벽이 무너졌을 때, 받쳐 줄 벽을 잃은 지붕이 내려앉았을 때 (carpentry.gd)
 signal wall_broken(e: Vector3i)
 signal roof_fell(cells: Array)
+signal rattled(cell: Vector2i)                       # 깡통 줄에 무엇이 걸렸어요 (snares.gd)
 ## 좀비가 문을 부쉈을 때
 signal door_broken(cell: Vector2i)
 ## 좀비가 길을 막고 세워 둔 차를 망가뜨렸을 때
@@ -148,6 +149,7 @@ var door_hp := {}             # 맞은 적 있는 문 칸 → 남은 내구도
 var broken_doors := {}        # 부서져서 못 닫는 문 칸
 ## 바닥에 깔린 덫. 칸 → 남은 사용 횟수
 var traps := {}
+var snares := {}                   # 설치한 함정 (snares.gd)
 ## 지금까지 본 상인의 칸들 (구역이 치워져도 남아요)
 var trader_cells := {}
 ## 세워 둔 큰 탈것이 차지한 칸 → Vehicle. 지상에서 길을 막아요 (vehicle.gd의 update_parking이 관리해요)
@@ -321,7 +323,8 @@ func street_by_start() -> Vector2i:
 
 func _reset() -> void:
 	_wait_jobs()
-	for d: Dictionary in [barricade_hp, fence_hp, loot, facilities, buildings, furniture, door_hp, broken_doors, traps,
+	built_rev += 1
+	for d: Dictionary in [built, slabs, snares, barricade_hp, fence_hp, loot, facilities, buildings, furniture, door_hp, broken_doors, traps,
 			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed, _tops_block, wards, soft_wards, homes, grilles, pens]:
 		d.clear()
 	things_rev += 1
@@ -501,7 +504,7 @@ func _arrive(s: Sector) -> void:
 
 ## 내가 지은 것이 있는 구역인지. 시설과 덫, 바리케이드는 수시로 바뀌니까 늘 새로 적어야 해요.
 func _has_builds(s: Sector) -> bool:
-	for d: Dictionary in [facilities, barricade_hp, traps, slabs]:
+	for d: Dictionary in [facilities, barricade_hp, traps, slabs, snares]:
 		for c: Vector2i in d:
 			if s.has(c):
 				return true
@@ -637,7 +640,7 @@ func _evict(key: Vector2i) -> void:
 		if s.has(Vector2i(e.x, e.y)):
 			built.erase(e)
 			built_rev += 1
-	for d: Dictionary in [facilities, slabs, traps, barricade_hp, fence_hp, door_hp, broken_doors, _under]:
+	for d: Dictionary in [facilities, slabs, snares, traps, barricade_hp, fence_hp, door_hp, broken_doors, _under]:
 		for c: Vector2i in d.keys():
 			if s.has(c):
 				if is_same(d, facilities) and d[c]["type"] == "D":

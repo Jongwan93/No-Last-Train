@@ -31,6 +31,7 @@ var under: Array = []                # 바닥에 놓인 것을 그리는 것들 
 var over: Array[Node] = []            # draw_over(self)를 가진 것들. 건물보다 나중에 그려요 (하늘에 뜬 것, 연기)
 var _booms: Array[Dictionary] = []   # 터지는 중인 것들
 var _scorch: Array[Array] = []       # 그을린 자리 [어디, 반지름]
+var _shafts: Array[Dictionary] = []  # 날아가는 화살
 var _rockets: Array[Dictionary] = [] # 날아가는 로켓과 유탄
 var _tracers: Array[Dictionary] = [] # 총알이 지나간 자국
 
@@ -208,6 +209,21 @@ func tracer(from: Vector2, to: Vector2, lift: float) -> void:
 	_tracers.append({"a": _iso(from) - up, "b": _iso(to) - Vector2(0, 26.0), "age": 0.0})
 
 
+## 날아가는 화살. 땅이나 몸에 꽂힐 때까지 잠깐 보여요
+func shaft(from: Vector2, to: Vector2, lift: float, short: bool) -> void:
+	var a := _iso(from) - Vector2(0, lift * WorldMap.LOW_H + 34.0)
+	var b := _iso(to) - Vector2(0, 18.0)
+	_shafts.append({"a": a, "b": b, "age": 0.0, "secs": clampf(a.distance_to(b) / 1900.0, 0.05, 0.4), "long": 13.0 if short else 21.0})
+
+
+## 땅에 꽂히거나 몸에 박힌 화살 하나. tip = 촉이 있는 곳, way = 날아온 방향
+func quill(tip: Vector2, way: Vector2, short: bool, alpha := 1.0) -> void:
+	var tail := tip - way * (12.0 if short else 19.0)
+	_m.line(tip, tail, Color(0.15, 0.1, 0.06, 0.55 * alpha), 2.0)
+	_m.line(tip, tail, Color(0.6, 0.46, 0.29, alpha), 1.0)
+	_m.line(tail, tail + way * 4.5, Color(0.72, 0.7, 0.64, alpha), 2.1)      # 깃
+
+
 ## 날아가는 로켓이나 유탄. arc = 높이 솟았다 떨어지는지
 func rocket(from: Vector2, to: Vector2, secs: float, lift: float, arc: bool) -> void:
 	_rockets.append({"a": from, "b": to, "age": 0.0, "secs": maxf(0.05, secs), "up": lift * WorldMap.LOW_H + 34.0, "arc": arc})
@@ -270,6 +286,12 @@ func _draw_stains() -> void:
 			var way := Vector2.from_angle(b[0].x * 1.7 + b[0].y) * Vector2(3.0, 1.6)
 			_m.line(at - way, at + way, Color("7a5a1c"), 2.6)
 			_m.line(at - way - Vector2(0, 0.6), at + way - Vector2(0, 0.6), Color("d9b04a"), 1.3)
+	for q: Array in player.quills:             # 빗나가서 땅에 꽂힌 화살
+		if (q[1] > 0) != _within or q[1] != _floor_of(q[0]) or q[2] != player.level and q[2] > 0:
+			continue
+		var at := _iso(q[0]) - Vector2(0, world.lift_of(q[2]) * WorldMap.LOW_H)
+		if _view.has_point(at) and not _hidden(q[0], 0.0):
+			quill(at, (Vector2.from_angle(q[4]) * Vector2(1.0, 0.5) + Vector2(0, 0.75)).normalized(), q[3] == "bolt")
 	_flush()
 
 
@@ -324,6 +346,9 @@ func _process(delta: float) -> void:
 	_bits = _bits.filter(func(b: Dictionary) -> bool: return b["age"] < 1.2)
 	for r in _rockets:
 		r["age"] += delta
+	for s in _shafts:
+		s["age"] += delta
+	_shafts = _shafts.filter(func(s: Dictionary) -> bool: return s["age"] < s["secs"])
 	_rockets = _rockets.filter(func(r: Dictionary) -> bool: return r["age"] < r["secs"] + 0.7)
 	for t in _tracers:
 		t["age"] += delta
@@ -966,7 +991,7 @@ var _strewn_of := Vector2i(-1, -1)
 
 ## 빈 땅에 놓인 것들을 대각선마다 모아요. 개수가 달라졌을 때와, 가끔 한 번씩 다시 모아요
 func _gather_strewn() -> void:
-	var now := Vector2i(world.loot.size() + (int(_time) / 2) * 100000, world.bridges.size())
+	var now := Vector2i(world.loot.size() + (int(_time) / 2) * 100000, world.bridges.size() + world.snares.size() * 1000)
 	if now == _strewn_of:
 		return
 	_strewn_of = now
@@ -974,6 +999,8 @@ func _gather_strewn() -> void:
 	var cells := {}
 	for k: Vector3i in world.bridges:
 		cells[Vector2i(k.x, k.y)] = true
+	for c: Vector2i in world.snares:
+		cells[c] = true
 	for k: Vector3i in world.loot:
 		if k.z == 0:
 			cells[Vector2i(k.x, k.y)] = true
@@ -1130,6 +1157,8 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 			return                         # 안 보이는 방
 	if not world.bridges.is_empty():
 		_draw_bridge(cell)
+	if not world.snares.is_empty() and world.snares.has(cell):
+		Snares.draw(self, cell, false)
 	if t == ".":
 		if sec.paving[i] == Sector.PIER:
 			Boating.posts(self, cell)
@@ -1791,6 +1820,12 @@ func _draw_bits() -> void:
 	_draw_booms()
 	_draw_reticle()
 	_draw_rockets()
+	for s in _shafts:
+		var way: Vector2 = (s["b"] - s["a"]).normalized()
+		var at: Vector2 = s["a"].lerp(s["b"], s["age"] / s["secs"])
+		draw_line(at, at - way * s["long"], Color(0.2, 0.14, 0.08, 0.9), 2.6)
+		draw_line(at, at - way * s["long"], Color("c9a066"), 1.4)
+		draw_line(at - way * s["long"], at - way * (s["long"] + 14.0), Color(1, 1, 1, 0.16), 1.4)
 	for t in _tracers:
 		var k: float = 1.0 - t["age"] / 0.09
 		draw_line(t["a"], t["b"], Color(1.0, 0.92, 0.6, 0.8 * k), 2.0)
@@ -4606,6 +4641,9 @@ func _draw_facility(cell: Vector2i, t: String) -> void:
 
 ## 바닥에 깔린 덫
 func _draw_traps() -> void:
+	for cell: Vector2i in world.snares:
+		if world.snares[cell]["k"] == "pit" and _view.has_point(_iso_t(cell.x + 0.5, cell.y + 0.5)):
+			Snares.draw(self, cell, true)
 	for cell: Vector2i in world.traps:
 		var c := _iso_t(cell.x + 0.5, cell.y + 0.5)
 		if not _view.has_point(c):
@@ -5312,6 +5350,10 @@ func _draw_zombie(z: Zombie) -> void:
 			own = _zombie_tint(z.kind, z.salt - z.salt % BODIES.size() + BODIES.size() - 1 if burnt else z.salt)
 			z.set_meta("look", own)
 		_person_art([own[0]], own[1], z.position, z.lift, yaw(z), z.anim_phase, z.moving, true, pose, t, z.hurt_flash / 0.2)
+		if z.has_meta("quills") and pose != "down":
+			for i in mini(4, z.get_meta("quills").size()):
+				var way := Vector2.from_angle(z.get_meta("quills")[i][1] + yaw(z).angle())
+				quill(_iso(z.position) - Vector2(sin(i * 2.4) * 3.0, z.lift * WorldMap.LOW_H + (34.0 + (i * 7) % 12) * z.size()), way * Vector2(1.0, 0.55), z.get_meta("quills")[i][0] == "bolt")
 		if z.has_meta("mask") and pose != "down":
 			Funfair.draw_mask(self, _iso(z.position) - Vector2(-yaw(z).x * 2.0 + yaw(z).y * 2.0, z.lift * WorldMap.LOW_H + 47.0), yaw(z), z.get_meta("mask"), 1.0)
 		return

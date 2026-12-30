@@ -24,7 +24,7 @@ func hut(m, o: Vector2i, roof := true) -> void:
 ## 표와 창
 func list(m) -> void:
 	var p = await stock(m); var ids: Array = p.build_list().map(func(b): return b["id"])
-	ok(ids.size() == Player.BUILDABLES.size() + Carpentry.ALL.size() - 1 and ids[0] == "barricade", "one list")
+	ok(ids.size() == Player.BUILDABLES.size() + Carpentry.ALL.size() + Snares.ALL.size() - 1 and ids[0] == "barricade", "one list")
 	var seen := []
 	for page in p.build_pages(): for i in 10: if p.build_at(page, i) >= 0: seen.append(p.build_at(page, i))
 	ok(seen == range(ids.size()), "every thing on some page: %d pages" % p.build_pages())

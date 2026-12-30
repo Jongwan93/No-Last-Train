@@ -690,6 +690,8 @@ func step(delta: float, gas: float, steer: float) -> void:
 					rider.message.emit("쿵! %s이(가) 상했다" % label())
 				Sfx.play("bash" if kind != "horse" else "neigh", position)
 				get_tree().call_group("fx_shake", "shake", 6.0)
+	if level == 0 and not world.snares.is_empty():
+		Snares.crush(self)
 	var km := before.distance_to(position) * KM
 	meter = odometer() + km
 	trip += km

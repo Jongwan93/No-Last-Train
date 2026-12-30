@@ -578,6 +578,14 @@ func _ready() -> void:
 		Sfx.play("break", Carpentry.middle(e))
 		get_tree().call_group("fx_view", "burst", Carpentry.middle(e), 0.4, Color("a88256"), 16)
 		shake(4.0))
+	world.rattled.connect(func(c: Vector2i) -> void:
+		var far := world.center_of(c).distance_to(player.position)
+		if far < Snares.HEARD and not player.dead and not player.away:
+			var said := "%s에서 깡통이 울린다!" % ("바로 앞" if far < 150.0 else Snares.toward(player.position, world.center_of(c)))
+			if player.asleep:
+				sleep.wake(said)
+			else:
+				hud.show_message(said, 2.5))
 	world.roof_fell.connect(func(cells: Array) -> void:
 		Sfx.play("break", world.center_of(cells[0]), 3.0, 0.8)
 		shake(7.0)

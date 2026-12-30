@@ -715,6 +715,8 @@ func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void
 	if to.length() < 2.0:
 		_repath = 0.0   # 중간 지점에 도착했으니 바로 다음 길을 찾아요
 		return
+	if level == 0 and not world.snares.is_empty():
+		speed *= Snares.drag(world, position)
 	var step := WorldMap.steer(self, to, delta) * minf(speed * delta, to.length())
 	var before := position
 	if world.can_stand(position + Vector2(step.x, 0), RADIUS, level):
@@ -732,6 +734,8 @@ func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void
 		Sfx.play("trap", position)
 		hurt(world.trigger_trap(world.cell_of(position)), position, false)
 		stun = 0.6
+	if level == 0 and not world.snares.is_empty():
+		Snares.tread(world, self, before)
 	var d := position.distance_to(before)
 	if d > 0.0:
 		moving = true

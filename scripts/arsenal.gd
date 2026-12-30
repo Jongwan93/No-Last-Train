@@ -16,6 +16,8 @@ const KINDS := {
 	"shotgun": {"label": "산탄총", "hands": 2, "held": "pump", "noise": 720.0, "pierce": 1, "sway": 1.2, "sound": "shotgun", "pitch": 1.0, "db": 0.0, "price": 400, "rep": 45},
 	"mg": {"label": "기관총", "hands": 2, "held": "mg", "noise": 900.0, "pierce": 2, "sway": 2.1, "sound": "rifle", "pitch": 1.0, "db": -1.0, "price": 1100, "rep": 80},
 	"sniper": {"label": "저격총", "hands": 2, "held": "sniper", "noise": 960.0, "pierce": 3, "sway": 2.6, "sound": "rifle", "pitch": 0.72, "db": 2.0, "price": 900, "rep": 75},
+	"bow": {"label": "활", "hands": 2, "held": "bow", "noise": 70.0, "pierce": 1, "sway": 1.5, "sound": "bow", "pitch": 1.0, "db": -4.0, "price": 150, "rep": 5},
+	"crossbow": {"label": "석궁", "hands": 2, "held": "xbow", "noise": 110.0, "pierce": 2, "sway": 1.4, "sound": "xbow", "pitch": 1.0, "db": -3.0, "price": 260, "rep": 20},
 	"launcher": {"label": "발사기", "hands": 2, "held": "tube", "noise": 700.0, "pierce": 1, "sway": 1.4, "sound": "launch", "pitch": 1.0, "db": 0.0, "price": 1500, "rep": 90},
 }
 
@@ -24,6 +26,13 @@ const KINDS := {
 ##   lead 조준할 때 앞을 더 멀리 보여 주는 정도(달려 나온 조준경), held와 pierce와 hands는 갈래의 값 대신 쓸 것
 ## 생김새(그림): look = [전체 길이(cm), 총열 길이, 개머리판, 탄창, 몸 색, 손잡이 색, 덧붙임]
 const GUNS := {
+	# 활과 석궁. string = 시위로 쏴요: 조용하고, 쏜 화살을 도로 주울 수 있어요. pull = 당기는 데 드는 힘
+	"bowself": ["깎아 만든 활", "bow", "arrow", 82.0, 0.35, 1, 0.05, 0.012, 400.0, 1.25, 0.7, {"string": true, "pull": 4.0}, [124, 0, "bow", "", "w", "b"]],
+	"bowrecurve": ["리커브 활", "bow", "arrow", 112.0, 0.35, 1, 0.028, 0.012, 500.0, 1.05, 1.1, {"string": true, "pull": 5.0, "pitch": 0.92}, [130, 0, "bow", "", "b", "t"]],
+	"bowcompound": ["컴파운드 활", "bow", "arrow", 158.0, 0.35, 1, 0.016, 0.012, 620.0, 1.1, 1.9, {"string": true, "pull": 4.0, "pierce": 2, "held": "cbow", "pitch": 1.2}, [98, 0, "bow", "cam", "k", "k"]],
+	"xbowscrap": ["판스프링 석궁", "crossbow", "bolt", 168.0, 0.4, 1, 0.026, 0.03, 480.0, 3.4, 3.8, {"string": true, "pull": 6.0, "pitch": 0.85}, [86, 0, "xbow", "", "g", "w"]],
+	"xbowhunt": ["사냥용 석궁", "crossbow", "bolt", 205.0, 0.4, 1, 0.011, 0.024, 680.0, 2.7, 3.1, {"string": true, "pull": 5.0, "lead": 0.25}, [88, 0, "xbow", "scope", "k", "k"]],
+	"xbowrepeat": ["연발 석궁", "crossbow", "bolt", 92.0, 0.55, 6, 0.034, 0.03, 430.0, 5.2, 4.2, {"string": true, "pull": 2.0, "pierce": 1, "pitch": 1.2}, [80, 0, "xbow", "box", "w", "b"]],
 	# 권총
 	"pistol": ["K5", "pistol", "9mm", 70.0, 0.28, 12, 0.03, 0.05, 430.0, 1.4, 1.0, {}, [19, 0, "", "", "k", "k"]],
 	"g17": ["G17", "pistol", "9mm", 66.0, 0.24, 17, 0.032, 0.046, 430.0, 1.3, 0.9, {}, [20, 0, "", "", "k", "k"]],
@@ -116,6 +125,7 @@ const AMMO := {
 	"556": {"name": "5.56mm 탄", "weight": 0.012, "lot": 15, "price": 80}, "762": {"name": "7.62×39mm 탄", "weight": 0.017, "lot": 12, "price": 76},
 	"rifle": {"name": "7.62×51mm 탄", "weight": 0.02, "lot": 5, "price": 45}, "338": {"name": ".338구경 탄", "weight": 0.045, "lot": 5, "price": 95},
 	"50": {"name": "12.7mm 탄", "weight": 0.12, "lot": 5, "price": 140}, "40mm": {"name": "40mm 유탄", "weight": 0.23, "lot": 2, "price": 130},
+	"arrow": {"name": "화살", "weight": 0.05, "lot": 6, "price": 28}, "bolt": {"name": "석궁 화살", "weight": 0.05, "lot": 6, "price": 34},
 	"rocket": {"name": "로켓탄", "weight": 2.2, "lot": 1, "price": 160},
 }
 
@@ -124,8 +134,8 @@ const SLOTS := {"sight": "조준경", "muzzle": "총구", "grip": "손잡이", "
 ## 부착물. slot = 다는 자리, kinds = 달 수 있는 총의 갈래, mul = 곱하는 값, 나머지는 총에 그대로 더하는 것
 ##   aimed 조준했을 때 퍼짐, hip 조준 안 했을 때 퍼짐, still 멈춰서 조준할 때의 반동
 const MODS := {
-	"reddot": {"name": "도트사이트", "slot": "sight", "kinds": ["pistol", "smg", "ar", "br", "semi", "shotgun", "mg"], "weight": 0.2, "price": 120, "mul": {"aimed": 0.7, "aim_t": 0.6}, "note": "빨리, 정확하게 겨눈다"},
-	"scope4": {"name": "4배율 조준경", "slot": "sight", "kinds": ["ar", "br", "semi", "bolt", "mg", "sniper"], "weight": 0.5, "price": 240, "mul": {"aimed": 0.5, "range": 1.15, "aim_t": 1.3}, "lead": 0.4, "note": "멀리 내다보고 겨눈다"},
+	"reddot": {"name": "도트사이트", "slot": "sight", "kinds": ["pistol", "smg", "ar", "br", "semi", "shotgun", "mg", "crossbow"], "weight": 0.2, "price": 120, "mul": {"aimed": 0.7, "aim_t": 0.6}, "note": "빨리, 정확하게 겨눈다"},
+	"scope4": {"name": "4배율 조준경", "slot": "sight", "kinds": ["ar", "br", "semi", "bolt", "mg", "sniper", "crossbow"], "weight": 0.5, "price": 240, "mul": {"aimed": 0.5, "range": 1.15, "aim_t": 1.3}, "lead": 0.4, "note": "멀리 내다보고 겨눈다"},
 	"scope8": {"name": "8배율 조준경", "slot": "sight", "kinds": ["br", "semi", "bolt", "sniper"], "weight": 0.7, "price": 380, "mul": {"aimed": 0.35, "range": 1.3, "aim_t": 1.8}, "lead": 0.75, "note": "아주 멀리 보인다. 겨누는 데 오래 걸린다"},
 	"suppressor": {"name": "소음기", "slot": "muzzle", "kinds": ["pistol", "smg", "ar", "br", "bolt", "sniper"], "weight": 0.5, "price": 320, "mul": {"noise": 0.35, "damage": 0.95, "recoil": 0.92}, "quiet": true, "note": "총소리가 훨씬 작아진다"},
 	"compensator": {"name": "보정기", "slot": "muzzle", "kinds": ["pistol", "revolver", "smg", "ar", "br", "semi", "bolt", "mg", "sniper"], "weight": 0.2, "price": 140, "mul": {"recoil": 0.7, "noise": 1.08}, "note": "반동이 줄어든다"},
@@ -142,12 +152,12 @@ const MODS := {
 
 ## 어디서 어떤 총이 나오는지 (숫자가 클수록 자주)
 const WHERE := {
-	"home": {"m10": 4, "m36": 4, "m1911": 3, "g17": 4, "python": 1, "makarov": 1, "rifle": 4, "shotgun": 5, "m870": 3, "sawedoff": 1, "garand": 1, "kar98": 1, "mosin": 1, "leeenfield": 1, "sks": 1},
+	"home": {"bowrecurve": 2, "bowcompound": 1, "xbowhunt": 1, "m10": 4, "m36": 4, "m1911": 3, "g17": 4, "python": 1, "makarov": 1, "rifle": 4, "shotgun": 5, "m870": 3, "sawedoff": 1, "garand": 1, "kar98": 1, "mosin": 1, "leeenfield": 1, "sks": 1},
 	"police": {"pistol": 5, "g17": 4, "m9": 3, "p226": 3, "usp45": 2, "cz75": 1, "fiveseven": 1, "m10": 5, "m870": 5, "m1014": 2, "spas12": 1, "mp5": 4, "ump45": 2, "p90": 1, "m4": 2, "hk416": 1, "k14": 1, "m24": 1, "aug": 1},
 	"army": {"pistol": 2, "m9": 2, "k2": 7, "k1": 4, "m16": 4, "m4": 4, "ak47": 2, "akm": 2, "g36": 2, "famas": 1, "aug": 1, "l85": 1, "tar21": 1, "galil": 1, "scarl": 1, "hk416": 1, "fal": 1, "g3": 1,
 		"m14": 2, "scarh": 1, "k7": 2, "vector": 1, "k3": 3, "m249": 2, "m60": 2, "pkm": 1, "rpk": 1, "mg3": 1, "m24": 2, "k14": 2, "svd": 1, "l96": 1, "awm": 1, "m82": 1,
 		"rpg7": 1, "bazooka": 1, "carlgustaf": 1, "pzf3": 2, "m72": 2, "m79": 2, "m32": 1, "aa12": 1},
-	"crate": {"mac10": 3, "uzi": 3, "mp40": 1, "makarov": 3, "cz75": 2, "deagle": 2, "g18": 1, "m29": 2, "python": 2, "ak47": 3, "sks": 2, "sawedoff": 3, "shotgun": 2, "m870": 2, "saiga12": 1, "rifle": 2, "pistol": 3, "m1911": 2,
+	"crate": {"bowrecurve": 2, "bowcompound": 2, "xbowhunt": 2, "xbowrepeat": 1, "mac10": 3, "uzi": 3, "mp40": 1, "makarov": 3, "cz75": 2, "deagle": 2, "g18": 1, "m29": 2, "python": 2, "ak47": 3, "sks": 2, "sawedoff": 3, "shotgun": 2, "m870": 2, "saiga12": 1, "rifle": 2, "pistol": 3, "m1911": 2,
 		"rpg7": 1, "m79": 1},
 }
 
@@ -161,7 +171,7 @@ static func build() -> Dictionary:
 		var w := {
 			"name": g[0], "kind": g[1], "gun": true, "durability": 0, "ammo": g[2], "damage": g[3], "cooldown": g[4], "mag": g[5], "spread": g[6],
 			"recoil": g[7], "range": g[8], "reload": g[9], "weight": g[10], "pellets": 1, "auto": false, "blast": 0.0, "fly": 0.0, "quiet": false, "lead": 0.0,
-			"aimed": 1.0, "hip": 1.0, "still": 1.0, "aim_t": 1.0, "laser": false, "lamp": false,
+			"string": false, "pull": 0.0, "aimed": 1.0, "hip": 1.0, "still": 1.0, "aim_t": 1.0, "laser": false, "lamp": false,
 		}
 		for key: String in ["hands", "held", "noise", "pierce", "sway", "sound", "pitch", "db"]:
 			w[key] = k[key]
@@ -221,7 +231,7 @@ static func put(items: Dictionary, rng: RandomNumberGenerator, where: String) ->
 	var gun := pick(rng, where)
 	var g: Array = GUNS[gun]
 	items["w:" + gun] = 1
-	var most: int = {"rocket": 2, "40mm": 4}.get(g[2], clampi(g[5], 5, 40))
+	var most: int = {"rocket": 2, "40mm": 4, "arrow": 10, "bolt": 10}.get(g[2], clampi(g[5], 5, 40))
 	if rng.randf() < 0.8:
 		var ammo: String = "ammo:" + g[2]
 		items[ammo] = items.get(ammo, 0) + rng.randi_range(maxi(1, most / 3), most)
@@ -286,6 +296,9 @@ static func draw(ci: CanvasItem, gun: String, r: Rect2, mods: Dictionary = {}) -
 		ci.draw_polyline(p, c.darkened(0.5), maxf(0.6, k * 0.35), true)
 	var bar := func(x0: float, y0: float, x1: float, y1: float, c: Color) -> void:
 		part.call([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], c)
+	if look[2] in ["bow", "xbow"]:
+		_bow(ci, o, k, long, look, body, hand, mods)
+		return
 	var extra: String = look[6] if look.size() > 6 else ""
 	var tip := long
 	var top := -2.5
@@ -402,6 +415,49 @@ static func draw(ci: CanvasItem, gun: String, r: Rect2, mods: Dictionary = {}) -
 		ci.draw_circle(o + Vector2(lx + (5 if small else 8), under + 1.3) * k, maxf(1.2, k), Color("ff4030") if mods["light"] == "laser" else Color("fff0b0"))
 	if GUNS[gun][11].has("quiet"):
 		bar.call(tip - look[1], -3.2, tip, 1.4, Color("41464e"))
+
+
+## 눕혀 놓은 활, 위에서 비스듬히 본 석궁
+static func _bow(ci: CanvasItem, o: Vector2, k: float, long: float, look: Array, body: Color, hand: Color, mods: Dictionary) -> void:
+	var cord := Color("d8d2c0")
+	var limb := PackedVector2Array()
+	if look[2] == "bow":
+		for i in 25:
+			var t := i / 24.0 * 2.0 - 1.0
+			limb.append(o + Vector2((t * 0.5 + 0.5) * long, -9.0 + 15.0 * pow(absf(t), 1.8) - (3.5 * pow(absf(t), 9.0) if look[4] == "b" else 0.0)) * k)
+		ci.draw_line(limb[0], limb[24], cord, maxf(1.0, k * 0.5), true)
+		ci.draw_polyline(limb, body.darkened(0.45), maxf(2.0, k * 3.4), true)
+		ci.draw_polyline(limb, body.lightened(0.1), maxf(1.2, k * 2.2), true)
+		ci.draw_line(limb[10], limb[14], hand.darkened(0.2), maxf(2.6, k * 4.4), true)
+		if look[3] == "cam":
+			for p: Vector2 in [limb[0], limb[24]]:
+				ci.draw_circle(p, maxf(2.0, k * 3.6), Color("22252a"))
+				ci.draw_circle(p, maxf(1.0, k * 1.6), Color("9aa2a8"))
+		return
+	var part := func(pts: Array, c: Color) -> void:
+		var p := PackedVector2Array()
+		for q: Array in pts:
+			p.append(o + Vector2(q[0], q[1]) * k)
+		ci.draw_colored_polygon(p, c)
+		p.append(p[0])
+		ci.draw_polyline(p, c.darkened(0.5), maxf(0.6, k * 0.35), true)
+	for i in 13:
+		var t := i / 6.0 - 1.0
+		limb.append(o + Vector2(long * (0.94 - 0.24 * t * t), t * 15.0) * k)
+	for p: Vector2 in [limb[0], limb[12]]:
+		ci.draw_line(p, o + Vector2(long * 0.5, -1.0) * k, cord, maxf(1.0, k * 0.5), true)
+	ci.draw_polyline(limb, Color("3c4248"), maxf(2.0, k * 3.6), true)
+	ci.draw_polyline(limb, Color("8f979d"), maxf(1.2, k * 2.2), true)
+	part.call([[0, -2], [long * 0.32, -3], [long * 0.32, 2.4], [6, 4], [4, 8], [0, 8]], hand)
+	part.call([[long * 0.32, -3], [long * 0.96, -2.2], [long * 0.96, 1.6], [long * 0.32, 2.4]], body)
+	part.call([[long * 0.34, 2.4], [long * 0.4, 2.4], [long * 0.38, 9.5], [long * 0.32, 9.5]], hand)
+	ci.draw_line(o + Vector2(long * 0.5, -1.4) * k, o + Vector2(long + 2.0, -1.0) * k, Color("c9a066"), maxf(1.0, k * 0.9), true)
+	if look[3] == "box":
+		part.call([[long * 0.44, -10], [long * 0.72, -10], [long * 0.72, -3], [long * 0.44, -3]], hand.lightened(0.1))
+	elif mods.get("sight", "") == "reddot":
+		part.call([[long * 0.42, -7.4], [long * 0.5, -7.4], [long * 0.5, -3], [long * 0.42, -3]], Color("41464e"))
+	elif look[3] == "scope" or mods.has("sight"):
+		_scope(ci, o, k, long * 0.45, -3.0, 22.0)
 
 
 static func _scope(ci: CanvasItem, o: Vector2, k: float, x: float, top: float, long: float) -> void:

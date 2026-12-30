@@ -744,7 +744,7 @@ func arsenal(m) -> void:
 	for kind in ["pistol", "smg", "ar", "shotgun", "mg", "sniper", "launcher"]: ok(Arsenal.GUNS.values().any(func(g): return g[1] == kind), kind)
 	var found := {}
 	for place in Arsenal.WHERE: for id in Arsenal.WHERE[place]: found[id] = true; if not Arsenal.GUNS.has(id): bad.append(id)
-	ok(bad.is_empty() and Arsenal.GUNS.keys().all(func(id): return found.has(id)), "every gun lies somewhere: %s" % [Arsenal.GUNS.keys().filter(func(id): return not found.has(id))])
+	ok(bad.is_empty() and Arsenal.GUNS.keys().all(func(id): return found.has(id) or id in ["bowself", "xbowscrap"]), "every gun lies somewhere: %s" % [Arsenal.GUNS.keys().filter(func(id): return not found.has(id))])
 	p.aiming = true; p.aim_time = 2.0; p._aim_far = 400.0
 	for id in Arsenal.GUNS:
 		p.weapons = {id: 0}; p.equipped = id; p.off_hand = ""; p.mags = {id: 3}; p._act_cooldown = 0.0; p.kick = 0.0; p.drift = 0.0; p.reload_t = 0.0

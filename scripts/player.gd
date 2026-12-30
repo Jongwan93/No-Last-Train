@@ -400,6 +400,7 @@ func _process(delta: float) -> void:
 		_drive(delta)
 		_work_chore(delta)
 		_pick_brass()
+		_pick_quills()
 		return
 	if _busy:
 		repair_progress = 0.0
@@ -459,7 +460,9 @@ func _process(delta: float) -> void:
 						hint = "E: 눕기"
 					elif near_door.x >= 0 and not world.broken_doors.has(near_door):
 						hint = "E: 문 닫기" if world.tile_at(near_door) == "o" else "E: 문 열기"
-		if near_kind == "" and near_vehicle == null and near_pet == null and Carpentry.facing(self) != Carpentry.NONE:
+		if near_kind == "" and near_vehicle == null and near_pet == null and Snares.near(self) != Snares.NONE:
+			hint += ("   " if hint != "" else "") + "X: %s 걷기" % Snares.KINDS[world.snares[Snares.near(self)]["k"]]["name"]
+		elif near_kind == "" and near_vehicle == null and near_pet == null and Carpentry.facing(self) != Carpentry.NONE:
 			hint += ("   " if hint != "" else "") + "X: %s 뜯기" % Carpentry.name_of(world, Carpentry.facing(self))
 		if near_vehicle == null and Movers.target(self).x >= 0:
 			hint += ("   " if hint != "" else "") + "X: %s 들기" % Movers.name(world.furniture[build_cell()])
@@ -472,6 +475,7 @@ func _process(delta: float) -> void:
 		vit.work(delta)
 		_work_chore(delta)
 		_pick_brass()
+		_pick_quills()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1019,6 +1023,8 @@ func _move(delta: float) -> void:
 	# 짐이 한계를 넘으면 달릴 수 없고, 절반을 넘으면 달리기가 느려져요. 조준 중에는 달릴 수 없어요.
 	var legs := limp()
 	var mire := world.mire(position) if level == 0 and lift < 0.2 else 1.0
+	if level == 0 and not world.snares.is_empty():
+		mire *= Snares.drag(world, position)
 	sprinting = moving and hauling.is_empty() and not aiming and not exhausted and load <= 1.0 and legs < 0.6 and mire > 0.72 and Input.is_physical_key_pressed(KEY_SHIFT)
 	var sprint_speed := SPRINT_SPEED * perk_f("sprint_speed", 1.0) * lerpf(1.0, 0.75, clampf((load - 0.5) / 0.5, 0.0, 1.0))
 	var speed := sprint_speed if sprinting else WALK_SPEED
@@ -1073,6 +1079,8 @@ func _move(delta: float) -> void:
 		_fall_off(step)
 		return
 	var moved := dist > 0.0
+	if moved and level == 0 and not world.snares.is_empty():
+		Snares.mine(self, before)
 	anim_phase += dist * 0.045
 	_stumble()
 
@@ -1935,6 +1943,9 @@ func _shoot(dir: Vector2, _base: Dictionary, id: String) -> void:
 	var jolt: float = w["recoil"] * (1.0 if aiming else 1.35) * (float(w["still"]) if aiming and not moving else 1.0) * lerpf(1.0, perk_f("gun_spread", 1.0), 0.5) * (1.0 + arm_pain())
 	kick = minf(KICK_MAX, kick + jolt)
 	drift = clampf(drift + randf_range(-0.6, 0.6) * jolt, -0.3, 0.3)
+	if w["string"]:
+		_loose(way.rotated(randf_range(-spread, spread)), w)
+		return
 	get_tree().call_group("fx_shake", "shake", clampf(jolt * 34.0, 0.8, 11.0))
 	if w["blast"] <= 0.0 and randf() < 0.7:
 		_drop_brass(way)
@@ -1955,6 +1966,82 @@ func _shoot(dir: Vector2, _base: Dictionary, id: String) -> void:
 			z.call("hurt", w["damage"] * perk_f("gun_damage", 1.0) * pow(0.8, k), position)
 			gain_tree_xp("combat", 3.0)
 		get_tree().call_group("fx_view", "tracer", position, end, lift)
+
+
+## 쏜 화살: 맞은 몸에 박혔다가 쓰러지면 그 자리에, 빗나가면 땅에 남아요. 지나가면서 도로 주워요.
+## [자리, 층, 높이, 갈래, 꽂힌 방향]
+var quills: Array = []
+const QUILLS_MAX := 80
+const UNSEEN := 1.7               # 나를 못 본 놈에게는 이만큼 깊이 박혀요
+
+## 시위를 놓아요. 겨눈 곳을 조금 지나서 떨어져요
+func _loose(d: Vector2, w: Dictionary) -> void:
+	stamina = maxf(0.0, stamina - w["pull"] * (1.0 + arm_pain()))
+	var reach := minf(w["range"], (_aim_far if _aim_far < INF else float(w["range"])) + randf_range(60.0, 190.0))
+	var end := _bullet_end(d, reach)
+	var wall := level == 0 and end.distance_to(position) < reach - 6.0
+	var hits := _on_line(d, position.distance_to(end) if level == 0 else reach).slice(0, w["pierce"])
+	var ways := Vector2(d.x - d.y, d.x + d.y).angle()
+	var spent := false
+	for k in hits.size():
+		var z: Node2D = hits[k]
+		var dmg: float = w["damage"] * perk_f("gun_damage", 1.0) * pow(0.75, k)
+		if z is Zombie and (z.dozing or z.state != Zombie.State.CHASE) and not z.kind in ["giant", "brute"]:
+			dmg *= UNSEEN
+		Sfx.play("thud", z.position)
+		if k == int(w["pierce"]) - 1:
+			end = z.position
+			spent = true
+			if randf() > 0.22:
+				_stick(z, w["ammo"], ways)
+		z.call("hurt", dmg, position)
+		if z is Animal:
+			_spill(z)              # 짐승은 쓰러져도 그 자리에 남아 있어요
+		gain_tree_xp("combat", 3.0)
+	get_tree().call_group("fx_view", "shaft", position, end, lift, w["ammo"] == "bolt")
+	if not spent and not (wall and randf() < 0.5):
+		if wall:
+			Sfx.play("thud", end, -6.0)
+			end -= d * 10.0
+		_drop_quill(end, w["ammo"], ways)
+	if ammo.get(w["ammo"], 0) > 0 and mags.get(_attack_hand(), 0) <= 0:
+		start_reload()
+
+
+## 몸에 박힌 화살. 그놈이 쓰러질 때 그 자리에 떨어져요
+func _stick(z: Node2D, kind: String, ways: float) -> void:
+	if not z.has_meta("quills"):
+		z.set_meta("quills", [])
+		z.tree_exiting.connect(func() -> void: _spill(z))
+	z.get_meta("quills").append([kind, ways - (z.get("look") as Vector2).angle() if z.get("look") is Vector2 else ways])
+
+
+func _spill(z: Node2D) -> void:
+	if not is_instance_valid(self) or not is_inside_tree() or not z.has_meta("quills") or z.get("health") > 0.0:
+		return
+	for q: Array in z.get_meta("quills"):
+		_drop_quill(z.position + Vector2(randf_range(-9, 9), randf_range(-9, 9)), q[0], randf() * TAU)
+	z.remove_meta("quills")
+
+
+func _drop_quill(at: Vector2, kind: String, ways: float) -> void:
+	var on := level if level > 0 and world.can_stand(at, 2.0, level) else 0
+	if on == 0 and (world.depth_at(at) > 0.1 or not world.can_stand(at, 2.0, 0)):
+		return
+	quills.append([at, world.floors.now if on == 0 else 0, on, kind, ways])
+	if quills.size() > QUILLS_MAX:
+		quills.pop_front()
+
+
+func _pick_quills() -> void:
+	if quills.is_empty() or sprinting or vehicle != null or dead or away:
+		return
+	for i in range(quills.size() - 1, -1, -1):
+		var q: Array = quills[i]
+		if q[2] == level and q[1] == (world.floors.now if level == 0 else 0) and position.distance_squared_to(q[0]) < 30.0 * 30.0:
+			quills.remove_at(i)
+			add_item("ammo:" + q[3], 1)
+			Sfx.play("pickup", position, -10.0)
 
 
 ## 빈 탄피는 오른쪽으로 튀어서 바닥에 구르고, 걸어서 지나가면 주워요. 물에 빠진 것은 못 찾아요. [자리, 층, 높이]
@@ -2043,7 +2130,7 @@ func start_reload() -> void:
 		return
 	_reloading = id
 	reload_t = w["reload"] * perk_f("reload_time", 1.0) * (1.0 + 0.5 * arm_pain()) * (1.0 + 0.7 * vit.hands_lost())
-	Sfx.play("reload")
+	Sfx.play("nock" if w["string"] else "reload")
 
 
 ## 가만히 서서 하는 일을 시작해요 (문 젖히기, 배선 잇기, 시체 옮기기 등). 움직이거나 맞으면 그만둬요.
@@ -2108,7 +2195,7 @@ func _update_reload(delta: float) -> void:
 	var take: int = mini(need, ammo.get(w["ammo"], 0))
 	ammo[w["ammo"]] = ammo.get(w["ammo"], 0) - take
 	mags[id] = mags.get(id, 0) + take
-	Sfx.play("reload")
+	Sfx.play("nock" if w["string"] else "reload")
 
 
 ## Z키: 가진 무기를 차례로 바꿔 들어요.
@@ -2387,7 +2474,7 @@ func build_list() -> Array[Dictionary]:
 	# 시설 다음에 집 짓기 (carpentry.gd), 그다음이 가구예요
 	if _build_all.is_empty():
 		var n := BUILDABLES.find_custom(func(b: Dictionary) -> bool: return String(b["id"]).begins_with("f:"))
-		_build_all.assign(BUILDABLES.slice(0, n) + Carpentry.ALL + BUILDABLES.slice(n))
+		_build_all.assign(BUILDABLES.slice(0, n) + Carpentry.ALL + Snares.ALL + BUILDABLES.slice(n))
 	return _build_all if has_skill("railcar") else _build_all.slice(0, -1)
 
 
@@ -2400,7 +2487,8 @@ func build_groups() -> Array[Array]:
 		return [["옥상", 0, list.size()]]
 	var n := BUILDABLES.find_custom(func(b: Dictionary) -> bool: return String(b["id"]).begins_with("f:"))
 	var out: Array[Array] = []
-	for g: Array in [["거점 시설", 0, n], ["집 짓기", n, Carpentry.ALL.size()], ["가구와 탈것", n + Carpentry.ALL.size(), list.size() - n - Carpentry.ALL.size()]]:
+	for g: Array in [["거점 시설", 0, n], ["집 짓기", n, Carpentry.ALL.size()], ["함정", n + Carpentry.ALL.size(), Snares.ALL.size()],
+			["가구와 탈것", n + Carpentry.ALL.size() + Snares.ALL.size(), list.size() - n - Carpentry.ALL.size() - Snares.ALL.size()]]:
 		for from in range(0, g[2], 10):
 			out.append([g[0], g[1] + from, mini(10, g[2] - from)])
 	return out
@@ -2455,6 +2543,9 @@ func try_build() -> void:
 	var b := build_list()[build_index]
 	if String(b["id"]).begins_with("c:") or b["id"] == "M":
 		Carpentry.build(self, b)
+		return
+	if String(b["id"]).begins_with("s:"):
+		Snares.build(self, b)
 		return
 	var cell := build_cell()
 	var t := world.tile_at(cell)
@@ -2616,7 +2707,7 @@ func dismantle() -> void:
 				add_item(item, ZIP_COST[item])
 			message.emit("짚라인을 걷었다")
 		return
-	if near_kind == "" and not can_tear() and level == 0 and Carpentry.tear(self):
+	if near_kind == "" and not can_tear() and level == 0 and (Snares.take(self) or Carpentry.tear(self)):
 		return
 	if near_kind == "" or near_kind == "T" or can_tear():
 		return
@@ -3517,6 +3608,7 @@ func become(new_name: String, pos: Vector2) -> void:
 	traps = 0
 	money = 0
 	brass = []
+	quills = []
 	mods = {}
 	gun_mods = {}
 	_tuned = {}
@@ -3628,6 +3720,7 @@ func is_busy() -> bool:
 func to_save() -> Dictionary:
 	return {
 		"x": position.x, "y": position.y, "level": level, "floor": world.floors.now,
+		"quills": quills.map(func(q: Array) -> Array: return [snappedf(q[0].x, 0.1), snappedf(q[0].y, 0.1), q[1], q[2], q[3], snappedf(q[4], 0.01)]),
 		"brass": brass.map(func(b: Array) -> Array: return [snappedf(b[0].x, 0.1), snappedf(b[0].y, 0.1), b[1], b[2]]),
 		"health": health, "stamina": stamina, "food_boost": food_boost,
 		"planks": planks, "food": food, "bandages": bandages, "scrap": scrap,
@@ -3686,6 +3779,7 @@ func from_save(d: Dictionary) -> void:
 			if Gear.WEAPONS.has(id):
 				weapons[id] = int(d["weapons"][id])
 		brass = d.get("brass", []).map(func(b: Array) -> Array: return [Vector2(b[0], b[1]), int(b[2]), int(b[3])])
+		quills = d.get("quills", []).filter(func(q: Array) -> bool: return Arsenal.AMMO.has(q[4])).map(func(q: Array) -> Array: return [Vector2(q[0], q[1]), int(q[2]), int(q[3]), String(q[4]), float(q[5])])
 		mods = {}
 		for id: String in d.get("mods", {}):
 			if Arsenal.MODS.has(id):
