@@ -82,6 +82,7 @@ var rise := 0.0                     # 물려서 쓰러진 뒤 다시 일어날 �
 var rush_t := 0.0                   # 거인이 달려드는 남은 시간
 var stun := 0.0                     # 맞거나 밀려서 비틀거리는 남은 시간
 var hurt_flash := 0.0
+var snag_t := 0.0                 # 철조망 감은 무기에 맞아 굼떠져 있는 시간
 
 # 그리기용 정보
 var look := Vector2(0, 1)
@@ -191,6 +192,8 @@ func lurking() -> bool:
 func chase_speed() -> float:
 	# 계절에 따라 빨라지거나 굼떠져요.
 	var k: float = WorldMap.SEASON_ZOMBIE_SPEED[world.season]
+	if snag_t > 0.0:
+		k *= 0.45                      # 살에 철조망이 걸렸어요
 	if kind == "walker" and not runs:
 		return SPEED_SHAMBLE * k
 	return _stats["speed"] * k
@@ -255,6 +258,7 @@ func _process(delta: float) -> void:
 	moving = false
 	bashing = false
 	hurt_flash = maxf(0.0, hurt_flash - delta)
+	snag_t = maxf(0.0, snag_t - delta)
 	_rush = maxf(0.0, _rush - delta)
 	if player.dead:
 		return

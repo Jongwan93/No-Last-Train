@@ -17,7 +17,7 @@ const CELL := 36.0
 const ROWS := 8
 const ACTS := Rect2(396, 370, 360, 30)     # 고른 물건으로 할 수 있는 일
 const GUN := Rect2(396, 406, 360, 102)     # 손에 든 총과 거기 단 것들
-const GROUPS := {"w": "무기", "a": "옷과 방어구", "x": "쓸 것", "d": "먹을 것과 마실 것", "t": "약", "o": "연장과 잡동사니", "m": "재료", "b": "책", "g": "탄약", "p": "부착물"}
+const GROUPS := {"w": "무기", "a": "옷과 방어구", "x": "쓸 것", "d": "먹을 것과 마실 것", "t": "약", "o": "연장과 잡동사니", "m": "재료", "k": "만들 거리", "b": "책", "g": "탄약", "p": "부착물"}
 
 var _scroll := 0.0
 var _pick := ""                   # 누른 물건
@@ -51,6 +51,7 @@ func rows() -> Array:
 	for group: String in ["d", "t", "o"]:
 		add.call(group, Items.LIST.keys().filter(func(id: String) -> bool: return Items.LIST[id]["group"] == group))
 	add.call("m", ["plank", "scrap", "part", "wool"])
+	add.call("k", Items.LIST.keys().filter(func(id: String) -> bool: return Items.LIST[id]["group"] == "k"))
 	add.call("b", player.manual_ids().map(func(id: String) -> String: return "book:" + id))
 	return out
 
@@ -335,7 +336,13 @@ static func describe(item: String) -> String:
 			var kick := "반동 거의 없음" if w["recoil"] < 0.03 else ("반동 약함" if w["recoil"] < 0.06 else ("반동 있음" if w["recoil"] < 0.11 else ("반동 큼" if w["recoil"] < 0.2 else "반동 아주 큼")))
 			var how := "누르고 있으면 이어서 나간다" if w["auto"] else ("맞은 자리에서 터진다. 가까이 쏘면 나도 다친다" if w["blast"] > 0.0 else "한 발씩 나간다")
 			return "%s   ·   %s   ·   %s   ·   %s   ·   %s" % [w["name"], Arsenal.KINDS[w["kind"]]["label"], Arsenal.AMMO[w["ammo"]]["name"], kick, how]
-		return "%s   ·   %s" % [w["name"], "한 손 무기. 앞에 있는 적을 한꺼번에 때린다. 양손에 하나씩 들면 번갈아 휘두른다"]
+		var more := ""
+		for up: String in Gear.UPS:
+			if (w.get("on", "") == up or up == "grip" and item.ends_with("+grip")) and Gear.UPS[up].has("note"):
+				more += "   ·   " + Gear.UPS[up]["note"]
+		if w.get("hands", 1) == 2:
+			return "%s   ·   %s%s" % [w["name"], "두 손으로 멀리서 내질러 여럿을 꿴다" if w.get("stab", false) else "두 손 무기. 앞에 있는 적을 한꺼번에 때린다", more]
+		return "%s   ·   %s%s" % [w["name"], "한 손 무기. 앞에 있는 적을 한꺼번에 때린다. 양손에 하나씩 들면 번갈아 휘두른다", more]
 	if item.begins_with("mod:"):
 		var m: Dictionary = Arsenal.MODS[item.substr(4)]
 		var names: Array = m["kinds"].map(func(k: String) -> String: return Arsenal.KINDS[k]["label"])

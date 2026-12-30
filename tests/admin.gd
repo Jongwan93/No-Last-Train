@@ -108,7 +108,7 @@ func items(m) -> void:
 	ok(had > 150 and wrong == 0, "%d things, %d wrong" % [had, wrong])
 	for id in Items.LIST: if id != "genny" and p.get_item(id) <= 0: ok(false, "missing " + id)
 	ok(p.hauling.get("type", "") == "genny", "the generator is in both arms")
-	for id in Gear.WEAPONS: if id != "fists" and not p.weapons.has(id): ok(false, "missing " + id)
+	for id in Gear.WEAPONS: if id != "fists" and not id.ends_with("+grip") and not p.weapons.has(id): ok(false, "missing " + id)
 	m.bag_open = true; await wait(0.3); m.bag_open = false; ok(p.load_ratio() == 0.0, "weightless")
 	var gun: String = Arsenal.GUNS.keys()[3]; a.pick(1, "w:" + gun); ok(p.equipped == gun and p.mags[gun] > 0, "a loaded gun in hand"); var plank: int = p.planks; a.pick(7, "plank", true); ok(p.planks == plank + 10, "shift gives ten")
 	# 창의 단추를 진짜로 눌러 봐요

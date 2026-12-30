@@ -83,7 +83,7 @@ func germs(m) -> void:
 	var t = m.traders.values()[0]; var all: Array = t.catalog(5); ok(all.size() == 10 or all.size() == Items.LIST.values().filter(func(x): return x.has("price")).size(), "sold in settlements: %d" % all.size())
 	t.reputation = 100.0; p.money = 500; print(t.buy_gear(p, 0, 5)); ok(p.stuff.has(all[0]["item"]), "bought"); print(t.gear_menu_text(p, 5))
 	m.bag_open = true; m.body_open = true; await wait(0.2); ok(m.hud.bag.rows().any(func(r: Array) -> bool: return r[0] == all[0]["item"]), "in the bag")
-	ok(p.craft_pages() >= 2 and p.craft_menu_text(p.craft_pages() - 1).contains("의수"), "second page at the bench")
+	ok(Bench.jobs(p)["etc"].any(func(j): return j["icon"] == "hook"), "hooks at the bench")
 ## 가까이 올라온 구역에서 잠긴 바깥문 하나
 func locked_door(m) -> Array:
 	var w = m.world
@@ -167,7 +167,7 @@ func lures(m) -> void:
 	z.state = 0; m.lures.throw("glassbottle", goal); await wait(0.8); ok(z.state != 0 and m.lures.live.is_empty(), "a breaking bottle turns heads")
 	z.state = 0; m.lures.honk(); ok(z.state == 1, "the horn too")
 	m.lures.throw("alarmclock", goal); m.lures.live[0]["wait"] = 0.0; await wait(0.8); ok(m.lures.live.size() == 1, "clock rings"); m.lures.live[0]["bash"] = 20.0; z.queue_free(); await wait(1.4); ok(m.lures.live.is_empty(), "trampled")
-	p.set_process(true); ok(p.craft_menu_text(p.craft_pages() - 1).contains("소음기"), "can be made")
+	p.set_process(true); ok(Bench.jobs(p)["etc"].any(func(j): return j["icon"] == "noisemaker"), "can be made")
 func water(m) -> void:
 	quiet(m); var w = m.world; var p = m.player; var h = m.home; var o := yard(m, 9, 5); p.position = w.center_of(o + Vector2i(2, 2)); await wait(0.2); p.set_process(false)
 	p.vit.thirst = 0.0; var t := 0.0
@@ -415,7 +415,7 @@ func pack(m) -> void:
 	p.pack.refresh(); print("pack %d us for %d slots" % [Time.get_ticks_usec() - t0, p.pack.slots.size()]); p.stuff = {}
 	# 고철 장비
 	p.weapons = {"club": 40}; p.equipped = "club"; p.scrap = 9; p.parts = 9; p.armors = {"gloves": true}; p.worn = {"hands": "gloves"}; for r in ["w:nailbat", "a:tapeglove", "a:platevest", "w:scrapblade"]: print(p.craft(p.RECIPES.find_custom(func(x): return x["id"] == r)))
-	ok(p.weapons.keys() == ["nailbat"] and p.armors.has("tapeglove") and not p.armors.has("gloves"), "made from what I had: %s %s" % [p.weapons, p.armors]); print(p.craft(p.RECIPES.find_custom(func(x): return x["id"] == "w:nailbat"))); for i in p.craft_pages(): print(p.craft_menu_text(i))
+	ok(p.weapons.keys() == ["nailbat"] and p.armors.has("tapeglove") and not p.armors.has("gloves"), "made from what I had: %s %s" % [p.weapons, p.armors]); print(p.craft(p.RECIPES.find_custom(func(x): return x["id"] == "w:nailbat")));
 	m.bag_open = true; await wait(0.3); m.hud.bag._pick = "a:platevest" if not p.in_use("a:platevest") else "part"; await wait(0.1); ok(m.hud.bag._buttons.size() >= 1, "buttons for it"); m.bag_open = false; p.set_process(true)
 func bank(m) -> void:
 	quiet(m); var w = m.world; var p = m.player; var s = m.base; var o := yard(m, 9, 7); p.position = w.center_of(o + Vector2i(4, 3)); await wait(0.2); s.set_process(false); m.cycle.set_process(false); m.cycle.is_night = false; w.rain = 0.0; w.season = 0

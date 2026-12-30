@@ -12,6 +12,7 @@ var moodles: Moodles
 var dash: Dashboard
 var body: BodyPanel
 var bag: BagPanel
+var craft: CraftPanel
 var _hint: Label
 var _msg: Label
 var _msg_time := 0.0
@@ -65,6 +66,7 @@ func _ready() -> void:
 
 	body = BodyPanel.new()
 	bag = BagPanel.new()
+	craft = CraftPanel.new()
 	admin = AdminPanel.new()
 	page = TextWindow.new()
 	page.id = "page"
@@ -74,7 +76,7 @@ func _ready() -> void:
 	_help.title = "조작 안내"
 	_help.home = Vector2(INF, 110)
 	_help.visible = false
-	for w: UiWindow in [body, bag, admin, page, _help]:
+	for w: UiWindow in [body, bag, craft, admin, page, _help]:
 		add_child(w)
 	var l := _make_label(Vector2(18, UiWindow.BAR + 10), Vector2(10, 10), 14)
 	l.text = HELP.replace("\r", "")      # 윈도에서 내려받으면 줄 끝에 \r이 붙어요
@@ -98,7 +100,7 @@ func _wide_label(up: float, font_size: int) -> Label:
 
 ## 화면 조각들에 플레이어와 시계를 이어 줘요.
 func setup(player: Player, cycle: DayCycle) -> void:
-	for part: UiPanel in [watch, moodles, dash, body, bag]:
+	for part: UiPanel in [watch, moodles, dash, body, bag, craft]:
 		part.player = player
 	watch.cycle = cycle
 
@@ -123,6 +125,10 @@ F 누르고 있기  상자, 가구, 바닥의 짐 뒤지기        E  문, 탈�
 내 짐승 곁에서 E  달걀, 젖, 털 거두기나 말에 올라타기        X  돌보기 (따라오게 하기, 먹이 주기, 잡기)
 H  몸 상태 (다친 곳에 붕대 감기)        I  소지품과 입은 것        G  먹고 마시기        K  교본 읽기        U  손전등
 Tab  기술        J  수첩 (할 일과 의뢰)        M  지도 (도시마다 지도를 주워야 채워진다)        N  주변 지도 (위에서 휠로 가까이, 멀리)
+[ 만들기 ]
+O  만들기 (맨손으로 되는 일)        작업대 옆에서 E  연장이 필요한 일까지
+못, 철조망, 사슬, 톱날을 주우면 방망이와 도끼에 붙일 수 있다. 나무 창끝에는 식칼, 포크, 마체테를 묶는다. 테이프는 빠르고, 본드와 용접은 단단하다.
+쏜 자리에 떨어진 탄피는 걸어서 지나가면 줍는다. 화약과 납, 탄약 틀이 있으면 작업대에서 도로 채운다.
 [ 짓기 ]
 B  무엇을 지을지 고르기        왼쪽 클릭, E  바라보는 칸에 짓기        E  바리케이드 걷기        X  옆 시설 철거, 짓기 그만두기
 X  앞에 있는 가구 안아 들기 (E  내려놓기, R  돌리기)

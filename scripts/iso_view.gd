@@ -146,6 +146,7 @@ func _ready() -> void:
 		both.set_shader_parameter("sight", Art.sight)
 		both.set_shader_parameter("civil", Art.civil)
 		both.set_shader_parameter("mark", Art.mark)
+		both.set_shader_parameter("armed", Art.armed)
 		material = both
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world.changed.connect(_forget)
@@ -169,9 +170,10 @@ uniform sampler2D harbor : filter_linear_mipmap;
 uniform sampler2D sight : filter_linear_mipmap;
 uniform sampler2D civil : filter_linear_mipmap;
 uniform sampler2D mark : filter_linear_mipmap;
+uniform sampler2D armed : filter_linear_mipmap;
 varying vec4 own;
 void vertex() { own = COLOR; }
-void fragment() { if (UV.x > 23.5) COLOR = own * texture(mark, UV - vec2(24.0, 0.0)); else if (UV.x > 21.5) COLOR = own * texture(civil, UV - vec2(22.0, 0.0)); else if (UV.x > 19.5) COLOR = own * texture(sight, UV - vec2(20.0, 0.0)); else if (UV.x > 17.5) COLOR = own * texture(harbor, UV - vec2(18.0, 0.0)); else if (UV.x > 15.5) COLOR = own * texture(street, UV - vec2(16.0, 0.0)); else if (UV.x > 13.5) COLOR = own * texture(base, UV - vec2(14.0, 0.0)); else if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
+void fragment() { if (UV.x > 25.5) COLOR = own * texture(armed, UV - vec2(26.0, 0.0)); else if (UV.x > 23.5) COLOR = own * texture(mark, UV - vec2(24.0, 0.0)); else if (UV.x > 21.5) COLOR = own * texture(civil, UV - vec2(22.0, 0.0)); else if (UV.x > 19.5) COLOR = own * texture(sight, UV - vec2(20.0, 0.0)); else if (UV.x > 17.5) COLOR = own * texture(harbor, UV - vec2(18.0, 0.0)); else if (UV.x > 15.5) COLOR = own * texture(street, UV - vec2(16.0, 0.0)); else if (UV.x > 13.5) COLOR = own * texture(base, UV - vec2(14.0, 0.0)); else if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
 
 
 ## 쓰러져 있는 것들의 자리 (까마귀가 모여요)
@@ -255,6 +257,15 @@ func _draw_stains() -> void:
 		var at := _iso(s["pos"])
 		if _view.has_point(at) and not _hidden(s["pos"], 0.0) and world.depth_at(s["pos"]) < 0.12 and world.drift < 0.5:
 			_blood(at, s["size"], s["seed"], 0.6)
+	# 바닥에 구르는 탄피
+	for b: Array in player.brass:
+		if (b[1] > 0) != _within or b[1] != _floor_of(b[0]) or b[2] != player.level and b[2] > 0:
+			continue
+		var at := _iso(b[0]) - Vector2(0, world.lift_of(b[2]) * WorldMap.LOW_H)
+		if _view.has_point(at) and not _hidden(b[0], 0.0) and world.drift < 0.5:
+			var way := Vector2.from_angle(b[0].x * 1.7 + b[0].y) * Vector2(3.0, 1.6)
+			_m.line(at - way, at + way, Color("7a5a1c"), 2.6)
+			_m.line(at - way - Vector2(0, 0.6), at + way - Vector2(0, 0.6), Color("d9b04a"), 1.3)
 	_flush()
 
 
@@ -5415,7 +5426,7 @@ func _draw_friend(f: Friend) -> void:
 	var salt := absi(f.who.hash())
 	var who: Array = ["human", "pack"]
 	if f.weapon != "" or not f.wild:
-		who.append("w_" + String(Gear.WEAPONS[f.weapon].get("held", f.weapon) if f.weapon != "" else "pipe"))
+		who.append_array(Gear.held_art(f.weapon if f.weapon != "" else "pipe"))
 	var coat: Color = [Color("7a5a8a"), Color("a8703a"), Color("4a7a8a"), Color("8a4a4a"), Color("5a6a4a")][salt % 5]
 	_person_art(who, Art.tints(coat, Color("d2a88c").darkened(0.05 * (salt % 4)), Color("4a4a56"), Color("33302e"), HAIR[salt % HAIR.size()], Color("5a5a4a")),
 		f.position, 0.0, yaw(f), f.anim_phase, f.moving, f.moving and f.position.distance_to(player.position) > 190.0, "swing" if f.stab_t > 0.0 else ("one" if who.size() > 2 else ""), 1.0 - f.stab_t / 0.25, f.hurt_flash / 0.2)
@@ -5486,8 +5497,8 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 		who.append("hat")
 	var hand: String = player.equipped if not bare else "fists"
 	if hand != "fists":
-		who.append("w_" + String(Gear.WEAPONS[hand].get("held", hand)))
-	if hand in Gear.TWO_HANDED:
+		who.append_array(Gear.held_art(hand))
+	if hand in Gear.TWO_HANDED and Gear.WEAPONS[hand]["gun"]:
 		pose = {"": "long", "aim": "aiml"}.get(pose, pose)
 	elif pose == "" and hand != "fists":
 		pose = "one"

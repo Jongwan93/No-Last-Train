@@ -296,7 +296,6 @@ func factory(m) -> void:
 	ok(p.stash_parts == 1 and p.stash_scrap == 2, "sun powers the bench")
 	print(p.next_make()); b._process(31.0); ok(p.stash_parts == 1 and p.stash_traps == 0, "one part is not enough for a trap")
 	print(p.next_make()); b._process(26.0); ok(p.stash_parts == 0 and p.stash_ammo == 4, "ammo made")
-	print(p.craft_menu_text())
 	m.cycle.is_night = true; p.stash_parts = 5; b._process(26.0); ok(p.stash_ammo == 4 and not w.facilities[gun]["powered"], "no sun at night")
 	m.cycle.is_night = false; p.stash_parts = 0
 	var z = m.make_zombie_at(w.center_of(gun + Vector2i(0, 3))); z.set_process(false); z.health = 100.0

@@ -399,6 +399,7 @@ func _process(delta: float) -> void:
 		building = false
 		_drive(delta)
 		_work_chore(delta)
+		_pick_brass()
 		return
 	if _busy:
 		repair_progress = 0.0
@@ -467,6 +468,7 @@ func _process(delta: float) -> void:
 		_read(delta)
 		vit.work(delta)
 		_work_chore(delta)
+		_pick_brass()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1618,7 +1620,7 @@ func attack(dir: Vector2) -> void:
 	# 양손에 하나씩 들면 번갈아 휘둘러서 더 빨라요. 대신 왼손은 힘이 덜 실려요. 팔을 다치면 느려지고 약해져요.
 	var both: bool = off_hand != "" and not Gear.WEAPONS[off_hand]["gun"] and not Gear.WEAPONS[equipped]["gun"] and equipped != "fists"
 	var weak := (0.7 if both and id == off_hand else 1.0) * (1.0 - 0.4 * arm_pain())
-	_start_swing("hit", dir, w["cooldown"] * perk_f("melee_cooldown", 1.0) * (0.72 if both else 1.0) * (1.0 + 0.4 * arm_pain()))
+	_start_swing("stab" if w.get("stab", false) else "hit", dir, w["cooldown"] * perk_f("melee_cooldown", 1.0) * (0.72 if both else 1.0) * (1.0 + 0.4 * arm_pain()))
 	_left_next = both and id != off_hand
 	Sfx.play("swing")
 	var hit := false
@@ -1631,6 +1633,11 @@ func attack(dir: Vector2) -> void:
 		if randf() < perk_f("crit", 0.0):
 			dmg *= 2.0
 		z.call("hurt", dmg, position)
+		if z is Zombie and not z.is_queued_for_deletion():
+			# 철조망에 걸리면 굼떠지고, 사슬에 맞으면 크게 밀려나요
+			z.snag_t = maxf(z.snag_t, w.get("snag", 0.0))
+			if w.has("shove"):
+				z.push(position, w["shove"], 0.5)
 		gain_tree_xp("combat", 4.0)
 		hit = true
 	if not hit:
@@ -1907,6 +1914,8 @@ func _shoot(dir: Vector2, _base: Dictionary, id: String) -> void:
 	kick = minf(KICK_MAX, kick + jolt)
 	drift = clampf(drift + randf_range(-0.6, 0.6) * jolt, -0.3, 0.3)
 	get_tree().call_group("fx_shake", "shake", clampf(jolt * 34.0, 0.8, 11.0))
+	if w["blast"] <= 0.0 and randf() < 0.7:
+		_drop_brass(way)
 	if w["blast"] > 0.0:
 		_launch(way.rotated(randf_range(-spread, spread) * 0.5), w)
 		return
@@ -1924,6 +1933,33 @@ func _shoot(dir: Vector2, _base: Dictionary, id: String) -> void:
 			z.call("hurt", w["damage"] * perk_f("gun_damage", 1.0) * pow(0.8, k), position)
 			gain_tree_xp("combat", 3.0)
 		get_tree().call_group("fx_view", "tracer", position, end, lift)
+
+
+## 빈 탄피는 오른쪽으로 튀어서 바닥에 구르고, 걸어서 지나가면 주워요. 물에 빠진 것은 못 찾아요. [자리, 층, 높이]
+var brass: Array = []
+const BRASS_MAX := 160
+
+func _drop_brass(way: Vector2) -> void:
+	var at := position + way.rotated(PI * 0.5) * randf_range(14.0, 34.0) - way * randf_range(0.0, 12.0)
+	if world.depth_at(at) > 0.1 or not world.can_stand(at, 2.0, level):
+		return
+	brass.append([at, world.floors.now if level == 0 else 0, level])
+	if brass.size() > BRASS_MAX:
+		brass.pop_front()
+
+
+func _pick_brass() -> void:
+	if brass.is_empty() or sprinting or vehicle != null or dead or away:
+		return
+	var n := 0
+	for i in range(brass.size() - 1, -1, -1):
+		var b: Array = brass[i]
+		if b[2] == level and b[1] == (world.floors.now if level == 0 else 0) and position.distance_squared_to(b[0]) < 30.0 * 30.0:
+			brass.remove_at(i)
+			n += 1
+	if n > 0:
+		add_item("casing", n)
+		Sfx.play("pickup", position, -10.0)
 
 
 ## 이 방향으로 쏘면 어디까지 날아가는지. 땅에서는 벽에 막히고, 지붕 위에서는 내려다보고 쏠 수 있어요
@@ -1992,6 +2028,23 @@ func start_reload() -> void:
 ## 다 되면 done을 불러요. sound = 하는 동안 되풀이할 소리
 func begin_chore(seconds: float, done: Callable, sound: String = "") -> void:
 	_chore = {"t": 0.0, "need": maxf(0.05, seconds), "done": done, "hp": health, "sound": sound, "beat": 0.0}
+
+
+func working() -> bool:
+	return not _chore.is_empty()
+
+
+## 손으로 하는 일을 시작할 수 없는지
+func busy_hands() -> bool:
+	return dead or asleep or away or _busy or working() or not hauling.is_empty() or (vehicle != null and absf(vehicle.speed) > 5.0)
+
+
+## 만들다가 조금 다쳐요. 이걸로 죽지는 않아요
+func hurt_softly(amount: float, said: String) -> void:
+	if not god:
+		health = maxf(1.0, health - amount)
+		hurt_flash = 0.2
+	message.emit(said)
 
 
 func _work_chore(delta: float) -> void:
@@ -2660,14 +2713,16 @@ func _look_around() -> void:
 			return
 
 
-## 작업대 창에서 번호를 눌렀을 때
+func recipe_cost(index: int) -> Dictionary:
+	return {"scrap": int(perk_f("part_cost", 2.0))} if RECIPES[index]["id"] == "part" else RECIPES[index]["cost"]   # 정비공은 고철 하나로 부품을 만들어요
+
+
+## RECIPES의 하나를 만들어요 (bench.gd가 불러요)
 func craft(index: int) -> String:
 	if index < 0 or index >= RECIPES.size():
 		return ""
 	var r := RECIPES[index]
-	var cost: Dictionary = r["cost"]
-	if r["id"] == "part":
-		cost = {"scrap": int(perk_f("part_cost", 2.0))}   # 정비공은 고철 하나로 만들어요
+	var cost := recipe_cost(index)
 	if not _has_cost(cost):
 		return "재료가 모자란다 (%s 필요)" % cost_text(cost)
 	_pay(cost)
@@ -2677,33 +2732,6 @@ func craft(index: int) -> String:
 		_: add_item(r["id"], r.get("make", 1))
 	gain_tree_xp("engineer", 6.0)
 	return "%s 만들었다" % Items.ko(r["name"], "을를")
-
-
-## 작업대 창의 한 쪽에 여덟 개씩 (글쇠 1~7과 0)
-const CRAFT_PAGE := 8
-
-func craft_pages() -> int:
-	return ceili(RECIPES.size() / float(CRAFT_PAGE))
-
-
-func craft_menu_text(page: int = 0) -> String:
-	var f: Dictionary = world.facilities.get(near_cell, {})
-	var lines: Array[String] = ["작업대", "◀      만들 것   (%d / %d쪽)      ▶" % [page + 1, craft_pages()], ""]
-	for i in mini(CRAFT_PAGE, RECIPES.size() - page * CRAFT_PAGE):
-		var r := RECIPES[page * CRAFT_PAGE + i]
-		lines.append("  %d   %s   ← %s" % [i + 1 if i < 7 else 0, r["name"], cost_text(r["cost"])])
-		lines.append("        %s" % r["desc"])
-	lines.append("")
-	if f.get("powered", false):
-		lines.append("전기 들어옴: 창고 재료로 자동 가공한다 (%d%%)" % int(f.get("progress", 0.0) * 100.0))
-	else:
-		lines.append("전기 없음: 스무 걸음 안에 켜진 발전기나, 바로 곁에 볕 드는 태양광판이 있어야 한다")
-	lines.append("  9   자동 가공: %s" % BaseSim.make_text(f.get("make", "part")))
-	lines.append("창고: 고철 %d, 부품 %d, 덫 %d, 9mm 탄 %d" % [stash_scrap, stash_parts, stash_traps, stash_ammo])
-	lines.append("  8   창고의 9mm 탄 꺼내기      (Q: 고철 넣고 부품과 덫 꺼내기)")
-	lines.append("")
-	lines.append("E: 닫기")
-	return "\n".join(lines)
 
 
 ## 작업대가 자동으로 만들 것을 차례로 바꿔요.
@@ -3418,6 +3446,7 @@ func become(new_name: String, pos: Vector2) -> void:
 	parts = 0
 	traps = 0
 	money = 0
+	brass = []
 	mods = {}
 	gun_mods = {}
 	_tuned = {}
@@ -3519,6 +3548,7 @@ func is_busy() -> bool:
 func to_save() -> Dictionary:
 	return {
 		"x": position.x, "y": position.y, "level": level, "floor": world.floors.now,
+		"brass": brass.map(func(b: Array) -> Array: return [snappedf(b[0].x, 0.1), snappedf(b[0].y, 0.1), b[1], b[2]]),
 		"health": health, "stamina": stamina, "food_boost": food_boost,
 		"planks": planks, "food": food, "bandages": bandages, "scrap": scrap,
 		"hauling": hauling.duplicate(true), "stash_scrap": stash_scrap, "money": money, "carry_cap": carry_cap,
@@ -3575,6 +3605,7 @@ func from_save(d: Dictionary) -> void:
 		for id: String in d["weapons"]:
 			if Gear.WEAPONS.has(id):
 				weapons[id] = int(d["weapons"][id])
+		brass = d.get("brass", []).map(func(b: Array) -> Array: return [Vector2(b[0], b[1]), int(b[2]), int(b[3])])
 		mods = {}
 		for id: String in d.get("mods", {}):
 			if Arsenal.MODS.has(id):
@@ -3606,7 +3637,7 @@ func from_save(d: Dictionary) -> void:
 			for id: String in armors:
 				give_armor(id)
 			_dress()
-		off_hand = String(d.get("off_hand", ""))
+		off_hand = String(d.get("off_hand", "")) if not equipped in Gear.TWO_HANDED else ""
 	elif bool(d.get("has_pipe", false)):
 		has_pipe = true   # 예전 저장
 	wounds = Body.from_save(d.get("wounds", {}))

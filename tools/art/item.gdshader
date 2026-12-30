@@ -3,10 +3,10 @@ render_mode unshaded, blend_disabled;
 // 소지품 칸에 들어가는 물건 하나. 상자, 원통, 공, 막대를 모아 그려요. bake_items.gd가 조각을 넣어 줘요.
 // 좌표: x = 오른쪽, y = 위, z = 보는 사람 쪽. 그림 한 칸이 -1에서 1까지예요.
 uniform int count = 0;
-uniform vec4 pa[48];      // xyz = 가운데(막대는 시작점), w = 모양 (0 상자, 1 선 원통, 2 누운 원통, 3 앞을 보는 원통, 4 공, 5 막대, 6 고리)
-uniform vec4 pb[48];      // xyz = 반 크기(막대는 끝점), w = 둥글기(막대는 시작 굵기, 고리는 굵기)
-uniform vec4 pc[48];      // rgb = 색, w = 재질 (0 그냥, 1 나무, 2 쇠, 3 반들거림, 4 천, 5 살점, 6 고무, 7 빛)
-uniform vec4 pd[48];      // x = 화면 안에서 도는 각도, y = 막대의 끝 굵기
+uniform vec4 pa[72];      // xyz = 가운데(막대는 시작점), w = 모양 (0 상자, 1 선 원통, 2 누운 원통, 3 앞을 보는 원통, 4 공, 5 막대, 6 고리)
+uniform vec4 pb[72];      // xyz = 반 크기(막대는 끝점), w = 둥글기(막대는 시작 굵기, 고리는 굵기)
+uniform vec4 pc[72];      // rgb = 색, w = 재질 (0 그냥, 1 나무, 2 쇠, 3 반들거림, 4 천, 5 살점, 6 고무, 7 빛)
+uniform vec4 pd[72];      // x = 화면 안에서 도는 각도, y = 막대의 끝 굵기
 uniform vec3 turn = vec3(-0.5, 0.35, 0.0);    // 옆으로, 위에서, 화면 안에서 도는 각도
 uniform float size = 1.0;
 

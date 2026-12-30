@@ -30,7 +30,8 @@ const PLACE_BIAS: Array[Dictionary] = [
 var trade_open := false
 var skills_open := false
 var skill_tab := 0                 # 기술 창에서 보고 있는 갈래
-var craft_open := false
+var craft_open := false            # 만들기 창 (craft_panel.gd)
+var craft_here := false            # 작업대에서 연 것이면, 작업대를 떠날 때 닫혀요
 var gear_tab := 0                 # 장비 쪽에서 보고 있는 갈래 (Trader.TABS)
 var gear_page := false             # 상인 창에서 장비 쪽을 보고 있는지
 var base: BaseSim
@@ -112,7 +113,6 @@ var admin: Admin                   # 관리자 모드 (F4)
 var trunk_open := false
 var trunk_taking := false          # 짐칸 창에서 꺼내는 중인지 (아니면 싣는 중)
 var trunk_page := 0
-var craft_page := 0
 var trunk_of: Object = null        # 짐칸을 열어 둔 탈것
 var _ztick := 0.0
 var _zactive := {}                # 좀비를 풀어 둔 구역들
@@ -531,6 +531,7 @@ func _ready() -> void:
 	lock_panel.player = player
 	hud.add_child(lock_panel)
 	hud.bag.closed.connect(func() -> void: bag_open = false)
+	hud.craft.closed.connect(func() -> void: craft_open = false)
 	hud.body.closed.connect(func() -> void: body_open = false)
 	hud.page.closed.connect(func() -> void:
 		if pause.is_open:
@@ -634,7 +635,7 @@ func _process(delta: float) -> void:
 	# 상인 옆을 벗어나거나 죽으면 거래 창이 닫혀요.
 	if trade_open and (not player.near_trader or player.dead):
 		trade_open = false
-	if craft_open and (player.near_kind != "W" or player.dead):
+	if craft_open and (craft_here and player.near_kind != "W" or player.dead):
 		craft_open = false
 	if shop_open and (player.near_kind != "S" or player.dead):
 		shop_open = false
@@ -658,13 +659,14 @@ func _process(delta: float) -> void:
 	if not build_open or build_page >= player.build_pages():
 		build_page = 0
 	hud.bag.visible = bag_open
+	hud.craft.visible = craft_open
 	hud.body.visible = body_open
 	# 탈것에서 멀어지거나 차가 움직이면 짐칸 창이 닫혀요.
 	if trunk_open and player.trunk_vehicle() != trunk_of:
 		_close_trunk()
 	# 창이 떠 있어도 게임은 그대로예요. 창에서 쓰는 글쇠와 창 위에 있는 마우스만 플레이어가 안 받아요.
 	player.taken.assign([KEY_Q, KEY_C, KEY_V] if trade_open or trunk_open or diff_open or ask != null else [])
-	admin.paging = build_open or ask != null or trunk_open or skills_open or craft_open or (trade_open and gear_page) or hud.admin.typing()
+	admin.paging = build_open or ask != null or trunk_open or skills_open or (trade_open and gear_page) or hud.admin.typing()
 	player.arrows_taken = admin.paging or (admin.on and player.vehicle == null)     # 관리자 모드에서는 화살표가 admin.gd 거예요
 	player.mouse_busy = get_viewport().gui_get_hovered_control() != null
 	if not trade_open:
@@ -685,8 +687,6 @@ func _process(delta: float) -> void:
 		hud.set_trade(ranch.menu_text(pet_of))
 	elif shop_open:
 		hud.set_trade(shop.menu_text(player.near_cell))
-	elif craft_open:
-		hud.set_trade(player.craft_menu_text(craft_page))
 	elif skills_open:
 		hud.set_trade(player.skill_menu_text(skill_tab))
 	elif books_open:
@@ -886,9 +886,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not close_menus():
 			pause.open()
 		return
-	if key in [KEY_I, KEY_H] and not player.dead:
+	if key in [KEY_I, KEY_H, KEY_O] and not player.dead:
 		Sfx.play("ui")
-		if key == KEY_I:
+		if key == KEY_O:
+			craft_open = not craft_open
+			craft_here = false
+		elif key == KEY_I:
 			bag_open = not bag_open
 		else:
 			body_open = not body_open
@@ -935,11 +938,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		Sfx.play("ui")
 		return
 	if key == KEY_E:
-		if trade_open or craft_open or shop_open or bed_open or pet_of != null or ask != null:
+		if trade_open or shop_open or bed_open or pet_of != null or ask != null:
 			pet_of = null
 			ask = null
 			trade_open = false
-			craft_open = false
 			shop_open = false
 			bed_open = false
 		elif not player.dead:
@@ -982,7 +984,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					trade_open = true
 				"W":
 					close_text()
-					craft_open = true
+					craft_here = true
+					craft_open = not craft_open
 				"S":
 					close_text()
 					shop_open = true
@@ -1101,10 +1104,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		trunk_page = posmod(trunk_page + (-1 if key == KEY_LEFT else 1), player.trunk_pages(trunk_of).size())
 		Sfx.play("ui")
 		return
-	if craft_open and (key == KEY_LEFT or key == KEY_RIGHT):
-		craft_page = posmod(craft_page + (-1 if key == KEY_LEFT else 1), player.craft_pages())
-		Sfx.play("ui")
-		return
 	if trade_open and gear_page and (key == KEY_LEFT or key == KEY_RIGHT):
 		gear_tab = posmod(gear_tab + (-1 if key == KEY_LEFT else 1), Trader.TABS.size())
 		Sfx.play("ui")
@@ -1135,7 +1134,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			player.pick_build(build_page * 10 + (n + 9) % 10)
 			build_open = false
 		return
-	if n >= 0 and n <= 9 and (diff_open or skills_open or bed_open or shop_open or craft_open or trade_open or books_open or trunk_open):
+	if n >= 0 and n <= 9 and (diff_open or skills_open or bed_open or shop_open or trade_open or books_open or trunk_open):
 		Sfx.play("ui")
 	if diff_open:
 		if Difficulty.handle_key(n):
@@ -1173,14 +1172,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if shop_open:
 		if n >= 0 and n <= 9:
 			hud.show_message(shop.handle_key(n, player.near_cell), 2.5)
-		return
-	if craft_open:
-		if n >= 0 and n <= 7:
-			hud.show_message(player.craft(craft_page * Player.CRAFT_PAGE + posmod(n - 1, 8)), 2.5)
-		elif n == 8:
-			hud.show_message(player.take_stash_ammo(), 2.5)
-		elif n == 9:
-			hud.show_message(player.next_make(), 2.5)
 		return
 	if not trade_open:
 		return
@@ -1275,14 +1266,13 @@ func read_note() -> void:
 
 ## 글로 된 창(거래, 기술, 수첩 등)을 닫아요. 이 창들은 한 번에 하나만 떠요. 닫은 게 있으면 true
 func close_text() -> bool:
-	var any := build_open or note_open or trade_open or craft_open or shop_open or bed_open or skills_open or books_open or diff_open or trunk_open or pet_of != null or ask != null or page != ""
+	var any := build_open or note_open or trade_open or shop_open or bed_open or skills_open or books_open or diff_open or trunk_open or pet_of != null or ask != null or page != ""
 	pet_of = null
 	ask = null
 	page = ""
 	build_open = false
 	note_open = false
 	trade_open = false
-	craft_open = false
 	shop_open = false
 	bed_open = false
 	skills_open = false
@@ -1295,9 +1285,10 @@ func close_text() -> bool:
 ## 열린 창을 모두 닫아요. 닫은 게 있으면 true
 func close_menus() -> bool:
 	var any := close_text()
-	any = hud.close_help() or bag_open or body_open or hud.admin.visible or any
+	any = hud.close_help() or bag_open or craft_open or body_open or hud.admin.visible or any
 	hud.admin.visible = false
 	bag_open = false
+	craft_open = false
 	body_open = false
 	any = lift.step_out() or lock_panel.open or any
 	lock_panel.shut()

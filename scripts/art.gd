@@ -23,6 +23,9 @@ static var harbor: Texture2D           # 항구와 해군기지의 배와 크레
 static var sight: Texture2D            # 시계탑과 절과 학교의 큰 물건들 (sight.png). x에 20을 더해요
 static var civil: Texture2D            # 주유소와 시청 같은 도시 시설의 물건들 (civil.png). x에 22를 더해요
 static var mark: Texture2D             # 도시마다의 커다란 랜드마크 (mark.png). x에 24를 더해요
+static var armed: Texture2D            # 새 근접 무기와 차에 덧댄 것들 (armed.png). x에 26을 더해요
+static var _held := {}                 # "누구" → armed.png에 있는 것
+static var _px4 := Vector2.ONE
 static var street: Texture2D           # 도시마다 다른 길거리 (street.png). x에 16을 더해요
 static var air: Texture2D              # 공항의 비행기와 시설 (air.png). x에 12를 더해요
 static var ride: Texture2D             # 움직이는 놀이기구와 전구 (ride.png). 무늬 자리의 x에 10을 더해요
@@ -98,6 +101,10 @@ static func ready() -> bool:
 							_people.get_or_add(who, {})[anim.trim_suffix("+")] = _halves[who][anim]
 							_third[who + "/" + anim.trim_suffix("+")] = true
 							_halves[who].erase(anim)
+			if ResourceLoader.exists("res://assets/art/armed.png"):
+				armed = load("res://assets/art/armed.png")
+				_px4 = Vector2.ONE / armed.get_size()
+				_add_sheet(armed, "armed", 26.0)
 			_mirror()
 	return on and tex != null
 
@@ -117,6 +124,12 @@ static func _mirror() -> void:
 static func _add_sheet(sheet: Texture2D, name: String, shift: float) -> void:
 	var px := Vector2.ONE / sheet.get_size()
 	var made: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/%s.json" % name))
+	for who: String in made.get("@whole", {}):      # 손에 드는 것들 (armed.py)
+		_people[who] = made["@whole"][who]
+		_halves[who] = made["@half"].get(who, {})
+		_held[who] = true
+	made.erase("@whole")
+	made.erase("@half")
 	for id: String in made:
 		var e: Array = made[id]
 		var k: float = e[6]
@@ -126,10 +139,10 @@ static func _add_sheet(sheet: Texture2D, name: String, shift: float) -> void:
 
 
 ## 자리표의 일곱 숫자(자리, 크기, 기준점, 배율)를 그리기 좋은 모양으로. from = 어디서부터인지
-static func _entry(e: Array, from: int, second := false, third := false) -> Array:
+static func _entry(e: Array, from: int, second := false, third := false, fourth := false) -> Array:
 	var k: float = e[from + 6]
-	var px := _px3 if third else (_px2 if second else _px)
-	return [Vector2(e[from], e[from + 1]) * px + (Vector2(4, 0) if third else (Vector2(2, 0) if second else Vector2.ZERO)), Vector2(e[from + 2], e[from + 3]) * px,
+	var px := _px4 if fourth else (_px3 if third else (_px2 if second else _px))
+	return [Vector2(e[from], e[from + 1]) * px + Vector2(26.0 if fourth else (4.0 if third else (2.0 if second else 0.0)), 0), Vector2(e[from + 2], e[from + 3]) * px,
 		Vector2(e[from + 2], e[from + 3]) / k, Vector2(e[from + 4], e[from + 5]) / k, px * k]
 
 
@@ -194,7 +207,7 @@ static func tints(shirt: Color, skin: Color, pants: Color, shoes: Color, hair: C
 ## 한 사람의 한 장을 이루는 조각들: [재질 번호, 그림] 여러 개. 그런 동작이 없으면 빈 목록
 static func layers(who: String, anim: String, i: int) -> Array:
 	var half := i >= HALF
-	var all: Array = _halves.get(who, {}).get(anim, []) if half else _people[who].get(anim, [])
+	var all: Array = _halves.get(who, {}).get(anim, []) if half else _people.get(who, {}).get(anim, [])
 	if half and all.is_empty():
 		all = _people[who].get(anim, [])      # 사이 방향이 없는 그림은 가까운 방향으로
 		half = false
@@ -206,7 +219,7 @@ static func layers(who: String, anim: String, i: int) -> Array:
 		# 처음 쓰는 장은 여기서 그리기 좋은 모양으로 바꿔 둬요.
 		var made := []
 		for e: Array in f:
-			made.append([int(e[0]), _entry(e, 1, _second.has(who + "/" + anim), half or _third.has(who + "/" + anim))])
+			made.append([int(e[0]), _entry(e, 1, _second.has(who + "/" + anim), half or _third.has(who + "/" + anim), _held.has(who))])
 		all[i] = made
 		f = made
 	return f

@@ -11,7 +11,9 @@ const MID := Vector2(250, 945)    # 큰 그림에서 두 발 사이의 바닥
 const SPOT := {"head": [0.0, 1.722, 0.080, 0.0], "neck": [0.0, 1.525, 0.062, 0.0], "chest": [0.0, 1.27, 0.166, 0.0], "belly": [0.0, 1.07, 0.146, 0.0],
 	"arm": [0.226, 1.265, 0.054, -0.2], "hand": [0.318, 0.862, 0.036, -0.2], "thigh": [0.103, 0.70, 0.074, 0.0], "shin": [0.11, 0.33, 0.055, 0.0], "foot": [0.126, 0.055, 0.048, 0.0]}
 ## 근접 무기의 진짜 길이 (미터)와, 자루의 어디쯤을 쥐는지
-const LENGTH := {"knife": [0.34, 0.15], "club": [0.82, 0.13], "pipe": [0.8, 0.13], "crowbar": [0.7, 0.13], "hatchet": [0.48, 0.14], "nailbat": [0.82, 0.13], "spear": [1.5, 0.45], "maul": [0.88, 0.13], "scrapblade": [0.78, 0.13]}
+const LENGTH := {"knife": [0.34, 0.15], "club": [0.82, 0.13], "pipe": [0.8, 0.13], "crowbar": [0.7, 0.13], "hatchet": [0.48, 0.14], "nailbat": [0.82, 0.13], "spear": [1.5, 0.45], "maul": [0.88, 0.13], "scrapblade": [0.78, 0.13],
+	"bat": [0.84, 0.12], "metalbat": [0.84, 0.12], "hammer": [0.42, 0.16], "machete": [0.62, 0.13], "shovel": [1.12, 0.4], "axe": [0.92, 0.3], "pickaxe": [0.9, 0.3], "sledge": [0.92, 0.3],
+	"woodspear": [1.5, 0.45], "forkspear": [1.56, 0.45], "machetespear": [1.66, 0.45], "glassspear": [1.54, 0.45]}
 const FACE_HID: Array[String] = ["helmet", "potlid"]      # 머리카락까지 덮는 것
 
 static var tex: Texture2D
@@ -62,8 +64,10 @@ static func part_at(p: Vector2, foot: Vector2, k: float) -> String:
 	return at["keys"][at["map"][c.y].unicode_at(c.x) - 97]
 
 
-## 물건 그림의 이름. 책은 모두 같은 그림이에요
+## 물건 그림의 이름. 책은 모두 같은 그림이고, 테이프를 감거나 날을 세운 무기는 본래 그림을 써요
 static func _name(item: String) -> String:
+	if item.begins_with("w:"):
+		return item.trim_suffix("+grip").trim_suffix("+edge")
 	return "book" if item.begins_with("book:") else item
 
 
@@ -131,12 +135,12 @@ static func _held(ci: CanvasItem, p: Player, id: String, left: bool, foot: Vecto
 		var u := METER * k / 100.0
 		ci.draw_set_transform(hand, PI * 0.5 - 0.1 * side, Vector2(1.0, 1.0))
 		Arsenal.draw(ci, id, Rect2(Vector2(-(4.0 if long < 40.0 else minf(30.0, long * 0.36)) - 3.0, -13.0) * u, Vector2(long + 6.0, 30.0) * u), p.gun_mods.get(id, {}))
-	elif LENGTH.has(id):
+	elif LENGTH.has(Gear.base_of(id)):
 		# 칸의 그림은 자루가 왼쪽 아래, 끝이 오른쪽 위예요. 그대로 돌려서 아래로 늘어뜨려요
-		var e: Array = at["icons"]["w:" + id]
+		var e: Array = at["icons"][_name("w:" + id)]
 		var size := Vector2(e[2], e[3])
-		var z: float = LENGTH[id][0] * METER * k / size.length()
-		var grip := Vector2(0, size.y).lerp(Vector2(size.x, 0), LENGTH[id][1])
+		var z: float = LENGTH[Gear.base_of(id)][0] * METER * k / size.length()
+		var grip := Vector2(0, size.y).lerp(Vector2(size.x, 0), LENGTH[Gear.base_of(id)][1])
 		ci.draw_set_transform(hand, PI * 0.5 - 0.14 * side - Vector2(size.x, -size.y).angle(), Vector2(z, z))
 		ci.draw_texture_rect_region(tex, Rect2(-grip, size), Rect2(e[0], e[1], e[2], e[3]))
 	ci.draw_set_transform(Vector2.ZERO)

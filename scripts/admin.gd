@@ -311,7 +311,7 @@ const TABS: Array[String] = ["근접 무기", "총", "탄약과 부착물", "옷
 func rows(tab: int) -> Array:
 	var ids: Array = []
 	var guns := func(gun: bool) -> Array:
-		return Gear.WEAPONS.keys().filter(func(id: String) -> bool: return id != "fists" and Gear.WEAPONS[id]["gun"] == gun).map(func(id: String) -> String: return "w:" + id)
+		return Gear.WEAPONS.keys().filter(func(id: String) -> bool: return id != "fists" and not id.ends_with("+grip") and Gear.WEAPONS[id]["gun"] == gun).map(func(id: String) -> String: return "w:" + id)
 	var group := func(g: String) -> Array:
 		return Items.LIST.keys().filter(func(id: String) -> bool: return Items.LIST[id]["group"] == g)
 	match tab:
@@ -323,7 +323,7 @@ func rows(tab: int) -> Array:
 		5: ids = ["bandage"] + group.call("t")
 		6: ids = ["trap"] + group.call("o")
 		7:
-			ids = ["plank", "scrap", "part", "wool", "fuel", "feed", "money"]
+			ids = ["plank", "scrap", "part", "wool", "fuel", "feed", "money"] + group.call("k")
 			for skill in Books.ORDER:
 				for lv in range(1, Books.MAX_LEVEL + 1):
 					ids.append("book:%s%d" % [skill, lv])

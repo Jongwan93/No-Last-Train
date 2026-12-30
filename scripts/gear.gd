@@ -6,27 +6,122 @@ extends RefCounted
 ## 근접 무기: damage 피해, cooldown 다시 휘두를 수 있을 때까지(초), stamina 드는 스태미나,
 ##   reach 닿는 거리, noise 맞혔을 때 소리, durability 몇 번 맞히면 부서지는지 (0 = 안 부서짐).
 ##   모두 앞쪽에서 닿는 적을 한꺼번에 때려요
+##   hands 2 = 두 손으로 들어야 해요, stab = 휘두르지 않고 내질러요, held = 손에 든 그림,
+##   ups = 덧붙일 수 있는 것 (UPS), wrap = 그 그림이 놓이는 데 (bake_people.gd의 WRAPS), metal = 자루까지 쇠라 용접할 수 있어요
 ## 총은 arsenal.gd의 표에 있고, WEAPONS에 합쳐져요
 const MELEE := {
 	"fists": {"name": "맨손", "gun": false, "damage": 12.0, "cooldown": 0.4, "stamina": 6.0, "reach": 36.0, "noise": 40.0, "durability": 0, "weight": 0.0},
-	"knife": {"name": "식칼", "gun": false, "damage": 28.0, "cooldown": 0.3, "stamina": 6.0, "reach": 38.0, "noise": 60.0, "durability": 80, "weight": 0.3},
-	"club": {"name": "나무 몽둥이", "gun": false, "damage": 34.0, "cooldown": 0.45, "stamina": 9.0, "reach": 46.0, "noise": 120.0, "durability": 60, "weight": 1.2},
-	"pipe": {"name": "쇠파이프", "gun": false, "damage": 50.0, "cooldown": 0.5, "stamina": 10.0, "reach": 48.0, "noise": 130.0, "durability": 120, "weight": 1.8},
-	"crowbar": {"name": "쇠지렛대", "gun": false, "held": "pipe", "damage": 46.0, "cooldown": 0.52, "stamina": 10.0, "reach": 47.0, "noise": 130.0, "durability": 220, "weight": 2.0},
-	"hatchet": {"name": "손도끼", "gun": false, "damage": 65.0, "cooldown": 0.6, "stamina": 13.0, "reach": 44.0, "noise": 120.0, "durability": 100, "weight": 1.1},
+	"knife": {"name": "식칼", "gun": false, "damage": 28.0, "cooldown": 0.3, "stamina": 6.0, "reach": 38.0, "noise": 60.0, "durability": 80, "weight": 0.3, "ups": ["edge", "grip"]},
+	"club": {"name": "나무 몽둥이", "gun": false, "damage": 34.0, "cooldown": 0.45, "stamina": 9.0, "reach": 46.0, "noise": 120.0, "durability": 60, "weight": 1.2, "ups": ["nail", "wire", "chain", "saw", "grip"], "wrap": "long"},
+	"pipe": {"name": "쇠파이프", "gun": false, "damage": 50.0, "cooldown": 0.5, "stamina": 10.0, "reach": 48.0, "noise": 130.0, "durability": 120, "weight": 1.8, "ups": ["wire", "chain", "teeth", "grip"], "wrap": "long", "metal": true},
+	"crowbar": {"name": "쇠지렛대", "gun": false, "damage": 46.0, "cooldown": 0.52, "stamina": 10.0, "reach": 47.0, "noise": 130.0, "durability": 220, "weight": 2.0, "ups": ["teeth", "grip"], "wrap": "neck", "metal": true},
+	"hatchet": {"name": "손도끼", "gun": false, "damage": 65.0, "cooldown": 0.6, "stamina": 13.0, "reach": 44.0, "noise": 120.0, "durability": 100, "weight": 1.1, "ups": ["nail", "wire", "edge", "grip"], "wrap": "short"},
 	# 고철로 지은 것들
-	"nailbat": {"name": "못 박은 몽둥이", "gun": false, "held": "club", "damage": 48.0, "cooldown": 0.47, "stamina": 9.5, "reach": 46.0, "noise": 130.0, "durability": 70, "weight": 1.5},
-	"spear": {"name": "식칼 창", "gun": false, "held": "pipe", "damage": 44.0, "cooldown": 0.55, "stamina": 9.0, "reach": 70.0, "noise": 70.0, "durability": 55, "weight": 1.4},
-	"scrapblade": {"name": "고철 칼", "gun": false, "held": "pipe", "damage": 58.0, "cooldown": 0.46, "stamina": 10.0, "reach": 48.0, "noise": 90.0, "durability": 90, "weight": 1.5},
-	"maul": {"name": "엔진 망치", "gun": false, "held": "hatchet", "damage": 96.0, "cooldown": 0.85, "stamina": 18.0, "reach": 50.0, "noise": 190.0, "durability": 140, "weight": 4.2},
+	"nailbat": {"name": "못 박은 몽둥이", "gun": false, "held": "club", "damage": 48.0, "cooldown": 0.47, "stamina": 9.5, "reach": 46.0, "noise": 130.0, "durability": 70, "weight": 1.5, "ups": ["grip"], "wrap": "long", "on": "nail"},
+	"spear": {"name": "식칼 창", "gun": false, "held": "spearknife", "hands": 2, "stab": true, "damage": 46.0, "cooldown": 0.52, "stamina": 9.0, "reach": 76.0, "noise": 70.0, "durability": 55, "weight": 1.4, "ups": ["grip"]},
+	"scrapblade": {"name": "고철 칼", "gun": false, "held": "pipe", "damage": 58.0, "cooldown": 0.46, "stamina": 10.0, "reach": 48.0, "noise": 90.0, "durability": 90, "weight": 1.5, "ups": ["edge", "grip"]},
+	"maul": {"name": "엔진 망치", "gun": false, "held": "hatchet", "damage": 96.0, "cooldown": 0.85, "stamina": 18.0, "reach": 50.0, "noise": 190.0, "durability": 140, "weight": 4.2, "ups": ["grip"]},
+	# 집과 창고와 공사판에서 줍는 것들
+	"bat": {"name": "야구방망이", "gun": false, "damage": 40.0, "cooldown": 0.44, "stamina": 9.0, "reach": 50.0, "noise": 130.0, "durability": 90, "weight": 1.0, "ups": ["nail", "wire", "chain", "saw", "grip"], "wrap": "long"},
+	"metalbat": {"name": "쇠방망이", "gun": false, "damage": 47.0, "cooldown": 0.45, "stamina": 9.5, "reach": 50.0, "noise": 160.0, "durability": 190, "weight": 1.1, "ups": ["wire", "chain", "teeth", "grip"], "wrap": "long", "metal": true},
+	"hammer": {"name": "망치", "gun": false, "damage": 38.0, "cooldown": 0.4, "stamina": 8.0, "reach": 38.0, "noise": 100.0, "durability": 200, "weight": 0.8, "ups": ["nail", "wire", "grip"], "wrap": "short"},
+	"machete": {"name": "마체테", "gun": false, "damage": 60.0, "cooldown": 0.42, "stamina": 8.0, "reach": 48.0, "noise": 70.0, "durability": 140, "weight": 0.8, "ups": ["edge", "grip"]},
+	"shovel": {"name": "삽", "gun": false, "hands": 2, "damage": 52.0, "cooldown": 0.6, "stamina": 11.0, "reach": 60.0, "noise": 130.0, "durability": 150, "weight": 1.9, "ups": ["wire", "teeth", "grip"], "wrap": "neck"},
+	"axe": {"name": "도끼", "gun": false, "hands": 2, "damage": 92.0, "cooldown": 0.8, "stamina": 16.0, "reach": 56.0, "noise": 130.0, "durability": 160, "weight": 2.6, "ups": ["nail", "wire", "chain", "edge", "grip"], "wrap": "neck"},
+	"pickaxe": {"name": "곡괭이", "gun": false, "hands": 2, "damage": 88.0, "cooldown": 0.85, "stamina": 17.0, "reach": 56.0, "noise": 140.0, "durability": 180, "weight": 3.0, "ups": ["nail", "wire", "grip"], "wrap": "neck"},
+	"sledge": {"name": "큰 망치", "gun": false, "hands": 2, "damage": 118.0, "cooldown": 1.05, "stamina": 21.0, "reach": 56.0, "noise": 200.0, "durability": 220, "weight": 4.5, "ups": ["nail", "wire", "chain", "grip"], "wrap": "neck"},
+	# 나무 창과, 그 끝에 묶은 것들 (bench.gd의 HEADS)
+	"woodspear": {"name": "나무 창", "gun": false, "held": "spearw", "hands": 2, "stab": true, "damage": 30.0, "cooldown": 0.48, "stamina": 8.0, "reach": 72.0, "noise": 60.0, "durability": 35, "weight": 1.0, "ups": ["grip"]},
+	"forkspear": {"name": "포크 창", "gun": false, "held": "spearfork", "hands": 2, "stab": true, "damage": 52.0, "cooldown": 0.52, "stamina": 9.0, "reach": 76.0, "noise": 70.0, "durability": 70, "weight": 1.3, "ups": ["grip"]},
+	"machetespear": {"name": "마체테 창", "gun": false, "held": "spearmachete", "hands": 2, "stab": true, "damage": 78.0, "cooldown": 0.6, "stamina": 11.0, "reach": 82.0, "noise": 80.0, "durability": 120, "weight": 1.8, "ups": ["grip"]},
+	"glassspear": {"name": "유리 창", "gun": false, "held": "spearglass", "hands": 2, "stab": true, "damage": 74.0, "cooldown": 0.52, "stamina": 9.0, "reach": 74.0, "noise": 70.0, "durability": 14, "weight": 1.2, "ups": ["grip"]},
 }
 
-## 모든 무기: 근접 무기와 총
+## 근접 무기에 덧붙이는 것. 무기 이름 뒤에 붙어요: "bat+nail", "axe+wire+grip". 머리에는 하나만, 손잡이(grip)는 따로 감을 수 있어요.
+## mul = 곱하는 값, weight = 더 무거워지는 만큼, snag = 걸린 좀비가 이만큼(초) 굼떠져요, shove = 이만큼 더 밀려나요
+const UPS := {
+	"nail": {"name": "못 박은", "mul": {"damage": 1.38, "durability": 0.95}, "weight": 0.15},
+	"wire": {"name": "철조망 감은", "mul": {"damage": 1.22, "durability": 1.1}, "weight": 0.3, "snag": 1.6, "note": "가시에 걸린 놈은 한동안 굼뜨다"},
+	"chain": {"name": "사슬 감은", "mul": {"damage": 1.26, "stamina": 1.15, "noise": 1.3, "durability": 1.25}, "weight": 0.9, "shove": 34.0, "note": "맞은 놈이 크게 밀려난다"},
+	"saw": {"name": "톱날 박은", "mul": {"damage": 1.75, "noise": 1.15, "durability": 0.75}, "weight": 0.6, "note": "크게 베지만 날이 빨리 상한다"},
+	"teeth": {"name": "톱니 붙인", "mul": {"damage": 1.42, "durability": 1.2}, "weight": 0.5},
+	"edge": {"name": "날 세운", "mul": {"damage": 1.2, "noise": 0.9}, "weight": 0.0},
+	"grip": {"name": "테이프 감은", "mul": {"cooldown": 0.92, "stamina": 0.88, "durability": 1.2}, "weight": 0.05, "note": "손에 착 붙어서 덜 지친다"},
+}
+
+## 모든 무기: 근접 무기와 거기에 덧붙인 것들, 그리고 총
 static var WEAPONS: Dictionary = _all_weapons()
 
 static func _all_weapons() -> Dictionary:
-	var out := MELEE.duplicate(true)
+	var out := {}
+	for id: String in MELEE:
+		out[id] = MELEE[id].duplicate(true)
+		for up: String in MELEE[id].get("ups", []):
+			if up == "grip":
+				out[id + "+grip"] = _upped(out[id], up)
+			elif with_up(id, up) != id + "+" + up:
+				continue                        # 못 박은 몽둥이는 예전부터 제 이름이 따로 있어요
+			else:
+				out[id + "+" + up] = _upped(out[id], up)
+				out[id + "+" + up + "+grip"] = _upped(out[id + "+" + up], "grip")
 	out.merge(Arsenal.build())
+	return out
+
+
+static func _upped(w: Dictionary, up: String) -> Dictionary:
+	var u: Dictionary = UPS[up]
+	var out := w.duplicate(true)
+	for key: String in u["mul"]:
+		out[key] = out[key] * u["mul"][key]
+	out["durability"] = roundi(out["durability"])
+	out["weight"] += u["weight"]
+	for key: String in ["snag", "shove"]:
+		if u.has(key):
+			out[key] = u[key]
+	if up == "grip":
+		out["name"] += " (테이프)"
+	else:
+		out["name"] = u["name"] + " " + out["name"]
+		out["on"] = up
+	return out
+
+
+## 덧붙이기 전의 무기
+static func base_of(id: String) -> String:
+	return id.get_slice("+", 0)
+
+
+## 머리에 붙은 것 (없으면 빈 글). 못 박은 몽둥이는 "nail"
+static func head_of(id: String) -> String:
+	return WEAPONS[id].get("on", "")
+
+
+## 이 무기에 up을 붙이면 무엇이 되는지. 안 되면 빈 글
+static func with_up(id: String, up: String) -> String:
+	var base := base_of(id)
+	var grip := id.ends_with("+grip")
+	if not MELEE.has(base) or not up in MELEE[base].get("ups", []):
+		return ""
+	if up == "grip":
+		return "" if grip else id + "+grip"
+	if id.trim_suffix("+grip") != base or MELEE[base].has("on"):
+		return ""
+	return ("nailbat" if base == "club" and up == "nail" else base + "+" + up) + ("+grip" if grip else "")
+
+
+## 머리에 붙은 것을 떼면 무엇이 되는지
+static func bare(id: String) -> String:
+	var base := base_of(id)
+	return ("club" if base == "nailbat" else base) + ("+grip" if id.ends_with("+grip") else "")
+
+
+## 손에 든 그림의 이름들: 무기와 그 위에 겹치는 것 (tools/art/bake_people.gd)
+static func held_art(id: String) -> Array[String]:
+	var w: Dictionary = WEAPONS[id]
+	var out: Array[String] = ["w_" + String(w.get("held", base_of(id)))]
+	var on: String = w.get("on", "")
+	if on != "" and on != "edge" and w.has("wrap"):
+		out.append("w_%s_%s" % [on, w["wrap"]])
 	return out
 
 

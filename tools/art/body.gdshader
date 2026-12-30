@@ -3,10 +3,10 @@ render_mode unshaded, blend_disabled;
 // 사람 한 명을 둥근 뼈대(라운드 콘)들의 모임으로 그려요. bake_people.gd가 관절 위치를 넣어 줘요.
 // 좌표: x = 화면 오른쪽, y = 위, z = 카메라 쪽. 단위는 미터.
 uniform int count = 0;
-uniform vec4 pa[52];      // xyz = 시작점, w = 반지름
-uniform vec4 pb[52];      // xyz = 끝점, w = 반지름
-uniform vec4 pm[52];      // x = 재질 번호, y = 섞임, z = 무늬 번호(좌우 구분), w = 납작함
-uniform vec4 ps[52];      // xyz = 앞쪽 방향
+uniform vec4 pa[96];      // xyz = 시작점, w = 반지름
+uniform vec4 pb[96];      // xyz = 끝점, w = 반지름
+uniform vec4 pm[96];      // x = 재질 번호, y = 섞임, z = 무늬 번호(좌우 구분), w = 납작함
+uniform vec4 ps[96];      // xyz = 앞쪽 방향
 uniform vec4 tint[12];    // 재질 색
 uniform float bulk = 1.0;            // 덩치의 크기
 uniform vec4 blood = vec4(0.0);     // x = 피 묻은 정도, y = 해진 정도, z = 씨앗

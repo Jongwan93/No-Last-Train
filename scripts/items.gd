@@ -2,7 +2,7 @@ class_name Items
 extends RefCounted
 ## 자잘한 물건들의 표. 음식, 약, 연장처럼 "몇 개" 가지고 다니는 것은 모두 여기에 있어요.
 ## 판자, 고철처럼 예전부터 있던 것과 무기, 옷은 player.gd와 gear.gd에 따로 있고, 나머지는 player.stuff에 담겨요.
-##   group = 소지품 창의 묶음 (bag_panel.gd의 GROUPS), use = 쓰기 단추의 글 (없으면 재료),
+##   group = 소지품 창의 묶음 (bag_panel.gd의 GROUPS. k = 만드는 데 쓰는 것), use = 쓰기 단추의 글 (없으면 재료),
 ##   price = 거점에서 파는 값 (없으면 안 팔아요), rep = 그 값에 필요한 평판
 
 const SILVER := 60               # 은덩이 하나의 값
@@ -91,6 +91,26 @@ const LIST := {
 	"glassbottle": {"name": "빈 유리병", "weight": 0.3, "color": "5f8a6a", "group": "o", "use": "던지기", "note": "던져서 깨뜨리면 소리 난 쪽을 돌아본다"},
 	"airhorn": {"name": "에어혼", "weight": 0.3, "color": "e0b040", "group": "o", "use": "울리기", "price": 22, "rep": 0, "note": "그 자리에서 귀가 찢어지게 울린다. 몰려오게 만들 때만 쓰자"},
 	"hook": {"name": "갈고리 의수", "weight": 0.7, "color": "9098a0", "group": "o", "use": "달기", "note": "잃은 손 자리에 묶는다. 두 손으로 드는 무기를 다시 받칠 수 있다"},
+	# 만들고 고치는 데 쓰는 것 (bench.gd, plating.gd)
+	"nails": {"name": "못", "weight": 0.01, "color": "a8b0b6", "group": "k", "price": 1, "rep": 0, "note": "몽둥이에 박거나 철판을 댈 때 쓴다"},
+	"spike": {"name": "대못", "weight": 0.12, "color": "8f979d", "group": "k", "price": 4, "rep": 0, "note": "한 뼘이 넘는다. 차 범퍼에 박기 좋다"},
+	"wire": {"name": "철사", "weight": 0.2, "color": "b0a090", "group": "k", "price": 8, "rep": 0, "note": "버려진 차의 배선을 뜯어도 나온다"},
+	"barbwire": {"name": "철조망", "weight": 0.7, "color": "8a7a68", "group": "k", "price": 18, "rep": 5, "note": "장갑 없이 만지면 손을 긁힌다"},
+	"ducttape": {"name": "덕트 테이프", "weight": 0.15, "color": "9aa0a6", "group": "k", "price": 14, "rep": 0, "note": "무엇이든 묶는다. 빨리 되지만 오래는 못 간다"},
+	"glue": {"name": "강력 본드", "weight": 0.1, "color": "d8b83a", "group": "k", "price": 18, "rep": 0, "note": "마르는 데 시간이 걸리지만 테이프보다 단단하다"},
+	"rope": {"name": "밧줄", "weight": 0.5, "color": "b89a62", "group": "k", "price": 12, "rep": 0, "note": "창끝을 묶는다"},
+	"chain": {"name": "쇠사슬", "weight": 0.9, "color": "8c949a", "group": "k", "price": 20, "rep": 0, "note": "몽둥이나 도끼 자루에 감는다"},
+	"sawblade": {"name": "둥근 톱날", "weight": 0.6, "color": "c2c9ce", "group": "k", "price": 34, "rep": 10, "note": "목공소에서 쓰던 것. 방망이에 박으면 무섭다"},
+	"steel": {"name": "철판", "weight": 4.0, "color": "7d848a", "group": "k", "price": 26, "rep": 0, "note": "버려진 차의 문짝과 보닛에서 떼어 낸다. 차에 덧댄다"},
+	"fork": {"name": "큰 포크", "weight": 0.2, "color": "c4ccd2", "group": "k", "price": 6, "rep": 0, "note": "고기를 찍어 굽던 것. 창끝에 묶을 만하다"},
+	"whetstone": {"name": "숫돌", "weight": 0.5, "color": "8d8578", "group": "k", "price": 24, "rep": 0, "note": "날을 세운다. 닳지 않는다"},
+	"wrench": {"name": "렌치", "weight": 0.9, "color": "a4abb0", "group": "k", "price": 28, "rep": 0, "note": "버려진 차에서 부속을 빨리 뗀다"},
+	"welder": {"name": "휴대용 용접기", "weight": 3.2, "color": "d8702a", "group": "k", "price": 140, "rep": 15, "note": "쇠와 쇠를 붙인다. 용접봉이 든다. 맨눈으로 하면 눈이 상한다"},
+	"weldrod": {"name": "용접봉", "weight": 0.05, "color": "b9a58a", "group": "k", "price": 5, "rep": 0, "note": "용접기에 물린다"},
+	"press": {"name": "탄약 틀", "weight": 2.4, "color": "4f6a56", "group": "k", "price": 120, "rep": 20, "note": "작업대에서 탄피에 화약과 납을 눌러 담는다"},
+	"casing": {"name": "빈 탄피", "weight": 0.008, "color": "d0a540", "group": "k", "note": "총을 쏜 자리에 떨어진다. 다시 채워 쓴다"},
+	"powder": {"name": "화약", "weight": 0.1, "color": "4a4a46", "group": "k", "price": 16, "rep": 10, "note": "폭죽을 뜯어도 조금 나온다"},
+	"lead": {"name": "납", "weight": 0.25, "color": "7a7f88", "group": "k", "price": 9, "rep": 0, "note": "녹여서 탄알을 만든다. 자동차 배터리 속에도 있다"},
 	"peg": {"name": "나무 의족", "weight": 1.0, "color": "a07848", "group": "o", "use": "달기", "note": "잃은 발 자리에 묶는다. 절뚝거리지만 뛸 수는 있다"},
 }
 
@@ -98,20 +118,20 @@ const LIST := {
 const LOOT := {
 	"medicine": [["soap", 0.12, 1], ["disinfect", 0.32, 2], ["painkiller", 0.32, 2], ["antibiotic", 0.12, 1], ["booster", 0.07, 1], ["shield", 0.05, 1], ["thermometer", 0.08, 1], ["saw", 0.03, 1]],
 	"herbs": [["painkiller", 0.34, 2], ["disinfect", 0.12, 1], ["antibiotic", 0.05, 1], ["booster", 0.05, 1], ["soap", 0.12, 1], ["soju", 0.1, 1]],
-	"kitchen": [["lighter", 0.07, 1], ["extinguisher", 0.03, 1], ["painkiller", 0.03, 1], ["glassbottle", 0.14, 2], ["can", 0.14, 2], ["ramen", 0.14, 2], ["water", 0.16, 2], ["bottle", 0.15, 2], ["butane", 0.06, 2], ["burner", 0.025, 1], ["soju", 0.08, 1]],
+	"kitchen": [["lighter", 0.07, 1], ["extinguisher", 0.03, 1], ["painkiller", 0.03, 1], ["glassbottle", 0.14, 2], ["can", 0.14, 2], ["ramen", 0.14, 2], ["water", 0.16, 2], ["bottle", 0.15, 2], ["butane", 0.06, 2], ["burner", 0.025, 1], ["soju", 0.08, 1], ["fork", 0.12, 1], ["ducttape", 0.04, 1], ["glue", 0.02, 1]],
 	"snack": [["glassbottle", 0.1, 2], ["juice", 0.32, 3], ["water", 0.3, 3], ["soju", 0.08, 2]],
 	"food": [["glassbottle", 0.08, 1], ["water", 0.2, 2], ["juice", 0.12, 2], ["kimchi", 0.07, 1], ["rotten", 0.24, 2]],
-	"desk": [["journal", 0.06, 1], ["tape_a", 0.012, 1], ["tape_c", 0.012, 1], ["lighter", 0.06, 1], ["painkiller", 0.05, 1], ["pick", 0.05, 2]],
-	"parts": [["tire", 0.09, 1], ["carbattery", 0.08, 1], ["pick", 0.12, 3], ["w:crowbar", 0.09, 1]],
-	"planks": [["w:crowbar", 0.05, 1]],
-	"fire": [["w:crowbar", 0.15, 1], ["extinguisher", 0.35, 1], ["filter", 0.2, 2]],
-	"guns": [["pick", 0.08, 3]],
-	"clothes": [["alarmclock", 0.08, 1], ["harmonica", 0.02, 1], ["guitar", 0.02, 1], ["boombox", 0.02, 1]],
+	"desk": [["journal", 0.06, 1], ["tape_a", 0.012, 1], ["tape_c", 0.012, 1], ["lighter", 0.06, 1], ["painkiller", 0.05, 1], ["pick", 0.05, 2], ["ducttape", 0.05, 1], ["glue", 0.05, 1]],
+	"parts": [["tire", 0.09, 1], ["carbattery", 0.08, 1], ["pick", 0.12, 3], ["w:crowbar", 0.09, 1], ["nails", 0.26, 14], ["wire", 0.2, 2], ["ducttape", 0.18, 1], ["glue", 0.12, 1], ["w:hammer", 0.1, 1], ["wrench", 0.1, 1], ["steel", 0.1, 1], ["weldrod", 0.09, 5], ["spike", 0.08, 6], ["chain", 0.07, 1], ["barbwire", 0.07, 1], ["sawblade", 0.05, 1], ["whetstone", 0.05, 1], ["lead", 0.06, 3], ["rope", 0.06, 1], ["w:shovel", 0.05, 1], ["w:axe", 0.035, 1], ["w:pickaxe", 0.035, 1], ["w:sledge", 0.025, 1], ["w:machete", 0.02, 1], ["welder", 0.02, 1], ["press", 0.01, 1]],
+	"planks": [["w:crowbar", 0.05, 1], ["nails", 0.3, 18], ["w:hammer", 0.1, 1], ["rope", 0.08, 1], ["sawblade", 0.05, 1], ["glue", 0.06, 1], ["w:axe", 0.04, 1]],
+	"fire": [["w:crowbar", 0.15, 1], ["extinguisher", 0.35, 1], ["filter", 0.2, 2], ["w:axe", 0.22, 1], ["rope", 0.2, 1]],
+	"guns": [["pick", 0.08, 3], ["casing", 0.2, 20], ["powder", 0.16, 2], ["lead", 0.12, 4], ["press", 0.05, 1]],
+	"clothes": [["alarmclock", 0.08, 1], ["harmonica", 0.02, 1], ["guitar", 0.02, 1], ["boombox", 0.02, 1], ["w:bat", 0.025, 1], ["w:metalbat", 0.01, 1]],
 	"books": [["journal", 0.1, 1], ["tape_a", 0.025, 1], ["tape_b", 0.025, 1], ["tape_c", 0.025, 1], ["tape_d", 0.025, 1], ["lp_a", 0.018, 1], ["lp_b", 0.018, 1], ["lp_c", 0.018, 1], ["lp_d", 0.018, 1]],
 	"drinks": [["soju", 0.3, 2], ["glassbottle", 0.3, 3]],
-	"locker": [["lighter", 0.05, 1], ["filter", 0.02, 1], ["radio", 0.03, 1], ["battery", 0.05, 2], ["water", 0.09, 1], ["juice", 0.07, 1], ["soap", 0.05, 1], ["disinfect", 0.06, 1], ["painkiller", 0.06, 1]],
-	"goods": [["candle", 0.05, 2], ["boombox", 0.015, 1], ["tape_b", 0.012, 1], ["tape_d", 0.012, 1], ["lighter", 0.08, 2], ["extinguisher", 0.02, 1], ["radio", 0.03, 1], ["battery", 0.08, 2], ["can", 0.13, 2], ["ramen", 0.14, 3], ["water", 0.13, 2], ["butane", 0.07, 2], ["burner", 0.03, 1], ["rod", 0.025, 1], ["soap", 0.07, 2], ["disinfect", 0.05, 1], ["painkiller", 0.06, 1], ["firecracker", 0.09, 3], ["alarmclock", 0.05, 1], ["airhorn", 0.03, 1]],
-	"arms": [["filter", 0.15, 2], ["booster", 0.05, 1], ["shield", 0.05, 1], ["antibiotic", 0.05, 1]],
+	"locker": [["lighter", 0.05, 1], ["filter", 0.02, 1], ["radio", 0.03, 1], ["battery", 0.05, 2], ["water", 0.09, 1], ["juice", 0.07, 1], ["soap", 0.05, 1], ["disinfect", 0.06, 1], ["painkiller", 0.06, 1], ["ducttape", 0.05, 1], ["w:bat", 0.02, 1]],
+	"goods": [["candle", 0.05, 2], ["boombox", 0.015, 1], ["tape_b", 0.012, 1], ["tape_d", 0.012, 1], ["lighter", 0.08, 2], ["extinguisher", 0.02, 1], ["radio", 0.03, 1], ["battery", 0.08, 2], ["can", 0.13, 2], ["ramen", 0.14, 3], ["water", 0.13, 2], ["butane", 0.07, 2], ["burner", 0.03, 1], ["rod", 0.025, 1], ["soap", 0.07, 2], ["disinfect", 0.05, 1], ["painkiller", 0.06, 1], ["firecracker", 0.09, 3], ["alarmclock", 0.05, 1], ["airhorn", 0.03, 1], ["ducttape", 0.07, 1], ["glue", 0.05, 1], ["nails", 0.06, 12], ["rope", 0.04, 1]],
+	"arms": [["filter", 0.15, 2], ["booster", 0.05, 1], ["shield", 0.05, 1], ["antibiotic", 0.05, 1], ["casing", 0.2, 30], ["powder", 0.14, 3], ["press", 0.04, 1], ["w:machete", 0.05, 1]],
 }
 const LOOT_FAR := {
 	"medicine": [["cure", 0.02, 1], ["antibiotic", 0.08, 1], ["booster", 0.05, 1]],
@@ -138,7 +158,7 @@ static func _put(items: Dictionary, own: RandomNumberGenerator, table: Array) ->
 			items[e[0]] = 1 if Gear.is_single(e[0]) else items.get(e[0], 0) + own.randi_range(1, e[2])
 
 
-const SHELF_MORE := {"w:crowbar": [60, 5]}   # 표 밖의 것 중 같이 파는 것: [값, 평판]
+const SHELF_MORE := {"w:crowbar": [60, 5], "w:hammer": [32, 0], "w:bat": [40, 0], "w:machete": [95, 10], "w:shovel": [45, 0], "w:axe": [110, 10]}   # 표 밖의 것 중 같이 파는 것: [값, 평판]
 
 
 ## 거점에서 내 물건을 넘길 때 받는 값 (파는 값의 4할. 안 파는 것은 아주 싸요)

@@ -104,6 +104,45 @@ const LOOKS := {
 	"w_rpg": {"anims": LONG, "weapon": "rpg", "only": true}, "w_tube": {"anims": LONG, "weapon": "tube", "only": true},
 	"w_gl": {"anims": LONG, "weapon": "gl", "only": true},
 }
+## 더 나중에 더한 근접 무기들 (armed.py가 armed.png에 모아요). 한 토막 = [시작: 손잡이에서 앞으로, 날 쪽으로, 굵기, 끝의 셋, 재질] (미터)
+const MELEE := {
+	"bat": [[-0.12, 0, 0.028, -0.1, 0, 0.028, 7], [-0.1, 0, 0.017, 0.24, 0, 0.02, 7], [0.24, 0, 0.02, 0.44, 0, 0.034, 7], [0.44, 0, 0.034, 0.68, 0, 0.037, 7]],
+	"metalbat": [[-0.12, 0, 0.027, -0.1, 0, 0.027, 6], [-0.1, 0, 0.018, 0.16, 0, 0.02, 6], [0.16, 0, 0.02, 0.42, 0, 0.034, 8], [0.42, 0, 0.034, 0.68, 0, 0.036, 8]],
+	"axe": [[-0.16, 0, 0.019, 0.66, 0, 0.019, 7], [0.6, -0.07, 0.024, 0.6, 0.06, 0.03, 8], [0.6, 0.06, 0.03, 0.66, 0.16, 0.018, 8], [0.6, 0.06, 0.03, 0.54, 0.16, 0.018, 8], [0.66, 0.165, 0.014, 0.54, 0.165, 0.014, 8]],
+	"pickaxe": [[-0.16, 0, 0.019, 0.64, 0, 0.021, 7], [0.63, 0, 0.032, 0.61, 0.16, 0.022, 8], [0.61, 0.16, 0.022, 0.53, 0.31, 0.007, 8], [0.63, 0, 0.032, 0.61, -0.16, 0.022, 8], [0.61, -0.16, 0.022, 0.55, -0.28, 0.012, 8]],
+	"sledge": [[-0.16, 0, 0.02, 0.64, 0, 0.02, 7], [0.61, -0.1, 0.052, 0.61, 0.1, 0.052, 8]],
+	"shovel": [[-0.2, -0.05, 0.016, -0.2, 0.05, 0.016, 7], [-0.2, 0, 0.018, 0.5, 0, 0.018, 7], [0.48, 0, 0.02, 0.6, 0, 0.022, 8], [0.6, -0.055, 0.022, 0.76, -0.045, 0.02, 8], [0.6, 0.055, 0.022, 0.76, 0.045, 0.02, 8], [0.6, 0, 0.026, 0.82, 0, 0.012, 8]],
+	"hammer": [[-0.08, 0, 0.018, 0.26, 0, 0.016, 7], [0.25, -0.03, 0.02, 0.25, 0.075, 0.028, 8], [0.25, -0.03, 0.02, 0.22, -0.1, 0.009, 8]],
+	"machete": [[-0.06, 0, 0.022, 0.08, 0, 0.02, 6], [0.09, 0.0, 0.02, 0.34, 0.012, 0.028, 8], [0.34, 0.012, 0.028, 0.5, 0.02, 0.03, 8], [0.5, 0.02, 0.03, 0.58, -0.012, 0.01, 8]],
+	"crowbar": [[-0.12, 0, 0.018, 0.5, 0, 0.018, 6], [0.5, 0, 0.018, 0.57, 0.05, 0.018, 6], [0.57, 0.05, 0.018, 0.52, 0.12, 0.013, 6]],
+}
+## 창: 자루 + 끝에 묶은 것
+const SPEARS := {
+	"spearw": [[0.62, 0, 0.018, 0.86, 0, 0.004, 7]],
+	"spearknife": [[0.62, 0, 0.02, 0.7, 0, 0.02, 6], [0.7, 0, 0.02, 0.92, 0, 0.006, 8]],
+	"spearfork": [[0.62, 0, 0.018, 0.74, 0, 0.012, 8], [0.74, -0.045, 0.011, 0.74, 0.045, 0.011, 8], [0.74, -0.045, 0.01, 0.92, -0.045, 0.006, 8], [0.74, 0, 0.01, 0.92, 0, 0.006, 8], [0.74, 0.045, 0.01, 0.92, 0.045, 0.006, 8]],
+	"spearmachete": [[0.58, 0, 0.022, 0.68, 0, 0.022, 6], [0.68, 0.0, 0.022, 0.88, 0.014, 0.03, 8], [0.88, 0.014, 0.03, 0.98, 0.018, 0.028, 8], [0.98, 0.018, 0.028, 1.04, -0.01, 0.008, 8]],
+	"spearglass": [[0.6, 0, 0.022, 0.7, 0, 0.024, 9], [0.7, 0.0, 0.026, 0.88, 0.01, 0.005, 9], [0.7, 0.02, 0.018, 0.8, 0.04, 0.005, 9]],
+}
+## 무기 위에 덧붙인 것이 놓이는 데: 손잡이에서 [처음, 끝, 자루 굵기]
+const WRAPS := {"long": [0.34, 0.64, 0.036], "neck": [0.32, 0.5, 0.022], "short": [0.12, 0.27, 0.021]}
+const ADDS := {"long": ["nail", "wire", "chain", "saw", "teeth"], "neck": ["nail", "wire", "chain", "teeth"], "short": ["nail", "wire", "teeth"]}
+
+
+## 무기마다의 그림과, 못과 철조망처럼 그 위에 겹쳐 그리는 그림 ("w_nail_long")
+static func _held_looks() -> Dictionary:
+	var out := {}
+	var anims := {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}
+	for id: String in MELEE:
+		out["w_" + id] = {"anims": anims, "weapon": id, "only": true}
+	for id: String in SPEARS:
+		out["w_" + id] = {"anims": anims.merged({"lunge": 4}), "weapon": id, "only": true}
+	for where: String in ADDS:
+		for add: String in ADDS[where]:
+			out["w_%s_%s" % [add, where]] = {"anims": anims, "weapon": add + ":" + where, "only": true}
+	return out
+
+
 ## 긴 총의 생김새. 한 토막 = [시작 앞뒤, 위아래, 굵기, 끝 앞뒤, 위아래, 굵기, 재질] (손잡이가 0, 미터)
 const GUNS := {
 	"smg": [[-0.26, -0.01, 0.016, -0.05, 0.0, 0.018, 6], [-0.27, -0.07, 0.02, -0.26, 0.02, 0.02, 6], [-0.05, 0.01, 0.033, 0.27, 0.01, 0.031, 6],
@@ -138,6 +177,7 @@ func _initialize() -> void:
 	var only: Array = Array(args[1].split(",")) if args.size() > 1 else []       # 이 사람들만
 	var some: Array = Array(args[2].split(",")) if args.size() > 2 else []       # 이 동작들만
 	var half := PI / 8.0 if args.size() > 3 and args[3] == "half" else 0.0      # 8방향의 사이 방향만 구워요 (turns.py)
+	var looks: Dictionary = LOOKS.merged(_held_looks())
 	var shader := Shader.new()
 	shader.code = FileAccess.get_file_as_string(get_script().resource_path.get_base_dir() + "/body.gdshader")
 	var view := SubViewport.new()
@@ -155,10 +195,10 @@ func _initialize() -> void:
 			r.material.shader = shader
 			view.add_child(r)
 			rects.append(r)
-	for who: String in LOOKS:
-		if not only.is_empty() and not only.has(who):
+	for who: String in looks:
+		if not only.is_empty() and not only.has(who) and not (only.has("melee") and _held_looks().has(who)):
 			continue
-		var look: Dictionary = LOOKS[who]
+		var look: Dictionary = looks[who]
 		var anims: Dictionary = look["anims"]
 		var cell: Vector2i = look.get("cell", CELL)
 		var foot: Vector2 = look.get("foot", Vector2(48, 90))
@@ -200,7 +240,7 @@ func _send(mat: ShaderMaterial, look: Dictionary) -> void:
 		b.append(Vector4(p[2].x, p[2].y, p[2].z, p[3]))
 		m.append(Vector4(p[4], p[5], p[6], p[7]))
 		s.append(Vector4(p[8].x, p[8].y, p[8].z, 0))
-	assert(a.size() <= 52)
+	assert(a.size() <= 96)
 	var t: Array[Vector4] = []
 	for i in 12:
 		var e: Array = TINT.get(i, ["808080", 0])
@@ -584,8 +624,21 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 			out = (grip_dir + fc * 0.35).normalized()
 		elif kind == "run":
 			out = (fc * 0.7 + ut * 0.9).normalized()
-		elif kind == "aim":
+		elif kind == "aim" or kind == "lunge":
 			out = fc
+		var edge := (fc - out * fc.dot(out) - ut * 0.4).normalized()
+		edge = (edge - out * edge.dot(out)).normalized()
+		if MELEE.has(weapon) or SPEARS.has(weapon):
+			if SPEARS.has(weapon):
+				if kind == "lunge":
+					grip -= out * 0.14          # 자루를 조금 앞쪽에서 잡고 내질러요
+				_bone(grip - out * 0.42, 0.016, grip + out * 0.66, 0.016, 7, 0.005)
+				for k in 3:                   # 묶은 자리
+					_bone(grip + out * (0.6 + 0.025 * k) - edge * 0.006, 0.02, grip + out * (0.605 + 0.025 * k) + edge * 0.006, 0.02, 9 if weapon != "spearw" else 7, 0.002)
+			for g: Array in MELEE.get(weapon, SPEARS.get(weapon, [])):
+				_bone(grip + out * float(g[0]) + edge * float(g[1]), g[2], grip + out * float(g[3]) + edge * float(g[4]), g[5], g[6], 0.006)
+		elif ":" in weapon:
+			_wrap(weapon.get_slice(":", 0), WRAPS[weapon.get_slice(":", 1)], grip, out, edge)
 		match weapon:
 			"club":
 				_bone(grip - out * 0.1, 0.019, grip + out * 0.3, 0.024, 7, 0.01)
@@ -638,6 +691,59 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	if kind == "down":
 		_chest_front = Vector3.ZERO      # 엎드려 있어서 가슴이 안 보여요
 		_lay(f, s)
+
+
+## 자루에 덧붙인 것. 자루는 찍히지 않는 재질(0)로 세워 두어서, 뒤쪽은 가려져요
+func _wrap(add: String, at: Array, grip: Vector3, out: Vector3, edge: Vector3) -> void:
+	var from: float = at[0]
+	var to: float = at[1]
+	var r: float = at[2]
+	var wide := out.cross(edge).normalized()
+	_bone(grip - out * 0.1, 0.017, grip + out * from, r * 0.85, 0, 0.004)
+	_bone(grip + out * from, r * 0.85, grip + out * to, r, 0, 0.004)
+	match add:
+		"nail":
+			for i in 11:
+				var a := i * 2.4
+				var way := edge * cos(a) + wide * sin(a)
+				var p := grip + out * lerpf(from + 0.02, to - 0.01, i / 10.0)
+				_bone(p + way * r * 0.7, 0.0085, p + way * (r + 0.062) + out * 0.008, 0.005, 8, 0.001)
+		"wire", "chain":
+			var n := 5 if add == "wire" else 4
+			var thick := 0.0065 if add == "wire" else 0.0155
+			for i in n:
+				for k in 5:
+					var a := TAU * (k + 0.0) / 5.0
+					var b := TAU * (k + 1.0) / 5.0
+					var z := lerpf(from, to, (i + k / 5.0) / n)
+					var z2 := lerpf(from, to, (i + (k + 1.0) / 5.0) / n)
+					var ra := r + (0.012 if add == "wire" else 0.013)
+					if add == "chain" and k % 2 == 1:
+						continue
+					_bone(grip + out * z + (edge * cos(a) + wide * sin(a)) * ra, thick, grip + out * z2 + (edge * cos(b) + wide * sin(b)) * ra, thick, 8, 0.001)
+				if add == "wire":
+					for k in 2:              # 가시
+						var a := i * 1.9 + k * PI
+						var way := edge * cos(a) + wide * sin(a)
+						var p := grip + out * lerpf(from, to, (i + 0.4 * k) / n)
+						_bone(p + way * r, 0.007, p + way * (r + 0.05), 0.004, 8, 0.001)
+		"saw":
+			# 끝에 박아 넣은 둥근 톱날
+			var c := grip + out * (to - 0.05)
+			for k in 9:
+				var a := TAU * k / 9.0
+				var way := out * cos(a) + edge * sin(a)
+				var next := out * cos(a + 0.7) + edge * sin(a + 0.7)
+				_bone(c, 0.012, c + way * 0.105, 0.011, 8, 0.002)
+				_bone(c + way * 0.1, 0.012, c + next * 0.1, 0.012, 8, 0.002)
+				_bone(c + way * 0.105, 0.011, c + way * 0.14 + next * 0.02, 0.003, 8, 0.001)
+		"teeth":
+			# 용접해 붙인 톱니와 두꺼운 쇠띠
+			for i in 4:
+				var z := lerpf(from + 0.02, to - 0.02, i / 3.0)
+				_bone(grip + out * z + edge * r * 0.6, 0.022, grip + out * (z + 0.012) + edge * (r + 0.065), 0.005, 8, 0.002)
+			for z: float in [from, to]:
+				_bone(grip + out * z - edge * 0.006, r + 0.008, grip + out * (z + 0.022) - edge * 0.006, r + 0.008, 8, 0.002)
 
 
 ## 바닥에 놓인 포대기. 우는 동안에는 작은 두 팔을 허우적거려요. hush = 담요로 덮은 모습
