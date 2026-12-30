@@ -98,7 +98,7 @@ func talk(t: Trader) -> String:
 			return "이미 맡은 의뢰가 있다 (%s)" % active["from"]
 		if not done():
 			return "아직 못 끝냈다. 포기하려면 Shift+J"
-		var pay: int = active["reward"]
+		var pay := roundi(active["reward"] * player.perk_f("bounty", 1.0))
 		player.money += pay
 		t.reputation = minf(100.0, t.reputation + 12.0)
 		player.gain_tree_xp("trade", 20.0)

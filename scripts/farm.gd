@@ -360,6 +360,7 @@ class PlotAsk extends Ask:
 			player.add_item("seed_" + crop, -1)
 			Farm.sow(plot(), crop)
 			player.habits.add("farm")
+			player.gain_tree_xp("life", 4.0)
 			return "%s 심었다%s" % [Items.ko(Farm.CROPS[crop]["name"], "을를"), ". 물을 줘야 싹이 튼다" if plot()["wet"] < 0.3 else ""])
 		return ""
 
@@ -373,6 +374,8 @@ class PlotAsk extends Ask:
 		_do(3.0, "splash", func() -> String:
 			var n := Farm.water(home, cell)
 			player.habits.add("farm", 0.3)
+			if n > 0:
+				player.gain_tree_xp("life", 1.5)
 			return "" if n <= 0 else ("흙이 물을 빨아들인다" if n == 1 else "둘레의 밭 %d칸을 적셨다" % n))
 		return ""
 
@@ -445,6 +448,7 @@ static func reap(p: Player, f: Dictionary) -> String:
 	n += int(p.perk_f("garden_bonus", 0.0))
 	p.add_item(give, n)
 	p.habits.add("farm")
+	p.gain_tree_xp("life", 8.0)
 	var said := "%s %d개를 거뒀다" % [CROPS[crop]["name"] if crop != "" and give == "veg" else Gear.label(give), n]
 	if crop != "" and (CROPS[crop].get("again", 0) <= int(f["cuts"])):
 		var kept := 1 + (1 if randf() < 0.45 else 0)

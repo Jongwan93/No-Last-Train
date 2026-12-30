@@ -274,7 +274,8 @@ static func pick(p: Player) -> bool:
 		if at(p.world, c) != id:
 			return
 		p.world.picked[c] = p.world.now
-		var n: int = maxi(1, PICK[id][0] - absi(hash(c)) % 2)
+		var n: int = maxi(1, PICK[id][0] - absi(hash(c)) % 2) + int(p.perk_f("forage", 0.0))
+		p.gain_tree_xp("life", 5.0)
 		p.add_item(id, n)
 		p.message.emit("산삼이다. 손이 떨린다" if id == "ginseng" else "%s %d" % [Items.LIST[id]["name"], n]), "rustle")
 	return true

@@ -113,23 +113,6 @@ func _button(r: Rect2, label: String, act: Callable, on := false, dim := false) 
 	_buttons.append([r, act])
 
 
-## 긴 글을 낱말마다 끊어서 여러 줄로. 끝난 자리의 y를 돌려줘요
-func _wrap(at: Vector2, s: String, wide: float, col := DIM) -> float:
-	var line := ""
-	for word: String in Lang.t(s).split(" "):
-		var more := word if line == "" else line + " " + word
-		if line != "" and font().get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > wide:
-			text(at, line, 14, col)
-			at.y += 20.0
-			line = word
-		else:
-			line = more
-	if line != "":
-		text(at, line, 14, col)
-		at.y += 20.0
-	return at.y
-
-
 func _draw() -> void:
 	_buttons.clear()
 	title = "만들기  ·  작업대" if at_bench() else "만들기  ·  맨손"
@@ -232,10 +215,10 @@ func _draw_info() -> void:
 		_car(job, Rect2(at + Vector2(3, 3), Vector2(90, 76)), bind)
 	else:
 		Figure.icon(self, job["icon"], Rect2(at + Vector2(6, 5), Vector2(84, 72)))
-	_wrap(at + Vector2(106, 18), job["name"], INFO.size.x - 108, Color("f0dfb4"))
+	para(at + Vector2(106, 18), job["name"], INFO.size.x - 108, Color("f0dfb4"))
 	if job.has("from"):
 		text(at + Vector2(106, 76), "지금 %d%%" % roundi(100.0 * minf(1.0, Bench.worn(player, job["from"]))), 14, DIM)
-	var y := _wrap(at + Vector2(2, 104), job["note"], INFO.size.x - 4)
+	var y := para(at + Vector2(2, 104), job["note"], INFO.size.x - 4)
 	# 드는 것: 가진 수가 모자라면 붉게
 	y += 6.0
 	var cost := Bench.cost_of(job, bind)

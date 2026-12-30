@@ -494,6 +494,8 @@ func collect(a: Animal) -> String:
 	var n: int = int(r["ready"]) * int(g["n"])
 	r["ready"] = 0
 	player.add_item(g["item"], n)
+	if n > 0:
+		player.gain_tree_xp("life", 2.0)
 	a.refresh()
 	Sfx.play("pickup")
 	if g["name"] == "우유":

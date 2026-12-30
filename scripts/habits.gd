@@ -44,7 +44,8 @@ func add(key: String, v: float = 1.0) -> void:
 			ok = true
 		if ok:
 			p.refresh_perks()
-			p.message.emit(r["say"])
+			var id := gain if gain != "" else drop
+			p.felt.emit("t_" + id, Traits.LIST[id]["name"] if gain != "" else "", r["say"])
 			Sfx.play("levelup", p.position, -6.0)
 
 

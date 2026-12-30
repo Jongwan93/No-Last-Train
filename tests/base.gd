@@ -862,16 +862,16 @@ func windows(m) -> void:
 	var p = m.player; var h = m.hud
 	for z in m.zombies.get_children(): z.free()
 	hold(KEY_I, true); hold(KEY_I, false); hold(KEY_H, true); hold(KEY_H, false); hold(KEY_TAB, true); hold(KEY_TAB, false); await wait(0.15)
-	ok(m.bag_open and m.body_open and m.skills_open and h.bag.visible and h.body.visible and h.page.visible, "three windows at once")
+	ok(m.bag_open and m.body_open and m.skills_open and h.bag.visible and h.body.visible and h.skills.visible, "three windows at once")
 	var room: Vector2 = h.bag.get_viewport_rect().size
-	for w in [h.bag, h.body, h.page]: ok(w.size.x < room.x * 0.42 and w.size.y < room.y * 0.62, "%s is small: %s of %s" % [w.id, w.size, room])
+	for w in [h.bag, h.body, h.skills]: ok(w.size.x < room.x * 0.42 and w.size.y < room.y * 0.62, "%s is small: %s of %s" % [w.id, w.size, room])
 	var clock: float = m.cycle.clock; var at: Vector2 = p.position; hold(KEY_D, true); await wait(0.4); hold(KEY_D, false)
-	ok(not paused and m.cycle.clock > clock and p.position.distance_to(at) > 10.0 and m.skill_tab == 0, "time flows and I can walk")
+	ok(not paused and m.cycle.clock > clock and p.position.distance_to(at) > 10.0 and h.skills.tab == 0, "time flows and I can walk")
 	p.swing_t = 0.0; p._act_cooldown = 0.0; p.stamina = 100.0; click(Vector2(room.x * 0.5, room.y * 0.9)); click(Vector2(room.x * 0.5, room.y * 0.9), false); await process_frame
 	ok(p.swing_t > 0.0, "a click outside swings"); await wait(0.7)
 	p.swing_t = 0.0; click(h.bag.position + Vector2(200, 200)); click(h.bag.position + Vector2(200, 200), false); await process_frame; ok(p.swing_t == 0.0, "a click on the window does not")
-	hold(KEY_RIGHT, true); hold(KEY_RIGHT, false); await wait(0.1); ok(m.skill_tab == 1, "arrow turns the page")
-	var row: Array = h.page._hot.filter(func(e): return e[1] == KEY_LEFT)[0]; click(h.page.position + row[0].get_center()); await wait(0.1); ok(m.skill_tab == 0, "so does a click")
+	hold(KEY_RIGHT, true); hold(KEY_RIGHT, false); await wait(0.1); ok(h.skills.tab == 1, "arrow turns the page")
+	var row: Array = h.skills._hot.filter(func(e): return e[1] == "tree")[0]; click(h.skills.position + row[0].get_center() * h.skills.scale); await wait(0.1); ok(h.skills.tab == 0, "so does a click")
 	h.bag._gui_input(press(Vector2(100, 10), true)); var move := InputEventMouseMotion.new(); move.position = Vector2(300, 60); h.bag._gui_input(move); h.bag._gui_input(press(Vector2(100, 10), false))
 	ok(h.bag.position.is_equal_approx(Vector2(224, 110)), "dragged to %s" % h.bag.position); Difficulty.windows = {}; Difficulty.load_settings(); ok(Difficulty.windows["bag"] == [224.0, 110.0], "remembers where")
 	h.bag._gui_input(press(Vector2(h.bag.size.x - 8, 10), true)); await wait(0.1); ok(not m.bag_open and m.body_open, "x closes one")

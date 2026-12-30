@@ -51,7 +51,7 @@ const LIST := {
 
 ## 더해서 합치는 효과들. 나머지는 곱해요 (part_cost는 더 작은 쪽).
 const ADDITIVE: Array[String] = ["health_add", "stamina_add", "carry_add", "rep_add", "haggle", "garden_bonus",
-	"power_range", "trap_uses", "crit", "rep_gain", "buy_max", "refund"]
+	"power_range", "trap_uses", "crit", "rep_gain", "buy_max", "refund", "pipe_add", "pick", "meat_add", "forage"]
 
 
 ## 여러 특성의 효과를 하나로 합쳐요. extra = 배운 기술들의 효과 (skills.gd)

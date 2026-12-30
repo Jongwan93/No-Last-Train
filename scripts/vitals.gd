@@ -132,7 +132,7 @@ func stay_well() -> void:
 func on_wound(w: Dictionary, by: String, spare := 0.0) -> void:
 	if w["kind"] == "bruise":
 		return
-	if not w.has("germ") and randf() < (0.35 if by == "zombie" else 0.18) * (1.7 if dirt > 65.0 else 1.0):
+	if not w.has("germ") and randf() < (0.35 if by == "zombie" else 0.18) * (1.7 if dirt > 65.0 else 1.0) * p.perk_f("germ", 1.0):
 		w["germ"] = 1.0
 	if by != "zombie" or Difficulty.infect_pct <= 0 or randf() < spare:      # spare = 덧댄 감이 이빨을 막을 확률
 		return
@@ -185,7 +185,7 @@ func update(delta: float) -> float:
 				w.erase("germ")
 				continue
 		else:
-			w["germ"] = minf(100.0, w["germ"] + 100.0 / GERM_TIME * (0.6 if w["band"] else 1.0) * delta)
+			w["germ"] = minf(100.0, w["germ"] + 100.0 / GERM_TIME * (0.6 if w["band"] else 1.0) * p.perk_f("germ", 1.0) * delta)
 		if w["germ"] > 25.0:
 			# 곪은 상처는 아물지 않고 도리어 번져요.
 			w["sev"] = maxf(w["sev"], minf(60.0, w["germ"] * 0.45))
@@ -652,6 +652,7 @@ func clean(part: String, with := "") -> String:
 	if p.stuff.get(with, 0) <= 0:
 		return "소독약이 없다"
 	p.add_item(with, -1)
+	p.gain_tree_xp("life", 5.0)
 	Sfx.play("pickup")
 	if with == "poultice":                # 약초는 덜 듣지만 상처도 조금 아물려요
 		p.wounds[part]["germ"] = maxf(0.0, p.wounds[part].get("germ", 0.0) - 45.0)

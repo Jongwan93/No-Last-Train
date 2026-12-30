@@ -35,6 +35,23 @@ static func wide(s: String, px: int) -> float:
 	return font().get_string_size(Lang.t(s), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 
 
+## 긴 글을 낱말마다 끊어서 여러 줄로. 끝난 자리의 y를 돌려줘요
+func para(at: Vector2, s: String, room: float, col := DIM) -> float:
+	var line := ""
+	for word: String in Lang.t(s).split(" "):
+		var more := word if line == "" else line + " " + word
+		if line != "" and font().get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > room:
+			text(at, line, 14, col)
+			at.y += 20.0
+			line = word
+		else:
+			line = more
+	if line != "":
+		text(at, line, 14, col)
+		at.y += 20.0
+	return at.y
+
+
 ## 모서리가 둥근 상자
 func box(r: Rect2, col: Color, round_px: int = 6, edge: Color = Color(0, 0, 0, 0)) -> void:
 	var s := StyleBoxFlat.new()

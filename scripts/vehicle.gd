@@ -938,8 +938,8 @@ func repair_cost() -> int:
 
 
 ## 한 번 고쳐요. 부품은 부르는 쪽(player.gd)에서 내요.
-func repair() -> void:
-	hp = minf(KINDS[kind]["hp"], hp + REPAIR_HP)
+func repair(k := 1.0) -> void:
+	hp = minf(KINDS[kind]["hp"], hp + REPAIR_HP * k)
 	fate = ""
 	used = true
 

@@ -433,6 +433,7 @@ class CookAsk extends Ask:
 						player.gas = 4
 					player.gas -= 1
 				player.habits.add("cook")
+				player.gain_tree_xp("life", 6.0)
 				for id: String in c["make"]:
 					player.add_item(id, c["make"][id])
 				player.message.emit("다 됐다. 김이 모락모락 난다"), "sizzle")
@@ -518,6 +519,7 @@ func _cast() -> void:
 			player.add_item("rotten", -1)
 		if randf() < 0.72:
 			player.add_item("fish", 1)
+			player.gain_tree_xp("life", 5.0)
 			player.message.emit("찌가 쑥 들어갔다. 한 마리 잡았다")
 			Sfx.play("splash", player.position)
 			world.make_noise(player.position, 60.0)

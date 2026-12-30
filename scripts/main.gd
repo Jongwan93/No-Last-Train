@@ -29,7 +29,6 @@ const PLACE_BIAS: Array[Dictionary] = [
 ]
 var trade_open := false
 var skills_open := false
-var skill_tab := 0                 # 기술 창에서 보고 있는 갈래
 var craft_open := false            # 만들기 창 (craft_panel.gd)
 var craft_here := false            # 작업대에서 연 것이면, 작업대를 떠날 때 닫혀요
 var gear_tab := 0                 # 장비 쪽에서 보고 있는 갈래 (Trader.TABS)
@@ -542,6 +541,7 @@ func _ready() -> void:
 	lock_panel.player = player
 	hud.add_child(lock_panel)
 	hud.bag.closed.connect(func() -> void: bag_open = false)
+	hud.skills.closed.connect(func() -> void: skills_open = false)
 	hud.craft.closed.connect(func() -> void: craft_open = false)
 	hud.body.closed.connect(func() -> void: body_open = false)
 	hud.page.closed.connect(func() -> void:
@@ -554,6 +554,7 @@ func _ready() -> void:
 	pause.hud = hud
 	add_child(pause)
 	player.message.connect(hud.show_message)
+	player.felt.connect(hud.thought.say)
 	player.died.connect(_on_player_died)
 	player.floor_changed.connect(_on_floor_changed)
 	shop.notice.connect(func(text: String) -> void: hud.show_message(text, 3.0))
@@ -676,6 +677,7 @@ func _process(delta: float) -> void:
 		ask = null
 	if player.dead:
 		books_open = false
+		skills_open = false
 		hud.admin.visible = false
 		bag_open = false
 		body_open = false
@@ -687,6 +689,7 @@ func _process(delta: float) -> void:
 		build_page = 0
 	hud.bag.visible = bag_open
 	hud.craft.visible = craft_open
+	hud.skills.visible = skills_open
 	hud.body.visible = body_open
 	# 탈것에서 멀어지거나 차가 움직이면 짐칸 창이 닫혀요.
 	if trunk_open and player.trunk_vehicle() != trunk_of:
@@ -714,8 +717,6 @@ func _process(delta: float) -> void:
 		hud.set_trade(ranch.menu_text(pet_of))
 	elif shop_open:
 		hud.set_trade(shop.menu_text(player.near_cell))
-	elif skills_open:
-		hud.set_trade(player.skill_menu_text(skill_tab))
 	elif books_open:
 		hud.set_trade(player.book_menu_text())
 	elif build_open:
@@ -1153,8 +1154,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		Sfx.play("ui")
 		return
 	if skills_open and (key == KEY_LEFT or key == KEY_RIGHT):
-		var step := -1 if key == KEY_LEFT else 1
-		skill_tab = (skill_tab + step + Skills.ORDER.size() + 1) % (Skills.ORDER.size() + 1)
+		hud.skills.turn(-1 if key == KEY_LEFT else 1)
 		Sfx.play("ui")
 		return
 	var n := key - KEY_0
@@ -1178,16 +1178,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			player.pick_build(player.build_at(build_page, (n + 9) % 10))
 			build_open = false
 		return
-	if n >= 0 and n <= 9 and (diff_open or skills_open or bed_open or shop_open or trade_open or books_open or trunk_open):
+	if n >= 0 and n <= 9 and (diff_open or bed_open or shop_open or trade_open or books_open or trunk_open):
 		Sfx.play("ui")
 	if diff_open:
 		if Difficulty.handle_key(n):
 			_apply_difficulty()
-		return
-	if skills_open:
-		# 기술 창이 열려 있을 때의 숫자 키
-		if n >= 1 and n <= 9 and skill_tab < Skills.ORDER.size():
-			hud.show_message(player.learn_in(Skills.ORDER[skill_tab], n - 1), 2.5)
 		return
 	if books_open:
 		var ids := player.manual_ids()

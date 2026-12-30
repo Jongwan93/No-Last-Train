@@ -50,7 +50,7 @@ func shut() -> void:
 
 
 func tolerance() -> float:
-	return TOLERANCE[_grade] + minf(5.0, player.level_of("engineer") * 0.8)
+	return TOLERANCE[_grade] + minf(5.0, player.level_of("engineer") * 0.8) + player.perk_f("pick", 0.0)
 
 
 ## 지금 각도에서 돌아갈 수 있는 데까지

@@ -6,6 +6,7 @@ extends Node2D
 
 signal woken(why: String)          # 자다가 흔들려 깼을 때
 signal message(text: String)
+signal felt(icon: String, title: String, text: String)   # 몸에 붙거나 떨어진 특성. 머리 위에 떠요 (thought.gd)
 signal died
 ## 계단으로 다른 층이나 옥상에 왔을 때
 signal floor_changed
@@ -291,10 +292,10 @@ var repair_progress := 0.0        # 0~1, 탈것을 고치는 진행도
 
 var fr_level := 0                 # 프리러닝 레벨
 var fr_xp := 0.0
-# 나머지 기술 갈래 (전투, 은신, 공학, 장사)의 레벨, 경험치, 남은 포인트
-var tree_level := {"combat": 0, "stealth": 0, "engineer": 0, "trade": 0}
-var tree_xp := {"combat": 0.0, "stealth": 0.0, "engineer": 0.0, "trade": 0.0}
-var tree_points := {"combat": 0, "stealth": 0, "engineer": 0, "trade": 0}
+# 나머지 기술 갈래 (전투, 은신, 공학, 장사, 생활)의 레벨, 경험치, 남은 포인트
+var tree_level := {"combat": 0, "stealth": 0, "engineer": 0, "trade": 0, "life": 0}
+var tree_xp := {"combat": 0.0, "stealth": 0.0, "engineer": 0.0, "trade": 0.0, "life": 0.0}
+var tree_points := {"combat": 0, "stealth": 0, "engineer": 0, "trade": 0, "life": 0}
 var _sneak_t := 0.0
 var skill_points := 0
 var skills := {}                  # 배운 기술 id → true
@@ -781,7 +782,7 @@ func _repair(delta: float) -> void:
 		return
 	repair_progress = 0.0
 	parts -= v.repair_cost()
-	v.repair()
+	v.repair(perk_f("car_fix", 1.0))
 	world.make_noise(position, NOISE_BUILD * perk_f("build_noise", 1.0))
 	Sfx.play("hammer")
 	gain_tree_xp("engineer", 4.0)
@@ -1008,19 +1009,6 @@ func manual_ids() -> Array:
 	return ids
 
 
-## 기술 창의 "탈것" 갈래: 포인트로 배우는 게 아니라 교본을 읽어서 올려요.
-func vehicle_skill_text() -> String:
-	var lines: Array[String] = ["탈것 숙련도      기술 포인트가 아니라 교본을 읽어서 올린다 (K: 책)", ""]
-	for skill in Books.ORDER:
-		var info: Dictionary = Books.SKILLS[skill]
-		lines.append("%s      숙련도 %d / %d" % [info["name"], prof[skill], Books.MAX_LEVEL])
-		for lv in range(0, Books.MAX_LEVEL + 1):
-			lines.append("   %s %d: %s" % ["▶" if lv == prof[skill] else "  ", lv, info["levels"][lv]])
-	lines.append("")
-	lines.append("자전거는 누구나 탈 수 있다.")
-	return "\n".join(lines)
-
-
 # ---------------------------------------------------------------- 이동
 
 func _move(delta: float) -> void:
@@ -1244,7 +1232,7 @@ func _fall_off(step: Vector2) -> void:
 	_arc = 0.0
 	_end_noise = 90.0 if has_skill("roll") and drop == 1 else NOISE_DROP
 	_end_xp = 0.0
-	_fall = FALL_HURT[mini(drop, FALL_HURT.size() - 1)] * (1.0 + 0.6 * load_ratio())
+	_fall = FALL_HURT[mini(drop, FALL_HURT.size() - 1)] * (1.0 + 0.6 * load_ratio()) * perk_f("fall", 1.0)
 	if has_skill("roll"):
 		_fall *= 0.0 if drop == 1 else 0.55
 	pose = "air"
@@ -1381,12 +1369,12 @@ func _find_action() -> Dictionary:
 		var up: bool = zip["level"] > level   # 낮은 쪽에서는 줄에 매달려 손으로 올라가요
 		return {
 			"kind": "zip", "target": world.center_of(zip["to"]),
-			"cost": 10.0 + 3.0 * far if up else 6.0, "time": 0.3 + (0.22 if up else 0.09) * far,
+			"cost": (10.0 + 3.0 * far if up else 6.0) * perk_f("zip_cost", 1.0), "time": 0.3 + (0.22 if up else 0.09) * far,
 			"end_level": zip["level"], "arc": 0.0, "noise": NOISE_ZIP, "xp": XP_ZIP,
 			"hint": "Space: 줄을 잡고 올라가기   /   X: 짚라인 걷기" if up else "Space: 짚라인 타기   /   X: 짚라인 걷기",
 		}
 	# 앞이 같은 높이면 그냥 걸으면 되고, 낮으면 걸어 나가는 순간 떨어져요. 배관을 탈 줄 알면 붙잡고 내려올 수 있어요.
-	if surf < 0 or surf >= level or world.walkable(front, level) or not has_skill("pipe") or level - surf > 3:
+	if surf < 0 or surf >= level or world.walkable(front, level) or not has_skill("pipe") or level - surf > 3 + int(perk_f("pipe_add", 0.0)):
 		return {}
 	return {
 		"kind": "pipe", "target": world.center_of(front),
@@ -1674,12 +1662,15 @@ func attack(dir: Vector2) -> void:
 	_left_next = both and id != off_hand
 	Sfx.play("swing")
 	var hit := false
+	var unseen := true            # 맞은 것이 모두 나를 못 본 놈이었는지
 	# 근접 무기는 모두 크게 휘둘러서, 앞쪽에서 닿는 적을 한꺼번에 때려요.
 	for z: Node2D in _zombies_in_front(dir, w["reach"]):
 		var dmg: float = w["damage"] * perk_f("melee_damage", 1.0) * weak
 		# 뒤치기: 나를 쫓고 있지 않은 좀비에게는 훨씬 세게 들어가요.
 		if z is Zombie and z.state != Zombie.State.CHASE:
 			dmg *= perk_f("backstab", 1.0)
+		else:
+			unseen = false
 		if randf() < perk_f("crit", 0.0):
 			dmg *= 2.0
 		z.call("hurt", dmg, position)
@@ -1691,9 +1682,10 @@ func attack(dir: Vector2) -> void:
 		gain_tree_xp("combat", 4.0)
 		hit = true
 	if not hit:
+		unseen = false
 		hit = _bash_door(dir, w)
 	if hit:
-		world.make_noise(position, w["noise"])
+		world.make_noise(position, w["noise"] * (perk_f("sneak_hit", 1.0) if unseen else 1.0))
 		Sfx.play("hit")
 		get_tree().call_group("fx_shake", "shake", 2.5)
 		_wear_weapon(id)
@@ -2359,25 +2351,40 @@ func gain_tree_xp(tree: String, amount: float) -> void:
 		Sfx.play("levelup")
 
 
-## 기술 창에서 번호를 눌렀을 때. 결과 안내 문장을 돌려줘요.
+## 지금 배울 수 없으면 그 까닭, 배울 수 있으면 ""
+func why_not_learn(tree: String, index: int) -> String:
+	var s: Dictionary = Skills.list(tree)[index]
+	if has_skill(s["id"]):
+		return "이미 배운 기술이다"
+	var path := Skills.path_of(tree, s["id"])
+	if path >= 0 and Skills.closed(tree, path, skills, level_of(tree)):
+		return "다른 길을 걷는 중이다. 그 길을 끝내고 레벨 %d가 되면 이 길도 열린다" % Skills.BOTH
+	if level_of(tree) < s["need"]:
+		return "%s 레벨 %d가 필요하다" % [Skills.TREES[tree]["name"], s["need"]]
+	if path >= 0:
+		for one: Dictionary in Skills.TREES[tree]["paths"][path]["skills"]:
+			if one["id"] == s["id"]:
+				break
+			if not has_skill(one["id"]):
+				return "'%s'부터 배워야 한다" % one["name"]
+	return "" if points_of(tree) > 0 else "%s 기술 포인트가 없다" % Skills.TREES[tree]["name"]
+
+
+## 기술 창에서 배우기를 눌렀을 때. 결과 안내 문장을 돌려줘요.
 func learn_in(tree: String, index: int) -> String:
 	var list := Skills.list(tree)
 	if index < 0 or index >= list.size():
 		return ""
-	var s: Dictionary = list[index]
-	if has_skill(s["id"]):
-		return "이미 배운 기술이다"
-	if level_of(tree) < s["need"]:
-		return "%s 레벨 %d가 필요하다" % [Skills.TREES[tree]["name"], s["need"]]
-	if points_of(tree) <= 0:
-		return "%s 기술 포인트가 없다" % Skills.TREES[tree]["name"]
+	var no := why_not_learn(tree, index)
+	if no != "":
+		return no
 	if tree == "freerun":
 		skill_points -= 1
 	else:
 		tree_points[tree] -= 1
-	skills[s["id"]] = true
+	skills[list[index]["id"]] = true
 	refresh_perks()
-	return "'%s'을(를) 배웠다" % s["name"]
+	return "'%s'을(를) 배웠다" % list[index]["name"]
 
 
 ## 특성과 배운 기술의 효과를 다시 합쳐요. 기술을 배우거나 불러온 뒤에 불러요.
@@ -2395,44 +2402,6 @@ func carry_max() -> float:
 	for slot: String in worn:
 		total += float(Gear.ARMORS[worn[slot]].get("carry", 0.0))
 	return total
-
-
-## 기술 창의 글. tab = 보고 있는 갈래 번호
-func skill_menu_text(tab: int = 0) -> String:
-	var tabs: Array[String] = []
-	for i in Skills.ORDER.size():
-		var id := Skills.ORDER[i]
-		var label := "%s %d" % [Skills.TREES[id]["name"], level_of(id)]
-		if points_of(id) > 0:
-			label += "(+%d)" % points_of(id)
-		tabs.append("[%s]" % label if i == tab else label)
-	tabs.append("[탈것]" if tab == Skills.ORDER.size() else "탈것")
-	if tab == Skills.ORDER.size():
-		return "기술\n" + "  ".join(tabs) + "\n◀      다른 갈래      ▶\n\n" + vehicle_skill_text() + "\n\nTab: 닫기"
-	var tree: String = Skills.ORDER[tab % Skills.ORDER.size()]
-	var need := 40.0 + 30.0 * level_of(tree)
-	var lines: Array[String] = [
-		"기술", "  ".join(tabs), "◀      다른 갈래      ▶", "",
-		"%s      레벨 %d   (경험치 %d / %d)      포인트 %d" % [
-			Skills.TREES[tree]["name"], level_of(tree), int(xp_of(tree)), int(need), points_of(tree)],
-		Skills.TREES[tree]["how"], "",
-	]
-	var list := Skills.list(tree)
-	for i in list.size():
-		var s: Dictionary = list[i]
-		var state := "레벨 %d 필요" % s["need"]
-		if has_skill(s["id"]):
-			state = "배움"
-		elif level_of(tree) >= s["need"]:
-			state = "배울 수 있음"
-		lines.append("  %d   %s   [%s]" % [i + 1, s["name"], state])
-		lines.append("        %s" % s["desc"])
-	lines.append("")
-	lines.append("[ %s의 특성 ]  직업: %s" % [char_name, job_name()])
-	lines.append_array(Traits.describe(traits))
-	lines.append("")
-	lines.append("Tab: 닫기")
-	return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- 건설과 제작
@@ -2689,6 +2658,11 @@ func _build_bridge() -> void:
 	building = false
 
 
+## 짚라인 하나에 드는 것
+func zip_need() -> Dictionary:
+	return {"part": 1, "scrap": 1} if has_skill("rigger") else ZIP_COST
+
+
 ## 지붕에서: 바라보는 쪽 지붕까지 짚라인을 걸어요.
 func _build_zipline() -> void:
 	if not has_skill("zipline"):
@@ -2702,10 +2676,10 @@ func _build_zipline() -> void:
 	if spot.is_empty():
 		message.emit("줄을 걸 지붕이 안 보인다 (지붕 끝에서, %d칸 안의 같은 높이나 낮은 지붕)" % WorldMap.ZIP_MAX)
 		return
-	if not _has_cost(ZIP_COST):
-		message.emit("재료가 모자란다 (%s 필요)" % cost_text(ZIP_COST))
+	if not _has_cost(zip_need()):
+		message.emit("재료가 모자란다 (%s 필요)" % cost_text(zip_need()))
 		return
-	_pay(ZIP_COST)
+	_pay(zip_need())
 	world.ziplines.append({"a": cell, "la": level, "b": spot["to"], "lb": spot["level"]})
 	world.make_noise(position, NOISE_BUILD * perk_f("build_noise", 1.0))
 	Sfx.play("hammer")
@@ -2731,8 +2705,8 @@ func dismantle() -> void:
 		var zip := world.zipline_from(world.cell_of(position), facing)
 		if not zip.is_empty():
 			world.ziplines.erase(zip["line"])
-			for item: String in ZIP_COST:
-				add_item(item, ZIP_COST[item])
+			for item: String in zip_need():
+				add_item(item, zip_need()[item])
 			message.emit("짚라인을 걷었다")
 		return
 	if near_kind == "" and not can_tear() and level == 0 and (Snares.take(self) or Carpentry.tear(self)):
@@ -3255,6 +3229,9 @@ func _butcher(delta: float) -> void:
 func carve(a: Animal) -> void:
 	var blade := weapons.has("knife") or weapons.has("hatchet")
 	var n := a.butcher(blade)
+	if n > 0:
+		n += int(perk_f("meat_add", 0.0))
+		gain_tree_xp("life", 8.0)
 	add_item("meat", n)
 	var hide: Array = Woods.skin(a.kind, blade)
 	if hide[1] > 0:
@@ -3284,6 +3261,7 @@ func use_bandage(part: String = "") -> void:
 		wounds[part]["bleed"] = 0.0
 		wounds[part]["sev"] *= 0.8 / perk_f("bandage", 1.0)
 		health = minf(health_cap(), health + BANDAGE_HEAL * perk_f("bandage", 1.0))
+		gain_tree_xp("life", 5.0)
 		Sfx.play("pickup")
 		message.emit("%s에 붕대를 감았다" % Body.PARTS[part]["name"])
 
