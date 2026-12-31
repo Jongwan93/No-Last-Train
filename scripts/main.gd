@@ -59,6 +59,7 @@ var residents: Node
 var raiders: Node
 var wildlife: Wildlife            # 짐승들
 var locks: Locks                  # 잠긴 문과 차, 경보기
+var doors: Doors                  # 빗장과 철문, 저절로 열리는 문
 var lock_panel: LockPanel
 var events: WorldEvents           # 헬기, 보급품, 떠도는 무리
 var radio: Radio
@@ -272,6 +273,10 @@ func _ready() -> void:
 	locks.on = not skip_intro and not test_map
 	add_child(locks)
 	player.locks = locks
+	doors = Doors.new()
+	doors.world = world
+	doors.player = player
+	add_child(doors)
 	home = Homestead.new()
 	home.main = self
 	home.world = world

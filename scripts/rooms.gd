@@ -322,7 +322,10 @@ func _build(c: Vector2i, k: int, door: Vector2i, shut: bool, tall: bool) -> void
 func _door(c: Vector2i, k: int, door: Vector2i, shut: bool, tall: bool, foot: Vector2, slope: float, art: Array, tint: Color, paint: Color, look: Dictionary) -> void:
 	var m := v._m
 	var frame := Color("4a3a2a") if look.is_empty() else Color(String(look["cap"])).lerp(Color("5a4a3a"), 0.4)
-	var leaf := Color("9a6a3a") if look.is_empty() else Color(String(look.get("trim", look["paint"]))).lerp(Color("7a5a3e"), 0.6)
+	var fit := Doors.of(world, door)
+	var kind: String = fit.get("leaf", "")
+	var slides := kind == "slide"
+	var leaf := Color("767d84") if kind != "" else Color("9a6a3a") if look.is_empty() else Color(String(look.get("trim", look["paint"]))).lerp(Color("7a5a3e"), 0.6)
 	var broken := world.broken_doors.has(door)
 	if broken:
 		leaf = leaf.lerp(Color("4a3a2a"), 0.6)
@@ -336,13 +339,24 @@ func _door(c: Vector2i, k: int, door: Vector2i, shut: bool, tall: bool, foot: Ve
 		m.line(foot + over, end + over, frame, 2.0)
 	else:
 		_box(c, k, 0.0, hinge, -THICK, THICK, 0.0, STUB, paint)
-	if _turn >= 0.0 and not broken:
-		_swing(c, k, hinge, tall, leaf, look)
+	if slides and tall and not broken and (not shut or _turn >= 0.0):
+		var at := foot + Vector2(6, 6.0 * slope)
+		var to := foot + Vector2(26, 26.0 * slope)
+		m.poly(PackedVector2Array([at - Vector2(0, DOOR_H), to - Vector2(0, DOOR_H), to, at]), Color(0.05, 0.045, 0.04, 0.3))
+		Doors.panel(m, Doors.art(world, door), foot, slope, 6.0, Vector2(20, DOOR_H - 1.0), 0.0, _turn if _turn >= 0.0 else 1.0, true, Color.WHITE.darkened(0.0 if k == 0 else 0.2))
+	elif slides and not shut:
+		pass
+	elif _turn >= 0.0 and not broken and not slides:
+		_swing(c, k, hinge, tall, leaf, look, kind)
 	elif shut:
 		var face := Color.WHITE.darkened(0.0 if k == 0 else 0.2)
 		if tall:
 			var e := Art.at("door_" + ("steel" if look.get("wall", "") in STEEL_ROOMS else "home"))
-			if _shake != 0.0:
+			if kind != "":
+				if _shake != 0.0:
+					m.face(e, foot, slope, 6.0, 0.0, Color(0.03, 0.03, 0.04))
+				Doors.panel(m, Doors.art(world, door), foot, slope, 6.0, e[2], _shake, 0.0, false, face)
+			elif _shake != 0.0:
 				m.face(e, foot, slope, 6.0, 0.0, Color(0.03, 0.03, 0.04))
 				Tremor.leaf(m, e, foot, slope, 6.0, _shake, 0.0, face)
 			else:
@@ -360,12 +374,14 @@ func _door(c: Vector2i, k: int, door: Vector2i, shut: bool, tall: bool, foot: Ve
 					return _p(c, k, lerpf(hinge, 1.0 - hinge, u), 0.035 + push) - Vector2(0, z * (DOOR_H - 6.0)))
 	elif not broken:
 		_box(c, k, hinge, hinge + 0.07, 0.0, 0.62, 0.0, DOOR_H if tall else DOOR_H - 6.0, leaf)
+	if tall and not fit.is_empty() and not broken:
+		Doors.extras(m, fit, foot, slope, 6.0, Art.at("door_home")[2], _shake, shut, Color.WHITE.darkened(0.0 if k == 0 else 0.2))
 	if not tall:
 		_box(c, k, 1.0 - hinge, 1.0, -THICK, THICK, 0.0, STUB, paint)
 
 
 ## 열리거나 닫히는 중인 문짝: 경첩을 축으로 돌아요
-func _swing(c: Vector2i, k: int, hinge: float, tall: bool, tone: Color, look: Dictionary) -> void:
+func _swing(c: Vector2i, k: int, hinge: float, tall: bool, tone: Color, look: Dictionary, kind := "") -> void:
 	var a := _turn * PI * 0.5
 	var u := hinge + 0.64 * cos(a)
 	var w := 0.62 * sin(a)
@@ -374,7 +390,7 @@ func _swing(c: Vector2i, k: int, hinge: float, tall: bool, tone: Color, look: Di
 	var q := _p(c, k, u, w)
 	var shade := 0.2 * sin(a) + (0.0 if k == 0 else 0.12)
 	if tall:
-		var e := Art.at("door_" + ("steel" if look.get("wall", "") in STEEL_ROOMS else "home"))
+		var e := Art.at("own_leaf_" + kind if kind != "" else "door_" + ("steel" if look.get("wall", "") in STEEL_ROOMS else "home"))
 		var size: Vector2 = e[2]
 		v._m.quad(e, PackedVector2Array([p + up, q + up, q, p]), PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]), Color.WHITE.darkened(shade))
 	else:

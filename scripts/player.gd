@@ -504,13 +504,15 @@ func _process(delta: float) -> void:
 					elif bed_first():
 						hint = "E: 눕기"
 					elif near_door.x >= 0 and not world.broken_doors.has(near_door):
-						hint = "E: 문 닫기" if world.tile_at(near_door) == "o" else "E: 문 열기"
+						hint = Doors.hint(self, near_door)
 					else:
 						hint = Lumber.hint(self) if Lumber.hint(self) != "" else Masonry.hint(self)
 						if hint == "":
 							hint = Woods.hint(self)
 		if near_kind == "" and near_vehicle == null and near_pet == null and Snares.near(self) != Snares.NONE:
 			hint += ("   " if hint != "" else "") + "X: %s 걷기" % Snares.KINDS[world.snares[Snares.near(self)]["k"]]["name"]
+		elif near_kind == "" and near_vehicle == null and near_pet == null and not world.fits.is_empty() and Doors.top_of(Doors.of(world, Doors.target(self))) != "":
+			hint += ("   " if hint != "" else "") + "X: %s 떼기" % Doors.name_of(Doors.top_of(Doors.of(world, Doors.target(self))))
 		elif near_kind == "" and near_vehicle == null and near_pet == null and Carpentry.facing(self) != Carpentry.NONE:
 			hint += ("   " if hint != "" else "") + "X: %s 뜯기" % Carpentry.name_of(world, Carpentry.facing(self))
 		if near_vehicle == null and Movers.target(self).x >= 0:
@@ -2690,7 +2692,7 @@ func build_list() -> Array[Dictionary]:
 	# 시설 다음에 집 짓기 (carpentry.gd), 그다음이 가구예요
 	if _build_all.is_empty():
 		var n := BUILDABLES.find_custom(func(b: Dictionary) -> bool: return String(b["id"]).begins_with("f:"))
-		_build_all.assign(BUILDABLES.slice(0, n) + Fixture.all() + Carpentry.ALL + Snares.ALL + BUILDABLES.slice(n))
+		_build_all.assign(BUILDABLES.slice(0, n) + Fixture.all() + Carpentry.ALL + Doors.ALL + Snares.ALL + BUILDABLES.slice(n))
 	return _build_all if has_skill("railcar") else _build_all.slice(0, -1)
 
 
@@ -2719,6 +2721,9 @@ func try_build() -> void:
 	var b := build_list()[build_index]
 	if String(b["id"]).begins_with("c:") or b["id"] == "M":
 		Carpentry.build(self, b)
+		return
+	if String(b["id"]).begins_with("d:"):
+		Doors.build(self, b)
 		return
 	if String(b["id"]).begins_with("s:"):
 		Snares.build(self, b)
@@ -2896,7 +2901,7 @@ func dismantle() -> void:
 				add_item(item, zip_need()[item])
 			message.emit("짚라인을 걷었다")
 		return
-	if near_kind == "" and not can_tear() and level == 0 and (Snares.take(self) or Carpentry.tear(self)):
+	if near_kind == "" and not can_tear() and level == 0 and (Snares.take(self) or Doors.take(self) or Carpentry.tear(self)):
 		return
 	if near_kind == "" or near_kind == "T" or can_tear():
 		return
@@ -2930,7 +2935,7 @@ func dismantle() -> void:
 	message.emit({"I": "천막을 걷었다", "Q": "불을 밟아 껐다"}.get(id, "철거했다"))
 
 
-func open_door(cell: Vector2i) -> void:
+func open_door(cell: Vector2i, by_key := false) -> void:
 	if world.grilles.has(cell):
 		get_tree().call_group("prisons", "rattle", cell)
 		return
@@ -2941,7 +2946,11 @@ func open_door(cell: Vector2i) -> void:
 			_snow_told = true
 			message.emit("문이 눈에 막혀서 꿈쩍도 안 한다")
 		return
+	if not world.fits.is_empty() and Doors.stops(self, cell, by_key):
+		return
 	if world.toggle_door(cell):
+		if world.fits.has(cell) and world.tile_at(cell) == "d":
+			Doors.shut(self, cell)
 		Sfx.play("door", position)
 		world.make_noise(position, NOISE_DOOR * perk_f("step_noise", 1.0))
 
@@ -2978,7 +2987,7 @@ func use_door() -> bool:
 		locks.stops(near_door)
 		locks.main.open_ask(locks.door_ask(near_door))
 		return true
-	open_door(near_door)
+	open_door(near_door, true)
 	return true
 
 

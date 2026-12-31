@@ -100,6 +100,9 @@ func tick() -> void:
 	for door: Vector2i in v.world.door_hp:
 		if scars(door) > 0:
 			marks[door] = true
+	for door: Vector2i in v.world.fits:
+		if not v.world.broken_doors.has(door):
+			marks[door] = true
 
 
 ## 문이 얼마나 상했는지: 0 멀쩡함 ~ 3 곧 부서짐
@@ -152,7 +155,9 @@ func over(c: Vector2i, b: Dictionary, k: float) -> void:
 	if b.is_empty() or b["type"] == "carrier" or b.has("ash") or not Art.ready():
 		return
 	var t := w.tile_at(c)
-	if t != "d" and not turns.has(c):
+	var fit := Doors.of(w, c)
+	var slides: bool = fit.get("leaf", "") == "slide"
+	if t != "d" and not turns.has(c) and not slides:
 		return
 	var kind := IsoView.door_art(b.get("face", Art.facade(b["type"], Region._hash(int(b["x"]), int(b["y"])))))
 	var own := w.block_key(c)
@@ -168,6 +173,15 @@ func over(c: Vector2i, b: Dictionary, k: float) -> void:
 		var lit := 1.0 if k >= 1.0 or v.sight.cell_seen(beside) else k
 		var tint := Color.WHITE.darkened(0.22 if right else 0.0) * Color(lit, lit, lit, 1.0)
 		var e := Art.at("door_" + kind)
+		if fit.has("leaf"):
+			var big: Vector2 = e[2]
+			if slides or shake != 0.0:
+				v._m.face(e, foot, slope, 6.0, 0.0, Color(0.03, 0.03, 0.04))
+			elif open >= 0.0:
+				v._m.face(Art.at("door_" + kind + "_open"), foot, slope, 6.0, 0.0, tint)
+			Doors.panel(v._m, Doors.art(w, c), foot, slope, 6.0, big, shake, open if open >= 0.0 else float(t != "d"), slides, tint)
+			Doors.extras(v._m, fit, foot, slope, 6.0, big, shake, t == "d", tint)
+			continue
 		if open >= 0.0:
 			v._m.face(Art.at("door_" + kind + "_open"), foot, slope, 6.0, 0.0, tint)
 		elif shake != 0.0:
@@ -178,4 +192,6 @@ func over(c: Vector2i, b: Dictionary, k: float) -> void:
 			var size: Vector2 = e[2]
 			cracks(v._m, hurt, c.x * 7 + c.y, func(u: float, z: float) -> Vector2:
 				return foot + Vector2(6.0 + u * size.x, (6.0 + u * size.x) * slope - z * size.y + shake * 2.1 * u))
+		if fit.has("plate") and t == "d":
+			Doors.extras(v._m, fit, foot, slope, 6.0, e[2], shake, true, tint)
 	v._m.pad()

@@ -4,7 +4,7 @@ extends UiWindow
 ## 집의 조각은 위에서 재료(판자, 통나무, 벽돌, 콘크리트)를 고르고 모양을 골라요. 칸을 누르면 바로 짓기 시작하고, 창은 띄워 둔 채로도 지어요.
 ## 무엇을 짓는지는 carpentry.gd, snares.gd, fixture.gd, player.gd의 BUILDABLES에 있어요.
 
-const CATS := {"home": "집", "yard": "담과 망루", "fac": "거점 시설", "trap": "함정", "furn": "가구와 탈것", "roof": "옥상"}
+const CATS := {"home": "집", "door": "문", "yard": "담과 망루", "fac": "거점 시설", "trap": "함정", "furn": "가구와 탈것", "roof": "옥상"}
 const GRID := Rect2(118, 40, 340, 420)
 const TILE := Vector2(82, 100)
 const PER := 4
@@ -30,6 +30,8 @@ static func cat_of(b: Dictionary) -> String:
 		return b["cat"]
 	if one.begins_with("c:"):
 		return "home" if Carpentry.cut(one)[0] in ["wall", "window", "door", "floor", "roof", "stair"] else "yard"
+	if one.begins_with("d:"):
+		return "door"
 	if one.begins_with("s:") or one == "trap":
 		return "trap"
 	if one.begins_with("f:") or one == "handcar":
@@ -106,6 +108,8 @@ static func pics(one: String) -> Array:
 			"wire": return ["own_yard_0", "own_coil"]
 			"glass": return ["own_brick_yard_0", "own_shards"]
 			"stair": return ["o_stair/0"]
+	if one.begins_with("d:"):
+		return {"d:leaf": ["own_wall_0", "own_leaf"], "d:bar": ["own_wall_0", "own_leaf", "own_bar"], "d:card": ["own_wall_0", "own_leaf_slide", "own_eye", "own_card"], "d:slide": ["own_wall_0", "own_leaf_slide", "own_eye"]}.get(one, ["own_wall_0", "own_leaf_" + one.substr(2)])
 	if one.begins_with("s:"):
 		return ["o_%s/0" % one.substr(2)]
 	if one.begins_with("u:"):
@@ -136,8 +140,10 @@ func _picture(one: String, r: Rect2, col := Color.WHITE) -> void:
 		var sheet := Art.sheet_of(e)
 		var full: Vector2 = sheet[0].get_size()
 		var at: Vector2 = from + (body[3] - e[3]) * k
-		if ids[i] == "own_leaf":                 # 문틀 한가운데 아래에
+		if ids[i].begins_with("own_leaf"):       # 문틀 한가운데 아래에
 			at = from + Vector2((body[2].x - e[2].x) * 0.5, body[2].y - e[2].y) * k
+		elif i > 0 and ids[i] in ["own_bar", "own_eye", "own_card"]:
+			at = from + {"own_bar": Vector2(3, 38), "own_eye": Vector2(12, 6), "own_card": Vector2(27, 36)}[ids[i]] * k
 		elif ids[i] in ["own_coil", "own_shards"]:
 			at = from - Vector2(0, e[2].y - 2.0) * k
 		draw_texture_rect_region(sheet[0], Rect2(at, e[2] * k), Rect2((e[0] - Vector2(sheet[1], 0)) * full, e[1] * full), col)
@@ -245,7 +251,7 @@ func _info(i: int) -> void:
 		y += 29.0
 	for t: String in tools(b["id"]):
 		var ok := Bench.has_tool(player, t)
-		Figure.icon(self, {"hammer": "w:hammer", "trowel": "trowel", "shovel": "w:shovel"}[t], Rect2(at.x, y - 4, 32, 26))
+		Figure.icon(self, {"hammer": "w:hammer", "shovel": "w:shovel"}.get(t, t), Rect2(at.x, y - 4, 32, 26))
 		text(Vector2(at.x + 40, y + 14), Bench.TOOLS[t]["name"], 14, INK, HORIZONTAL_ALIGNMENT_LEFT, 116)
 		text(Vector2(at.x + 150, y + 14), "있다" if ok else "없다", 14, Color("a8c878") if ok else Color("f0705a"), HORIZONTAL_ALIGNMENT_RIGHT, 80)
 		y += 29.0
@@ -253,6 +259,8 @@ func _info(i: int) -> void:
 
 ## 이것을 짓는 데 있어야 하는 연장
 static func tools(one: String) -> Array:
+	if one.begins_with("d:"):
+		return [Doors.TOOL[one.substr(2)]]
 	if one == "s:pit":
 		return ["shovel"]
 	if one.begins_with("c:") or one == "M":

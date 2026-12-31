@@ -8,7 +8,7 @@ extends RefCounted
 
 const NO := Vector2i(-1, -1)
 const STEP_TIME := 2.2            # 좀비가 한 층을 오르는 시간
-const TABLES: Array[String] = ["bhp", "under", "broken", "traps", "doors"]
+const TABLES: Array[String] = ["bhp", "under", "broken", "traps", "doors", "fits"]
 
 var world: WorldMap
 var now := 0                      # 지금 보고 있는 층 (0 = 땅)
@@ -155,7 +155,7 @@ func _lay(rec: Dictionary) -> void:
 
 
 func _tables() -> Array[Dictionary]:
-	return [world.barricade_hp, world._under, world.broken_doors, world.traps, world.door_hp]
+	return [world.barricade_hp, world._under, world.broken_doors, world.traps, world.door_hp, world.fits]
 
 
 ## 처음 올라가 보는 층을 만들어요. 같은 지도의 같은 층은 언제나 똑같아요.
@@ -246,10 +246,11 @@ static func unpack(list: Array) -> Dictionary:
 			rec["loot"][Vector3i(int(c[0]), int(c[1]), 0)] = {"searched": bool(c[2]), "items": Sector._items(c[3])}
 		for name in TABLES:
 			rec[name] = {}
-			for c: Array in d[name]:
+			for c: Array in d.get(name, []):
 				var v: Variant = c[2]
 				match name:
 					"bhp", "doors": v = float(v)
+					"fits": v = Doors.parse(v)
 					"under": v = String(v)
 					"traps": v = int(v)
 				rec[name][Vector2i(int(c[0]), int(c[1]))] = v

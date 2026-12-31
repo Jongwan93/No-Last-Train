@@ -4961,7 +4961,7 @@ func _draw_build_cursor() -> void:
 			for c in world.bridge_spot(world.cell_of(player.position), player.facing, player.level, player.bridge_reach()):
 				_roof_marks.append(PackedVector2Array([_iso_t(c.x, c.y) + up, _iso_t(c.x + 1, c.y) + up, _iso_t(c.x + 1, c.y + 1) + up, _iso_t(c.x, c.y + 1) + up, _iso_t(c.x, c.y) + up]))
 		return
-	if player.hauling.is_empty() and Carpentry.draw_ghost(self, player.build_list()[player.build_index]):
+	if player.hauling.is_empty() and (Doors.draw_ghost(self, player.build_list()[player.build_index]) or Carpentry.draw_ghost(self, player.build_list()[player.build_index])):
 		return
 	var cell := player.build_cell()
 	var t := world.tile_at(cell)

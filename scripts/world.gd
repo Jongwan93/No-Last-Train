@@ -150,6 +150,7 @@ var buildings := {}
 var furniture := {}
 var door_hp := {}             # 맞은 적 있는 문 칸 → 남은 내구도
 var broken_doors := {}        # 부서져서 못 닫는 문 칸
+var fits := {}                # 문에 단 것들: 빗장, 철문, 센서 (doors.gd)
 ## 바닥에 깔린 덫. 칸 → 남은 사용 횟수
 var traps := {}
 var tracks: Array[Array] = []      # 들짐승의 발자국 (woods.gd)
@@ -333,7 +334,7 @@ func street_by_start() -> Vector2i:
 func _reset() -> void:
 	_wait_jobs()
 	built_rev += 1
-	for d: Dictionary in [built, slabs, snares, barricade_hp, fence_hp, loot, facilities, buildings, furniture, door_hp, broken_doors, traps,
+	for d: Dictionary in [built, slabs, snares, barricade_hp, fence_hp, loot, facilities, buildings, furniture, door_hp, broken_doors, fits, traps,
 			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed, _tops_block, wards, soft_wards, smokeless, _kept, homes, grilles, pens]:
 		d.clear()
 	things_rev += 1
@@ -590,6 +591,7 @@ func _install(s: Sector) -> void:
 		barricade_hp.merge(s.extra["bhp"], true)
 		_under.merge(s.extra["under"], true)
 		broken_doors.merge(s.extra["broken"], true)
+		fits.merge(s.extra.get("fits", {}), true)
 		if s.extra["left"] >= 0.0 and not (s.extra["facilities"].is_empty() and s.extra["bhp"].is_empty()):
 			pending_left[s.key] = s.extra["left"]
 		for c: Vector2i in s.extra["facilities"]:
@@ -654,7 +656,7 @@ func _evict(key: Vector2i) -> void:
 		if s.has(Vector2i(e.x, e.y)):
 			built.erase(e)
 			built_rev += 1
-	for d: Dictionary in [facilities, slabs, snares, traps, barricade_hp, fence_hp, door_hp, broken_doors, _under]:
+	for d: Dictionary in [facilities, slabs, snares, traps, barricade_hp, fence_hp, door_hp, broken_doors, fits, _under]:
 		for c: Vector2i in d.keys():
 			if s.has(c):
 				if is_same(d, facilities) and d[c]["type"] == "D":
@@ -1860,12 +1862,16 @@ func damage_barrier(cell: Vector2i, amount: float) -> void:
 			remove_facility(cell)
 			roof_fell.emit([cell])
 	elif tile_at(cell) == "d" and Carpentry.door_at(self, cell) != Carpentry.NONE:
-		Carpentry.hit(self, Carpentry.door_at(self, cell), amount)
+		Carpentry.hit(self, Carpentry.door_at(self, cell), Doors.soak(self, cell, amount))
 	elif tile_at(cell) == "d":
+		amount = Doors.soak(self, cell, amount)
+		if amount <= 0.0:
+			return
 		door_hp[cell] = door_hp.get(cell, DOOR_HP) - amount
 		if door_hp[cell] <= 0.0:
 			# 부서진 문은 열린 채로 남고 다시 닫을 수 없어요.
 			door_hp.erase(cell)
+			fits.erase(cell)
 			broken_doors[cell] = true
 			set_tile(cell, "o")
 			_rezone(cell)
@@ -2271,7 +2277,7 @@ func _write_down(s: Sector) -> Dictionary:
 			side[c]["x"] = c.x
 			side[c]["y"] = c.y
 	return {"own": Carpentry.write(self, s), "kind": s.kind, "tier": s.tier, "edge": Marshalls.raw_to_base64(s.edge.compress(FileAccess.COMPRESSION_DEFLATE)), "things": s.things.values().duplicate(true), "tops": s.tops.values().duplicate(true), "foes": s.foes, "pave": Marshalls.raw_to_base64(s.paving.compress(FileAccess.COMPRESSION_DEFLATE)), "w": s.w, "h": s.h, "vehicles": s.vehicles.duplicate(true), "rows": rows, "buildings": s.buildings.duplicate(true), "furniture": furn,
-		"loot": crates, "facilities": fac, "traps": trap_list, "bhp": bhp, "under": under, "broken": broken,
+		"loot": crates, "facilities": fac, "traps": trap_list, "bhp": bhp, "under": under, "broken": broken, "fits": Doors.write(self, s),
 		"upper": Floors.pack(s.upper), "left": pending_left.get(s.key, now)}
 
 

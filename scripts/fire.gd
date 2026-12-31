@@ -227,7 +227,8 @@ func _consume(cell: Vector2i, key: Vector3i) -> void:
 		"J":
 			world.take_thing(cell)
 		"d", "B", "F":
-			world.damage_barrier(cell, 999.0)
+			if Doors.leaf(world, cell) == "":      # 쇠문은 안 타요
+				world.damage_barrier(cell, 999.0)
 		_:
 			if world.facilities.has(cell):
 				if world.facilities[cell]["type"] == "D" and world.facilities[cell].get("resident", "") != "":

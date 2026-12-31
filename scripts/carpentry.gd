@@ -448,8 +448,21 @@ static func on_way(world: WorldMap, from: Vector2, to: Vector2) -> Vector3i:
 
 static func _plate(p: Player, item: Dictionary, e: Vector3i) -> void:
 	var b: Dictionary = p.world.built.get(e, {})
+	var door := Doors.target(p) if b.is_empty() else Doors.NONE
+	if door != Doors.NONE and not p.world.is_settlement(door) and not p.world.broken_doors.has(door) and Doors.leaf(p.world, door) == "" and door.y >= 0:
+		if Doors.of(p.world, door).get("plate", 0.0) >= PLATE - 0.5:
+			p.message.emit("이미 철판이 덮여 있다")
+		elif not Masonry.can(p, item["cost"]):
+			p.message.emit("재료가 모자란다 (%s 필요)" % p.cost_text(item["cost"]))
+		else:
+			p.begin_chore(SECS["plate"], func() -> void:
+				if Doors.target(p) == door and Masonry.can(p, item["cost"]):
+					Masonry.pay(p, item["cost"])
+					Doors.fit(p.world, door, "plate", WorldMap.DIRS.find(-p.facing))
+					_noise(p), "clang")
+		return
 	if b.is_empty() or PIECES[b["id"]].has("low") or PIECES[b["id"]].has("mid"):
-		p.message.emit("철판은 내가 세운 벽이나 문에 댄다")
+		p.message.emit("철판은 벽이나 문에 댄다")
 		return
 	if b["plate"] >= PLATE - 0.5:
 		p.message.emit("이미 철판이 덮여 있다")
@@ -505,6 +518,8 @@ static func tear(p: Player) -> bool:
 		if not p.world.built.has(e):
 			return
 		_salvage(p, p.world.built[e])
+		if p.world.built[e].has("at") and Doors.of(p.world, p.world.built[e]["at"]).has("leaf"):
+			Doors._give(p, Doors.LEAVES[Doors.leaf(p.world, p.world.built[e]["at"])]["back"])
 		pull(p.world, e)
 		_noise(p), "creak")
 	return true
@@ -548,6 +563,7 @@ static func pull(world: WorldMap, e: Vector3i, fall := true) -> void:
 		world.set_tile(at, b["t"])
 		world.broken_doors.erase(at)
 		world.door_hp.erase(at)
+		world.fits.erase(at)
 	world.bar(Vector2i(e.x, e.y), e.z, false)
 	_changed(world, e)
 	if fall:
@@ -979,8 +995,8 @@ static func draw_piece(v: IsoView, e: Vector3i, b: Dictionary, tall: bool, insid
 		if b["id"] == "door":
 			_bar(v, e, 0.0, 0.17, -THICK, THICK, 0.0, STUB, wood)
 			if shut:
-				_bar(v, e, 0.17, 0.83, -0.03, 0.03, 0.0, STUB - 4.0, Color("8e9298") if plated else wood.darkened(0.15))
-			else:
+				_bar(v, e, 0.17, 0.83, -0.03, 0.03, 0.0, STUB - 4.0, Color("8e9298") if plated or Doors.leaf(v.world, b["at"]) != "" else wood.darkened(0.15))
+			elif Doors.leaf(v.world, b["at"]) != "slide":
 				_bar(v, e, 0.17, 0.23, 0.0, 0.62, 0.0, STUB + 14.0, wood.darkened(0.1))
 			_bar(v, e, 0.83, 1.0, -THICK, THICK, 0.0, STUB, wood)
 		else:
@@ -998,12 +1014,25 @@ static func draw_piece(v: IsoView, e: Vector3i, b: Dictionary, tall: bool, insid
 			m.poly(PackedVector2Array([near + Vector2(0, -62), far + Vector2(0, -62), far, near]), Color(0.05, 0.045, 0.04, 0.35 * alpha))
 		var lintel := Art.at(pre + "wall_%d" % (salt & 3))
 		_top_strip(m, lintel, foot, slope, 10.0, tint)
-		if shut:
-			m.face(Art.at("own_leaf"), foot, slope, 5.5, 0.0, tint)
+		var own: Dictionary = Doors.of(v.world, b["at"]) if b.has("at") else {}
+		var new: Array = Doors.art(v.world, b["at"]) if not own.is_empty() else []
+		var slides: bool = own.get("leaf", "") == "slide"
+		var turn: float = v.tremor.turn(b["at"]) if slides else -1.0
+		if shut or turn >= 0.0:
+			if new.is_empty():
+				m.face(Art.at("own_leaf"), foot, slope, 5.5, 0.0, tint)
+			else:
+				Doors.panel(m, new, foot, slope, 5.5, Vector2(21, 62), 0.0, maxf(0.0, turn), slides, tint)
 			if plated:
 				m.face(Art.at("own_leafplate"), foot, slope, 5.5, 0.0, tint)
+		elif slides:
+			Doors.panel(m, new, foot, slope, 5.5, Vector2(21, 62), 0.0, 1.0, true, tint)
+		elif not new.is_empty():
+			_bar(v, e, 0.17, 0.23, 0.0, 0.62, 0.0, 61.0, Color(Color("767d84").darkened(dim), alpha))
 		else:
 			_bar(v, e, 0.17, 0.22, 0.0, 0.62, 0.0, 61.0, Color(WOOD.darkened(dim + 0.08), alpha))
+		if not own.is_empty():
+			Doors.extras(m, own, foot, slope, 5.5, Vector2(21, 62), 0.0, shut, tint)
 	else:
 		var name := pre + ("window_%d" % (salt & 1) if b["id"] == "window" else ("studs_%d" % (salt & 1) if inside else "wall_%d" % (salt & 3)))
 		if b["id"] == "window" and not inside:

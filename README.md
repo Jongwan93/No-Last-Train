@@ -300,6 +300,7 @@ These are the defaults. **조작과 요령** (Controls and tips), on the title s
 - [x] Build a house by hand: thin plank walls, windows you can shoot and climb through, doors, fences, floors, roofs you can walk on, stairs and lookout towers, all of which the dead can break down
 - [x] Four ways to build it: planks go up fast and burn, logs live through a fire, brick and poured concrete never catch. Dig clay by the river and fire it in a kiln, haul rebar and cement off a building site, and build straight out of the crates and car trunks around you
 - [x] Yard walls in timber, palisade, brick, concrete or chain link. Crawlers scramble over them and a big enough crowd climbs over itself, so top them with barbed wire or set broken glass in the mortar
+- [x] Doors worth hiding behind: a bar that drops when you shut it from inside, a plated or a vault-grade steel door on any building, and a powered sensor door that also opens for the dead until you wire up a card reader
 - [x] Bows and crossbows that hardly make a sound, arrows you carve and pull back out of the dead, and tripwires of tin cans, barbed wire lines and spike pits to set around your home
 - [x] Real farming: ten crops with their own seasons, seeds to find and save, watering, compost, bugs, birds and scarecrows, and plastic tunnels that carry a garden through the winter
 - [x] Life in the woods: footprints and blood trails to follow, hides to cure and sew into leather and fur clothes, seasonal mushrooms, herbs, berries and acorns to forage, and tents and campfires anywhere outdoors

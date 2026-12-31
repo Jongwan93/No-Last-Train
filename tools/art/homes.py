@@ -10,7 +10,7 @@ import own
 from own import N, Sheet, noise
 from shrink import prop
 
-MINE = ("own_log_", "own_brick_", "own_con_", "own_yard_", "own_mesh", "own_ygate", "own_coil", "own_shards", "h_")
+MINE = ("own_log_", "own_brick_", "own_con_", "own_yard_", "own_mesh", "own_ygate", "own_coil", "own_shards", "own_leaf_", "own_bar", "own_eye", "own_card", "h_")
 rng = np.random.default_rng(181)
 own.rng = rng
 PINE = own.PINE
@@ -337,8 +337,90 @@ def shards():
     return s
 
 
+def iron(s, x0, y0, x1, y1, tone, rust=0.5):
+    """쇠판 한 장"""
+    b = s.box(x0, y0, x1, y1)
+    hh, ww = s.a[b].shape
+    v = 0.88 + 0.14 * noise(hh, ww, 26, 26) + 0.08 * noise(hh, ww, 1, 30)
+    r = np.clip(noise(hh, ww, 16, 7) * 1.7 - 1.0, 0, 1)[..., None] * rust
+    s.c[b] = np.array(tone, np.float32) * v[..., None] * (1 - r) + np.array((124, 78, 50), np.float32) * v[..., None] * r
+    s.a[b] = 1
+    s.dim(x0, y0, x1, y0 + 0.5, 1.25); s.dim(x0, y1 - 0.6, x1, y1, 0.6); s.dim(x1 - 0.5, y0, x1, y1, 0.72); s.dim(x0, y0, x0 + 0.4, y1, 1.14)
+
+
+def bolt(s, x, y, r=0.75):
+    s.dot(x + 0.15, y + 0.2, r + 0.2, (50, 52, 56)); s.dot(x, y, r, (178, 182, 188))
+
+
+def leaf(kind):
+    """새로 다는 문짝: iron 이어 박은 철판, steel 금고 같은 강철, slide 유리 띠가 난 미닫이"""
+    s = Sheet(21, 62)
+    if kind == "iron":
+        iron(s, 0, 0, 21, 62, (128, 134, 140))
+        for y in (0, 20.6, 41.2):
+            iron(s, 0.8, y + 0.8, 20.2, y + 19.9, [(142, 148, 153), (130, 136, 142), (138, 142, 146)][int(y // 20)], 0.75)
+            for x in (2.6, 10.5, 18.4):
+                bolt(s, x, y + 2.6); bolt(s, x, y + 18.0)
+        s.line(17.4, 28, 17.4, 35, 0.9, (46, 47, 50)); s.line(17.1, 28.4, 17.1, 34.6, 0.3, (150, 152, 156), False)
+        for y in (9, 52):
+            s.line(0.3, y, 3.4, y, 1.1, (62, 64, 68))
+    elif kind == "steel":
+        iron(s, 0, 0, 21, 62, (84, 92, 100), 0.12)
+        iron(s, 2.0, 2.4, 19.0, 59.6, (106, 115, 124), 0.12)
+        for y in (5.2, 31, 56.8):
+            iron(s, 0.6, y - 1.7, 20.4, y + 1.7, (72, 79, 87), 0.1)
+            for x in (2.4, 7.8, 13.2, 18.6):
+                bolt(s, x, y, 0.6)
+        s.board(5.6, 12.6, 15.4, 16.6, (40, 44, 50), nails=False, worn=0.05)      # 내다보는 구멍
+        s.dim(6.2, 13.3, 14.8, 14.1, 1.7)
+        for a in np.linspace(0, np.pi, 4)[:-1]:                                    # 둥근 손잡이
+            s.line(10.5 - np.cos(a) * 4.6, 41 - np.sin(a) * 4.6, 10.5 + np.cos(a) * 4.6, 41 + np.sin(a) * 4.6, 0.75, (168, 172, 178))
+        for i in range(24):
+            a, b = i * np.pi / 12, (i + 1) * np.pi / 12
+            s.line(10.5 + np.cos(a) * 4.8, 41 + np.sin(a) * 4.8, 10.5 + np.cos(b) * 4.8, 41 + np.sin(b) * 4.8, 0.7, (186, 190, 196) if np.sin(a) < 0.2 else (140, 144, 150), False)
+        s.dot(10.5, 41, 1.3, (62, 66, 72)); s.dot(10.2, 40.6, 0.5, (190, 194, 200))
+    else:
+        iron(s, 0, 0, 21, 62, (158, 164, 168), 0.1)
+        for x0, x1 in ((2.4, 9.6), (11.4, 18.6)):
+            b = s.box(x0, 6, x1, 45)
+            hh, ww = s.a[b].shape
+            v = np.linspace(1.15, 0.7, hh)[:, None]
+            s.c[b] = np.array((74, 100, 110), np.float32) * v[..., None]
+            s.line(x0 + 1.2, 40, x1 - 1.0, 12, 0.5, (150, 178, 184), False)
+            s.dim(x0, 6, x1, 6.8, 0.5); s.dim(x0, 6, x0 + 0.5, 45, 0.6)
+        s.dim(10.1, 0, 10.9, 62, 0.45)
+        for i in range(9):                                                         # 노랑 검정 띠
+            s.line(i * 3.4 - 3, 54, i * 3.4 + 1, 49.5, 1.3, (214, 172, 52) if i % 2 else (44, 44, 46), False)
+        s.dim(0, 48.4, 21, 48.9, 0.6); s.dim(0, 54.6, 21, 55.1, 0.6)
+    return s
+
+
+def bar(down):
+    """빗장: 쇠고리 두 개와 굵은 각목"""
+    s = Sheet(26, 8)
+    if down:
+        s.board(0.5, 2.0, 25.5, 6.4, (146, 106, 66), nails=False)
+    for x in (4.2, 21.0):
+        s.line(x, 1.2, x, 7.2, 0.85, (58, 60, 64)); s.line(x - 0.3, 1.6, x - 0.3, 6.8, 0.28, (150, 154, 158), False)
+        if not down:
+            s.line(x, 7.0, x + 2.0, 7.0, 0.8, (58, 60, 64)); s.line(x + 2.2, 7.0, x + 2.2, 4.6, 0.7, (58, 60, 64))
+    return s
+
+
+def small(kind):
+    s = Sheet(8, 5) if kind == "eye" else Sheet(5, 10)
+    iron(s, 0.3, 0.4, s.w - 0.3, s.h - 0.3, (66, 70, 76) if kind == "eye" else (52, 56, 62), 0.0)
+    if kind == "eye":
+        s.dot(3.0, 2.5, 1.2, (20, 24, 30)); s.dot(2.7, 2.1, 0.4, (150, 190, 220))
+    else:
+        s.dim(1.0, 5.2, 4.0, 5.7, 0.3); s.dim(1.0, 6.6, 4.0, 8.6, 1.5)
+    return s
+
+
 def flats():
-    out = {"own_mesh": mesh(), "own_ygate": ygate(), "own_coil": coil(), "own_shards": shards()}
+    out = {"own_leaf_" + k: leaf(k) for k in ("iron", "steel", "slide")}
+    out.update({"own_bar": bar(True), "own_barhook": bar(False), "own_eye": small("eye"), "own_card": small("card")})
+    out.update({"own_mesh": mesh(), "own_ygate": ygate(), "own_coil": coil(), "own_shards": shards()})
     for i in range(2):
         for m in ("wood", "log", "brick", "con"):
             out[("own_yard_%d" if m == "wood" else "own_" + m + "_yard_%d") % i] = yard(m)
