@@ -11,6 +11,7 @@ func home() -> Dictionary:
 	return {
 		"h_stove": one.call(make_stove()), "h_barrel": one.call(make_barrel()), "h_chest": one.call(make_chest()), "h_fridge": one.call(make_fridge()), "h_bank": one.call(make_bank()),
 		"h_phono": one.call(make_phono()), "h_rack": one.call(make_rack()), "h_trough": one.call(make_trough()),
+		"h_moat": one.call(make_moat(false)), "h_bridge": one.call(make_moat(true)),
 		"h_hatch": one.call(make_hatch(false)), "h_hatchgrass": one.call(make_hatch(true)), "h_rungs": one.call(make_rungs()),
 		"h_well": [make_well(), 1, Vector2i(140, 170), Vector2i(70, 125)], "h_tank": [make_tank(), 1, Vector2i(130, 230), Vector2i(65, 190)], "h_hearth": [make_hearth(), 4, Vector2i(120, 160), Vector2i(60, 120)], "h_chimney": [make_chimney(), 1, Vector2i(80, 110), Vector2i(40, 85)],
 		"h_flood": [make_flood(), 4, Vector2i(100, 130), Vector2i(50, 98)], "h_yardlamp": one.call(make_yardlamp()), "h_bell0": one.call(make_bell(0.0)), "h_bell1": one.call(make_bell(1.0)), "h_bell2": one.call(make_bell(-1.0)),
@@ -18,6 +19,16 @@ func home() -> Dictionary:
 		"h_kiln0": [make_kiln(false), 1, Vector2i(100, 130), Vector2i(50, 98)],
 		"h_kiln1": [make_kiln(true), 1, Vector2i(100, 130), Vector2i(50, 98)],
 	}
+
+
+## 짓기 창에 보일 해자와 도개교
+func make_moat(bridge: bool) -> Array:
+	var out: Array = [b(0.0, 0.0, 1.0, 0.2, 0, 14, "6d8238", C, 0.02), b(0.0, 0.8, 1.0, 1.0, 0, 14, "6d8238", C, 0.02), b(0.0, 0.0, 1.0, 0.21, 0, 10, MUD, C, 0.02), b(0.0, 0.79, 1.0, 1.0, 0, 10, MUD, C, 0.02), b(0.0, 0.18, 1.0, 0.82, 0, 6, "2f6474", G)]
+	if bridge:
+		for i in 7:
+			out.append(b(0.26, 0.12 + i * 0.11, 0.74, 0.215 + i * 0.11, 14, 16.4, PINE if i % 2 == 0 else PINE2, W, 0.01))
+		out += [b(0.2, 0.04, 0.27, 0.11, 14, 54, PINE3, W, 0.01), b(0.73, 0.04, 0.8, 0.11, 14, 54, PINE3, W, 0.01), b(0.17, 0.03, 0.83, 0.12, 52, 56, PINE2, W, 0.01), stick(Vector3(0.24, 0.08, 52), Vector3(0.28, 0.85, 16), 0.012, 0.012, "c2a673"), stick(Vector3(0.76, 0.08, 52), Vector3(0.72, 0.85, 16), 0.012, 0.012, "c2a673")]
+	return out
 
 
 ## 바닥에 단 뚜껑. green = 풀로 덮어 숨긴 것

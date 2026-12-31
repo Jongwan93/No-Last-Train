@@ -8148,5 +8148,19 @@
 "위에서 바깥바람이 들어온다. 비상구가 생겼다": "Outside air comes down from above. You have a way out",
 "위에서 뚜껑을 떼어야 한다": "The hatch has to come off from above",
 "E: 내려가기": "E: Climb down",
-"E: 올라가기": "E: Climb up"
+"E: 올라가기": "E: Climb up",
+"차고 셔터": "Garage Shutter",
+"도개교": "Drawbridge",
+"전기가 들어오면 내가 모는 차를 알아보고 저절로 말려 올라간다. 여느 문처럼 손으로도 연다": "With power it knows the car you are driving and rolls up by itself. Opens by hand like any other door",
+"해자": "Moat",
+"삽으로 땅을 파면 물이 고인다. 빠진 놈은 허우적거리느라 아주 느려진다. 판 데를 다시 짚으면 메운다": "Dig with a shovel and it fills with water. Whatever falls in flounders and slows to a crawl. Pick a dug spot again to fill it in",
+"해자 세 칸까지 건너는 다리. 기둥 곁에서 들어 올리고 내린다": "A bridge over up to three cells of moat. Raise and lower it from beside the posts",
+"셔터에는 아무것도 못 단다": "Nothing can be fitted to a shutter",
+"내가 판 해자다. 고기가 살 리 없다": "It's a moat you dug yourself. No fish would live here",
+"해자를 바라보고 놓아야 한다": "You have to face the moat to place this",
+"건너편까지 닿지 않는다. 세 칸까지 놓을 수 있다": "It doesn't reach the other side. Three cells is the limit",
+"E: 다리 내리기": "E: Lower the bridge",
+"E: 다리 들어 올리기": "E: Raise the bridge",
+"다리가 삐걱거리며 일어선다": "The bridge creaks and rears up",
+"다리가 건너편에 쿵 하고 닿는다": "The bridge thumps down on the far side"
 }

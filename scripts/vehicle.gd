@@ -481,7 +481,7 @@ func _ground_ok(c: Vector2i) -> bool:
 		"horse":
 			if t == "F":
 				return absf(speed) > 300.0 or world.tile_at(world.cell_of(position)) == "F"
-	return WorldMap.OPEN.contains(t)
+	return WorldMap.OPEN.contains(t) or not world.slabs.is_empty() and Moat.garage(world, c, t)
 
 
 ## 지금 자리에서 앞뒤 끝이 이 칸에 걸쳐 있는지

@@ -2759,6 +2759,10 @@ func _ground_cell(x: int, y: int) -> bool:
 		# 칸마다 조금씩 다른 얼룩덜룩함. 옆 칸과 부드럽게 이어지게 넓은 무늬도 섞어요.
 		col = col.darkened(float(h & 15) * 0.005 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.03 + 0.06)
 	if Art.ready():
+		if not world.slabs.is_empty() and world.slabs.get(Vector2i(x, y), {}).has("moat"):
+			_ground_art(x, y, pts, "~", false, false, h)
+			Moat.draw(self, x, y)
+			return true
 		_ground_art(x, y, pts, tile, paved, inside, h)
 		return true
 	_m.poly(pts, col)

@@ -20,6 +20,8 @@ const PIECES := {
 	"rail": {"name": "나무 울타리", "hp": 90.0, "see": true, "low": true}, "gate": {"name": "울타리 문", "hp": 80.0, "see": true, "low": true, "leaf": true},
 	"yard": {"name": "널담", "hp": 150.0, "mid": true}, "mesh": {"name": "철망 담", "hp": 170.0, "see": true, "mid": true, "mend": {"wire": 1}, "back": {"wire": 1, "scrap": 1}},
 	"ygate": {"name": "널대문", "hp": 150.0, "mid": true, "leaf": true},
+	"shutter": {"name": "차고 셔터", "hp": 420.0, "leaf": true, "mend": {"scrap": 2}, "back": {"scrap": 4, "part": 1}},
+	"draw": {"name": "도개교", "hp": 300.0, "mid": true, "mend": {"plank": 2, "nails": 2}, "back": {"plank": 4, "rope": 1}},
 }
 ## 담 위에 얹는 것. hp = 얼마나 버티는지, cost = 새로 얹는 데 드는 것
 const TOPS := {"wire": {"name": "철조망", "hp": 70.0}, "glass": {"name": "유리 조각", "hp": 48.0}}
@@ -30,7 +32,7 @@ const MATS := {
 	"brick": {"name": "벽돌", "hp": 3.4, "secs": 2.2, "burn": 0.0, "col": Color("a05a48"), "mend": {"brick": 2, "mortar": 1}, "back": {"brick": 4}},
 	"con": {"name": "콘크리트", "hp": 5.5, "secs": 2.8, "burn": 0.0, "col": Color("a3a39c"), "mend": {"mortar": 1}, "back": {"rebar": 1}},
 }
-const SECS := {"wall": 5.0, "window": 6.0, "door": 7.0, "rail": 2.5, "gate": 4.0, "yard": 4.0, "mesh": 5.0, "ygate": 7.0, "top": 5.0, "floor": 3.0, "pier": 5.0, "roof": 5.0, "stair": 9.0, "plate": 6.0, "M": 14.0}
+const SECS := {"wall": 5.0, "window": 6.0, "door": 7.0, "rail": 2.5, "gate": 4.0, "yard": 4.0, "mesh": 5.0, "ygate": 7.0, "shutter": 14.0, "draw": 22.0, "top": 5.0, "floor": 3.0, "pier": 5.0, "roof": 5.0, "stair": 9.0, "plate": 6.0, "M": 14.0}
 const ALL: Array[Dictionary] = [
 	{"id": "c:wall", "name": "판자벽", "cost": {"plank": 3, "nails": 4}, "zone": false, "desc": "바라보는 쪽 칸 끝에 세운다. 망치가 있어야 한다"},
 	{"id": "c:window", "name": "창 낸 벽", "cost": {"plank": 3, "nails": 6}, "zone": false, "desc": "밖을 내다보고 쏠 수 있다. 급하면 넘어 다닌다"},
@@ -60,6 +62,9 @@ const ALL: Array[Dictionary] = [
 	{"id": "c:yard.con", "name": "콘크리트담", "cost": {"mortar": 2, "rebar": 1}, "zone": false, "desc": "떼로 두드려도 한참 버틴다"},
 	{"id": "c:mesh", "name": "철망 담", "cost": {"wire": 2, "scrap": 2}, "zone": false, "desc": "너머가 보이고, 쏠 수도 있다"},
 	{"id": "c:ygate", "name": "널대문", "cost": {"plank": 4, "nails": 6, "scrap": 1}, "zone": false, "desc": "담에 다는 문. 차도 드나든다"},
+	{"id": "c:shutter", "name": "차고 셔터", "cost": {"scrap": 8, "part": 2, "nails": 4}, "zone": false, "desc": "전기가 들어오면 내가 모는 차를 알아보고 저절로 말려 올라간다. 여느 문처럼 손으로도 연다"},
+	{"id": "c:moat", "name": "해자", "cost": {}, "zone": false, "desc": "삽으로 땅을 파면 물이 고인다. 빠진 놈은 허우적거리느라 아주 느려진다. 판 데를 다시 짚으면 메운다"},
+	{"id": "c:bridge", "name": "도개교", "cost": {"plank": 8, "log": 2, "nails": 10, "rope": 2}, "zone": false, "desc": "해자 세 칸까지 건너는 다리. 기둥 곁에서 들어 올리고 내린다"},
 	{"id": "c:wire", "name": "철조망 얹기", "cost": {"barbwire": 1}, "zone": false, "desc": "울타리나 담 위에 감는다. 타고 넘던 놈이 걸려 떨어진다"},
 	{"id": "c:glass", "name": "유리 조각 박기", "cost": {"glassbottle": 2, "mortar": 1}, "zone": false, "desc": "벽돌담이나 콘크리트담 위에 박는다. 넘어오긴 해도 크게 다친다"},
 	{"id": "c:pier", "name": "잔교", "cost": {"plank": 3, "nails": 3, "log": 1}, "zone": false, "desc": "물 위에 말뚝을 박고 널을 깐다. 뭍에서부터 한 칸씩 이어 나간다"},
@@ -280,6 +285,12 @@ static func build(p: Player, item: Dictionary) -> void:
 	var m := cut(item["id"])[1]
 	var world := p.world
 	if p.busy_hands():
+		return
+	if id in ["moat", "bridge"]:
+		if id == "bridge" and Moat.at_hand(p) != NONE:
+			_pry(p, "draw", world.cell_of(p.position) + p.facing)
+			return
+		Moat.build(p, item, id)
 		return
 	var tool := "trowel" if m in ["brick", "con"] or id == "glass" else "hammer"
 	if not Bench.has_tool(p, tool):
@@ -572,6 +583,8 @@ static func pull(world: WorldMap, e: Vector3i, fall := true) -> void:
 	if b.is_empty():
 		return
 	world.built.erase(e)
+	if b["id"] == "draw":
+		Moat.drop(world, e, b)
 	if b.has("at"):
 		var at: Vector2i = b["at"]
 		var s := world._sector_at(at)
@@ -788,6 +801,8 @@ static func action(p: Player) -> Dictionary:
 	if not kind.has("see") and not kind.has("mid") or not world.barred(here, p.facing):
 		return {}
 	var low := kind.has("low")
+	if b["id"] == "draw":
+		return {}
 	if b.has("top"):
 		return {"kind": "blocked", "msg": "위에 얹은 %s 때문에 못 넘는다" % TOPS[b["top"]]["name"], "hint": ""}
 	if kind.has("mid"):
@@ -1005,8 +1020,14 @@ static func draw_piece(v: IsoView, e: Vector3i, b: Dictionary, tall: bool, insid
 		if shut:
 			_draw_top(m, b, foot, slope, 28.0, tint)
 		return
+	if b["id"] == "draw":
+		Moat.draw_gate(v, e, b, alpha)
+		return
 	if kind.has("mid"):
 		_draw_yard(v, e, b, tall, inside, alpha, tint, wood, foot, slope, salt, shut)
+		return
+	if b["id"] == "shutter":
+		Moat.draw_shutter(v, e, b, foot, slope, tall, alpha, dim)
 		return
 	var up := Vector2(0, -(HIGH if tall else STUB))
 	if not tall:
@@ -1244,7 +1265,7 @@ static func draw_ghost(v: IsoView, item: Dictionary) -> bool:
 	var e := key(here, p.facing)
 	var front := here + p.facing
 	var had: bool = v.world.built.has(e) and (id == "plate" or TOPS.has(id) and no_top(v.world, e, id) == "" or PIECES.has(id)) or v.world.slabs.get(front, {}).has(id)
-	var ok: bool = Masonry.can(p, item["cost"]) and (had or id != "plate" and not TOPS.has(id) and why_not(p, id) == "")
+	var ok: bool = Masonry.can(p, item["cost"]) and (had or id != "plate" and not TOPS.has(id) and (Moat.why_not(p, id) if id in ["moat", "bridge"] else why_not(p, id)) == "")
 	var col := Color(1.0, 0.75, 0.3) if had else (Color("dff2df") if ok else Color(1.0, 0.45, 0.4))
 	if PIECES.has(id) and not had:
 		draw_piece(v, e, {"id": id, "hp": PIECES[id]["hp"] * MATS[m]["hp"], "plate": 0.0, "m": m}, true, false, 0.45, col)

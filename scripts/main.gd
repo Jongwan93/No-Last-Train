@@ -59,6 +59,7 @@ var residents: Node
 var raiders: Node
 var wildlife: Wildlife            # 짐승들
 var locks: Locks                  # 잠긴 문과 차, 경보기
+var moat: Moat                     # 해자와 도개교, 차고 셔터
 var watch: Nightwatch             # 투광등과 마당등, 경보 종
 var doors: Doors                  # 빗장과 철문, 저절로 열리는 문
 var lock_panel: LockPanel
@@ -274,6 +275,10 @@ func _ready() -> void:
 	locks.on = not skip_intro and not test_map
 	add_child(locks)
 	player.locks = locks
+	moat = Moat.new()
+	moat.world = world
+	moat.player = player
+	add_child(moat)
 	watch = Nightwatch.new()
 	watch.world = world
 	watch.player = player
@@ -1064,6 +1069,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					elif player.near_door.x < 0 and Lumber.use(player):
 						pass
 					elif player.near_door.x < 0 and Masonry.use(player):
+						pass
+					elif Moat.use(player):
 						pass
 					elif player.near_door.x < 0 and Cellar.dig(player):
 						pass

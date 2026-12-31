@@ -220,7 +220,7 @@ func water_near() -> String:
 	var here := world.cell_of(player.position)
 	if world.floors.now == 0:
 		for dir: Vector2i in WorldMap.DIRS:
-			if world.tile_at(here + dir) == "~":
+			if world.tile_at(here + dir) == "~" or Moat.wet(world, here + dir):
 				return "river"
 	return ""
 
@@ -545,6 +545,8 @@ class DryAsk extends Ask:
 func fish() -> String:
 	if water_near() != "river":
 		return "물가에서만 할 수 있다"
+	if not WorldMap.DIRS.any(func(d: Vector2i) -> bool: return world.tile_at(world.cell_of(player.position) + d) == "~"):
+		return "내가 판 해자다. 고기가 살 리 없다"
 	_cast()
 	return "낚싯줄을 던졌다. 가만히 기다린다"
 

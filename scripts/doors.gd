@@ -71,6 +71,8 @@ static func why_not(p: Player, id: String) -> String:
 		return "문을 바라보고 해야 한다"
 	if w.is_settlement(c) or w.grilles.has(c) or c.y < 0:
 		return "손댈 수 있는 문이 아니다"
+	if Moat.shutter(w, c):
+		return "셔터에는 아무것도 못 단다"
 	if p.locks != null and p.locks.locked(c):
 		return "잠긴 문이다. 열고 나서 해야 한다"
 	var f := of(w, c)

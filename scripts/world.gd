@@ -1139,6 +1139,8 @@ func rise_at(cell: Vector2i) -> float:
 
 ## 이 자리의 물 깊이 (0 ~ 1. 1이면 가슴까지). 집 안과 땅속에는 안 차요. roofed = 지붕 밑도 셈하는지
 func depth_at(pos: Vector2, roofed := false) -> float:
+	if not slabs.is_empty() and not deep and Moat.wet(self, cell_of(pos)):
+		return Moat.DEPTH
 	if flood <= 0.0 or deep or pos.y < 0.0:
 		return 0.0
 	var c := cell_of(pos)
@@ -1149,6 +1151,8 @@ func depth_at(pos: Vector2, roofed := false) -> float:
 
 ## 물이나 눈 때문에 걸음이 얼마나 느려지는지 (1 = 그대로)
 func mire(pos: Vector2) -> float:
+	if not slabs.is_empty() and not deep and Moat.wet(self, cell_of(pos)):
+		return Moat.MIRE
 	if flood > 0.0:
 		return 1.0 - 0.6 * depth_at(pos)
 	if drift > 0.0 and not deep and roof_of(cell_of(pos)) <= 0:

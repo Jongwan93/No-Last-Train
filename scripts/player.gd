@@ -515,7 +515,7 @@ func _process(delta: float) -> void:
 					else:
 						hint = Lumber.hint(self) if Lumber.hint(self) != "" else Masonry.hint(self)
 						if hint == "":
-							hint = Cellar.hint(self)
+							hint = Cellar.hint(self) if Cellar.hint(self) != "" else Moat.hint(self)
 						if hint == "":
 							hint = Woods.hint(self)
 		if near_kind == "" and near_vehicle == null and near_pet == null and Snares.near(self) != Snares.NONE:

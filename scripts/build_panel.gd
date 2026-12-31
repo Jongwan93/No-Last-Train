@@ -29,7 +29,7 @@ static func cat_of(b: Dictionary) -> String:
 	if b.has("cat"):
 		return b["cat"]
 	if one.begins_with("c:"):
-		return "home" if Carpentry.cut(one)[0] in ["wall", "window", "door", "floor", "roof", "stair"] else "yard"
+		return "home" if Carpentry.cut(one)[0] in ["wall", "window", "door", "shutter", "floor", "roof", "stair"] else "yard"
 	if one.begins_with("d:"):
 		return "door"
 	if one.begins_with("i:"):
@@ -105,6 +105,9 @@ static func pics(one: String) -> Array:
 			"door": return [pre + "wall_0", "own_leaf"]
 			"wall", "window", "rail", "floor", "roof", "plate": return [pre + p[0] + "_0"]
 			"pier": return ["own_floor_1"]
+			"shutter": return ["own_leaf_slide"]
+			"moat": return ["h_moat/0"]
+			"bridge": return ["h_bridge/0"]
 			"gate": return ["own_gate"]
 			"mesh", "ygate": return ["own_" + p[0]]
 			"yard": return [pre + "yard_0"]
@@ -291,7 +294,7 @@ static func tools(one: String) -> Array:
 		return [Doors.TOOL[one.substr(2)]]
 	if one.begins_with("i:"):
 		return ["hammer"] if one.begins_with("i:hang") or one in ["i:wall.panel", "i:floor.oak", "i:floor.walnut"] else []
-	if one in ["s:pit", "u:hatch", "u:shaft"]:
+	if one in ["s:pit", "u:hatch", "u:shaft", "c:moat"]:
 		return ["shovel"]
 	if one.begins_with("c:") or one == "M":
 		return ["trowel"] if Carpentry.cut(one)[1] in ["brick", "con"] or one == "c:glass" else ["hammer"]

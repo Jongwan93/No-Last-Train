@@ -199,7 +199,7 @@ func _survey(key: Vector2i) -> Image:
 
 ## 물에 잠긴 만큼 내려앉히고 물 밑은 잘라내요. from = 방금 그린 그림이 시작한 자리 (iso_view.gd)
 func wade(v: IsoView, node: Node2D, from: int) -> void:
-	if world.flood < 0.05 or node.get("lift") != null and float(node.lift) > 0.2 or int(node.get("level") if node.get("level") != null else 0) > 0:
+	if world.flood < 0.05 and (world.slabs.is_empty() or not Moat.wet(world, world.cell_of(node.position))) or node.get("lift") != null and float(node.lift) > 0.2 or int(node.get("level") if node.get("level") != null else 0) > 0:
 		return
 	var depth := world.depth_at(node.position)
 	if depth < 0.06 or v._m.cols.size() <= from:
