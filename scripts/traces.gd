@@ -95,7 +95,7 @@ const THINGS := {
 	# 지하철 (subway.gd)
 	"mrail": {"name": "난간", "solid": true, "fixed": true, "sheer": true, "turn": true}, "msign": {"name": "지하철 입구", "solid": true, "fixed": true, "sheer": true, "turn": true},
 	"manhole": {"flat": true, "fixed": true},
-	# 지하 연구소 (lab.gd): 마룻바닥의 뚜껑, 나선 계단의 난간, 카드로 여는 쇠문
+	# 지하 연구소 (lab.gd): 마룻바닥의 뚜껑, 계단통의 난간, 카드로 여는 쇠문
 	# 동쪽 다리 (crossing.gd)
 	"spanrail": {"name": "다리 난간", "solid": true, "fixed": true, "sheer": true}, "spanphone": {"name": "인터폰", "solid": true, "fixed": true, "sheer": true}, "dawncase": {"name": "서리 낀 통", "fixed": true},
 	"spangate": {"name": "다리의 문", "solid": true, "high": true, "up": 88.0, "sheer": true, "fixed": true, "turn": true}, "spangateopen": {"name": "열린 다리의 문", "fixed": true, "turn": true},

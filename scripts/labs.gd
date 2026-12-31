@@ -159,11 +159,9 @@ func lights(out: Array[Array]) -> void:
 		out.append([world.center_of(o + Vector2i(31, 4)), Color(1.0, 0.72, 0.42), 0.5, 1.0])
 		for c: Vector2i in [Vector2i(20, 13), Vector2i(31, 13), Vector2i(43, 13), Vector2i(8, 8), Vector2i(56, 8)]:
 			out.append([world.center_of(o + c), Color(1.0, 0.95, 0.82), 0.4, 1.4])
-		for k in 8:
-			var f := 0.1 + k * 0.34
-			var p := Lab.EYE + Vector2(sin(f * TAU), -cos(f * TAU)) * (Lab.R0 - Lab.PITCH * (f + 0.2))
-			out.append([(Vector2(o) + p) * WorldMap.TILE, Color(0.8, 0.95, 1.0), 0.42, 1.0])
-		out.append([(Vector2(o) + Lab.EYE) * WorldMap.TILE, col, 0.7, 1.4])
+		for j in range(1, Lab.FLIGHTS):
+			out.append([(Vector2(o) + Vector2(Lab.pad(j).get_center())) * WorldMap.TILE, col.lerp(Color.WHITE, 0.4), 0.42, 1.0])
+		out.append([(Vector2(o) + Vector2(Lab.FOYER.get_center())) * WorldMap.TILE, col, 0.7, 1.4])
 	else:
 		# 여덟 칸마다 천장등 하나. 가끔 하나는 껌벅거려요
 		var g := Vector2i(floori(at.x / 9.0), floori(at.y / 9.0))
@@ -190,3 +188,14 @@ func from_save(d: Dictionary) -> void:
 		opened[int(i)] = true
 	for i: Variant in d.get("sure", []):
 		sure[int(i)] = true
+	_settle.call_deferred()
+
+
+## 나선 계단이던 때에 계단에서 저장했으면 지금은 허공이에요. 맨 위 층계참으로 옮겨요
+func _settle() -> void:
+	var key := world.sector_key(world.cell_of(player.position))
+	if not Lab.is_gate(key):
+		return
+	world.focus(player.position)
+	if not world.walkable(world.cell_of(player.position), 0):
+		player.position = world.center_of(key * 64 + Lab.STAIR)

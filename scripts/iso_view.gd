@@ -455,7 +455,7 @@ func yaw(n: Node2D) -> Vector2:
 
 func _update_sight(delta: float) -> void:
 	sight.on = not player.dead and not player.flying
-	_murk = move_toward(_murk, 1.0 if sight.on else 0.0, delta * 3.0)
+	_murk = move_toward(_murk, 1.0 if sight.on and not (world.relief is LabRelief and world.relief.open(world.cell_of(player.position))) else 0.0, delta * 3.0)
 	# 탈것 안에서는 거울이 있으니까 뒤도 보여요. look은 화면 기준이라 게임 좌표로 바꿔요.
 	var l := yaw(player)
 	var facing := Vector2(l.x + l.y, l.y - l.x) if player.vehicle == null else Vector2.ZERO
@@ -752,6 +752,8 @@ func _strips(car: Vehicle) -> Array:
 ## 지도 전체를 뒤에서 앞으로 그려요.
 func _draw_layer() -> void:
 	_m = _batch
+	if _alp is LabRelief:
+		(_alp as LabRelief).show(self)
 	if world.floors.now == 0:
 		_draw_glow()
 	_draw_traps()
@@ -1614,7 +1616,7 @@ func _wall_seen(cell: Vector2i) -> bool:
 
 ## 높은 곳에서 내려다보는 중이라 시야에 가려지는 것이 없는지
 func _see_all() -> bool:
-	return player.level > 0 or player.flying or (world.floors.now > 0 and not _within)
+	return player.level > 0 or player.flying or (world.floors.now > 0 and not _within) or _murk <= 0.0 and _alp is LabRelief
 
 
 ## 나를 가리는 높은 건물은 아래층만 낮게, 비쳐 보이게 남겨요.
@@ -4001,8 +4003,8 @@ func _deep_ground(x: int, y: int, tile: String) -> void:
 	if Sewer.is_water(code):
 		Sewer.water(self, x, y, pts, code)
 		return
-	if code == Lab.SPIRAL:
-		return                       # 나선 계단은 부채꼴 조각으로 (lab_relief.gd)
+	if code == Lab.STAIRS:
+		return                       # 계단통은 통째로 (lab_relief.gd의 show)
 	var tint := Color(String(look["tint"]))
 	tint = tint.darkened(0.04 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.03)
 	var mine := world.is_my_zone(Vector2i(x, y))

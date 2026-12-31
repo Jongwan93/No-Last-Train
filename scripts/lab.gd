@@ -3,7 +3,7 @@ extends RefCounted
 ## 마을 다섯 곳 밑의 지하 연구소. 좀비 바이러스가 여기서 나왔어요.
 ## 땅 위에는 마을에서 조금 떨어진 허름한 집(hovel) 한 채뿐이고, 그 집의 가구 밑에 뚜껑이 있어요 (labs.gd).
 ## 땅속의 자리는 지하철이 쓰는 줄(-340 ~ -5)과 지도 사이의 빈 네 줄 가운데 y = -3 이에요. 연구소마다 구역 셋:
-##   들머리   지하실 → 철문 → 군인들의 초소 → 나선 계단      본동   구역 둘을 이어 붙인 128×64칸
+##   들머리   지하실 → 철문 → 군인들의 초소 → 계단통      본동   구역 둘을 이어 붙인 128×64칸
 ## 본동의 방은 연구소마다 길의 모양(HALLS)이 다르고, 길 옆에 방을 채워 넣어요. 두 구역이 같은 계산을 두 번 해서 제 칸만 가져가요.
 ## 이 파일은 다른 스레드에서도 돌아가니까 노드를 건드리면 안 돼요.
 
@@ -11,7 +11,7 @@ const S := 64
 const ROW := -3
 const COUNT := 5
 const FIRST := 80                    # 바닥의 종류 (Sector.paving)
-enum { CELLAR = 80, GUARD, SPIRAL, HALL_A, HALL_B, HALL_C, HALL_D, HALL_E, CLEAN, RED, DARK, GREEN, ARMS, QUARTER, CORE }
+enum { CELLAR = 80, GUARD, STAIRS, HALL_A, HALL_B, HALL_C, HALL_D, HALL_E, CLEAN, RED, DARK, GREEN, ARMS, QUARTER, CORE }
 const LOOKS := [
 	{"floor": "floor_bare", "tint": "6e5c48", "wall": "tunnel", "paint": "5d5043", "cap": "2a241d"},
 	{"floor": "floor_bare", "tint": "8d9184", "wall": "labarmy", "paint": "7c8470", "cap": "33382c"},
@@ -62,14 +62,16 @@ const WHO := {"tanks": ["glass", "spitter", "doctor"], "chem": ["doctor", "suit"
 	"feed": ["hunter", "doctor", "spitter"], "surgery": ["patient", "doctor", "screamer"], "range": ["heavy", "soldier", "soldier"], "guard": ["soldier", "heavy", "soldier"], "power": ["suit", "spitter", "soldier"],
 	"server": ["glass", "suit", "doctor"], "archive": ["doctor", "screamer", "suit"], "armory": ["heavy", "heavy", "soldier"], "chief": ["heavy", "screamer", "doctor"], "wash": ["suit", "soldier", "suit"], "core": ["heavy", "hunter", "spitter"]}
 
-## 나선 계단: 한가운데(들머리 구역 안의 칸), 바깥 반지름, 고리 사이, 몇 바퀴, 한 바퀴의 깊이(화면의 픽셀)
-const EYE := Vector2(32, 42)
-const R0 := 20.0
-const PITCH := 4.5
-const TURNS := 2.75
-const DROP := 30.0
-const LIP := 0.32                     # 고리의 바깥쪽에서 윗단이 떨어지는 폭 (고리 사이의 몫)
-const DEPTH := DROP * TURNS
+## 계단통: 아파트 비상계단처럼 좁은 층계참마다 꺾이며 내려가요 (그림과 높이는 lab_relief.gd)
+const STAIR := Vector2i(18, 20)       # 맨 위 층계참의 자리 (들머리 구역 안의 칸)
+const RUN := 3.0                      # 계단 한 줄의 길이 (칸)
+const FLIGHTS := 14                   # 줄의 수 = 층의 수
+const FALL := 60.0                    # 한 줄이 내려가는 깊이 (화면의 픽셀)
+const DEPTH := FALL * FLIGHTS
+const FOYER := Rect2i(53, 55, 8, 7)   # 맨 밑의 방
+const HOLE := Vector2i(57, 58)        # 그 바닥에서 본동으로 내려가는 구멍
+## 층계참의 구석에 놓인 것 (연구소마다 다르게)
+const CORNERS: Array[Array] = [["lbtank", "lbbarrel"], ["lbbarrel", "lbcrate"], ["lbtankb", "lbcrate"], ["lbcrate", "lbbarrel"], ["lbcryo", "lbfridge"]]
 
 static var homes: Array[Vector2i] = []      # 연구소 → 그 위의 허름한 집 (지금 지도의 것. Subway.above가 물어봐요)
 
@@ -98,7 +100,7 @@ static func slot_at(cell: Vector2i) -> int:
 	return slot_of(Vector2i(cell.x >> 6, cell.y >> 6))
 
 
-## 들머리(지하실부터 나선 계단까지)인지
+## 들머리(지하실부터 계단통까지)인지
 static func is_gate(key: Vector2i) -> bool:
 	return slot_of(key) >= 0 and posmod(key.x - 6, 8) == 0
 
@@ -230,14 +232,14 @@ static func place_name(plan: Region, key: Vector2i) -> String:
 
 # ---------------------------------------------------------------- 오르내리는 곳
 
-## 지하실의 사다리와 나선 계단 밑의 계단, 본동 로비의 계단
+## 지하실의 사다리와 계단통 밑의 계단, 본동 로비의 계단
 static func ladder_cell(i: int) -> Vector2i:
 	return gate_key(i) * S + Vector2i(29, 2)
 
 
 static func holes(i: int) -> Array[Vector2i]:
 	var o := gate_key(i) * S
-	return [o + Vector2i(31, 42), o + Vector2i(32, 42)]
+	return [o + HOLE, o + HOLE + Vector2i.RIGHT]
 
 
 static func ups(plan: Region, i: int) -> Array[Vector2i]:
@@ -252,7 +254,7 @@ static func gate_cells(i: int) -> Array[Vector2i]:
 	return [o + Vector2i(31, 7), o + Vector2i(32, 7)]
 
 
-## 나선 계단 밑과 로비를 잇는 계단의 건너편. 아니면 (-1, -1)
+## 계단통 밑과 로비를 잇는 계단의 건너편. 아니면 (-1, -1)
 static func partner(plan: Region, stair: Vector2i) -> Vector2i:
 	var i := slot_at(stair)
 	if i < 0 or i >= plan.labs.size():
@@ -264,40 +266,18 @@ static func partner(plan: Region, stair: Vector2i) -> Vector2i:
 	return a[b.find(stair)] if stair in b else Vector2i(-1, -1)
 
 
-# ---------------------------------------------------------------- 나선 계단의 모양
+# ---------------------------------------------------------------- 계단통의 모양
 
-## 한가운데에서 (dx, dy)만큼 떨어진 자리: [몇 바퀴째의 깊이(바퀴), 윗단에서 떨어지는 면인지(0 ~ 1, 아니면 -1)]
-static func turn_at(dx: float, dy: float) -> Vector2:
-	var r := sqrt(dx * dx + dy * dy)
-	if r >= R0:
-		return Vector2(0, -1)
-	var f := fposmod(atan2(dx, -dy) / TAU, 1.0)      # 북쪽에서 시계 방향으로
-	var u := (R0 - r) / PITCH - f
-	if u < 0.0:
-		return Vector2(0, -1)
-	var k := floorf(u)
-	var cur := minf(k + f, TURNS)
-	var was := clampf(k - 1.0 + f, 0.0, TURNS)
-	var part := u - k
-	if part < LIP and cur - was > 0.04:
-		return Vector2(lerpf(was, cur, part / LIP), part / LIP)
-	return Vector2(cur, -1)
+## j째 층계참 (0 = 초소와 같은 높이, FLIGHTS = 맨 밑)
+static func pad(j: int) -> Rect2i:
+	var step := int(RUN) + 2
+	return Rect2i(STAIR + Vector2i.ONE * step * (j / 2) + Vector2i(step * (j & 1), 0), Vector2i(2, 2))
 
 
-static func height(dx: float, dy: float) -> float:
-	return DEPTH - DROP * turn_at(dx, dy).x
-
-
-## 난간이 선 칸인지 (윗단에서 떨어지는 면)
-static func railed(x: int, y: int) -> bool:
-	var d := Vector2(x + 0.5, y + 0.5) - EYE
-	var t := turn_at(d.x, d.y)
-	if t.y < 0.0:
-		return false
-	var f := fposmod(atan2(d.x, -d.y) / TAU, 1.0)
-	var u := (R0 - d.length()) / PITCH - f
-	var fall := minf(floorf(u) + f, TURNS) - clampf(floorf(u) - 1.0 + f, 0.0, TURNS)
-	return fall > 0.22
+## n째 계단 (1부터). 홀수는 +x로, 짝수는 +y로 내려가요
+static func leg(n: int) -> Rect2i:
+	var from := pad(n - 1).position
+	return Rect2i(from + Vector2i(2, 0), Vector2i(int(RUN), 2)) if n & 1 else Rect2i(from + Vector2i(0, 2), Vector2i(2, int(RUN)))
 
 
 # ---------------------------------------------------------------- 들머리
@@ -336,15 +316,18 @@ static func _gatehouse(s: Sector, rng: RandomNumberGenerator, one: Dictionary, i
 	for c: Vector2i in [Vector2i(13, 11), Vector2i(13, 16), Vector2i(50, 11), Vector2i(50, 16)]:
 		s.tiles[c.y * S + c.x] = "d"
 		s.paving[c.y * S + c.x] = GUARD
-	for y in S:
+	_fill(s, Rect2i(STAIR.x, STAIR.y - 1, 2, 1), GUARD)
+	for j in FLIGHTS + 1:
+		_fill(s, pad(j), STAIRS)
+		if j > 0:
+			_fill(s, leg(j), STAIRS)
+	_fill(s, FOYER, STAIRS)
+	# 계단의 바깥 끝에는 난간. 벽 쪽은 허공이 아니라 벽이에요
+	for y in range(STAIR.y, S):
 		for x in S:
-			if Vector2(x + 0.5, y + 0.5).distance_to(EYE) < R0:
+			if not LabRelief.on_path(x, y) and (LabRelief.on_path(x, y - 1) and not FOYER.has_point(Vector2i(x, y - 1)) or LabRelief.on_path(x - 1, y) and not FOYER.has_point(Vector2i(x - 1, y))):
 				s.tiles[y * S + x] = "f"
-				s.paving[y * S + x] = SPIRAL
-	_fill(s, Rect2i(30, 19, 4, 4), GUARD)
-	for y in S:
-		for x in S:
-			if s.paving[y * S + x] == SPIRAL and s.tiles[y * S + x] == "f" and railed(x, y):
+				s.paving[y * S + x] = STAIRS
 				Traces.put(s, Vector2i(s.ox + x, s.oy + y), "labrail")
 	# 지하실
 	Plants.put(s, ladder_cell(i), "ladderup")
@@ -363,7 +346,7 @@ static func _gatehouse(s: Sector, rng: RandomNumberGenerator, one: Dictionary, i
 		_put(s, q.x, q.y, "nest", 0)
 	for q: Vector2i in [Vector2i(16, 12), Vector2i(17, 12), Vector2i(47, 12), Vector2i(46, 12)]:
 		_put(s, q.x, q.y, "crates", 0)
-	_big(s, 18, 17, "lbconsole")
+	_big(s, 22, 17, "lbconsole")
 	_big(s, 44, 17, "lbconsole")
 	_big(s, 15, 17, "lbcrate")
 	_big(s, 48, 17, "lbcrate")
@@ -385,15 +368,20 @@ static func _gatehouse(s: Sector, rng: RandomNumberGenerator, one: Dictionary, i
 	for q: Vector2i in [Vector2i(52, 14), Vector2i(54, 14), Vector2i(56, 14), Vector2i(59, 14), Vector2i(59, 17), Vector2i(57, 18)]:
 		_big(s, q.x, q.y, "lbcrate" if (q.x + q.y) % 3 else "lbbarrel")
 	_furn(s, rng, 52, 18, "pallet")
-	for q: Vector2i in [Vector2i(35, 38), Vector2i(36, 39), Vector2i(34, 37)]:
-		_big(s, q.x, q.y, "lbcrate" if q.x == 35 else "lbbarrel")
-	# 나선 계단 밑: 본동으로 내려가는 계단
+	# 층계참의 바깥 구석에 쌓아 둔 것 (지나갈 자리는 남아요)
+	for j in range(1, FLIGHTS):
+		if Region._hash(j * 5 + one["theme"], i * 3 + 1) % 3 == 0:
+			var q := pad(j).position + (Vector2i(1, 0) if j & 1 else Vector2i(0, 1))
+			_big(s, q.x, q.y, CORNERS[one["theme"]][j % 2])
+	for q: Vector2i in [Vector2i(54, 60), Vector2i(60, 56), Vector2i(60, 60)]:
+		_big(s, q.x, q.y, "lbcrate" if q.y == 60 else "lbbarrel")
+	# 계단통 밑: 본동으로 내려가는 계단
 	for c in holes(i):
 		s.set_tile(c, "v")
 		s.things[c] = {"id": "mhole", "rot": 0, "n": 0}
 		s.things.erase(c + Vector2i.DOWN)
 		s.things[c + Vector2i.DOWN] = {"id": "mstep", "rot": 0}
-	for q: Vector2i in [Vector2i(20, 16), Vector2i(33, 16), Vector2i(42, 12), Vector2i(31, 21), Vector2i(48, 40), Vector2i(15, 44), Vector2i(33, 57)]:
+	for q: Vector2i in [Vector2i(20, 16), Vector2i(33, 16), Vector2i(42, 12), pad(3).position, leg(6).position, pad(9).position, pad(12).position + Vector2i.RIGHT, Vector2i(56, 61)]:
 		Subway._dead(s, rng, q.x, q.y)
 	_note(s, 56, 7, GATE_NOTES[one["theme"]])
 	_note(s, 7, 8, BUNK_NOTES[i % BUNK_NOTES.size()])
@@ -402,12 +390,21 @@ static func _gatehouse(s: Sector, rng: RandomNumberGenerator, one: Dictionary, i
 		_foe(s, q[0], q[1], "soldier")
 	_foe(s, 32, 17, "heavy")
 	_foe(s, 58, 8, "heavy")
-	for k in 13:
-		var f := 0.16 + k * 0.2                       # 계단을 따라 몇 바퀴째
-		var r := R0 - PITCH * (f + LIP + 0.34)
-		var at := EYE + Vector2(sin(f * TAU), -cos(f * TAU)) * r
-		_foe(s, int(at.x), int(at.y), "heavy" if k % 5 == 4 else "soldier")
+	for n in range(2, FLIGHTS + 1):                   # 계단마다 하나씩
+		var at := leg(n).position + (Vector2i(1, n % 3 / 2) if n & 1 else Vector2i(n % 3 / 2, 1))
+		_foe(s, at.x, at.y, "heavy" if n % 5 == 1 else "soldier")
+	_foe(s, 58, 60, "soldier")
 	Subway._shell(s)
+	# 계단통은 위아래가 다 뚫려 있어서 칸마다 벽을 세우지 않아요. 벽은 통째로 그려요 (lab_relief.gd)
+	for y in range(STAIR.y, S):
+		for x in S:
+			if s.tiles[y * S + x] == "w" and (y > STAIR.y or x > 13 and x < 50):
+				s.tiles[y * S + x] = " "
+
+
+## 나선 계단이던 때에 저장한 들머리인지 (world.gd의 _cook이 새로 지어요)
+static func stale(s: Sector, key: Vector2i) -> bool:
+	return is_gate(key) and s.tiles[STAIR.y * S + STAIR.x] != "f"
 
 
 static func _put(s: Sector, x: int, y: int, id: String, rot := 0) -> void:
