@@ -202,8 +202,8 @@ var _chest_front := Vector3.FORWARD
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0]
-	var only: Array = Array(args[1].split(",")) if args.size() > 1 else []       # 이 사람들만
-	var some: Array = Array(args[2].split(",")) if args.size() > 2 else []       # 이 동작들만
+	var only: Array = Array(args[1].split(",", false)) if args.size() > 1 else []       # 이 사람들만
+	var some: Array = Array(args[2].split(",", false)) if args.size() > 2 else []       # 이 동작들만
 	var half := PI / 8.0 if args.size() > 3 and args[3] == "half" else 0.0      # 8방향의 사이 방향만 구워요 (turns.py)
 	var looks: Dictionary = LOOKS.merged(_held_looks())
 	var shader := Shader.new()

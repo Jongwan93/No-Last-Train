@@ -256,6 +256,7 @@ func _paint() -> void:
 		if not _near.has(slot):
 			if _jobs.size() < 2:
 				_near[slot] = null
+				maps._share()        # 두 일꾼이 한꺼번에 나누려고 들지 않게 미리 해 둬요
 				_jobs[slot] = WorkerThreadPool.add_task(_detail.bind(slot))
 			continue
 		if not _jobs.has(slot) and _near[slot] is ImageTexture:

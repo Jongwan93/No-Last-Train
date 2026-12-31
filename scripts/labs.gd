@@ -95,7 +95,7 @@ func unlock(c: Vector2i) -> String:
 			continue
 		world.take_thing(q)
 		world.put_thing(q, {"id": "labgateopen", "rot": was.get("rot", 0), "need": was.get("need", ""), "end": was.get("end", false)})
-	Sfx.play("gate" if Sfx.has("gate") else "creak", world.center_of(c), -2.0, 0.7)
+	Sfx.play("creak", world.center_of(c), -2.0, 0.7)
 	world.make_noise(world.center_of(c), 380.0)
 	return "기계가 카드를 삼켰다. 연구소 안쪽 어딘가에서도 쇠문이 함께 풀렸다" if need == "redcard" else "초록 불이 들어오고 철문이 벽 속으로 밀려 들어간다"
 

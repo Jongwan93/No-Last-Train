@@ -37,6 +37,20 @@ func yard(m, w: int, h: int) -> Vector2i:
 						if not m.world.is_open(c + Vector2i(x, y)): good = false; break
 					if not good: break
 				if good: return c
+	# 동네에 빈터가 없으면 가까운 들판으로 가요
+	var plan: Region = m.world.plan; var k: Vector2i = m.world.sector_key(o)
+	for r in range(2, 30):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var q := k + Vector2i(dx, dy)
+				if maxi(absi(dx), absi(dy)) != r or not plan.has(q) or not Lab._free(plan, q) or plan.tree_density(q.x * 64 + 32, q.y * 64 + 32) > 8: continue
+				m.world.focus(m.world.center_of(q * 64 + Vector2i(32, 32)))
+				for y in range(12, 52 - h):
+					for x in range(12, 52 - w):
+						var c := q * 64 + Vector2i(x, y); var good := true
+						for i in w * h:
+							if not m.world.is_open(c + Vector2i(i % w, i / w)): good = false; break
+						if good: return c
 	return Vector2i(-1, -1)
 const FAR := Vector2(64 * 48 * 8, 0)
 func leave(m) -> void:

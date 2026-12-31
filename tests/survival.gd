@@ -155,7 +155,7 @@ func cars(m) -> void:
 	var old = Vehicle.new(); old.from_record({"id": "o", "kind": "car", "x": 0, "y": 0, "dir": 0, "fuel": 1, "hp": 1, "meter": 2.0, "trip": 1.0}); ok(old.keyed, "cars from old saves still start"); old.free()
 func lures(m) -> void:
 	quiet(m); var w = m.world; var p = m.player; var o := yard(m, 14, 6); p.position = w.center_of(o + Vector2i(1, 2)); p.in_safe_zone = false; await wait(0.2); quiet(m)
-	var z = m.make_zombie_at(w.center_of(o + Vector2i(13, 2))); z.look = Vector2(1, 0); await wait(0.1)
+	w._kept.clear(); var z = m.make_zombie_at(w.center_of(o + Vector2i(13, 2))); z.look = Vector2(1, 0); await wait(0.1)
 	p.set_process(false); w.darkness = 0.0; z.state = 0; z.target = z.position; z._wait = 99.0
 	for id in ["alarmclock", "firecracker", "noisemaker", "glassbottle", "airhorn"]: p.add_item(id, 2)
 	print(Items.use(p, "firecracker")); ok(p.throwing == "firecracker", "in hand")
