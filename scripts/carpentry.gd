@@ -502,6 +502,7 @@ static func hit(world: WorldMap, e: Vector3i, amount: float) -> bool:
 	var b: Dictionary = world.built.get(e, {})
 	if b.is_empty():
 		return false
+	world.jolted.emit(e, clampf(0.5 + amount / 30.0, 0.5, 2.0))
 	var had: float = b["plate"]
 	b["plate"] = maxf(0.0, had - amount)
 	b["hp"] -= maxf(0.0, amount - had)
@@ -726,7 +727,10 @@ class Look:
 					if _me == a - Vector2i(j, j) or j > 0 and (_me == a - Vector2i(j - 1, j) or _me == a - Vector2i(j, j - 1)):
 						tall = false
 			var from := v._m.cols.size()
+			var first := v._m.pts.size()
 			Carpentry.draw_piece(v, e, b, tall, under.has(c) or v.world.slabs.has(c) and not v.world.slabs.has(a))
+			if v.tremor.live.has(e):
+				v.tremor.sway(v._m, first, at.y, v.tremor.at(e))
 			if not v._see_all() and not v.sight.cell_seen(c) and not v.sight.cell_seen(a) and not v._floodlit(c):
 				v._dim_from(from, 1.0 - 0.7 * v._dusk())
 

@@ -236,14 +236,23 @@ func draw_row(d: int) -> void:
 		_put(c, e[1], e[2], tall, maxf(lit, 0.13))
 
 
+## 지금 만드는 문의 흔들림, 열린 정도(-1이면 가만히 있음), 상한 정도 (tremor.gd)
+var _shake := 0.0
+var _turn := -1.0
+var _hurt := 0
+
 func _put(c: Vector2i, k: int, door: Vector2i, tall: bool, lit: float) -> void:
 	var key := Vector3i(c.x, c.y, k)
 	var shut: bool = door.x >= 0 and world.tile_at(door) == "d"
-	var rev := (int(tall) + 2 * int(shut) + 4 * int(door.x >= 0) + 8 * int(v.lift_open == c) + 16 * int(world.broken_doors.has(door))) * 65536 + v._rev
+	_shake = v.tremor.at(door) if door.x >= 0 and not v.tremor.live.is_empty() else 0.0
+	_turn = v.tremor.turn(door) if door.x >= 0 and not v.tremor.turns.is_empty() else -1.0
+	_hurt = v.tremor.scars(door) if shut else 0
+	var rev := (32 * _hurt + int(tall) + 2 * int(shut) + 4 * int(door.x >= 0) + 8 * int(v.lift_open == c) + 16 * int(world.broken_doors.has(door))) * 65536 + v._rev
 	var made: IsoView.Mesh2 = _made.get(key)
-	if made == null or made.rev != rev:
+	var moving := _shake != 0.0 or _turn >= 0.0      # 흔들리거나 여닫히는 동안은 프레임마다 새로 만들어요
+	if made == null or made.rev != rev or moving:
 		made = IsoView.Mesh2.new()
-		made.rev = rev
+		made.rev = rev if not moving else -1
 		made.base = Vector2(v._ox, v._oy)
 		v._m = made
 		_build(c, k, door, shut, tall)
@@ -327,13 +336,48 @@ func _door(c: Vector2i, k: int, door: Vector2i, shut: bool, tall: bool, foot: Ve
 		m.line(foot + over, end + over, frame, 2.0)
 	else:
 		_box(c, k, 0.0, hinge, -THICK, THICK, 0.0, STUB, paint)
-	if shut:
+	if _turn >= 0.0 and not broken:
+		_swing(c, k, hinge, tall, leaf, look)
+	elif shut:
+		var face := Color.WHITE.darkened(0.0 if k == 0 else 0.2)
 		if tall:
-			var kind := "steel" if look.get("wall", "") in STEEL_ROOMS else "home"
-			m.face(Art.at("door_" + kind), foot, slope, 6.0, 0.0, Color.WHITE.darkened(0.0 if k == 0 else 0.2))
+			var e := Art.at("door_" + ("steel" if look.get("wall", "") in STEEL_ROOMS else "home"))
+			if _shake != 0.0:
+				m.face(e, foot, slope, 6.0, 0.0, Color(0.03, 0.03, 0.04))
+				Tremor.leaf(m, e, foot, slope, 6.0, _shake, 0.0, face)
+			else:
+				m.face(e, foot, slope, 6.0, 0.0, face)
+			if _hurt > 0:
+				var size: Vector2 = e[2]
+				var shake := _shake
+				Tremor.cracks(m, _hurt, door.x * 7 + door.y, func(u: float, z: float) -> Vector2:
+					return foot + Vector2(6.0 + u * size.x, (6.0 + u * size.x) * slope - z * size.y + shake * 2.1 * u))
 		else:
-			_box(c, k, hinge, 1.0 - hinge, -0.035, 0.035, 0.0, DOOR_H - 6.0, leaf)
+			var push := _shake * 0.045
+			_box(c, k, hinge, 1.0 - hinge, -0.035 + push, 0.035 + push, 0.0, DOOR_H - 6.0, leaf)
+			if _hurt > 0:
+				Tremor.cracks(m, _hurt, door.x * 7 + door.y, func(u: float, z: float) -> Vector2:
+					return _p(c, k, lerpf(hinge, 1.0 - hinge, u), 0.035 + push) - Vector2(0, z * (DOOR_H - 6.0)))
 	elif not broken:
 		_box(c, k, hinge, hinge + 0.07, 0.0, 0.62, 0.0, DOOR_H if tall else DOOR_H - 6.0, leaf)
 	if not tall:
 		_box(c, k, 1.0 - hinge, 1.0, -THICK, THICK, 0.0, STUB, paint)
+
+
+## 열리거나 닫히는 중인 문짝: 경첩을 축으로 돌아요
+func _swing(c: Vector2i, k: int, hinge: float, tall: bool, tone: Color, look: Dictionary) -> void:
+	var a := _turn * PI * 0.5
+	var u := hinge + 0.64 * cos(a)
+	var w := 0.62 * sin(a)
+	var up := Vector2(0, -(DOOR_H if tall else DOOR_H - 6.0))
+	var p := _p(c, k, hinge, 0.0)
+	var q := _p(c, k, u, w)
+	var shade := 0.2 * sin(a) + (0.0 if k == 0 else 0.12)
+	if tall:
+		var e := Art.at("door_" + ("steel" if look.get("wall", "") in STEEL_ROOMS else "home"))
+		var size: Vector2 = e[2]
+		v._m.quad(e, PackedVector2Array([p + up, q + up, q, p]), PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]), Color.WHITE.darkened(shade))
+	else:
+		v._m.poly(PackedVector2Array([p + up, q + up, q, p]), tone.darkened(shade))
+	v._m.line(q + up, q, tone.darkened(0.45), 2.2)
+	v._m.line(p + up, q + up, tone.lightened(0.15), 1.8)

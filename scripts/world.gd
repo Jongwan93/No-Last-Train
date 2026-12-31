@@ -32,6 +32,10 @@ signal roof_fell(cells: Array)
 signal rattled(cell: Vector2i)                       # 깡통 줄에 무엇이 걸렸어요 (snares.gd)
 ## 좀비가 문을 부쉈을 때
 signal door_broken(cell: Vector2i)
+## 무엇이 맞거나 두드려졌어요: 칸이나 내 벽의 변, 세기(1이면 좀비의 주먹). 그림만 흔들려요 (tremor.gd)
+signal jolted(what: Variant, power: float)
+## 문이 열리거나 닫혔어요
+signal turned(door: Vector2i, open: bool)
 ## 좀비가 길을 막고 세워 둔 차를 망가뜨렸을 때
 signal car_broken(cell: Vector2i)
 ## 주민이 들어오거나 나갔을 때
@@ -1775,6 +1779,7 @@ func toggle_door(cell: Vector2i, forced := false) -> bool:
 		set_tile(cell, "d")
 	else:
 		return false
+	turned.emit(cell, t == "d")
 	var made := _rezone(cell)
 	changed.emit()
 	if made and tile_at(cell) == "d":
@@ -1834,6 +1839,7 @@ func can_break_fence(cell: Vector2i) -> bool:
 
 ## 바리케이드나 울타리에 피해를 줘요.
 func damage_barrier(cell: Vector2i, amount: float) -> void:
+	jolted.emit(cell, clampf(0.6 + amount / 25.0, 0.6, 2.0))
 	if grilles.has(cell):
 		return                      # 쇠창살은 흔들리기만 해요
 	if parked.has(cell):

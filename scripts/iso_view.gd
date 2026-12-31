@@ -54,6 +54,7 @@ var _open := -1   # 지금 플레이어가 들어가 있는 건물 번호 (지�
 
 var lift_open := Vector2i(-1, -1)  # 문이 열려 있는 승강기 (lift.gd가 정해요)
 var rooms: Rooms                  # 들어가 있는 건물의 방과 얇은 벽
+var tremor: Tremor                 # 맞은 것들의 흔들림과 문이 여닫히는 움직임
 var built: Carpentry.Look           # 내가 지은 벽과 지붕을 그려요 (carpentry.gd)
 var _looks := {}                   # 들어가 있는 층의 칸 → 생김새 (Interiors.LOOKS의 이름)
 var _looks_of := Vector2i(-1, -1)  # 그것이 어느 건물의 몇 층인지
@@ -133,6 +134,7 @@ const FURN_ART := {
 func _ready() -> void:
 	rooms = Rooms.new(self, world)
 	built = Carpentry.Look.new(self)
+	tremor = Tremor.new(self)
 	add_to_group("fx_view")
 	if Art.ready() and Art.beasts != null:
 		# 짐승 그림은 다른 장에 있어요. 무늬 자리의 x가 2부터면 그쪽에서 가져와요 (한 번에 다 그릴 수 있게)
@@ -205,6 +207,14 @@ func burst(pos: Vector2, lift: float, color: Color, count: int) -> void:
 			"pos": at, "vel": Vector2(randf_range(-70.0, 70.0), randf_range(-150.0, -40.0)),
 			"age": 0.0, "color": color, "floor": at.y + 26.0,
 		})
+
+
+## 높은 데서 부스러기가 떨어져요. up = 떨어지기 시작하는 높이(픽셀)
+func dust(pos: Vector2, up: float, color: Color, count: int, wide := 13.0) -> void:
+	var at := _iso(pos)
+	for i in count:
+		_bits.append({"pos": at + Vector2(randf_range(-wide, wide), -up + randf_range(-3.0, 3.0)), "vel": Vector2(randf_range(-16.0, 16.0), randf_range(-12.0, 40.0)),
+			"age": 0.0, "color": color.darkened(randf() * 0.2), "r": randf_range(0.8, 1.6), "floor": at.y + randf_range(0.0, 9.0)})
 
 
 ## 총알이 지나간 길을 잠깐 번쩍이는 선으로 보여줘요.
@@ -606,6 +616,7 @@ func _draw() -> void:
 	_find_cutaway()
 	rooms.check()
 	built.update()
+	tremor.tick()
 	_redo = BLOCK_BUDGET
 	_fresh = 0
 	if world.floors.now == 0:
@@ -1135,6 +1146,10 @@ func _put_slice(id: int, b: Dictionary, d: int, x0: int, x1: int) -> void:
 		_batch.cols.append_array((made.cols if sight.cell_seen(Vector2i(x0, d - x0 + 1)) else dark).slice(0, made.right_from))
 		_batch.cols.append_array((made.cols if sight.cell_seen(Vector2i(x1 + 1, d - x1)) else dark).slice(made.right_from, made.roof_from))
 		_batch.cols.append_array(dark.slice(made.roof_from))
+	if not tremor.marks.is_empty():
+		for x in range(x0, x1 + 1):
+			if tremor.marks.has(Vector2i(x, d - x)):
+				tremor.over(Vector2i(x, d - x), b, 1.0 if bright else k)
 	# 옥상에 놓인 상자
 	if made.crates_of != world.loot.size() or made.crates_rev != _rev:
 		made.crates_of = world.loot.size()
@@ -1226,15 +1241,15 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 			if ways > 0:
 				Canals.rails(self, cell, ways)
 	if PROPS.contains(t):
-		var up := 0.0
-		if veil and t == "t":
-			up = 60.0
-		if t == "J" or t == "u":
-			_draw_mach(cell, t, sec, body, veil)
-			return
-		_put_prop(cell, t, (0.75 if player.working() and cell == player.notch[0] else 0.35) if up > 0.0 and _covers(cell, up, body) else 1.0)
-		if (t == "l" or t == "x") and not street_look(cell).is_empty() and (_see_all() or sight.cell_seen(cell)):
-			Streets.live(self, cell, t, street_look(cell))
+		if not tremor.live.is_empty():
+			var key: Variant = tremor.key_of(cell)
+			if tremor.live.has(key):
+				var first := _m.pts.size()
+				_draw_prop(cell, t, sec, body, veil)
+				var root: Vector2i = key if key is Vector2i else cell
+				tremor.sway(_m, first, _iso_t(root.x + 0.5, root.y + 0.5).y, tremor.at(key))
+				return
+		_draw_prop(cell, t, sec, body, veil)
 		return
 	if t == "T":
 		_draw_trader(cell)
@@ -1262,6 +1277,19 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 		_bathe(_m, from, cell)
 		if not _see_all() and not _floodlit(cell) and not sight.cell_seen(cell):
 			_dim_from(from, 0.5 - 0.3 * _dusk())
+
+
+## 물건 한 칸: 나무, 울타리, 가구, 문 …
+func _draw_prop(cell: Vector2i, t: String, sec: Sector, body: Vector2, veil: bool) -> void:
+	var up := 0.0
+	if veil and t == "t":
+		up = 60.0
+	if t == "J" or t == "u":
+		_draw_mach(cell, t, sec, body, veil)
+		return
+	_put_prop(cell, t, (0.75 if player.working() and cell == player.notch[0] else 0.35) if up > 0.0 and _covers(cell, up, body) else 1.0)
+	if (t == "l" or t == "x") and not street_look(cell).is_empty() and (_see_all() or sight.cell_seen(cell)):
+		Streets.live(self, cell, t, street_look(cell))
 
 
 # ---------------------------------------------------------------- 사람들이 남긴 것 (traces.gd)
@@ -1914,7 +1942,7 @@ func _draw_bits() -> void:
 	for b in _bits:
 		var c: Color = b["color"]
 		c.a = clampf(1.0 - b["age"] / 1.2, 0.0, 1.0)
-		draw_circle(b["pos"], 2.2, c)
+		draw_circle(b["pos"], b.get("r", 2.2), c)
 
 
 func _draw_corpses() -> void:
@@ -2356,6 +2384,8 @@ func _put_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
 		_batch.cols.append_array((made.cols if sight.cell_seen(cell + Vector2i.DOWN) else dark).slice(0, made.right_from))
 		_batch.cols.append_array((made.cols if sight.cell_seen(cell + Vector2i.RIGHT) else dark).slice(made.right_from, made.roof_from))
 		_batch.cols.append_array(dark.slice(made.roof_from))
+	if tremor.marks.has(cell) and world.building_at(cell) >= 0:
+		tremor.over(cell, world.buildings[world.building_at(cell)], 1.0 if k >= 1.0 or _see_all() or _floodlit(cell) else k)
 
 
 ## 만들어 둔 모양의 점과 무늬 자리를 이어 붙여요 (색은 부르는 쪽에서).
@@ -3255,6 +3285,13 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 		_prop_art("s_%s/0" % ["vent", "hvac", "vent", "duct"][mix_c / 19 % 4], _iso_t(x + 0.5, y + 0.5) + up, Color(1, 1, 1, alpha))
 
 
+## 벽의 생김새에 어울리는 문
+static func door_art(mat: String) -> String:
+	if mat in ["siding", "victorian", "clapboard", "creole", "hanok", "gable", "western", "timber", "log", "brownstone"]:
+		return "home"
+	return "steel" if mat in ["metal", "plant", "military"] else "glass"
+
+
 ## 바깥벽 한 층에 붙는 것: 문, 간판, 차양, 비상계단, 실외기
 func _storey_art(b: Dictionary, type: String, mat: String, right: bool, foot: Vector2, slope: float, z: float, k: int,
 		at: int, span: int, mix: int, is_door: bool, closed: bool, floors: int, tint: Color) -> void:
@@ -3267,8 +3304,7 @@ func _storey_art(b: Dictionary, type: String, mat: String, right: bool, foot: Ve
 		elif (mat == "villa" or mat == "concrete" or mat == "mixed") and (at * 3 + k * 5 + mix) % 7 == 0:
 			_m.face(Art.at("aircon"), foot, slope, 18.0, z + 1.0, lit)
 	elif is_door:
-		var door := "home" if mat in ["siding", "victorian", "clapboard", "creole", "hanok", "gable", "western", "timber", "log", "brownstone"] else ("steel" if mat in ["metal", "plant", "military"] else "glass")
-		_m.face(Art.at("door_" + door + ("" if closed else "_open")), foot, slope, 6.0, 0.0, lit)
+		_m.face(Art.at("door_" + door_art(mat) + ("" if closed else "_open")), foot, slope, 6.0, 0.0, lit)
 	# 간판: 세 칸짜리라서 칸마다 3분의 1씩 그려요.
 	var many_shops := type == "mall"        # 가게가 여럿인 건물은 네 칸마다 하나씩 달아요
 	var kind := _sign_kind(b, mix, at / 4, k)
@@ -4931,6 +4967,7 @@ func _dim_from(from: int, k: float) -> void:
 
 func _draw_actor(node: Node2D, how := {}) -> void:
 	var from := _m.cols.size()
+	var first := _m.pts.size()
 	if how.has("bit"):
 		how["bit"].call()
 		return
@@ -4946,6 +4983,8 @@ func _draw_actor(node: Node2D, how := {}) -> void:
 			storms.wade(self, node, from)
 		if node != player and node.get("level") in [null, 0]:
 			_bathe(_m, from, world.cell_of(node.position))
+	if not tremor.live.is_empty() and tremor.live.has(node):
+		tremor.sway(_m, first, _iso(node.position).y + 10.0, tremor.at(node) * 0.7)
 	if node is Vehicle and not how.has("strip") and node.rider == null and not sight.sees(node.position, true):
 		_dim_from(from, 0.5 - 0.3 * _dusk())
 	# 시야에서 벗어나는 중이면 서서히 사라져요.

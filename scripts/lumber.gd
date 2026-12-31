@@ -116,6 +116,7 @@ static func _hack(p: Player, at: Vector2, cost: float) -> bool:
 	p.stamina -= cost
 	p._start_swing("hit", (at - p.position).normalized(), 0.3)
 	Sfx.play("hammer", at, 1.0, 0.62)
+	p.world.jolted.emit(p.world.cell_of(at), 0.8)
 	p.world.make_noise(at, LOUD * p.perk_f("chop_noise", 1.0))
 	p.get_tree().call_group("fx_view", "burst", at, 0.35, Color("c9a26a"), 5)
 	if randf() < 0.2 * p.perk_f("chop_wear", 1.0):

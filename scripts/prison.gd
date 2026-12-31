@@ -314,6 +314,7 @@ func rattle(cell: Vector2i) -> void:
 		return
 	_told = 1.8
 	Sfx.play("rattle", player.position)
+	world.jolted.emit(cell, 0.8)
 	world.make_noise(player.position, 90.0)
 
 

@@ -3257,6 +3257,8 @@ func _search(delta: float) -> void:
 	if moving or not Input.is_physical_key_pressed(KEY_F):
 		search_progress = 0.0
 		return
+	if not crate and fmod(search_progress, 0.45) < delta / SEARCH_TIME:
+		world.jolted.emit(near_furniture, 0.22)      # 서랍을 여닫느라 조금씩 흔들려요
 	search_progress += delta / (SEARCH_TIME * perk_f("search_time", 1.0) * (1.0 + 0.5 * vit.hands_lost()))
 	if search_progress < 1.0:
 		return

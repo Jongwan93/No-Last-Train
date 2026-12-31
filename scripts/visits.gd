@@ -209,8 +209,11 @@ func _rap(s: Survivor) -> void:
 	s.stab_t = 0.25
 	if now["shut"]:
 		var at := s.position
+		var door: Vector2i = now["door"]
 		for i in 3:
-			get_tree().create_timer(i * 0.3).timeout.connect(func() -> void: Sfx.play("bash", at, -13.0, 1.6))
+			get_tree().create_timer(i * 0.3).timeout.connect(func() -> void:
+				Sfx.play("bash", at, -13.0, 1.6)
+				world.jolted.emit(door, 0.42))
 	world.make_noise(s.position, 140.0)
 	if first:
 		player.message.emit("누가 문을 두드린다. 똑, 똑, 똑" if now["shut"] else "밖에서 누가 낮은 목소리로 부른다. \"저기요. 안에 계세요?\"")

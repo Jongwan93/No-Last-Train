@@ -95,6 +95,7 @@ func stops(cell: Vector2i) -> bool:
 	if _told <= 0.0:
 		_told = 1.6
 		Sfx.play("rattle", player.position)
+		world.jolted.emit(cell, 0.4)
 		world.make_noise(player.position, 60.0)
 		player.message.emit("잠겨 있다")
 	return true
@@ -166,7 +167,7 @@ func pry(cell: Vector2i) -> String:
 			else:
 				unlock(cell, true)
 				player.open_door(cell)
-		player.message.emit("우지끈, 문이 젖혀졌다"), "pry")
+		player.message.emit("우지끈, 문이 젖혀졌다"), "pry", func() -> void: world.jolted.emit(cell, 0.6))
 	return "틈에 쇠지렛대를 밀어 넣었다"
 
 

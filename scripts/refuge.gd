@@ -397,9 +397,11 @@ static func _can(v: IsoView, at: Vector2, salt: int, puffs := 4) -> void:
 	v._m.poly(PackedVector2Array([at + Vector2(-7, -10), at + Vector2(7, -10), at + Vector2(7, -6), at + Vector2(-7, -6)]), Color("d9b23c"))
 	v._m.poly(v._ellipse(at + Vector2(0, -15), 7.0, 3.4), Color("98a19c"))
 	v._m.poly(v._ellipse(at + Vector2(0, -15), 3.0, 1.5), Color("2c302e"))
-	for i in puffs:                            # 가늘게 오르는 연기
-		var t := fposmod(v._time * 0.22 + i * 0.25 + salt * 0.137, 1.0)
-		v._m.poly(v._ellipse(at + Vector2(sin(t * 7.0 + salt) * 6.0 * t, -17 - 84.0 * t), 2.5 + 10.0 * t, 2.0 + 7.0 * t), Color(0.88, 0.9, 0.8, 0.42 * (1.0 - t)))
+	var many := puffs * 4                      # 가늘게 오르는 연기: 옅은 송이를 촘촘히 겹쳐서 한 줄기로 보여요
+	for i in many:
+		var t := fposmod(v._time * 0.16 + float(i) / many + salt * 0.137, 1.0)
+		var way := sin(t * 5.0 - v._time * 0.9 + salt) * 9.0 * t
+		v._m.poly(v._ellipse(at + Vector2(way, -17 - 88.0 * t), 2.6 + 10.0 * t, 4.0 + 7.0 * t), Color(0.88, 0.9, 0.8, (0.2 if puffs > 2 else 0.13) * (1.0 - t) * minf(1.0, t * 14.0)))
 
 
 ## 벌통 하나 (iso_view.gd가 불러요). 칠이 다 달라요

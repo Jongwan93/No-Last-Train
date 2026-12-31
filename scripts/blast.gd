@@ -49,6 +49,13 @@ func _go() -> void:
 	var done := {}
 	var here := _world.cell_of(_at)
 	var far := int(_r / WorldMap.TILE)
+	# 부서지지 않을 만큼 떨어진 문과 울타리와 나무도 바람에 덜컹거려요
+	for dy in range(-far * 2, far * 2 + 1):
+		for dx in range(-far * 2, far * 2 + 1):
+			var c := here + Vector2i(dx, dy)
+			var gap := Vector2(dx, dy).length() * WorldMap.TILE / (_r * 2.0)
+			if gap < 1.0 and "dtFB".contains(_world.tile_at(c)):
+				_world.jolted.emit(c, 1.7 * (1.0 - gap))
 	if _power >= 60.0:
 		tree.call_group("player", "ignite_near", _at)
 	Carpentry.shake(_world, _at, _r, _power)

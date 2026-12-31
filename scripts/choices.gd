@@ -600,7 +600,11 @@ func _knock(c: Dictionary, dt: float) -> void:
 			c["beat"] = float(c.get("beat", 0.0)) - dt
 			if c["beat"] <= 0.0:
 				c["beat"] = 3.4
-				Sfx.play("bash", s.position, -3.0, 1.35)
+				var at := s.position
+				for i in 3:              # 쾅, 쾅, 쾅
+					get_tree().create_timer(i * 0.24).timeout.connect(func() -> void:
+						Sfx.play("bash", at, -3.0 - i * 1.5, 1.35)
+						world.jolted.emit(door, 0.95))
 				world.make_noise(s.position, 260.0)
 				s.stab_t = 0.25
 				s.say(["저기요! 안에 있죠? 문 좀 열어 줘요!", "제발요, 저 사람이에요! 물리지 않았어요!", "불빛 봤어요! 안에 있는 거 알아요! 제발!", "온다, 온다고요…"][_r.randi() % 4])
