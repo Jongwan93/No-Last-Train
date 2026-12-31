@@ -100,7 +100,7 @@ func _process(delta: float) -> void:
 		if f["type"] in ["N", "E"]:
 			for k: String in f["wear"]:
 				if k.begins_with("born:"):
-					f["wear"][k] = int(f["wear"][k] + (secs * 0.86 if f.get("powered", false) else slow))
+					f["wear"][k] = int(f["wear"][k] + (secs * 0.86 if f.get("powered", false) else maxf(slow, secs * 0.55) if cell.y < 0 else slow))
 	rot(player.stuff, player.born, "")
 	Fixture.tick(world, secs)
 

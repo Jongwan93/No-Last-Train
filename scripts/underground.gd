@@ -235,6 +235,8 @@ func _ready_twin() -> void:
 	var here := world.cell_of(player.position)
 	var key := world.sector_key(here)
 	var lab := labs.twin_of(here)
+	if lab.x < 0:
+		lab = Cellar.twin_of(world, here)
 	if lab.x >= 0:
 		world.twin(lab)
 		return
@@ -274,6 +276,7 @@ func _light_up() -> void:
 		labs.lights(_spots)
 		return
 	var day: float = 1.0 - main.cycle.darkness
+	Cellar.lights(world, _spots, day)
 	for dx in range(-1, 2):
 		for dy in range(-1, 2):
 			var k := key + Vector2i(dx, dy)

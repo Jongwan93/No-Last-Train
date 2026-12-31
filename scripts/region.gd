@@ -62,6 +62,7 @@ var ways := {}                      # 구역 → 고속도로와 고가도로 (h
 var lines := {}                     # 구역 → 지상 철길이 난 쪽들 (railway.gd)
 var burrows := {}                  # 굴의 벽을 뚫고 살던 자리가 있는 지상 구역 → 종류 (burrows.gd)
 var park := {}                     # 놀이동산: {"rect", "gate", "dir", "castle", "cells": 구역 → 배치} (park.gd)
+var cellars := {}                  # 내가 파 놓은 지하실이 있는 지상 구역 (cellar.gd). 저장은 world.gd가 해요
 var sewers := {}                   # 하수도가 지나는 지상 구역 (sewer.gd)
 var shafts := {}                   # 선로에서 올라오는 비상구가 있는 구역
 var trains := {}                   # 멈춰 선 막차가 있는 지상 구역 → 놓인 줄 (subway.gd의 _park)
@@ -475,7 +476,7 @@ func has(key: Vector2i) -> bool:
 
 ## 지상이든 땅속이든, 만들 수 있는 구역인지
 func can_make(key: Vector2i) -> bool:
-	return has(key) or (key.y < 0 and (rails.has(Subway.up(key)) or sewers.has(Subway.up(key)) or Lab.has(self, key)))
+	return has(key) or (key.y < 0 and (rails.has(Subway.up(key)) or sewers.has(Subway.up(key)) or cellars.has(Subway.up(key)) or Lab.has(self, key)))
 
 
 func kind_at(key: Vector2i) -> int:

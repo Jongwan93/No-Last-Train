@@ -515,6 +515,8 @@ func _process(delta: float) -> void:
 					else:
 						hint = Lumber.hint(self) if Lumber.hint(self) != "" else Masonry.hint(self)
 						if hint == "":
+							hint = Cellar.hint(self)
+						if hint == "":
 							hint = Woods.hint(self)
 		if near_kind == "" and near_vehicle == null and near_pet == null and Snares.near(self) != Snares.NONE:
 			hint += ("   " if hint != "" else "") + "X: %s 걷기" % Snares.KINDS[world.snares[Snares.near(self)]["k"]]["name"]

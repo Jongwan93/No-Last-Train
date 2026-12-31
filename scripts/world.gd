@@ -1515,7 +1515,7 @@ func damage_barricade(cell: Vector2i, amount: float) -> bool:
 
 ## 이 칸에 전기가 들어오는지: 도시의 전기가 살아 있거나, 켜진 발전기가 가까이 있거나 (power.gd)
 func power_at(cell: Vector2i) -> bool:
-	return mains or not grid.is_empty() and Power.reaches(self, cell)
+	return mains or not grid.is_empty() and (Power.reaches(self, cell) or Cellar.deep(cell) and Power.reaches(self, Cellar.above(cell)))
 
 
 ## 자기 안전 구역 안의 빈 칸에 시설을 지어요.
@@ -2298,7 +2298,7 @@ func to_save() -> Dictionary:
 	var known: Array = []
 	for c: Vector2i in trader_cells:
 		known.append([c.x, c.y])
-	return {"seed": seed, "start": [start_cell.x, start_cell.y], "sectors": keys, "beds": beds, "traders": known,
+	return {"seed": seed, "start": [start_cell.x, start_cell.y], "sectors": keys, "beds": beds, "traders": known, "cellars": plan.cellars.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
 		"bridges": bridges.keys().map(func(k: Vector3i) -> Array: return [k.x, k.y, k.z, bridges[k].x, bridges[k].y]),
 		"zips": ziplines.map(func(z: Dictionary) -> Array: return [z["a"].x, z["a"].y, z["la"], z["b"].x, z["b"].y, z["lb"]])}
 
@@ -2320,6 +2320,8 @@ func from_save(data: Dictionary) -> void:
 	plan.start_cell = start_cell
 	if plan.home_town() >= 0:
 		plan.spare(plan.towns[plan.home_town()]["name"])
+	for k: Array in data.get("cellars", []):
+		plan.cellars[Vector2i(int(k[0]), int(k[1]))] = true
 	for k: Array in data.get("sectors", []):
 		_on_disk[Vector2i(int(k[0]), int(k[1]))] = true
 	for b: Array in data.get("beds", []):

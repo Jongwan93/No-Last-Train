@@ -1065,6 +1065,8 @@ func _unhandled_input(event: InputEvent) -> void:
 						pass
 					elif player.near_door.x < 0 and Masonry.use(player):
 						pass
+					elif player.near_door.x < 0 and Cellar.dig(player):
+						pass
 					elif player.near_door.x < 0 and Woods.pick(player):
 						pass
 					elif player.near_door.x < 0 and player.vehicle == null and company.touch():

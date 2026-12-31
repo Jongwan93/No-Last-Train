@@ -29,7 +29,7 @@ const LOOKS := [
 	{"floor": "floor_bare", "tint": "544f49", "wall": "tunnel", "paint": "5d5b57", "cap": "2a2927"},
 	{"floor": "floor_vinyl", "tint": "8d949a", "wall": "tunnel", "paint": "9aa4ab", "cap": "3b4247"},
 	# 사람들이 판 자리 (burrows.gd): 맨흙, 살림집, 진료소, 은행 금고
-	{"floor": "floor_bare", "tint": "7a6248", "wall": "tunnel", "paint": "6b543c", "cap": "2c241b"},
+	{"floor": "floor_bare", "tint": "7a6248", "wall": "earth", "paint": "6b543c", "cap": "2c241b"},
 	{"floor": "floor_wood", "tint": "d0b48c", "wall": "cafe", "paint": "e2cfae", "cap": "4a3a28"},
 	{"floor": "floor_vinyl", "tint": "c4d2ce", "wall": "hosp", "paint": "d6e2de", "cap": "4c5a58"},
 	{"floor": "floor_marble", "tint": "c8b98e", "wall": "lobby", "paint": "cdbf98", "cap": "4a422c"},
@@ -1044,6 +1044,8 @@ static func place_name(plan: Region, key: Vector2i) -> String:
 	var at := up(key)
 	if plan.sewers.has(at):
 		return Sewer.place_name(plan, at)
+	if not plan.rails.has(at):
+		return "지하실"
 	if plan.stops.has(at):
 		return plan.stops[at]["name"] + ("" if folk(plan, key) == "" else " " + FOLK_NAME[folk(plan, key)])
 	return Burrows.LIST[plan.burrows[at]]["name"] if plan.burrows.has(at) else "지하철 선로"

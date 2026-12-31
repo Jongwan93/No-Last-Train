@@ -291,7 +291,7 @@ static func tools(one: String) -> Array:
 		return [Doors.TOOL[one.substr(2)]]
 	if one.begins_with("i:"):
 		return ["hammer"] if one.begins_with("i:hang") or one in ["i:wall.panel", "i:floor.oak", "i:floor.walnut"] else []
-	if one == "s:pit":
+	if one in ["s:pit", "u:hatch", "u:shaft"]:
 		return ["shovel"]
 	if one.begins_with("c:") or one == "M":
 		return ["trowel"] if Carpentry.cut(one)[1] in ["brick", "con"] or one == "c:glass" else ["hammer"]

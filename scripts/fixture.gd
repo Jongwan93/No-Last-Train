@@ -15,6 +15,9 @@ const KINDS := {
 	"well": {"name": "우물", "cost": {"brick": 10, "mortar": 2, "plank": 2, "rope": 1}, "cat": "fac", "out": true, "turns": 1, "secs": 26.0, "soil": true, "desc": "물이 마르지 않는다. 끓여 마시는 게 좋다"},
 	"tank": {"name": "물탱크", "cost": {"plank": 6, "scrap": 6, "part": 2, "nails": 6}, "cat": "fac", "out": true, "turns": 1, "secs": 18.0, "desc": "빗물을 모아 가까운 세면대와 욕조, 조리대의 꼭지로 보낸다. 우물 곁에서 전기가 들어오면 펌프가 채운다"},
 	"hearth": {"name": "벽난로", "cost": {"brick": 12, "mortar": 3}, "cat": "home", "turns": 4, "secs": 20.0, "cozy": true, "desc": "방을 데우고 밝힌다. 굴뚝 연기는 낮에 멀리서도 보인다. 내가 지은 집이나 한 층짜리 건물 안에"},
+	"hatch": {"name": "지하실", "cost": {"plank": 10, "nails": 8, "rope": 1}, "cat": "home", "turns": 1, "secs": 40.0, "desc": "바닥에 뚜껑을 달고 그 밑에 방을 판다. 좀비는 사다리를 못 탄다. 안에서 삽을 들고 벽을 파면 굴이 길어진다"},
+	"shaft": {"name": "비상구", "cost": {"plank": 4, "nails": 4, "rope": 1}, "cat": "home", "turns": 1, "secs": 20.0, "desc": "땅굴 끝에서 위로 내는 구멍. 밖에서는 풀로 덮여 있다"},
+	"rungs": {"name": "사다리", "cost": {}, "cat": "home", "turns": 1, "secs": 1.0, "hide": true, "desc": ""},
 	"lamp": {"name": "스탠드", "cost": {"part": 1, "wire": 1, "plank": 1}, "cat": "deco", "turns": 1, "secs": 4.0, "cozy": true, "desc": "전기가 들어오면 켤 수 있다"},
 	"candles": {"name": "촛대", "cost": {"candle": 2, "scrap": 1}, "cat": "deco", "turns": 1, "secs": 2.0, "cozy": true, "desc": "전기가 없어도 켤 수 있다. 초가 다 타면 갈아 끼운다"},
 }
@@ -36,6 +39,8 @@ static func all() -> Array[Dictionary]:
 	if _all.is_empty():
 		for k: String in KINDS:
 			var i: Dictionary = KINDS[k]
+			if i.has("hide"):
+				continue
 			_all.append({"id": "u:" + k, "name": i["name"], "cost": i["cost"], "zone": i.get("zone", false), "desc": i["desc"], "cat": i["cat"]})
 	return _all
 
@@ -55,6 +60,10 @@ static func why_not(p: Player, kind: String, cell: Vector2i) -> String:
 	var i: Dictionary = KINDS[kind]
 	if p.level > 0 or w.floors.now > 0 or cell.x < 0 or w.is_settlement(cell):
 		return "여기에는 놓을 수 없다"
+	if kind in ["hatch", "shaft"]:
+		var dug := Cellar.why_not(p, kind, cell)
+		if dug != "":
+			return dug
 	if i.get("water", false):
 		if w.tile_at(cell) != "~" or w.barred(w.cell_of(p.position), p.facing):
 			return "물 위에 놓아야 한다"
@@ -67,7 +76,7 @@ static func why_not(p: Player, kind: String, cell: Vector2i) -> String:
 		return "물에 맞닿은 자리에 놓아야 한다"
 	if not w.is_open(cell) and w.tile_at(cell) != "f" or w.things_on(cell) or w.parked.has(cell) or w.facilities.has(cell):
 		return "여기에는 놓을 수 없다"
-	if i.get("out", false) and w.roof_of(cell) > 0:
+	if i.get("out", false) and (w.roof_of(cell) > 0 or cell.y < 0):
 		return "지붕이 없는 바깥에 놓아야 한다"
 	if i.get("zone", false) and w.zone_of(w.cell_of(p.position)) < 0:
 		return "안전 구역 안에 놓아야 한다"
@@ -90,7 +99,15 @@ static func build(p: Player, item: Dictionary) -> void:
 		if p.build_cell() != cell or why_not(p, kind, cell) != "" or not Masonry.can(p, item["cost"]):
 			p.message.emit("자리에서 벗어났다")
 			return
-		if put(p.world, cell, kind, turn):
+		if kind in ["hatch", "shaft"]:
+			var why_dug := Cellar.build(p, kind, cell)
+			if why_dug != "":
+				p.message.emit(why_dug)
+				return
+			Masonry.pay(p, item["cost"])
+			Carpentry._noise(p)
+			p.message.emit("뚜껑을 달았다. 밑에 어두운 방이 생겼다" if kind == "hatch" else "위에서 바깥바람이 들어온다. 비상구가 생겼다")
+		elif put(p.world, cell, kind, turn):
 			Masonry.pay(p, item["cost"])
 			Carpentry._noise(p), "hammer")
 
@@ -166,6 +183,11 @@ static func take(p: Player, cell: Vector2i) -> void:
 	if not f["items"].is_empty() or not f["jobs"].is_empty():
 		p.message.emit("먼저 안에 든 것을 비워야 한다")
 		return
+	if f["kind"] == "rungs":
+		p.message.emit("위에서 뚜껑을 떼어야 한다")
+		return
+	if f["kind"] == "hatch":
+		Cellar.close(p.world, cell)
 	for item: String in info(f)["cost"]:
 		var n: int = info(f)["cost"][item] / 2
 		if n > 0:
@@ -182,6 +204,8 @@ static func hint(p: Player) -> String:
 	match f["kind"]:
 		"kiln": act = "E: 벽돌 굽기   "
 		"fishseat": act = "E: 앉아서 낚시하기   "
+		"hatch": act = "E: 내려가기   "
+		"rungs": act = "E: 올라가기   "
 		"well": act = "E: 물 긷기   "
 		"tank": act = "E: 물 쓰기   "
 		"hearth": act = "E: 장작 넣기   " if f["n"] > 0.0 else "E: 불 피우기   "
@@ -190,7 +214,7 @@ static func hint(p: Player) -> String:
 		"bell": act = "E: 종 치기   "
 		"creel": act = "E: 건져 올리기   "
 		"lamp", "candles": act = "E: 불 끄기   " if f["on"] else ("E: 초 갈아 끼우기   " if f["kind"] == "candles" and f["n"] <= 0.0 else "E: 불 켜기   ")
-	return act + "X: 철거"
+	return act + ("X: 철거" if f["kind"] != "rungs" else "")
 
 
 ## E키
@@ -199,6 +223,13 @@ static func use(main: Node, p: Player) -> void:
 	match f.get("kind", ""):
 		"kiln": main.open_ask(KilnAsk.new(p.near_cell))
 		"lamp", "candles", "yardlamp": switch(p, f)
+		"hatch", "rungs":
+			if not p.busy_hands():
+				var spot := p.near_cell
+				p.begin_chore(2.2, func() -> void:
+					var said := Cellar.climb(main, p, spot)
+					if said != "":
+						p.message.emit(said), "creak")
 		"well", "tank": main.open_ask(main.home.water_ask())
 		"hearth": Plumbing.stoke(p, f)
 		"flood":
@@ -279,6 +310,8 @@ static func tick(w: WorldMap, secs: float) -> void:
 
 ## 짓기 창에 보일 그림
 static func pics(kind: String) -> Array:
+	if kind == "shaft":
+		return ["h_rungs/0"]
 	if kind == "bell":
 		return ["h_bell0/0"]
 	return ["h_kiln0/0"] if kind == "kiln" else ["h_%s/0" % kind]
@@ -302,6 +335,8 @@ static func draw(v: IsoView, cell: Vector2i, f: Dictionary) -> void:
 			var bob := sin(v._time * 1.6 + cell.x) * 1.2
 			v._m.circle(top + Vector2(0, 2), 15.0 + bob, Color(0.75, 0.88, 0.92, 0.07))
 			v._prop_art("h_creel/0", top + Vector2(0, bob * 0.6))
+		"hatch":
+			v._prop_art("h_hatchgrass/0" if f["tag"] == "hidden" else "h_hatch/0", top)
 		"hearth":
 			v._prop_art("h_hearth/%d" % turn, top)
 			if f["n"] > 0.0 and turn in [0, 3]:

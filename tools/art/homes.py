@@ -10,7 +10,7 @@ import own
 from own import N, Sheet, noise
 from shrink import prop
 
-MINE = ("own_log_", "own_brick_", "own_con_", "own_yard_", "own_mesh", "own_ygate", "own_coil", "own_shards", "own_leaf_", "own_bar", "own_eye", "own_card", "own_skin", "own_rug_", "own_hang_", "h_")
+MINE = ("own_log_", "own_brick_", "own_con_", "own_yard_", "own_mesh", "own_ygate", "own_coil", "own_shards", "own_leaf_", "own_bar", "own_eye", "own_card", "own_skin", "own_rug_", "own_hang_", "in_earth_", "h_")
 rng = np.random.default_rng(181)
 own.rng = rng
 PINE = own.PINE
@@ -464,6 +464,39 @@ def skin(kind, h):
     return s
 
 
+def earth(i):
+    """파낸 흙벽. 흙의 켜와 박힌 돌, 나무뿌리, 천장을 받친 버팀목"""
+    s = Sheet(32, 72)
+    s.a[:] = 1
+    yy, xx = grid(s)
+    n = noise(72 * N, 32 * N, 9, 9)
+    lay = (yy + 3.0 * noise(72 * N, 32 * N, 22, 22) * 2) / 15.0
+    tones = np.array([(92, 72, 50), (112, 86, 58), (98, 76, 56), (124, 98, 68), (84, 66, 50)], np.float32)
+    s.c[:] = tones[np.clip(lay.astype(int), 0, 4)] * (0.72 + 0.26 * n + 0.22 * noise(72 * N, 32 * N, 2, 2))[..., None]
+    for _ in range(16):                       # 박힌 돌
+        x, y, r = rng.uniform(1, 31), rng.uniform(8, 68), rng.uniform(0.5, 1.7)
+        g = rng.uniform(96, 140)
+        s.dot(x + 0.3, y + 0.5, r * 1.15, (52, 40, 30))
+        s.dot(x, y, r, (g, g * 0.95, g * 0.86))
+    for _ in range(3):                        # 뿌리
+        x, y = rng.uniform(3, 29), rng.uniform(4, 9)
+        for _ in range(5):
+            u, v = x + rng.uniform(-1.8, 1.8), y + rng.uniform(1.6, 3.2)
+            s.line(x, y, u, v, 0.26, (150, 118, 84))
+            x, y = u, v
+    for y in range(12, 66, 9):                # 삽 자국
+        x = rng.uniform(2, 24)
+        s.line(x, y, x + rng.uniform(3, 6), y + rng.uniform(1, 3), 0.3, (70, 54, 38), False)
+    if i % 2 == 0:
+        x = 13 if i == 0 else 15
+        s.dim(x - 1, 0, x + 6, 72, 0.7)
+        s.board(x, 0, x + 5, 72, (138, 98, 60), False, False, 0.8)
+    s.board(0, 0, 32, 5.5, (146, 104, 64), nails=False, worn=0.8)
+    s.dim(0, 5.5, 32, 7.5, 0.62)
+    s.dim(0, 66, 32, 72, 0.8)
+    return s
+
+
 def rug(kind):
     s = Sheet(48, 48)
     s.a[:] = 1
@@ -554,6 +587,7 @@ def flats():
     more.update({"own_rug_" + k: rug(k) for k in ("red", "blue", "wool")})
     more.update({"own_hang_" + k: hang(k) for k in ("curtain", "clock", "shelf", "sconce", "trophy")})
     more.update({"own_hang_frame%d" % i: picture(i) for i in range(4)})
+    more.update({"in_earth_%d" % i: earth(i) for i in range(4)})
     out = {"own_leaf_" + k: leaf(k) for k in ("iron", "steel", "slide")}
     out.update({"own_bar": bar(True), "own_barhook": bar(False), "own_eye": small("eye"), "own_card": small("card")})
     out.update({"own_mesh": mesh(), "own_ygate": ygate(), "own_coil": coil(), "own_shards": shards()})

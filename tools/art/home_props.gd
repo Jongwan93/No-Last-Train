@@ -11,12 +11,37 @@ func home() -> Dictionary:
 	return {
 		"h_stove": one.call(make_stove()), "h_barrel": one.call(make_barrel()), "h_chest": one.call(make_chest()), "h_fridge": one.call(make_fridge()), "h_bank": one.call(make_bank()),
 		"h_phono": one.call(make_phono()), "h_rack": one.call(make_rack()), "h_trough": one.call(make_trough()),
+		"h_hatch": one.call(make_hatch(false)), "h_hatchgrass": one.call(make_hatch(true)), "h_rungs": one.call(make_rungs()),
 		"h_well": [make_well(), 1, Vector2i(140, 170), Vector2i(70, 125)], "h_tank": [make_tank(), 1, Vector2i(130, 230), Vector2i(65, 190)], "h_hearth": [make_hearth(), 4, Vector2i(120, 160), Vector2i(60, 120)], "h_chimney": [make_chimney(), 1, Vector2i(80, 110), Vector2i(40, 85)],
 		"h_flood": [make_flood(), 4, Vector2i(100, 130), Vector2i(50, 98)], "h_yardlamp": one.call(make_yardlamp()), "h_bell0": one.call(make_bell(0.0)), "h_bell1": one.call(make_bell(1.0)), "h_bell2": one.call(make_bell(-1.0)),
 		"h_fishseat": [make_fishseat(), 4, Vector2i(150, 130), Vector2i(75, 98)], "h_creel": one.call(make_creel()), "h_lamp": one.call(make_lamp()), "h_candles": one.call(make_candles()),
 		"h_kiln0": [make_kiln(false), 1, Vector2i(100, 130), Vector2i(50, 98)],
 		"h_kiln1": [make_kiln(true), 1, Vector2i(100, 130), Vector2i(50, 98)],
 	}
+
+
+## 바닥에 단 뚜껑. green = 풀로 덮어 숨긴 것
+func make_hatch(green: bool) -> Array:
+	var out: Array = [b(0.08, 0.08, 0.92, 0.92, 0, 1.6, PINE3 if not green else "4c5a2c", W if not green else C, 0.02)]
+	for i in 5:
+		out.append(b(0.13 + i * 0.15, 0.13, 0.265 + i * 0.15, 0.87, 1.6, 3.4, (PINE if i % 2 == 0 else PINE2) if not green else ("56682f" if i % 2 == 0 else "4c5c2a"), W, 0.01))
+	if not green:
+		out += [b(0.13, 0.24, 0.87, 0.31, 3.4, 4.2, "4a4f52", M), b(0.13, 0.69, 0.87, 0.76, 3.4, 4.2, "4a4f52", M), stick(Vector3(0.44, 0.52, 3.6), Vector3(0.44, 0.52, 6.4), 0.014, 0.014, "8a9094", M), stick(Vector3(0.56, 0.52, 3.6), Vector3(0.56, 0.52, 6.4), 0.014, 0.014, "8a9094", M), stick(Vector3(0.44, 0.52, 6.4), Vector3(0.56, 0.52, 6.4), 0.014, 0.014, "8a9094", M)]
+	else:
+		for i in 46:
+			var u := 0.08 + 0.84 * fmod(i * 0.618, 1.0)
+			var v := 0.08 + 0.84 * fmod(i * 0.381 + 0.13 * (i % 5), 1.0)
+			out.append(stick(Vector3(u, v, 2.0), Vector3(u + 0.05 * sin(i * 2.1), v + 0.05 * cos(i * 1.7), 7.0 + 5.0 * fmod(i * 0.27, 1.0)), 0.016, 0.003, ["6d8238", "5c7030", "7f9444"][i % 3], C))
+	return out
+
+
+## 지하실에서 올라가는 사다리
+func make_rungs() -> Array:
+	var out: Array = [stick(Vector3(0.3, 0.3, 0), Vector3(0.3, 0.16, 76), 0.035, 0.035, PINE2), stick(Vector3(0.7, 0.3, 0), Vector3(0.7, 0.16, 76), 0.035, 0.035, PINE2)]
+	for i in 8:
+		var k := (i + 0.6) / 8.2
+		out.append(stick(Vector3(0.28, 0.3 - 0.14 * k, 76 * k), Vector3(0.72, 0.3 - 0.14 * k, 76 * k), 0.026, 0.026, PINE))
+	return out
 
 
 ## 벽돌로 두른 우물: 지붕과 도르래, 두레박
