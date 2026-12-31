@@ -33,6 +33,9 @@ var idle := 0.0
 var gate := 0.0
 var detour := Vector2.INF
 var left_open: Array = []           # 열고 지나온 문 [칸, 닫을 때까지]
+var shot_cool := 0.0                # 활이나 총을 다시 쏠 때까지 (experts.gd)
+var scan_t := 0.0
+var mark: Node2D = null
 var _rally := 0.0                   # 친한 사람이 맞고 있어서 달려드는 시간
 var _home := Vector2.ZERO
 var _cool := 0.0
@@ -78,6 +81,8 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	sitting = false
+	if Experts.fire(self, delta):
+		return
 	if _rally > 0.0:
 		_rally -= delta
 		_guard(delta)
@@ -94,7 +99,7 @@ func _process(delta: float) -> void:
 	if hungry():
 		_go(delta, _home)
 		return
-	match role():
+	match 1 if role() == 0 and Experts.of(resident_name()) in Experts.BRAVE else role():
 		1:
 			_guard(delta)
 		2:
@@ -131,7 +136,7 @@ func _guard(delta: float) -> void:
 		stab_t = 0.25
 		_face(target.position - position)
 		Sfx.play("hit", position, -5.0)
-		target.call("hurt", STAB_DAMAGE, position, false)
+		target.call("hurt", STAB_DAMAGE * Experts.power(resident_name()), position, false)
 
 
 ## 좀비에게 맞았을 때. 쓰러지면 침상이 비어요.
@@ -145,6 +150,10 @@ func hurt(amount: float) -> void:
 			var o := bonds.body(b)
 			if o != null and bonds.tie(resident_name(), b) >= Bonds.FRIENDS and o.position.distance_to(position) < 420.0:
 				o._rally = 9.0
+	if health <= 0.0 and bonds != null and bonds.main.experts.saves(resident_name()):
+		health = MAX_HEALTH * 0.6
+		position = _home
+		return
 	if health <= 0.0:
 		var who := resident_name()
 		if bonds != null:

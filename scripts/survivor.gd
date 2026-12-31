@@ -316,7 +316,7 @@ func bite(amount: float) -> void:
 func hurt(amount: float) -> void:
 	if kid > 0 or inside:
 		return
-	if duty in ["captive", "refuge"]:
+	if duty in ["captive", "refuge", "expert"]:
 		return                     # 철창 안이라 손이 안 닿아요. 연구원들은 이야기를 이어 가야 해요
 	health -= amount * (0.45 if vest else 0.7)
 	hurt_flash = 0.2

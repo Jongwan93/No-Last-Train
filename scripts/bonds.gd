@@ -310,6 +310,7 @@ func _empty_bed(who: String) -> void:
 
 ## 제 발로 떠나요
 func leave(who: String) -> void:
+	main.experts.gone(who)
 	for b: String in circle(who):
 		if tie(who, b) >= FRIENDS:
 			of[b]["mood"] = maxf(0.0, of[b]["mood"] - 14.0)
@@ -336,6 +337,7 @@ func sent(who: String) -> void:
 
 ## 죽거나 돌아오지 못했어요
 func died(who: String) -> void:
+	main.experts.lost(who)
 	if not of.has(who):
 		return
 	var l := lover(who)
@@ -352,6 +354,7 @@ func died(who: String) -> void:
 
 ## 내가 죽고 그 사람이 되었어요. 사이가 좋던 사람은 나를 믿고, 틀어졌던 사람은 등을 돌려요
 func inherit(who: String) -> void:
+	main.experts.lost(who)
 	if not of.has(who):
 		return
 	var l := lover(who)
@@ -687,7 +690,7 @@ func look_under(bed: Vector2i) -> String:
 	if who == "":
 		return "먼지뿐이다"
 	_tidy()
-	var out := String(PASTS[int(of[who]["past"])][3])
+	var out := String(PASTS[int(of[who]["past"])][3]) if Experts.of(who) == "" else String(Experts.JOBS[Experts.of(who)]["keep"])
 	var c: Dictionary = state.get("theft", {})
 	if c.get("who", "") == who:
 		c["found"] = true
@@ -852,11 +855,13 @@ func rise(r: Resident, tied: bool) -> Zombie:
 ## 사람마다 다른 옷과 머리
 static func looks(who: String) -> Dictionary:
 	var salt := _mix(who + "옷")
-	return {
+	var out := {
 		"coat": [Color("5f8a68"), Color("a8703a"), Color("5a7a96"), Color("9a5a52"), Color("7a6a92"), Color("b59a5a"), Color("4f6a5a"), Color("8a8478")][salt % 8],
 		"pants": [Color("565c4e"), Color("4a4a56"), Color("5e5044"), Color("3f4a58")][salt / 8 % 4],
 		"skin": Folk.skin(salt), "hair": Folk.hair(salt), "body": Folk.body(salt), "mop": Folk.mop(salt),
 	}
+	out.merge(Experts.look(who), true)
+	return out
 
 
 # ---------------------------------------------------------------- 저녁 자리와 서성임
@@ -1129,7 +1134,7 @@ func chat(who: String) -> String:
 		if told < 3 and r["me"] >= [0.0, 38.0, 58.0][told] and int(r.get("told_day", -1)) != cycle.day:
 			r["told"] = told + 1
 			r["told_day"] = cycle.day
-			return PASTS[int(r["past"])][told]
+			return PASTS[int(r["past"])][told] if Experts.of(who) == "" else Experts.JOBS[Experts.of(who)]["tales"][told]
 	return SMALL[absi(hash([who, cycle.day, r["n"]])) % SMALL.size()]
 
 
@@ -1201,11 +1206,12 @@ class TalkAsk extends Ask:
 		if not home.of.has(who):
 			return []
 		var out := [["이야기 나누기", func() -> void: line = home.chat(who)]]
+		out += home.main.experts.acts(who, self)
 		out += home.case_acts(who, self)
 		if home.grief.has(who):
 			return out
 		var f: Dictionary = home.facility(who)
-		out.append(["다른 일을 맡기기      (지금은 %s)" % main.ROLE_NAMES[int(f.get("role", 0))], func() -> void:
+		out.append(["다른 일을 맡기기      (지금은 %s)" % (main.ROLE_NAMES[int(f.get("role", 0))] if int(f.get("role", 0)) > 0 or Experts.of(who) == "" else Experts.title(who)), func() -> void:
 			f["role"] = (int(f.get("role", 0)) + 1) % 4
 			world.touch(r.bed)
 			home._seat_at = 0.0
@@ -1228,7 +1234,7 @@ class TalkAsk extends Ask:
 	func text() -> String:
 		if not home.of.has(who):
 			return who
-		var out: Array[String] = [who, ""]
+		var out: Array[String] = [who if Experts.of(who) == "" else "%s  ·  %s" % [who, Experts.title(who)], ""]
 		for l in home.glimpse(who):
 			out.append("[ %s ]" % l)
 		if line != "":

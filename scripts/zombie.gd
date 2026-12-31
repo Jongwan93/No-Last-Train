@@ -504,6 +504,8 @@ func _on_ground(delta: float, dist: float, same_level: bool) -> void:
 				_walk(delta, speed, target, true)
 			else:
 				_face(player.position - position)
+		State.INVESTIGATE when camp != NO_CELL:
+			_assault(delta)
 		State.INVESTIGATE:
 			# 소리나 사람이 사라진 곳이 닫힌 문 뒤면, 한동안 그 문을 두드려요.
 			if _siege != NO_CELL:
@@ -547,7 +549,7 @@ func _hunt_people(delta: float) -> bool:
 		var best := PEOPLE_SIGHT
 		for group in ["customers", "residents", "raiders", "prey", "kids"]:
 			for p: Node2D in get_tree().get_nodes_in_group(group):
-				if p is Survivor and (p.perch > 0.0 or p.kid > 0 and not p.at_risk()) or world.kept_out(world.cell_of(p.position)):
+				if p is Survivor and (p.duty == "expert" or p.perch > 0.0 or p.kid > 0 and not p.at_risk()) or world.kept_out(world.cell_of(p.position)):
 					continue
 				var d := p.position.distance_to(position)
 				if d < best and world.sight_clear(position, p.position):
@@ -556,6 +558,8 @@ func _hunt_people(delta: float) -> bool:
 	if _prey == null or not is_instance_valid(_prey) or _prey.is_queued_for_deletion():
 		_prey = null
 		return false
+	if camp != NO_CELL and (_siege != NO_CELL or _plank != Carpentry.NONE) and not world.reach_clear(position, _prey.position):
+		return false                   # 벽부터 부숴요
 	var dist := _prey.position.distance_to(position)
 	if dist < ATTACK_RANGE + 4.0 and world.reach_clear(position, _prey.position):
 		_face(_prey.position - position)
@@ -571,7 +575,10 @@ func _hunt_people(delta: float) -> bool:
 		_walk(delta, chase_speed(), _prey.position, false)
 		return true
 	# 그쪽으로 확인하러 가요.
-	alert(_prey.position)
+	if camp != NO_CELL:
+		target = _prey.position
+	else:
+		alert(_prey.position)
 	return false
 
 
@@ -655,6 +662,7 @@ func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> voi
 		get_tree().call_group("bounty", "on_kill", position)
 		get_tree().call_group("player", "on_zombie_down", position)
 		get_tree().call_group("forts", "on_kill", position)
+		get_tree().call_group("experts", "on_kill", position)
 		queue_free()
 		return
 	push(from_pos, 14.0, 0.35)
@@ -892,9 +900,41 @@ var _longing := 0.0
 var _bored := 0.0
 var _plank := Carpentry.NONE       # 두드리는 중인, 사람이 세운 벽 (carpentry.gd)
 
+var camp := NO_CELL                 # 노리고 온 쉘터의 침상 (experts.gd)
+
+## 두드려서 열 안전 구역: 쫓는 사람이 든 곳이나, 노리고 온 쉘터
+func _shut_zone() -> int:
+	if camp != NO_CELL and state != State.CHASE:
+		for d: Vector2i in [Vector2i.ZERO, Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP]:
+			if world.zone_of(camp + d) >= 0:
+				return world.zone_of(camp + d)
+		return -1
+	return world.zone_of(world.cell_of(player.position))
+
+
+## 쉘터로 몰려온 놈. 막혀 있으면 담을 부수고, 뚫렸으면 안으로 들어가요
+func _assault(delta: float) -> void:
+	_update_siege()
+	if _siege != NO_CELL or _plank != Carpentry.NONE:
+		_do_siege(delta)
+		return
+	if position.distance_to(target) < 40.0:
+		if _prey == null and position.distance_to(world.center_of(camp)) < 90.0:
+			camp = NO_CELL             # 아무도 없어요
+			_start_wander()
+			return
+		target = world.center_of(camp)
+	_walk(delta, chase_speed(), target, true)
+	if _blocked and _shut_zone() < 0:
+		_wait += delta
+		if _wait > 14.0:
+			camp = NO_CELL
+			_start_wander()
+
+
 ## 쫓는 사람이 안전 구역 안에 있어서 닿을 수 없으면, 그 구역의 바리케이드를 노려요.
 func _update_siege() -> void:
-	var zone := world.zone_of(world.cell_of(player.position))
+	var zone := _shut_zone()
 	if _plank != Carpentry.NONE and (zone < 0 or not world.built.has(_plank)):
 		_plank = Carpentry.NONE
 		_blocked = false
@@ -934,7 +974,7 @@ func _do_siege(delta: float) -> void:
 	var here := world.cell_of(position)
 	if _plank != Carpentry.NONE:
 		var two := Carpentry.sides(_plank)
-		var home := world.zone_of(world.cell_of(player.position))
+		var home := _shut_zone()
 		var out := two[0] if world.zone_of(two[0]) != home else two[1]
 		if world.zone_of(two[0]) != home and world.zone_of(two[1]) != home and position.distance_squared_to(world.center_of(two[1])) < position.distance_squared_to(world.center_of(two[0])):
 			out = two[1]               # 마당의 담이면 내가 있는 쪽으로

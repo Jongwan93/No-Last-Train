@@ -5786,6 +5786,9 @@ func _draw_survivor(s: Survivor) -> void:
 	elif s.sitting:
 		who = Folk.who(salt)
 		pose = "yield"          # 무릎 꿇고 두 손을 들어요
+	if s.duty == "expert":
+		_expert_art(s, s.who)
+		return
 	var tint := Art.tints(s.coat.darkened(0.04 * (salt % 4)), Folk.skin(salt), s.pants, Color("33302e"), Folk.hair(salt), Color("5a5a4a"))
 	if s.helmet:
 		tint[10] = Color("4d573c")
@@ -5811,7 +5814,38 @@ func _mate_art(f: Friend, pos: Vector2, lift: float, look: Vector2, pose: String
 		pos, lift, look, ph, moving, false, pose, t, f.hurt_flash / 0.2)
 
 
+## 쉘터의 전문가: 옷과 모자, 손에 든 것이 하는 일마다 달라요. 옷깃만 봐도 누군지 알아볼 수 있어요
+func _expert_art(r: Resident, who: String, bag := false) -> void:
+	var look := Bonds.looks(who)
+	var skin: Color = look["skin"]
+	if r.bonds != null:
+		skin = skin.lerp(Color("c3c4b4"), 0.75 * r.bonds.spread(who))
+	var body: Array = [look["body"]]
+	if bag:
+		body.append("pack")
+	body.append(look["mop"])
+	if look.has("hat"):
+		body.append("hat")
+	var held := Experts.held(who)
+	if r.sitting:
+		held.clear()
+	body.append_array(held)
+	var pose := "sit" if r.sitting else "swing" if r.stab_t > 0.0 and not Experts.long(who) else ("one" if not held.is_empty() else "")
+	if Experts.long(who) and not r.sitting:
+		pose = "aiml" if r.stab_t > 0.0 or r.mark != null and is_instance_valid(r.mark) else "long"
+	elif Experts.of(who) == "signal" and (r.stab_t > 0.0 or r.mark != null and is_instance_valid(r.mark)):
+		pose = "aim"
+	if r.sitting:
+		var c := r.position / WorldMap.TILE - Vector2(yaw(r).x + yaw(r).y, yaw(r).y - yaw(r).x).normalized() * -0.09
+		Funfair.box(self, c.x - 0.2, c.y - 0.2, c.x + 0.2, c.y + 0.2, 0.0, 14.0, Color("7d6243"))
+	_person_art(body, Art.tints(look["coat"], skin, look["pants"], Color("33302e"), look["hair"], Color("5a5a4a"), look.get("hat", Color("6b6b66"))),
+		r.position, 0.0, yaw(r), r.anim_phase, r.moving, r is Friend and r.moving and r.position.distance_to(player.position) > 190.0, pose, 1.0 - r.stab_t / 0.25, r.hurt_flash / 0.2)
+
+
 func _draw_friend(f: Friend) -> void:
+	if Experts.of(f.who) != "":
+		_expert_art(f, f.who, true)
+		return
 	var salt := absi(f.who.hash())
 	var who: Array = Folk.who(salt, true)
 	var bare := who.size()
@@ -5834,6 +5868,9 @@ func _draw_resident(r: Resident) -> void:
 		"shoes": Color("1b1b1f"), "hair": Color("2e2218"), "pack": false,
 	}
 	var pose := "swing" if r.stab_t > 0.0 else ""
+	if Art.ready() and Experts.of(r.resident_name()) != "":
+		_expert_art(r, r.resident_name())
+		return
 	if Art.ready():
 		# 옷과 머리가 사람마다 달라요. 창은 보초를 설 때만 들어요
 		var look := Bonds.looks(r.resident_name())

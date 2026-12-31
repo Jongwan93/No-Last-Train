@@ -55,6 +55,7 @@ static func write(main: Node) -> bool:
 		"story": main.story.to_save(),
 		"trail": main.trail.to_save(),
 		"refuge": main.refuge.to_save(),
+		"experts": main.experts.to_save(),
 		"crossing": main.crossing.to_save(),
 		"corpses": main.corpses.to_save(),
 		"infants": main.infants.to_save(),
@@ -104,6 +105,7 @@ static func read(main: Node) -> bool:
 	main.story.loading = true
 	main.trail.loading = true
 	main.refuge.loading = true
+	main.experts.loading = true
 	main.people.loading = true               # 사람들은 지도가 다 올라온 뒤에 (people.from_save)
 	main.vehicles_from_save(data.get("vehicles", {}))
 	main.world.from_save(data["world"])
@@ -143,6 +145,7 @@ static func read(main: Node) -> bool:
 	main.story.from_save(data.get("story", {}))
 	main.trail.from_save(data.get("trail", {}))
 	main.refuge.from_save(data.get("refuge", {}))
+	main.experts.from_save(data.get("experts", {}))
 	main.crossing.from_save(data.get("crossing", {}))
 	main.corpses.from_save(data.get("corpses", []))
 	main.infants.from_save(data.get("infants", {}))

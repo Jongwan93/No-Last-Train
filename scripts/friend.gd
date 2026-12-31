@@ -64,6 +64,8 @@ func _process(delta: float) -> void:
 	_scared = health < 28.0
 	# 내가 숨어 지나가는 중이면 먼저 덤비지 않아요.
 	var hush := player.vit.guts > 0.0 and player.vit.loud <= 0.0
+	if not _scared and not hush and far < 420.0 and Experts.fire(self, delta):
+		return
 	if not _scared and far < 420.0 and _fight(delta, 60.0 if hush else (150.0 if gift == "fighter" else 115.0)):
 		return
 	if stay:
@@ -150,7 +152,7 @@ func _fight(delta: float, reach: float) -> bool:
 		var hit: float = Gear.WEAPONS[weapon]["damage"] if weapon != "" else 22.0
 		Sfx.play("hit", position, -4.0)
 		world.make_noise(position, 90.0)
-		foe.hurt(hit * (1.35 if gift == "fighter" else 0.9), position, false)
+		foe.hurt(hit * (1.35 if gift == "fighter" else 0.9) * Experts.power(who), position, false)
 	return true
 
 

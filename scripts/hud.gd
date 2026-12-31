@@ -14,6 +14,7 @@ var body: BodyPanel
 var bag: BagPanel
 var craft: CraftPanel
 var build: BuildPanel
+var shelter: ShelterPanel
 var _hint: Label
 var _msg: Label
 var _msg_time := 0.0
@@ -72,6 +73,7 @@ func _ready() -> void:
 	bag = BagPanel.new()
 	craft = CraftPanel.new()
 	build = BuildPanel.new()
+	shelter = ShelterPanel.new()
 	admin = AdminPanel.new()
 	skills = SkillPanel.new()
 	thought = Thought.new()
@@ -80,7 +82,7 @@ func _ready() -> void:
 	page.id = "page"
 	page.home = Vector2(-84, 116)
 	guide = Guide.new()
-	for w: UiWindow in [body, bag, craft, build, admin, skills, page, guide]:
+	for w: UiWindow in [body, bag, craft, build, shelter, admin, skills, page, guide]:
 		add_child(w)
 	cross = Crosshair.new()
 	cross.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -102,7 +104,7 @@ func _wide_label(up: float, font_size: int) -> Label:
 
 ## 화면 조각들에 플레이어와 시계를 이어 줘요.
 func setup(player: Player, cycle: DayCycle) -> void:
-	for part: UiPanel in [watch, moodles, dash, body, bag, craft, build, skills, guide, thought]:
+	for part: UiPanel in [watch, moodles, dash, body, bag, craft, build, shelter, skills, guide, thought]:
 		part.player = player
 	watch.cycle = cycle
 	cross.player = player

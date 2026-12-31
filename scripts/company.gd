@@ -177,7 +177,7 @@ class TalkAsk extends Ask:
 				f.get_parent().remove_child(f)
 				f.queue_free()
 				done = true
-				player.message.emit("%s 침상에 짐을 풀었다" % Items.ko(f.who, "이가"))])
+				player.message.emit(("%s 침상에 짐을 풀었다" % Items.ko(f.who, "이가")) if Experts.of(f.who) == "" else "%s 짐을 풀었다. 이제 쉘터에 %s 있다" % [Items.ko(f.who, "이가"), Items.ko(Experts.title(f.who), "이가")])])
 		out.append(["헤어지기", func() -> void:
 			f.say("몸조심해요")
 			if not f.cargo.is_empty():
@@ -207,7 +207,7 @@ class TalkAsk extends Ask:
 			var body := "많이 다쳤다" if f.health < 35.0 else ("조금 다쳤다" if f.health < 80.0 else "멀쩡해 보인다")
 			var heart := "서먹해한다" if f.bond < 25.0 else ("곧잘 말을 건다" if f.bond < 60.0 else "당신을 믿는다")
 			out.append("[ %s · %s%s ]" % [body, heart, "" if f.fed else " · 배고파한다"])
-			out.append(Friend.GIFTS[f.gift])
+			out.append(Friend.GIFTS[f.gift] if Experts.of(f.who) == "" else "%s. 거점의 빈 침상 곁으로 데려가면 자리를 잡는다" % Experts.title(f.who))
 		out.append_array(Ask.list(acts()))
 		out.append_array(["", "E: 그만 말하기"])
 		return "\n".join(out)

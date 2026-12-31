@@ -82,6 +82,7 @@ var company: Company
 var forts: Forts                  # 사람이 사는 요새들
 var story: Story                  # 한 가족의 쪽지와 숨은 산장
 var trail: Trail                  # 지하 연구소로 이어지는 단서들
+var experts: Experts              # 쉘터에 데려오는 전문가들
 var refuge: Refuge                # 달아난 연구원들의 집
 var crossing: Crossing            # 동쪽 끝의 다리와 치유약, 결말
 var signals: Signals              # 멀리서 보이는 연기와 불빛
@@ -406,6 +407,13 @@ func _ready() -> void:
 	refuge.player = player
 	add_child(refuge)
 	view.under.append(refuge)
+	experts = Experts.new()
+	experts.main = self
+	experts.world = world
+	experts.player = player
+	add_child(experts)
+	cycle.day_started.connect(experts.on_day)
+	cycle.night_started.connect(experts.on_night)
 	crossing = Crossing.new()
 	crossing.main = self
 	crossing.world = world
@@ -608,6 +616,7 @@ func _ready() -> void:
 	hud.add_child(lock_panel)
 	hud.bag.closed.connect(func() -> void: bag_open = false)
 	hud.skills.closed.connect(func() -> void: skills_open = false)
+	hud.shelter.experts = experts
 	hud.craft.closed.connect(func() -> void: craft_open = false)
 	hud.build.closed.connect(func() -> void: build_open = false)
 	hud.body.closed.connect(func() -> void: body_open = false)
@@ -650,6 +659,7 @@ func _ready() -> void:
 		story.arrive(key)
 		trail.arrive(key)
 		refuge.arrive(key)
+		experts.arrive(key)
 	world.zone_formed.connect(func() -> void: hud.show_message("출입구를 다 막았다. 여기서는 마음 놓고 쉴 수 있다", 2.5))
 	world.fence_broken.connect(func(c: Vector2i) -> void:
 		hud.show_message("덩치가 울타리를 부쉈다!", 2.0)
@@ -719,7 +729,7 @@ func _process(delta: float) -> void:
 		fire_lamp.position = world.iso(view.fire_at) - Vector2(0, 12)
 		fire_lamp.energy = world.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
-	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + trail.marks() + crossing.marks() + radio.eaves.marks()
+	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + trail.marks() + experts.marks() + crossing.marks() + radio.eaves.marks()
 	player.talk_hint = prison.hint() if prison.near != "" else funfair.hint() if funfair.near else midway.hint() if midway.near != "" else forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null or bonds.near != null else (choices.hint() if infants.near == "" else infants.hint()))
 	if player.talk_hint == "":
 		player.talk_hint = crafts.hint() if crafts.near != "" else deeds.hint()
@@ -1077,7 +1087,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						_touch_pet()
 					elif player.near_lift:
 						lift.press()
-					elif player.vehicle == null and (rig.touch() or infants.touch() or prison.touch() or funfair.touch() or midway.touch() or forts.touch() or story.touch() or refuge.touch() or people.touch() or choices.touch() or bonds.touch() or crafts.touch() or deeds.touch()):
+					elif player.vehicle == null and (rig.touch() or infants.touch() or prison.touch() or funfair.touch() or midway.touch() or forts.touch() or experts.touch() or story.touch() or refuge.touch() or people.touch() or choices.touch() or bonds.touch() or crafts.touch() or deeds.touch()):
 						pass
 					elif player.near_note.x >= 0:
 						read_note()
@@ -1421,6 +1431,8 @@ func open_craft(cat: String) -> void:
 
 func close_menus() -> bool:
 	var any := close_text()
+	any = hud.shelter.visible or any
+	hud.shelter.visible = false
 	any = hud.close_help() or bag_open or craft_open or body_open or hud.admin.visible or any
 	hud.admin.visible = false
 	bag_open = false

@@ -6,6 +6,7 @@ extends RefCounted
 
 const NONE := Vector2i(-1, -1)
 const KINDS := {
+	"board": {"name": "쉘터 게시판", "cost": {"plank": 4, "nails": 4}, "cat": "fac", "turns": 4, "secs": 6.0, "desc": "쉘터에 필요한 사람을 찾는 쪽지를 붙이고, 누가 있고 얼마나 버틸지 한눈에 본다"},
 	"kiln": {"name": "벽돌 가마", "cost": {"clay": 12, "scrap": 2}, "cat": "fac", "out": true, "turns": 1, "secs": 12.0, "desc": "진흙을 넣고 불을 때면 벽돌과 기와가 구워진다. 지붕 없는 곳에"},
 	"fishseat": {"name": "낚시 자리", "cost": {"plank": 2, "nails": 2, "rod": 1}, "cat": "yard", "turns": 4, "secs": 5.0, "shore": true, "desc": "걸상과 받침대, 물통. 앉아서 기다리면 더 잘 낚이고 마음도 놓인다. 잔교 끝이 좋다"},
 	"creel": {"name": "통발", "cost": {"wire": 2, "plank": 1, "rope": 1}, "cat": "yard", "turns": 1, "secs": 5.0, "water": true, "desc": "물에 가라앉혀 두면 저절로 고기가 든다. 상한 음식을 넣으면 더 잘 든다"},
@@ -202,6 +203,7 @@ static func hint(p: Player) -> String:
 		return ""
 	var act := ""
 	match f["kind"]:
+		"board": act = "E: 게시판 보기   "
 		"kiln": act = "E: 벽돌 굽기   "
 		"fishseat": act = "E: 앉아서 낚시하기   "
 		"hatch": act = "E: 내려가기   "
@@ -221,6 +223,9 @@ static func hint(p: Player) -> String:
 static func use(main: Node, p: Player) -> void:
 	var f := at(p.world, p.near_cell)
 	match f.get("kind", ""):
+		"board":
+			main.hud.shelter.open(p.near_cell)
+			Sfx.play("ui")
 		"kiln": main.open_ask(KilnAsk.new(p.near_cell))
 		"lamp", "candles", "yardlamp": switch(p, f)
 		"hatch", "rungs":

@@ -75,7 +75,7 @@ func _process(delta: float) -> void:
 		if f["type"] == "G" and f["on"]:
 			if not _rates.has(cell):
 				_rates[cell] = Power.rate(world, cell, far)
-			Power.run(world, player, cell, f, delta, _rates[cell])
+			Power.run(world, player, cell, f, delta, _rates[cell] * (0.7 if Experts.has("mechanic") else 1.0))
 			if not f["on"]:
 				continue
 			grid[cell] = far
@@ -197,11 +197,12 @@ func _turret(cell: Vector2i, f: Dictionary, delta: float) -> void:
 		return
 	f["cool"] = TURRET_EVERY
 	f["aim"] = (foe.position - at).angle()
-	player.stash_ammo -= 1
+	if not Experts.has("gunsmith") or randf() < 0.65:
+		player.stash_ammo -= 1
 	Sfx.play("gunshot", at, -9.0)
 	world.make_noise(at, TURRET_NOISE)
 	get_tree().call_group("fx_view", "tracer", at, foe.position, 0.0)
-	foe.call("hurt", TURRET_DAMAGE, at, false)
+	foe.call("hurt", TURRET_DAMAGE * (1.3 if Experts.has("gunsmith") else 1.0), at, false)
 
 
 ## 가게 보는 주민이 있으면 창고의 부품을 진열대로 옮겨요.
@@ -434,7 +435,7 @@ func _away_night(keys: Array[Vector2i], cells: Array[Vector2i], share: float, r:
 
 ## 아침: 텃밭이 열리고 주민이 하나씩 먹어요. 못 먹으면 그날은 일을 안 해요.
 func _grow_and_eat(cells: Array, season: int, r: Dictionary, at: float) -> void:
-	var hands: int = TENDS * cells.filter(func(c: Vector2i) -> bool: return world.facilities[c]["type"] == "D" and world.facilities[c]["resident"] != "").size()
+	var hands: int = 99 if Experts.has("farmer") else TENDS * cells.filter(func(c: Vector2i) -> bool: return world.facilities[c]["type"] == "D" and world.facilities[c]["resident"] != "").size()
 	for c: Vector2i in cells:
 		var f: Dictionary = world.facilities[c]
 		if f["type"] == "P":
@@ -443,11 +444,16 @@ func _grow_and_eat(cells: Array, season: int, r: Dictionary, at: float) -> void:
 				hands -= 1
 				Farm.tend(f, season)
 	r["hungry"] = 0
+	var pot := false                   # 요리사가 있으면 한 사람 몫으로 둘이 먹어요
 	for bed: Vector2i in cells:
 		var d: Dictionary = world.facilities[bed]
 		if d["type"] != "D" or d["resident"] == "":
 			continue
 		d["hungry"] = true
+		if pot:
+			pot = false
+			d["hungry"] = false
+			continue
 		for c: Vector2i in cells:
 			var g: Dictionary = world.facilities[c]
 			if g["type"] == "P" and g["ready"] > 0:
@@ -465,6 +471,7 @@ func _grow_and_eat(cells: Array, season: int, r: Dictionary, at: float) -> void:
 					world.touch(c)
 					d["hungry"] = false
 					break
+		pot = not d["hungry"] and Experts.has("cook")
 		if d["hungry"]:
 			r["hungry"] += 1
 	r["food"] = 0
