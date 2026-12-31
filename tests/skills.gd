@@ -13,7 +13,7 @@ func grab(p, tree: String, id: String) -> bool:
 func tree(m) -> void:
 	var ids := {}; var bad := []
 	for t in Skills.ORDER:
-		ok(Skills.trunk(t).size() in ([7] if t in Skills.ARMS else [5, 6]) and Skills.TREES[t]["paths"].size() == 2 and Skills.TREES[t]["paths"].all(func(w): return w["skills"].size() == (4 if t in Skills.ARMS else 3)), t + " forks in two")
+		ok(Skills.trunk(t).size() in ([7] if t in Skills.ARMS else [5, 6]) and Skills.TREES[t]["paths"].size() == 2 and Skills.TREES[t]["paths"].all(func(w): return w["skills"].size() == (8 if t in ["blade", "axe"] else 4 if t in Skills.ARMS else 3)), t + " forks in two")
 		if Art.ready() and not (Glyphs.has("tree_" + t) and Glyphs.has("path_%s0" % t) and Glyphs.has("path_%s1" % t)): bad.append(t)
 		for s in Skills.list(t):
 			if ids.has(s["id"]): bad.append("twice " + s["id"])
@@ -23,7 +23,7 @@ func tree(m) -> void:
 	if Art.ready():
 		for t in Traits.LIST: if not Glyphs.has("t_" + t): bad.append("no icon t_" + t)
 		for v in Books.ORDER: if not Glyphs.has("v_" + v): bad.append("no icon v_" + v)
-	ok(ids.size() == 161 and bad.is_empty(), "%d skills, all drawn %s" % [ids.size(), bad])
+	ok(ids.size() == 177 and bad.is_empty(), "%d skills, all drawn %s" % [ids.size(), bad])
 	# 새 효과는 어디선가 쓰여야 해요
 	var code := ""
 	for f in DirAccess.get_files_at("res://scripts"): if f.ends_with(".gd") and not f in ["skills.gd", "traits.gd"]: code += FileAccess.get_file_as_string("res://scripts/" + f)
@@ -39,7 +39,8 @@ func paths(m) -> void:
 		ok(not early and one and not other, t + ": in order, one path")
 		if a.size() > 3:
 			grab(p, t, a[1]["id"]); grab(p, t, a[2]["id"]); ok(not grab(p, t, a[3]["id"]) and not grab(p, t, b[0]["id"]), t + ": the last waits for 11"); p.tree_level[t] = 11; ok(grab(p, t, a[3]["id"]), t + ": learned at 11")
-		grab(p, t, a[1]["id"]); grab(p, t, a[2]["id"]); ok(p.has_skill(a[2]["id"]) and not grab(p, t, b[0]["id"]), t + ": still closed at 9")
+		for s in a: if s["need"] <= p.level_of(t): grab(p, t, s["id"])
+		ok(p.has_skill(a[2]["id"]) and not grab(p, t, b[0]["id"]), t + ": still closed at 9")
 		if t == "freerun": p.fr_level = Skills.BOTH
 		else: p.tree_level[t] = Skills.BOTH
 		ok(grab(p, t, b[0]["id"]) and p.points_of(t) == 20 - a.size() - 1, t + ": opens at %d" % Skills.BOTH)
@@ -52,7 +53,9 @@ func paths(m) -> void:
 	d["tree_level"] = {"combat": 7, "stealth": 1, "engineer": 0, "trade": 0, "life": 5}; d["tree_xp"] = {"combat": 20.0, "life": 3.0}; d["tree_points"] = {"combat": 1, "life": 1}; d["skills"] = ["heavy_blow", "tough", "steady_aim", "snap_shot", "hard_hit", "clean_dress", "soil"]
 	p.from_save(d); ok([p.tree_level["might"], p.tree_points["might"], p.tree_level["gun"], p.tree_points["gun"], p.tree_xp["gun"]] == [7, 6, 7, 4, 20.0], "combat becomes two: %s %s" % [p.tree_level, p.tree_points])
 	ok(p.tree_level["medic"] == 5 and p.tree_points["medic"] == 4 and p.tree_level["life"] == 5 and p.tree_points["life"] == 4 and p.has_skill("hard_hit") and not p.tree_level.has("combat"), "and so does living")
-	var diary := {"combat": 4, "life": 2}; Skills.inherit(diary); ok(diary == {"might": 4, "gun": 4, "life": 2, "medic": 2, "blade": 2, "spear": 2, "blunt": 2, "axe": 2}, "an old diary too")
+	var diary := {"combat": 4, "life": 2}; Skills.inherit(diary); ok(diary == {"might": 4, "gun": 4, "life": 2, "medic": 2, "blade": 2, "spear": 2, "blunt": 2, "axe": 2 }, "an old diary too")
+	# 도검과 도끼의 길이 손으로 나뉘기 전의 저장: 길에서 배운 것만 돌려받아요
+	rich(p, 8, 1); grab(p, "axe", "split_blow"); p.skills["coup"] = true; p.skills["first_chop"] = true; var was: Dictionary = JSON.parse_string(JSON.stringify(p.to_save())); was.erase("hands"); p.from_save(was); ok(p.has_skill("split_blow") and not p.has_skill("coup") and p.tree_points["axe"] == 2, "choose the hand again: %d" % p.tree_points["axe"]); p.skills["coup"] = true; p.from_save(JSON.parse_string(JSON.stringify(p.to_save()))); ok(p.has_skill("coup"), "but only once")
 	# 무기 기술이 근력에 들어 있던 저장 (162단계)
 	d["tree_level"] = {"might": 8.0, "gun": 3.0, "medic": 1.0, "life": 1.0, "mind": 0.0}; d["tree_xp"] = {"might": 5.0}; d["tree_points"] = {"might": 1.0, "gun": 1.0}; d["skills"] = ["heavy_blow", "tough", "flurry", "thick_skin", "finisher"]
 	p.from_save(d); ok(p.tree_level["might"] == 8 and p.tree_points["might"] == 6 and p.skills.keys() == ["tough", "thick_skin"] and Skills.ARMS.all(func(t): return p.tree_level[t] == 4 and p.tree_points[t] == 4) and p.tree_points["gun"] == 1, "strength gives its weapon skills back: %s %s" % [p.tree_level, p.tree_points])

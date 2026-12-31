@@ -115,6 +115,10 @@ const MELEE := {
 	"shovel": [[-0.2, -0.05, 0.016, -0.2, 0.05, 0.016, 7], [-0.2, 0, 0.018, 0.5, 0, 0.018, 7], [0.48, 0, 0.02, 0.6, 0, 0.022, 8], [0.6, -0.055, 0.022, 0.76, -0.045, 0.02, 8], [0.6, 0.055, 0.022, 0.76, 0.045, 0.02, 8], [0.6, 0, 0.026, 0.82, 0, 0.012, 8]],
 	"hammer": [[-0.08, 0, 0.018, 0.26, 0, 0.016, 7], [0.25, -0.03, 0.02, 0.25, 0.075, 0.028, 8], [0.25, -0.03, 0.02, 0.22, -0.1, 0.009, 8]],
 	"machete": [[-0.06, 0, 0.022, 0.08, 0, 0.02, 6], [0.09, 0.0, 0.02, 0.34, 0.012, 0.028, 8], [0.34, 0.012, 0.028, 0.5, 0.02, 0.03, 8], [0.5, 0.02, 0.03, 0.58, -0.012, 0.01, 8]],
+	"katana": [[-0.2, 0, 0.016, 0.06, 0, 0.016, 6], [0.07, -0.032, 0.013, 0.07, 0.032, 0.013, 7], [0.09, 0, 0.015, 0.45, 0.012, 0.015, 8], [0.45, 0.012, 0.015, 0.72, -0.012, 0.013, 8], [0.72, -0.012, 0.013, 0.82, -0.034, 0.004, 8]],
+	"longsword": [[-0.21, 0, 0.026, -0.2, 0, 0.026, 8], [-0.19, 0, 0.017, 0.05, 0, 0.017, 7], [0.07, -0.12, 0.014, 0.07, 0.12, 0.014, 8], [0.08, 0, 0.026, 0.62, 0, 0.022, 8], [0.62, 0, 0.022, 0.84, 0, 0.005, 8]],
+	"greatblade": [[-0.22, 0, 0.02, 0.05, 0, 0.02, 9], [0.07, -0.06, 0.022, 0.07, 0.08, 0.022, 7], [0.1, -0.015, 0.032, 0.66, -0.015, 0.032, 8], [0.1, 0.04, 0.03, 0.62, 0.045, 0.034, 8], [0.62, 0.045, 0.034, 0.8, -0.03, 0.008, 8], [0.66, -0.015, 0.03, 0.8, -0.03, 0.01, 8]],
+	"tomahawk": [[-0.1, 0, 0.019, 0.34, 0, 0.016, 6], [0.32, 0.0, 0.026, 0.33, 0.06, 0.028, 6], [0.38, 0.115, 0.012, 0.27, 0.105, 0.012, 8], [0.33, 0.06, 0.028, 0.33, 0.1, 0.03, 8], [0.32, 0, 0.022, 0.33, -0.1, 0.006, 8]],
 	"crowbar": [[-0.12, 0, 0.018, 0.5, 0, 0.018, 6], [0.5, 0, 0.018, 0.57, 0.05, 0.018, 6], [0.57, 0.05, 0.018, 0.52, 0.12, 0.013, 6]],
 }
 ## 창: 자루 + 끝에 묶은 것
@@ -129,6 +133,9 @@ const SPEARS := {
 const WRAPS := {"long": [0.34, 0.64, 0.036], "neck": [0.32, 0.5, 0.022], "short": [0.12, 0.27, 0.021]}
 const ADDS := {"long": ["nail", "wire", "chain", "saw", "teeth"], "neck": ["nail", "wire", "chain", "teeth"], "short": ["nail", "wire", "teeth"]}
 
+## 경찰 방패를 앞에 들었을 때(aim) 오른손에 드는 것들. 한 손 무기만이에요 (이름 뒤에 _up)
+const ONE_HAND: Array[String] = ["knife", "club", "pipe", "hatchet", "bat", "metalbat", "hammer", "machete", "crowbar", "tomahawk"]
+
 ## 활과 석궁
 const BOWS: Array[String] = ["bow", "cbow", "xbow"]
 
@@ -139,6 +146,9 @@ static func _held_looks() -> Dictionary:
 	var anims := {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}
 	for id: String in MELEE:
 		out["w_" + id] = {"anims": anims, "weapon": id, "only": true}
+	for id: String in ONE_HAND:
+		out["w_%s_up" % id] = {"anims": {"aim": 1}, "weapon": id, "only": true}
+	out["w_riot"] = {"anims": anims.merged({"aim": 1, "lunge": 4}), "weapon": "riot", "only": true}
 	for id: String in SPEARS:
 		out["w_" + id] = {"anims": anims.merged({"lunge": 4}), "weapon": id, "only": true}
 	for id: String in BOWS:
@@ -146,6 +156,7 @@ static func _held_looks() -> Dictionary:
 	for where: String in ADDS:
 		for add: String in ADDS[where]:
 			out["w_%s_%s" % [add, where]] = {"anims": anims, "weapon": add + ":" + where, "only": true}
+			out["w_%s_%s_up" % [add, where]] = {"anims": {"aim": 1}, "weapon": add + ":" + where, "only": true}
 	return out
 
 
@@ -602,6 +613,7 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	side = -1.0
 	var grip := Vector3.ZERO
 	var grip_dir := Vector3.ZERO
+	var fore: Array[Vector3] = []             # 왼 팔꿈치와 손목 (방패를 차는 데)
 	for arm: Array in [al, ar]:
 		var sh := pel + ut * (sh_y - 0.03) + st * side * 0.185 * wide
 		var ak := thin * (float(look.get("big", 1.0)) if side > 0.0 else lerpf(1.0, float(look.get("big", 1.0)), 0.25))
@@ -651,6 +663,8 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 			for k: float in [-1.0, 0.0, 1.0]:
 				var tip := (d2 + over * k * 0.55 - UP * 0.25).normalized()
 				_bone(palm + over * k * 0.018 * fist, 0.013 * fist, palm + over * k * 0.018 * fist + tip * (0.03 + claw) * fist, 0.006 * fist, 1, 0.005, 7.0)
+		if side < 0.0:
+			fore = [el, wr]
 		grip = wr + d2 * 0.06
 		grip_dir = d2
 		side = 1.0
@@ -667,6 +681,8 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 			out = (grip_dir + fc * 0.35).normalized()
 		elif kind == "run":
 			out = (fc * 0.7 + ut * 0.9).normalized()
+		elif kind == "aim" and weapon != "pistol":
+			out = (ut * 0.85 + fc * 0.5 + st * 0.15).normalized()      # 방패 옆으로 치켜든 무기
 		elif kind == "aim" or kind == "lunge":
 			out = fc
 		var edge := (fc - out * fc.dot(out) - ut * 0.4).normalized()
@@ -683,6 +699,8 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		elif ":" in weapon:
 			_wrap(weapon.get_slice(":", 0), WRAPS[weapon.get_slice(":", 1)], grip, out, edge)
 		match weapon:
+			"riot":
+				_riot(fore, kind, fc, st, ut)
 			"club":
 				_bone(grip - out * 0.1, 0.019, grip + out * 0.3, 0.024, 7, 0.01)
 				_bone(grip + out * 0.3, 0.024, grip + out * 0.62, 0.038, 7, 0.02)
@@ -736,6 +754,35 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	if kind == "down":
 		_chest_front = Vector3.ZERO      # 엎드려 있어서 가슴이 안 보여요
 		_lay(f, s)
+
+
+## 왼팔에 찬 경찰 방패: 검은 테두리에 들여다보이는 위쪽 창. 들면 앞을, 내리면 왼쪽 옆을 가려요. 재질 10 = 투명한 판
+func _riot(fore: Array[Vector3], kind: String, fc: Vector3, st: Vector3, ut: Vector3) -> void:
+	var face := -st * 0.9 + fc * 0.35
+	var mid := fore[0].lerp(fore[1], 0.75)
+	if kind in ["aim", "swing", "lunge"]:
+		face = fc * 0.95 - st * 0.12
+		if kind == "aim":
+			mid += ut * -0.1
+	face = face.normalized()
+	var up := (ut - face * ut.dot(face)).normalized()
+	var wide := up.cross(face).normalized()
+	mid += face * 0.07
+	for k in 5:
+		var x := (k - 2) * 0.098
+		var back := face * -0.028 * (k - 2) * (k - 2) * 0.5      # 살짝 둥글게 휘었어요
+		var c := mid + wide * x + back
+		_bone(c - up * 0.4, 0.05, c - up * 0.06, 0.05, 6, 0.01, 0.0, 0.35, face)
+		_bone(c - up * 0.02, 0.05, c + up * 0.4, 0.05, 10, 0.01, 0.0, 0.35, face)
+	for y: float in [-0.44, 0.44]:
+		for k in 4:
+			var a := (k - 2) * 0.098
+			var b := (k - 1) * 0.098
+			_bone(mid + wide * a - face * 0.014 * (k - 2) * (k - 2) + up * y, 0.02, mid + wide * b - face * 0.014 * (k - 1) * (k - 1) + up * y, 0.02, 6, 0.004)
+	for x: float in [-1.0, 1.0]:
+		var c := mid + wide * x * 0.235 - face * 0.056
+		_bone(c - up * 0.44, 0.02, c + up * 0.44, 0.02, 6, 0.004)
+	_bone(mid - wide * 0.13 - up * 0.17 + face * 0.028, 0.017, mid + wide * 0.13 - up * 0.17 + face * 0.028, 0.017, 10, 0.002)      # 흰 글씨 자리
 
 
 ## 자루에 덧붙인 것. 자루는 찍히지 않는 재질(0)로 세워 두어서, 뒤쪽은 가려져요

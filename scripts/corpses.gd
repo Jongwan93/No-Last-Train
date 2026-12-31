@@ -185,7 +185,7 @@ class BodyAsk extends Ask:
 			player.message.emit("두 발을 잡았다. E를 누르면 내려놓는다")])
 		if dead_one() and not c["opened"] and not child():
 			out.append(["속을 꺼내 몸에 바르기", func() -> void:
-				if not (player.weapons.has("knife") or player.weapons.has("hatchet")):
+				if not Gear.sharp(player.weapons):
 					player.message.emit("날붙이가 있어야 한다")
 					return
 				player.begin_chore(6.0, func() -> void: home.smear(c), "splash")])

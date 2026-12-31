@@ -82,7 +82,7 @@ def person(raw, who):
         _, anim, n = os.path.basename(path)[:-4].split("-")
         n = int(n)
         rgb, mat = load(path)
-        mat = np.where(np.isin(mat, (6, 7, 8)), 9, mat)
+        mat = np.where(np.isin(mat, (6, 7, 8, 10) if who == "w_riot" else (6, 7, 8)), 9, mat)
         # 무기, 모자, 가방은 그것만 덧그려요
         keep = [9] if who.startswith("w_") else ([10] if who == "hat" else ([5] if who == "humanp" else ([4] if who in ("hairl", "beardl") else sorted(GAIN))))
         lay = layers(rgb, mat, keep, R)

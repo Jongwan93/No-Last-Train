@@ -184,14 +184,14 @@ const LOOT := {
 	"desk": [["journal", 0.06, 1], ["tape_a", 0.012, 1], ["tape_c", 0.012, 1], ["lighter", 0.06, 1], ["painkiller", 0.05, 1], ["pick", 0.05, 2], ["ducttape", 0.05, 1], ["glue", 0.05, 1]],
 	"parts": [["tire", 0.09, 1], ["carbattery", 0.08, 1], ["pick", 0.12, 3], ["w:crowbar", 0.09, 1], ["nails", 0.26, 14], ["wire", 0.2, 2], ["ducttape", 0.18, 1], ["glue", 0.12, 1], ["w:hammer", 0.1, 1], ["wrench", 0.1, 1], ["steel", 0.1, 1], ["weldrod", 0.09, 5], ["spike", 0.08, 6], ["chain", 0.07, 1], ["barbwire", 0.07, 1], ["sawblade", 0.05, 1], ["whetstone", 0.05, 1], ["lead", 0.06, 3], ["rope", 0.06, 1], ["w:shovel", 0.05, 1], ["w:axe", 0.035, 1], ["w:pickaxe", 0.035, 1], ["w:sledge", 0.025, 1], ["w:machete", 0.02, 1], ["welder", 0.02, 1], ["press", 0.01, 1]],
 	"planks": [["w:crowbar", 0.05, 1], ["nails", 0.3, 18], ["w:hammer", 0.1, 1], ["rope", 0.08, 1], ["sawblade", 0.05, 1], ["glue", 0.06, 1], ["w:axe", 0.04, 1]],
-	"fire": [["w:crowbar", 0.15, 1], ["extinguisher", 0.35, 1], ["filter", 0.2, 2], ["w:axe", 0.22, 1], ["rope", 0.2, 1]],
-	"guns": [["pick", 0.08, 3], ["casing", 0.2, 20], ["powder", 0.16, 2], ["lead", 0.12, 4], ["press", 0.05, 1]],
-	"clothes": [["alarmclock", 0.08, 1], ["harmonica", 0.02, 1], ["guitar", 0.02, 1], ["boombox", 0.02, 1], ["w:bat", 0.025, 1], ["w:metalbat", 0.01, 1]],
+	"fire": [["w:crowbar", 0.15, 1], ["extinguisher", 0.35, 1], ["filter", 0.2, 2], ["w:fireaxe", 0.22, 1], ["rope", 0.2, 1]],
+	"guns": [["pick", 0.08, 3], ["casing", 0.2, 20], ["powder", 0.16, 2], ["lead", 0.12, 4], ["press", 0.05, 1], ["w:riotshield", 0.09, 1], ["w:tomahawk", 0.04, 1]],
+	"clothes": [["alarmclock", 0.08, 1], ["harmonica", 0.02, 1], ["guitar", 0.02, 1], ["boombox", 0.02, 1], ["w:bat", 0.025, 1], ["w:metalbat", 0.01, 1], ["w:katana", 0.008, 1], ["w:longsword", 0.008, 1]],
 	"books": [["journal", 0.1, 1], ["tape_a", 0.025, 1], ["tape_b", 0.025, 1], ["tape_c", 0.025, 1], ["tape_d", 0.025, 1], ["lp_a", 0.018, 1], ["lp_b", 0.018, 1], ["lp_c", 0.018, 1], ["lp_d", 0.018, 1]],
 	"drinks": [["soju", 0.3, 2], ["glassbottle", 0.3, 3]],
 	"locker": [["lighter", 0.05, 1], ["filter", 0.02, 1], ["radio", 0.03, 1], ["battery", 0.05, 2], ["water", 0.09, 1], ["juice", 0.07, 1], ["soap", 0.05, 1], ["disinfect", 0.06, 1], ["painkiller", 0.06, 1], ["ducttape", 0.05, 1], ["w:bat", 0.02, 1]],
 	"goods": [["candle", 0.05, 2], ["boombox", 0.015, 1], ["tape_b", 0.012, 1], ["tape_d", 0.012, 1], ["lighter", 0.08, 2], ["extinguisher", 0.02, 1], ["radio", 0.03, 1], ["battery", 0.08, 2], ["can", 0.13, 2], ["ramen", 0.14, 3], ["water", 0.13, 2], ["butane", 0.07, 2], ["burner", 0.03, 1], ["rod", 0.025, 1], ["soap", 0.07, 2], ["disinfect", 0.05, 1], ["painkiller", 0.06, 1], ["firecracker", 0.09, 3], ["alarmclock", 0.05, 1], ["airhorn", 0.03, 1], ["ducttape", 0.07, 1], ["glue", 0.05, 1], ["nails", 0.06, 12], ["rope", 0.04, 1]],
-	"arms": [["filter", 0.15, 2], ["booster", 0.05, 1], ["shield", 0.05, 1], ["antibiotic", 0.05, 1], ["casing", 0.2, 30], ["powder", 0.14, 3], ["press", 0.04, 1], ["w:machete", 0.05, 1]],
+	"arms": [["filter", 0.15, 2], ["booster", 0.05, 1], ["shield", 0.05, 1], ["antibiotic", 0.05, 1], ["casing", 0.2, 30], ["powder", 0.14, 3], ["press", 0.04, 1], ["w:machete", 0.05, 1], ["w:tomahawk", 0.07, 1], ["w:riotshield", 0.03, 1]],
 }
 ## 씨앗이 나오는 곳: 씨앗마다 이 비율로 (farm.gd)
 const SEEDS := {"goods": 0.02, "planks": 0.05, "kitchen": 0.011, "food": 0.012, "locker": 0.006, "herbs": 0.02}
@@ -225,7 +225,7 @@ static func _put(items: Dictionary, own: RandomNumberGenerator, table: Array) ->
 			items[e[0]] = 1 if Gear.is_single(e[0]) else items.get(e[0], 0) + own.randi_range(1, e[2])
 
 
-const SHELF_MORE := {"w:crowbar": [60, 5], "w:hammer": [32, 0], "w:bat": [40, 0], "w:machete": [95, 10], "w:shovel": [45, 0], "w:axe": [110, 10]}   # 표 밖의 것 중 같이 파는 것: [값, 평판]
+const SHELF_MORE := {"w:crowbar": [60, 5], "w:hammer": [32, 0], "w:bat": [40, 0], "w:machete": [95, 10], "w:shovel": [45, 0], "w:axe": [110, 10], "w:tomahawk": [130, 25], "w:longsword": [120, 15]}   # 표 밖의 것 중 같이 파는 것: [값, 평판]
 
 
 ## 거점에서 내 물건을 넘길 때 받는 값 (파는 값의 4할. 안 파는 것은 아주 싸요)

@@ -6,7 +6,7 @@ extends RefCounted
 ##  - 패는 소리는 멀리 가요. 마을 안의 나무와 가로수는 못 베요.
 
 const NONE := Vector2i(-1, -1)
-const SECS := {"axe": 13.0, "hatchet": 21.0}      # 한 그루를 베는 시간
+const SECS := {"axe": 13.0, "fireaxe": 13.0, "hatchet": 21.0, "tomahawk": 22.0}      # 한 그루를 베는 시간
 const SPLIT := 3.0                # 한 토막을 패는 시간 (손도끼는 더 걸려요)
 const BEAT := 1.1                 # 도끼질 사이
 const LOUD := 300.0
@@ -168,7 +168,7 @@ static func _fall(p: Player, c: Vector2i) -> void:
 
 ## 토막을 하나씩, 그만둘 때까지 계속 패요
 static func _split(p: Player, c: Vector2i) -> void:
-	var need := SPLIT * pace(p) * (1.0 if Gear.base_of(axe(p)) == "axe" else 1.5)
+	var need := SPLIT * pace(p) * (1.5 if Gear.arm(axe(p)) == "axe1" else 1.0)
 	p.begin_chore(need, func() -> void:
 		if logs_at(p.world, c) <= 0:
 			return

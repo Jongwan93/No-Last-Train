@@ -36,7 +36,7 @@ const BINDS := {
 ## 연장. 이 가운데 하나만 있으면 돼요
 const TOOLS := {
 	"hammer": {"name": "망치", "any": ["w:hammer", "w:sledge", "w:maul"]}, "press": {"name": "탄약 틀", "any": ["press"]}, "welder": {"name": "용접기", "any": ["welder"]},
-	"axe": {"name": "도끼", "any": ["w:axe", "w:hatchet"]}, "whetstone": {"name": "숫돌", "any": ["whetstone"]}, "sew": {"name": "반짇고리", "any": ["sewkit"]}, "cut": {"name": "가위나 칼", "any": ["scissors", "w:knife", "w:scrapblade"]}, "shave": {"name": "면도기나 칼", "any": ["razor", "w:knife"]}, "blade": {"name": "깎을 날", "any": ["w:knife", "w:machete", "w:hatchet", "w:axe", "w:scrapblade", "saw"]},
+	"axe": {"name": "도끼", "any": ["w:axe", "w:hatchet", "w:tomahawk", "w:fireaxe"]}, "whetstone": {"name": "숫돌", "any": ["whetstone"]}, "sew": {"name": "반짇고리", "any": ["sewkit"]}, "cut": {"name": "가위나 칼", "any": ["scissors", "w:knife", "w:scrapblade"]}, "shave": {"name": "면도기나 칼", "any": ["razor", "w:knife"]}, "blade": {"name": "깎을 날", "any": ["w:knife", "w:machete", "w:hatchet", "w:axe", "w:scrapblade", "w:tomahawk", "w:katana", "saw"]},
 	"wrench": {"name": "렌치", "any": ["wrench"]}, "pry": {"name": "지렛대나 렌치", "any": ["wrench", "w:crowbar", "w:pipe", "w:hatchet", "w:maul"]},
 }
 
@@ -156,7 +156,7 @@ static func _weapon_jobs(p: Player, id: String, out: Array) -> void:
 	if w["durability"] <= 0:
 		return
 	var left := worn(p, id)
-	for up: String in Gear.MELEE[Gear.base_of(id)].get("ups", []):
+	for up: String in Gear.MELEE.get(Gear.base_of(id), {}).get("ups", []):
 		var to := Gear.with_up(id, up)
 		if to == "":
 			continue

@@ -392,7 +392,7 @@ func journal(m) -> void:
 	for k in ["melee", "sprint", "search", "hurt", "cook", "belly", "drink", "play", "sad"]: h.add(k, 99999.0)
 	print(p.traits); ok(p.traits.size() == 10, "all of them"); print(p.perks); h.add("glad", 9999.0); h.add("dry", 99999.0); ok(p.traits.size() == 8 and h.n["sad"] == 0.0, "some fade"); p.in_safe_zone = true; ok(SaveGame.write(m) and SaveGame.read(m) and p.traits.size() == 8 and h.n["melee"] > 0, "kept")
 func pack(m) -> void:
-	ok(Gear.WEAPONS.keys().all(func(id): return Pack.size_of("w:" + id) == ([2, 1, 1] if Gear.WEAPONS[id]["gun"] else [1, 1, 1])), "a weapon takes one cell, a gun two")
+	ok(Gear.WEAPONS.keys().all(func(id): return Pack.size_of("w:" + id) == ([2, 1, 1] if Gear.WEAPONS[id]["gun"] else ([2, 3, 1] if id == Shield.ID else [1, 1, 1]))), "a weapon takes one cell, a gun two")
 	if Figure.ready():
 		var every: Array = ["food", "bandage", "trap", "fuel", "feed", "plank", "scrap", "part", "wool", "book:x"] + Items.LIST.keys() + Gear.ARMORS.keys().map(func(id): return "a:" + id) + Arsenal.AMMO.keys().map(func(id): return "ammo:" + id) + Arsenal.MODS.keys().map(func(id): return "mod:" + id) + Gear.MELEE.keys().filter(func(id): return id != "fists").map(func(id): return "w:" + id)
 		ok(every.filter(func(id): return not Figure.has(id)).is_empty(), "a picture for all %d things %s" % [every.size(), every.filter(func(id): return not Figure.has(id))])

@@ -502,7 +502,7 @@ func touch_hint(a: Animal) -> String:
 func collect(a: Animal) -> String:
 	var r := a.rec
 	var g: Dictionary = GIVES[FARM[r["kind"]]["give"]]
-	if g["item"] == "wool" and not (player.weapons.has("knife") or player.weapons.has("hatchet")):
+	if g["item"] == "wool" and not Gear.sharp(player.weapons):
 		return "털을 깎으려면 날붙이가 있어야 한다"
 	var n: int = int(r["ready"]) * int(g["n"])
 	r["ready"] = 0

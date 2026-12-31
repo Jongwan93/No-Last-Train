@@ -34,7 +34,7 @@ const CUTS := {
 	"l_foot": ["l_foot"], "r_foot": ["r_foot"], "l_shin": ["l_shin", "l_foot"], "r_shin": ["r_shin", "r_foot"],
 }
 ## 자르는 연장 → 걸리는 시간 (빠른 것부터)
-const CUTTERS := {"hatchet": 4.0, "saw": 6.0, "knife": 11.0}
+const CUTTERS := {"hatchet": 4.0, "tomahawk": 4.0, "saw": 6.0, "knife": 11.0}
 
 var p: Player
 var infected := false

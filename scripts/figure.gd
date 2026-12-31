@@ -13,7 +13,8 @@ const SPOT := {"head": [0.0, 1.722, 0.080, 0.0], "neck": [0.0, 1.525, 0.062, 0.0
 ## 근접 무기의 진짜 길이 (미터)와, 자루의 어디쯤을 쥐는지
 const LENGTH := {"knife": [0.34, 0.15], "club": [0.82, 0.13], "pipe": [0.8, 0.13], "crowbar": [0.7, 0.13], "hatchet": [0.48, 0.14], "nailbat": [0.82, 0.13], "spear": [1.5, 0.45], "maul": [0.88, 0.13], "scrapblade": [0.78, 0.13],
 	"bat": [0.84, 0.12], "metalbat": [0.84, 0.12], "hammer": [0.42, 0.16], "machete": [0.62, 0.13], "shovel": [1.12, 0.4], "axe": [0.92, 0.3], "pickaxe": [0.9, 0.3], "sledge": [0.92, 0.3],
-	"woodspear": [1.5, 0.45], "forkspear": [1.56, 0.45], "machetespear": [1.66, 0.45], "glassspear": [1.54, 0.45]}
+	"woodspear": [1.5, 0.45], "forkspear": [1.56, 0.45], "machetespear": [1.66, 0.45], "glassspear": [1.54, 0.45],
+	"katana": [1.04, 0.15], "longsword": [1.06, 0.15], "greatblade": [1.04, 0.15], "tomahawk": [0.46, 0.14], "fireaxe": [0.94, 0.3]}
 const FACE_HID: Array[String] = ["helmet", "potlid"]      # 머리카락까지 덮는 것
 
 static var tex: Texture2D
@@ -142,6 +143,9 @@ static func person(ci: CanvasItem, p: Player, foot: Vector2, k: float) -> void:
 		put.call(on["back"] + "_")               # 앞으로 온 멜빵
 	for slot: String in ["neck", "shoulder", "hands", "wrist", "eyes", "mask", "head"]:
 		put.call(on.get(slot, ""))
+	if p.off_hand == Shield.ID and has("w:" + Shield.ID):      # 방패는 왼손 앞에 세워 들어요
+		var tall := 0.98 * METER * k
+		icon(ci, "w:" + Shield.ID, Rect2(foot + Vector2(0.27, -1.32) * METER * k - Vector2(tall * 0.3, 0.0), Vector2(tall * 0.6, tall)))
 
 
 ## 색을 뺀 그림. 여기에 물감 색을 곱해요

@@ -22,18 +22,71 @@ func blade(main) -> void:
 	var both = [foe(Vector2(24, 8)), foe(Vector2(24, -8))]; ok(swing("machete", both).all(func(d): return d > 60.0), "still hits them all"); for z in both: z.free()
 	grab(p, "blade", "tendon"); var z = foe(Vector2(24, 0)); var pace: float = z.chase_speed(); swing("machete", [z]); ok(near(z.chase_speed(), pace * 0.7) and z.snag_t > 2.5, "cut tendons: %.0f to %.0f" % [pace, z.chase_speed()]); z.free()
 	p.ran_t = 0.1; grab(p, "blade", "quick_draw"); p.ran_t = 0.1; ok(near(one("machete"), 108.0), "drawn on the run"); p.ran_t = 9.0
-	# 연격: 이어 맞힐수록 빠르고 세게, 헛치면 비싸게
-	fresh(); ok(all_of("blade", ["cut_storm", "blood_scent", "blade_dance", "thousand_cuts"]), "the way of the flurry"); p.combo = 0; z = foe(Vector2(24, 0)); var hits: Array = []; var times: Array = []
-	for i in 7: z.position = p.position + Vector2(24, 0); p.stamina = 80.0; hits.append(swing("machete", [z], true)[0]); times.append(p._act_cooldown)
-	ok(near(hits[0], 72.0) and near(hits[1], 72.0 * 1.08) and near(hits[5], 72.0 * 1.4) and near(hits[6], hits[5]) and times[5] < times[0] * 0.8, "it builds: %s %s" % [hits, times]); ok(p.arm_f("taken", 1.0) == 1.2, "and bares me"); z.free()
-	p.combo = 0; swing("machete", []); ok(near(80.0 - p.stamina, 16.0) and p.combo == 0, "a miss costs double: %.1f" % (80.0 - p.stamina))
-	z = foe(Vector2(24, 0)); z.health = 5.0; swing("machete", [z]); ok(near(p.stamina, 92.0), "a kill gives breath: %.1f" % p.stamina)
-	var at100 := func(id: String) -> float: p.weapons = {id: 50}; p.equipped = id; p.health = 100.0; p.hurt(10.0, "chest"); var d: float = 100.0 - p.health; p.wounds = {}; return d
-	ok(at100.call("machete") > at100.call("club") * 1.15, "the dance leaves me open")
 	# 암살
 	fresh(); var loud := [0.0]; m.world.noise.connect(func(_a, r): loud[0] = maxf(loud[0], r)); ok(all_of("blade", ["throat_cut", "stalk", "one_breath"]), "the way of the knife"); loud[0] = 0.0
 	ok(near(one("machete", Vector2(24, 0), "walker", false), 108.0) and loud[0] == 0.0, "a cut throat makes no sound"); ok(near(one("machete"), 60.0) and loud[0] > 0.0, "but a fight does"); ok(p.arm_f("seen", 1.0) == 0.85, "harder to notice")
 	grab(p, "blade", "one_point"); ok(one("machete", Vector2(24, 0), "walker", false) == 9999.0 and one("machete", Vector2(24, 0), "brute", false) < 200.0 and near(one("machete"), 48.0), "one point, one cut, worse face to face"); p.equipped = "club"; p.weapons = {"club": 9}; ok(p.arm_f("seen", 1.0) == 1.0, "only with a blade in hand")
+func sword(main) -> void:
+	await ready_for(main); ok(near(one("katana"), 84.0) and p.tree_xp["blade"] > 0.0 and Gear.arm("katana+edge") == "blade2" and Gear.arm("machete") == "blade1" and Gear.arm("spear") == "spear" and "katana" in Gear.TWO_HANDED and not "machete" in Gear.TWO_HANDED, "two hands, the same tree"); grab(p, "blade", "clean_cut"); ok(near(one("katana"), 100.8), "the trunk serves both hands")
+	var z; var z2
+	# 연격: 이어 맞힐수록 빠르고 세게, 헛치면 비싸게
+	fresh(); ok(all_of("blade", ["cut_storm", "blood_scent", "blade_dance", "thousand_cuts"]), "the way of the flurry"); p.combo = 0; z2 = foe(Vector2(24, 0)); z = z2; var hits: Array = []; var times: Array = []
+	for i in 7: z.position = p.position + Vector2(24, 0); p.stamina = 80.0; hits.append(swing("katana", [z], true)[0]); times.append(p._act_cooldown)
+	ok(near(hits[0], 100.8) and near(hits[1], 100.8 * 1.08) and near(hits[5], 100.8 * 1.4) and near(hits[6], hits[5]) and times[5] < times[0] * 0.8, "it builds: %s %s" % [hits, times]); ok(p.arm_f("taken", 1.0) == 1.2, "and bares me"); z.free()
+	p.combo = 0; swing("katana", []); ok(near(80.0 - p.stamina, 24.0) and p.combo == 0, "a miss costs double: %.1f" % (80.0 - p.stamina))
+	z = foe(Vector2(24, 0)); z.health = 5.0; swing("katana", [z]); ok(near(p.stamina, 88.0), "a kill gives breath: %.1f" % p.stamina)
+	var at100 := func(id: String) -> float: p.weapons = {id: 50}; p.equipped = id; p.health = 100.0; p.hurt(10.0, "chest"); var d: float = 100.0 - p.health; p.wounds = {}; return d
+	ok(at100.call("katana") > at100.call("club") * 1.15, "the dance leaves me open")
+	fresh(); ok(all_of("blade", ["deep_cut", "cut_in_two"]), "the way of one cut"); ok(near(one("katana", Vector2(24, 0), "brute"), 117.6), "deep into the big ones"); z = foe(Vector2(24, 0)); z.health = 320.0; ok(swing("katana", [z])[0] == 9999.0, "in two")
+	grab(p, "blade", "turn_aside"); z = foe(Vector2(20, 0)); p.look = Vector2(1, 1); p.weapons = {"katana": 50}; p.equipped = "katana"; p.stamina = 80.0; p.parry_t = 0.0; p._act_cooldown = 0.0; ok(Melee.parry(p, z) and z.health < 1000.0 and p.swing_kind == "hit", "turned aside"); ok(not Melee.parry(p, z), "not twice at once"); z.free()
+	grab(p, "blade", "one_stroke"); ok(near(one("katana"), 168.0) and p._act_cooldown > 0.7, "one stroke, slowly: %.2f" % p._act_cooldown)
+## 한손 도끼: 방패와 함께
+func hatchet(main) -> void:
+	await ready_for(main); ok(near(one("hatchet"), 65.0) and near(one("tomahawk"), 72.0) and near(one("fireaxe"), 100.0) and p.tree_xp["axe"] > 0.0, "every axe, one tree"); grab(p, "axe", "split_blow"); ok(near(one("hatchet"), 78.0) and near(one("axe"), 110.4), "the trunk serves both hands")
+	ok(grab(p, "axe", "shield_slam") and not grab(p, "axe", "coup") and grab(p, "axe", "hurl"), "one hand chosen: the shield and the throw, not the big axe"); ok(p.arm_f("slam", 0.0, "axe1") == 0.5 and p.arm_f("slam", 0.0, "axe2") == 0.0, "only for that hand")
+	fresh(); shielded("hatchet"); var z = foe(Vector2(24, 0)); bash(); ok(z.health == 1000.0 and z.position.x > p.position.x + 60.0, "a shield pushes far: %.0f" % (z.position.x - p.position.x)); ok(all_of("axe", ["shield_slam", "steady_wall"]), "the way of axe and shield"); var fell := 0
+	for i in 100: z.position = p.position + Vector2(24, 0); z.floored = 0.0; z.health = 1000.0; bash(); fell += int(z.floored > 0.0)
+	ok(z.health < 980.0 and fell > 30 and fell < 70, "a slam hurts: %.0f, %d of 100 down" % [z.health, fell]); z.floored = 0.0; z.stun = 0.0; z.position = p.position + Vector2(24, 0); ok(near(struck(z, 20.0), base20() * 0.15) and z.stun > 1.0 and near(p.max_stamina() - p.stamina, 5.5), "it staggers off the wall: %.1f" % z.stun)
+	grab(p, "axe", "shield_charge"); var other = foe(Vector2(50, 10)); z.floored = 0.0; p.ran_t = 0.2; z.position = p.position + Vector2(24, 0); bash(); ok(z.floored > 0.0 and other.floored > 0.0, "a charge floors them all"); p.ran_t = 9.0; other.free(); z.floored = 0.0
+	grab(p, "axe", "payback"); z.position = p.position + Vector2(24, 0); p.grudge = 0; for i in 3: struck(z, 5.0)
+	ok(p.grudge == 3, "three grudges"); z.health = 1000.0; z.position = p.position + Vector2(24, 0); p.aiming = false; p._act_cooldown = 0.0; p.stamina = 80.0; p.attack(Vector2.RIGHT); ok(near(1000.0 - z.health, 104.0) and p.grudge == 0, "paid back: %.0f" % (1000.0 - z.health)); z.free()
+func shielded(id: String) -> void: p.weapons = {id: 9000, "riotshield": 9000}; p.equipped = id; p.off_hand = "riotshield"; p.look = Vector2(1, 1); p.aiming = true; p._act_cooldown = 0.0; p.swing_t = 0.0; p.block_t = 99.0; p.grudge = 0
+func bash() -> void: p._act_cooldown = 0.0; p.stamina = 100.0; p.aiming = true; p.shove(Vector2.RIGHT)
+func struck(z, amount: float, by := "") -> float: p._act_cooldown = 0.0; p.health = 100.0; p.stamina = p.max_stamina(); p.wounds = {}; p.hurt(amount, "chest", false, by, z); return 100.0 - p.health
+func base20() -> float: p.health = 100.0; p.wounds = {}; p.hurt(20.0, "chest"); return 100.0 - p.health
+## 경찰 방패: 드는 손, 막는 쪽, 드는 힘, 받아치기
+func shield(main) -> void:
+	await ready_for(main); p.weapons = {}; p.equipped = "fists"; p.off_hand = ""; p.give_weapon("riotshield"); ok(p.off_hand == "riotshield" and p.equipped == "fists", "goes to the left hand"); p.give_weapon("machete"); ok(p.equipped == "machete" and p.off_hand == "riotshield", "a blade beside it")
+	p.cycle_weapon(); ok(p.equipped == "fists" and p.off_hand == "riotshield", "never swapped to the right"); p.give_weapon("katana"); ok(p.equipped == "katana" and p.off_hand == "", "both hands on the sword"); p.hold("riotshield", false); ok(p.off_hand == "riotshield" and p.equipped == "fists", "left again"); p.hold("riotshield", true); ok(p.off_hand == "", "put down")
+	ok(not Player.RECIPES.any(func(r): return r["id"] == "w:riotshield") and Gear.SHIELDS.size() == 1 and Gear.school("riotshield") == "", "one shield, nobody makes it"); shielded("machete"); ok(p._attack_hand() == "machete" and Bench.jobs(p)["up"].size() > 0, "the right hand strikes")
+	var z = foe(Vector2(24, 0)); var all := base20(); p.aiming = false; ok(near(struck(z, 20.0), all), "lowered, it hangs"); p.aiming = true; var xp: float = p.tree_xp["blade"]; p.weapons["riotshield"] = 100; ok(near(struck(z, 20.0, "zombie"), all * 0.15) and p.wounds.size() <= 1 and p.tree_xp["blade"] == xp + 4.0, "raised: %.1f of %.1f" % [100.0 - p.health, all]); ok(p.weapons["riotshield"] == 98 and near(p.max_stamina() - p.stamina, 11.0), "it costs: %d, %.1f" % [p.weapons["riotshield"], p.stamina])
+	ok(near(struck(z, 20.0, "bullet"), all * 0.4), "a bullet gets part way"); z.position = p.position + Vector2(-24, 0); ok(near(struck(z, 20.0), all), "nothing behind me"); z.position = p.position + Vector2(24, 0); p.health = 100.0; p.stamina = 1.0; p.hurt(20.0, "chest", false, "", z); ok(near(100.0 - p.health, all * 0.575), "too tired to hold")
+	p.health = 100.0; p.wounds = {}; p.stamina = 80.0; p.swing_kind = "hit"; p._act_cooldown = 0.3; p.hurt(20.0, "chest", false, "", z); ok(near(100.0 - p.health, all * 0.575), "open while I swing"); grab(p, "blade", "gap_cut"); p.health = 100.0; p.hurt(20.0, "chest", false, "", z); ok(near(100.0 - p.health, all * 0.15), "but not any more")
+	p.weapons["riotshield"] = 9000; p.aiming = false; z.position = p.position + Vector2(0, -24); var caught := 0
+	for i in 300: caught += int(struck(z, 20.0) < all * 0.8)
+	ok(caught > 70 and caught < 145, "sometimes it is just in the way: %d of 300" % caught); var down := 0; p.block_t = 0.0
+	for i in 200: down += int(p.knock(z.position, 1.0)); p._busy = false; p.down_t = -1.0; p.pose = ""
+	ok(down > 25 and down < 80, "hard to knock over: %d of 200" % down)
+	# 흘려 막기, 받아치기, 철벽
+	shielded("machete"); z.position = p.position + Vector2(24, 0); all_of("blade", ["deflect", "riposte"]); struck(z, 20.0); ok(near(p.max_stamina() - p.stamina, 5.5), "turned off lightly"); p.aiming = false; p.stamina = 80.0; p._act_cooldown = 0.0; p.rest_t = 1.5; z.health = 1000.0; p.attack(Vector2.RIGHT); ok(near(1000.0 - z.health, 150.0), "an answer: %.0f" % (1000.0 - z.health)); p._act_cooldown = 0.0; z.health = 1000.0; p.attack(Vector2.RIGHT); ok(near(1000.0 - z.health, 60.0), "only once")
+	grab(p, "blade", "iron_curtain"); p.aiming = true; ok(struck(z, 20.0) == 0.0 and p.arm_f("block_walk", 1.0) == 0.7, "nothing gets through"); p.weapons["riotshield"] = 1; p._act_cooldown = 0.0; for i in 6: struck(z, 30.0)
+	ok(p.off_hand == "" and not p.weapons.has("riotshield"), "it breaks in the end"); ok(struck(z, 20.0) > 5.0, "and I am bare"); z.free()
+	# 저장
+	shielded("tomahawk"); p.weapons["riotshield"] = 44; var d: Dictionary = JSON.parse_string(JSON.stringify(p.to_save())); p.from_save(d); p.set_process(false); ok(p.off_hand == "riotshield" and p.weapons["riotshield"] == 44, "kept in a save"); await wait(0.3); ok(Gear.held_art("hatchet+nail", true) == ["w_hatchet_up", "w_nail_short_up"], "beside the shield")
+	for id in ["w_riot", "w_hatchet_up", "w_nail_short_up", "w_katana", "w_greatblade", "w_longsword", "w_tomahawk", "w_tomahawk_up"]: ok(Art.layers(id, "aim" if id.ends_with("_up") else "bidle", 0).size() > 0, "drawn: " + id)
+## 도끼 던지기: 날아가 박히고, 떨어지고, 다시 줍고
+func hurl(main) -> void:
+	await ready_for(main); var h: Hurl = p.axes; h.set_process(false); var fly := func() -> void: for i in 40: h._process(0.02)
+	p.weapons = {"hatchet": 90, "tomahawk": 180}; p.equipped = "hatchet"; p.off_hand = ""; p.aiming = true; p.look = Vector2(1, 1); p._act_cooldown = 0.0; ok(not Hurl.ready(p, "hatchet"), "not yet"); grab(p, "axe", "hurl"); ok(Hurl.ready(p, "hatchet"), "ready"); p.off_hand = "riotshield"; ok(not Hurl.ready(p, "hatchet"), "not with a shield"); p.off_hand = ""
+	var z = foe(Vector2(120, 0)); var behind = foe(Vector2(170, 0)); p.stamina = 80.0; p.attack(Vector2.RIGHT); ok(h.live.size() == 1 and p.equipped == "tomahawk" and not p.weapons.has("hatchet"), "gone, and the next one drawn"); fly.call(); ok(near(1000.0 - z.health, 97.5) and behind.health == 1000.0 and h.live.is_empty(), "it bites: %.0f" % (1000.0 - z.health))
+	var c: Vector2i = h.lying[0]["cell"]; var items: Dictionary = m.world.loot[Vector3i(c.x, c.y, 0)]["items"]; ok(items["w:hatchet"] == 1 and items["wear:hatchet"] == 89 and m.world.center_of(c).distance_to(z.position) < 50.0, "lying there: %s" % [items]); var was: Vector2 = p.position; p.position = m.world.center_of(c); h._process(0.02); ok(not p.weapons.has("hatchet"), "it stays down")
+	ok(all_of("axe", ["true_flight", "snatch_up"]), "the way of throwing"); h._process(0.02); ok(p.weapons.get("hatchet") == 89 and not m.world.has_loot(c, 0) and h.lying.is_empty(), "snatched up"); p.position = was
+	z.state = Zombie.State.WANDER if "WANDER" in Zombie.State else Zombie.State.INVESTIGATE; z.health = 1000.0; p.equipped = "hatchet"; p._act_cooldown = 0.0; p.stamina = 80.0; p.attack(Vector2.RIGHT); fly.call(); ok(near(1000.0 - z.health, 195.0), "unseen: %.0f" % (1000.0 - z.health))
+	for f in h.lying: m.world.take_loot(f["cell"], 0)
+	h.lying.clear(); grab(p, "axe", "through_axe"); z.state = Zombie.State.CHASE; for one in [z, behind]: one.health = 1000.0
+	p.weapons = {"tomahawk": 180}; p.equipped = "tomahawk"; p._act_cooldown = 0.0; p.stamina = 80.0; p.attack(Vector2.RIGHT); ok(p.equipped == "fists", "empty handed"); h.settle(); ok(h.live.is_empty() and h.lying[-1]["id"] == "tomahawk", "set down before a save"); for i in 3: h._process(0.02)
+	h._process(0.02); ok(p.equipped == "tomahawk" and p.weapons["tomahawk"] == 177, "three times the wear: %s" % [p.weapons]); p.weapons = {"tomahawk": 177}; p.position = was; p._act_cooldown = 0.0; p.stamina = 80.0; p.attack(Vector2.RIGHT); fly.call(); ok(near(1000.0 - z.health, 162.0) and near(1000.0 - behind.health, 162.0), "through both: %.0f %.0f" % [1000.0 - z.health, 1000.0 - behind.health])
+	var wall: Vector2i = m.world.cell_of(p.position) + Vector2i(2, 0); m.world.set_tile(wall, "#"); z.health = 1000.0; p.weapons = {"hatchet": 1}; p.equipped = "hatchet"; p._act_cooldown = 0.0; p.stamina = 80.0; p.attack(Vector2.RIGHT); fly.call(); ok(z.health == 1000.0 and h.live.is_empty() and not p.weapons.has("hatchet"), "a wall stops it, and it breaks")
 func spear(main) -> void:
 	await ready_for(main); var far := Vector2(80, 0); ok(one("spear", far) == 0.0 and near(one("spear", Vector2(40, 0)), 46.0), "out of reach"); grab(p, "spear", "long_thrust"); ok(near(one("spear", far), 46.0), "a longer thrust"); grab(p, "spear", "measure"); ok(near(one("spear", far), 59.8) and near(one("spear", Vector2(30, 0)), 46.0), "best at the tip")
 	fresh(); var row := [foe(Vector2(40, 0)), foe(Vector2(95, 0)), foe(Vector2(60, 70))]; var a := swing("spear", row); grab(p, "spear", "skewer"); var b := swing("spear", row); ok(a[1] == 0.0 and near(b[1], 46.0) and b[2] == 0.0, "runs through to the next: %s %s" % [a, b]); for z in row: z.free()
@@ -84,7 +137,7 @@ func felling(main) -> void:
 	var need := func() -> float: Lumber.use(p); var n: float = p._chore["need"]; p._chore = {}; return n
 	p.notch = [Lumber.NONE, 0.0]; var slow: float = need.call(); p.equipped = "hatchet"; p.weapons["hatchet"] = 500; var small: float = need.call(); p.equipped = "axe"; grab(p, "axe", "lumber_arm"); ok(near(slow, 13.0) and near(small, 21.0) and near(need.call(), 7.8), "how long it takes")
 	Lumber.use(p); work.call(4.0); ok(p.working() and w.tile_at(c) == "t" and loud[0] >= 300.0 and p.notch[1] > 0.3, "chopping: %.2f" % p.notch[1]); p._chore = {}; ok(need.call() < 5.5, "the notch stays"); fresh()
-	var z = foe(Vector2(100, 0)); var off = foe(Vector2(40, 90)); var xp: float = p.tree_xp["axe"]; Lumber.use(p); work.call(14.0); var spot := c + Vector2i.RIGHT; var n: int = Lumber.logs_at(w, spot)
+	var z = foe(Vector2(100, 0)); var off = foe(Vector2(40, 90)); var xp: float = p.tree_xp["axe"]; seed(3); Lumber.use(p); work.call(14.0); var spot := c + Vector2i.RIGHT; var n: int = Lumber.logs_at(w, spot)
 	ok(w.tile_at(c) == "," and n >= 4 and n <= 6 and p.tree_xp["axe"] == xp + 12.0, "timber: %d logs" % n); await wait(1.0); ok(z.health == 1000.0 and off.health == 1000.0, "only knocks them"); ok(p.weapons["axe"] < 500, "the edge wears")
 	# 기술: 하나 더, 깔아뭉개기, 안 닳기
 	grab(p, "axe", "read_grain"); grab(p, "axe", "timber"); grab(p, "axe", "spare_edge"); w.take_loot(spot, 0); w.set_tile(c, "t"); p.weapons = {"axe": 500}; z.position = p.position + Vector2(100, 0); Lumber.use(p); work.call(14.0); ok(Lumber.logs_at(w, spot) == n + 1, "reads the grain"); await wait(1.0); ok(z.health == 580.0 and off.health == 1000.0 and p.weapons["axe"] == 500, "crushed under it: %.0f" % z.health); z.free(); off.free()

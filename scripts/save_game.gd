@@ -21,6 +21,7 @@ static func delete() -> void:
 
 
 static func write(main: Node) -> bool:
+	main.player.axes.settle()              # 날아가던 도끼는 땅에 내려놓고
 	var spots: Array = []
 	for z: Zombie in main.zombies.get_children():
 		var spot: Array = [z.position.x, z.position.y, z.kind, z.runs]

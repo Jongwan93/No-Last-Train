@@ -294,6 +294,12 @@ func _ready() -> void:
 	add_child(lures)
 	player.lures = lures
 	view.under.append(lures)
+	var axes := Hurl.new()
+	axes.world = world
+	axes.player = player
+	add_child(axes)
+	player.axes = axes
+	view.under.append(axes)
 	music = Music.new()
 	music.main = self
 	music.world = world

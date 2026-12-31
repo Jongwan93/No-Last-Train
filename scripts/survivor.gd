@@ -213,7 +213,7 @@ func _shoot(foe: Node2D) -> void:
 	if not hit:
 		get_tree().call_group("fx_view", "burst", at, 0.0, Color("9a9284"), 3)
 	elif foe == player:
-		player.hurt(HURT_ME * (0.5 if mg else 1.0))
+		player.hurt(HURT_ME * (0.5 if mg else 1.0), "", false, "bullet", self)
 	else:
 		_strike(foe, GUN_DAMAGE * (0.85 if mg else (1.7 if perch > 0.0 else 1.0)))
 

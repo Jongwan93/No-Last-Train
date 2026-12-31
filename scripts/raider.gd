@@ -182,6 +182,8 @@ func _fight(delta: float, foe: Node2D) -> void:
 		Sfx.play("hit", position, -5.0)
 		if foe is Zombie:
 			foe.hurt(DAMAGE * 2.0, position, false)   # 약탈자는 무기를 들어서 좀비에게 세요
+		elif foe == player:
+			player.hurt(BLADE_DAMAGE if weapon == "blade" else DAMAGE, "", false, "", self)
 		else:
 			foe.call("hurt", BLADE_DAMAGE if weapon == "blade" else DAMAGE)
 
@@ -202,6 +204,8 @@ func _shoot(foe: Node2D, dist: float) -> void:
 		return
 	if foe is Zombie:
 		foe.hurt(GUN_DAMAGE * 3.0, position, false)
+	elif foe == player:
+		player.hurt(GUN_DAMAGE, "", false, "bullet", self)
 	else:
 		foe.call("hurt", GUN_DAMAGE)
 

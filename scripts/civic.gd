@@ -360,6 +360,7 @@ static func _lay_cop(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> 
 	var guns: Array[String] = ["g17", "m870", "mp5", "m10", "m9", "p226"]
 	for i in 3:
 		Airport._pile(s, one, 19, 25 + i * 4, {"w:" + guns[rng.randi_range(0, guns.size() - 1)]: 1} if i < 2 else {"ammo:9mm": rng.randi_range(18, 40), "ammo:shell": rng.randi_range(4, 12)}, false)
+	Airport._pile(s, one, 19, 27, {"w:riotshield": 1}, false)      # 진압대가 두고 간 방패
 	# 상황실과 유치장
 	_set_at(s, one, "wallscreen", 22, 34)
 	_set_at(s, one, "dispatch", 23, 28)

@@ -328,7 +328,7 @@ func _process(delta: float) -> void:
 				if Melee.parry(player, self):
 					_cooldown = ATTACK_COOLDOWN
 					return
-				player.hurt(_stats["damage"], "", false, "zombie")
+				player.hurt(_stats["damage"], "", false, "zombie", self)
 				player.knock(position, KNOCK.get(kind, 0.0))
 				Sfx.play("bite", position, -2.0)
 			attack_t = -1.0
@@ -617,7 +617,7 @@ func _charge(delta: float) -> void:
 	if player.level == level and player.position.distance_to(next) < 36.0 and absf(player.lift - lift) < 0.3:
 		if player.vehicle != null:
 			player.vehicle.damage(170.0, "side")      # 차째로 들이받아요
-		player.hurt(_stats["damage"] * (1.2 if player.vehicle == null else 0.5), "", true, "zombie")
+		player.hurt(_stats["damage"] * (1.2 if player.vehicle == null else 0.5), "", true, "zombie", self)
 		player.knock(position, 1.0)
 		get_tree().call_group("fx_shake", "shake", 10.0)
 		rush_t = 0.0

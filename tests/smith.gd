@@ -17,7 +17,7 @@ func tables(m) -> void:
 	var n := 0; var bad := []
 	for id in Gear.WEAPONS:
 		var w: Dictionary = Gear.WEAPONS[id]
-		if w["gun"] or id == "fists": continue
+		if w["gun"] or w.has("shield") or id == "fists": continue
 		n += 1
 		if not Figure.has("w:" + id): bad.append("no icon " + id)
 		if not Figure.LENGTH.has(Gear.base_of(id)): bad.append("no length " + id)

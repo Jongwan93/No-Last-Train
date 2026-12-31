@@ -60,7 +60,8 @@ func _actions(item: String) -> Array:
 	var id := item.substr(2)
 	var out: Array = []
 	if item.begins_with("w:"):
-		out.append(["오른손", func() -> void: player.hold(id, false)])
+		if id != Shield.ID:
+			out.append(["오른손", func() -> void: player.hold(id, false)])
 		if not id in Gear.TWO_HANDED:
 			out.append(["왼손", func() -> void: player.hold(id, true)])
 	elif item.begins_with("a:"):
@@ -353,6 +354,8 @@ static func describe(item: String) -> String:
 		for up: String in Gear.UPS:
 			if (w.get("on", "") == up or up == "grip" and item.ends_with("+grip")) and Gear.UPS[up].has("note"):
 				more += "   ·   " + Gear.UPS[up]["note"]
+		if w.has("shield"):
+			return "%s   ·   %s" % [w["name"], "왼손에 든다. 조준하듯 세워 들면 앞에서 오는 것을 거의 막는다. 그대로 밀치면 방패로 친다"]
 		if w.get("hands", 1) == 2:
 			return "%s   ·   %s%s" % [w["name"], "두 손으로 멀리서 내질러 여럿을 꿴다" if w.get("stab", false) else "두 손 무기. 앞에 있는 적을 한꺼번에 때린다", more]
 		return "%s   ·   %s%s" % [w["name"], "한 손 무기. 앞에 있는 적을 한꺼번에 때린다. 양손에 하나씩 들면 번갈아 휘두른다", more]

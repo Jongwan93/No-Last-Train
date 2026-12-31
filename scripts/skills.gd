@@ -2,6 +2,7 @@ class_name Skills
 extends RefCounted
 ## 기술 트리. 열세 갈래가 있고, 그 갈래에 해당하는 행동을 할수록 경험치가 쌓여요.
 ## 레벨이 오르면 그 갈래의 기술 포인트를 하나 받아서, 그 갈래의 기술을 배워요.
+## 도검과 도끼는 두 길이 한 손과 두 손이에요. 길마다 줄(lanes)이 둘씩 있어서, 고른 손 안에서는 두 줄을 다 배울 수 있어요
 ## need = 필요한 레벨, perks = 배우면 생기는 효과 (특성과 같은 방식으로 합쳐져요)
 ## but = 아주 센 기술에 붙는 대가. 그 대가도 perks에 들어 있어요
 ## "blade.dmg"처럼 점이 있는 효과는 그 갈래의 무기를 들었을 때만 들어요 (player.gd의 arm_f, melee.gd)
@@ -173,7 +174,7 @@ const TREES := {
 			{"id": "head_atlas", "name": "머릿속의 지도", "need": 9, "desc": "지도를 주우면 가까운 도시가 하나 더 그려지고, 가진 지도마다 둘레가 더 넓어진다", "perks": {"map_extra": 1.0, "map_rim": 8.0}},
 		]},
 	]},
-	"blade": {"name": "도검", "how": "식칼, 마체테, 고철 칼로 벨수록 오른다", "skills": [
+	"blade": {"name": "도검", "how": "식칼, 마체테, 일본도 같은 칼로 베거나, 그 칼을 들고 방패로 막을수록 오른다", "skills": [
 		{"id": "clean_cut", "name": "깨끗한 베기", "need": 1, "desc": "도검 피해 +20%", "perks": {"blade.dmg": 1.2}},
 		{"id": "light_wrist", "name": "가벼운 손목", "need": 1, "desc": "도검을 15% 더 빨리 휘두른다", "perks": {"blade.time": 0.85}},
 		{"id": "tendon", "name": "힘줄 끊기", "need": 2, "desc": "베인 놈이 3초 동안 30% 굼뜨다", "perks": {"blade.slow": 0.7}},
@@ -182,17 +183,25 @@ const TREES := {
 		{"id": "fine_carving", "name": "칼잡이의 손질", "need": 4, "desc": "짐승을 손질할 때 고기가 하나 더 나온다", "perks": {"meat_add": 1.0}},
 		{"id": "quick_draw", "name": "뽑아 베기", "need": 4, "desc": "달려들며 휘두른 첫 칼은 피해 +50%", "perks": {"blade.rush": 1.5}},
 	], "paths": [
-		{"name": "연격의 길", "note": "멈추지 않는 칼이 가장 무섭다", "skills": [
-			{"id": "cut_storm", "name": "몰아치기", "need": 5, "desc": "이어 맞힐수록 칼이 5%씩 빨라진다. 다섯 번까지 쌓인다", "perks": {"blade.quicken": 0.05}},
-			{"id": "blood_scent", "name": "피 냄새", "need": 7, "desc": "칼로 하나를 쓰러뜨릴 때마다 스태미나 +20", "perks": {"blade.feast": 20.0}},
-			{"id": "blade_dance", "name": "칼춤", "need": 9, "desc": "도검을 30% 더 빨리 휘두르고 피해 +20%", "but": "도검을 든 동안 받는 피해 +20%", "perks": {"blade.time": 0.7, "blade.dmg": 1.2, "blade.taken": 1.2}},
-			{"id": "thousand_cuts", "name": "천 번의 칼질", "need": 11, "desc": "이어 맞힐수록 피해가 8%씩 커진다. 다섯 번까지 쌓인다", "but": "헛치면 스태미나가 두 배로 든다", "perks": {"blade.build": 0.08, "blade.miss_cost": 2.0}},
+		{"name": "한손 도검", "note": "왼손이 남는다. 경찰 방패로 막고 베거나, 들키기 전에 끝낸다", "lanes": ["방패술", "암살"], "skills": [
+			{"id": "gap_cut", "name": "방패 너머로 베기", "need": 5, "desc": "칼을 휘두르는 동안에도 든 방패가 그대로 앞을 막는다", "perks": {"blade1.cover": 1.0}},
+			{"id": "deflect", "name": "흘려 막기", "need": 7, "desc": "방패로 막을 때 스태미나를 절반만 쓰고, 방패도 절반만 상한다", "perks": {"blade1.block_cost": 0.5, "blade1.block_wear": 0.5}},
+			{"id": "riposte", "name": "받아치기", "need": 9, "desc": "막자마자 휘두른 칼은 피해가 두 배 반", "perks": {"blade1.riposte": 2.5}},
+			{"id": "iron_curtain", "name": "철벽", "need": 11, "desc": "방패를 들고 있으면 앞에서 덤비는 것에 하나도 안 다친다", "but": "방패를 든 채로는 걸음 -30%", "perks": {"blade1.block_all": 1.0, "blade1.block_walk": 0.7}},
+			{"id": "throat_cut", "name": "목 긋기", "need": 5, "desc": "나를 못 본 놈에게 한손 도검 피해 +80%", "perks": {"blade1.unseen": 1.8}},
+			{"id": "stalk", "name": "스며드는 걸음", "need": 7, "desc": "한손 도검을 든 동안 좀비와 짐승이 나를 알아보는 거리 -15%", "perks": {"blade1.seen": 0.85}},
+			{"id": "one_breath", "name": "한 호흡", "need": 9, "desc": "나를 못 본 놈을 한손 도검으로 베면 아무 소리도 안 난다", "perks": {"blade1.mute": 1.0}},
+			{"id": "one_point", "name": "급소 하나", "need": 11, "desc": "나를 못 본 놈은 단칼에 쓰러진다. 덩치와 거인은 버틴다", "but": "나를 본 놈에게는 한손 도검 피해 -20%", "perks": {"blade1.assassin": 1.0, "blade1.seen_dmg": 0.8}},
 		]},
-		{"name": "암살의 길", "note": "들키기 전에 끝난다", "skills": [
-			{"id": "throat_cut", "name": "목 긋기", "need": 5, "desc": "나를 못 본 놈에게 도검 피해 +80%", "perks": {"blade.unseen": 1.8}},
-			{"id": "stalk", "name": "스며드는 걸음", "need": 7, "desc": "도검을 든 동안 좀비와 짐승이 나를 알아보는 거리 -15%", "perks": {"blade.seen": 0.85}},
-			{"id": "one_breath", "name": "한 호흡", "need": 9, "desc": "나를 못 본 놈을 도검으로 베면 아무 소리도 안 난다", "perks": {"blade.mute": 1.0}},
-			{"id": "one_point", "name": "급소 하나", "need": 11, "desc": "나를 못 본 놈은 단칼에 쓰러진다. 덩치와 거인은 버틴다", "but": "나를 본 놈에게는 도검 피해 -20%", "perks": {"blade.assassin": 1.0, "blade.seen_dmg": 0.8}},
+		{"name": "두손 도검", "note": "일본도, 장검, 고철 대검. 쉬지 않고 몰아치거나, 한칼에 끝낸다", "lanes": ["연격", "일격"], "skills": [
+			{"id": "cut_storm", "name": "몰아치기", "need": 5, "desc": "이어 맞힐수록 칼이 5%씩 빨라진다. 다섯 번까지 쌓인다", "perks": {"blade2.quicken": 0.05}},
+			{"id": "blood_scent", "name": "피 냄새", "need": 7, "desc": "칼로 하나를 쓰러뜨릴 때마다 스태미나 +20", "perks": {"blade2.feast": 20.0}},
+			{"id": "blade_dance", "name": "칼춤", "need": 9, "desc": "두손 도검을 30% 더 빨리 휘두르고 피해 +20%", "but": "두손 도검을 든 동안 받는 피해 +20%", "perks": {"blade2.time": 0.7, "blade2.dmg": 1.2, "blade2.taken": 1.2}},
+			{"id": "thousand_cuts", "name": "천 번의 칼질", "need": 11, "desc": "이어 맞힐수록 피해가 8%씩 커진다. 다섯 번까지 쌓인다", "but": "헛치면 스태미나가 두 배로 든다", "perks": {"blade2.build": 0.08, "blade2.miss_cost": 2.0}},
+			{"id": "deep_cut", "name": "깊이 베기", "need": 5, "desc": "덩치, 부푼 놈, 거인에게 두손 도검 피해 +40%", "perks": {"blade2.big": 1.4}},
+			{"id": "cut_in_two", "name": "두 동강", "need": 7, "desc": "체력이 4분의 1 아래로 떨어진 놈은 그대로 끝난다. 거인은 버틴다", "perks": {"blade2.finish": 0.25}},
+			{"id": "turn_aside", "name": "쳐내기", "need": 9, "desc": "마주 보고 있으면, 덤비는 놈을 먼저 베어 막아 낸다", "perks": {"blade2.wall": 1.0}},
+			{"id": "one_stroke", "name": "일도양단", "need": 11, "desc": "두손 도검 피해가 두 배", "but": "35% 느리게 휘두른다", "perks": {"blade2.dmg": 2.0, "blade2.time": 1.35}},
 		]},
 	]},
 	"spear": {"name": "창술", "how": "나무 창, 식칼 창, 마체테 창으로 찌를수록 오른다", "skills": [
@@ -239,7 +248,7 @@ const TREES := {
 			{"id": "berserk", "name": "눈 돌아가기", "need": 11, "desc": "체력이 절반 아래면 둔기가 40% 빠르고 피해 +40%", "but": "그동안 휘두를 때마다 악을 써서 놈들을 부른다", "perks": {"blunt.fury": 1.4, "blunt.howl": 440.0}},
 		]},
 	]},
-	"axe": {"name": "도끼", "how": "도끼, 손도끼, 곡괭이, 삽으로 찍거나 나무를 벨수록 오른다", "skills": [
+	"axe": {"name": "도끼", "how": "도끼로 찍거나 나무를 베거나, 한손 도끼를 들고 방패로 막을수록 오른다", "skills": [
 		{"id": "split_blow", "name": "쪼개기", "need": 1, "desc": "도끼 피해 +20%", "perks": {"axe.dmg": 1.2}},
 		{"id": "lumber_arm", "name": "나무꾼의 팔", "need": 1, "desc": "나무를 40% 빨리 벤다", "perks": {"chop_time": 0.6}},
 		{"id": "shoulder_log", "name": "어깨에 메기", "need": 2, "desc": "통나무와 판자가 절반만 무겁고 가방에 두 배로 쌓인다. 묶어 멜 때 네 토막을 더 멘다", "perks": {"wood_weight": 0.5, "wood_stack": 2.0, "bundle_add": 4.0}},
@@ -248,17 +257,25 @@ const TREES := {
 		{"id": "read_grain", "name": "결 읽기", "need": 4, "desc": "나무 한 그루에서 통나무가 하나 더 나온다", "perks": {"log_add": 1.0}},
 		{"id": "topple_chop", "name": "찍어 넘기기", "need": 4, "desc": "맞은 놈이 다섯에 한 번은 나자빠진다", "perks": {"axe.fell": 0.2}},
 	], "paths": [
-		{"name": "처형인의 길", "note": "도끼는 두 번 들지 않는다", "skills": [
-			{"id": "coup", "name": "마무리 도끼질", "need": 5, "desc": "체력이 3분의 1 아래로 떨어진 놈은 그대로 끝난다. 거인은 버틴다", "perks": {"axe.finish": 0.33}},
-			{"id": "first_chop", "name": "내려찍기", "need": 7, "desc": "숨을 고른 뒤의 첫 도끼질은 피해가 두 배", "perks": {"axe.fresh": 2.0}},
-			{"id": "returning", "name": "돌아가는 날", "need": 9, "desc": "하나를 쓰러뜨리면 다음 도끼질이 절반 만에 나간다", "perks": {"axe.chain": 0.5}},
-			{"id": "headsman", "name": "망나니", "need": 11, "desc": "도끼 피해 +70%", "but": "헛치면 다음 도끼질까지 두 배로 걸린다", "perks": {"axe.dmg": 1.7, "axe.miss_time": 2.0}},
+		{"name": "한손 도끼", "note": "손도끼, 전술 도끼. 방패를 들고 밀고 들어가거나, 도끼를 던진다", "lanes": ["방패술", "던지기"], "skills": [
+			{"id": "shield_slam", "name": "방패로 치기", "need": 5, "desc": "방패로 밀친 놈이 다치고, 둘에 한 번은 나자빠진다", "perks": {"axe1.slam": 0.5}},
+			{"id": "steady_wall", "name": "버티는 벽", "need": 7, "desc": "막을 때 스태미나를 절반만 쓰고, 덤빈 놈이 되레 비틀거린다", "perks": {"axe1.block_cost": 0.5, "axe1.block_daze": 1.3}},
+			{"id": "shield_charge", "name": "방패 돌진", "need": 9, "desc": "달리다가 방패로 밀치면 앞에 선 놈들이 모두 나자빠진다", "perks": {"axe1.charge": 1.0}},
+			{"id": "payback", "name": "앙갚음", "need": 11, "desc": "막을 때마다 다음 도끼질 피해가 20%씩 쌓인다. 다섯 번까지 쌓인다", "but": "방패가 두 배로 빨리 상한다", "perks": {"axe1.payback": 0.2, "axe1.block_wear": 2.0}},
+			{"id": "hurl", "name": "도끼 던지기", "need": 5, "desc": "겨눈 채 휘두르면 한손 도끼를 던진다. 떨어진 데서 다시 주워야 한다", "perks": {"axe1.hurl": 1.0}},
+			{"id": "true_flight", "name": "곧게 나는 도끼", "need": 7, "desc": "던진 도끼가 40% 멀리 날아가고, 나를 못 본 놈에게는 피해가 두 배", "perks": {"axe1.hurl_far": 1.4, "axe1.hurl_unseen": 2.0}},
+			{"id": "snatch_up", "name": "낚아채기", "need": 9, "desc": "던진 도끼 곁을 지나가면 저절로 집어 든다", "perks": {"axe1.hurl_back": 1.0}},
+			{"id": "through_axe", "name": "뚫고 나는 도끼", "need": 11, "desc": "던진 도끼가 셋까지 꿰뚫고 피해 +50%", "but": "던질 때마다 도끼가 세 배로 상한다", "perks": {"axe1.hurl_pierce": 2.0, "axe1.hurl_dmg": 1.5, "axe1.hurl_wear": 3.0}},
 		]},
-		{"name": "벌목꾼의 길", "note": "숲이 곧 무기고 집이다", "skills": [
+		{"name": "두손 도끼", "note": "도끼, 소방 도끼, 곡괭이, 삽. 적을 찍거나, 숲을 벤다", "lanes": ["처형", "벌목"], "skills": [
+			{"id": "coup", "name": "마무리 도끼질", "need": 5, "desc": "체력이 3분의 1 아래로 떨어진 놈은 그대로 끝난다. 거인은 버틴다", "perks": {"axe2.finish": 0.33}},
+			{"id": "first_chop", "name": "내려찍기", "need": 7, "desc": "숨을 고른 뒤의 첫 도끼질은 피해가 두 배", "perks": {"axe2.fresh": 2.0}},
+			{"id": "returning", "name": "돌아가는 날", "need": 9, "desc": "하나를 쓰러뜨리면 다음 도끼질이 절반 만에 나간다", "perks": {"axe2.chain": 0.5}},
+			{"id": "headsman", "name": "망나니", "need": 11, "desc": "두손 도끼 피해 +70%", "but": "헛치면 다음 도끼질까지 두 배로 걸린다", "perks": {"axe2.dmg": 1.7, "axe2.miss_time": 2.0}},
 			{"id": "timber", "name": "넘어간다!", "need": 5, "desc": "베인 나무가 쓰러지며 그 자리의 놈들을 깔아뭉갠다", "perks": {"tree_crush": 1.0}},
 			{"id": "log_master", "name": "장작 장인", "need": 7, "desc": "통나무 하나에서 판자가 하나 더 나온다", "perks": {"plank_add": 1.0}},
 			{"id": "ox_back", "name": "황소 등짝", "need": 9, "desc": "들 수 있는 무게 +12kg", "but": "달리기 속도 -6%", "perks": {"carry_add": 12.0, "sprint_speed": 0.94}},
-			{"id": "forest_lord", "name": "숲의 주인", "need": 11, "desc": "나무를 두 배 빨리, 절반만 시끄럽게 벤다. 나무 곁에서는 도끼 피해 +30%", "but": "마을과 거점 안에서는 도끼 피해 -15%", "perks": {"chop_time": 0.5, "chop_noise": 0.5, "axe.woods": 1.3, "axe.town": 0.85}},
+			{"id": "forest_lord", "name": "숲의 주인", "need": 11, "desc": "나무를 두 배 빨리, 절반만 시끄럽게 벤다. 나무 곁에서는 두손 도끼 피해 +30%", "but": "마을과 거점 안에서는 두손 도끼 피해 -15%", "perks": {"chop_time": 0.5, "chop_noise": 0.5, "axe2.woods": 1.3, "axe2.town": 0.85}},
 		]},
 	]},
 }
@@ -286,6 +303,19 @@ static func path_of(tree: String, id: String) -> int:
 ## 그 길에서 배운 기술의 수
 static func walked(tree: String, path: int, learned: Dictionary) -> int:
 	return TREES[tree]["paths"][path]["skills"].filter(func(s: Dictionary) -> bool: return learned.has(s["id"])).size()
+
+
+## 그 길에 난 줄의 수. 도검과 도끼만 두 줄이에요
+static func lanes(tree: String) -> int:
+	return maxi(1, TREES[tree]["paths"][0].get("lanes", []).size())
+
+
+## 길에서 이 기술보다 먼저 배워야 하는 것들 (같은 줄의 앞엣것)
+static func before(tree: String, path: int, id: String) -> Array:
+	var all: Array = TREES[tree]["paths"][path]["skills"]
+	var i := all.find_custom(func(s: Dictionary) -> bool: return s["id"] == id)
+	var long := all.size() / lanes(tree)
+	return all.slice(i - i % long, i)
 
 
 ## 다른 길을 걷는 중이라 이 길이 닫혀 있는지

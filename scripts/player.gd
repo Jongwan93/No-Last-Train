@@ -127,7 +127,7 @@ const RECIPES: Array[Dictionary] = [
 	{"id": "part", "name": "부품", "cost": {"scrap": 2}, "desc": "손으로 깎아 만든다. 발전기를 켜면 고철 1개로 자동 가공된다"},
 	{"id": "trap", "name": "덫", "cost": {"part": 1, "plank": 1}, "desc": "바닥에 깔면 밟은 좀비에게 큰 피해. 세 번 쓰면 부서진다"},
 	{"id": "w:pipe", "name": "쇠파이프", "cost": {"part": 3}, "desc": "튼튼한 근접 무기. 보통 좀비를 두 번에 쓰러뜨린다"},
-	{"id": "w:hatchet", "name": "손도끼", "cost": {"part": 2, "plank": 1}, "desc": "가장 센 근접 무기. 조금 느리고 스태미나가 더 든다"},
+	{"id": "w:hatchet", "name": "손도끼", "cost": {"part": 2, "plank": 1}, "desc": "한 손에 쥐는 가장 센 무기. 나무도 벤다"},
 	{"id": "a:jacket", "name": "덧댄 재킷", "cost": {"part": 3}, "desc": "가슴과 배, 두 팔을 가려 준다"},
 	{"id": "a:ironpads", "name": "철판 어깨갑옷", "cost": {"scrap": 3, "part": 1}, "desc": "팔과 목을 가려 준다. 걸을 때 철컥거린다"},
 	{"id": "a:ironshin", "name": "철판 정강이갑옷", "cost": {"scrap": 3, "part": 1}, "desc": "정강이를 단단히 가려 준다. 걸을 때 철컥거린다"},
@@ -136,6 +136,7 @@ const RECIPES: Array[Dictionary] = [
 	{"id": "w:spear", "name": "식칼 창", "cost": {"w:knife": 1, "plank": 1, "bandage": 1}, "desc": "멀리서 찌른다. 물리기 전에 찌를 수 있다"},
 	{"id": "w:scrapblade", "name": "고철 칼", "cost": {"scrap": 3, "part": 2}, "desc": "자동차 판스프링을 갈아 만든다"},
 	{"id": "w:maul", "name": "엔진 망치", "cost": {"scrap": 5, "part": 2, "plank": 1}, "desc": "느리고 무겁지만 맞으면 못 일어난다"},
+	{"id": "w:greatblade", "name": "고철 대검", "cost": {"scrap": 8, "part": 3, "ducttape": 1}, "desc": "길쭉한 철판을 갈아 두 손 자루를 달았다. 무겁고 느리지만 닿으면 끝난다"},
 	{"id": "a:tirevest", "name": "타이어 갑옷", "cost": {"scrap": 3, "part": 2}, "desc": "가슴과 두 팔을 두껍게 덮는다. 뛰면 숨차다"},
 	{"id": "a:platevest", "name": "표지판 흉갑", "cost": {"scrap": 6, "part": 2}, "desc": "가슴을 단단히 막는다. 걸을 때 덜컹거린다"},
 	{"id": "a:potlid", "name": "용접 투구", "cost": {"scrap": 3, "part": 2}, "desc": "머리와 목을 가린다. 조준이 흔들린다"},
@@ -219,6 +220,7 @@ var habits := Habits.new()        # 살아온 대로 붙는 특성
 var corpses: Corpses = null
 var fire: Fire = null
 var lures: Lures = null           # 소리 나는 물건들 (main.gd가 넣어요)
+var axes: Hurl = null             # 던진 도끼들 (main.gd가 넣어요)
 var throwing := ""                # 던지려고 손에 든 것
 var _horn := 0.0
 var _chore := {}                  # 가만히 서서 하는 일: {"t", "need", "done", "hp", "at", "sound"}
@@ -305,6 +307,8 @@ var combo_t := 0.0                # 그 이어짐이 끊기기까지
 var rest_t := 9.0                 # 마지막으로 휘두른 뒤 지난 시간
 var ran_t := 9.0                  # 마지막으로 달린 뒤 지난 시간
 var parry_t := 0.0                # 창벽이 다시 막기까지
+var block_t := 99.0               # 방패로 마지막으로 막은 뒤 지난 시간 (shield.gd)
+var grudge := 0                   # 막으면서 쌓인 앙갚음
 var chained := false              # 방금 도끼로 쓰러뜨려서 다음 도끼질이 빨라요
 var notch: Array = [Vector2i(-1, -1), 0.0]      # 베다 만 나무와 얼마나 벴는지 (lumber.gd)
 var _sneak_t := 0.0
@@ -1096,7 +1100,7 @@ func _move(delta: float) -> void:
 		speed *= Corpses.DRAG_SPEED
 	speed *= arm_f("walk", 1.0)
 	if aiming:
-		speed *= AIM_WALK
+		speed *= AIM_WALK * (arm_f("block_walk", 1.0) if Shield.up(self) else 1.0)
 		building = false
 	if world.relief != null and level == 0:
 		speed *= world.relief.pace(position, dir)      # 산길의 오르막
@@ -1580,7 +1584,7 @@ func trip_chance() -> float:
 
 ## 센 놈에게 맞았을 때. chance = 버티지 못하고 나자빠질 확률. 넘어졌으면 true
 func knock(from: Vector2, chance: float) -> bool:
-	var k := chance * perk_f("knock", 1.0) * (1.0 + 0.3 * limp())
+	var k := chance * perk_f("knock", 1.0) * (1.0 + 0.3 * limp()) * (0.25 if block_t <= 0.0 else 1.0)      # 방패로 막 받아 낸 참이면 잘 버텨요
 	if randf() >= k:
 		return false
 	return topple((position - from).normalized(), false)
@@ -1704,8 +1708,11 @@ func attack(dir: Vector2) -> void:
 	if w["gun"]:
 		_shoot(dir, w, id)
 		return
+	if Hurl.ready(self, id):
+		axes.toss(dir, id)
+		return
 	# 양손에 하나씩 들면 번갈아 휘둘러서 더 빨라요. 대신 왼손은 힘이 덜 실려요. 팔을 다치면 느려지고 약해져요.
-	var both: bool = off_hand != "" and not Gear.WEAPONS[off_hand]["gun"] and not Gear.WEAPONS[equipped]["gun"] and equipped != "fists"
+	var both: bool = off_hand != "" and off_hand != Shield.ID and not Gear.WEAPONS[off_hand]["gun"] and not Gear.WEAPONS[equipped]["gun"] and equipped != "fists"
 	_left_next = both and id != off_hand
 	Melee.swing(self, dir, id, (0.7 if both and id == off_hand else 1.0) * (1.0 - 0.4 * arm_pain()), (0.72 if both else 1.0) * (1.0 + 0.4 * arm_pain()))
 
@@ -1738,7 +1745,7 @@ func _bash_door(dir: Vector2, w: Dictionary, k := 1.0) -> bool:
 
 ## 이번에 쓸 손의 무기. 한 손에만 총이 있으면 조준할 때는 총, 아닐 때는 다른 손을 써요.
 func _attack_hand() -> String:
-	if off_hand == "" or not weapons.has(off_hand):
+	if off_hand in ["", Shield.ID] or not weapons.has(off_hand):
 		return equipped
 	var gun_r: bool = Gear.WEAPONS[equipped]["gun"]
 	var gun_l: bool = Gear.WEAPONS[off_hand]["gun"]
@@ -1817,8 +1824,9 @@ func wear(id: String) -> void:
 	Sfx.play("ui")
 
 
-## 소지품 창: 무기를 한 손에 들거나 내려놔요. left = 왼손
+## 소지품 창: 무기를 한 손에 들거나 내려놔요. left = 왼손. 방패는 언제나 왼손이에요
 func hold(id: String, left: bool) -> void:
+	left = left or id == Shield.ID
 	reload_t = 0.0
 	Sfx.play("ui")
 	if not can_hold(id, left):
@@ -1934,7 +1942,7 @@ func gun_spread(w: Dictionary) -> float:
 func _gun_spread(w: Dictionary) -> float:
 	var calm := lerpf(1.0, 0.45 * float(w["aimed"]), clampf(aim_time / (0.6 * float(w["aim_t"])), 0.0, 1.0)) if aiming else 1.8 * float(w["hip"])
 	var walk: float = w["sway"] if moving else 1.0
-	return (w["spread"] * calm * walk + kick) * perk_f("gun_spread", 1.0) * (1.0 + arm_pain())
+	return (w["spread"] * calm * walk + kick) * perk_f("gun_spread", 1.0) * (1.0 + arm_pain()) * (1.3 if off_hand == Shield.ID else 1.0)      # 방패를 들면 한 손으로 쏴요
 
 
 ## 조준경으로 앞을 얼마나 더 내다보는지 (0 = 그대로). main.gd가 화면을 그만큼 옮겨요
@@ -2254,7 +2262,7 @@ func _update_reload(delta: float) -> void:
 
 ## Z키: 가진 무기를 차례로 바꿔 들어요.
 func cycle_weapon() -> void:
-	var order: Array = weapons.keys().filter(func(id: String) -> bool: return can_hold(id))
+	var order: Array = weapons.keys().filter(func(id: String) -> bool: return can_hold(id) and id != Shield.ID)
 	order.append("fists")
 	var i := order.find(equipped)
 	_take_right(order[(i + 1) % order.size()])
@@ -2265,6 +2273,10 @@ func give_weapon(id: String) -> void:
 	weapons[id] = roundi(Gear.WEAPONS[id]["durability"] * perk_f("durability", 1.0))
 	if Gear.WEAPONS[id]["gun"] and not mags.has(id):
 		mags[id] = 0
+	if id == Shield.ID:               # 방패는 빈 왼손에만
+		if off_hand == "" and not equipped in Gear.TWO_HANDED and can_hold(id, true):
+			off_hand = id
+		return
 	# 맨손이거나 더 센 근접 무기면 바로 들어요.
 	if equipped == "fists" or (not Gear.WEAPONS[id]["gun"] and not Gear.WEAPONS[equipped]["gun"] \
 			and Gear.WEAPONS[id]["damage"] > Gear.WEAPONS[equipped]["damage"]):
@@ -2330,6 +2342,9 @@ func shove(dir: Vector2) -> void:
 	stamina -= shove_cost
 	_start_swing("shove", dir, SHOVE_COOLDOWN)
 	Sfx.play("swing")
+	if Shield.has(self):
+		Shield.bash(self, dir)
+		return
 	for z: Node2D in _zombies_in_front(dir, SHOVE_RANGE):
 		z.call("push", position, SHOVE_PUSH * perk_f("shove_push", 1.0), SHOVE_STUN)
 		if z is Zombie and randf() < perk_f("shove_fell", 0.0):
@@ -2415,9 +2430,7 @@ func why_not_learn(tree: String, index: int) -> String:
 	if level_of(tree) < s["need"]:
 		return "%s 레벨 %d부터 배울 수 있다" % [Skills.TREES[tree]["name"], s["need"]]
 	if path >= 0:
-		for one: Dictionary in Skills.TREES[tree]["paths"][path]["skills"]:
-			if one["id"] == s["id"]:
-				break
+		for one: Dictionary in Skills.before(tree, path, s["id"]):
 			if not has_skill(one["id"]):
 				return "'%s'부터 배워야 한다" % one["name"]
 	return "" if points_of(tree) > 0 else "%s 기술 포인트가 없다" % Skills.TREES[tree]["name"]
@@ -3289,7 +3302,7 @@ func _butcher(delta: float) -> void:
 
 
 func carve(a: Animal) -> void:
-	var blade := weapons.has("knife") or weapons.has("hatchet")
+	var blade := Gear.sharp(weapons)
 	var n := a.butcher(blade)
 	if n > 0:
 		n += int(perk_f("meat_add", 0.0))
@@ -3593,9 +3606,16 @@ func perk_f(key: String, default: float) -> float:
 
 
 ## 근접 무기의 갈래에만 듣는 효과. school을 비우면 지금 손에 든 것 (skills.gd의 "blade.dmg" 같은 것)
+## 도검과 도끼는 갈래 모두에 듣는 것("axe.dmg")에 그 손에만 듣는 것("axe2.dmg")이 곱해져요
 func arm_f(key: String, default: float, school := "?") -> float:
 	var s := Melee.held(self) if school == "?" else school
-	return default if s == "" else perk_f(s + "." + key, default)
+	if s == "":
+		return default
+	var own := s + "." + key
+	var all := Gear.tree_of(s) + "." + key
+	if own != all and perks.has(own):
+		return float(perks[own]) * perk_f(all, 1.0)
+	return perk_f(all, default)
 
 
 func max_health() -> float:
@@ -3730,8 +3750,9 @@ func become(new_name: String, pos: Vector2) -> void:
 
 var _grabbed := false             # 깨진 차창으로 들어온 손에 맞는 중
 
-## part = 맞은 부위 (비우면 아무 데나), blunt = 부딪히거나 떨어져서 다쳤는지, by = 누구한테 ("zombie"면 물릴 수 있어요)
-func hurt(amount: float, part: String = "", blunt: bool = false, by: String = "") -> void:
+## part = 맞은 부위 (비우면 아무 데나), blunt = 부딪히거나 떨어져서 다쳤는지, by = 누구한테 ("zombie"면 물릴 수 있어요. "bullet"은 총알)
+## src = 때린 것 (방패가 그쪽을 향해 있으면 막아요)
+func hurt(amount: float, part: String = "", blunt: bool = false, by: String = "", src: Node2D = null) -> void:
 	if dead or away or god:
 		return
 	if vehicle != null and vehicle.stats()["cover"] and not vehicle.broken() and amount < 50.0 and not _grabbed and not boarding.exposed(self) and not (manning and randf() < Roofgun.BARED):
@@ -3760,6 +3781,9 @@ func hurt(amount: float, part: String = "", blunt: bool = false, by: String = ""
 		# 말 위에 있으면 반쯤은 말이 대신 맞아요
 		vehicle.damage(amount)
 		Sfx.play("neigh", position)
+		return
+	amount = Shield.take(self, amount, src, by)
+	if amount <= 0.0:
 		return
 	if part == "":
 		part = Body.random_part()
@@ -3828,7 +3852,7 @@ func to_save() -> Dictionary:
 		"weapons": weapons, "equipped": equipped, "mags": mags, "ammo": ammo, "mods": mods, "gun_mods": gun_mods,
 		"armors": armors.keys(), "cloth": cloth, "hair": [hair, beard, hair_dye, hair_own], "worn": worn, "off_hand": off_hand, "wounds": wounds, "hunger": hunger, "wet": wet, "tired": tired,
 		"fr_level": fr_level, "fr_xp": fr_xp, "skill_points": skill_points, "skills": skills.keys(),
-		"tree_level": tree_level, "tree_xp": tree_xp, "tree_points": tree_points,
+		"hands": true, "tree_level": tree_level, "tree_xp": tree_xp, "tree_points": tree_points,
 		"light_on": light_on, "fuel": fuel, "feeds": feeds, "wool": wool, "manuals": manuals, "prof": prof, "reading": reading, "read_done": read_done,
 		"riding": vehicle.id if vehicle != null else "", "stuff": stuff, "born": born, "gas": gas, "vit": vit.to_save(), "habits": habits.n,
 	}
@@ -3959,6 +3983,10 @@ func from_save(d: Dictionary) -> void:
 		tree_points[tree] = maxi(0, tree_level[tree] - Skills.spent(tree, skills))
 	if "blade" in old:                # 근력의 무기 기술이 따로 나갔어요
 		tree_points["might"] = maxi(0, tree_level["might"] - Skills.spent("might", skills))
+	if not d.get("hands", false):     # 도검과 도끼의 길이 한 손과 두 손으로 바뀌었어요. 길에서 배운 것은 돌려받고 다시 골라요
+		for tree: String in ["blade", "axe"]:
+			for s: Dictionary in Skills.TREES[tree]["paths"][0]["skills"] + Skills.TREES[tree]["paths"][1]["skills"]:
+				tree_points[tree] += int(skills.erase(s["id"]))
 	if "medic" in old:
 		tree_points["life"] = maxi(tree_points["life"], tree_level["life"] - Skills.spent("life", skills))
 	refresh_perks()

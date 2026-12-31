@@ -716,7 +716,7 @@ func _biting(delta: float) -> void:
 		if position.distance_to(_foe.position) < BITE_RANGE + 9.0:
 			Sfx.play("bite", position)
 			if _foe is Player:
-				_foe.hurt(_k["bite"])
+				_foe.hurt(_k["bite"], "", false, "", self)
 				_foe.knock(position, HEAVY.get(kind, 0.0))
 			elif _foe is Zombie:
 				_foe.hurt(float(_k["bite"]) * 1.6, position, false)

@@ -8,13 +8,13 @@ const HARD: Array[String] = ["brute", "soldier", "giant"]
 const CHAIN_TIME := 1.8           # 이 안에 다시 맞혀야 이어 맞힌 것으로 쳐요
 const STACK := 5                  # 이어 맞히기가 쌓이는 수
 const SPREAD := 0.3               # 겨눈 쪽에서 이만큼 벌어진 데까지 맞아요
-const PARRY_REST := 1.8           # 창벽이 다시 막을 때까지
+const PARRY_REST := 1.8           # 창벽과 쳐내기가 다시 막을 때까지
 
 
-## 손에 든 근접 무기의 갈래. 총이나 맨손이면 빈 글
+## 손에 든 근접 무기의 갈래와 손 (gear.gd의 arm). 총이나 맨손이면 빈 글
 static func held(p: Player) -> String:
 	for id: String in [p.equipped, p.off_hand]:
-		var s := Gear.school(id)
+		var s := Gear.arm(id)
 		if s != "":
 			return s
 	return ""
@@ -24,6 +24,7 @@ static func tick(p: Player, delta: float) -> void:
 	p.rest_t += delta
 	p.ran_t = 0.0 if p.sprinting else p.ran_t + delta
 	p.parry_t = maxf(0.0, p.parry_t - delta)
+	Shield.tick(p, delta)
 	p.combo_t -= delta
 	if p.combo_t <= 0.0:
 		p.combo = 0
@@ -32,7 +33,7 @@ static func tick(p: Player, delta: float) -> void:
 ## 한 번 휘둘러요. id = 무기, weak = 왼손이거나 팔이 아플 때 힘이 빠지는 정도, pace = 그만큼 느려지는 정도
 static func swing(p: Player, dir: Vector2, id: String, weak: float, pace: float) -> void:
 	var w: Dictionary = Gear.WEAPONS[id]
-	var s := Gear.school(id)
+	var s := Gear.arm(id)
 	var effort: float = w["stamina"] * p.perk_f("melee_stamina", 1.0) * p.arm_f("tire", 1.0, s)
 	if p.stamina < effort:
 		p.message.emit("스태미나가 부족하다")
@@ -69,6 +70,7 @@ static func swing(p: Player, dir: Vector2, id: String, weak: float, pace: float)
 			dmg *= p.arm_f("town", 1.0, s)
 		elif Lumber.wooded(p.world, here):
 			dmg *= p.arm_f("woods", 1.0, s)
+	dmg *= Shield.answer(p, s)
 	p.rest_t = 0.0
 	var reach: float = w["reach"] * p.arm_f("reach", 1.0, s)
 	if p.arm_f("step", 0.0, s) > 0.0 and p._zombies_in_front(dir, reach * 0.55).is_empty():
@@ -88,6 +90,7 @@ static func swing(p: Player, dir: Vector2, id: String, weak: float, pace: float)
 		p.stamina = maxf(0.0, p.stamina - effort * (p.arm_f("miss_cost", 1.0, s) - 1.0))
 		p._act_cooldown *= p.arm_f("miss_time", 1.0, s)
 		return
+	Shield.spent(p, s)
 	var unseen := true                # 맞은 것이 모두 나를 못 본 놈이었는지
 	var down := 0
 	var first: Vector2 = hits[0].position
@@ -103,7 +106,7 @@ static func swing(p: Player, dir: Vector2, id: String, weak: float, pace: float)
 		if w.get("snag", 0.0) > 0.0 and is_instance_valid(z) and z is Zombie:
 			z.slow(w["snag"], 0.45)                   # 철조망에 걸리면 굼떠져요
 		if s != "":
-			p.gain_tree_xp(s, 4.0)
+			p.gain_tree_xp(Gear.tree_of(s), 4.0)
 		p.gain_tree_xp("might", 2.0 if s != "" else 4.0)
 	p.combo += 1
 	p.combo_t = CHAIN_TIME + time
@@ -125,7 +128,7 @@ static func _sound(p: Player, id: String, loud: float) -> void:
 		p.world.make_noise(p.position, loud)
 	Sfx.play("hit", null, 0.0 if loud > 30.0 else -9.0)
 	p.get_tree().call_group("fx_shake", "shake", 2.5)
-	if randf() < p.arm_f("wear", 1.0, Gear.school(id)):
+	if randf() < p.arm_f("wear", 1.0, Gear.arm(id)):
 		p._wear_weapon(id)
 
 
@@ -226,20 +229,21 @@ static func guard(p: Player) -> float:
 	return k
 
 
-## 창벽: 덤비는 놈을 먼저 찔러요. 막았으면 true
+## 창벽과 쳐내기: 덤비는 놈을 먼저 찌르거나 베어요. 막았으면 true
 static func parry(p: Player, z: Zombie) -> bool:
 	if p.arm_f("wall", 0.0) <= 0.0 or p.parry_t > 0.0 or p.stamina < 5.0 or p.vehicle != null or p.is_busy() or p.building or p.working():
 		return false
 	var to := (z.position - p.position).normalized()
 	if Vector2(p.look.x + p.look.y, p.look.y - p.look.x).normalized().dot(to) < 0.2:
 		return false                      # 등 뒤는 못 막아요
-	var id := p.equipped if Gear.school(p.equipped) == "spear" else p.off_hand
+	var s := held(p)
+	var id := p.equipped if Gear.arm(p.equipped) == s else p.off_hand
 	p.parry_t = PARRY_REST
 	p.stamina -= 5.0
-	p._start_swing("stab", to, 0.2)
+	p._start_swing("stab" if Gear.WEAPONS[id].get("stab", false) else "hit", to, 0.2)
 	z.hurt(Gear.WEAPONS[id]["damage"] * p.arm_f("dmg", 1.0) * 0.6, p.position)
 	if _up(z):
 		z.push(p.position, 34.0, 0.8)
-	p.gain_tree_xp("spear", 2.0)
+	p.gain_tree_xp(Gear.tree_of(s), 2.0)
 	_sound(p, id, Gear.WEAPONS[id]["noise"])
 	return true

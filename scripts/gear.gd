@@ -30,11 +30,22 @@ const MELEE := {
 	"axe": {"name": "도끼", "gun": false, "hands": 2, "damage": 92.0, "cooldown": 0.8, "stamina": 16.0, "reach": 56.0, "noise": 130.0, "durability": 160, "weight": 2.6, "ups": ["nail", "wire", "chain", "edge", "grip"], "wrap": "neck"},
 	"pickaxe": {"name": "곡괭이", "gun": false, "hands": 2, "damage": 88.0, "cooldown": 0.85, "stamina": 17.0, "reach": 56.0, "noise": 140.0, "durability": 180, "weight": 3.0, "ups": ["nail", "wire", "grip"], "wrap": "neck"},
 	"sledge": {"name": "큰 망치", "gun": false, "hands": 2, "damage": 118.0, "cooldown": 1.05, "stamina": 21.0, "reach": 56.0, "noise": 200.0, "durability": 220, "weight": 4.5, "ups": ["nail", "wire", "chain", "grip"], "wrap": "neck"},
+	"fireaxe": {"name": "소방 도끼", "gun": false, "held": "axe", "hands": 2, "damage": 100.0, "cooldown": 0.82, "stamina": 16.5, "reach": 58.0, "noise": 130.0, "durability": 200, "weight": 2.9, "ups": ["edge", "grip"]},
+	"tomahawk": {"name": "전술 도끼", "gun": false, "damage": 72.0, "cooldown": 0.54, "stamina": 12.0, "reach": 44.0, "noise": 110.0, "durability": 190, "weight": 0.9, "ups": ["edge", "grip"]},
+	# 두 손으로 휘두르는 큰 칼
+	"katana": {"name": "일본도", "gun": false, "hands": 2, "damage": 84.0, "cooldown": 0.58, "stamina": 12.0, "reach": 64.0, "noise": 70.0, "durability": 110, "weight": 1.3, "ups": ["edge", "grip"]},
+	"longsword": {"name": "장식용 장검", "gun": false, "hands": 2, "damage": 78.0, "cooldown": 0.66, "stamina": 13.0, "reach": 66.0, "noise": 80.0, "durability": 90, "weight": 1.8, "ups": ["edge", "grip"]},
+	"greatblade": {"name": "고철 대검", "gun": false, "hands": 2, "damage": 104.0, "cooldown": 0.88, "stamina": 17.0, "reach": 64.0, "noise": 110.0, "durability": 150, "weight": 3.6, "ups": ["edge", "grip"]},
 	# 나무 창과, 그 끝에 묶은 것들 (bench.gd의 HEADS)
 	"woodspear": {"name": "나무 창", "gun": false, "held": "spearw", "hands": 2, "stab": true, "damage": 30.0, "cooldown": 0.48, "stamina": 8.0, "reach": 72.0, "noise": 60.0, "durability": 35, "weight": 1.0, "ups": ["grip"]},
 	"forkspear": {"name": "포크 창", "gun": false, "held": "spearfork", "hands": 2, "stab": true, "damage": 52.0, "cooldown": 0.52, "stamina": 9.0, "reach": 76.0, "noise": 70.0, "durability": 70, "weight": 1.3, "ups": ["grip"]},
 	"machetespear": {"name": "마체테 창", "gun": false, "held": "spearmachete", "hands": 2, "stab": true, "damage": 78.0, "cooldown": 0.6, "stamina": 11.0, "reach": 82.0, "noise": 80.0, "durability": 120, "weight": 1.8, "ups": ["grip"]},
 	"glassspear": {"name": "유리 창", "gun": false, "held": "spearglass", "hands": 2, "stab": true, "damage": 74.0, "cooldown": 0.52, "stamina": 9.0, "reach": 74.0, "noise": 70.0, "durability": 14, "weight": 1.2, "ups": ["grip"]},
+}
+
+## 방패는 이것 하나뿐이에요. 왼손에만 들고, 때리는 무기가 아니에요 (shield.gd)
+const SHIELDS := {
+	"riotshield": {"name": "경찰 방패", "gun": false, "shield": true, "damage": 18.0, "cooldown": 0.7, "stamina": 10.0, "reach": 36.0, "noise": 120.0, "durability": 160, "weight": 2.9},
 }
 
 ## 근접 무기에 덧붙이는 것. 무기 이름 뒤에 붙어요: "bat+nail", "axe+wire+grip". 머리에는 하나만, 손잡이(grip)는 따로 감을 수 있어요.
@@ -64,6 +75,7 @@ static func _all_weapons() -> Dictionary:
 			else:
 				out[id + "+" + up] = _upped(out[id], up)
 				out[id + "+" + up + "+grip"] = _upped(out[id + "+" + up], "grip")
+	out.merge(SHIELDS)
 	out.merge(Arsenal.build())
 	return out
 
@@ -86,17 +98,34 @@ static func _upped(w: Dictionary, up: String) -> Dictionary:
 	return out
 
 
-## 무기의 갈래 (skills.gd의 ARMS). 맨손과 총은 빈 글
+## 무기의 갈래 (skills.gd의 ARMS). 맨손과 총과 방패는 빈 글
 const SCHOOLS := {
 	"knife": "blade", "machete": "blade", "scrapblade": "blade",
+	"katana": "blade", "longsword": "blade", "greatblade": "blade",
 	"spear": "spear", "woodspear": "spear", "forkspear": "spear", "machetespear": "spear", "glassspear": "spear",
 	"club": "blunt", "nailbat": "blunt", "bat": "blunt", "metalbat": "blunt", "pipe": "blunt", "crowbar": "blunt", "hammer": "blunt", "maul": "blunt", "sledge": "blunt",
-	"hatchet": "axe", "axe": "axe", "pickaxe": "axe", "shovel": "axe",
+	"hatchet": "axe", "tomahawk": "axe", "axe": "axe", "fireaxe": "axe", "pickaxe": "axe", "shovel": "axe",
 }
+const SHARP: Array[String] = ["knife", "hatchet", "tomahawk", "machete", "scrapblade", "katana", "longsword"]      # 가죽을 벗기고 털을 깎을 수 있는 것
+
+
+## 가진 것 가운데 날붙이가 있는지
+static func sharp(weapons: Dictionary) -> bool:
+	return weapons.keys().any(func(id: String) -> bool: return base_of(id) in SHARP)
 
 
 static func school(id: String) -> String:
 	return SCHOOLS.get(base_of(id), "")
+
+
+## 갈래에 손의 수를 붙인 것: "blade1"은 한손 도검, "axe2"는 두손 도끼. 창과 둔기는 갈래 그대로예요 (player.gd의 arm_f)
+static func arm(id: String) -> String:
+	var s := school(id)
+	return s + str(int(WEAPONS[id].get("hands", 1))) if s in ["blade", "axe"] else s
+
+
+static func tree_of(one: String) -> String:
+	return one.rstrip("12")
 
 
 ## 덧붙이기 전의 무기
@@ -128,9 +157,14 @@ static func bare(id: String) -> String:
 	return ("club" if base == "nailbat" else base) + ("+grip" if id.ends_with("+grip") else "")
 
 
-## 손에 든 그림의 이름들: 무기와 그 위에 겹치는 것 (tools/art/bake_people.gd)
-static func held_art(id: String) -> Array[String]:
+## 손에 든 그림의 이름들: 무기와 그 위에 겹치는 것 (tools/art/bake_people.gd). behind = 방패를 앞에 세우고 그 옆으로 세워 든 모습
+static func held_art(id: String, behind := false) -> Array[String]:
 	var w: Dictionary = WEAPONS[id]
+	if behind and not w["gun"]:
+		var up := held_art(id)
+		for i in up.size():
+			up[i] += "_up"
+		return up
 	var out: Array[String] = ["w_" + String(w.get("held", base_of(id)))]
 	var on: String = w.get("on", "")
 	if on != "" and on != "edge" and w.has("wrap"):

@@ -1,7 +1,7 @@
 class_name SkillPanel
 extends UiWindow
 ## 기술 창 (Tab). 왼쪽에는 모든 갈래의 레벨을 네모 칸으로, 오른쪽에는 고른 갈래의 기술을 그림으로 보여 줘요.
-## 기술은 가운데 줄기에서 뻗어 나오다가 레벨 5에서 두 길로 갈라져요. 규칙은 skills.gd와 player.gd의 why_not_learn에 있어요.
+## 기술은 가운데 줄기에서 뻗어 나오다가 레벨 5에서 두 길로 갈라져요. 도검과 도끼는 두 길이 한 손과 두 손이고, 길마다 줄이 둘씩이에요. 규칙은 skills.gd와 player.gd의 why_not_learn에 있어요.
 ## 그림에 마우스를 올리면 아래쪽에 설명이 나오고, 눌러서 고른 다음 배우기를 누르거나 두 번 눌러서 배워요.
 
 const HUE := {
@@ -168,6 +168,9 @@ func _draw_left() -> void:
 func _draw_tree() -> void:
 	box(TREE.grow(2), Color(0, 0, 0, 0.25), 6)
 	var name := tree()
+	if Skills.lanes(name) > 1:
+		_draw_lanes(name)
+		return
 	var hue: Color = HUE[name]
 	var level := player.level_of(name)
 	var mid := TREE.get_center().x
@@ -225,16 +228,79 @@ func _draw_tree() -> void:
 		_node(i, list[i], spots[i], spots[i].x < mid - 1.0, hue)
 
 
+## 도검과 도끼: 줄기 아래에서 한 손과 두 손으로 갈라지고, 고른 쪽 안에 줄이 둘씩 있어요. 이름은 그림 아래에
+func _draw_lanes(name: String) -> void:
+	var hue: Color = HUE[name]
+	var level := player.level_of(name)
+	var mid := TREE.position.x + 264.0
+	var list := Skills.list(name)
+	var trunk := Skills.trunk(name)
+	var off := Color(1, 1, 1, 0.16)
+	var top := TREE.position.y + 25.0
+	var spots := {}
+	for i in trunk.size():
+		var row: Array = trunk.filter(func(s: Dictionary) -> bool: return s["need"] == trunk[i]["need"])
+		spots[i] = Vector2(mid + (0.0 if row.size() == 1 else (-46.0 if row[0] == trunk[i] else 46.0)), top + (int(trunk[i]["need"]) - 1) * 46.0)
+	var fork: float = top + 3 * 46.0 + 26.0
+	draw_line(Vector2(mid, top), Vector2(mid, fork), off, 3.0, true)
+	for i in trunk.size():
+		var have := player.has_skill(list[i]["id"])
+		if absf(spots[i].x - mid) > 1.0:
+			draw_line(Vector2(mid, spots[i].y), spots[i], hue if have else off, 3.0, true)
+		if have:
+			draw_line(Vector2(mid, top), Vector2(mid, spots[i].y), hue, 3.0, true)
+	for i in trunk.size():
+		_rung(trunk[i]["need"], spots[i].y, level)
+	var first := fork + 82.0
+	for k in 2:
+		var path: Dictionary = Skills.TREES[name]["paths"][k]
+		var from: int = trunk.size() + k * path["skills"].size()
+		var shut := Skills.closed(name, k, player.skills, level)
+		var on := Skills.walked(name, k, player.skills) > 0
+		var side := Rect2(TREE.position.x + 33.0 + k * 234.0, fork + 4.0, 230, TREE.end.y - fork - 6.0)
+		box(side, Color(hue, 0.13) if on else Color(1, 1, 1, 0.02 if shut else 0.05), 8, Color(hue, 0.55) if on else Color(1, 1, 1, 0.1))
+		draw_polyline(PackedVector2Array([Vector2(mid, fork - 6.0), Vector2(mid, fork), Vector2(side.get_center().x, fork), Vector2(side.get_center().x, fork + 5.0)]), hue if on else off, 3.0, true)
+		if on:
+			draw_line(Vector2(mid, top), Vector2(mid, fork), hue, 3.0, true)
+		# 고르는 쪽의 이름표
+		var tag := Rect2(side.position + Vector2(4, 4), Vector2(side.size.x - 8.0, 26))
+		if not on and not shut and _over(tag):
+			box(tag, Color(1, 1, 1, 0.07), 5)
+		var say: String = Lang.t(path["name"])
+		var wide := font().get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		var x := tag.get_center().x - (wide + 28.0) * 0.5
+		Glyphs.draw(self, "lock" if shut else "path_%s%d" % [name, k], Rect2(x, tag.position.y + 2.0, 22, 22), Color(1, 1, 1, 0.4) if shut else hue)
+		text(Vector2(x + 28.0, tag.position.y + 18.0), path["name"], 15, Color(1, 1, 1, 0.45) if shut else hue.lightened(0.25))
+		_hot.append([tag, "path", k])
+		var long: int = path["skills"].size() / 2
+		for u in 2:
+			var cx := side.position.x + 58.0 + u * 114.0
+			text(Vector2(cx - 57.0, fork + 49.0), path["lanes"][u], 14, Color(1, 1, 1, 0.3) if shut else Color(hue.lightened(0.1), 0.9), HORIZONTAL_ALIGNMENT_CENTER, 114)
+			for j in long:
+				var i := from + u * long + j
+				spots[i] = Vector2(cx, first + j * 58.0)
+				if j > 0:
+					draw_line(spots[i - 1] + Vector2(0, 37), spots[i], hue if player.has_skill(list[i]["id"]) else off, 3.0, true)
+				if k == 0 and u == 0:
+					_rung(list[i]["need"], spots[i].y, level)
+	for i: int in spots:
+		_node(i, list[i], spots[i], spots[i].x < mid - 1.0, hue, i >= trunk.size())
+
+
 ## 그 줄에 필요한 레벨
 func _rung(need: int, y: float, level: int) -> void:
 	text(Vector2(TREE.position.x + 8, y + 5), str(need), 15, INK if level >= need else Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_CENTER, 22)
 
 
-func _node(i: int, s: Dictionary, c: Vector2, to_left: bool, hue: Color) -> void:
-	var r := Rect2(c - Vector2.ONE * NODE * 0.5, Vector2.ONE * NODE)
+## under = 이름을 그림 아래에 (줄이 많아서 옆자리가 없을 때)
+func _node(i: int, s: Dictionary, c: Vector2, to_left: bool, hue: Color, under := false) -> void:
+	var px := 38.0 if under else (40.0 if Skills.lanes(tree()) > 1 else NODE)
+	var r := Rect2(c - Vector2.ONE * px * 0.5, Vector2.ONE * px)
 	var have := player.has_skill(s["id"])
 	var able := not have and player.why_not_learn(tree(), i) == ""
-	var full := Rect2(r.position.x - 150.0 if to_left else r.position.x, r.position.y, NODE + 150.0, NODE)
+	var full := Rect2(r.position.x - 150.0 if to_left else r.position.x, r.position.y, px + 150.0, px)
+	if under:
+		full = Rect2(c.x - 56.0, r.position.y, 112, px + 18.0)
 	var over := _over(full)
 	var back := Color("22252a")
 	var ink := Color(1, 1, 1, 0.34)
@@ -257,6 +323,10 @@ func _node(i: int, s: Dictionary, c: Vector2, to_left: bool, hue: Color) -> void
 	if s.has("but"):                  # 대가가 있는 기술: 모서리의 작은 세모
 		var tip := r.position + Vector2(r.size.x - 3.0, 3.0)
 		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-13, 0), tip + Vector2(0, 13)]), COST if have or able else Color(COST, 0.55))
+	if under:
+		text(Vector2(c.x - 57.0, r.end.y + 14.0), s["name"], 14, INK if have or able else Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 114)
+		_hot.append([full, "skill", i])
+		return
 	text(Vector2(r.position.x - 156.0 if to_left else r.end.x + 8.0, c.y + 5), s["name"], 14, INK if have or able else Color(1, 1, 1, 0.5),
 		HORIZONTAL_ALIGNMENT_RIGHT if to_left else HORIZONTAL_ALIGNMENT_LEFT, 148)
 	_hot.append([full, "skill", i])

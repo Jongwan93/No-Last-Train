@@ -5375,7 +5375,7 @@ func _draw_player() -> void:
 		pose = "down"
 	elif pose == "" and player.swing_t > 0.0:
 		pose = "swing" if player.swing_kind == "hit" else ("aim" if player.swing_kind == "shoot" else "lunge")
-	elif pose == "" and player.gun_in_hand() != "" and player.aiming:
+	elif pose == "" and player.aiming and (player.gun_in_hand() != "" or Shield.has(player)):
 		pose = "aim"
 	if player.aiming and not player.dead:
 		_draw_aim()
@@ -5682,11 +5682,14 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 	if player.worn.has("head"):
 		who.append("hat")
 	var hand: String = player.equipped if not bare else "fists"
+	var guard := not bare and Shield.has(player)
 	if hand != "fists":
-		who.append_array(Gear.held_art(hand))
+		who.append_array(Gear.held_art(hand, guard and pose == "aim"))
+	if guard:
+		who.append("w_riot")
 	if hand in Gear.TWO_HANDED and Gear.WEAPONS[hand]["gun"]:
 		pose = {"": "long", "aim": "aiml"}.get(pose, pose)
-	elif pose == "" and hand != "fists":
+	elif pose == "" and (hand != "fists" or guard):
 		pose = "one"
 	_person_art(who, tint, pos, lift, look, player.anim_phase if ph == INF else ph, moving, player.sprinting, pose, t, player.hurt_flash / 0.3, 1.0, 1.0,
 		player if player.aiming and pose in ["", "one", "long", "aim", "aiml"] else null)
@@ -5722,7 +5725,7 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 			var c := tint[lay[0]]
 			if hurt > 0.0:
 				c = c.lerp(Color(1.0, 0.3, 0.25), hurt)
-			c.a = alpha
+			c.a = alpha * (0.88 if one == "w_riot" else 1.0)      # 방패 너머가 비쳐요
 			_m.sprite(lay[1] if _waist <= 0.0 else _above(lay[1], _waist), at, c, big)
 
 
