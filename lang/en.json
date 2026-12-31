@@ -7704,5 +7704,7 @@
 "더 만들 수 있으면 온 도시에 뿌렸죠. 쓴쑥은 이 숲에서만 나요. 이틀에 두 통이 다예요.": "If we could make more, I would have covered whole cities with it. The wormwood only grows in this forest. Two cans every two days is all we get.",
 "사람들에게 가져다줄 기피제 통을 얻는다": "Ask for repellent cans to take to people",
 "두 통이에요. 이틀에 이만큼밖에 못 만들어요. 한 통이면 나흘은 타요.": "Here are two. This is all we can make in two days. One can burns for four days.",
-"무전으로 들었는데, {0} 쪽이 꺼졌대요. 지도에 표시해 줄게요.": "I heard on the radio that the cans at {0} have gone out. I'll mark it on your map."
+"무전으로 들었는데, {0} 쪽이 꺼졌대요. 지도에 표시해 줄게요.": "I heard on the radio that the cans at {0} have gone out. I'll mark it on your map.",
+"근접 무기는 앞에 있는 적을 한꺼번에 때린다. 총은 가까울수록, 멈춰서 오래 겨눌수록 잘 맞는다. 연발총은 누르고 있으면 이어 나가지만, 막 쏘면 빗나간다.": "Melee weapons hit everyone in front of you at once. Guns hit better the closer you are and the longer you stand still and aim. Hold the button for automatic fire, but spraying misses.",
+"총과 활로 맞힐수록 오르고, 오를수록 손이 덜 떨린다": "Rises as you hit with guns and bows, and your hands grow steadier as it does"
 }

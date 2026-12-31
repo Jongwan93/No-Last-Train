@@ -46,6 +46,7 @@ var map: MapPanel                  # 전체 지도 (M)
 var admin: AdminPanel              # 관리자 창 (F4)
 var page: TextWindow               # 거래, 작업대, 짐칸처럼 글로 된 창
 var skills: SkillPanel             # 기술 창 (Tab)
+var cross: Crosshair               # 총을 겨눌 때 커서 대신 보이는 조준점
 var thought: Thought               # 머리 위에 떠오르는 글
 
 
@@ -88,6 +89,9 @@ func _ready() -> void:
 	remove_child(l)
 	_help.add_child(l)
 	_help_text = l
+	cross = Crosshair.new()
+	cross.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(cross)
 	speak()
 	_help.closed.connect(close_help)
 
@@ -115,6 +119,7 @@ func setup(player: Player, cycle: DayCycle) -> void:
 	for part: UiPanel in [watch, moodles, dash, body, bag, craft, skills, thought]:
 		part.player = player
 	watch.cycle = cycle
+	cross.player = player
 
 
 const HELP := """[ 움직이기 ]
@@ -122,7 +127,7 @@ W A S D  걷기        Shift  달리기        Space  울타리나 세워 둔 �
 계단은 걸어서 오르내린다. 상가나 병원에는 승강기도 있다 (문 앞에서 E, 문이 열리면 한 번 더 E). 옥상 끝에는 난간이 없으니 발밑을 조심하자.
 [ 싸우기 ]
 오른쪽 버튼 누르고 있기  조준        왼쪽 클릭  공격        조준 중 Space  밀치기        Z  무기 바꾸기        R  재장전
-근접 무기는 앞에 있는 적을 한꺼번에 때린다. 연발총은 왼쪽 버튼을 누르고 있으면 이어서 나간다. 이어 쏠수록 총구가 들려서 빗나가니 끊어 쏘자.
+근접 무기는 앞에 있는 적을 한꺼번에 때린다. 총은 가까울수록, 멈춰서 오래 겨눌수록 잘 맞는다. 연발총은 누르고 있으면 이어 나가지만, 막 쏘면 빗나간다.
 부착물은 총을 들고 소지품 창에서 단다. 조준경을 달면 조준할 때 마우스 쪽으로 더 멀리 보인다. 로켓은 가까이 쏘면 나도 다친다.
 소리 나는 것과 불붙는 것은 소지품 창에서 손에 들고, 왼쪽 클릭으로 던진다. X를 누르면 도로 넣는다.
 물린 상처는 병을 옮긴다. H 창에서 살펴보고 빨리 손써야 한다. 잘 먹고 잘 쉬면 몸이 이겨 내기도 한다.

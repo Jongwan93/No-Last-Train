@@ -47,7 +47,7 @@ const TREES := {
 			{"id": "ram", "name": "들이받기", "need": 9, "desc": "밀쳐진 놈이 둘에 한 번은 나자빠진다", "perks": {"shove_fell": 0.5}},
 		]},
 	]},
-	"gun": {"name": "사격", "how": "총과 활로 맞힐수록 오른다", "skills": [
+	"gun": {"name": "사격", "how": "총과 활로 맞힐수록 오르고, 오를수록 손이 덜 떨린다", "skills": [
 		{"id": "steady_aim", "name": "사격 자세", "need": 1, "desc": "총알과 화살이 30% 덜 퍼진다", "perks": {"gun_spread": 0.7}},
 		{"id": "fast_mag", "name": "빠른 탄창", "need": 1, "desc": "재장전이 20% 빠르다", "perks": {"reload_time": 0.8}},
 		{"id": "ammo_eye", "name": "탄약 찾는 눈", "need": 2, "desc": "뒤져서 찾는 총알이 30% 더 많다", "perks": {"ammo_find": 1.3}},

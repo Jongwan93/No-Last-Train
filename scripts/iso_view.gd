@@ -5434,7 +5434,7 @@ func _vehicle_art(car: Vehicle, ground: Vector2, up: float, col: Color) -> void:
 		_m.line(tip - sweep, tip + sweep, Color(0.1, 0.1, 0.12, 0.8), 3.0)
 
 
-## 조준선: 근접 무기는 닿는 거리까지. 총은 탄이 퍼질 수 있는 폭을 두 줄로 보여 줘요 (반동이 쌓이면 벌어져요)
+## 조준선: 근접 무기는 닿는 거리까지. 총은 커서가 조준점으로 바뀌고(crosshair.gd), 여기서는 레이저만 그려요
 func _draw_aim() -> void:
 	var up := Vector2(0, player.lift * WorldMap.LOW_H + 26)
 	var from := _iso(player.position) - up
@@ -5445,11 +5445,6 @@ func _draw_aim() -> void:
 		_m.line(from.lerp(to, 0.25), to, Color(1, 1, 1, 0.22), 2.0)
 		return
 	var w := player.gun(id)
-	var far: float = minf(w["range"], lerpf(380.0, 1100.0, w["lead"]))
-	var open := player.gun_spread(w)
-	for side: float in [-1.0, 1.0]:
-		var to := _iso(player.position + dir.rotated(player.drift + open * side) * far) - up
-		_m.line(from.lerp(to, 0.2), to, Color(1, 1, 1, 0.17), 1.6)
 	if w["laser"]:
 		var spot := player._bullet_end(dir.rotated(player.drift), w["range"])
 		var hit := player._on_line(dir.rotated(player.drift), player.position.distance_to(spot))

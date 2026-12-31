@@ -363,6 +363,11 @@ var _tuned := {}                  # 부착물까지 셈한 총의 수치 (다시
 const KICK_CALM := 0.3            # 1초에 가라앉는 반동
 const KICK_MAX := 0.4
 const EASE := 0.13               # 멈췄다가 제 속도가 나기까지 걸리는 시간 (초)
+const HOLD := 1.7                 # 다 가라앉을 때까지 겨누고 있어야 하는 시간 (초, 총과 기술에 따라 달라요)
+const TREMBLE := 0.2              # 손떨림: 다 가라앉아도 남는 흔들림 (총이 잘 퍼질수록 커요)
+const TREMBLE_UP := 3.0           # 막 겨눴을 때는 그 몇 배인지
+const TREMBLE_HIP := 5.0          # 안 겨누고 쏘면 그 몇 배인지
+const CHEST := 26.0               # 총은 바닥이 아니라 이 높이(화면 픽셀)를 겨눠요
 const AIM_WALK := 0.7             # 조준하면서 걸을 때의 속도 배율
 var light_on := true              # 손전등 (U키). 밤에 앞을 비추지만 좀비 눈에도 잘 띄어요
 var moving := false
@@ -547,7 +552,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				try_build()
 			else:
 				_trigger = true
-				_aim_far = world.from_iso(get_global_mouse_position()).distance_to(position)
+				_aim_far = mark().distance_to(position)
 				attack(_aim_dir())
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_SPACE and not dead:
@@ -1079,9 +1084,15 @@ func _move(delta: float) -> void:
 	var dir := Vector2(inp.x + inp.y, inp.y - inp.x)
 	# 오른쪽 버튼을 누르고 있으면 조준: 걷는 방향과 상관없이 마우스 쪽을 바라봐요.
 	aiming = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and (aiming or not mouse_busy) and not dead
-	aim_time = aim_time + delta if aiming else 0.0
+	if not aiming:
+		aim_time = 0.0
 	if aiming:
 		var aim := _aim_dir()
+		# 오래 겨눌수록 가라앉아요. 총구를 크게 돌리면 다시 흔들려요
+		aim_time = aim_time + delta if aim_time <= 0.0 else maxf(0.01, aim_time + delta - absf(_aimed.angle_to(aim)) * 0.5)
+		_aimed = aim
+		if gun_in_hand() != "":
+			aim_time = minf(aim_time, hold_secs(gun(gun_in_hand())))
 		look = Vector2(aim.x - aim.y, aim.x + aim.y).normalized()
 		facing = Vector2i(signi(roundi(aim.x)), 0) if absf(aim.x) >= absf(aim.y) else Vector2i(0, signi(roundi(aim.y)))
 	elif moving:
@@ -1662,10 +1673,55 @@ func _stumble() -> void:
 
 ## 마우스가 가리키는 바닥 쪽 방향 (게임 좌표)
 func _aim_dir() -> Vector2:
-	var to := world.from_iso(get_global_mouse_position()) - position
+	var to := mark() - position
 	if to.length() < 1.0:
 		return Vector2(facing)
 	return to.normalized()
+
+
+var _aimed := Vector2.RIGHT       # 바로 앞에 겨누고 있던 쪽
+var _mark := Vector2.ZERO         # mark()가 마지막으로 셈한 자리와 그때
+var _mark_key := []
+
+## 마우스가 겨눈 자리 (게임 좌표). 몸 위에 커서를 올리면 그놈이 선 자리예요.
+## 아니면 커서를 가슴 높이로 쳐요. 터지는 것은 커서가 가리킨 바닥을 노려요.
+func mark() -> Vector2:
+	var at := get_global_mouse_position()
+	var key := [Engine.get_process_frames(), at, position]
+	if key != _mark_key:
+		_mark_key = key
+		_mark = mark_of(at)
+	return _mark
+
+
+func mark_of(at: Vector2) -> Vector2:
+	var best := INF
+	var on := Vector2.ZERO
+	for z: Node2D in _foes():
+		if z.is_queued_for_deletion() or z.get("level") < 0 or absf(z.position.x - position.x) > 2400.0 or absf(z.position.y - position.y) > 2400.0:
+			continue
+		var foot := world.iso(z.position) - Vector2(0, float(z.get("lift")) * WorldMap.LOW_H)
+		var tall := 58.0
+		var wide := 15.0
+		if z is Animal:
+			wide = clampf(float(z.info()["body"]), 6.0, 24.0)
+			tall = wide * 2.2
+		elif z is Zombie:
+			wide *= maxf(1.0, z.size())
+			tall *= maxf(1.0, z.size())
+			if z.floored > 0.0:
+				tall = 20.0
+				wide = 26.0
+		var off := at - foot
+		if absf(off.x) <= wide and off.y <= 6.0 and off.y >= -tall and absf(off.x) - foot.y * 0.01 < best:
+			best = absf(off.x) - foot.y * 0.01
+			on = z.position
+	if best < INF:
+		return on
+	var id := gun_in_hand()
+	if id != "" and gun(id)["blast"] > 0.0:
+		return world.from_iso(at)
+	return world.from_iso(at + Vector2(0, CHEST + lift * WorldMap.LOW_H))
 
 
 func _can_fight() -> bool:
@@ -1967,15 +2023,37 @@ func nock(kind: String) -> void:
 	start_reload()
 
 
+## 사격 레벨이 오를수록 손이 덜 떨려요 (1 = 처음 잡아 본 사람)
+func gun_hand() -> float:
+	return lerpf(1.0, 0.45, clampf(level_of("gun") / 10.0, 0.0, 1.0))
+
+
+## 이 총이 다 가라앉을 때까지 겨누고 있어야 하는 시간
+func hold_secs(w: Dictionary) -> float:
+	return HOLD * float(w["aim_t"]) * lerpf(1.0, 0.6, clampf(level_of("gun") / 10.0, 0.0, 1.0))
+
+
 ## 지금 쏘면 얼마나 빗나갈 수 있는지 (라디안)
 func gun_spread(w: Dictionary) -> float:
 	return _gun_spread(w) * vit.shake_of()
 
 
 func _gun_spread(w: Dictionary) -> float:
-	var calm := lerpf(1.0, 0.45 * float(w["aimed"]), clampf(aim_time / (0.6 * float(w["aim_t"])), 0.0, 1.0)) if aiming else 1.8 * float(w["hip"])
+	# 총이 퍼지는 것에 손떨림이 더해져요. 각도라서 멀수록 크게 빗나가요. 처음에 빨리, 갈수록 천천히 가라앉아요
+	var held := 1.0 - pow(1.0 - clampf(aim_time / hold_secs(w), 0.0, 1.0), 2.0)
+	var calm := lerpf(1.0, 0.45 * float(w["aimed"]), held) if aiming else 1.8 * float(w["hip"])
+	# 정밀한 총도 막 겨눴거나 안 겨누고 쏘면 소용없어요
+	var fine := sqrt(minf(float(w["spread"]), 0.0625))
+	var rough := maxf(fine, 0.14)
+	var hand := lerpf(TREMBLE_UP * rough, float(w["aimed"]) * fine, held) if aiming else TREMBLE_HIP * float(w["hip"]) * rough
+	hand *= TREMBLE * gun_hand()
 	var walk: float = w["sway"] if moving else 1.0
-	return (w["spread"] * calm * walk + kick) * perk_f("gun_spread", 1.0) * (1.0 + arm_pain()) * (1.3 if off_hand == Shield.ID else 1.0)      # 방패를 들면 한 손으로 쏴요
+	return ((w["spread"] * calm + hand) * walk + kick) * (1.4 if two_guns() else 1.0) * perk_f("gun_spread", 1.0) * (1.0 + arm_pain()) * (1.3 if off_hand == Shield.ID else 1.0)      # 방패를 들면 한 손으로 쏴요
+
+
+## 양손에 총을 하나씩 들었는지
+func two_guns() -> bool:
+	return off_hand != "" and Gear.WEAPONS[off_hand]["gun"] and Gear.WEAPONS[equipped]["gun"]
 
 
 ## 조준경으로 앞을 얼마나 더 내다보는지 (0 = 그대로). main.gd가 화면을 그만큼 옮겨요
@@ -2013,15 +2091,17 @@ func _shoot(dir: Vector2, _base: Dictionary, id: String) -> void:
 	var w := gun(id)
 	mags[id] -= 1
 	# 양손에 권총을 들면 번갈아 쏴서 빠르지만 잘 안 맞아요
-	var both: bool = off_hand != "" and Gear.WEAPONS[off_hand]["gun"] and Gear.WEAPONS[equipped]["gun"]
+	var both := two_guns()
 	_left_next = both and id != off_hand
 	_start_swing("shoot", dir, w["cooldown"] * (0.55 if both else 1.0))
 	Sfx.play("quiet" if w["quiet"] else w["sound"], null, w["db"], w["pitch"])
 	world.make_noise(position, w["noise"])
-	var spread := gun_spread(w) * (1.4 if both else 1.0)
+	var spread := gun_spread(w)
 	var way := dir.rotated(drift)
 	var jolt: float = w["recoil"] * (1.0 if aiming else 1.35) * (float(w["still"]) if aiming and not moving else 1.0) * lerpf(1.0, perk_f("gun_spread", 1.0), 0.5) * (1.0 + arm_pain())
 	kick = minf(KICK_MAX, kick + jolt)
+	if aiming:
+		aim_time = maxf(0.01, minf(aim_time, hold_secs(w)) - jolt * 9.0)      # 쏠 때마다 겨눔이 흐트러져서, 막 쏘면 안 맞아요
 	drift = clampf(drift + randf_range(-0.6, 0.6) * jolt, -0.3, 0.3)
 	if w["string"]:
 		_loose(way.rotated(randf_range(-spread, spread)), w, loaded(id))

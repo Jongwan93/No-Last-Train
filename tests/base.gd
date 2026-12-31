@@ -840,7 +840,7 @@ func arsenal(m) -> void:
 		p.kick = 0.0; p.drift = 0.0
 		for i in 8: p._act_cooldown = 0.0; p.mags["m4"] = 30; p.attack(Vector2.RIGHT)
 		return p.kick
-	p.kick = 0.0; var calm: float = p.gun_spread(p.gun("m4")); var bare: float = burst.call(); ok(p.gun_spread(p.gun("m4")) > calm * 5.0, "a burst opens up: %.3f to %.3f" % [calm, p.gun_spread(p.gun("m4"))])
+	p.kick = 0.0; var calm: float = p.gun_spread(p.gun("m4")); var bare: float = burst.call(); ok(p.gun_spread(p.gun("m4")) > calm * 3.0, "a burst opens up: %.3f to %.3f" % [calm, p.gun_spread(p.gun("m4"))])
 	p.attach("compensator"); p.attach("vgrip"); var held: float = burst.call(); ok(held < bare * 0.62, "grip and compensator tame it: %.2f, was %.2f" % [held, bare])
 	p.attach("extmag"); ok(p.gun("m4")["mag"] == 45 and p.mods == {"suppressor": 1, "scope4": 1, "choke": 1}, "bigger magazine"); p.attach("choke"); ok(p.mods.has("choke"), "a choke does not fit a rifle")
 	p.attach("suppressor"); ok(p.gun("m4")["noise"] < 300.0 and p.mods.has("compensator"), "suppressor takes the compensator's place"); p.attach("scope4"); ok(p.look_ahead() > 0.3, "scope looks ahead")
