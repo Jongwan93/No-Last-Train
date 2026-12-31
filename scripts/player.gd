@@ -457,7 +457,7 @@ func _process(delta: float) -> void:
 		hint = ""
 	else:
 		_move(delta)
-		var zone_now := world.zone_of(world.cell_of(position)) if level == 0 else -1
+		var zone_now := world.zone_of(world.cell_of(position)) if level == 0 or Loft.up(self) else -1      # 내 집 2층도 밑의 구역이에요
 		in_safe_zone = zone_now >= 0
 		if zone_now != world.player_zone:
 			world.player_zone = zone_now
@@ -477,6 +477,8 @@ func _process(delta: float) -> void:
 					hint = "E: 짐칸에 싣기" if Power.trunk(self) != null else "E: %s 내려놓기   R: 돌리기" % Movers.name(hauling)
 			elif rig != null and rig.at_door():
 				hint = "E: 밖으로 나가기"
+			if hint == "" and level == 1:
+				hint = Loft.hint(self)
 			match near_kind if hint == "" else "-":
 				"T": hint = "E: 거래하기"
 				"W": hint = "E: 작업대 쓰기   X: 철거"
@@ -1231,7 +1233,7 @@ func _can_step(pos: Vector2) -> bool:
 			return false
 		elif level == 1 and world.deck_at(world.cell_of(position)) in range(Highway.LIP, Highway.TORN):      # 고가의 난간
 			return false
-	return level > 0 or world._clear_of_walls(pos, RADIUS)
+	return world._clear_of_walls(pos, RADIUS) if level == 0 else level != 1 or Loft.clear(world, pos, RADIUS)
 
 
 ## 이 칸이 지금 층의 계단인지 (옥상에서는 내려가는 문)
@@ -1412,6 +1414,8 @@ func try_action() -> void:
 func _find_action() -> Dictionary:
 	var cell := world.cell_of(position)
 	var front := cell + facing
+	if level == 1 and Loft.barred(world, cell, facing):
+		return {}
 	var t := world.tile_at(front)
 	if not world.built.is_empty() or t == "M" or level == 1:
 		var own := Carpentry.action(self)
@@ -2269,6 +2273,8 @@ func _pick_brass() -> void:
 ## 이 방향으로 쏘면 어디까지 날아가는지. 땅에서는 벽에 막히고, 지붕 위에서는 내려다보고 쏠 수 있어요
 func _bullet_end(d: Vector2, reach: float) -> Vector2:
 	var far := position + d * reach
+	if level == 1 and not world.lofts.is_empty():
+		return position + d * reach * Loft.stop(world, position, far, true)
 	if level != 0 or world.sight_clear(position, far):
 		return far
 	var ok := 0.0
@@ -2699,7 +2705,9 @@ func facing_barricade() -> bool:
 ## 지금 서 있는 곳에서 지을 수 있는 것들
 func build_list() -> Array[Dictionary]:
 	if level > 0:
-		return ROOF_BUILDABLES
+		if _roof_all.is_empty():
+			_roof_all.assign(ROOF_BUILDABLES + Loft.all())
+		return _roof_all if Loft.up(self) else ROOF_BUILDABLES
 	# 시설 다음에 집 짓기 (carpentry.gd), 그다음이 가구예요
 	if _build_all.is_empty():
 		var n := BUILDABLES.find_custom(func(b: Dictionary) -> bool: return String(b["id"]).begins_with("f:"))
@@ -2708,6 +2716,7 @@ func build_list() -> Array[Dictionary]:
 
 
 static var _build_all: Array[Dictionary] = []
+static var _roof_all: Array[Dictionary] = []
 
 func pick_build(index: int) -> void:
 	if level > 0:
@@ -2724,7 +2733,10 @@ func try_build() -> void:
 	if _busy:
 		return
 	if level > 0:
-		if roof_index == 0:
+		roof_index = mini(roof_index, build_list().size() - 1)
+		if roof_index >= ROOF_BUILDABLES.size():
+			Loft.build(self, build_list()[roof_index])
+		elif roof_index == 0:
 			_build_bridge()
 		else:
 			_build_zipline()
@@ -2921,6 +2933,8 @@ func dismantle() -> void:
 				add_item(item, zip_need()[item])
 			message.emit("짚라인을 걷었다")
 		return
+	if level == 1 and Loft.up(self) and (Loft.tear(self) or near_kind == "N"):
+		return
 	if near_kind == "" and not can_tear() and level == 0 and (Snares.take(self) or Doors.take(self) or Carpentry.tear(self)):
 		return
 	if near_kind == "" or near_kind == "T" or can_tear():
@@ -3037,6 +3051,11 @@ func _look_around() -> void:
 	if level != 0:
 		if world.top_at(cell).has("text"):
 			near_note = cell
+		if Loft.up(self) and Loft._faced(self) == Loft.NONE:
+			var c := Loft._put_near(self)
+			if c.x >= 0 and world.slabs[c]["put"]["id"] == "chest":
+				near_kind = "N"
+				near_cell = c + Loft.SKY
 		return
 	var close := 46.0
 	var pet_gap := 34.0
@@ -3532,6 +3551,11 @@ func roof_down(cells: Array) -> void:
 	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
 		if z.level == 0 and world.cell_of(z.position) in cells:
 			z.hurt(40.0, z.position)
+		elif z.level == 1 and world.cell_of(z.position) in cells:
+			z.level = 0
+			z.lift = 0.0
+			z.over = {}
+			z.hurt(30.0, z.position)
 	if not here in cells or dead:
 		return
 	if level > 0:
@@ -3557,7 +3581,7 @@ func sheltered() -> bool:
 		return true
 	if vehicle != null:
 		return vehicle.stats()["cover"]
-	return level == 0 and (world.is_indoor(world.cell_of(position)) or world.floors.now == 0 and Venue.covers(world, world.cell_of(position)))
+	return level == 1 and Loft.covered(world, world.cell_of(position)) or level == 0 and (world.is_indoor(world.cell_of(position)) or world.floors.now == 0 and Venue.covers(world, world.cell_of(position)))
 
 
 ## 좀비가 쓰러졌을 때 (zombie.gd가 불러요)

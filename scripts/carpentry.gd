@@ -528,6 +528,9 @@ static func _pry(p: Player, id: String, cell: Vector2i) -> bool:
 	if id == "roof" and s.has("stair"):
 		p.message.emit("계단부터 뜯어야 한다")
 		return true
+	if id == "roof" and Loft.loaded(p.world, cell):
+		p.message.emit("위층부터 뜯어야 한다")
+		return true
 	p.begin_chore(2.5, func() -> void:
 		if not p.world.slabs.get(cell, {}).has(id):
 			return
@@ -660,6 +663,7 @@ static func strip(world: WorldMap, cell: Vector2i, id: String) -> void:
 			s.erase("pier")
 		"roof":
 			world.set_roof(cell, 0)
+			Loft.fall(world, [cell])
 			Upkeep.fresh(world, cell)
 			if s.has("stair"):
 				strip(world, cell, "stair")
@@ -723,6 +727,7 @@ static func _let_fall(world: WorldMap, near: Array) -> void:
 			s.erase("stair")
 			s.erase("was")
 		s.erase("roof")
+		Loft.fall(world, [c])
 		Upkeep.fresh(world, c)
 		world.set_roof(c, 0)
 		if s.is_empty():
@@ -857,7 +862,8 @@ static func write(world: WorldMap, s: Sector) -> Dictionary:
 			flat.append(one)
 	var snares := Snares.write(world, s)
 	var plots := Blueprint.write(world, s)
-	return {} if walls.is_empty() and flat.is_empty() and snares.is_empty() and plots.is_empty() else {"walls": walls, "slabs": flat, "snares": snares, "plots": plots}
+	var lofts := Loft.write(world, s)
+	return {} if walls.is_empty() and flat.is_empty() and snares.is_empty() and plots.is_empty() and lofts.is_empty() else {"walls": walls, "slabs": flat, "snares": snares, "plots": plots, "lofts": lofts}
 
 
 static func read(d: Dictionary) -> Dictionary:
@@ -878,9 +884,14 @@ static func read(d: Dictionary) -> Dictionary:
 			match k:
 				"x", "y": pass
 				"stair": s[k] = int(one[k])
+				"put":
+					s[k] = one[k].duplicate(true)
+					s[k]["rot"] = int(s[k]["rot"])
+					for item: String in s[k]["items"]:
+						s[k]["items"][item] = int(s[k]["items"][item])
 				_: s[k] = one[k]
 		flat[Vector2i(int(one["x"]), int(one["y"]))] = s
-	return {"walls": walls, "slabs": flat, "snares": Snares.read(d.get("snares", [])), "plots": Blueprint.read(d.get("plots", []))}
+	return {"walls": walls, "slabs": flat, "snares": Snares.read(d.get("snares", [])), "plots": Blueprint.read(d.get("plots", [])), "lofts": Loft.read(d.get("lofts", []))}
 
 
 ## 구역이 올라왔을 때: 지붕 높이를 다시 적고, 막힌 데를 다시 따져요
@@ -889,10 +900,13 @@ static func arrive(world: WorldMap, s: Sector, own: Dictionary) -> void:
 	world.slabs.merge(own["slabs"], true)
 	world.snares.merge(own["snares"], true)
 	world.plots.merge(own["plots"], true)
+	world.lofts.merge(own["lofts"], true)
 	world.built_rev += 1
 	for c: Vector2i in own["slabs"]:
 		if own["slabs"][c].has("roof"):
 			s.roof[(c.y & 63) * 64 + (c.x & 63)] = 1
+		if own["slabs"][c].has("put"):
+			Loft.hold(world, c)
 
 
 static func settle(world: WorldMap, own: Dictionary) -> void:
@@ -914,6 +928,9 @@ class Look:
 	extends RefCounted
 	var v: IsoView
 	var rows := {}                # 대각선 → 거기 선 변들
+	var high := {}                # 대각선 → 거기 선 위층 벽들 (loft.gd)
+	var veil := {}                # 위층 바깥에 선 나를 가려서 비쳐 보이는 위층 방
+	var up := {}                  # 위층에 들어와 있어서 위층 지붕을 걷은 칸들
 	var under := {}               # 지붕을 걷고 안을 보여 줄 칸들
 	var faint := {}               # 나를 가려서 비쳐 보이는 칸들
 	var _rev := -1
@@ -929,6 +946,9 @@ class Look:
 			rows.clear()
 			under.clear()
 			faint.clear()
+			high.clear()
+			up.clear()
+			veil.clear()
 			return
 		_me = w.cell_of(v.player.position)
 		if _rev != w.built_rev:
@@ -937,7 +957,15 @@ class Look:
 				rows.get_or_add(e.x + e.y, []).append(e)
 			for d: int in rows:
 				rows[d].sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return a.x < b.x)
+			high.clear()
+			for e: Vector3i in w.lofts:
+				high.get_or_add(e.x + e.y, []).append(e)
+				rows.get_or_add(e.x + e.y, [])
+			for d: int in high:
+				high[d].sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return a.x < b.x)
 		var at := _me if v.player.level == 0 else Vector2i(-1, -1)
+		veil = Loft.hiding(w, _me) if v.player.level == 1 and not Loft.covered(w, _me) and not w.lofts.is_empty() else {}
+		up = Loft._house(w, _me, true) if v.player.level == 1 and Loft.covered(w, _me) else {}
 		if _rev == w.built_rev and at == _at:
 			return
 		_rev = w.built_rev
@@ -945,7 +973,7 @@ class Look:
 		under = _house(at) if at.x >= 0 else {}
 		faint.clear()
 		if at.x >= 0 and under.is_empty():
-			for j in range(1, 4):
+			for j in range(1, 4 if w.lofts.is_empty() else 6):
 				for off: Vector2i in [Vector2i(j, j), Vector2i(j, j - 1), Vector2i(j - 1, j)]:
 					if w.slabs.get(at + off, {}).has("roof") and not faint.has(at + off):
 						faint.merge(_house(at + off))
@@ -988,6 +1016,8 @@ class Look:
 				v.tremor.sway(v._m, first, at.y, v.tremor.at(e))
 			if not v._see_all() and not v.sight.cell_seen(c) and not v.sight.cell_seen(a) and not v._floodlit(c):
 				v._dim_from(from, 1.0 - 0.7 * v._dusk())
+		if not high.is_empty():
+			Loft.draw_row(v, self, d)
 
 
 static func _p(v: IsoView, e: Vector3i, u: float, w: float) -> Vector2:
@@ -1019,7 +1049,7 @@ static func draw_piece(v: IsoView, e: Vector3i, b: Dictionary, tall: bool, insid
 	if not Art.ready() or not Art.has(pre + "wall_0"):
 		_bar(v, e, 0.0, 1.0, -THICK, THICK, 0.0, (30.0 if kind.has("low") else HIGH) if tall else STUB, wood)
 		return
-	var shut := not b.has("at") or v.world.tile_at(b["at"]) != "o"
+	var shut: bool = not b.get("open", false) and (not b.has("at") or v.world.tile_at(b["at"]) != "o")
 	if kind.has("low"):
 		if not kind.has("leaf"):
 			_bar(v, e, -0.05, 0.05, -0.05, 0.05, 0.0, 34.0, wood)
@@ -1049,8 +1079,8 @@ static func draw_piece(v: IsoView, e: Vector3i, b: Dictionary, tall: bool, insid
 		if b["id"] == "door":
 			_bar(v, e, 0.0, 0.17, -THICK, THICK, 0.0, STUB, wood)
 			if shut:
-				_bar(v, e, 0.17, 0.83, -0.03, 0.03, 0.0, STUB - 4.0, Color("8e9298") if plated or Doors.leaf(v.world, b["at"]) != "" else wood.darkened(0.15))
-			elif Doors.leaf(v.world, b["at"]) != "slide":
+				_bar(v, e, 0.17, 0.83, -0.03, 0.03, 0.0, STUB - 4.0, Color("8e9298") if plated or b.has("at") and Doors.leaf(v.world, b["at"]) != "" else wood.darkened(0.15))
+			elif not b.has("at") or Doors.leaf(v.world, b["at"]) != "slide":
 				_bar(v, e, 0.17, 0.23, 0.0, 0.62, 0.0, STUB + 14.0, wood.darkened(0.1))
 			_bar(v, e, 0.83, 1.0, -THICK, THICK, 0.0, STUB, wood)
 		else:
@@ -1074,7 +1104,7 @@ static func draw_piece(v: IsoView, e: Vector3i, b: Dictionary, tall: bool, insid
 		var own: Dictionary = Doors.of(v.world, b["at"]) if b.has("at") else {}
 		var new: Array = Doors.art(v.world, b["at"]) if not own.is_empty() else []
 		var slides: bool = own.get("leaf", "") == "slide"
-		var turn: float = v.tremor.turn(b["at"]) if slides else -1.0
+		var turn: float = v.tremor.turn(b["at"]) if slides and b.has("at") else -1.0
 		if shut or turn >= 0.0:
 			if new.is_empty():
 				m.face(Art.at("own_leaf"), foot, slope, 5.5, 0.0, tint)
@@ -1247,6 +1277,8 @@ static func draw_cell(v: IsoView, look: Look, cell: Vector2i) -> void:
 			v._prop_art("o_stair/%d" % [0, 2, 3, 1][int(s["stair"])], v._iso_t(x + 0.5, y + 0.5), Color(1, 1, 1, alpha))
 		elif Art.ready() and Art.has(slate):
 			var worn: float = s.get("worn", 0.0)
+			if s.has("roof2"):              # 위층의 마루
+				slate = "own_floor_%d" % (Region._hash(x, y) % 3)
 			_lay_art(v._m, slate, pts, tint.darkened(0.3 * worn))
 			if worn > Upkeep.LEAK:         # 들뜬 널과 뚫린 자리
 				var h := Region._hash(x * 3, y * 7)
@@ -1254,7 +1286,7 @@ static func draw_cell(v: IsoView, look: Look, cell: Vector2i) -> void:
 					var q := pts[0].lerp(pts[1], ((h >> i * 3 & 7) + 0.5) / 8.0).lerp(pts[3].lerp(pts[2], ((h >> i * 3 & 7) + 0.5) / 8.0), ((h >> i * 2 + 5 & 7) + 0.5) / 8.0)
 					v._m.poly(PackedVector2Array([q + Vector2(-5, 0), q + Vector2(1, -2.6), q + Vector2(5, 0.6), q + Vector2(-1, 2.8)]), Color(0.09, 0.07, 0.05, 0.75 * alpha))
 					v._m.line(q + Vector2(-5, 0), q + Vector2(2, -4.5), Color(lip.lightened(0.18), alpha), 1.6)
-			if v.world.drift > 0.1:
+			if v.world.drift > 0.1 and not s.has("roof2"):
 				v._m.poly(pts, Color(0.93, 0.96, 1.0, minf(0.85, v.world.drift) * alpha))
 		else:
 			v._m.poly(pts, lip.lightened(0.2))
@@ -1264,6 +1296,8 @@ static func draw_cell(v: IsoView, look: Look, cell: Vector2i) -> void:
 			v._m.poly(PackedVector2Array([pts[3], pts[2], pts[2] + Vector2(0, 5), pts[3] + Vector2(0, 5)]), lip)
 		if not v.world.slabs.get(cell + Vector2i.RIGHT, {}).has("roof"):
 			v._m.poly(PackedVector2Array([pts[2], pts[1], pts[1] + Vector2(0, 5), pts[2] + Vector2(0, 5)]), Color(lip.darkened(0.25), alpha))
+	if (s.has("roof2") or s.has("put")) and not look.under.has(cell):
+		Loft.draw_cell(v, look, cell, s)
 	if not v._see_all() and not v._floodlit(cell) and not v.sight.cell_seen(cell):
 		v._dim_from(from, 1.0 - 0.7 * v._dusk())
 
@@ -1278,7 +1312,7 @@ static func draw_rail(v: IsoView) -> void:
 ## 지을 자리를 비쳐 보여 줘요. 그렸으면 true
 static func draw_ghost(v: IsoView, item: Dictionary) -> bool:
 	var id: String = item["id"]
-	if Blueprint.draw_ghost(v, item):
+	if Blueprint.draw_ghost(v, item) or Loft.draw_ghost(v, item):
 		return true
 	if not id.begins_with("c:") and id != "M" or v.player.level > 0:
 		return false

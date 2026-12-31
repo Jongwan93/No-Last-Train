@@ -740,7 +740,7 @@ func _line_up() -> Array[Dictionary]:
 	var near_own := not built.rows.is_empty() and not up
 	var actors: Array[Dictionary] = []
 	if (not up or _within) and not (player.asleep and player.vehicle != null) and not boarding.busy(player):
-		actors.append({"depth": _depth(player.lying, 0.0) + 0.6 if player.asleep else _depth(player.position, player.lift) + rooms.nudge(player.position) + (Carpentry.nudge(world, player.position) if near_own else 0.0), "node": player})
+		actors.append({"depth": _depth(player.lying, world.lift_of(player.level)) + 0.6 if player.asleep else _depth(player.position, player.lift) + rooms.nudge(player.position) + (Carpentry.nudge(world, player.position) if near_own else 0.0), "node": player})
 	for group: Node in [zombies, residents, raiders, customers, animals]:
 		for n: Node2D in group.get_children():
 			if not n.visible or n.get_meta("seen", 1.0) <= 0.02 or boarding.busy(n):
@@ -5524,7 +5524,7 @@ func _draw_player() -> void:
 	if Woods.tented(player):
 		return
 	if player.asleep and Art.ready():
-		_player_art(player.lying, BED_TOP, Vector2(1, -0.5), "down", 1.0, false)
+		_player_art(player.lying, BED_TOP + world.lift_of(player.level), Vector2(1, -0.5), "down", 1.0, false)
 		return
 	if Art.ready():
 		_player_art(player.position, player.lift, yaw(player), pose, player.down_part() if player.down_t >= 0.0 and not player.dead else 1.0 - player.swing_t / 0.22, player.moving)

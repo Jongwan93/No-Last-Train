@@ -438,6 +438,16 @@ func _to_stairs(delta: float) -> bool:
 		_walk(delta, chase_speed(), ramp, true)
 		_blocked = false
 		return true
+	var own := Loft.way_to(world, self, player)      # 내가 지은 집의 계단
+	if own.is_finite():
+		if position.distance_to(own) < 14.0:
+			Loft.climb(self)
+			return true
+		_walk(delta, chase_speed(), own, true)
+		if _blocked and level == 0:
+			return false               # 집이 막혀 있으면 벽부터 두드려요
+		if not _blocked:
+			return true
 	var stair := world.floors.way_to(self, player)
 	if not stair.is_finite():
 		return false
@@ -567,6 +577,15 @@ func _hunt_people(delta: float) -> bool:
 
 ## 옥상에 올라온 좀비. 사람이 같은 높이에 있으면 쫓아요 (널빤지 다리도 건너요). 내려간 사람은 _to_stairs가 쫓아요.
 func _on_roof(delta: float, dist: float, same_level: bool) -> void:
+	if _blocked and state == State.CHASE and level == 1 and not world.lofts.is_empty():
+		var e := Loft.to_bash(self, player)
+		if e != Loft.NONE:
+			_pound(delta, Carpentry.middle(e), func() -> void: Loft.hit(world, e, _stats["bash"]))
+			_repath -= delta
+			if _repath <= 0.0 or not world.lofts.has(e):
+				_blocked = false
+				_repath = 0.0
+			return
 	if state == State.CHASE and player.level == level:
 		if not same_level or dist > ATTACK_RANGE - 5.0:
 			_walk(delta, chase_speed(), target, true)
@@ -973,6 +992,9 @@ func _climb_over(e: Vector3i) -> bool:
 
 
 func _cross(delta: float) -> void:
+	if over.has("loft"):
+		Loft.cross(self, delta)
+		return
 	over["t"] += delta
 	moving = true
 	anim_phase += delta * 5.0

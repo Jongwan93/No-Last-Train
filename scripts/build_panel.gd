@@ -4,7 +4,7 @@ extends UiWindow
 ## 집의 조각은 위에서 재료(판자, 통나무, 벽돌, 콘크리트)를 고르고 모양을 골라요. 칸을 누르면 바로 짓기 시작하고, 창은 띄워 둔 채로도 지어요.
 ## 무엇을 짓는지는 carpentry.gd, snares.gd, fixture.gd, player.gd의 BUILDABLES에 있어요.
 
-const CATS := {"home": "집", "plan": "설계도", "door": "문", "deco": "꾸미기", "yard": "담과 마당", "fac": "거점 시설", "trap": "함정", "furn": "가구와 탈것", "roof": "옥상"}
+const CATS := {"home": "집", "plan": "설계도", "door": "문", "deco": "꾸미기", "yard": "담과 마당", "fac": "거점 시설", "trap": "함정", "furn": "가구와 탈것", "up": "2층", "roof": "옥상"}
 const GRID := Rect2(118, 40, 340, 420)
 const TILE := Vector2(82, 100)
 const PER := 4
@@ -28,6 +28,8 @@ static func cat_of(b: Dictionary) -> String:
 	var one: String = b["id"]
 	if b.has("cat"):
 		return b["cat"]
+	if one.begins_with("l:"):
+		return "up"
 	if one.begins_with("c:"):
 		return "home" if Carpentry.cut(one)[0] in ["wall", "window", "door", "shutter", "floor", "roof", "stair"] else "yard"
 	if one.begins_with("d:"):
@@ -42,7 +44,9 @@ static func cat_of(b: Dictionary) -> String:
 
 
 func cats() -> Array:
-	return ["roof"] if player.level > 0 else CATS.keys().filter(func(k: String) -> bool: return k != "roof")
+	if player.level > 0:
+		return ["up", "roof"] if Loft.up(player) else ["roof"]
+	return CATS.keys().filter(func(k: String) -> bool: return not k in ["roof", "up"])
 
 
 ## 지금 보이는 칸들: 목록에서 몇 번째인지
@@ -55,6 +59,8 @@ func shown() -> Array[int]:
 				continue
 			if cat == "home" and Carpentry.cut(list[i]["id"])[1] != mat and not String(list[i]["id"]).begins_with("c:stair"):
 				continue
+		elif (cat_of(list[i]) == "up") != (cat == "up") or cat == "up" and Loft.cut(list[i]["id"])[0] in Loft.IDS and Loft.cut(list[i]["id"])[1] != mat:
+			continue
 		out.append(i)
 	if cat == "home" and player.level == 0:            # 재료와 상관없는 계단은 맨 뒤에
 		out.sort_custom(func(a: int, b: int) -> bool:
@@ -100,6 +106,10 @@ func clicked(event: InputEventMouseButton) -> void:
 static func pics(one: String) -> Array:
 	var p := Carpentry.cut(one)
 	var pre := "own_" if p[1] == "wood" else "own_%s_" % p[1]
+	if one.begins_with("l:put."):
+		return [Loft.PUTS[one.substr(6)]["art"] + "/0"]
+	if one.begins_with("l:"):
+		return pics("c:" + one.substr(2))
 	if one.begins_with("c:"):
 		match p[0]:
 			"door": return [pre + "wall_0", "own_leaf"]
@@ -192,7 +202,7 @@ func _draw() -> void:
 		_button(Rect2(10, y, 98, 34), CATS[k], show_cat.bind(k), k == cat)
 		y += 39.0
 	var area := GRID
-	if cat in ["home", "plan"]:
+	if cat in ["home", "plan", "up"]:
 		var i := 0
 		for m: String in Carpentry.MATS:             # 재료 고르기: 그 재료로 쌓은 벽의 한 조각
 			var r := Rect2(GRID.position.x + i * 86.0, GRID.position.y, 80, 52)
@@ -302,6 +312,8 @@ static func tools(one: String) -> Array:
 		return ["hammer"] if one.begins_with("i:hang") or one in ["i:wall.panel", "i:floor.oak", "i:floor.walnut"] else []
 	if one.begins_with("b:"):
 		return []
+	if one.begins_with("l:"):
+		return tools("c:" + one.substr(2)) if not one.begins_with("l:put") else ["hammer"]
 	if one in ["s:pit", "u:hatch", "u:shaft", "c:moat"]:
 		return ["shovel"]
 	if one.begins_with("c:") or one == "M":

@@ -100,7 +100,7 @@ func _process(delta: float) -> void:
 		if f["type"] in ["N", "E"]:
 			for k: String in f["wear"]:
 				if k.begins_with("born:"):
-					f["wear"][k] = int(f["wear"][k] + (secs * 0.86 if f.get("powered", false) else maxf(slow, secs * 0.55) if cell.y < 0 else slow))
+					f["wear"][k] = int(f["wear"][k] + (secs * 0.86 if f.get("powered", false) else maxf(slow, secs * 0.55) if cell.y < 0 and cell.y > Loft.SKY.y / 2 else slow))
 	rot(player.stuff, player.born, "")
 	Fixture.tick(world, secs)
 
@@ -620,7 +620,7 @@ class Chest extends RefCounted:
 		if cargo[item] <= 0:
 			cargo.erase(item)
 			wear.erase(item)
-		home.world.touch(cell)
+		home.world.touch(cell if cell.y > Loft.SKY.y / 2 else cell - Loft.SKY)
 
 	func near() -> bool:
 		return home.world.facilities.has(cell) and home.player.near_cell == cell and home.player.near_kind == kind and home.player.vehicle == null

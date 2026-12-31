@@ -283,7 +283,7 @@ static func lights(w: WorldMap, p: Player) -> Array[Array]:
 	var home := w.building_at(here)
 	if home < 0 and w.slabs.get(here, {}).has("roof"):
 		home = -2                              # 내가 지은 집 안
-	var out: Array[Array] = Decor.lights(w, p.position, home)
+	var out: Array[Array] = Decor.lights(w, p.position, home) + Loft.lights(w, p.position)
 	for c: Vector2i in w.facilities:
 		var f: Dictionary = w.facilities[c]
 		if f["type"] == "U" and LAMPS.has(f["kind"]) and lit(w, c, f) and shows(w, c, home):

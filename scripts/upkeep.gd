@@ -43,23 +43,17 @@ static func exposed(w: WorldMap, e: Vector3i) -> bool:
 	return not Carpentry.sides(e).all(func(c: Vector2i) -> bool: return w.roof_of(c) > 0)
 
 
+static func exposed_up(w: WorldMap, e: Vector3i) -> bool:
+	return not Carpentry.sides(e).all(func(c: Vector2i) -> bool: return Loft.covered(w, c))
+
+
 static func weather(w: WorldMap) -> void:
 	var harsh := 1.0 + 2.0 * w.rain + 3.0 * w.gale + 2.0 * w.blizzard
-	for e: Vector3i in w.built:
-		var b: Dictionary = w.built[e]
-		var gap: float = w.now - float(b.get("w", w.now))
-		if b.has("w") and gap < EVERY and gap >= 0.0:
-			continue
-		b["w"] = w.now
-		if gap <= 0.0 or not exposed(w, e):
-			continue
-		var top := Carpentry.max_hp(b)
-		var rate: float = KIND.get(b["id"], WEAR[Carpentry.mat_of(b)])
-		b["hp"] = maxf(minf(b["hp"], top * LEAST), b["hp"] - top * rate * harsh * minf(gap / DAY, 20.0))
-		w.touch(Vector2i(e.x, e.y))
+	_age(w, w.built, exposed, harsh)
+	_age(w, w.lofts, exposed_up, harsh)
 	for c: Vector2i in w.slabs:
 		var s: Dictionary = w.slabs[c]
-		if not s.has("roof") or not Carpentry.laid(w, c, "roof") in ["wood", "log"]:
+		if not s.has("roof") or s.has("roof2") or not Carpentry.laid(w, c, "roof") in ["wood", "log"]:
 			continue
 		var gap: float = w.now - float(s.get("w", w.now))
 		if s.has("w") and gap < EVERY and gap >= 0.0:
@@ -69,6 +63,21 @@ static func weather(w: WorldMap) -> void:
 			var salt := 0.6 + 0.8 * (Region._hash(c.x, c.y) % 100) / 100.0      # 널마다 낡는 빠르기가 달라요
 			s["worn"] = minf(1.0, float(s.get("worn", 0.0)) + 1.5 * salt * WEAR[Carpentry.laid(w, c, "roof")] * harsh * minf(gap / DAY, 20.0))
 			w.touch(c)
+
+
+static func _age(w: WorldMap, walls: Dictionary, open: Callable, harsh: float) -> void:
+	for e: Vector3i in walls:
+		var b: Dictionary = walls[e]
+		var gap: float = w.now - float(b.get("w", w.now))
+		if b.has("w") and gap < EVERY and gap >= 0.0:
+			continue
+		b["w"] = w.now
+		if gap <= 0.0 or not open.call(w, e):
+			continue
+		var top := Carpentry.max_hp(b)
+		var rate: float = KIND.get(b["id"], WEAR[Carpentry.mat_of(b)])
+		b["hp"] = maxf(minf(b["hp"], top * LEAST), b["hp"] - top * rate * harsh * minf(gap / DAY, 20.0))
+		w.touch(Vector2i(e.x, e.y))
 
 
 static func leaks(w: WorldMap, c: Vector2i) -> bool:

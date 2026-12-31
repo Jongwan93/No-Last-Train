@@ -1076,6 +1076,8 @@ func _unhandled_input(event: InputEvent) -> void:
 						pass
 					elif player.near_door.x < 0 and Masonry.use(player):
 						pass
+					elif player.level == 1 and Loft.use(self, player):
+						pass
 					elif Moat.use(player):
 						pass
 					elif player.near_door.x < 0 and (Blueprint.use(player) or Upkeep.use(player)):

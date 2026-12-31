@@ -44,6 +44,7 @@ var taken := {}                    # 거점 사람들이 쓰는 이름 (bonds.gd
 
 var built := {}                    # 내가 세운 벽과 문과 울타리: Vector3i(칸, 쪽) → {"id", "hp", "plate"} (carpentry.gd)
 var plots := {}                    # 땅에 그려 둔 설계도 (blueprint.gd)
+var lofts := {}                    # 내 집 2층의 벽: 변 → carpentry.gd의 built와 같은 모양 (loft.gd)
 var slabs := {}                    # 내가 깐 마루와 지붕과 계단: 칸 → {"floor", "roof", "stair"}
 var built_rev := 0                 # 위의 둘이 바뀔 때마다 올라가요
 
@@ -529,6 +530,9 @@ func _has_builds(s: Sector) -> bool:
 	for k: Vector4i in plots:
 		if s.has(Vector2i(k.x, k.y)):
 			return true
+	for e: Vector3i in lofts:
+		if s.has(Vector2i(e.x, e.y)):
+			return true
 	return false
 
 
@@ -662,6 +666,12 @@ func _evict(key: Vector2i) -> void:
 		if s.has(Vector2i(e.x, e.y)):
 			built.erase(e)
 			built_rev += 1
+	for e: Vector3i in lofts.keys():
+		if s.has(Vector2i(e.x, e.y)):
+			lofts.erase(e)
+	for c: Vector2i in slabs:
+		if s.has(c):
+			Loft.loosen(self, c)
 	for k: Vector4i in plots.keys():
 		if s.has(Vector2i(k.x, k.y)):
 			plots.erase(k)
@@ -1024,7 +1034,7 @@ func can_stand(pos: Vector2, radius: float, level: int) -> bool:
 	for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		if not walkable(cell_of(pos + off * radius), level):
 			return false
-	return level != 0 or _clear_of_walls(pos, radius)
+	return _clear_of_walls(pos, radius) if level == 0 else level != 1 or Loft.clear(self, pos, radius)
 
 
 func set_view_level(level: int) -> void:
@@ -1209,6 +1219,10 @@ func reach_clear(a: Vector2, b: Vector2, level: int = 0) -> bool:
 			if not joined(last, c) and (built.is_empty() or not Carpentry.over(self, last, c, true)):
 				return false
 			last = c
+		elif level == 1 and c != last:
+			if not lofts.is_empty() and Loft.stop(self, center_of(last), center_of(c), false) < 1.0:
+				return false
+			last = c
 		# 서 있는 칸은 계단이라도 트여 있어요.
 		if c != from and c != to and not walkable(c, level) and not (level == 0 and grilles.has(c)):
 			return false
@@ -1249,7 +1263,7 @@ func _search(start: Vector2i, goal: Vector2i, level: int) -> Array[Vector2i]:
 		if d < best_d:
 			best_d = d
 			best = c
-		var shut := edge_of(c) if level == 0 else 0
+		var shut := edge_of(c) if level == 0 else (Loft.bits(self, c) if level == 1 else 0)
 		for k in 4:
 			var nb := c + DIRS[k]
 			if shut & 1 << k == 0 and not came.has(nb) and walkable(nb, level):
@@ -1363,7 +1377,7 @@ func _spread(f: Flow, start: Vector2i) -> bool:
 		while f.head < f.queue.size() and f.head < FLOW_MAX and _spent + f.head - was < PATH_BUDGET:
 			var c := f.queue[f.head]
 			f.head += 1
-			var shut := edge_of(c) if f.level == 0 else 0
+			var shut := edge_of(c) if f.level == 0 else (Loft.bits(self, c) if f.level == 1 else 0)
 			for k in 4:
 				var nb := c + DIRS[k]
 				if shut & 1 << k == 0 and not f.came.has(nb) and walkable(nb, f.level) and not (skirt and kept_out(nb)):
