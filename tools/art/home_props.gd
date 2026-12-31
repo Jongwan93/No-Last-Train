@@ -11,10 +11,45 @@ func home() -> Dictionary:
 	return {
 		"h_stove": one.call(make_stove()), "h_barrel": one.call(make_barrel()), "h_chest": one.call(make_chest()), "h_fridge": one.call(make_fridge()), "h_bank": one.call(make_bank()),
 		"h_phono": one.call(make_phono()), "h_rack": one.call(make_rack()), "h_trough": one.call(make_trough()),
+		"h_flood": [make_flood(), 4, Vector2i(100, 130), Vector2i(50, 98)], "h_yardlamp": one.call(make_yardlamp()), "h_bell0": one.call(make_bell(0.0)), "h_bell1": one.call(make_bell(1.0)), "h_bell2": one.call(make_bell(-1.0)),
 		"h_fishseat": [make_fishseat(), 4, Vector2i(150, 130), Vector2i(75, 98)], "h_creel": one.call(make_creel()), "h_lamp": one.call(make_lamp()), "h_candles": one.call(make_candles()),
 		"h_kiln0": [make_kiln(false), 1, Vector2i(100, 130), Vector2i(50, 98)],
 		"h_kiln1": [make_kiln(true), 1, Vector2i(100, 130), Vector2i(50, 98)],
 	}
+
+
+## 투광등: 삼각 다리 위에 네모난 등 둘, 밑에 움직임을 보는 눈. 앞은 -v 쪽
+func make_flood() -> Array:
+	var out: Array = [cz(0.5, 0.5, 0.032, 4, 62, "6b6f72", M), cz(0.5, 0.5, 0.05, 20, 24, "3a3d40", M)]
+	for i in 3:
+		var a := PI * 2.0 * i / 3.0 + 0.5
+		out.append(stick(Vector3(0.5 + cos(a) * 0.3, 0.5 + sin(a) * 0.3, 0), Vector3(0.5, 0.5, 22), 0.024, 0.022, "5c6063", M))
+	out.append(b(0.18, 0.475, 0.82, 0.525, 58, 60.5, "55595c", M))
+	for u: float in [0.18, 0.54]:
+		out += [b(u, 0.4, u + 0.28, 0.52, 56, 68, "d8a52c", M, 0.02), b(u + 0.03, 0.375, u + 0.25, 0.405, 57.5, 66.5, "eef4f8", G), b(u - 0.01, 0.52, u + 0.29, 0.56, 58, 66, "2c2f32", M)]
+	out += [b(0.45, 0.42, 0.55, 0.5, 46, 51, "e6e6e2", C, 0.02), ball(0.5, 0.42, 0.035, 46.6, 50.0, "2a2d33", G), stick(Vector3(0.53, 0.5, 52), Vector3(0.6, 0.62, 0.5), 0.01, 0.01, "1f1f21")]
+	return out
+
+
+## 마당에 세우는 등
+func make_yardlamp() -> Array:
+	return [cz(0.5, 0.5, 0.12, 0, 3, "3a3f42", M), cz(0.5, 0.5, 0.07, 3, 8, "454b4e", M), cz(0.5, 0.5, 0.035, 8, 54, "3f4548", M), cz(0.5, 0.5, 0.055, 30, 32, "2f3437", M), cz(0.5, 0.5, 0.11, 53, 55, "2f3437", M), cz(0.5, 0.5, 0.095, 55, 66, "f6ead0", G),
+		stick(Vector3(0.4, 0.5, 55), Vector3(0.4, 0.5, 66), 0.01, 0.01, "2f3437", M), stick(Vector3(0.6, 0.5, 55), Vector3(0.6, 0.5, 66), 0.01, 0.01, "2f3437", M), stick(Vector3(0.5, 0.6, 55), Vector3(0.5, 0.6, 66), 0.01, 0.01, "2f3437", M), cz(0.5, 0.5, 0.16, 66, 68, "2f3437", M), cz(0.5, 0.5, 0.08, 68, 71, "2f3437", M), ball(0.5, 0.5, 0.03, 71, 74, "2f3437", M)]
+
+
+## 두 기둥에 매단 종. lean = 흔들려 기운 쪽
+func make_bell(lean: float) -> Array:
+	var out: Array = [b(0.14, 0.45, 0.22, 0.55, 0, 58, PINE2, W, 0.01), b(0.78, 0.45, 0.86, 0.55, 0, 58, PINE2, W, 0.01), b(0.06, 0.44, 0.94, 0.56, 57, 62, PINE3, W, 0.01), b(0.08, 0.36, 0.28, 0.64, 0, 3, PINE3, W), b(0.72, 0.36, 0.92, 0.64, 0, 3, PINE3, W),
+		stick(Vector3(0.22, 0.5, 44), Vector3(0.36, 0.5, 57), 0.022, 0.022, PINE3), stick(Vector3(0.78, 0.5, 44), Vector3(0.64, 0.5, 57), 0.022, 0.022, PINE3)]
+	var ring: Array = [[57.0, 0.03], [54.5, 0.07], [52.5, 0.1], [48.5, 0.118], [43.5, 0.138], [39.5, 0.168], [36.5, 0.215]]
+	for i in ring.size() - 1:
+		var hi: float = ring[i][0]
+		var lo: float = ring[i + 1][0]
+		out.append(stick(Vector3(0.5, 0.5 + lean * (57.0 - hi) * 0.008, hi), Vector3(0.5, 0.5 + lean * (57.0 - lo) * 0.008, lo), ring[i][1], ring[i + 1][1], "b8872e" if i != 3 else "a87824", M))
+	out.append(cz(0.5, 0.5 + lean * 0.164, 0.222, 35.6, 37.2, "d6a748", M))
+	out.append(ball(0.5, 0.5 + lean * 0.12, 0.045, 32, 37, "4a3a20", M))
+	out.append(stick(Vector3(0.5, 0.5 + lean * 0.12, 33), Vector3(0.52, 0.5 + lean * 0.2, 16), 0.012, 0.012, "b89a68"))
+	return out
 
 
 ## 걸상, 낚싯대 받침, 물통. 물은 -v 쪽

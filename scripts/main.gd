@@ -59,6 +59,7 @@ var residents: Node
 var raiders: Node
 var wildlife: Wildlife            # 짐승들
 var locks: Locks                  # 잠긴 문과 차, 경보기
+var watch: Nightwatch             # 투광등과 마당등, 경보 종
 var doors: Doors                  # 빗장과 철문, 저절로 열리는 문
 var lock_panel: LockPanel
 var events: WorldEvents           # 헬기, 보급품, 떠도는 무리
@@ -273,6 +274,11 @@ func _ready() -> void:
 	locks.on = not skip_intro and not test_map
 	add_child(locks)
 	player.locks = locks
+	watch = Nightwatch.new()
+	watch.world = world
+	watch.player = player
+	watch.add_to_group("nightwatch")
+	add_child(watch)
 	doors = Doors.new()
 	doors.world = world
 	doors.player = player

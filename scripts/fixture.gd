@@ -9,11 +9,14 @@ const KINDS := {
 	"kiln": {"name": "벽돌 가마", "cost": {"clay": 12, "scrap": 2}, "cat": "fac", "out": true, "turns": 1, "secs": 12.0, "desc": "진흙을 넣고 불을 때면 벽돌과 기와가 구워진다. 지붕 없는 곳에"},
 	"fishseat": {"name": "낚시 자리", "cost": {"plank": 2, "nails": 2, "rod": 1}, "cat": "yard", "turns": 4, "secs": 5.0, "shore": true, "desc": "걸상과 받침대, 물통. 앉아서 기다리면 더 잘 낚이고 마음도 놓인다. 잔교 끝이 좋다"},
 	"creel": {"name": "통발", "cost": {"wire": 2, "plank": 1, "rope": 1}, "cat": "yard", "turns": 1, "secs": 5.0, "water": true, "desc": "물에 가라앉혀 두면 저절로 고기가 든다. 상한 음식을 넣으면 더 잘 든다"},
+	"flood": {"name": "투광등", "cost": {"scrap": 3, "part": 2, "wire": 2}, "cat": "yard", "out": true, "turns": 4, "secs": 8.0, "ahead": true, "desc": "앞에서 무엇이 움직이면 켜진다. 전기를 쓰고, 밝은 불은 멀리서도 보인다"},
+	"yardlamp": {"name": "마당등", "cost": {"scrap": 2, "part": 1, "wire": 1}, "cat": "yard", "out": true, "turns": 1, "secs": 6.0, "desc": "어두워지면 켜져서 마당을 밝힌다. 전기를 쓰고, 불빛은 좀비도 본다"},
+	"bell": {"name": "경보 종", "cost": {"scrap": 3, "plank": 2, "rope": 1}, "cat": "yard", "out": true, "turns": 1, "secs": 8.0, "desc": "가까운 문이나 담이 뚫리면 울려서 잠을 깨우고 사람들을 불러낸다. 좀비도 듣는다"},
 	"lamp": {"name": "스탠드", "cost": {"part": 1, "wire": 1, "plank": 1}, "cat": "deco", "turns": 1, "secs": 4.0, "cozy": true, "desc": "전기가 들어오면 켤 수 있다"},
 	"candles": {"name": "촛대", "cost": {"candle": 2, "scrap": 1}, "cat": "deco", "turns": 1, "secs": 2.0, "cozy": true, "desc": "전기가 없어도 켤 수 있다. 초가 다 타면 갈아 끼운다"},
 }
 ## 불이 켜지는 장치: [높이, 색, 밝기, 크기]
-const LAMPS := {"lamp": [44.0, "ffd9a0", 0.95, 1.8], "candles": [30.0, "ffb868", 0.7, 1.2]}
+const LAMPS := {"lamp": [44.0, "ffd9a0", 0.95, 1.8], "candles": [30.0, "ffb868", 0.7, 1.2], "flood": [10.0, "dfeaff", 1.35, 3.1], "yardlamp": [40.0, "ffdca0", 1.1, 2.4]}
 const HAUL := 2600.0               # 통발에 한 마리가 드는 시간. 미끼가 있으면 절반
 const FULL := 5                    # 통발에 드는 마릿수
 const WAX := 3600.0                # 초 한 벌이 타는 시간
@@ -75,7 +78,7 @@ static func build(p: Player, item: Dictionary) -> void:
 	if why != "":
 		p.message.emit(why)
 		return
-	var turn := Movers.rot(p)
+	var turn := Movers.SIDES.find(p.facing) if KINDS[kind].get("ahead", false) else Movers.rot(p)
 	p.begin_chore(KINDS[kind]["secs"] * p.perk_f("build_time", 1.0), func() -> void:
 		if p.build_cell() != cell or why_not(p, kind, cell) != "" or not Masonry.can(p, item["cost"]):
 			p.message.emit("자리에서 벗어났다")
@@ -172,6 +175,9 @@ static func hint(p: Player) -> String:
 	match f["kind"]:
 		"kiln": act = "E: 벽돌 굽기   "
 		"fishseat": act = "E: 앉아서 낚시하기   "
+		"flood": act = {"": "E: 늘 켜 두기   ", "on": "E: 꺼 두기   ", "off": "E: 움직일 때만 켜기   "}[f["tag"]]
+		"yardlamp": act = "E: 끄기   " if f["on"] else "E: 켜기   "
+		"bell": act = "E: 종 치기   "
 		"creel": act = "E: 건져 올리기   "
 		"lamp", "candles": act = "E: 불 끄기   " if f["on"] else ("E: 초 갈아 끼우기   " if f["kind"] == "candles" and f["n"] <= 0.0 else "E: 불 켜기   ")
 	return act + "X: 철거"
@@ -182,7 +188,14 @@ static func use(main: Node, p: Player) -> void:
 	var f := at(p.world, p.near_cell)
 	match f.get("kind", ""):
 		"kiln": main.open_ask(KilnAsk.new(p.near_cell))
-		"lamp", "candles": switch(p, f)
+		"lamp", "candles", "yardlamp": switch(p, f)
+		"flood":
+			f["tag"] = {"": "on", "on": "off", "off": ""}[f["tag"]]
+			f["n"] = 0.0
+			Sfx.play("ui", p.position)
+			p.message.emit({"": "앞에서 무엇이 움직이면 켜진다", "on": "늘 켜 둔다", "off": "꺼 둔다"}[f["tag"]] if f["tag"] == "off" or p.world.power_at(p.near_cell) else "딸깍. 전기가 안 들어온다")
+		"bell":
+			main.watch.ring(p.near_cell)
 		"creel": _haul(p, f)
 		"fishseat":
 			if not p.busy_hands():
@@ -201,7 +214,7 @@ static func switch(p: Player, f: Dictionary) -> void:
 		Masonry.pay(p, {"candle": 1})
 		f["n"] = WAX
 		f["on"] = false
-	elif f["kind"] == "lamp" and not f["on"] and not p.world.power_at(p.near_cell):
+	elif f["kind"] != "candles" and not f["on"] and not p.world.power_at(p.near_cell):
 		p.message.emit("딸깍. 전기가 안 들어온다")
 	f["on"] = not f["on"]
 	Sfx.play("ui", p.position)
@@ -211,7 +224,7 @@ static func switch(p: Player, f: Dictionary) -> void:
 
 ## 지금 빛이 나는지
 static func lit(w: WorldMap, cell: Vector2i, f: Dictionary) -> bool:
-	return LAMPS.has(f["kind"]) and f["on"] and (f["n"] > 0.0 if f["kind"] == "candles" else w.power_at(cell))
+	return LAMPS.has(f["kind"]) and f["on"] and (f["n"] > 0.0 if f["kind"] == "candles" else w.power_at(cell)) and (f["kind"] != "yardlamp" or w.darkness > 0.15)
 
 
 ## 이 칸의 빛이 지금 화면에 보이는지. home = 내가 든 건물. 지붕에 덮인 남의 방 불빛은 안 새요
@@ -232,8 +245,8 @@ static func lights(w: WorldMap, p: Player) -> Array[Array]:
 		var f: Dictionary = w.facilities[c]
 		if f["type"] == "U" and LAMPS.has(f["kind"]) and lit(w, c, f) and shows(w, c, home):
 			var l: Array = LAMPS[f["kind"]]
-			var wave: float = 1.0 if f["kind"] == "lamp" else 0.9 + 0.1 * sin(Time.get_ticks_msec() * 0.007 + c.x)
-			out.append([w.center_of(c), l[0], Color(String(l[1])), w.darkness * float(l[2]) * wave, l[3]])
+			var wave: float = 1.0 if f["kind"] != "candles" else 0.9 + 0.1 * sin(Time.get_ticks_msec() * 0.007 + c.x)
+			out.append([w.center_of(c) + (Vector2(Movers.SIDES[int(f["rot"])]) * 150.0 if f["kind"] == "flood" else Vector2.ZERO), l[0], Color(String(l[1])), w.darkness * float(l[2]) * wave, l[3]])
 	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0].distance_squared_to(p.position) < b[0].distance_squared_to(p.position))
 	return out.slice(0, 8)
 
@@ -251,6 +264,8 @@ static func tick(w: WorldMap, secs: float) -> void:
 
 ## 짓기 창에 보일 그림
 static func pics(kind: String) -> Array:
+	if kind == "bell":
+		return ["h_bell0/0"]
 	return ["h_kiln0/0"] if kind == "kiln" else ["h_%s/0" % kind]
 
 
@@ -272,6 +287,30 @@ static func draw(v: IsoView, cell: Vector2i, f: Dictionary) -> void:
 			var bob := sin(v._time * 1.6 + cell.x) * 1.2
 			v._m.circle(top + Vector2(0, 2), 15.0 + bob, Color(0.75, 0.88, 0.92, 0.07))
 			v._prop_art("h_creel/0", top + Vector2(0, bob * 0.6))
+		"bell":
+			v._prop_art("h_bell%d/0" % v.get_tree().get_first_node_in_group("nightwatch").swing(cell, v._time), top)
+		"flood":
+			v._prop_art("h_flood/%d" % turn, top)
+			if lit(v.world, cell, f):
+				var way := Vector2(Movers.SIDES[turn])
+				var side := Vector2(-way.y, way.x)
+				var c := Vector2(cell) + Vector2(0.5, 0.5)
+				var head := v._iso_t(c.x + way.x * 0.25, c.y + way.y * 0.25) + Vector2(0, -60)
+				var far := c + way * 6.0
+				var near := c + way * 1.6
+				var a := v._iso_t(near.x + side.x, near.y + side.y)
+				var b := v._iso_t(near.x - side.x, near.y - side.y)
+				var d := v._iso_t(far.x + side.x * 2.6, far.y + side.y * 2.6)
+				var e := v._iso_t(far.x - side.x * 2.6, far.y - side.y * 2.6)
+				for tri: Array in [[head, a, d], [head, d, e], [head, e, b]]:
+					v._m.poly(PackedVector2Array(tri), Color(0.88, 0.94, 1.0, 0.045 * v.world.darkness))
+				for i in 3:
+					v._m.circle(head, 5.0 + i * 5.0, Color(0.92, 0.97, 1.0, 0.5 - i * 0.16))
+		"yardlamp":
+			v._prop_art("h_yardlamp/0", top)
+			if lit(v.world, cell, f):
+				for i in 3:
+					v._m.circle(top + Vector2(0, -61), 5.0 + i * 6.0, Color(1.0, 0.88, 0.62, 0.42 - i * 0.13))
 		"lamp", "candles":
 			v._prop_art("h_%s/0" % f["kind"], top)
 			if lit(v.world, cell, f):

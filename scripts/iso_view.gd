@@ -824,6 +824,7 @@ func _draw_layer() -> void:
 	for u: Node in under:
 		u.draw_on(self)
 	Lanterns.glow(self)
+	Nightwatch.glow(self)
 	_flush()
 	_draw_drops()
 	if world.floors.now == 0:
