@@ -4,6 +4,7 @@ render_mode unshaded, blend_disabled;
 // 좌표: x = 화면 오른쪽, y = 위, z = 보는 사람 쪽. 단위는 미터이고 키는 1.78이에요.
 uniform int layer = 0;          // 무엇을 구울지. 0 맨몸, 1 모형, 2 모형의 부위 번호, 10부터 옷 (bake_figure.gd의 LAYERS)
 uniform bool alone = false;     // 옷만 따로 (칸에 넣을 그림)
+uniform bool lady = false;      // 여자의 몸과 얼굴. 뼈대는 같고, 게임에서 조금 작게 그려요 (figure.gd)
 uniform float yaw = 0.0;        // 옷만 구울 때 돌려 보는 각도
 uniform float pitch = 0.0;
 uniform vec2 cell = vec2(1.0, 1.92);   // 담는 넓이 (미터)
@@ -35,6 +36,15 @@ float cone(vec3 p, vec3 a, vec3 b, float r1, float r2) {
 float rbox(vec3 p, vec3 h, float r) { vec3 d = abs(p) - h + r; return length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0) - r; }
 vec2 rot(vec2 v, float a) { float s = sin(a); float c = cos(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
 vec3 mirror(vec3 p) { p.x = abs(p.x); return p; }
+// 여자의 몸매: 허리는 들어가고 골반은 조금 넓어요. 옷도 같이 따라가요
+vec3 shape(vec3 p) {
+	if (layer == 1 || layer == 2) return p;                      // 모형은 그대로
+	float big = mix(1.0, lady ? 0.905 : 0.945, smoothstep(1.500, 1.590, p.y)); p = vec3(0.0, 1.545, -0.012) + (p - vec3(0.0, 1.545, -0.012)) * big;      // 머리는 조금 크게
+	if (!lady) return p;
+	float x = abs(p.x); p.x += sign(p.x) * 0.0170 * smoothstep(0.05, 0.15, x) * smoothstep(1.14, 1.36, p.y) * (1.0 - smoothstep(1.46, 1.54, p.y));      // 좁은 어깨
+	x = abs(p.x); float only = smoothstep(0.0, 0.10, x) * (1.0 - smoothstep(0.165, 0.205, x)); float a = (p.y - 1.135) * 10.5; float b = (p.y - 0.915) * 12.0;
+	p.x += sign(p.x) * only * (0.0190 * exp(-a * a) - 0.0070 * exp(-b * b)); return p;
+}
 
 // ---------------------------------------------------------------- 몸
 
@@ -62,14 +72,14 @@ float palm(vec3 p, float fat) {
 }
 float hand(vec3 p, float fat) { return posed ? 1000.0 : palm(p, fat); }      // 자세를 잡은 손은 one이 따로 그려요
 float arm(vec3 p) {
-	float d = cone(p, SHOULDER, ELBOW, 0.047, 0.036);
-	d = smin(d, ell(p - vec3(0.198, 1.395, -0.008), vec3(0.055, 0.085, 0.058)), 0.03);          // 어깨 세모근
+	float d = cone(p, SHOULDER, ELBOW, 0.047, lady ? 0.0315 : 0.035);
+	d = smin(d, ell(p - vec3(0.198, 1.395, -0.008), vec3(0.050, 0.085, 0.054)), 0.035);         // 어깨 세모근
 	d = smin(d, ell((p - vec3(0.216, 1.275, 0.014)), vec3(0.039, 0.082, 0.040)), 0.03);         // 위팔 두갈래근
 	d = smin(d, ell((p - vec3(0.232, 1.275, -0.030)), vec3(0.038, 0.095, 0.036)), 0.03);
-	float f = cone(p, ELBOW, WRIST, 0.036, 0.0235);
+	float f = cone(p, ELBOW, WRIST, lady ? 0.0315 : 0.035, 0.0235);
 	vec3 q = p - vec3(0.268, 1.078, -0.002); q.xy = rot(q.xy, -0.23);
-	f = smin(f, ell(q, vec3(0.043, 0.088, 0.038)), 0.03);
-	return smin(d, f, 0.025);
+	f = smin(f, ell(q, lady ? vec3(0.0290, 0.090, 0.0290) : vec3(0.0375, 0.092, 0.0350)), 0.035);
+	return smin(d, f, lady ? 0.006 : 0.018);
 }
 float torso(vec3 p) {
 	float d = ell(p - vec3(0.0, 1.275, -0.008), vec3(0.150, 0.185, 0.108));
@@ -77,6 +87,7 @@ float torso(vec3 p) {
 	d = smin(d, ell(p - vec3(0.0, 1.090, 0.000), vec3(0.128, 0.165, 0.090)), 0.05);
 	d = smin(d, ell(p - vec3(0.0, 0.950, -0.006), vec3(0.158, 0.105, 0.100)), 0.07);
 	d = smin(d, cone(p, vec3(0.118, 1.345, -0.035), vec3(0.096, 1.150, -0.030), 0.052, 0.040), 0.05);   // 등 옆
+	if (lady) { d = smin(d, ell(p - vec3(0.064, 1.296, 0.052), vec3(0.060, 0.058, 0.044)), 0.050); d = smin(d, cone(p, vec3(0.012, 1.445, 0.036), vec3(0.150, 1.458, -0.006), 0.0095, 0.0105), 0.020); return smin(d, cone(p, vec3(0.018, 1.540, -0.038), vec3(0.150, 1.446, -0.030), 0.020, 0.026), 0.05); }
 	vec3 q = p - vec3(0.076, 1.336, 0.050); q.xy = rot(q.xy, 0.16);
 	d = smin(d, rbox(q, vec3(0.074, 0.052, 0.030), 0.029), 0.055);                                             // 가슴근육
 	for (int i = 0; i < 3; i++) d = smin(d, ell(p - vec3(0.030, 1.195 - 0.058 * float(i), 0.074 - 0.004 * float(i)), vec3(0.034, 0.033, 0.019)), 0.026);
@@ -87,38 +98,44 @@ float torso(vec3 p) {
 	return d;
 }
 float neck(vec3 p) {
-	float d = cone(p, vec3(0.0, 1.450, -0.028), vec3(0.0, 1.610, -0.010), 0.056, 0.052);
-	d = smin(d, cone(p, vec3(0.054, 1.590, -0.012), vec3(0.014, 1.455, 0.034), 0.013, 0.010), 0.022);
-	return smin(d, ell(p - vec3(0.0, 1.527, 0.036), vec3(0.012, 0.018, 0.012)), 0.018);
+	float f = lady ? 1.0 : 0.0;
+	float d = cone(p, vec3(0.0, 1.450, -0.028), vec3(0.0, 1.610, -0.012), mix(0.055, 0.047, f), mix(0.0495, 0.0415, f));
+	d = smin(d, cone(p, vec3(mix(0.050, 0.042, f), 1.590, -0.014), vec3(0.014, 1.455, mix(0.032, 0.022, f)), mix(0.011, 0.0065, f), 0.008), 0.024);
+	return lady ? d : smin(d, ell(p - vec3(0.0, 1.527, 0.033), vec3(0.009, 0.014, 0.009)), 0.018);
+}
+const vec3 EYE = vec3(0.0326, 1.6685, 0.0650);
+// 눈꺼풀이 벌어진 틈. 0보다 작으면 눈동자가 보여요. 위는 둥글게, 아래는 완만하게
+float gap(vec3 e) {
+	float y = e.y - 0.075 * e.x; float up = (lady ? 0.0106 : 0.0085) - (lady ? 31.0 : 25.0) * e.x * e.x; float low = -0.0068 + 14.0 * e.x * e.x;
+	return max(y - up, low - y);
 }
 float head(vec3 p, bool plain) {
-	float d = ell(p - vec3(0.0, 1.697, -0.012), vec3(0.0745, 0.088, 0.095));
-	float face = ell(p - vec3(0.0, 1.638, 0.022), vec3(0.0585, 0.082, 0.068));
-	d = smin(d, face, 0.040);
-	d = smin(d, cone(p, vec3(0.056, 1.622, 0.000), vec3(0.016, 1.570, 0.062), 0.016, 0.016), 0.030);     // 턱선
-	d = smin(d, ell(p - vec3(0.0, 1.568, 0.068), vec3(0.021, 0.014, 0.018)), 0.022);
-	d = smin(d, ell(p - vec3(0.047, 1.648, 0.052), vec3(0.020, 0.016, 0.022)), 0.026);                    // 광대
+	p.x = sqrt(p.x * p.x + 0.0000016); float f = lady && !plain ? 1.0 : 0.0;      // 얼굴 한가운데에 금이 보이지 않게
+	float d = ell(p - vec3(0.0, 1.697, -0.012), vec3(0.0735, 0.088, 0.095));
+	d = smin(d, ell(p - vec3(0.0, mix(1.638, 1.642, f), 0.021), vec3(mix(0.0555, 0.0520, f), mix(0.083, 0.078, f), 0.067)), 0.040);
+	d = smin(d, cone(p, vec3(mix(0.0450, 0.0400, f), mix(1.613, 1.624, f), 0.002), vec3(mix(0.0135, 0.0080, f), mix(1.5640, 1.5690, f), 0.060), mix(0.0135, 0.0115, f), mix(0.0130, 0.0110, f)), mix(0.026, 0.034, f));     // 턱선
+	d = smin(d, ell(p - vec3(0.0, mix(1.5635, 1.5690, f), mix(0.0670, 0.0640, f)), vec3(mix(0.0175, 0.0120, f), 0.0125, 0.0165)), 0.020);
+	d = smin(d, ell(p - vec3(0.0445, 1.6480, 0.0485), vec3(0.0180, 0.0140, 0.0205)), 0.032);                    // 광대
+	d = smin(d, ell(p - vec3(0.0350, mix(1.6120, 1.6160, f), 0.0430), vec3(0.0190, 0.0270, 0.0240)), 0.030);     // 볼살
 	if (plain) {
 		d = smin(d, cone(p, vec3(0.0, 1.668, 0.082), vec3(0.0, 1.638, 0.098), 0.008, 0.011), 0.020);
 		d = smax(d, -ell(p - vec3(0.034, 1.668, 0.110), vec3(0.027, 0.016, 0.026)), 0.030);
 	} else {
-		d = smin(d, cone(p, vec3(0.010, 1.690, 0.078), vec3(0.050, 1.692, 0.058), 0.0085, 0.0080), 0.014);     // 눈썹뼈
-		d = smax(d, -ell(p - vec3(0.032, 1.671, 0.100), vec3(0.022, 0.0135, 0.022)), 0.014);
-		d = smin(d, cone(p, vec3(0.0, 1.680, 0.080), vec3(0.0, 1.640, 0.1035), 0.0072, 0.0098), 0.012);        // 코
-		d = smin(d, ell(p - vec3(0.0115, 1.6345, 0.0925), vec3(0.0085, 0.0075, 0.0100)), 0.007);
-		d = smax(d, -ell(p - vec3(0.0065, 1.6275, 0.1010), vec3(0.0036, 0.0030, 0.0060)), 0.003);
-		d = min(d, ell(p - vec3(0.0318, 1.6705, 0.0660), vec3(0.0145, 0.0125, 0.0135)));                       // 눈알
-		float lid = ell(p - vec3(0.0318, 1.6710, 0.0660), vec3(0.0168, 0.0142, 0.0152));
-		vec3 e = p - vec3(0.0318, 1.6705, 0.0660);
-		float slit = abs(e.y + 0.0004 + e.x * -0.06 + e.x * e.x * 16.0) - 0.0058;
-		d = smin(d, smax(lid, -slit, 0.0015), 0.005);
-		d = smin(d, ell(p - vec3(0.0, 1.6095, 0.0800), vec3(0.027, 0.013, 0.013)), 0.012);
-		d = smin(d, ell(p - vec3(0.006, 1.6045, 0.0905), vec3(0.0160, 0.0046, 0.0060)), 0.005);                // 입술
-		d = smin(d, ell(p - vec3(0.0, 1.5945, 0.0895), vec3(0.0205, 0.0058, 0.0072)), 0.006);
-		d = smax(d, -ell(p - vec3(0.0, 1.5998, 0.0965), vec3(0.0220, 0.0010, 0.0060)), 0.0025);
+		if (!lady) d = smin(d, cone(p, vec3(0.012, 1.6900, 0.0770), vec3(0.049, 1.6915, 0.0570), 0.0072, 0.0068), 0.016);     // 눈썹뼈
+		d = smax(d, -ell(p - vec3(0.0330, 1.6695, 0.1000), vec3(0.0245, 0.0165, 0.0205)), 0.016);
+		d = smin(d, cone(p, vec3(0.0, 1.6790, 0.0780), vec3(0.0, mix(1.6405, 1.6425, f), mix(0.1015, 0.0985, f)), mix(0.0052, 0.0042, f), mix(0.0066, 0.0054, f)), 0.011);        // 코
+		d = smin(d, ell(p - vec3(mix(0.0078, 0.0064, f), mix(1.6365, 1.6390, f), 0.0895), vec3(mix(0.0060, 0.0048, f), 0.0052, 0.0080)), 0.008);
+		d = smax(d, -ell(p - vec3(0.0050, mix(1.6305, 1.6335, f), 0.0970), vec3(0.0026, 0.0019, 0.0046)), 0.003);
+		vec3 e = p - EYE; vec3 r = vec3(0.0190, 0.0166, 0.0158);
+		d = min(d, ell(e, r - 0.0014));                                                                          // 눈알
+		d = smin(d, smax(ell(e, r + vec3(0.0010, 0.0008, 0.0006)), -gap(e), 0.0012), 0.005);                    // 눈꺼풀
+		d = smin(d, ell(p - vec3(0.0, 1.6080, 0.0770), vec3(0.0250, 0.0140, 0.0122)), 0.020);
+		d = smin(d, ell(p - vec3(0.0052, mix(1.6050, 1.6060, f), 0.0895), vec3(mix(0.0135, 0.0125, f), mix(0.0040, 0.0044, f), 0.0056)), 0.005);                // 입술
+		d = smin(d, ell(p - vec3(0.0, mix(1.5958, 1.5965, f), 0.0885), vec3(mix(0.0160, 0.0145, f), mix(0.0050, 0.0060, f), 0.0066)), 0.006);
+		d = smax(d, -ell(p - vec3(0.0, 1.6006 + 8.5 * p.x * p.x, 0.0962), vec3(0.0195, 0.0008, 0.0056)), 0.0025);
 	}
-	vec3 q = p - vec3(0.0765, 1.6590, -0.012); q.xy = rot(q.xy, 0.12); q.xz = rot(q.xz, -0.45);
-	float ear = ell(q, vec3(0.0095, 0.0310, 0.0190)); ear = smax(ear, -ell(q - vec3(0.008, 0.002, 0.004), vec3(0.0070, 0.0190, 0.0100)), 0.006);
+	vec3 q = p - vec3(0.0745, 1.6570, -0.014); q.xy = rot(q.xy, 0.10); q.xz = rot(q.xz, -0.38);
+	float ear = ell(q, vec3(0.0085, 0.0285, 0.0175)); ear = smax(ear, -ell(q - vec3(0.008, 0.002, 0.004), vec3(0.0065, 0.0175, 0.0095)), 0.006);
 	return smin(d, ear, 0.008);
 }
 float leg(vec3 p) {
@@ -484,30 +501,52 @@ float wear(vec3 w) {
 		d -= 0.0040 * (noise(vec3(w.x * 210.0, w.y * 34.0, w.z * 60.0)) - 0.5);
 		return d;
 	}
-	if (layer >= 60 && layer < 63) {                                     // 머리카락: 짧은 것, 귀를 덮는 것, 어깨를 넘는 것
-		if (p.y < (layer == 62 ? 1.30 : 1.50)) return 0.12;
-		d = skull(p, 0.013); d = smin(d, ell(w - vec3(0.010, 1.755, 0.010), vec3(0.070, 0.050, 0.085)), 0.04); d = smax(d, -ell(p - vec3(0.0, 1.640, 0.105), vec3(0.0760, 0.088, 0.086)), 0.010);
-		d = smax(d, 1.652 - p.y + 0.30 * min(p.z + 0.03, 0.0) + 1.50 * max(p.z - 0.002, 0.0), 0.008); d = smax(d, -ell(p - vec3(0.086, 1.655, 0.000), vec3(0.018, 0.030, 0.020)), 0.006);
-		for (int i = 0; i < 8; i++) {
-			float f = float(i) / 7.0; float x = mix(-0.060, 0.062, f); float j = hash(vec3(float(i), 3.0, 1.0));
-			vec3 a = vec3(x * 0.80 - 0.012, 1.768 - 0.10 * abs(x), 0.030); vec3 b = vec3(x * 1.02 - 0.006, 1.752 - 0.12 * abs(x), 0.080 - 5.0 * x * x); vec3 c = vec3(x * 1.08 + 0.010 + 0.008 * j, 1.722 - 0.016 * j - 0.10 * abs(x), 0.094 - 9.0 * x * x);
-			d = smin(d, smin(cone(w, a, b, 0.024, 0.0135), cone(w, b, c, 0.0135, 0.0030), 0.008), 0.007);
+	if (layer >= 60 && layer < 63) {                                     // 머리카락: 짧은 것, 귀를 덮는 것(단발), 어깨를 넘는 것
+		if (p.y < (layer == 62 ? 1.28 : 1.48)) return 0.12;
+		float len = float(layer - 60); vec3 c = w;
+		// 두피를 덮는 바탕. 짧은 머리는 옆이 바짝 붙어요
+		float tight = layer == 60 ? 0.0045 * smoothstep(1.725, 1.690, p.y) : 0.0;
+		d = skull(p, 0.0115 - tight); d = smin(d, ell(w - vec3(0.004, 1.752, 0.000), vec3(0.069, 0.046, 0.086)), 0.035);
+		d = smax(d, -ell(p - vec3(0.0, 1.640, 0.105), vec3(0.0740, (lady ? 0.075 : 0.085) + 0.007 * noise(vec3(w.x * 130.0, 3.0, 1.0)) + (lady ? 0.0 : 0.09 * abs(w.x)), 0.084)), 0.006);
+		d = smax(d, (layer == 60 ? 1.640 : 1.652) - p.y + 0.30 * min(p.z + 0.03, 0.0) + 1.50 * max(p.z - 0.004, 0.0), 0.008); d = smax(d, -ell(p - vec3(0.086, 1.652, 0.000), vec3(0.018, 0.031, 0.020)), 0.006);
+		float lay = 0.0;
+		if (lady) {                                                    // 가운데에서 조금 비낀 가르마에서 양옆으로 흘러내려 얼굴을 감싸요
+			for (int i = 0; i < 10; i++) {
+				float side = i < 5 ? -1.0 : 1.0; float f = float(i < 5 ? i : i - 5) / 4.0; float j = hash(vec3(float(i), 7.0, 2.0)); float x0 = -0.012;
+				vec3 a = vec3(x0 + side * 0.003, 1.7860 - 0.004 * f, 0.056 - 0.076 * f); vec3 b = vec3(x0 + side * (0.026 + 0.024 * f), 1.7660 - 0.004 * f, 0.0900 - 0.076 * f);
+				vec3 e = vec3(side * (0.0570 + 0.019 * f), 1.7160 - 0.010 * j, 0.0745 - 0.064 * f); vec3 g = vec3(side * (0.0770 + 0.007 * f), 1.6480 - 0.014 * f, 0.0420 - 0.046 * f);
+				float k = smin(cone(w, a, b, 0.0120, 0.0165), cone(w, b, e, 0.0165, 0.0135), 0.010); k = smin(k, cone(w, e, g, 0.0135, 0.0080), 0.008); d = smin(d, k, 0.006);
+			}
+		} else {                                                       // 옆 가르마에서 위로 넘긴 앞머리
+			for (int i = 0; i < 9; i++) {
+				float f = float(i) / 8.0; float j = hash(vec3(float(i), 3.0, 1.0)); float down = float(layer > 60);
+				vec3 a = vec3(mix(-0.050, 0.030, f), 1.7680 - 0.004 * j, 0.040 - 0.018 * f); vec3 b = vec3(mix(-0.038, 0.052, f), 1.7920 - 0.016 * f * f - 0.004 * j - 0.010 * down, 0.0800 - 0.026 * f);
+				vec3 e = vec3(mix(-0.022, 0.073, f), 1.7780 - 0.030 * f + 0.004 * j - 0.030 * down, 0.0920 - 0.046 * f);
+				d = smin(d, smin(cone(w, a, b, 0.0200, 0.0135), cone(w, b, e, 0.0135, 0.0050), 0.008), 0.0055);
+			}
+			for (int i = 0; i < 4; i++) {
+				float f = float(i) / 3.0; float j = hash(vec3(float(i), 11.0, 5.0)); vec3 a = vec3(mix(-0.034, 0.018, f), 1.7640, 0.0760); vec3 b = vec3(mix(-0.022, 0.034, f), 1.7400 - 0.004 * j, 0.0925 - 0.008 * f); vec3 e = vec3(mix(-0.006, 0.050, f), 1.7170 + 0.007 * j, 0.0900 - 0.014 * f);
+				d = smin(d, smin(cone(w, a, b, 0.0120, 0.0085), cone(w, b, e, 0.0085, 0.0020), 0.006), 0.005);
+			}
 		}
 		if (layer > 60) {
-			float low = layer == 61 ? 1.588 : 1.400; float fall = clamp((1.690 - p.y) / 0.25, 0.0, 1.0);
-			vec3 q = p - vec3(0.0, 0.0, -0.022 - 0.045 * fall); vec2 r = vec2(0.093 + 0.016 * fall, 0.099 - 0.004 * fall);
+			float low = layer == 61 ? (lady ? 1.545 : 1.598) : (lady ? 1.365 : 1.400); float fall = clamp((1.690 - p.y) / 0.25, 0.0, 1.0);
+			vec3 q = p - vec3(0.0, 0.0, -0.022 - 0.045 * fall); vec2 r = vec2(0.092 + (lady ? 0.010 : 0.016) * fall, 0.099 - 0.004 * fall);
+			if (layer == 61) { float curl = lady ? smoothstep(1.600, 1.540, p.y) : smoothstep(1.690, 1.600, p.y); r -= vec2(0.014, 0.012) * curl; }              // 끝은 안으로 말려요
 			float sheet = (length(vec2(q.x / r.x, q.z / r.y)) - 1.0) * 0.092;
-			sheet = smax(sheet, max(low + 0.020 * noise(vec3(w.x * 60.0, 2.0, w.z * 40.0)) - p.y, p.y - 1.735), 0.012);
-			sheet = smax(sheet, p.z - 0.030 + 0.55 * max(1.700 - p.y, 0.0) * step(p.x, 0.07), 0.010);
+			sheet = smax(sheet, max(low + 0.014 * noise(vec3(w.x * 60.0, 2.0, w.z * 40.0)) - p.y, p.y - 1.735), 0.012);
+			sheet = smax(sheet, p.z - (layer == 61 && lady ? 0.046 : 0.030) + 0.55 * max(1.700 - p.y, 0.0) * step(p.x, 0.07) * (lady && layer == 61 ? 0.5 : 1.0), 0.010);
 			d = smin(d, sheet, 0.016);
 			if (layer == 62) {                                           // 어깨 앞으로 넘어온 가닥
-				float lock_ = smin(cone(p, vec3(0.083, 1.690, 0.018), vec3(0.092, 1.560, 0.040), 0.017, 0.022), cone(p, vec3(0.092, 1.560, 0.040), vec3(0.088, 1.395, 0.118), 0.022, 0.008), 0.012);
-				float back_ = smin(cone(p, vec3(0.090, 1.660, -0.010), vec3(0.108, 1.540, 0.008), 0.018, 0.026), cone(p, vec3(0.108, 1.540, 0.008), vec3(0.122, 1.425, 0.066), 0.026, 0.010), 0.012);
-				float in_ = cone(p, vec3(0.086, 1.560, 0.046), vec3(0.066, 1.432, 0.116), 0.018, 0.007);
+				float lock_ = smin(cone(p, vec3(0.082, 1.690, 0.020), vec3(0.090, 1.560, 0.040), 0.016, 0.021), cone(p, vec3(0.090, 1.560, 0.040), vec3(0.086, 1.380, 0.112), 0.021, 0.008), 0.012);
+				float back_ = smin(cone(p, vec3(0.089, 1.660, -0.010), vec3(0.106, 1.540, 0.008), 0.018, 0.026), cone(p, vec3(0.106, 1.540, 0.008), vec3(0.120, 1.405, 0.064), 0.026, 0.010), 0.012);
+				float in_ = cone(p, vec3(0.085, 1.560, 0.046), vec3(0.064, 1.415, 0.110), 0.018, 0.007);
 				d = smin(d, smin(smin(lock_, back_, 0.014), in_, 0.010), 0.012);
 			}
 		}
-		vec3 g = w; g.x += 0.25 * (w.z - 0.02); d -= 0.0042 * (noise(vec3(g.x * 150.0, w.y * 16.0, w.z * 34.0)) - 0.5) + 0.0045 * (noise(vec3(g.x * 60.0, w.y * 12.0, w.z * 20.0) + 5.0) - 0.5);
+		// 결: 가르마에서 흘러내리는 쪽으로 가는 가닥
+		vec3 g = w; g.x += lady ? sign(w.x + 0.012) * 0.55 * (w.y - 1.70) : -0.55 * (w.z - 0.02) - 0.35 * (w.y - 1.75);
+		d -= 0.0026 * (noise(vec3(g.x * 210.0, w.y * 15.0, w.z * 46.0)) - 0.5) + 0.0042 * (noise(vec3(g.x * 78.0, w.y * 9.0, w.z * 24.0) + 5.0) - 0.5);
 		return d;
 	}
 	// 가방: 65~67 등 뒤의 짐, 68~70 앞으로 온 멜빵
@@ -548,7 +587,7 @@ float weave(vec3 p, float k) { return 0.93 + 0.14 * noise(vec3(p.x * k, p.y * k 
 float dash(float x, float k) { return smoothstep(0.30, 0.42, abs(fract(x * k) - 0.5)); }
 
 Skin paint(vec3 w, vec3 n) {
-	vec3 p = mirror(w); Skin s; s.spec = 0.06; s.gloss = 12.0; s.col = vec3(0.6); float grime = noise(w * 7.0 + 3.0) * 0.6 + noise(w * 23.0) * 0.4;
+	w = shape(w); vec3 p = mirror(w); Skin s; s.spec = 0.06; s.gloss = 12.0; s.col = vec3(0.6); float grime = noise(w * 7.0 + 3.0) * 0.6 + noise(w * 23.0) * 0.4;
 	bool front = n.z > -0.2;
 	if (layer == 19 || layer == 73) {
 		bool army = layer == 73; s.col = (army ? vec3(0.262, 0.290, 0.205) : vec3(0.900, 0.905, 0.880)) * weave(w, 160.0) * (0.86 + 0.20 * grime); s.spec = army ? 0.12 : 0.30; s.gloss = 24.0;
@@ -686,30 +725,47 @@ Skin paint(vec3 w, vec3 n) {
 
 // 맨살과 얼굴, 그리고 늘 입고 있는 속바지
 Skin flesh(vec3 w, vec3 n) {
-	vec3 p = mirror(w); Skin s; s.spec = 0.16; s.gloss = 14.0; float g = noise(w * 9.0) * 0.6 + noise(w * 38.0) * 0.4;
-	s.col = vec3(0.905, 0.705, 0.575) * (0.93 + 0.11 * g);
+	w = shape(w); vec3 p = mirror(w); Skin s; s.spec = 0.14; s.gloss = 16.0; float g = noise(w * 9.0) * 0.6 + noise(w * 38.0) * 0.4; float f = lady ? 1.0 : 0.0;
+	s.col = mix(vec3(0.985, 0.735, 0.580), vec3(1.030, 0.800, 0.670), f) * (0.95 + 0.08 * g);
 	if (p.y > 1.50) {
-		s.col = mix(s.col, vec3(0.86, 0.56, 0.46), 0.45 * exp(-pow(length((p - vec3(0.045, 1.635, 0.075)) * vec3(1.0, 1.0, 0.6)) * 38.0, 2.0)));                     // 볼
-		s.col = mix(s.col, vec3(0.84, 0.52, 0.43), 0.45 * exp(-pow(length(p - vec3(0.0, 1.638, 0.104)) * 60.0, 2.0)));
-		s.col *= mix(vec3(0.86, 0.85, 0.86), vec3(1.0), smoothstep(0.0, 0.018, length((p - vec3(0.0, 1.592, 0.080)) * vec3(0.62, 0.72, 0.55)) - 0.026)) ;                      // 푸릇한 수염 자국
-		float lip = length(vec2(p.x / 0.0225, (p.y - 1.5995) / 0.0100)); if (p.z > 0.07) s.col = mix(s.col, vec3(0.74, 0.42, 0.38), 0.75 * smoothstep(1.05, 0.75, lip)); s.col *= 1.0 - 0.55 * band(p.y - 1.5998 + 1.5 * p.x * p.x, 0.0016) * step(p.x, 0.0235) * step(0.06, p.z);
-		vec3 e = p - vec3(0.0318, 1.6705, 0.0660);
-		if (p.z > 0.05 && length(e) < 0.01465 && abs(e.y + 0.0004 + e.x * -0.06 + e.x * e.x * 16.0) < 0.0061) {
-			float r = length(vec2(e.x + (w.x > 0.0 ? 0.0004 : -0.0004), e.y)); s.col = vec3(0.86, 0.84, 0.81) * (1.0 - 0.35 * smoothstep(0.002, 0.0055, e.y)); s.spec = 0.5; s.gloss = 60.0; if (r < 0.0062) s.col = mix(vec3(0.24, 0.150, 0.085), vec3(0.08, 0.05, 0.03), smoothstep(0.0040, 0.0060, r)); if (r < 0.0027) s.col = vec3(0.02);
+		s.col = mix(s.col, vec3(0.93, 0.50, 0.42), mix(0.26, 0.38, f) * exp(-pow(length((p - vec3(0.044, 1.640, 0.070)) * vec3(1.0, 1.15, 0.6)) * 44.0, 2.0)));                     // 볼
+		s.col = mix(s.col, vec3(0.90, 0.52, 0.43), 0.30 * exp(-pow(length(p - vec3(0.0, 1.640, 0.102)) * 70.0, 2.0)));
+		if (!lady) s.col *= mix(vec3(0.915, 0.915, 0.925), vec3(1.0), smoothstep(0.0, 0.020, length((p - vec3(0.0, 1.590, 0.078)) * vec3(0.62, 0.74, 0.55)) - 0.026));      // 옅은 수염 자국
+		// 입술: 윗입술 가운데가 살짝 파인 활 모양
+		float in_ = 1.6006 + 8.5 * p.x * p.x; float wide = mix(0.0215, 0.0200, f); float t = clamp(p.x / wide, 0.0, 1.0);
+		float top = in_ + (mix(0.0062, 0.0076, f) - 0.0016 * exp(-pow(p.x * 300.0, 2.0))) * (1.0 - t * t); float low = in_ - mix(0.0086, 0.0108, f) * sqrt(max(1.0 - t * t, 0.0));
+		float lip = smoothstep(0.0009, -0.0009, max(p.y - top, low - p.y)) * step(p.x, wide);
+		if (p.z > 0.068) { s.col = mix(s.col, mix(vec3(0.770, 0.440, 0.385), vec3(0.830, 0.360, 0.355), f), mix(0.62, 0.86, f) * lip); s.spec += 0.22 * lip * f; s.col *= 1.0 - 0.62 * band(p.y - in_, 0.0013) * smoothstep(wide + 0.0015, wide - 0.004, p.x); }
+		vec3 e = p - EYE; float open_ = gap(e);
+		if (p.z > 0.05 && abs(e.x) < 0.0198 && open_ < 0.0004 && ell(e, vec3(0.0190, 0.0166, 0.0158)) < 0.0004) {
+			vec2 c = vec2(e.x, e.y - 0.0008); float r = length(c); float iris = lady ? 0.0087 : 0.0079;
+			s.col = vec3(0.93, 0.915, 0.90) * (1.0 - 0.42 * smoothstep(0.0020, 0.0095, e.y)) * (1.0 - 0.22 * smoothstep(0.008, 0.016, abs(e.x))); s.spec = 0.35; s.gloss = 80.0;
+			vec3 brown = mix(vec3(0.46, 0.285, 0.150), vec3(0.20, 0.110, 0.058), smoothstep(0.35, 1.0, r / iris)) * (0.75 + 0.6 * smoothstep(0.004, -0.006, c.y));
+			s.col = mix(s.col, mix(brown, vec3(0.055, 0.035, 0.028), smoothstep(0.80, 0.98, r / iris)), smoothstep(iris + 0.0004, iris - 0.0004, r)); s.col = mix(s.col, vec3(0.015), smoothstep(0.0039, 0.0032, r));
+			s.col = mix(s.col, vec3(1.6), smoothstep(0.0021, 0.0014, length(vec2(w.x, w.y) - vec2(sign(w.x) * EYE.x - 0.0026, EYE.y + 0.0040))));      // 눈에 비친 빛
 		}
-		if (p.z > 0.045) {
-			float lash = abs(e.y - 0.0060 - e.x * 0.06 + e.x * e.x * 15.0); s.col *= 1.0 - 0.75 * smoothstep(0.0020, 0.0006, lash) * smoothstep(0.0165, 0.0140, abs(e.x));
-			vec2 b = vec2(p.x - 0.0325, p.y - 1.6925 + 9.0 * pow(p.x - 0.036, 2.0) - 0.05 * (p.x - 0.03)); float brow = smoothstep(0.0048, 0.0022, abs(b.y) + 0.0022 * smoothstep(0.008, 0.022, b.x)) * smoothstep(0.0225, 0.0170, abs(b.x)); s.col = mix(s.col, vec3(0.165, 0.115, 0.080), brow * (0.62 + 0.38 * noise(vec3(p.x * 900.0, p.y * 260.0 + p.x * 500.0, 1.0))));
+		if (p.z > 0.040) {
+			float y = e.y - 0.075 * e.x; float up = (lady ? 0.0106 : 0.0085) - (lady ? 31.0 : 25.0) * e.x * e.x; float side = smoothstep(0.0212, 0.0172, abs(e.x));
+			float wing = lady ? smoothstep(-0.004, 0.014, e.x) : 0.0; float lash = smoothstep(-0.0004, 0.0004, y - up) * smoothstep(0.0021 + 0.0015 * wing, 0.0009 + 0.0010 * wing, y - up);
+			s.col *= 1.0 - mix(0.72, 0.90, f) * lash * side; s.col *= 1.0 - 0.26 * band(y - up - 0.0052, 0.0011) * side;                                        // 속눈썹과 쌍꺼풀
+			s.col *= 1.0 - 0.26 * band(y + 0.0070 - 14.0 * e.x * e.x, 0.0010) * side;
+			vec2 b = vec2(p.x - 0.0335, p.y - (lady ? 1.6955 : 1.6925)); b.y -= mix(0.11, 0.17, f) * b.x - mix(5.5, 9.5, f) * b.x * b.x; float thick = mix(0.0040, 0.0026, f) * (1.0 - 0.62 * smoothstep(-0.006, 0.021, b.x));
+			float brow = smoothstep(thick + 0.0010, thick - 0.0012, abs(b.y)) * smoothstep(0.0215, 0.0185, abs(b.x)); s.col = mix(s.col, vec3(0.150, 0.098, 0.066), brow * mix(0.86, 0.74, f) * (0.66 + 0.34 * noise(vec3(p.x * 900.0 - p.y * 700.0, p.y * 200.0, 1.0))));
 		}
 		s.col = mix(s.col, vec3(0.45, 0.34, 0.27), 0.55 * smoothstep(0.012, 0.0, skull(p, 0.004)) * smoothstep(1.700, 1.745, p.y + 0.35 * max(-p.z, 0.0)));                       // 머리카락이 난 두피
 	}
-	if (p.y < 1.000 && p.y > 0.700 && p.x < 0.24 && !(p.x > 0.205 && p.y < 0.93)) { s.col = vec3(0.215, 0.225, 0.245) * weave(w, 420.0); s.spec = 0.02; if (p.y > 0.972) s.col *= 1.35; }
+	bool off = p.x > 0.205 && p.y < 0.93;
+	if (p.y < 1.000 && p.y > 0.700 && p.x < 0.24 && !off) { s.col = vec3(0.215, 0.225, 0.245) * weave(w, 420.0); s.spec = 0.02; if (p.y > 0.972) s.col *= 1.35; }
+	else if (lady && p.y > 0.99 && p.y < 1.480 && p.x < 0.150 + 0.19 * max(1.31 - p.y, 0.0)) {                   // 민소매 속옷
+		float neckline = 1.375 + 2.2 * max(p.x - 0.050, 0.0) + (p.z < 0.0 ? 0.030 : 0.0); float arm_hole = 0.128 + 2.4 * pow(max(1.44 - p.y, 0.0), 2.0);
+		if ((p.y < neckline || p.x > 0.070) && p.x < arm_hole) { s.col = vec3(0.235, 0.245, 0.265) * weave(w, 420.0); s.spec = 0.02; }
+	}
 	return s;
 }
 
 // ---------------------------------------------------------------- 그리기. who: 0 몸과 옷, 1 몸만, 2 옷만
 
-float stand(vec3 p, int who) {
+float stand0(vec3 p, int who) {
 	if (layer <= 2) return nude(p, layer > 0);
 	if (who == 2) return wear(p);
 	if (who == 1) return nude(p, false);
@@ -719,6 +775,11 @@ float stand(vec3 p, int who) {
 		return layer == 37 || layer >= 60 ? d : smax(d, -(nude(p, false) - 0.001), 0.001);
 	}
 	return min(nude(p, false), wear(p));
+}
+float stand(vec3 p, int who) {
+	if (!lady) return stand0(shape(p), who);
+	float x = abs(p.x); float arm_ = smoothstep(0.150, 0.190, x - 0.10 * max(1.36 - p.y, 0.0)) * smoothstep(0.86, 0.95, p.y) * (1.0 - smoothstep(1.50, 1.56, p.y)); float shin = 1.0 - smoothstep(0.40, 0.62, p.y);
+	return stand0(shape(p), who) + (layer >= 60 && layer < 73 && who == 2 ? 0.0 : 0.0100 * arm_ + 0.0035 * shin * smoothstep(0.03, 0.12, p.y));
 }
 
 // ---------------------------------------------------------------- 자세
@@ -796,20 +857,21 @@ float one(vec3 p, int i, int who, float now, out vec3 q) {
 	if (b == 2) {
 		if (length(q - WRIST - vec3(0.0, -0.06, 0.0)) - 0.14 > now) return 1000.0;
 		vec3 h = q - WRIST; vec4 grip = i > 2 ? fist_r : fist_l; float f = glove_fat(); float d = 1000.0; bool loose = grip.z > 0.05;
-		if (who != 2) d = loose ? rest(h, grip.z, 0.0) : fist(h, grip, 0.0);
+		float slim = lady ? -0.0016 : 0.0; if (who != 2) d = loose ? rest(h, grip.z, slim) : fist(h, grip, slim);
 		if (who != 1 && f > 0.0) d = min(d, (loose ? rest(h, grip.z, f) : fist(h, grip, f)) - (layer == 36 ? 0.0018 * step(0.5, fract((h.y + h.x * 0.3) * 42.0)) : 0.0));
 		return d;
 	}
 	// 소매만 남기고 몸통은 버려요. 관절 너머로는 둥글게 줄어들어서 이음매가 안 보여요
 	g = who == 1 ? 0.0 : puff(); vec3 a0 = b == 0 ? SHOULDER : ELBOW; vec3 a1 = b == 0 ? ELBOW : WRIST; vec3 way = normalize(a1 - a0);
-	float bend = length(q - ELBOW) - (who == 1 ? (sleeved() ? 0.022 : 0.0345) : 0.0365 + g * 0.95);
+	float bend = length(q - ELBOW) - (who == 1 || !sleeved() ? (sleeved() ? 0.022 : (lady ? 0.0190 : 0.0290)) : 0.0365 + g * 0.95);
 	float side = b == 0 ? cone(q, SHOULDER, ELBOW, 0.071 + g, 0.057 + g) : cone(q, ELBOW, WRIST, 0.062 + g, 0.044 + g);
 	if (b == 0 && who != 1) side = max(side, min(1.29 - q.y, 0.150 + 0.27 * (1.31 - q.y) + 0.010 - q.x));      // 옆구리의 천은 몸통에 남겨요
+	if (b == 1 && !sleeved()) side = max(side, 0.197 - q.x);      // 팔뚝에도 셔츠 자락이 딸려 오지 않게
 	if (side > now + 0.03) return 1000.0;
-	float over = 0.034 + 0.7 * g; float ends = max(dot(q - a1, way) - (b == 0 ? over : 0.006), b == 0 ? -1.0 : dot(a0 - q, way) - over);
+	float over = (sleeved() ? 0.034 : (lady ? 0.014 : 0.024)) + 0.7 * g; float ends = max(dot(q - a1, way) - (b == 0 ? over : 0.006), b == 0 ? -1.0 : dot(a0 - q, way) - over);
 	vec3 w = vec3(i > 2 ? -q.x : q.x, q.y, q.z);
 	float d = who == 0 && sleeved() ? min(stand(w, 2), stand(w, 1) + 0.014) : (who == 1 && sleeved() ? stand(w, 1) + 0.014 : stand(w, who));      // 긴소매 속의 팔은 비치지 않게 조금 가늘게
-	return smin(smax(smax(d, side, 0.004), ends, 0.030), who == 2 && !sleeved() ? 1000.0 : bend, 0.012);      // 팔꿈치가 많이 굽어도 비지 않게
+	return smin(smax(smax(d, side, 0.004), ends, 0.030), who == 2 && !sleeved() ? 1000.0 : bend, sleeved() ? 0.012 : 0.003);      // 팔꿈치가 많이 굽어도 비지 않게
 }
 bool armless() { return (layer >= 20 && layer < 35) || layer == 14 || layer == 17 || layer == 40 || layer == 41 || layer >= 45 && layer < 73; }
 float map(vec3 p, int who) {
@@ -821,7 +883,7 @@ float map(vec3 p, int who) {
 	int w = who == 0 && armless() ? 1 : who;
 	for (int s = 0; s < 2; s++) {
 		float u = one(p, s * 3, w, d, q); float f = one(p, s * 3 + 1, w, d, q); float h = one(p, s * 3 + 2, w, d, q);
-		f = smin(f, h, 0.014); d = smin(d, u, 0.024); d = min(d, smin(f, u, 0.026));
+		f = smin(f, h, 0.014); d = smin(d, u, 0.024); d = min(d, smin(f, u, sleeved() ? 0.026 : 0.006));
 	}
 	return d;
 }
@@ -886,11 +948,12 @@ void fragment() {
 				COLOR = vec4(vec3(clamp(l, 0.0, 1.0)), 1.0);
 			} else {
 				vec3 m = posed ? turn_back(n, p, limb) : n; Skin s = layer == 0 ? flesh(w, m) : paint(w, m);
+				if (layer == 0) { dif = mix(dif, smoothstep(-0.35, 1.0, dot(n, key)), 0.42); ao = mix(ao, 1.0, 0.45); }
 				vec3 lit = vec3(1.06, 1.00, 0.90) * dif + vec3(0.30, 0.33, 0.39) * fill * ao + vec3(0.10, 0.11, 0.13) * ao;
 				if (layer == 0) lit += vec3(0.10, 0.035, 0.02) * smoothstep(-0.25, 0.35, dot(n, key)) * (1.0 - dif);      // 살을 뚫고 번지는 빛
 				vec3 c = s.col * lit + s.spec * (0.55 * pow(max(dot(n, halfway), 0.0), s.gloss) * (0.25 + 0.75 * dif) + 0.30 * rim * ao * vec3(0.8, 0.9, 1.0));
 				c += vec3(0.16, 0.20, 0.26) * pow(max(dot(n, cold), 0.0), 2.0) * rim * ao * 2.0;
-				c = 1.0 - exp(-1.22 * c); c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.92);
+				c = 1.0 - exp((layer == 0 ? -1.50 : -1.28) * c); c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, layer == 0 ? 1.34 : 0.98);
 				COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
 			}
 		}

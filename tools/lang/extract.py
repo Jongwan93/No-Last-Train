@@ -19,7 +19,7 @@ def tokens(src):
     out = []
     for m in TOKEN.finditer(src):
         kind = m.lastgroup
-        if kind in ("com", "sp") or kind == "doc" and "shader_type" in m[0]:
+        if kind in ("com", "sp") or kind in ("doc", "str") and ("shader_type" in m[0] or re.search(r"^\s*//", m[0], re.M)):      # 셰이더의 설명글은 화면에 안 나와요
             continue
         if kind == "doc":                # 여러 줄짜리 글
             out.append(("str", '"' + m[0][3:-3] + '"', src.count("\n", 0, m.start()) + 1)); continue

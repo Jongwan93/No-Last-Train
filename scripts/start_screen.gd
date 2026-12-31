@@ -10,6 +10,7 @@ const SOFT := Color(0.9, 0.88, 0.82, 0.72)
 const NEAR := {"title": 1.75, "new": 2.3, "town": 2.3, "set": 1.75, "hard": 1.75, "help": 1.75, "story": 1.05, "end": 1.05}   # 뒤에 보이는 동네를 얼마나 가까이 볼지
 
 const ANY := "?"
+const HAIR := [0.6, 1.2, 2.0, 2.8]      # 고를 수 있는 머리 길이 (tailor.gd의 hair_step)
 const GROUPS := ["작은 마을", "도시", "큰 도시"]
 const RISKS := [
 	"저들이 적고 숨 돌릴 틈이 있다. 대신 주울 것도 금방 바닥난다.",
@@ -31,6 +32,9 @@ var job := 0
 var era := 1                      # 언제 시작하는지 (Era.LIST의 몇 번째)
 var maps := false                 # 모든 도시의 지도를 갖고 시작할지 (시작한 뒤에는 못 바꿔요)
 var town := ""                    # 어느 도시에서 눈을 뜰지. "" 조용한 시작 마을, ANY 아무 데나
+var lady := randf() < 0.5         # 여자의 몸인지
+var cut := 0                      # 머리 모양: HAIR의 몇 번째
+var tone := randi() % Tailor.NATURAL.size()
 var line := 0                     # 글쇠로 고르고 있는 줄
 var lines: Array[String] = []     # 도입 글
 var ending := ""                  # 결말의 글이면 누가 며칠을 살아남았는지 (crossing.gd). 글이 끝나면 end 화면으로 가요
@@ -44,6 +48,7 @@ var _leaving := -1.0              # 0부터 1까지: 화면이 걷히는 중
 
 
 var _guide: Guide                 # 조작과 요령
+var _me: Player                   # 가운데에 서 있는 사람. 게임에는 없는, 옷만 걸친 사람이에요
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -68,6 +73,8 @@ func _ready() -> void:
 		_own = Difficulty.numbers()
 	if who == "":
 		who = main.world.random_name()
+	cut = 2 if lady else 1
+	_me = Player.new()
 	_guide = Guide.new()
 	add_child(_guide)
 	_guide.closed.connect(open.bind("title"))
@@ -82,6 +89,26 @@ func _ready() -> void:
 	await get_tree().process_frame
 	if _leaving < 0.0:
 		get_tree().paused = true
+
+
+func _exit_tree() -> void:
+	if _me != null:
+		_me.free()
+		_me = null
+
+
+## 고른 모습을 그 사람에게
+static func face(p: Player, d: Dictionary) -> void:
+	if d.has("lady"):
+		p.lady = d["lady"]
+		p.hair = d["hair"]
+		p.hair_own = d["tone"]
+		p.hair_dye = 0
+		p.beard = 0.0
+
+
+func looks() -> Dictionary:
+	return {"lady": lady, "hair": HAIR[cut], "tone": tone}
 
 
 func open(to: String) -> void:
@@ -147,9 +174,11 @@ func begin() -> void:
 	Sfx.play("levelup")
 	if heir:
 		chosen.emit(id, who)
+		face(main.player, looks())
 		leave()
 		return
-	next = {"job": id, "name": who, "era": Era.LIST[era]["id"], "maps": maps, "town": _towns(-1).pick_random() if town == ANY else town}
+	next = looks()
+	next.merge({"job": id, "name": who, "era": Era.LIST[era]["id"], "maps": maps, "town": _towns(-1).pick_random() if town == ANY else town})
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
@@ -205,6 +234,9 @@ func press(key: int, echo: bool = false) -> void:
 			items[line][1].call()
 	elif mode == "new":
 		job = posmod(job + step, Jobs.LIST.size())
+		if turn != 0:
+			_body(not lady)
+			Sfx.play("ui")
 		if enter:
 			begin()
 	elif mode == "town":
@@ -329,6 +361,7 @@ func _draw_new() -> void:
 		text(r.position + Vector2(14, 25), Jobs.LIST[i]["name"], 17, INK if i == job else SOFT)
 		_hot.append([r, func() -> void: job = i])
 
+	_draw_me()
 	var j: Dictionary = Jobs.LIST[job]
 	var card := Rect2(size.x - 90 - 480, top, 480, 860)
 	box(card, UiWindow.GLASS, 8, LINE)
@@ -383,6 +416,69 @@ func _draw_new() -> void:
 		_button(Rect2(x + 130, foot, wide - 130, 48), "시작", true, begin, 19)
 		if saved or broken:
 			text(Vector2(x, foot - 12), "시작하면 저장된 이야기는 지워진다.", 14, Color("d99a80"))
+
+
+func _body(to: bool) -> void:
+	if lady != to:
+		lady = to
+		cut = 2 if lady else 1
+
+
+## 가운데에 선 사람과, 그 밑의 몸과 머리 고르기. 고른 직업이 들고 시작하는 것을 걸치고 있어요
+func _draw_me() -> void:
+	var mid := (420.0 + size.x - 570.0) * 0.5
+	var room := size.x - 990.0
+	var foot := Vector2(mid, size.y * 0.5 + 300.0)
+	if room < 330.0:
+		return
+	_me.lady = lady
+	_me.hair = HAIR[cut]
+	_me.hair_own = tone
+	_me.worn = {}
+	_me.equipped = "fists"
+	for id: String in Gear.START_CLOTHES + Array(Jobs.LIST[job]["items"].keys()).filter(func(i: String) -> bool: return i.begins_with("a:")).map(func(i: String) -> String: return i.substr(2)):
+		_me.worn[Gear.ARMORS[id]["slot"]] = id
+	for item: String in Jobs.LIST[job]["items"]:
+		if item.begins_with("w:") and _me.equipped == "fists":
+			_me.equipped = item.substr(2)
+	var k := minf(0.80, room / 480.0)
+	draw_set_transform(foot, 0.0, Vector2(1.0, 0.16))
+	for i in 7:
+		draw_circle(Vector2.ZERO, (215.0 - i * 20.0) * k, Color(0, 0, 0, 0.075))
+	draw_set_transform(Vector2.ZERO)
+	Figure.person(self, _me, foot, k * (1.0 + 0.0022 * sin(_age * 1.7)))      # 숨을 쉬어요
+
+	var y := foot.y + 42.0
+	for i in 2:
+		_button(Rect2(mid - 164.0 + i * 168.0, y, 160, 38), ["남자", "여자"][i], lady == (i == 1), _body.bind(i == 1), 16)
+	y += 48.0
+	var x := mid - (HAIR.size() * 54.0 + 18.0 + Tailor.NATURAL.size() * 34.0) * 0.5
+	for i in HAIR.size():
+		var r := Rect2(x + i * 54.0, y, 48, 48)
+		_button(r, "", cut == i, func() -> void: cut = i)
+		_mop(r.get_center(), i)
+	x += HAIR.size() * 54.0 + 18.0
+	for i in Tailor.NATURAL.size():
+		var r := Rect2(x + i * 34.0, y + 8.0, 32, 32)
+		draw_circle(r.get_center(), 13.0, Tailor.NATURAL[i].lightened(0.12), true, -1.0, true)
+		draw_arc(r.get_center(), 14.5, 0.0, TAU, 28, INK if tone == i else Color(1, 1, 1, 0.45 if _over(r) else 0.16), 2.0 if tone == i else 1.2, true)
+		_hot.append([r, func() -> void: tone = i])
+
+
+## 머리 모양 단추의 작은 옆얼굴 없는 두상: 길이만 달라요
+func _mop(at: Vector2, i: int) -> void:
+	var col := Tailor.NATURAL[tone].lightened(0.30)
+	var long: float = [0.0, 0.0, 9.0, 18.0][i]
+	at.y -= [0.0, 0.0, 3.0, 6.0][i]
+	if long > 0.0:
+		var wide := 12.5 if i == 2 else 13.5
+		draw_colored_polygon(PackedVector2Array([at + Vector2(-12, -3), at + Vector2(12, -3), at + Vector2(wide, long + 3.0), at + Vector2(wide - 3.0, long + 6.0), at + Vector2(3.0 - wide, long + 6.0), at + Vector2(-wide, long + 3.0)]), col)
+	draw_circle(at + Vector2(0, -3), 12.0 if i > 0 else 11.0, col, true, -1.0, true)
+	if i == 1:
+		draw_colored_polygon(PackedVector2Array([at + Vector2(-11, -8), at + Vector2(-5, -17), at + Vector2(9, -15), at + Vector2(12, -5)]), col)
+	draw_set_transform(at + Vector2(0, 3), 0.0, Vector2(0.80, 1.0))
+	draw_circle(Vector2.ZERO, 10.5, Color("d9ad90"), true, -1.0, true)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## 이 크기의 도시 이름들. rank -1이면 전부

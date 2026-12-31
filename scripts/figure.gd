@@ -158,6 +158,9 @@ static func person(ci: CanvasItem, p: Player, foot: Vector2, k: float) -> void:
 		return
 	var on := p.worn
 	var how := stance(p.equipped, p.off_hand)
+	if p.lady and poses.has(how[0] + "_w"):
+		how = [how[0] + "_w", how[1] + "_w"]
+		k *= Folk.SMALL
 	var put := func(id: String, near := false) -> void:
 		if id == "":
 			return
@@ -295,7 +298,7 @@ static func _wield(ci: CanvasItem, p: Player, id: String, left: bool, how: Array
 			ci.draw_set_transform_matrix(to * Transform2D(0.0, -Vector2(0, size.y).lerp(Vector2(size.x, 0), grip)))
 			ci.draw_texture_rect_region(_sheet("held"), Rect2(Vector2.ZERO, size), Rect2(e[0], e[1], e[2], e[3]), Color(0, 0, 0, 0.34) if shade else Color.WHITE)
 			ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-	if how[0] == "bow" and (p.mags.get(id, 0) > 0 or p.ammo.get("arrow", 0) > 0 or p.ammo.get("arrow_v", 0) > 0):
+	if how[0].begins_with("bow") and (p.mags.get(id, 0) > 0 or p.ammo.get("arrow", 0) > 0 or p.ammo.get("arrow_v", 0) > 0):
 		_nock(ci, foot + Vector2(poses["bow"]["r"]["at"][0], poses["bow"]["r"]["at"][1]) * m, -y, m, p.loaded(id).ends_with("_v"))
 
 

@@ -8245,5 +8245,7 @@
 "벽을 파서 굴을 내고, 끝에서 위로 비상구를 뚫는다. 한 칸에 판자가 하나씩 든다.": "Dig through the wall to make a tunnel, then break out upward at the far end. Each step takes one plank.",
 "낚시터": "Fishing Spot",
 "물 위로 널을 깔아 나가고, 끝에 낚시 자리를 놓는다. 둘레에 물이 많을수록 빨리 문다.": "Lay planks out over the water and put a fishing seat at the end. The more water around you, the faster they bite.",
-"통발은 가라앉혀 두면 저절로 고기가 든다.": "Sink a fish trap and it fills by itself."
+"통발은 가라앉혀 두면 저절로 고기가 든다.": "Sink a fish trap and it fills by itself.",
+"남자": "Man",
+"여자": "Woman"
 }

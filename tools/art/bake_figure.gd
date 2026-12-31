@@ -1,7 +1,7 @@
 extends SceneTree
 ## 몸 상태 창의 모형과 소지품 창의 큰 사람, 옷 그림을 구워요. figure.py가 줄여서 한 장에 모아요.
 ##   godot --path . -s <이 파일의 전체 경로> -- 저장할폴더 [이름,이름]     (창이 잠깐 떠요)
-##   godot --path . -s <이 파일의 전체 경로> -- 저장할폴더 [이름,이름 또는 all] 자세,자세   (또는 all. 무기를 쥔 자세를 구워요. 그다음 python tools/art/pose_pack.py)
+##   godot --path . -s <이 파일의 전체 경로> -- 저장할폴더 [이름,이름 또는 all] 자세,자세 [lady]   (또는 all. 무기를 쥔 자세를 구워요. 그다음 python tools/art/pose_pack.py)
 const PX := 500.0                  # 1미터가 몇 픽셀인지 (다 구운 그림 기준)
 const SS := 3
 const CELL := Vector2(1.0, 1.92)     # figure.gdshader, figure.py와 같아요
@@ -22,6 +22,7 @@ const ARMS := ["nude", "shirt", "jacket", "raincoat", "fleece", "riot", "furcoat
 const STRIPS := 6                  # 한 장을 나눠 구워서 그래픽 카드가 오래 멈추지 않게
 
 
+## 여자의 몸은 이름 끝에 _w가 붙어요
 ## 자세마다 모든 옷을. 뒤에 _f가 붙은 것은 무기보다 앞에 오는 손과 팔이에요
 func _poses(args: PackedStringArray, view: SubViewport, mat: ShaderMaterial, r: ColorRect) -> void:
 	var book = load(get_script().resource_path.get_base_dir() + "/poses.gd")
@@ -33,8 +34,10 @@ func _poses(args: PackedStringArray, view: SubViewport, mat: ShaderMaterial, r: 
 	mat.set_shader_parameter("yaw", 0.0)
 	mat.set_shader_parameter("pitch", 0.0)
 	mat.set_shader_parameter("cell", Vector2(CELL.x, CELL.y / STRIPS))
-	for id: String in (all.keys() if args[2] == "all" else Array(args[2].split(","))):
-		book.feed(mat, all[id])
+	var tail := "_w" if mat.get_shader_parameter("lady") else ""
+	for one: String in (all.keys() if args[2] == "all" else Array(args[2].split(","))):
+		book.feed(mat, all[one])
+		var id := one + tail
 		DirAccess.make_dir_recursive_absolute(args[0] + "/" + id)
 		for name: String in LAYERS:
 			if name in ["doll", "parts"] or not (args[1] == "all" or name in args[1].split(",")):
@@ -54,11 +57,17 @@ func _poses(args: PackedStringArray, view: SubViewport, mat: ShaderMaterial, r: 
 				out.save_png("%s/%s/%s%s.png" % [args[0], id, name, "_f" if near else ""])
 		print(id)
 	var f := FileAccess.open(args[0] + "/poses.json", FileAccess.WRITE)
-	f.store_string(JSON.stringify(book.places()))
+	var at := {}
+	for one: String in book.places():
+		at[one + tail] = book.places()[one]
+	f.store_string(JSON.stringify(at))
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
+	var lady := args.size() > 0 and args[-1] == "lady"      # 끝에 lady를 붙이면 여자의 몸
+	if lady:
+		args.remove_at(args.size() - 1)
 	var only: Array = Array(args[1].split(",", false)) if args.size() > 1 else []
 	var shader := Shader.new()
 	shader.code = FileAccess.get_file_as_string(get_script().resource_path.get_base_dir() + "/figure.gdshader")
@@ -69,6 +78,7 @@ func _initialize() -> void:
 	var r := ColorRect.new()
 	r.material = ShaderMaterial.new()
 	r.material.shader = shader
+	r.material.set_shader_parameter("lady", lady)
 	view.add_child(r)
 	if args.size() > 2:
 		await _poses(args, view, r.material, r)

@@ -1599,6 +1599,7 @@ func _on_mains_out() -> void:
 
 
 func _begin_story(newcomer: Dictionary) -> void:
+	StartScreen.face(player, newcomer)
 	_become_someone(newcomer["job"], newcomer["name"])
 	_wake_at_home()
 	var town: Dictionary = world.plan.town_at(world.sector_key(world.start_cell))
