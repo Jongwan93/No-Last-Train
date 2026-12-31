@@ -23,6 +23,7 @@ var rims := {}                    # 도시 번호 → 지도를 읽을 줄 알�
 var _here := Vector2i(-1, -1)     # 지금 서 있는 구역
 var _owner := PackedByteArray()   # 구역마다 그 땅이 그려진 도시의 번호
 var _lands: Array[Rect2i] = []    # 도시마다 그 지도가 닿는 네모 (구역)
+var _lock := Mutex.new()          # 도시 지도를 그리는 일꾼들도 위의 둘을 읽어요 (map_panel.gd)
 var _tick := 0.0
 
 
@@ -33,8 +34,10 @@ func begin() -> void:
 	rims.clear()
 	_here = Vector2i(-1, -1)
 	nation = false
-	_owner.clear()
-	_lands.clear()
+	_lock.lock()                      # 일꾼이 읽던 것은 그대로 두고 새것으로 갈아 끼워요
+	_owner = PackedByteArray()
+	_lands = []
+	_lock.unlock()
 	if world.plan == null:
 		return
 	if world.plan.home_town() >= 0:
@@ -65,8 +68,8 @@ func covers(town: int, key: Vector2i, extra := -1) -> bool:
 	var t: Dictionary = world.plan.towns[town]
 	if not world.plan.has(key):
 		return false
-	_share()
-	if _owner[key.y * Region.SW + key.x] == town:
+	var owner_of: PackedByteArray = _share()[0]
+	if owner_of[key.y * Region.SW + key.x] == town:
 		return true
 	if world.plan.ports.has(key):
 		return false              # 공항 같은 큰 시설은 한 도시의 지도에만 끝까지 그려져 있어요
@@ -77,8 +80,8 @@ func covers(town: int, key: Vector2i, extra := -1) -> bool:
 
 ## 이 도시의 지도가 닿는 네모 (구역)
 func land(town: int, extra := -1) -> Rect2i:
-	_share()
-	return _lands[town].grow(rim(town) if extra < 0 else extra).intersection(Rect2i(0, 0, Region.SW, Region.SH))
+	var lands: Array[Rect2i] = _share()[1]
+	return lands[town].grow(rim(town) if extra < 0 else extra).intersection(Rect2i(0, 0, Region.SW, Region.SH))
 
 
 ## 이 도시의 지도에 더 그려 넣은 둘레
@@ -96,10 +99,20 @@ func widen() -> void:
 
 
 ## 온 땅을 가장 가까운 도시에 나눠 줘요. 한 번만 해요.
+## [구역마다 도시의 번호, 도시마다 네모]를 돌려줘요. 다 만든 다음에 내놓으니까 다른 일꾼이 반쯤 된 것을 보지 않아요
+func _share() -> Array:
+	_lock.lock()
+	if _owner.is_empty():
+		_divide()
+	var out := [_owner, _lands]
+	_lock.unlock()
+	return out
+
+
 ## 네모난 덩어리마다 가까울 수 있는 도시만 먼저 추려서, 구역마다 모든 도시를 재지 않아요.
-func _share() -> void:
-	if not _owner.is_empty():
-		return
+func _divide() -> void:
+	var own := PackedByteArray()
+	var lands: Array[Rect2i] = []
 	const BLOCK := 8
 	var towns: Array[Dictionary] = world.plan.towns
 	var mids := PackedVector2Array()
@@ -110,8 +123,8 @@ func _share() -> void:
 	var full := Rect2i(0, 0, Region.SW, Region.SH)
 	for i in towns.size():
 		var r := int(rims[i]) + ROADS
-		_lands.append(Rect2i(Vector2i(mids[i]) - Vector2i(r, r), Vector2i(r, r) * 2 + Vector2i.ONE).intersection(full))
-	_owner.resize(Region.SW * Region.SH)
+		lands.append(Rect2i(Vector2i(mids[i]) - Vector2i(r, r), Vector2i(r, r) * 2 + Vector2i.ONE).intersection(full))
+	own.resize(Region.SW * Region.SH)
 	for by in range(0, Region.SH, BLOCK):
 		for bx in range(0, Region.SW, BLOCK):
 			var mid := Vector2(bx, by) + Vector2.ONE * BLOCK * 0.5
@@ -133,10 +146,10 @@ func _share() -> void:
 						if d < gap:
 							gap = d
 							best = i
-					_owner[y * Region.SW + x] = best
-					var box := _lands[best]
+					own[y * Region.SW + x] = best
+					var box := lands[best]
 					if not box.has_point(Vector2i(x, y)):
-						_lands[best] = box.merge(Rect2i(x, y, 1, 1))
+						lands[best] = box.merge(Rect2i(x, y, 1, 1))
 	# 도시의 이름이 붙은 공항과 역은 가까운 도시가 아니라 그 도시의 것이에요
 	var names := {}
 	for i in towns.size():
@@ -144,8 +157,10 @@ func _share() -> void:
 	for key: Vector2i in world.plan.ports:
 		var whose: int = names.get(world.plan.ports[key]["name"], -1)
 		if whose >= 0 and full.has_point(key):
-			_owner[key.y * Region.SW + key.x] = whose
-			_lands[whose] = _lands[whose].merge(Rect2i(key, Vector2i.ONE))
+			own[key.y * Region.SW + key.x] = whose
+			lands[whose] = lands[whose].merge(Rect2i(key, Vector2i.ONE))
+	_owner = own
+	_lands = lands
 
 
 func _process(delta: float) -> void:
