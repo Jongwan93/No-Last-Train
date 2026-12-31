@@ -1996,7 +1996,10 @@ func _shoot(dir: Vector2, _base: Dictionary, id: String) -> void:
 		_loose(way.rotated(randf_range(-spread, spread)), w)
 		return
 	get_tree().call_group("fx_shake", "shake", clampf(jolt * 34.0, 0.8, 11.0))
-	if w["blast"] <= 0.0 and randf() < 0.7:
+	if w["proto"] != "":
+		Proto.fire(self, way.rotated(randf_range(-spread, spread)), w)
+		return
+	if w["blast"] <= 0.0 and w["ammo"] != "caseless" and randf() < 0.7:
 		_drop_brass(way)
 	if w["blast"] > 0.0:
 		_launch(way.rotated(randf_range(-spread, spread) * 0.5), w)
@@ -2040,7 +2043,7 @@ func _loose(d: Vector2, w: Dictionary) -> void:
 	for k in hits.size():
 		var z: Node2D = hits[k]
 		var dmg: float = w["damage"] * perk_f("gun_damage", 1.0) * _first_shot(z) * pow(0.75, k)
-		if z is Zombie and (z.dozing or z.state != Zombie.State.CHASE) and not z.kind in ["giant", "brute"]:
+		if z is Zombie and (z.dozing or z.state != Zombie.State.CHASE) and not z.heavy():
 			dmg *= UNSEEN
 		Sfx.play("thud", z.position)
 		if k == int(w["pierce"]) - 1:
@@ -3444,7 +3447,12 @@ func burn_fuel() -> void:
 
 ## 입과 코를 가리는 것을 쓰고 있는지
 func masked() -> bool:
-	return worn.has("mask")
+	return worn.has("mask") or sealed()
+
+
+## 머리부터 발끝까지 막힌 방호복을 입고 있는지. 좀비의 이빨도, 산도, 가스도 안 통해요
+func sealed() -> bool:
+	return Gear.ARMORS.get(worn.get("body", ""), {}).get("seal", false)
 
 
 func _update_wet(delta: float) -> void:
@@ -3752,6 +3760,7 @@ func become(new_name: String, pos: Vector2) -> void:
 
 # ---------------------------------------------------------------- 피해
 
+var _slid := false                # 방호복에 이빨이 미끄러진 것을 알아챘는지
 var _grabbed := false             # 깨진 차창으로 들어온 손에 맞는 중
 
 ## part = 맞은 부위 (비우면 아무 데나), blunt = 부딪히거나 떨어져서 다쳤는지, by = 누구한테 ("zombie"면 물릴 수 있어요. "bullet"은 총알)
@@ -3788,6 +3797,13 @@ func hurt(amount: float, part: String = "", blunt: bool = false, by: String = ""
 		return
 	amount = Shield.take(self, amount, src, by)
 	if amount <= 0.0:
+		return
+	if by in ["zombie", "acid"] and sealed():
+		hurt_flash = 0.06
+		Sfx.play("thud", position, -5.0, 1.2)
+		if by == "zombie" and not _slid:
+			_slid = true
+			message.emit("이빨이 겉감에서 미끄러진다. 안까지 닿지 않는다")
 		return
 	if part == "":
 		part = Body.random_part()

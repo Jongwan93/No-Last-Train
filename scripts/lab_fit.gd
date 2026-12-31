@@ -326,7 +326,7 @@ func _chief(r: Rect2i) -> void:
 	var c := r.get_center()
 	for d: Vector2i in [Vector2i(0, 1), Vector2i(-1, 1), Vector2i(1, 1), Vector2i(0, 0), Vector2i(-1, 0), Vector2i(1, 2), Vector2i(-2, 0)]:
 		if _open(c.x + d.x, c.y + d.y):
-			drop(c.x + d.x, c.y + d.y, {"redcard": 1})
+			drop(c.x + d.x, c.y + d.y, {"redcard": 1, "labdisk": 1})
 			break
 	note(r.position.x + 1, r.position.y + 2, CHIEF[theme])
 

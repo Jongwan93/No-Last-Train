@@ -133,6 +133,14 @@ func pockets(c: Dictionary) -> String:
 			got[e[0]] = randi_range(2, 7) if e[0].begins_with("ammo:") else 1
 	if c["kind"] in ["soldier", "fsoldier"] and randf() < 0.6:
 		got["ammo:556" if randf() < 0.7 else "ammo:9mm"] = randi_range(5, 18)
+	if c["kind"] in Strain.KIN:
+		var more: Dictionary = {"doctor": {"painkiller": 0.3, "antibiotic": 0.2, "booster": 0.1}, "suit": {"filter": 0.35}, "heavy": {"ammo:556": 0.7, "ammo:caseless": 0.3}}.get(c["kind"], {})
+		for id: String in more:
+			if randf() < more[id]:
+				got[id] = randi_range(10, 28) if id.begins_with("ammo:") else 1
+		# 변한 살은 유리관에 담아 갈 만해요 (연구원들이 찾아요)
+		if c["kind"] == "subject" or not c["kind"] in ["doctor", "suit", "heavy"] and randf() < 0.4:
+			got["tissue"] = 3 if c["kind"] == "subject" else 1
 	var cash := randi_range(1, 14) if randf() < 0.3 else 0
 	player.money += cash
 	var out: Array[String] = []

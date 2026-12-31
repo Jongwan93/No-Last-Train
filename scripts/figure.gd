@@ -16,6 +16,7 @@ const LENGTH := {"knife": [0.34, 0.15], "club": [0.82, 0.13], "pipe": [0.8, 0.13
 	"woodspear": [1.5, 0.45], "forkspear": [1.56, 0.45], "machetespear": [1.66, 0.45], "glassspear": [1.54, 0.45],
 	"katana": [1.04, 0.15], "longsword": [1.06, 0.15], "greatblade": [1.04, 0.15], "tomahawk": [0.46, 0.14], "fireaxe": [0.94, 0.3]}
 const FACE_HID: Array[String] = ["helmet", "potlid"]      # 머리카락까지 덮는 것
+const SEALS: Array[String] = ["sealsuit", "sealarmy"]    # 온몸을 덮어서 다른 옷이 안 보여요
 
 static var tex: Texture2D
 static var at := {}
@@ -117,6 +118,15 @@ static func person(ci: CanvasItem, p: Player, foot: Vector2, k: float) -> void:
 			_piece(ci, all[id], foot, k)
 		if p.cloth.has(id):
 			_mends(ci, p, id, foot, k)
+	if on.get("body", "") in SEALS:
+		put.call(on.get("back", ""))
+		_held(ci, p, p.equipped, false, foot, k)
+		_held(ci, p, p.off_hand, true, foot, k)
+		put.call("nude")
+		put.call(on["body"])
+		if on.has("back"):
+			put.call(on["back"] + "_")
+		return
 	put.call(on.get("back", ""))                 # 등에 멘 가방은 몸 뒤에
 	_held(ci, p, p.equipped, false, foot, k)     # 손에 쥔 것은 손가락 뒤에
 	_held(ci, p, p.off_hand, true, foot, k)

@@ -184,6 +184,9 @@ const ARMORS := {
 	"jacket": {"name": "가죽 재킷", "slot": "body", "block": 0.3, "covers": ["torso", "arms"], "weight": 2.0, "color": "5a4130", "rip": true},
 	"raincoat": {"name": "비옷", "slot": "body", "block": 0.08, "covers": ["torso", "arms"], "weight": 0.5, "color": "c9a43a", "perks": {"soak": 0.2}, "note": "비를 거의 안 맞는다"},
 	"fleece": {"name": "양털 외투", "slot": "body", "block": 0.3, "covers": ["torso", "arms"], "weight": 1.6, "color": "d8cdb4", "warm": 0.5, "note": "겨울에 덜 지친다"},
+	# 지하 연구소의 방호복: 온몸을 덮어요. seal = 좀비의 이빨, 산, 가스가 안 통해요 (player.gd의 sealed)
+	"sealsuit": {"name": "밀폐 방호복", "slot": "body", "block": 0.5, "covers": ["torso", "arms", "head", "neck", "hands", "thighs", "shins", "feet"], "weight": 11.0, "color": "dfe5e2", "seal": true, "perks": {"sprint_drain": 1.6, "step_noise": 1.25, "soak": 0.0, "gun_spread": 1.1}, "note": "솔기 하나 없이 막혀 있다. 이빨도 공기도 안 들어온다. 오래 뛰지는 못한다"},
+	"sealarmy": {"name": "전투 밀폐복", "slot": "body", "block": 0.72, "covers": ["torso", "arms", "head", "neck", "hands", "thighs", "shins", "feet"], "weight": 16.0, "color": "5b6248", "seal": true, "perks": {"sprint_drain": 1.9, "step_noise": 1.4, "soak": 0.0}, "note": "밀폐복 위에 방탄판을 둘렀다. 이빨도 공기도 안 들어온다. 몹시 무겁다"},
 	"vest": {"name": "방검복", "slot": "body", "block": 0.55, "covers": ["torso"], "weight": 4.0, "color": "2f3540"},
 	"riot": {"name": "진압 방호복", "slot": "body", "block": 0.65, "covers": ["torso", "arms"], "weight": 8.0, "color": "22252b"},
 	"tirevest": {"name": "타이어 갑옷", "slot": "body", "block": 0.45, "covers": ["torso", "arms"], "weight": 4.6, "color": "1f2023", "perks": {"sprint_drain": 1.1}, "note": "이빨이 안 들어간다. 뛰면 숨차다"},

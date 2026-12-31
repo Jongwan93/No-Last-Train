@@ -660,5 +660,11 @@ static func draw_gate(v: IsoView, c: Vector2i, t: Dictionary, a: float) -> void:
 # ---------------------------------------------------------------- 무기고
 
 ## 무기고의 바닥에 늘어놓는 것. 연구소마다 다른 총이 나와요
-static func arm(f: LabFit, r: Rect2i, c: Vector2i, _theme: int) -> void:
-	f.drop(c.x, c.y + 1, {"ammo_rifle": 1} if Items.LIST.has("ammo_rifle") else {"steel": 1})
+static func arm(f: LabFit, r: Rect2i, c: Vector2i, theme: int) -> void:
+	var at: Array[Vector2i] = []
+	for d: Vector2i in [Vector2i(0, 1), Vector2i(-2, 0), Vector2i(2, 1), Vector2i(0, -1), Vector2i(-1, 2), Vector2i(1, 2), Vector2i(-2, 2), Vector2i(2, -1), Vector2i(-2, -2), Vector2i(3, 0), Vector2i(-3, 1), Vector2i(0, 3)]:
+		if r.has_point(c + d) and f._open(c.x + d.x, c.y + d.y):
+			at.append(c + d)
+	var all := Proto.piles(theme)
+	for i in mini(all.size(), at.size()):
+		f.drop(at[i].x, at[i].y, all[i], i > 0)

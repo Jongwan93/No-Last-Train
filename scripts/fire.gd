@@ -189,7 +189,7 @@ func _hurt_all() -> void:
 	if burning.has(_key_of(player.position)):
 		player.hurt(6.0, "", false, "fire")
 	# 집 안의 연기
-	if player.sheltered() and player.vehicle == null and not (player.worn.get("mask", "") == "gasmask"):
+	if player.sheltered() and player.vehicle == null and not (player.worn.get("mask", "") == "gasmask") and not player.sealed():
 		var b := world.building_at(world.cell_of(player.position))
 		var n := 0
 		for key: Vector3i in burning:

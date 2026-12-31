@@ -6,14 +6,14 @@ const SS := 3
 const CELL := Vector2(1.0, 1.92)     # figure.gdshader, figure.py와 같아요
 ## 이름은 gear.gd의 옷 이름과 같아요. _가 붙은 가방은 앞으로 온 멜빵이에요
 const LAYERS := {"nude": 0, "doll": 1, "parts": 2, "shirt": 10,
-	"jacket": 11, "raincoat": 12, "fleece": 13, "vest": 14, "riot": 15, "tirevest": 16, "platevest": 17, "furcoat": 18,
+	"jacket": 11, "raincoat": 12, "fleece": 13, "vest": 14, "riot": 15, "tirevest": 16, "platevest": 17, "furcoat": 18, "sealsuit": 19, "sealarmy": 73,
 	"jeans": 20, "cargo": 21, "leatherpants": 22, "sneakers": 25, "workboots": 26, "armyboots": 27, "moccasins": 28, "shinguard": 30, "ironshin": 31,
 	"gloves": 35, "tapeglove": 36, "watch": 37, "pads": 40, "ironpads": 41, "scarf": 45, "chainneck": 46,
 	"helmet": 50, "hardhat": 51, "armyhelmet": 52, "potlid": 53, "furhat": 54, "glasses": 55, "goggles": 56, "dustmask": 57, "gasmask": 58, "hair": 60, "hair2": 61, "hair3": 62, "beard": 63, "beard2": 64,
 	"schoolbag": 65, "hikebag": 66, "armybag": 67, "schoolbag_": 68, "hikebag_": 69, "armybag_": 70, "hidebag": 71, "hidebag_": 72}
 
 ## 칸에 넣을 그림은 옷만 따로, 잘 보이는 쪽으로 돌려서 구워요. [옆, 위]
-const TURN := {"sneakers": [0.75, 0.35], "workboots": [0.7, 0.2], "armyboots": [0.7, 0.15], "moccasins": [0.75, 0.35], "furhat": [0.5, 0.08], "hidebag": [2.65, 0.15], "helmet": [0.5, 0.12], "hardhat": [0.5, 0.15], "armyhelmet": [0.5, 0.1], "potlid": [0.45, 0.05],
+const TURN := {"sealsuit": [0.4, 0.05], "sealarmy": [0.4, 0.05], "sneakers": [0.75, 0.35], "workboots": [0.7, 0.2], "armyboots": [0.7, 0.15], "moccasins": [0.75, 0.35], "furhat": [0.5, 0.08], "hidebag": [2.65, 0.15], "helmet": [0.5, 0.12], "hardhat": [0.5, 0.15], "armyhelmet": [0.5, 0.1], "potlid": [0.45, 0.05],
 	"glasses": [0.35, 0.1], "goggles": [0.35, 0.1], "dustmask": [0.4, 0.1], "gasmask": [0.35, 0.05], "scarf": [0.2, 0.1], "chainneck": [0.2, 0.15], "schoolbag": [2.65, 0.15], "hikebag": [2.65, 0.15], "armybag": [2.65, 0.15]}
 
 
@@ -33,7 +33,7 @@ func _initialize() -> void:
 	var jobs: Array = []                    # [파일 이름, 무엇, 따로 구울 때의 각도 [옆, 위]]
 	for id: String in LAYERS:
 		jobs.append([id, LAYERS[id], []])
-		if LAYERS[id] > 10 and (LAYERS[id] < 68 or id == "hidebag") and not (LAYERS[id] >= 60 and LAYERS[id] < 65):
+		if LAYERS[id] > 10 and (LAYERS[id] < 68 or id in ["hidebag", "sealarmy"]) and not (LAYERS[id] >= 60 and LAYERS[id] < 65):
 			jobs.append(["i_" + id, LAYERS[id], TURN.get(id, [0.0, 0.0])])
 	view.size = Vector2i(CELL * PX * SS)
 	r.size = view.size

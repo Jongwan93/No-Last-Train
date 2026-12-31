@@ -3,8 +3,8 @@ extends RefCounted
 ## 근접 무기를 휘두르는 규칙. 앞쪽에서 닿는 적은 언제나 한꺼번에 맞고, 무기 갈래(도검, 창술, 둔기, 도끼)의 기술이 거기에 얹혀요.
 ## 효과의 이름은 skills.gd에 "blade.dmg"처럼 적혀 있고, 그 갈래의 무기를 들었을 때만 들어요 (player.gd의 arm_f).
 
-const BIG: Array[String] = ["brute", "fat", "giant"]
-const HARD: Array[String] = ["brute", "soldier", "giant"]
+const BIG: Array[String] = ["brute", "fat", "giant", "heavy", "subject"]
+const HARD: Array[String] = ["brute", "soldier", "giant", "heavy", "suit", "subject"]
 const CHAIN_TIME := 1.8           # 이 안에 다시 맞혀야 이어 맞힌 것으로 쳐요
 const STACK := 5                  # 이어 맞히기가 쌓이는 수
 const SPREAD := 0.3               # 겨눈 쪽에서 이만큼 벌어진 데까지 맞아요
@@ -153,7 +153,7 @@ static func _strike(p: Player, z: Node2D, s: String, dmg: float, dir: Vector2, r
 			dmg *= p.arm_f("down", 1.0, s)
 		if p.arm_f("dent", 0.0, s) > 0.0:
 			dmg /= z.armor()                          # 방탄조끼 위로 우그러뜨려요
-		if blind and p.arm_f("assassin", 0.0, s) > 0.0 and not kind in ["brute", "giant"]:
+		if blind and p.arm_f("assassin", 0.0, s) > 0.0 and not kind in ["brute", "giant", "heavy", "subject"]:
 			dmg = maxf(dmg, z.health / z.armor() + 1.0)
 		var toll := p.perk_f("mercy", 0.0)
 		if toll > 0.0 and z.floored > 0.0 and p.stamina >= toll and not kind in Venom.TOUGH:
@@ -164,12 +164,12 @@ static func _strike(p: Player, z: Node2D, s: String, dmg: float, dir: Vector2, r
 	if not _up(z):
 		return true
 	if z is Zombie:
-		if kind != "giant" and z.health < z.max_health * p.arm_f("finish", 0.0, s):
+		if not z.titan() and z.health < z.max_health * p.arm_f("finish", 0.0, s):
 			z.hurt(z.health / z.armor() + 1.0, p.position)
 			return true
 		if p.arm_f("slow", 1.0, s) < 1.0:
 			z.slow(3.0, p.arm_f("slow", 1.0, s))
-		if p.arm_f("daze", 0.0, s) > 0.0 and kind != "giant":
+		if p.arm_f("daze", 0.0, s) > 0.0 and not z.titan():
 			z.stun = maxf(z.stun, p.arm_f("daze", 0.0, s))
 		if blind and p.perk_f("paralyze", 0.0) > 0.0 and kind != "giant":
 			z.stun = maxf(z.stun, p.perk_f("paralyze", 0.0))      # 신경 끊기

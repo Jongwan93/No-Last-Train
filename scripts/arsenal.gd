@@ -19,6 +19,8 @@ const KINDS := {
 	"bow": {"label": "활", "hands": 2, "held": "bow", "noise": 70.0, "pierce": 1, "sway": 1.5, "sound": "bow", "pitch": 1.0, "db": -4.0, "price": 150, "rep": 5},
 	"crossbow": {"label": "석궁", "hands": 2, "held": "xbow", "noise": 110.0, "pierce": 2, "sway": 1.4, "sound": "xbow", "pitch": 1.0, "db": -3.0, "price": 260, "rep": 20},
 	"launcher": {"label": "발사기", "hands": 2, "held": "tube", "noise": 700.0, "pierce": 1, "sway": 1.4, "sound": "launch", "pitch": 1.0, "db": 0.0, "price": 1500, "rep": 90},
+	# 지하 연구소의 시제품 (proto.gd). 다른 데서는 안 나오고, 상인도 안 팔고, 부착물도 안 맞아요
+	"lab": {"label": "시제품", "hands": 2, "held": "ar", "noise": 420.0, "pierce": 1, "sway": 1.3, "sound": "zap", "pitch": 1.0, "db": 0.0, "price": 2600, "rep": 95},
 }
 
 ## 총마다: [이름, 갈래, 탄약, 피해, 다음 발까지(초), 탄창, 퍼짐(라디안), 반동(한 발에 들리는 각도), 사거리, 재장전(초), 무게(kg), 더 적을 것]
@@ -116,6 +118,13 @@ const GUNS := {
 	"m72": ["M72 LAW", "launcher", "rocket", 480.0, 0.8, 1, 0.028, 0.24, 700.0, 3.0, 2.5, {"blast": 115.0, "fly": 950.0}, [88, 0, "tube", "", "o", "k"]],
 	"m79": ["M79 유탄발사기", "launcher", "40mm", 330.0, 0.5, 1, 0.024, 0.2, 780.0, 1.8, 2.7, {"blast": 90.0, "fly": 620.0, "held": "gl", "pitch": 1.4}, [73, 30, "wood", "", "g", "w", "fat"]],
 	"m32": ["M32 연발 유탄발사기", "launcher", "40mm", 320.0, 0.45, 6, 0.03, 0.18, 760.0, 6.0, 5.3, {"blast": 88.0, "fly": 620.0, "held": "gl", "pitch": 1.4}, [78, 26, "poly", "wheel", "k", "k", "fat"]],
+	# 지하 연구소의 시제품. proto = 나가는 모양 (proto.gd)
+	"arcrifle": ["VK-7 방전 소총", "lab", "cell", 105.0, 0.36, 24, 0.012, 0.022, 540.0, 2.3, 5.2, {"auto": true, "proto": "arc", "held": "mg"}, [92, 34, "poly", "box", "v", "k", "arc"]],
+	"needler": ["N-2 신경침 사출기", "lab", "dart", 36.0, 0.34, 12, 0.007, 0.012, 640.0, 1.9, 2.6, {"proto": "needle", "held": "rifle", "noise": 55.0, "sound": "needle", "lead": 0.3}, [84, 30, "skel", "straight", "v", "g", "needle"]],
+	"cryogun": ["C-9 냉각 분사기", "lab", "cryo", 13.0, 0.09, 80, 0.03, 0.004, 235.0, 2.8, 7.4, {"auto": true, "proto": "frost", "held": "gl", "noise": 240.0, "sound": "frost", "db": -4.0}, [80, 26, "poly", "drum", "v", "k", "frost"]],
+	"coilgun": ["KR-1 코일 저격포", "lab", "cell", 1400.0, 1.9, 4, 0.001, 0.28, 1700.0, 3.4, 13.8, {"proto": "coil", "held": "sniper", "noise": 1250.0, "sound": "coil", "db": 2.0, "lead": 0.7, "pierce": 30}, [150, 74, "skel", "box", "g", "k", "coil"]],
+	"seekrifle": ["S-4 추적 소총", "lab", "caseless", 82.0, 0.15, 40, 0.02, 0.013, 720.0, 2.1, 3.7, {"auto": true, "proto": "seek", "noise": 150.0, "sound": "seeker"}, [74, 18, "bull", "straight", "v", "k", "seek"]],
+	"dawnrifle": ["여명 소총", "lab", "caseless", 128.0, 0.075, 50, 0.013, 0.014, 840.0, 2.0, 3.9, {"auto": true, "pierce": 3, "noise": 700.0, "sound": "rifle", "pitch": 1.35, "db": -2.0}, [86, 26, "poly", "top", "v", "k", "dawn"]],
 }
 
 const AMMO := {
@@ -127,6 +136,9 @@ const AMMO := {
 	"50": {"name": "12.7mm 탄", "weight": 0.12, "lot": 5, "price": 140}, "40mm": {"name": "40mm 유탄", "weight": 0.23, "lot": 2, "price": 130},
 	"arrow": {"name": "화살", "weight": 0.05, "lot": 6, "price": 28}, "bolt": {"name": "석궁 화살", "weight": 0.05, "lot": 6, "price": 34},
 	"rocket": {"name": "로켓탄", "weight": 2.2, "lot": 1, "price": 160},
+	# 시제품 총의 탄 (상인은 안 팔아요)
+	"cell": {"name": "축전지", "weight": 0.06, "lot": 6, "price": 90, "lab": true}, "dart": {"name": "신경침", "weight": 0.02, "lot": 6, "price": 80, "lab": true},
+	"cryo": {"name": "냉각제", "weight": 0.015, "lot": 20, "price": 60, "lab": true}, "caseless": {"name": "무탄피 탄", "weight": 0.008, "lot": 20, "price": 90, "lab": true},
 }
 
 const SLOTS := {"sight": "조준경", "muzzle": "총구", "grip": "손잡이", "mag": "탄창", "light": "옆면", "stock": "개머리판"}
@@ -171,7 +183,7 @@ static func build() -> Dictionary:
 		var w := {
 			"name": g[0], "kind": g[1], "gun": true, "durability": 0, "ammo": g[2], "damage": g[3], "cooldown": g[4], "mag": g[5], "spread": g[6],
 			"recoil": g[7], "range": g[8], "reload": g[9], "weight": g[10], "pellets": 1, "auto": false, "blast": 0.0, "fly": 0.0, "quiet": false, "lead": 0.0,
-			"string": false, "pull": 0.0, "aimed": 1.0, "hip": 1.0, "still": 1.0, "aim_t": 1.0, "laser": false, "lamp": false,
+			"string": false, "pull": 0.0, "proto": "", "aimed": 1.0, "hip": 1.0, "still": 1.0, "aim_t": 1.0, "laser": false, "lamp": false,
 		}
 		for key: String in ["hands", "held", "noise", "pierce", "sway", "sound", "pitch", "db"]:
 			w[key] = k[key]
@@ -272,7 +284,7 @@ static func add_loot(items: Dictionary, rng: RandomNumberGenerator, kind: String
 
 # ---------------------------------------------------------------- 옆에서 본 그림 (소지품 창)
 
-const PAINT := {"k": "565b64", "g": "747c85", "s": "b0b7bd", "w": "7c5538", "b": "5f4030", "o": "707650", "t": "9c8b6a"}
+const PAINT := {"k": "565b64", "g": "747c85", "s": "b0b7bd", "w": "7c5538", "b": "5f4030", "o": "707650", "t": "9c8b6a", "v": "c3ccc9"}
 
 
 ## 총을 옆에서 본 모습. 총구가 오른쪽이고 r 안에 꼭 맞게 그려요. mods = 단 것들
@@ -400,6 +412,29 @@ static func draw(ci: CanvasItem, gun: String, r: Rect2, mods: Dictionary = {}) -
 			_scope(ci, o, k, stock + box * 0.5, top, 26.0)
 		under = 2.0
 		tip = long
+	# 시제품: 코일, 냉각통, 발광 창
+	if kind == "lab":
+		var from := long - float(look[1])
+		var glow := Color({"arc": "6fc3ff", "needle": "b48cff", "frost": "bff0ff", "coil": "6fc3ff", "seek": "ff8a4a", "dawn": "ffd070"}[extra])
+		match extra:
+			"arc", "coil":
+				var n := 5 if extra == "arc" else 9
+				for i in n:
+					var x: float = lerpf(from + 1.0, long - 4.0, i / float(n - 1))
+					bar.call(x - 1.1, -4.4, x + 1.1, 2.4, Color("b8743a"))
+				if extra == "coil":
+					bar.call(from - 2, 2.4, long - 2, 4.0, body.darkened(0.2))
+					_scope(ci, o, k, long * 0.36, top, 28.0)
+			"frost":
+				bar.call(from - 1, -3.6, long, 1.8, body.darkened(0.1))
+				bar.call(long - 3, -4.6, long, 2.8, Color("41464e"))
+				bar.call(long * 0.3, -8.0, long * 0.62, -3.4, Color("8fb8c8"))
+			"needle":
+				_scope(ci, o, k, long * 0.4, top, 20.0)
+			"seek", "dawn":
+				bar.call(from - 6, -5.2, from + 4, -2.6, Color("41464e"))
+		bar.call(long * 0.34, -1.2, long * 0.46, 0.8, glow)
+		ci.draw_rect(Rect2(o + Vector2(long * 0.33, -2.0) * k, Vector2(long * 0.14, 3.6) * k), Color(glow, 0.3))
 	# 달아 둔 것
 	var sx := long * (0.42 if not small else 0.35)
 	match mods.get("sight", ""):

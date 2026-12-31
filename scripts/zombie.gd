@@ -12,6 +12,7 @@ extends Node2D
 ##   kid     물려서 변한 아이. 가볍고 빨라요. 쓰러진 자리에 한동안 누워 있다가 일어나요 (people.gd의 turned).
 ##   mother  갓난아이를 안은 채 변한 엄마. 아주 드물어요. 품의 아이가 울어서 다른 놈들을 불러요 (infants.gd).
 ##   giant   거인. 아주 드물어요. 걸을 때마다 땅이 울려요. 소리를 지르고 나면 곧장 달려와서 앞에 있는 것을 다 부숴요. 벽에 부딪히면 한동안 못 일어나요.
+##   지하 연구소의 놈들(doctor부터 subject까지)은 strain.gd에 있어요.
 ## 위층이나 옥상에 있는 사람은 계단으로 쫓아와요 (floors.gd).
 
 enum State { WANDER, INVESTIGATE, CHASE }
@@ -30,6 +31,16 @@ const KINDS := {
 	"kid": {"speed": 186.0, "health": 45.0, "damage": 7.0, "bash": 5.0, "size": 0.72, "push": 1.4},
 	"mother": {"speed": 128.0, "health": 90.0, "damage": 10.0, "bash": 9.0, "size": 1.0, "push": 1.0},
 	"giant": {"speed": 118.0, "health": 1500.0, "damage": 46.0, "bash": 150.0, "size": 2.1, "push": 0.03},
+	# 지하 연구소 (strain.gd)
+	"doctor": {"speed": 164.0, "health": 95.0, "damage": 12.0, "bash": 12.0, "size": 1.0, "push": 1.0},
+	"suit": {"speed": 124.0, "health": 150.0, "damage": 13.0, "bash": 14.0, "size": 1.05, "push": 0.8, "armor": 0.6},
+	"spitter": {"speed": 142.0, "health": 120.0, "damage": 12.0, "bash": 12.0, "size": 1.0, "push": 0.9, "sight": 1.35},
+	"screamer": {"speed": 176.0, "health": 85.0, "damage": 9.0, "bash": 8.0, "size": 1.0, "push": 1.2, "sight": 1.4},
+	"glass": {"speed": 188.0, "health": 75.0, "damage": 18.0, "bash": 10.0, "size": 1.0, "push": 1.1},
+	"patient": {"speed": 152.0, "health": 95.0, "damage": 13.0, "bash": 12.0, "size": 1.0, "push": 1.0, "numb": 0.6},
+	"hunter": {"speed": 212.0, "health": 115.0, "damage": 20.0, "bash": 14.0, "size": 1.0, "push": 0.8, "sight": 1.5},
+	"heavy": {"speed": 110.0, "health": 260.0, "damage": 23.0, "bash": 45.0, "size": 1.2, "push": 0.25, "armor": 0.32},
+	"subject": {"speed": 114.0, "health": 2600.0, "damage": 44.0, "bash": 160.0, "size": 2.1, "push": 0.02, "armor": 0.85},
 }
 
 const RADIUS := 10.0
@@ -85,6 +96,16 @@ var hurt_flash := 0.0
 var floored := 0.0                # 나자빠져서 못 일어나는 남은 시간 (melee.gd)
 var snag_k := 0.45                 # 굼떠졌을 때의 빠르기
 var snag_t := 0.0                 # 철조망 감은 무기에 맞아 굼떠져 있는 시간
+
+# 지하 연구소의 놈들 (strain.gd)
+var knack := 0.8                   # 재주를 다시 부릴 때까지
+var wind := -1.0                   # 0 이상이면 재주를 부리려고 몸을 움츠리는 중
+var leap_t := 0.0                  # 몸을 날리고 있는 남은 시간
+var leap_all := 1.0
+var leap_way := Vector2.ZERO
+var twice := false                 # 한 번뿐인 일을 이미 했는지 (환자는 다시 일어나기, 실험체는 비명)
+var shown := 0.0                   # 살이 비치는 놈이 또렷이 보이는 남은 시간
+var chill := 0.0                   # 얼마나 얼었는지. 1이면 꽁꽁 얼었어요 (proto.gd)
 
 # 그리기용 정보
 var look := Vector2(0, 1)
@@ -143,7 +164,7 @@ const BUILDS := {
 	"zburn": {"health": 1.35, "speed": 0.86, "sight": 0.7, "numb": 0.25},
 }
 ## 맞으면 나자빠질 확률 (player.gd의 knock)
-const KNOCK := {"brute": 0.38, "giant": 0.9, "fat": 0.2, "soldier": 0.06}
+const KNOCK := {"brute": 0.38, "giant": 0.9, "fat": 0.2, "soldier": 0.06, "heavy": 0.3, "subject": 0.9, "hunter": 0.12}
 var build := ""
 
 
@@ -162,17 +183,22 @@ func size() -> float:
 
 ## 팔이 닿는 거리
 func arm() -> float:
-	return ATTACK_RANGE * (float(_stats.get("reach", 1.0)) if kind != "giant" else 1.75)
+	return ATTACK_RANGE * (float(_stats.get("reach", 1.0)) if not titan() else 1.75)
 
 
 ## 울타리와 바리케이드를 부수는 놈인지
 func heavy() -> bool:
-	return kind == "brute" or kind == "giant"
+	return kind in ["brute", "heavy"] or titan()
+
+
+## 집채만 한 놈인지: 안 넘어지고, 거의 안 밀려요
+func titan() -> bool:
+	return kind == "giant" or kind == "subject"
 
 
 ## 목소리의 높낮이. 몸집이 클수록 낮고, 같은 놈은 늘 같은 목소리예요
 func throat() -> float:
-	return {"brute": 0.74, "fat": 0.92, "giant": 0.5, "kid": 1.42, "mother": 1.28, "runner": 1.1}.get(kind, 1.0) * (0.94 + 0.12 * float(salt % 7) / 6.0)
+	return {"brute": 0.74, "fat": 0.92, "giant": 0.5, "kid": 1.42, "mother": 1.28, "runner": 1.1, "subject": 0.55, "heavy": 0.8, "screamer": 1.35, "hunter": 1.15}.get(kind, 1.0) * (0.94 + 0.12 * float(salt % 7) / 6.0)
 
 
 ## 발을 끌며 걷는 소리. 가까이 있어야 들려요
@@ -264,6 +290,9 @@ func _process(delta: float) -> void:
 	if snag_t <= 0.0:
 		snag_k = 0.45
 	_rush = maxf(0.0, _rush - delta)
+	shown = maxf(0.0, shown - delta)
+	if chill > 0.0 and stun <= 0.0:
+		chill = 0.0 if chill >= 1.0 else maxf(0.0, chill - 0.09 * delta)
 	if player.dead:
 		return
 	if position.distance_squared_to(player.position) > ACTIVE_RANGE * ACTIVE_RANGE:
@@ -292,7 +321,7 @@ func _process(delta: float) -> void:
 	var dist := position.distance_to(player.position)
 	if lurking() and (dist > LURK or player.away or player.level != level or not world.sight_clear(position, player.position)):
 		return
-	if kind == "giant" and _giant(delta, dist):
+	if titan() and wind < 0.0 and _giant(delta, dist):
 		return
 	# 가까이 있는 좀비는 가끔 신음해요.
 	_groan -= delta
@@ -301,10 +330,10 @@ func _process(delta: float) -> void:
 		if kind == "listener":
 			_groan *= 0.45
 			Sfx.play("click", position, -2.0)
-		elif kind == "giant":
+		elif titan():
 			Sfx.play("groan", position, 5.0, 0.5, 0)
 		else:
-			Sfx.play({"fat": "gurgle", "half": "wheeze"}.get(kind, "groan"), position, -3.0, throat(), salt)
+			Sfx.play({"fat": "gurgle", "half": "wheeze", "spitter": "gurgle", "suit": "wheeze", "patient": "wheeze", "glass": "wheeze"}.get(kind, "groan"), position, -3.0, throat(), salt)
 	# 같은 높이에 있어야 때릴 수 있어요.
 	var same_level := player.level == level and absf(player.lift - lift) < 0.3 and not (player.vehicle != null and player.vehicle.below)
 	var sees := _can_see(dist)
@@ -320,6 +349,9 @@ func _process(delta: float) -> void:
 			state = State.INVESTIGATE   # 마지막으로 본 곳까지 가 봐요
 			_wait = 0.0
 
+	if kind in Strain.KIN and Strain.act(self, delta, dist, sees):
+		_shuffle(dist)
+		return
 	# 공격: 팔을 뻗은 뒤, 그때도 닿는 거리에 있으면 피해를 줘요.
 	if attack_t >= 0.0:
 		attack_t += delta
@@ -329,7 +361,10 @@ func _process(delta: float) -> void:
 					_cooldown = ATTACK_COOLDOWN
 					return
 				player.hurt(_stats["damage"], "", false, "zombie", self)
-				player.knock(position, KNOCK.get(kind, 0.0))
+				if not player.sealed():
+					player.knock(position, KNOCK.get(kind, 0.0))
+				if kind in Strain.KIN:
+					Strain.after_bite(self)
 				Sfx.play("bite", position, -2.0)
 			attack_t = -1.0
 			_cooldown = ATTACK_COOLDOWN
@@ -343,7 +378,7 @@ func _process(delta: float) -> void:
 		return
 
 	# 거인은 계단을 못 올라가요
-	if kind == "giant" or kind == "half" or not _to_stairs(delta):
+	if titan() or kind == "half" or not _to_stairs(delta):
 		if level > 0:
 			_on_roof(delta, dist, same_level)
 		else:
@@ -532,6 +567,10 @@ func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> voi
 	health -= amount * float(_stats.get("armor", 1.0))
 	hurt_flash = 0.2
 	get_tree().call_group("fx_view", "burst", position, lift, Color("7a1f1f") if kind != "kid" else Color("6b6358"), 7 if kind != "kid" else 3)
+	if kind in Strain.KIN:
+		Strain.on_hurt(self)
+		if health <= 0.0 and Strain.not_yet(self):
+			return
 	if health <= 0.0:
 		Sfx.play("zdie", position, 0.0 if kind != "kid" else -7.0, throat())
 		if kind != "kid":
@@ -545,6 +584,8 @@ func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> voi
 			get_tree().call_group("prisons", "on_down", self)
 		if kind == "fat":
 			_burst()
+		elif kind in Strain.KIN:
+			Strain.down(self)
 		elif kind == "giant":
 			Sfx.play("stomp", position, 6.0, 0.7)
 			get_tree().call_group("fx_shake", "shake", 9.0)
@@ -618,7 +659,8 @@ func _charge(delta: float) -> void:
 		if player.vehicle != null:
 			player.vehicle.damage(170.0, "side")      # 차째로 들이받아요
 		player.hurt(_stats["damage"] * (1.2 if player.vehicle == null else 0.5), "", true, "zombie", self)
-		player.knock(position, 1.0)
+		if not player.sealed():
+			player.knock(position, 1.0)
 		get_tree().call_group("fx_shake", "shake", 10.0)
 		rush_t = 0.0
 		_cooldown = 1.6
@@ -654,9 +696,9 @@ func armor() -> float:
 
 ## 나자빠져요. 덩치와 부푼 놈은 금방 일어나고, 거인은 꿈쩍도 안 해요
 func fell(seconds: float) -> void:
-	if kind in ["giant", "half"] or tied or dozing or rise > 0.0 or health <= 0.0:
+	if titan() or kind == "half" or tied or dozing or rise > 0.0 or health <= 0.0:
 		return
-	floored = maxf(floored, seconds * (0.5 if kind in ["brute", "fat"] else 1.0))
+	floored = maxf(floored, seconds * (0.5 if kind in ["brute", "fat", "heavy"] else 1.0))
 	attack_t = -1.0
 	bashing = false
 	Sfx.play("land", position, -4.0)

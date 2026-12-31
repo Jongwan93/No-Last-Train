@@ -226,6 +226,27 @@ float skull(vec3 p, float g) { return ell(p - vec3(0.0, 1.700, -0.012), vec3(0.0
 
 float wear(vec3 w) {
 	vec3 p = mirror(w); float d = 1e3;
+	if (layer == 19 || layer == 73) {                                    // 밀폐 방호복 (지하 연구소): 발끝에서 머리까지 한 벌. 73은 군용
+		bool army = layer == 73; float g = army ? 0.024 : 0.030;
+		d = pant(p, g * 0.9, 0.024, 0.024, 0.115);
+		d = smin(d, trunk(p, g, 0.900, army ? vec2(0.178, 0.126) : vec2(0.190, 0.136)), 0.030);
+		d = smin(d, sleeve(p, g, g * 0.9, 0.022, 0.915), 0.03);
+		d -= 0.0062 * crease(w, vec3(7.0, 13.0, 7.0));
+		vec3 q = shoe(p);
+		if (p.y < 0.40) { float b = smin(foot(p) - 0.010, upper(q, 0.012), 0.01); b = smin(b, smax(cone(p, vec3(0.110, 0.34, -0.020), ANKLE, 0.080, 0.060), p.y - 0.250, 0.008), 0.02); d = min(d, min(b, sole(q, 0.012, 0.018))); }
+		if (p.y < 1.05) d = min(d, hand(p, 0.0055)); d = min(d, smax(cone(p, ELBOW, WRIST, 0.056, 0.048), abs(p.y - 0.945) - 0.018, 0.006));                     // 손목의 조임쇠
+		float hood = ell(p - vec3(0.0, 1.672, 0.000), vec3(0.112, 0.140, 0.128)); hood = smin(hood, cone(p, vec3(0.0, 1.45, -0.02), vec3(0.0, 1.60, -0.005), 0.122, 0.100), 0.05);
+		float vis = rbox(p - vec3(0.0, 1.672, 0.085), vec3(0.078, army ? 0.034 : 0.060, 0.044), 0.026); d = smin(d, hood, 0.02); d = smin(d, vis, 0.004);
+		d = min(d, cone(p, vec3(0.036, 1.575, 0.098), vec3(0.046, 1.566, 0.138), 0.022, 0.026));                                                                  // 거르개
+		d = min(d, smax(tube(p, 0.955, 1.02, vec2(0.196, 0.142), vec2(0.196, 0.142)), abs(p.y - 0.985) - 0.018, 0.004));
+		d = min(d, rbox(p - vec3(0.0, 1.235, -0.170), vec3(0.090, 0.160, 0.052), 0.040));
+		if (army) {
+			d = min(d, smax(torso(p) - 0.050, max(abs(p.y - 1.262) - 0.115, p.x - 0.128), 0.012));
+			d = min(d, smax(ell(p - vec3(0.206, 1.405, -0.004), vec3(0.082, 0.090, 0.084)), 1.345 - p.y, 0.012));
+			d = min(d, smax(ell(p - vec3(0.104, 0.500, 0.034), vec3(0.070, 0.082, 0.066)), 0.01 - p.z, 0.010));
+		}
+		return d;
+	}
 	if (layer < 20) {
 		if (p.y < 0.55 || p.y > 1.75) return 0.12;
 		if (layer == 10) {                                               // 셔츠
@@ -492,7 +513,22 @@ float dash(float x, float k) { return smoothstep(0.30, 0.42, abs(fract(x * k) - 
 Skin paint(vec3 w, vec3 n) {
 	vec3 p = mirror(w); Skin s; s.spec = 0.06; s.gloss = 12.0; s.col = vec3(0.6); float grime = noise(w * 7.0 + 3.0) * 0.6 + noise(w * 23.0) * 0.4;
 	bool front = n.z > -0.2;
-	if (layer == 10) {
+	if (layer == 19 || layer == 73) {
+		bool army = layer == 73; s.col = (army ? vec3(0.262, 0.290, 0.205) : vec3(0.900, 0.905, 0.880)) * weave(w, 160.0) * (0.86 + 0.20 * grime); s.spec = army ? 0.12 : 0.30; s.gloss = 24.0;
+		float e = rbox(p - vec3(0.0, 1.672, 0.095), vec3(0.070, army ? 0.026 : 0.052, 0.050), 0.022);
+		if (p.z > 0.06 && e < 0.004) { s.col = army ? vec3(0.42, 0.20, 0.06) : vec3(0.075, 0.130, 0.160); s.col *= 0.7 + 0.9 * smoothstep(1.62, 1.72, p.y + 0.3 * w.x); s.spec = 1.0; s.gloss = 70.0; }
+		else if (p.z > 0.06 && e < 0.012 && p.y > 1.56) { s.col = vec3(0.12); s.spec = 0.4; }
+		if (p.y < 1.60 && p.y > 1.54 && p.z > 0.105) { s.col = vec3(0.16, 0.17, 0.18); s.spec = 0.4; if (length(p.xy - vec2(0.046, 1.566)) < 0.017) s.col *= 0.5 + step(0.5, fract(p.y * 260.0)); }
+		if (p.x > 0.20 && p.y < 0.93 && hand(p, 0.0) < 0.012) { s.col = army ? vec3(0.09, 0.095, 0.09) : vec3(0.20, 0.36, 0.50); s.spec = 0.35; }
+		if (p.x > 0.20 && abs(p.y - 0.945) < 0.020) { s.col = vec3(0.30, 0.32, 0.34); s.spec = 0.7; }
+		if (p.y < 0.255) { s.col = army ? vec3(0.085, 0.085, 0.08) : vec3(0.90, 0.66, 0.16) * (0.8 + 0.3 * grime); s.spec = 0.35; if (p.y < 0.030) s.col *= 0.4; }
+		if (abs(p.y - 0.985) < 0.019 && torso(p) > 0.030 && p.x < 0.2) { s.col = vec3(0.14, 0.14, 0.15); s.spec = 0.3; if (front && p.x < 0.026) { s.col = vec3(0.62); s.spec = 0.9; } }
+		if (front && p.y > 1.02 && p.y < 1.46 && !army) { if (abs(w.x - 0.030 - 0.10 * (1.46 - p.y)) < 0.0045) { s.col = vec3(0.30); s.spec = 0.6; } if (abs(p.y - 1.335) < 0.013 && w.x < -0.050 && w.x > -0.118) s.col = vec3(0.80, 0.42, 0.10); }
+		if (!army && (abs(p.y - 0.62) < 0.012 && p.x < 0.22 || p.x > 0.17 && abs(p.y - 1.215) < 0.012)) s.col = vec3(0.86, 0.50, 0.12);
+		if (army && p.z > 0.0 && p.y < 1.385 && p.y > 1.14 && p.x < 0.13) { s.col = vec3(0.215, 0.235, 0.180) * (0.8 + 0.4 * grime); s.spec = 0.22; s.col *= 1.0 - 0.4 * band(fract(p.y * 22.0) - 0.5, 0.10); if (front && abs(p.y - 1.345) < 0.012 && p.x < 0.05) s.col = vec3(0.62, 0.60, 0.46); }
+		if (army && (p.y > 1.345 && p.x > 0.15 || p.z > 0.045 && abs(p.y - 0.5) < 0.085)) { s.col = vec3(0.150, 0.160, 0.130) * (0.8 + 0.4 * grime); s.spec = 0.35; }
+		if (p.z < -0.125 && p.y > 1.05 && p.y < 1.42 && p.x < 0.1) { s.col = army ? vec3(0.16, 0.17, 0.14) : vec3(0.86, 0.50, 0.12); s.spec = 0.3; }
+	} else if (layer == 10) {
 		s.col = vec3(0.70, 0.235, 0.185) * weave(w, 420.0) * (0.86 + 0.24 * grime); float c = ell(p - vec3(0.0, 1.520, 0.022), vec3(0.086, 0.074, 0.100)); s.col *= mix(0.72, 1.0, smoothstep(0.0, 0.0022, abs(c - 0.002)));
 		s.col *= 1.0 - 0.35 * band(p.y - 0.922, 0.0022); s.col *= 1.0 - 0.30 * band(p.x - 0.150 - 2.2 * pow(p.y - 1.360, 2.0), 0.0020) * step(1.28, p.y);
 	} else if (layer == 11) {

@@ -137,7 +137,7 @@ static func tread(w: WorldMap, who: Node2D, from: Vector2) -> void:
 		if who.has_meta("pit"):
 			who.remove_meta("pit")
 		return
-	var heavy: bool = who is Zombie and who.kind in ["giant", "brute"]
+	var heavy: bool = who is Zombie and who.heavy()
 	match String(s["k"]):
 		"cans":
 			if w.cell_of(from) != at:

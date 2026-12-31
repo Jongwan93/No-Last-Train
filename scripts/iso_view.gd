@@ -277,7 +277,7 @@ func explode(at: Vector2, r: float) -> void:
 ## 쓰러진 좀비를 그 자리에 남겨요.
 func corpse(pos: Vector2, look: Vector2, kind: String, salt := -1) -> void:
 	if kind != "kid":
-		_stain(pos, randf_range(13.0, 19.0) * (2.0 if kind == "giant" else 1.0))
+		_stain(pos, randf_range(13.0, 19.0) * (2.0 if kind in ["giant", "subject"] else 1.0))
 	if bodies != null:
 		bodies.add(pos, look, kind, _floor_of(pos), salt)
 
@@ -5459,6 +5459,24 @@ static func _zombie_tint(kind: String, salt: int) -> Array:
 			return ["zmom", Art.tints(rag[0].lightened(0.12), skin, rag[1].lightened(0.1), Color("35302a"), HAIR[salt / 3 % HAIR.size()], Infants.WRAPS[salt % 4])]
 		"giant":
 			return ["zhulk", Art.tints(Color("5a5048"), Color("9a8a7c"), Color("3d3c40"), Color("2a2622"), HAIR[0])]
+		"doctor":
+			return ["zdoc", Art.tints(Color("d6dad6"), skin, Color("4a5058"), Color("3a3430"), HAIR[salt / 3 % HAIR.size()])]
+		"suit":
+			return ["zhaz", Art.tints(Color("d8b23a").darkened(0.08 * float(salt % 3)), skin, Color("d0aa38"), Color("33363a"), Color("d8b23a"), Color("c04a34"))]
+		"spitter":
+			return ["zspit", Art.tints(rag[0].lerp(Color("d6dad6"), 0.4), skin.lerp(Color("a6b45a"), 0.45), rag[1], Color("35302a"), HAIR[salt / 3 % HAIR.size()])]
+		"screamer":
+			return ["zscream", Art.tints(Color("b9c4bd"), Color("c4bcae"), Color("a9b4ae"), Color("a89a8c"), HAIR[salt / 3 % HAIR.size()])]
+		"glass":
+			return [["zblind", "ztall"][salt % 2], Art.tints(Color("8fb0b8"), Color("bcdce2"), Color("84a2aa"), Color("a8c8ce"), Color("cfe6ea"))]
+		"patient":
+			return ["zpat", Art.tints(Color("a9c6c0"), skin.lerp(Color("c8b8a8"), 0.4), Color("a2bdb8"), Color("b0a090"), HAIR[salt / 3 % HAIR.size()])]
+		"hunter":
+			return ["zhunt", Art.tints(Color("4a4440"), Color("a86a5c").lerp(Color("8c5a58"), float(salt % 4) * 0.25), Color("3c3a3c"), Color("2a2624"), Color("241e1c"))]
+		"heavy":
+			return ["zheavy", Art.tints(Color("4e5442"), skin, Color("474c3c"), Color("26241f"), HAIR[0], Color("6a7068"), Color("5c6256"))]
+		"subject":
+			return ["zsubj", Art.tints(Color("8a8f8c"), Color("a87e74"), Color("6e7472"), Color("2a2622"), HAIR[0], Color("8a9498"))]
 		"listener":
 			# 눈먼 놈: 핏기 없이 허옇고, 옷도 거의 삭았어요
 			return ["zblind", Art.tints(Color("6b6660"), Color("e4ded6"), Color("4a4642"), Color("d8cfc6"), Color("cfc8bf"))]
@@ -5487,6 +5505,12 @@ func _draw_zombie(z: Zombie) -> void:
 		var t := clampf(z.attack_t / Zombie.ATTACK_WINDUP, 0.0, 1.0) if z.attack_t >= 0.0 else fposmod(_time * 1.6, 1.0)
 		if z.roar_t >= 0.0:
 			t = 0.35 + 0.06 * sin(_time * 34.0)      # 두 팔을 벌리고 소리를 질러요
+		if z.leap_t > 0.0:
+			pose = "lunge"
+			t = 0.55
+		elif z.wind >= 0.0:
+			pose = "lunge"
+			t = 0.2 + 0.05 * sin(_time * 40.0)      # 몸을 움츠리고 떨어요
 		if z.rise > 0.0 or z.floored > 0.0 or z.lurking() and z.state == Zombie.State.WANDER:
 			pose = "down"
 		var own: Array = z.get_meta("look", [])
@@ -5494,7 +5518,7 @@ func _draw_zombie(z: Zombie) -> void:
 			var burnt := z.kind == "walker" and world.ash_near(world.cell_of(z.position)) > 0.6      # 불탄 마을의 놈들은 다 까맣게 탔어요
 			own = _zombie_tint(z.kind, z.salt - z.salt % BODIES.size() + BODIES.size() - 1 if burnt else z.salt)
 			z.set_meta("look", own)
-		_person_art([own[0]], own[1], z.position, z.lift, yaw(z), z.anim_phase, z.moving, true, pose, t, z.hurt_flash / 0.2)
+		_person_art([own[0]], Strain.ice(z, own[1]), z.position, z.lift + Strain.hop(z), yaw(z), z.anim_phase, z.moving, true, pose, t, z.hurt_flash / 0.2, Strain.fade(z))
 		if z.has_meta("quills") and pose != "down":
 			for i in mini(4, z.get_meta("quills").size()):
 				var way := Vector2.from_angle(z.get_meta("quills")[i][1] + yaw(z).angle())
@@ -5675,6 +5699,12 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 		if player.worn.has(pair[0]):
 			# 어두운 옷도 주름이 보이게 조금 밝혀요.
 			tint[pair[1]] = _faded(Tailor.color(player, player.worn[pair[0]]).lightened(0.12), 0.12, 1.0)
+	var seal: bool = player.sealed()
+	if seal:
+		# 방호복: 머리끝부터 발끝까지 한 색이고, 얼굴 창만 어두워요
+		var cloth := Color(String(Gear.ARMORS[player.worn["body"]]["color"]))
+		var dark: bool = player.worn["body"] == "sealarmy"
+		tint = Art.tints(cloth, cloth.darkened(0.12) if dark else Color("8fa6ac"), cloth.darkened(0.06), Color("33363a"), cloth, tint[5], cloth)
 	if player.vit.guts > 5.0:
 		# 몸에 바른 것이 옷에 말라붙어 있어요.
 		for i in [0, 1, 2]:
@@ -5682,11 +5712,11 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 	var who: Array[String] = ["human"]
 	if player.worn.has("back"):
 		who.append("pack")
-	if Tailor.hair_step(player) >= 2:
+	if Tailor.hair_step(player) >= 2 and not seal:
 		who.append("hairl")
-	if Tailor.beard_step(player) >= 2 and not bald:
+	if Tailor.beard_step(player) >= 2 and not bald and not seal:
 		who.append("beardl")
-	if player.worn.has("head"):
+	if player.worn.has("head") and not (seal and player.worn["body"] == "sealsuit") or seal and player.worn["body"] == "sealarmy":
 		who.append("hat")
 	var hand: String = player.equipped if not bare else "fists"
 	var guard := not bare and Shield.has(player)
@@ -5710,7 +5740,7 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 	var surface := world.lift_of(world.roof_of(world.cell_of(pos))) * WorldMap.LOW_H if lift > 0.5 else 0.0
 	var height := lift * WorldMap.LOW_H
 	if not pose in ["down", "sit", "ride", "scoot", "cycle", "horse"] and not _aboard:
-		var shrink := clampf(1.0 - maxf(0.0, height - surface) / 160.0, 0.5, 1.0) * float({"brute": 1.45, "zfat": 1.2, "zhulk": 2.5, "kid": 0.74, "kidl": 0.7, "zkid": 0.74, "zkidl": 0.7}.get(who[0], 1.0))
+		var shrink := clampf(1.0 - maxf(0.0, height - surface) / 160.0, 0.5, 1.0) * float({"brute": 1.45, "zfat": 1.2, "zhulk": 2.5, "zsubj": 2.5, "zheavy": 1.25, "kid": 0.74, "kidl": 0.7, "zkid": 0.74, "zkidl": 0.7}.get(who[0], 1.0))
 		_m.poly(_ellipse(ground - Vector2(-3, surface), 13.0 * shrink, 6.0 * shrink), Color(0, 0, 0, 0.38 * alpha))
 	var at := ground - Vector2(0, height)
 	var hurt := clampf(flash, 0.0, 1.0) * 0.6

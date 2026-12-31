@@ -400,7 +400,9 @@ func _breathe(delta: float) -> void:
 		return
 	var let := 1.0
 	var mask: String = p.worn.get("mask", "")
-	if mask == "gasmask":
+	if p.sealed():
+		let = 0.0
+	elif mask == "gasmask":
 		if filter > 0.0:
 			filter = maxf(0.0, filter - delta)
 			let = 0.0
@@ -417,7 +419,7 @@ func _breathe(delta: float) -> void:
 	if air > 25.0 and randf() < delta / 7.0:
 		Sfx.play("cough", p.position, -5.0)
 		p.world.make_noise(p.position, 170.0)
-	if air >= 100.0 and was < 100.0 and not infected and shield <= 0.0 and Difficulty.infect_pct > 0:
+	if air >= 100.0 and was < 100.0 and let > 0.0 and not infected and shield <= 0.0 and Difficulty.infect_pct > 0:
 		infected = true
 		virus = maxf(virus, 6.0)
 		p.message.emit("가슴이 타는 것 같다. 이 공기를 너무 오래 마셨다")

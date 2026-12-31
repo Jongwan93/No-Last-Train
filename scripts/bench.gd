@@ -60,6 +60,14 @@ const ROUNDS := {
 	"556": [15, 2, 1], "762": [12, 2, 1], "rifle": [8, 2, 1], "338": [5, 2, 1], "50": [4, 3, 2],
 }
 
+## 시제품 총의 탄: [갈래, 수, 드는 것, 설명]. 그 총을 가진 사람만 만들 줄 알아요
+const FEEDS := [
+	["cell", 12, {"battery": 2, "wire": 1, "part": 1}, "건전지를 한데 묶어 한 번에 쏟아지게 한다"],
+	["dart", 8, {"nails": 4, "painkiller": 1}, "바늘 속에 진통제를 진하게 졸여 넣는다"],
+	["cryo", 60, {"extinguisher": 1, "ducttape": 1}, "소화기 속의 냉매를 옮겨 담는다"],
+	["caseless", 24, {"powder": 2, "lead": 1, "glue": 1}, "화약을 본드로 굳혀 탄피 없이 뭉친다"],
+]
+
 ## 화살: [갈래, 수, 드는 것, 설명]
 const SHAFTS := [
 	["arrow", 6, {"plank": 1, "nails": 6, "bandage": 1}, "널을 가늘게 켜서 촉을 박고 천 깃을 단다. 맞히고 나서 도로 주울 수 있다"],
@@ -130,6 +138,10 @@ static func jobs(p: Player) -> Dictionary:
 		var r: Array = ROUNDS[ammo]
 		out["ammo"].append({"name": "%s %d발" % [Arsenal.AMMO[ammo]["name"], r[0]], "icon": "ammo:" + ammo, "cost": {"casing": r[0], "powder": r[1], "lead": r[2]}, "tools": ["press"], "bench": true,
 			"secs": 10.0, "sound": "clack", "note": "탄피에 화약과 납을 눌러 담는다", "done": func(_b: String) -> void: _make(p, "ammo:" + ammo, r[0])})
+	for a: Array in FEEDS:
+		if p.weapons.keys().any(func(id: String) -> bool: return Gear.WEAPONS[id].get("ammo", "") == a[0]):
+			out["ammo"].append({"name": "%s %d발" % [Arsenal.AMMO[a[0]]["name"], a[1]], "icon": "ammo:" + a[0], "cost": a[2], "bench": true, "secs": 14.0, "sound": "clack", "note": a[3],
+				"done": func(_b: String) -> void: _make(p, "ammo:" + a[0], a[1])})
 	for m: Array in MATERIALS:
 		out["mat"].append({"name": Gear.label(m[0]) + (" %d개" % m[1] if m[1] > 1 else ""), "icon": m[0], "cost": m[2], "tools": m[3], "bench": m[4], "secs": m[5], "sound": m[6], "loud": 260.0 if m[6] == "hammer" else 80.0,
 			"note": m[7], "weld": "welder" in m[3], "done": func(_b: String) -> void: _make(p, m[0], m[1])})

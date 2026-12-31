@@ -79,6 +79,7 @@ var story: Story                  # 한 가족의 쪽지와 숨은 산장
 var signals: Signals              # 멀리서 보이는 연기와 불빛
 var visits: Visits                # 은신처로 찾아오는 사람
 var storms: Storms                # 태풍, 홍수, 눈보라
+var strain: Strain
 var bonds: Bonds                  # 거점 사람들끼리의 관계
 var choices: Choices              # 어려운 선택
 var people: People                # 떠도는 사람, 갇힌 사람, 소굴
@@ -440,6 +441,12 @@ func _ready() -> void:
 	view.infants = infants
 	ambience.corpses = corpses
 	view.bodies = corpses
+	strain = Strain.new()
+	strain.world = world
+	strain.player = player
+	add_child(strain)
+	view.under.append(strain)
+	view.over.append(strain)
 	fire = Fire.new()
 	fire.main = self
 	fire.world = world

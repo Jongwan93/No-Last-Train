@@ -632,7 +632,7 @@ func bag(m) -> void:
 	p.become("다음", p.position); ok(p.armors.size() == 2 and p.wounds.is_empty() and not p.armors.has("watch"), "successor starts plain")
 	var seen := {}; var rng := RandomNumberGenerator.new(); rng.seed = 5
 	for i in 4000: for k in ["clothes", "desk", "locker", "guns", "arms", "fire", "tools"]: for it in Buildings.roll(rng, k, 0.5): seen[it] = seen.get(it, 0) + 1
-	for id in Gear.ARMORS: if not seen.has("a:" + id) and not id in ["ironpads", "ironshin", "fleece", "tirevest", "platevest", "potlid", "chainneck", "tapeglove", "furcoat", "furhat", "moccasins", "hidebag"]: ok(false, "never found: " + id)
+	for id in Gear.ARMORS: if not seen.has("a:" + id) and not id in ["ironpads", "ironshin", "fleece", "tirevest", "platevest", "potlid", "chainneck", "tapeglove", "furcoat", "furhat", "moccasins", "hidebag", "sealsuit", "sealarmy"]: ok(false, "never found: " + id)
 	ok(seen.has("a:watch"), "watches: %d" % seen["a:watch"])
 ## 시야: 앞은 보이고, 등 뒤와 벽 너머는 안 보이고, 바로 옆은 느껴져요. 보이지 않게 된 좀비는 서서히 사라져요
 func sight(m) -> void:
@@ -812,7 +812,7 @@ func arsenal(m) -> void:
 	for kind in ["pistol", "smg", "ar", "shotgun", "mg", "sniper", "launcher"]: ok(Arsenal.GUNS.values().any(func(g): return g[1] == kind), kind)
 	var found := {}
 	for place in Arsenal.WHERE: for id in Arsenal.WHERE[place]: found[id] = true; if not Arsenal.GUNS.has(id): bad.append(id)
-	ok(bad.is_empty() and Arsenal.GUNS.keys().all(func(id): return found.has(id) or id in ["bowself", "xbowscrap"]), "every gun lies somewhere: %s" % [Arsenal.GUNS.keys().filter(func(id): return not found.has(id))])
+	ok(bad.is_empty() and Arsenal.GUNS.keys().all(func(id): return found.has(id) or id in ["bowself", "xbowscrap"] or Proto.only_lab(id)), "every gun lies somewhere: %s" % [Arsenal.GUNS.keys().filter(func(id): return not found.has(id))])
 	p.aiming = true; p.aim_time = 2.0; p._aim_far = 400.0
 	for id in Arsenal.GUNS:
 		p.weapons = {id: 0}; p.equipped = id; p.off_hand = ""; p.mags = {id: 3}; p._act_cooldown = 0.0; p.kick = 0.0; p.drift = 0.0; p.reload_t = 0.0

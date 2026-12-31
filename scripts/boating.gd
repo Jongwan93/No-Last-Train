@@ -87,7 +87,7 @@ static func _drop_on(car: Vehicle) -> void:
 	if p.ghost or p.dead:
 		return
 	for z: Zombie in car.get_tree().get_nodes_in_group("zombies"):
-		if z.level != 0 or z.dozing or z.tied or z.kind in ["giant", "half"] or z.position.distance_to(car.position) > 150.0 or not deck(car.world, car.world.cell_of(z.position)):
+		if z.level != 0 or z.dozing or z.tied or (z.titan() or z.kind == "half") or z.position.distance_to(car.position) > 150.0 or not deck(car.world, car.world.cell_of(z.position)):
 			continue
 		if z.state != Zombie.State.CHASE and randf() < 0.5 or randf() > DROP:
 			continue

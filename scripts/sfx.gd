@@ -265,6 +265,10 @@ func _build() -> void:
 		var list: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "sounds.json"))
 		for id: String in list["one"]:
 			_sets[id] = range(int(list["one"][id])).map(func(i: int) -> AudioStream: return file("%s_%d" % [id, i], false)).filter(func(x: AudioStream) -> bool: return x != null)
+	if not _sets.has("zap") and FileAccess.file_exists(DIR + "sounds_lab.json"):      # 지하 연구소의 소리 (tools/sound/lab.py)
+		var more: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "sounds_lab.json"))
+		for id: String in more["one"]:
+			_sets[id] = range(int(more["one"][id])).map(func(i: int) -> AudioStream: return file("%s_%d" % [id, i], false)).filter(func(x: AudioStream) -> bool: return x != null)
 	Sounds.build(self)
 	_streams["whoosh"] = _stream(_whoosh(0.2, 0.5), 0.3)
 	_streams["climb"] = _stream(_mix(_noise(0.3, 1.0, 0.12), _tone(0.12, 180.0, 120.0, 2.0), 0.4), 0.35)
