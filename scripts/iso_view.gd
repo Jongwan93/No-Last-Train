@@ -158,6 +158,10 @@ func _ready() -> void:
 		both.set_shader_parameter("words", Art.words)
 		material = both
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	sun = Sunshine.new()
+	sun.view = self
+	sun.world = world
+	add_child(sun)
 	world.changed.connect(_forget)
 	world.sector_loaded.connect(_forget_near)
 	world.changed.connect(sight.forget)
@@ -185,6 +189,9 @@ uniform sampler2D words : filter_linear_mipmap;
 varying vec4 own;
 void vertex() { own = COLOR; }
 void fragment() { if (UV.x > 29.5) COLOR = own * texture(words, UV - vec2(30.0, 0.0)); else if (UV.x > 27.5) COLOR = own * texture(hand, UV - vec2(28.0, 0.0)); else if (UV.x > 25.5) COLOR = own * texture(armed, UV - vec2(26.0, 0.0)); else if (UV.x > 23.5) COLOR = own * texture(mark, UV - vec2(24.0, 0.0)); else if (UV.x > 21.5) COLOR = own * texture(civil, UV - vec2(22.0, 0.0)); else if (UV.x > 19.5) COLOR = own * texture(sight, UV - vec2(20.0, 0.0)); else if (UV.x > 17.5) COLOR = own * texture(harbor, UV - vec2(18.0, 0.0)); else if (UV.x > 15.5) COLOR = own * texture(street, UV - vec2(16.0, 0.0)); else if (UV.x > 13.5) COLOR = own * texture(base, UV - vec2(14.0, 0.0)); else if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
+
+
+var sun: Sunshine                 # 해와 그림자
 
 
 ## 쓰러져 있는 것들의 자리 (까마귀가 모여요)
@@ -700,6 +707,7 @@ func _draw_storey() -> void:
 	_draw_corpses()
 	for u: Node in under:
 		u.draw_on(self)
+	sun.beams(self, r, world.floors.bid)
 	_flush()
 	_draw_shade()
 	rooms.draw_fog()
@@ -829,6 +837,11 @@ func _draw_layer() -> void:
 	Upkeep.draw(self)
 	Nightwatch.glow(self)
 	_flush()
+	sun.draw(self)
+	if _open >= 0 and world.floors.now == 0:
+		_m = _batch
+		sun.beams(self, Buildings.rect_of(world.buildings[_open]), _open)
+		_flush()
 	_draw_drops()
 	if world.floors.now == 0:
 		_draw_shade()
@@ -3050,6 +3063,16 @@ func _ivy_bit(art: Array, a: Vector2, b: Vector2, z: float, la: float, lb: float
 			_m.cols[n - k] = Color(col, col.a * fade)
 
 
+## 땅의 칸 cell 위로 솟은 자리 at(화면 좌표)이 앞의 건물에 안 가려져 있는지
+func clear_at(cell: Vector2i, at: Vector2) -> bool:
+	for i in range(1, 14):
+		var c := cell + Vector2i(i, i)
+		var n := world.roof_of(c)
+		if n > 0 and n < 200 and world.iso_t(c.x + 0.5, c.y + 0.5).y - WorldMap.height_of(n) < at.y:
+			return false
+	return true
+
+
 ## 도시의 전기가 살아 있을 때 켜지는 가로등들. 가까운 것부터 (빛은 main.gd가 비춰요)
 var _lamps: Array[Vector2i] = []
 var _lamps_t := 0.0
@@ -3085,14 +3108,19 @@ func _draw_curb(x: int, y: int, pts: PackedVector2Array) -> void:
 			_m.line(p, q, Color(0, 0, 0, 0.38), 2.0)      # 턱의 그늘
 
 
-## 건물 그림자. 해는 왼쪽 뒤에서 비쳐서, 건물의 오른쪽(+x) 땅에 그늘이 져요.
+## 벽 밑의 어스름: 건물과 맞닿은 땅은 하늘이 덜 보여서 조금 어두워요. 해가 만드는 그림자는 sunshine.gd가 따로 얹어요
 func _draw_shadow(x: int, y: int, pts: PackedVector2Array) -> void:
-	for far in range(1, 5):
-		var tall := world.roof_of(Vector2i(x - far, y))
-		if tall > 0:
-			if tall >= far and tall < 200:
-				_m.poly(pts, Color(0.02, 0.03, 0.07, 0.3))
-			return
+	for i in 4:
+		var dir: Vector2i = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][i]
+		var tall := world.roof_of(Vector2i(x, y) + dir)
+		if tall <= 0 or tall >= 200:
+			continue
+		var a := pts[i]
+		var b := pts[(i + 1) % 4]
+		var into := (pts[(i + 3) % 4] - a) * 0.8
+		var dark := Color(0.02, 0.025, 0.05, 0.4)
+		var none := Color(dark, 0.0)
+		_m.poly_c(PackedVector2Array([a, b, b + into, a + into]), PackedColorArray([dark, dark, none, none]))
 
 
 ## 길바닥의 무늬: 인도 이음매, 중앙선, 횡단보도, 쓰레기, 오래된 핏자국 (칸 좌표로 정해져서 늘 같은 자리예요)
@@ -3912,7 +3940,7 @@ func _draw_tree(cell: Vector2i, alpha: float) -> void:
 	var h := Region._hash(cell.x, cell.y)
 	var k := 0.85 + float(h % 40) / 100.0
 	var foot := _iso_t(cell.x + 0.5, cell.y + 0.5)
-	_m.poly(_ellipse(foot + Vector2(4, 2), 20.0 * k, 9.0 * k), Color(0, 0, 0, 0.28 * alpha))
+	_m.poly(_ellipse(foot + Vector2(2, 1), 13.0 * k, 6.0 * k), Color(0, 0, 0, 0.26 * alpha))
 	var look := _tree_look(cell)
 	if not look.is_empty():
 		_m.sprite(look[0], foot.round() if look[3] else foot, Color(look[1], alpha), look[2])
@@ -5059,6 +5087,8 @@ func _dim_from(from: int, k: float) -> void:
 		_m.cols[i] = Color(c.r * k, c.g * k, c.b * k, c.a)
 
 
+var _in_shade := 0.0                 # 지금 그리는 이가 건물 그늘에 든 정도
+
 func _draw_actor(node: Node2D, how := {}) -> void:
 	var from := _m.cols.size()
 	var first := _m.pts.size()
@@ -5072,7 +5102,10 @@ func _draw_actor(node: Node2D, how := {}) -> void:
 		if how["skin"][2]:
 			_dim_from(from, 0.5 - 0.3 * _dusk())
 	else:
+		_in_shade = lerpf(node.get_meta("shade", 0.0), sun.shade_at(node.position) if node.get("level") in [null, 0] else 0.0, 0.14)
+		node.set_meta("shade", _in_shade)
 		_draw_actor_full(node)
+		_dim_from(from, 1.0 - 0.3 * _in_shade)          # 건물 그늘에 들어서면 몸도 어두워져요
 		if storms != null:
 			storms.wade(self, node, from)
 		if node != player and node.get("level") in [null, 0]:
@@ -5877,7 +5910,7 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 	var height := lift * WorldMap.LOW_H
 	if not pose in ["down", "sit", "ride", "scoot", "cycle", "horse"] and not _aboard:
 		var shrink := clampf(1.0 - maxf(0.0, height - surface) / 160.0, 0.5, 1.0) * float({"brute": 1.45, "zfat": 1.2, "zhulk": 2.5, "zsubj": 2.5, "zheavy": 1.25, "kid": 0.74, "kidl": 0.7, "zkid": 0.74, "zkidl": 0.7}.get(who[0], 1.0))
-		_m.poly(_ellipse(ground - Vector2(-3, surface), 13.0 * shrink, 6.0 * shrink), Color(0, 0, 0, 0.38 * alpha))
+		_m.poly(_ellipse(ground - Vector2(0, surface), 10.0 * shrink, 4.6 * shrink), Color(0, 0, 0, 0.3 * alpha))
 	var at := ground - Vector2(0, height)
 	var hurt := clampf(flash, 0.0, 1.0) * 0.6
 	# 겨눈 채 걸을 때: 윗몸은 겨눈 자세 그대로고, 다리는 실제로 가는 쪽으로 디뎌요 (뒷걸음, 옆걸음)
@@ -5885,6 +5918,8 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 		_tread(tread)
 	var legs: Array = Art.tread(look, tread.get_meta("go", 0), tread.get_meta("stride", 0.0)) if tread != null and moving else []
 	var f := Art.frame(who[0], look, ph, moving and legs.is_empty(), fast, pose, t, _time)
+	if not _aboard and _waist <= 0.0 and height - surface < 30.0 and not pose in ["ride", "scoot", "cycle", "horse"]:
+		_cast_shadow(who, f, legs, pos, ground - Vector2(0, surface), alpha, big)
 	for lay: Array in legs:
 		var c := tint[lay[0]].lerp(Color(1.0, 0.3, 0.25), hurt)
 		c.a = alpha
@@ -5900,6 +5935,19 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 				c = c.lerp(Color(1.0, 0.3, 0.25), hurt)
 			c.a = alpha * (0.88 if one == "w_riot" else 1.0)      # 방패 너머가 비쳐요
 			_m.sprite(lay[1] if _waist <= 0.0 else _above(lay[1], _waist), at, c, big)
+
+
+## 몸 모양 그대로 땅에 눕는 그림자. 낮에는 해의 반대쪽으로, 밤에는 가까운 등불의 반대쪽으로 누워요
+func _cast_shadow(who: Array, f: Array, legs: Array, pos: Vector2, foot: Vector2, alpha: float, big: float) -> void:
+	for one: Array in sun.casts(pos, _in_shade):
+		var col := Color(0.01, 0.015, 0.04, one[1] * alpha)
+		for lay: Array in legs:
+			Sunshine.lay(_m, lay[1], foot, one[0], col, big)
+		for w: String in who:
+			for lay: Array in Art.layers(w, f[0], f[1]):
+				if not legs.is_empty() and w == "human" and (lay[0] == 2 or lay[0] == 3):
+					continue
+				Sunshine.lay(_m, lay[1], foot, one[0], col, big)
 
 
 ## 사람 모양 하나를 그려요. 플레이어와 좀비, 손님이 같이 써요.

@@ -11,6 +11,7 @@ var cycle: DayCycle
 var night_tint: CanvasModulate
 var lamp: PointLight2D
 var torch: PointLight2D           # 손전등과 전조등
+var glare: Glare                   # 총구의 불빛, 등불의 빛무리, 빛줄기
 var mood: Mood
 var weather: Weather              # 비, 눈, 천둥번개
 var sleep: Sleep                  # 잠자기
@@ -549,6 +550,9 @@ func _ready() -> void:
 	add_child(ranch)
 	ranch.notice.connect(func(text: String) -> void: hud.show_message(text, 5.0))
 	add_child(view)
+	glare = Glare.new()
+	glare.world = world
+	add_child(glare)
 
 	cam = Camera2D.new()
 	cam.zoom = Vector2.ONE * ZOOM
@@ -804,7 +808,7 @@ func _process(delta: float) -> void:
 	var day_light: Color = [Color(1.0, 1.0, 1.0), Color(1.04, 1.01, 0.96), Color(1.04, 0.99, 0.93), Color(0.96, 0.99, 1.05)][cycle.season()]
 	# 비나 눈이 오는 날은 하늘이 흐려서 어둑하고, 번개가 치면 온 동네가 잠깐 환해져요.
 	day_light *= Color.WHITE.lerp(Color(0.86, 0.9, 0.96) if world.snowing() else Color(0.68, 0.74, 0.82), world.rain)
-	night_tint.color = day_light.lerp(Color(0.085, 0.09, 0.115) if world.deep else Color(0.13, 0.155, 0.25), world.darkness).lerp(Color(1.05, 1.12, 1.25), weather.flash * weather.flash * 0.85)
+	night_tint.color = day_light.lerp(Color(0.085, 0.09, 0.115) if world.deep else Color(0.19, 0.225, 0.355), world.darkness).lerp(Color(1.05, 1.12, 1.25), weather.flash * weather.flash * 0.85)
 	var shine := 1.0 - 0.7 * midway.glare      # 둘레가 환하면 내 불빛은 묻혀요
 	lamp.energy = world.darkness * 0.55 * shine
 	lamp.texture_scale = 2.6 * player.perk_f("lamp", 1.0)
@@ -812,19 +816,27 @@ func _process(delta: float) -> void:
 	# 손전등은 바라보는 쪽을 비춰요. 탈것의 전조등은 더 멀리 가요.
 	var beam := Vector2(player.look.x, player.look.y * 0.5)
 	var driving := player.vehicle != null and not player.vehicle.kind in ["bicycle", "horse", "handcar"]
-	torch.energy = world.darkness * (1.5 if driving else 1.25) * shine if player.has_light() else 0.0
+	torch.energy = world.darkness * (1.25 if driving else 0.7 if world.deep else 0.95) * shine if player.has_light() else 0.0
 	torch.texture_scale = (7.0 if driving else 5.0) * player.perk_f("lamp", 1.0) * (1.3 if player.lamp_on_gun() else 1.0)
 	torch.position = lamp.position
 	if beam != Vector2.ZERO:
 		torch.rotation = lerp_angle(torch.rotation, beam.angle(), minf(1.0, delta * 14.0))
 	mood.refresh(cam, world.fog, world.darkness * (1.0 - 0.7 * midway.glare))
 	mood.fall(cam, world, _roof_over_me())
+	mood.sky(view.sun, world, torch)
 	_ash = move_toward(_ash, world.ash_near(world.cell_of(player.position)), delta * 0.25)
 	mood.smother(_ash)
 	mood.eyes(sleep.lids)
 	_update_home_lamps()
 	_update_street_lamps()
 	_update_room_lamps()
+	view.sun.lamps.clear()
+	for all: Array[PointLight2D] in [street_lamps, home_lamps, room_lamps, [fire_lamp] as Array[PointLight2D], fire.lamps if fire != null else [] as Array[PointLight2D]]:
+		for l in all:
+			if l.enabled and l.energy > 0.05:
+				view.sun.lamps.append([l.position, 128.0 * l.texture_scale, l.energy, l.color, l.get_meta("head", Vector2.INF)])
+	view.sun.update(cycle.clock)
+	glare.update(delta, view.sun.lamps, torch, clampf(world.fog + world.rain * 0.6, 0.0, 1.0))
 
 
 ## 내가 들어가 있는 건물의 자리. 밖이나 옥상이면 빈 네모
@@ -901,12 +913,13 @@ func _update_street_lamps() -> void:
 	var fairs := crossing.lights() + midway.lights() + funfair.lights() + Lanterns.lights(world, player.position) + Fixture.lights(world, player) if world.darkness > 0.05 and world.floors.now == 0 else ([] as Array[Array])
 	for i in STREET_LAMPS:
 		var l := street_lamps[i]
+		l.set_meta("head", Vector2.INF)
 		if world.deep:
 			l.enabled = i < below.size() and below[i][0].distance_squared_to(player.position) < 1500.0 * 1500.0
 			if l.enabled:
 				l.position = world.iso(below[i][0]) - Vector2(0, 30)
 				l.color = below[i][1]
-				l.energy = below[i][2]
+				l.energy = below[i][2] * 0.68
 				l.texture_scale = below[i][3]
 			continue
 		if i < fairs.size():
@@ -929,6 +942,8 @@ func _update_street_lamps() -> void:
 		if l.enabled:
 			var look := {} if i < flood.size() else view.street_look(on[i])
 			l.position = world.iso(world.center_of(on[i])) - Vector2(0, minf(34.0, look.get("up", 34) * 0.4))
+			var bulb := Streets.head(world, on[i], look)
+			l.set_meta("head", bulb if view.clear_at(on[i], bulb) else Vector2.INF)
 			l.energy = world.darkness * (1.15 if i < flood.size() else 0.95)
 			l.texture_scale = 3.2 if i < flood.size() else float(look.get("wide", 2.3))
 			l.color = Color(0.86, 0.94, 1.0) if i < flood.size() else Color(String(look.get("light", "ffd68f")))
@@ -1976,17 +1991,7 @@ func _setup_night_look() -> void:
 	night_tint = CanvasModulate.new()
 	add_child(night_tint)
 
-	# 가운데가 밝고 가장자리로 갈수록 사라지는 둥근 빛
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1, 1, 1, 1))
-	grad.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = grad
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 256
-	tex.height = 256
+	var tex := Glare.pool_texture()
 	lamp = PointLight2D.new()
 	lamp.texture = tex
 	lamp.texture_scale = 2.6
@@ -2022,7 +2027,7 @@ func _setup_night_look() -> void:
 		add_child(l)
 	torch = PointLight2D.new()
 	torch.texture = Mood.cone_texture()
-	torch.color = Color(1.0, 0.95, 0.82)
+	torch.color = Color(1.0, 0.9, 0.7)
 	torch.energy = 0.0
 	add_child(torch)
 

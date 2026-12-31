@@ -387,6 +387,17 @@ static func draw_thing(v: IsoView, cell: Vector2i, t: String, look: Dictionary) 
 	glow(v, id, foot)
 
 
+## 등이 달린 자리 (화면 좌표). 빛무리를 여기에 띄워요 (glare.gd)
+static func head(w: WorldMap, cell: Vector2i, look: Dictionary) -> Vector2:
+	var out := Vector2.ZERO
+	for d in WAY:
+		var c := cell + d
+		if w.tile_at(c) == "." and not w.is_sidewalk(c.x, c.y):
+			out = Vector2(d) * float(look.get("out", 0.0))
+			break
+	return w.iso(w.center_of(cell) + out * WorldMap.TILE) - Vector2(0, float(look.get("up", 84.0)))
+
+
 ## 빛나는 곳: 도시에 전기가 있으면 밤에 환하고, 끊기면 꺼져 있어요
 static func glow(v: IsoView, id: String, at: Vector2, alpha := 1.0) -> void:
 	var on := shine(v)

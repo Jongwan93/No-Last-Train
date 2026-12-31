@@ -5,7 +5,7 @@ extends CanvasLayer
 
 const CODE := "
 shader_type canvas_item;
-uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
+uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform vec2 origin = vec2(0.0);      // 화면 왼쪽 위가 가리키는 월드 위치 (안개가 땅에 붙어 있게)
 uniform vec2 span = vec2(1280.0, 720.0);
 uniform float fog = 0.0;
@@ -22,6 +22,9 @@ uniform float slant = 0.1;            // 바람에 비스듬한 정도
 uniform vec2 room_at = vec2(0.0);     // 내가 들어가 있는 건물의 뒤쪽 모서리 (화면 왼쪽 위에서 잰 자리)
 uniform vec2 room = vec2(0.0);        // 그 건물의 칸 수. 0이면 밖이에요
 uniform vec2 tile = vec2(64.0, 32.0);
+uniform float gold = 0.0;             // 아침저녁의 금빛
+uniform float sunny = 0.0;            // 해가 비치는 정도 (구름 그늘이 흘러가요)
+uniform float mist = 0.0;             // 땅에 깔린 옅은 안개. 등불 가까이에서는 빛을 머금어요
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float noise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -52,13 +55,47 @@ float flakes(vec2 p, float cell, float speed, float seed) {
 	vec2 at = vec2(0.25) + 0.5 * vec2(hash(mod(i, 397.0) + seed + 3.7), r);
 	return step(1.0 - rain * 0.8, r) * smoothstep(1.0, 0.35, length((fract(p / cell) - at) * cell) / (cell * 0.07));
 }
+// 화면을 줄여 둔 그림에서 번진 색을 가져와요. 네 군데를 섞어서 네모난 자국을 없애요
+vec3 soft(vec2 uv, float l, vec2 px) {
+	vec2 d = px * exp2(l) * 0.5;
+	return (textureLod(screen, uv + d, l).rgb + textureLod(screen, uv - d, l).rgb
+		+ textureLod(screen, uv + vec2(d.x, -d.y), l).rgb + textureLod(screen, uv + vec2(-d.x, d.y), l).rgb) * 0.25;
+}
 void fragment() {
-	vec3 c = texture(screen, SCREEN_UV).rgb;
+	vec3 c = textureLod(screen, SCREEN_UV, 0.0).rgb;
+	vec3 near = soft(SCREEN_UV, 1.0, SCREEN_PIXEL_SIZE);
+	vec3 b3 = soft(SCREEN_UV, 3.0, SCREEN_PIXEL_SIZE);
+	vec3 b4 = soft(SCREEN_UV, 4.0, SCREEN_PIXEL_SIZE);
+	vec3 b5 = soft(SCREEN_UV, 5.0, SCREEN_PIXEL_SIZE);
+	vec3 b6 = soft(SCREEN_UV, 6.0, SCREEN_PIXEL_SIZE);
+	c += (c - near) * 0.35;                                       // 가장자리를 또렷하게
+	// 빛이 공기에 번져요. 낮에는 아주 밝은 것만, 밤에는 등불마다 넓게
+	vec3 day_glow = max(near - 0.78, 0.0) * 0.25 + max(b3 - 0.7, 0.0) * 0.5 + max(b4 - 0.62, 0.0) * 0.5;
+	vec3 night_glow = b3 * smoothstep(0.10, 0.55, max(b3.r, b3.g)) * 0.16 + b4 * smoothstep(0.08, 0.5, max(b4.r, b4.g)) * 0.16
+		+ b5 * smoothstep(0.06, 0.4, max(b5.r, b5.g)) * 0.17 + b6 * smoothstep(0.05, 0.4, max(b6.r, b6.g)) * 0.15;
+	c = max(c, 0.0) + mix(day_glow, night_glow, dark);
+	vec2 here = UV * span;
+	float open_sky = room.x > 0.0 ? 1.0 - inside(here) : 1.0;
+	if (sunny > 0.02) {
+		vec2 w = (origin + here) * vec2(1.0, 2.0);
+		float n = noise(w / 980.0 + vec2(TIME * 0.018, TIME * 0.006)) * 0.62 + noise(w / 410.0 + vec2(TIME * 0.026, 0.0)) * 0.38;
+		c *= 1.0 - 0.24 * sunny * open_sky * smoothstep(0.5, 0.72, n);
+	}
+	if (mist > 0.01) {
+		vec2 w = (origin + here) * vec2(1.0, 2.0);
+		float n = noise(w / 330.0 + vec2(TIME * 0.045, TIME * 0.01)) * 0.6 + noise(w / 120.0 - vec2(TIME * 0.03, 0.0)) * 0.4;
+		float a = mist * open_sky * smoothstep(0.32, 0.85, n) * mix(0.55, 1.0, smoothstep(0.1, 0.5, length(UV - 0.5)));
+		vec3 air = mix(mix(vec3(0.72, 0.75, 0.78), vec3(0.98, 0.86, 0.70), gold), vec3(0.075, 0.095, 0.15), dark) + (b5 * 0.7 + b6 * 0.8) * dark;
+		c = mix(c, air, a);
+	}
 	c = 1.0 - pow(1.0 - min(c, 1.0), vec3(mix(bright, 1.0, dark)));   // 밝은 곳은 덜, 어두운 곳은 더 밝혀요
 	float g = dot(c, vec3(0.299, 0.587, 0.114));
-	c = mix(c, vec3(g), fade);
+	c = mix(c, vec3(g), fade - 0.1 * (1.0 - dark));
+	c *= mix(mix(vec3(0.90, 0.97, 1.13), vec3(1.0), dark), vec3(1.05, 1.01, 0.94), smoothstep(0.08, 0.62, g));      // 그늘은 푸르게, 볕은 따뜻하게
+	c *= mix(vec3(1.0), vec3(1.10, 0.98, 0.84), gold * (1.0 - dark) * 0.8);
+	c += vec3(0.30, 0.15, 0.04) * gold * (1.0 - dark) * open_sky * 0.34 * pow(1.0 - UV.x, 2.0) * (1.0 - 0.5 * UV.y);       // 낮은 해가 왼쪽에서 비껴 들어요
 	c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);                 // 대비를 조금 올려요
-	c *= mix(vec3(1.02, 1.01, 0.98), vec3(0.88, 0.96, 1.08), dark);
+	c *= mix(vec3(1.02, 1.01, 0.98), mix(vec3(0.86, 0.96, 1.12), vec3(1.05, 1.0, 0.92), smoothstep(0.12, 0.5, g)), dark);      // 밤: 어둠은 푸르고 불빛은 따뜻해요
 	if (fog > 0.01) {
 		vec2 w = (origin + UV * span) * vec2(1.0, 2.0);
 		float n = noise(w / 420.0 + vec2(TIME * 0.035, 0.0)) * 0.6 + noise(w / 150.0 - vec2(TIME * 0.05, TIME * 0.02)) * 0.4;
@@ -135,6 +172,15 @@ func refresh(cam: Camera2D, fog: float, dark: float) -> void:
 	_mat.set_shader_parameter("span", span)
 	_mat.set_shader_parameter("fog", fog)
 	_mat.set_shader_parameter("dark", dark)
+
+
+## 하늘의 빛: 해의 자리, 구름 그늘, 땅에 깔린 안개
+func sky(sun: Sunshine, world: WorldMap, _torch: PointLight2D) -> void:
+	var out := not world.deep and not world.aboard
+	_mat.set_shader_parameter("gold", sun.gold() if out else 0.0)
+	_mat.set_shader_parameter("sunny", sun.force)
+	var dawn := 1.0 - smoothstep(0.02, 0.16, sun.turn())
+	_mat.set_shader_parameter("mist", (maxf(0.34 * dawn, 0.36 * world.darkness) + 0.12 * world.rain) if out else 0.14 * world.darkness)
 
 
 ## 불탄 마을의 공기 (0 ~ 1)
