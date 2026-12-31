@@ -16,7 +16,7 @@ func tracks(m) -> void:
 	ok(w.tracks.size() > n and w.tracks[-1][6] and a.health < a.max_health * 0.5, "but blood shows"); m.woods._told.clear(); p.position = w.tracks[-1][0]; ok(m.woods.read(p).contains("핏방울"), "and tells")
 	for i in 9000: if a.state != Animal.State.DEAD: a._moved(a.position + Vector2(8 if i / 20 % 2 else -8, 0), Vector2.RIGHT, 60.0)
 	ok(a.state == Animal.State.DEAD, "it bleeds out in the end"); ok(w.tracks.size() <= Woods.MOST, "not without end: %d" % w.tracks.size())
-	for i in 9: for j in 9: w.set_tile(o + Vector2i(i - 1, j - 1), ",")
+	for i in 24: for j in 24: w.set_tile(o + Vector2i(i - 14, j - 8), ",")          # 어느 쪽에서 오든 흙을 밟게 넓게 깔아요
 	var b = m.wildlife.make("gorani", w.center_of(o + Vector2i(7, 7)), 78, {}); w.tracks.clear(); var herd: Array[Animal] = [b]; Woods.trail(w, b.position - Vector2(700, 100), herd)
 	ok(w.tracks.size() > 3, "a trail leads to them: %d" % w.tracks.size()); if w.tracks.size() > 1: ok(w.tracks[-1][0].distance_to(b.position) < w.tracks[0][0].distance_to(b.position) and w.tracks[-1][3] > w.tracks[0][3], "fresher as it nears")
 	w.now += 99999.0; m.woods.tick(0.5); ok(w.tracks.is_empty(), "gone in time")

@@ -8,7 +8,7 @@ const LAST := 8.0                 # 독이 도는 시간
 const BITE := 7.5                 # 1초마다 깎이는 체력
 const DROP := 3.0                 # 심장이 멎기까지
 const EDGED: Array[String] = ["blade", "spear", "axe"]
-const TOUGH: Array[String] = ["brute", "giant"]      # 급소도 심장도 잘 안 듣는 덩치들
+const TOUGH: Array[String] = ["brute", "giant", "heavy", "subject"]      # 급소도 심장도 잘 안 듣는 덩치들
 
 
 ## 손에 든 날붙이에 발라요

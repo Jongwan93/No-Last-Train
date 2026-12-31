@@ -35,6 +35,7 @@ func walk(m) -> void:
 	var w = m.world; var g: Vector2i = w.plan.crossing; var y0 := g.y * 64
 	for i in 4: w.focus(w.center_of((g + Vector2i(i, 0)) * 64 + Vector2i(32, 32))); await wait(0.2)
 	clear_out(m); var blocked := 0; var leaks := 0; var wet := 0
+	w.focus(w.center_of(g * 64 + Vector2i(32, 32)))          # 끝까지 갔다가 돌아왔으니 첫 구역을 다시 불러와요
 	for x in range(g.x * 64 + 44, Region.TW):
 		w.focus(w.center_of(Vector2i(x, y0 + 32))) if x % 64 == 0 else null
 		var free := 0

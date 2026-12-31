@@ -96,7 +96,7 @@ func venom(main) -> void:
 	ok(all_of("medic", ["nerve_cut", "quiet_end"]), "vitals first"); z = foe(Vector2(24, 0), "walker", false); swing("knife", [z]); ok(z.stun >= 4.0, "frozen: %.1f" % z.stun); z.free()
 	z = foe(Vector2(24, 0)); swing("knife", [z]); ok(z.stun < 1.0, "not when it sees me"); z.free()
 	z = foe(Vector2(24, 0)); z.floored = 2.0; var left: Array = swing("knife", [z]); ok(left[0] == 9999.0 and p.stamina < 72.0, "floored, finished: %.0f" % p.stamina)
-	for kind in ["brute", "giant"]: z = foe(Vector2(24, 0), kind); z.floored = 2.0; ok(swing("knife", [z])[0] < 900.0, kind + " holds"); z.free()
+	for kind in ["brute", "giant", "heavy", "subject"]: z = foe(Vector2(24, 0), kind); z.floored = 2.0; ok(swing("knife", [z])[0] < 900.0, kind + " holds"); z.free()
 	# 독: 달이고, 바르고, 벤다
 	ok(grab(p, "medic", "herb_poison") and brews.call().size() == 2, "knows how to brew"); p.stuff = {"badcap": 2, "glassbottle": 1}; p.moving = false; p._act_cooldown = 0.0; var no: String = Bench.start(p, brews.call()[0], "", false); ok(no == "" and p.working(), "over a fire " + no); for i in 200: p._work_chore(0.1)
 	p.moving = true; ok(p.stuff.get("venom", 0) == 1 and p.stuff.get("badcap", 0) == 0, "a bottle of it: %s" % [p.stuff])
@@ -107,7 +107,7 @@ func venom(main) -> void:
 	z = foe(Vector2(24, 0)); swing("bat", [z]); ok(p.sick.is_empty(), "the bat is clean"); z.free(); ok(grab(p, "medic", "numbing"), "numbing"); p.venom = {"knife": 12}; z = foe(Vector2(24, 0)); swing("knife", [z]); ok(z.snag_t >= 7.9 and is_equal_approx(z.snag_k, 0.5), "half as fast"); z.free(); tick.call(0.1); ok(p.sick.is_empty(), "gone, forgotten")
 	ok(grab(p, "medic", "heart_stop"), "the last of it"); p.stuff = {"venom": 1}; p.equipped = "knife"; Items.use(p, "venom"); ok(p.venom == {"knife": 6}, "half a bottle's worth")
 	z = foe(Vector2(24, 0), "walker", false); swing("knife", [z]); tick.call(2.5); ok(Melee._up(z), "still standing"); tick.call(1.0); ok(not Melee._up(z), "then the heart stops")
-	z = foe(Vector2(24, 0), "brute", false); swing("knife", [z]); tick.call(4.0); ok(Melee._up(z), "not a brute's"); z.free(); p.sick.clear()
+	for kind in ["brute", "heavy", "subject"]: z = foe(Vector2(24, 0), kind, false); swing("knife", [z]); tick.call(4.0); ok(Melee._up(z), "not a %s's" % kind); ok(kind != "subject" or z.stun < 1.0, "nor frozen"); z.free(); p.sick.clear()
 	z = foe(Vector2(24, 0)); p.venom = {"knife": 1}; swing("knife", [z]); ok(p.venom.is_empty() and p.sick.size() == 1, "worn off the blade"); p.become("새사람", p.position); ok(p.sick.is_empty(), "a new person starts clean"); z.free()
 func _vital() -> float: grab(p, "medic", "vital_spot"); return one("knife", Vector2(24, 0), "walker", false)
 func spear(main) -> void:

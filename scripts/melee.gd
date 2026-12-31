@@ -171,7 +171,7 @@ static func _strike(p: Player, z: Node2D, s: String, dmg: float, dir: Vector2, r
 			z.slow(3.0, p.arm_f("slow", 1.0, s))
 		if p.arm_f("daze", 0.0, s) > 0.0 and not z.titan():
 			z.stun = maxf(z.stun, p.arm_f("daze", 0.0, s))
-		if blind and p.perk_f("paralyze", 0.0) > 0.0 and kind != "giant":
+		if blind and p.perk_f("paralyze", 0.0) > 0.0 and not z.titan():
 			z.stun = maxf(z.stun, p.perk_f("paralyze", 0.0))      # 신경 끊기
 	Venom.touch(p, z, id, blind)
 	var far := p.arm_f("push", 0.0, s) + (75.0 if full and p.arm_f("full", 1.0, s) > 1.0 else 0.0)
