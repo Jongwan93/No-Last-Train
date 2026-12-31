@@ -247,6 +247,8 @@ func hurt(amount: float, from_pos: Vector2 = Vector2.INF, _alert: bool = true) -
 		if camp.is_finite() and not has_meta("lair"):
 			get_tree().call_group("bounty", "on_camp_kill")
 		Sfx.play("hurt", position)
+		if has_meta("siege"):
+			get_tree().call_group("forts", "raider_down", self)
 		get_tree().call_group("fx_view", "corpse", position, look, "raider")
 		queue_free()
 		return

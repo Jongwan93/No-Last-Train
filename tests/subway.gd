@@ -234,7 +234,7 @@ func guests(m) -> void:
 		p.position = w.center_of(k * 64 + Vector2i(58, 33)); await wait(0.6); ok(F.gate_open(k), "the far gate lets me through"); p.position = w.center_of(k * 64 + Vector2i(63, 33)); await wait(1.0); ok(not F.inside(k, p.position), "out the other side")
 		ok(F.bearing(Vector2(w.center_of(over * 64)), F.gate_at(k)).contains("조금"), "directions go by the street above")
 		F.besiege(k); var n: int = m.zombies.get_children().filter(func(z): return z.has_meta("siege")).size(); ok(n >= 8, "they come down the line (%d)" % n); clear_out(m)
-		F.here[k]["kills"] = 0; F.of(k)["siege"] = 0.0; w.soft_wards.erase(k); F.fall(k, 3); F.here.erase(k); F._ruin(k); ok(w.walkable(f["gate"][0], 0) and w.walkable(f["back"][0], 0), "after the end the way is open"); ok(w.zone_of(f["gate"][0] + Vector2i(5, 0)) < 0, "and not safe")
+		F.here[k]["kills"] = 0; F.of(k)["siege"] = 0.0; F.fall(k, 3); F.here.erase(k); F._ruin(k); ok(w.walkable(f["gate"][0], 0) and w.walkable(f["back"][0], 0), "after the end the way is open"); ok(w.zone_of(f["gate"][0] + Vector2i(5, 0)) < 0, "and not safe")
 ## 궤도차가 달릴 선로: 구역마다 이어지고, 갈림길에서 고르고, 한쪽 선로는 거의 어디나 살아 있어요
 func rails(m) -> void:
 	var w = m.world; var p: Region = w.plan; var bad := 0; var ends := 0; var n := 0; var forks := 0

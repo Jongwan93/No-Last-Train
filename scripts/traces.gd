@@ -96,6 +96,7 @@ const THINGS := {
 	"mrail": {"name": "난간", "solid": true, "fixed": true, "sheer": true, "turn": true}, "msign": {"name": "지하철 입구", "solid": true, "fixed": true, "sheer": true, "turn": true},
 	"manhole": {"flat": true, "fixed": true},
 	# 지하 연구소 (lab.gd): 마룻바닥의 뚜껑, 나선 계단의 난간, 카드로 여는 쇠문
+	"hive": {"name": "벌통", "solid": true, "fixed": true},      # refuge.gd
 	"labtrap": {"flat": true, "fixed": true}, "labrail": {"name": "난간", "solid": true, "fixed": true, "sheer": true},
 	"labgate": {"name": "두꺼운 철문", "solid": true, "high": true, "up": 88.0, "sheer": true, "fixed": true, "turn": true}, "labgateopen": {"name": "열린 철문", "fixed": true, "turn": true},
 	"mhole": {"fixed": true}, "mup": {"fixed": true}, "mstep": {"flat": true, "fixed": true},
@@ -131,6 +132,7 @@ const SITES := {
 	"lair": {"name": "약탈자 소굴", "zombies": 0.3},
 	"haven": {"name": "", "zombies": 0.0},          # 지도에 안 나오는 산장 (story.gd)
 	"hovel": {"name": "", "zombies": 0.2},          # 지하 연구소를 감춘 허름한 집 (lab.gd)
+	"refuge": {"name": "", "zombies": 0.0},         # 달아난 연구원들의 집 (refuge.gd)
 }
 const LAIR_RULES: Array[String] = [
 	"번호판을 뜯어 만든 팻말\n\n우리 구역.\n통행료: 가진 것 전부.\n\n밑에 줄 그은 이름이 열두 개 있다.",

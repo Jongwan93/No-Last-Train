@@ -128,6 +128,7 @@ const LIST := {
 	"dawn": {"name": "새벽 0호", "weight": 0.3, "color": "f0c85a", "group": "o", "note": "서리 낀 통 속에서 금빛 약이 천천히 돈다. 뚜껑에 '균주 전체에 유효'라고 새겨져 있다"},
 	"tissue": {"name": "조직 표본", "weight": 0.05, "color": "9a4a5a", "group": "o", "note": "유리관에 담은 살점. 아직도 조금씩 움직인다"},
 	"labdisk": {"name": "소장의 기록 장치", "weight": 0.1, "color": "3a4650", "group": "o", "note": "해 뜨는 그림이 찍힌 저장 장치. 읽을 줄 아는 사람이 있다면"},
+	"scraps": {"name": "오려 둔 글", "weight": 0.05, "color": "d8cfb4", "group": "o", "use": "펼치기", "note": "신문과 잡지와 남의 쪽지를 오려 모은 것"},
 	"redcard": {"name": "붉은 카드", "weight": 0.02, "color": "c8382c", "group": "o", "note": "귀퉁이에 '1회 사용'이라고 적혀 있다"},
 	"steel": {"name": "철판", "weight": 4.0, "color": "7d848a", "group": "k", "price": 26, "rep": 0, "note": "버려진 차의 문짝과 보닛에서 떼어 낸다. 차에 덧댄다"},
 	"fork": {"name": "큰 포크", "weight": 0.2, "color": "c4ccd2", "group": "k", "price": 6, "rep": 0, "note": "고기를 찍어 굽던 것. 창끝에 묶을 만하다"},
@@ -264,6 +265,9 @@ static func use(p: Player, id: String) -> String:
 			p.radio.main.open_ask(Radio.RadioAsk.new(p.radio))
 			if not p.radio.on:
 				return p.radio.flip()
+			return ""
+		"펼치기":
+			p.home.main.open_ask(Trail.ScrapAsk.new(p.home.main.trail))
 			return ""
 		"켜기":
 			p.home.main.open_ask(p.home.cook_ask(Vector2i(-1, -1)))

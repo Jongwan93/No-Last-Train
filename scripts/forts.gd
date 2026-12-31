@@ -631,19 +631,19 @@ func lost(s: Survivor) -> void:
 
 # ---------------------------------------------------------------- 몰려온 밤
 
-## 기운이 다한 요새로 무리가 몰려와요. 같이 막아 주면 버티고, 아니면 무너져요
+## 기운이 다한 요새로 약탈자 떼가 몰려와요 (좀비는 기피제 때문에 못 와요). 같이 막아 주면 버티고, 아니면 무너져요
 func besiege(key: Vector2i) -> void:
 	var f := of(key)
 	if float(f["siege"]) > 0.0:
 		return
 	f["siege"] = world.now + 150.0
 	f["power"] = 6.0
-	world.soft_wards[key] = true
 	here[key]["kills"] = 0
 	var p := plan_of(key)
 	var gate := gate_at(key)
 	var made := 0
-	var most := 30 if p["kind"] == "post" else 14
+	var most := 16 if p["kind"] == "post" else 9
+	var inside := world.center_of((p["rect"] as Rect2i).get_center())
 	for i in 260:
 		if made >= most:
 			break
@@ -654,28 +654,35 @@ func besiege(key: Vector2i) -> void:
 			var out: Vector2i = p["gate"][0] + Vector2i(-randi_range(9, 24), randi_range(-4, 1)) if i % 2 == 0 else p["back"][0] + Vector2i(randi_range(9, 24), randi_range(-4, 1))
 			cell = out
 		if (world.is_open(cell) or p.has("under") and world.walkable(cell, 0)) and world.zone_of(cell) < 0:
-			var z: Zombie = main._make_zombie(cell, "brute" if made % 14 == 0 else "walker")
-			z.set_meta("siege", key)
-			z.alert(gate)
+			var r := Raider.new()
+			r.world = world
+			r.player = player
+			r.camp = gate if made % 2 == 0 else gate.lerp(inside, 0.5)
+			r.position = world.center_of(cell)
+			r.weapon = "gun" if made % 3 == 0 else ("blade" if made % 3 == 1 else "")
+			r.set_meta("lair", true)
+			r.set_meta("siege", key)
+			main.raiders.add_child(r)
 			made += 1
 	Sfx.play_toward("gunshot", gate, -10.0, 0.7)
 	if player.position.distance_to(gate) < 2200.0:
-		player.message.emit("%s 쪽에서 종을 마구 친다. 무리가 몰려가고 있다" % title(key))
+		player.message.emit("%s 쪽에서 종을 마구 친다. 약탈자 떼가 몰려가고 있다" % title(key))
 
 
 func _hold(key: Vector2i) -> void:
 	var f := of(key)
 	var gate := gate_at(key)
 	var left := 0
-	for z: Zombie in main.zombies.get_children():
-		if z.has_meta("siege") and z.get_meta("siege") == key and z.position.distance_to(gate) < 1500.0:
+	for r: Raider in get_tree().get_nodes_in_group("raiders"):
+		if r.has_meta("siege") and r.get_meta("siege") == key and not r.is_queued_for_deletion() and r.position.distance_to(gate) < 1500.0:
 			left += 1
-			if z.state != Zombie.State.CHASE and randf() < 0.3:
-				z.alert(gate)
 	if left > 2 and world.now < f["siege"]:
 		return
 	f["siege"] = 0.0
-	world.soft_wards.erase(key)
+	for r: Raider in get_tree().get_nodes_in_group("raiders"):
+		if r.has_meta("siege") and r.get_meta("siege") == key:
+			r.camp = Vector2.INF        # 남은 놈들은 흩어져요
+			r.state = Raider.State.FLEE
 	if left <= 2:
 		f["power"] = 46.0
 		if int(here[key].get("kills", 0)) >= 3:
@@ -697,6 +704,14 @@ func _hold(key: Vector2i) -> void:
 	_ruin(key)
 	if player.position.distance_to(gate) < 1600.0:
 		player.message.emit("문이 무너지는 소리가 난다. 비명이 길게 이어지다가 끊겼다")
+
+
+## 쳐들어온 약탈자가 쓰러졌어요 (raider.gd)
+func raider_down(r: Raider) -> void:
+	if r.has_meta("by_fort") or not r.has_meta("siege") or not here.has(r.get_meta("siege")):
+		return
+	var it: Dictionary = here[r.get_meta("siege")]
+	it["kills"] = int(it.get("kills", 0)) + 1
 
 
 ## 좀비가 쓰러질 때마다 (zombie.gd). 요새 근처를 치워 주면 그쪽 사람들이 봐요
@@ -1239,6 +1254,8 @@ class FortAsk extends Ask:
 		out.append(["지킬 것을 묻기", func() -> void: line = Forts.KINDS[kind]["rule"]])
 		if m >= 2:
 			out.append(["다른 사람들 소식 묻기", _rumor])
+			out.append(["담 밑의 연기 나는 통이 무엇인지 묻기", func() -> void:
+				line = "숲에서 온 사람들이 주고 갔어요. 묻어 두면 그것들이 담까지 안 온다고요. 정말이더라고요. 꿀 냄새가 나는 사람들이었어요."])
 		return out
 
 	## 아이에게 말을 걸면

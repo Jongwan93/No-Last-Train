@@ -53,6 +53,8 @@ static func write(main: Node) -> bool:
 		"choices": main.choices.to_save(),
 		"visits": main.visits.to_save(),
 		"story": main.story.to_save(),
+		"trail": main.trail.to_save(),
+		"refuge": main.refuge.to_save(),
 		"corpses": main.corpses.to_save(),
 		"infants": main.infants.to_save(),
 		"prison": main.prison.to_save(),
@@ -99,6 +101,8 @@ static func read(main: Node) -> bool:
 		return false
 	Era.id = String(data.get("era", "now"))
 	main.story.loading = true
+	main.trail.loading = true
+	main.refuge.loading = true
 	main.people.loading = true               # 사람들은 지도가 다 올라온 뒤에 (people.from_save)
 	main.vehicles_from_save(data.get("vehicles", {}))
 	main.world.from_save(data["world"])
@@ -136,6 +140,8 @@ static func read(main: Node) -> bool:
 	main.choices.from_save(data.get("choices", {}))
 	main.visits.from_save(data.get("visits", {}))
 	main.story.from_save(data.get("story", {}))
+	main.trail.from_save(data.get("trail", {}))
+	main.refuge.from_save(data.get("refuge", {}))
 	main.corpses.from_save(data.get("corpses", []))
 	main.infants.from_save(data.get("infants", {}))
 	main.prison.from_save(data.get("prison", {}))

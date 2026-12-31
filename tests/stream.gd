@@ -62,6 +62,7 @@ func part_zones() -> void:
 ## 길 지도로 간 걸음 수가, 하나씩 따로 찾은 길과 같아야 해요.
 func part_crowd() -> void:
 	var w := make_world(); w.focus(w.center_of(w.start_cell))
+	w._kept.clear()          # 상인의 거점을 돌아가는 것은 people:siege에서 따로 봐요
 	var goal := w.center_of(w.start_cell)
 	var rng := RandomNumberGenerator.new(); rng.seed = 5
 	var tried := 0; var same := 0; var waits := 0; var most := 0

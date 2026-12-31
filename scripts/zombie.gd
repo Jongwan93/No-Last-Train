@@ -228,6 +228,8 @@ func chase_speed() -> float:
 
 
 func _on_noise(pos: Vector2, radius: float) -> void:
+	if position.distance_to(pos) > radius * 2.0 or world.kept_out(world.cell_of(pos)):
+		return                         # 기피제 너머의 소리는 없는 셈 쳐요
 	if dozing:
 		if position.distance_to(pos) <= radius * DEEP_SLEEP:
 			wake()
@@ -248,6 +250,32 @@ func _on_noise(pos: Vector2, radius: float) -> void:
 		state = State.INVESTIGATE
 	if position.distance_to(pos) <= radius * lerpf(1.0, NIGHT_HEARING, world.darkness):
 		alert(pos)
+
+
+## 사람들이 사는 곳의 기피제 둘레 안에 들어와 있으면 코를 돌리고 나가요. 나가는 중이면 true
+func _repelled(delta: float) -> bool:
+	if not world.kept_out(world.cell_of(position)):
+		_out = Vector2.INF
+		return false
+	if not _out.is_finite():
+		var c := world.past_ward(world.cell_of(position))
+		if c.x < 0:
+			return false
+		_out = world.center_of(c)
+		_out_t = 0.0
+		state = State.WANDER
+	_out_t += delta
+	_walk(delta, chase_speed(), _out, false)
+	if _out_t > 9.0:                   # 담 안에 갇혔어요
+		position = _out
+	return true
+
+
+## 그 자리에 설 수 있는지. 밖에서 기피제 둘레 안으로는 못 들어가요
+func can_go(at: Vector2) -> bool:
+	if not world.can_stand(at, RADIUS, level):
+		return false
+	return level > 0 or not world.kept_out(world.cell_of(at)) or world.kept_out(world.cell_of(position))
 
 
 ## 묶인 채로 당겨요. 가까이 온 사람 쪽으로 몸을 돌리고 으르렁거려요
@@ -316,6 +344,8 @@ func _process(delta: float) -> void:
 		return
 	if tied:
 		_tugging(delta)
+		return
+	if level == 0 and floor_at == 0 and _repelled(delta):
 		return
 
 	var dist := position.distance_to(player.position)
@@ -495,7 +525,7 @@ func _hunt_people(delta: float) -> bool:
 		var best := PEOPLE_SIGHT
 		for group in ["customers", "residents", "raiders", "prey", "kids"]:
 			for p: Node2D in get_tree().get_nodes_in_group(group):
-				if p is Survivor and (p.perch > 0.0 or p.kid > 0 and not p.at_risk()):
+				if p is Survivor and (p.perch > 0.0 or p.kid > 0 and not p.at_risk()) or world.kept_out(world.cell_of(p.position)):
 					continue
 				var d := p.position.distance_to(position)
 				if d < best and world.sight_clear(position, p.position):
@@ -572,6 +602,8 @@ func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> voi
 		if health <= 0.0 and Strain.not_yet(self):
 			return
 	if health <= 0.0:
+		if has_meta("card"):
+			player.home.main.trail.dropped(self)
 		Sfx.play("zdie", position, 0.0 if kind != "kid" else -7.0, throat())
 		if kind != "kid":
 			Sfx.play("gore", position, -5.0)
@@ -669,7 +701,7 @@ func _charge(delta: float) -> void:
 	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
 		if z != self and z.level == level and z.position.distance_squared_to(next) < 900.0:
 			z.push(position, 46.0, 1.0)
-	if world.can_stand(next, RADIUS, level):
+	if can_go(next):
 		position = next
 		return
 	var cell := world.cell_of(position + _rush_way * 34.0)
@@ -720,7 +752,7 @@ func push(from_pos: Vector2, distance: float, seconds: float) -> void:
 	var steps := 6
 	for i in steps:
 		var next := position + away * distance * resist / steps
-		if not world.can_stand(next, RADIUS, level):
+		if not can_go(next):
 			break
 		position = next
 
@@ -728,6 +760,8 @@ func push(from_pos: Vector2, distance: float, seconds: float) -> void:
 func _can_see(dist: float) -> bool:
 	if player.ghost or player.vehicle != null and player.vehicle.below:
 		return false                   # 다리 밑의 배는 위에서 안 보여요
+	if world.kept_out(world.cell_of(player.position)):
+		return false                   # 기피제 냄새 속에 있는 사람은 못 찾아요
 	if kind == "listener":
 		# 숨소리가 들릴 만큼 가까워야 알아요. 가만히 서 있으면 코앞을 지나가기도 해요.
 		return level == player.level and not player.away and dist < (52.0 if player.moving or player.vehicle != null else 21.0) and world.sight_clear(position, player.position)
@@ -763,7 +797,7 @@ func _start_wander() -> void:
 	var cell := world.cell_of(position)
 	for i in 12:
 		var c := cell + Vector2i(_rng.randi_range(-5, 5), _rng.randi_range(-5, 5))
-		if world.walkable(c, level):
+		if world.walkable(c, level) and (level > 0 or not world.kept_out(c)):
 			target = world.center_of(c)
 			return
 	target = position
@@ -792,9 +826,9 @@ func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void
 		speed *= Snares.drag(world, position)
 	var step := WorldMap.steer(self, to, delta) * minf(speed * delta, to.length())
 	var before := position
-	if world.can_stand(position + Vector2(step.x, 0), RADIUS, level):
+	if can_go(position + Vector2(step.x, 0)):
 		position.x += step.x
-	if world.can_stand(position + Vector2(0, step.y), RADIUS, level):
+	if can_go(position + Vector2(0, step.y)):
 		position.y += step.y
 	if world.deck_at(world.cell_of(position)) > 0 or _on_way:
 		var up := Highway.tread(world, self)
@@ -816,6 +850,8 @@ func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void
 		_face(to)
 
 
+var _out := Vector2.INF            # 기피제 둘레에서 나가는 자리
+var _out_t := 0.0
 var _plank := Carpentry.NONE       # 두드리는 중인, 사람이 세운 벽 (carpentry.gd)
 
 ## 쫓는 사람이 안전 구역 안에 있어서 닿을 수 없으면, 그 구역의 바리케이드를 노려요.
@@ -914,5 +950,5 @@ func _separate() -> void:
 				var d := off.length()
 				if d > 0.01 and d < 18.0:
 					var push_by := off / d * (18.0 - d) * 0.5
-					if world.can_stand(position + push_by, RADIUS, level):
+					if can_go(position + push_by):
 						position += push_by

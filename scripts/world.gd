@@ -194,7 +194,7 @@ var wards := {}                   # 사람이 사는 요새: 구역 → 담까�
 var homes := {}                   # 내가 차지한 큰 거점: 구역 → 담 안의 네모 (prison.gd)
 var grilles := {}                 # 쇠창살 칸. 너머가 보이고 창과 총이 닿지만, 아무도 못 부숴요 (prison.gd)
 var pens := {}                    # 감방 안의 칸 → 그 방의 문 칸
-var soft_wards := {}              # 무리가 몰려와서 담이 부서질 수 있는 요새
+var _kept := {}                   # 구역 → 그 안에 걸친, 좀비가 못 다가오는 네모들 (kept_out)
 var _zone_rev := 0            # 안전 구역이 생기거나 없어질 때마다 올라가요
 var _spilled := false         # 방금 올린 구역 때문에 이웃 구역에 걸친 안전 구역이 생겼는지
 var _settlements := {}        # 상인이 있는 안전 구역 번호들
@@ -327,7 +327,7 @@ func _reset() -> void:
 	_wait_jobs()
 	built_rev += 1
 	for d: Dictionary in [built, slabs, snares, barricade_hp, fence_hp, loot, facilities, buildings, furniture, door_hp, broken_doors, traps,
-			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed, _tops_block, wards, soft_wards, homes, grilles, pens]:
+			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed, _tops_block, wards, _kept, homes, grilles, pens]:
 		d.clear()
 	things_rev += 1
 	things_at.clear()
@@ -483,7 +483,7 @@ static func _cook(p_plan: Region, key: Vector2i, snap: Dictionary, path: String)
 			f.close()
 			if typeof(d) == TYPE_DICTIONARY and d.has("rows"):
 				s = Sector.from_snapshot(key, d)
-	if s != null and p_plan != null and p_plan.sites.get(key, "") == "hovel" and s.buildings.is_empty():
+	if s != null and p_plan != null and p_plan.sites.get(key, "") in ["hovel", "refuge"] and s.buildings.is_empty():
 		s = null                             # 연구소가 생기기 전에 저장한 빈 들판이에요
 	if s == null:
 		s = Sector.generate(p_plan, key)
@@ -571,6 +571,8 @@ func _install(s: Sector) -> void:
 			_tops_block[c] = true
 	for c in s.traders:
 		trader_cells[c] = true
+	if not s.traders.is_empty():
+		_keep_rects()
 	var beds := false
 	var own: Dictionary = s.extra.get("own", {})
 	if not own.is_empty():
@@ -1334,6 +1336,7 @@ func _spread(f: Flow, start: Vector2i) -> bool:
 	if not _path_left():
 		return false
 	var was := f.head
+	var skirt := f.level == 0 and not _kept.is_empty() and not kept_out(f.goal)      # 사람들이 사는 곳은 돌아서 가요
 	if walkable(f.goal, f.level):
 		while f.head < f.queue.size() and f.head < FLOW_MAX and _spent + f.head - was < PATH_BUDGET:
 			var c := f.queue[f.head]
@@ -1341,7 +1344,7 @@ func _spread(f: Flow, start: Vector2i) -> bool:
 			var shut := edge_of(c) if f.level == 0 else 0
 			for k in 4:
 				var nb := c + DIRS[k]
-				if shut & 1 << k == 0 and not f.came.has(nb) and walkable(nb, f.level):
+				if shut & 1 << k == 0 and not f.came.has(nb) and walkable(nb, f.level) and not (skirt and kept_out(nb)):
 					f.came[nb] = c
 					f.queue.append(nb)
 			if f.came.has(start):
@@ -1818,7 +1821,7 @@ func can_break_fence(cell: Vector2i) -> bool:
 		var t := thing_at(thing_root(cell))
 		if Traces.THINGS.get(t.get("id", ""), {}).has("fixed") and t["id"] != "igate":
 			return false              # 콘크리트와 흙 방벽은 덩치도 못 부숴요
-		return not t.has("owner") or soft_wards.has(sector_key(cell))
+		return not t.has("owner")
 	if tile_at(cell) != "F":
 		return false
 	for dir in DIRS:
@@ -1893,13 +1896,62 @@ func zone_of(cell: Vector2i) -> int:
 
 ## 요새를 안전 구역으로 두거나(r) 거둬요(빈 네모).
 func set_ward(key: Vector2i, r: Rect2i) -> void:
-	soft_wards.erase(key)
 	if r.has_area():
 		wards[key] = r
 		_settlements[WARD] = true
 	else:
 		wards.erase(key)
+	_keep_rects()
 	changed.emit()
+
+
+## 사람들이 모여 사는 곳의 담 밑에는 기피제 통이 묻혀 있어요 (shelter.gd). 좀비는 그 둘레로 다가오지 않아요
+const WARD_GAP := 4                  # 담에서 이만큼 떨어진 데까지
+const SHOP_GAP := 7               # 상인의 자리에서 이만큼
+
+func _keep_rects() -> void:
+	_kept.clear()
+	var all: Array[Rect2i] = []
+	for key: Vector2i in wards:
+		all.append((wards[key] as Rect2i).grow(WARD_GAP))
+	if not test_map:
+		for c: Vector2i in trader_cells:
+			all.append(Rect2i(c, Vector2i.ONE).grow(SHOP_GAP))
+	for r in all:
+		var a := sector_key(r.position)
+		var b := sector_key(r.end - Vector2i.ONE)
+		for y in range(a.y, b.y + 1):
+			for x in range(a.x, b.x + 1):
+				if not _kept.has(Vector2i(x, y)):
+					_kept[Vector2i(x, y)] = []
+				_kept[Vector2i(x, y)].append(r)
+
+
+## 이 칸(땅바닥)에 좀비가 못 다가오는지
+func kept_out(cell: Vector2i) -> bool:
+	if _kept.is_empty():
+		return false
+	for r: Rect2i in _kept.get(sector_key(cell), []):
+		if r.has_point(cell):
+			return true
+	return false
+
+
+## 그 둘레에서 가장 가까운 바깥 칸. 없으면 (-1, -1)
+func past_ward(cell: Vector2i) -> Vector2i:
+	for r in range(1, 60):
+		var best := Vector2i(-1, -1)
+		var best_d := INF
+		for dx in range(-r, r + 1):
+			for dy: int in ([-r, r] if absi(dx) < r else range(-r, r + 1)):
+				var c := cell + Vector2i(dx, dy)
+				var d := Vector2(dx, dy).length_squared()
+				if d < best_d and not kept_out(c) and walkable(c, 0) and zone_of(c) < 0:
+					best = c
+					best_d = d
+		if best.x >= 0:
+			return best
+	return Vector2i(-1, -1)
 
 
 ## 담 안 전체를 내 거점으로 두거나(r) 거둬요(빈 네모)
@@ -2256,4 +2308,5 @@ func from_save(data: Dictionary) -> void:
 		bridges[Vector3i(int(b[0]), int(b[1]), int(b[2]))] = Vector2i(int(b[3]), int(b[4]))
 	for c: Array in data.get("traders", []):
 		trader_cells[Vector2i(int(c[0]), int(c[1]))] = true
+	_keep_rects()
 	changed.emit()

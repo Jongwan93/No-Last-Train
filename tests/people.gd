@@ -230,10 +230,20 @@ func siege(m) -> void:
 	m.cycle.clock = 600.0
 	var F = m.forts
 	var key := await at_fort(m, "clinic", -8); F.of(key)["trust"] = 50.0
-	F.besiege(key); await wait(0.5)
-	var many: int = m.zombies.get_children().size(); ok(many >= 8, "a crowd comes (%d)" % many)
+	# 좀비는 담 둘레로 다가오지 못해요
+	var w = m.world; var r: Rect2i = F.plan_of(key)["rect"]; var gate: Vector2 = F.gate_at(key); clear_out(m); ok(w.kept_out(r.get_center()) and w.kept_out(r.position - Vector2i(3, 3)) and not w.kept_out(r.position - Vector2i(9, 9)), "a ring they keep out of")
+	var z: Zombie = m._make_zombie(w.past_ward(w.cell_of(gate)), "walker"); z.runs = true; w.make_noise(gate, 900.0); ok(z.state != Zombie.State.INVESTIGATE, "noise from inside does not call them")
+	var most := 0.0
+	for i in 12: z.alert(gate); await wait(0.15); most = maxf(most, float(w.kept_out(w.cell_of(z.position))))
+	ok(most == 0.0, "it stops at the ring"); z.position = w.center_of(w.past_ward(w.cell_of(gate))).lerp(gate, 0.6); ok(w.kept_out(w.cell_of(z.position)), "put inside")
+	for i in 30:
+		await wait(0.1)
+		if not w.kept_out(w.cell_of(z.position)): break
+	ok(not w.kept_out(w.cell_of(z.position)), "it walks out again"); z.queue_free()
+	F.besiege(key); await wait(0.5); var men := func() -> Array: return get_nodes_in_group("raiders").filter(func(x): return x.has_meta("siege"))
+	var many: int = men.call().size(); ok(many >= 5, "raiders come (%d)" % many)
 	var t0: float = F.of(key)["trust"]
-	for z in m.zombies.get_children(): z.position = m.player.position + Vector2(200, 0); z.hurt(999.0, m.player.position)
+	for x in men.call(): x.hurt(999.0, m.player.position)
 	await wait(0.8); ok(F.of(key)["trust"] > t0 + 20.0 and F.of(key)["power"] > 40.0 and F.alive(key), "held together")
 	F.besiege(key); F.of(key)["siege"] = m.world.now + 0.1; await wait(1.0)
 	ok(not F.alive(key) and F.of(key)["ruined"], "or lost")
@@ -460,6 +470,8 @@ func turning(m) -> void:
 	for who in ["zkid", "zkidl"]: for pose in ["shamble", "reach", "lunge", "down"]: ok(not Art.layers(who, Art.frame(who, Vector2(1, 0.3), 1.0, true, true, pose, 0.5, 1.0)[0], 3).is_empty(), "%s %s" % [who, pose])
 	var key := await at_fort(m, "orphan", -6); clear_out(m); var kids: Array = F.here[key]["folk"].filter(func(s): return s.kid > 0); var one: Survivor = kids[3]; var no: int = one.get_meta("no"); var coat: Color = one.coat
 	Difficulty.kids_turn = false; ok(not one.at_risk(), "switched off, nobody turns"); Difficulty.kids_turn = true; ok(one.at_risk(), "switched on")
+	# 담 안의 아이는 좀비가 못 건드려요. 요새가 무너지면 달라요
+	var hush = m._make_zombie(w.past_ward(w.cell_of(one.position)), "walker"); hush.runs = true; await wait(1.2); ok(one.health == Survivor.HP and not w.kept_out(w.cell_of(hush.position)), "safe behind the smoke"); clear_out(m); w.set_ward(key, Rect2i())
 	# 좀비가 진짜로 물어요
 	var z = m._make_zombie(w.cell_of(one.position), "walker"); z.position = one.position + Vector2(14, 0); one.set_process(false); p.position += Vector2(0, 0)
 	for i in 60:

@@ -123,7 +123,7 @@ static func _leap(z: Zombie, delta: float) -> void:
 			p.knock(z.position, 0.8)
 		Sfx.play("bite", z.position)
 		return
-	if z.world.can_stand(next, Zombie.RADIUS, z.level) and z.world.reach_clear(z.position, next, z.level):
+	if z.can_go(next) and z.world.reach_clear(z.position, next, z.level):
 		z.position = next
 	else:
 		z.leap_t = 0.0

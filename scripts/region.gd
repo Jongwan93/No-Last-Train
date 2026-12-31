@@ -55,6 +55,7 @@ var bases: Array[Dictionary] = []      # 외딴 벌판의 초대형 군부대 �
 var ports := {}                     # 구역 → 거기 걸친 공항이나 군부대
 var grands: Array[Dictionary] = []     # 덩이로 짓는 아주 큰 건물이 선 자리: 중앙역과 마을 역 (grand.gd)
 var labs: Array[Dictionary] = []   # 지하 연구소 다섯 곳 (lab.gd)
+var refuge := Vector2i(-1, -1)     # 달아난 연구원들의 집 (refuge.gd)
 var ways := {}                      # 구역 → 고속도로와 고가도로 (highway.gd)
 var lines := {}                     # 구역 → 지상 철길이 난 쪽들 (railway.gd)
 var burrows := {}                  # 굴의 벽을 뚫고 살던 자리가 있는 지상 구역 → 종류 (burrows.gd)
@@ -118,6 +119,7 @@ func _init(p_seed: int) -> void:
 	Garrison._outskirts(self)      # 역이 생기며 커진 마을에 가까워진 군부대를 한 번 더 옮겨요
 	Highway.claim(self)
 	Lab.claim(self)
+	Refuge.claim(self)
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:

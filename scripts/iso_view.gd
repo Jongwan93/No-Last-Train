@@ -1546,6 +1546,7 @@ func _draw_thing(cell: Vector2i, t: Dictionary, h: float, alpha: float) -> void:
 	match t["id"]:
 		"zbar": Zoo.draw_bar(self, cell, t, alpha); return
 		"labgate", "labgateopen": Lab.draw_gate(self, cell, t, alpha); return
+		"hive": Refuge.draw_hive(self, cell, t, alpha); return
 		"labrail": LabRelief.draw_rail(self, cell, alpha); return
 		"bowl", "cliff", "airwall", "airjet", "gatepost", "hull": return                  # 관중석은 여덟 칸씩 묶어서 그려요 (venue.gd)
 		"zgate": Zoo.draw_leaf(self, cell, t, alpha); return

@@ -221,6 +221,9 @@ func lines(at: int) -> Array:
 			var home: String = main.story.call_out()
 			if home != "":
 				out.append([home])
+			var bees: String = main.refuge.call_out()
+			if bees != "":
+				out.append([bees])
 			for e: Dictionary in events.live:
 				if e["kind"] == "call" and world.now >= e["at"]:
 					var who := int(e["roll"] * 1000.0)

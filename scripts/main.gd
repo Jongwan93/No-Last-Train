@@ -76,6 +76,8 @@ var garage: Garage
 var company: Company
 var forts: Forts                  # 사람이 사는 요새들
 var story: Story                  # 한 가족의 쪽지와 숨은 산장
+var trail: Trail                  # 지하 연구소로 이어지는 단서들
+var refuge: Refuge                # 달아난 연구원들의 집
 var signals: Signals              # 멀리서 보이는 연기와 불빛
 var visits: Visits                # 은신처로 찾아오는 사람
 var storms: Storms                # 태풍, 홍수, 눈보라
@@ -370,6 +372,17 @@ func _ready() -> void:
 	story.world = world
 	story.player = player
 	add_child(story)
+	trail = Trail.new()
+	trail.main = self
+	trail.world = world
+	trail.player = player
+	add_child(trail)
+	refuge = Refuge.new()
+	refuge.main = self
+	refuge.world = world
+	refuge.player = player
+	add_child(refuge)
+	view.under.append(refuge)
 	cycle.mains_out.connect(_on_mains_out)
 	corpses = Corpses.new()
 	corpses.main = self
@@ -601,6 +614,8 @@ func _ready() -> void:
 	for key: Vector2i in world.loaded_keys():
 		people.arrive(key)
 		story.arrive(key)
+		trail.arrive(key)
+		refuge.arrive(key)
 	world.zone_formed.connect(func() -> void: hud.show_message("출입구를 다 막았다. 여기서는 마음 놓고 쉴 수 있다", 2.5))
 	world.fence_broken.connect(func(c: Vector2i) -> void:
 		hud.show_message("덩치가 울타리를 부쉈다!", 2.0)
@@ -670,7 +685,7 @@ func _process(delta: float) -> void:
 		fire_lamp.position = world.iso(view.fire_at) - Vector2(0, 12)
 		fire_lamp.energy = world.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
-	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + radio.eaves.marks()
+	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + trail.marks() + radio.eaves.marks()
 	player.talk_hint = prison.hint() if prison.near != "" else funfair.hint() if funfair.near else midway.hint() if midway.near != "" else forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null or bonds.near != null else (choices.hint() if infants.near == "" else infants.hint()))
 	if player.talk_hint == "":
 		player.talk_hint = crafts.hint() if crafts.near != "" else deeds.hint()
@@ -1020,7 +1035,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						_touch_pet()
 					elif player.near_lift:
 						lift.press()
-					elif player.vehicle == null and (rig.touch() or infants.touch() or prison.touch() or funfair.touch() or midway.touch() or forts.touch() or story.touch() or people.touch() or choices.touch() or bonds.touch() or crafts.touch() or deeds.touch()):
+					elif player.vehicle == null and (rig.touch() or infants.touch() or prison.touch() or funfair.touch() or midway.touch() or forts.touch() or story.touch() or refuge.touch() or people.touch() or choices.touch() or bonds.touch() or crafts.touch() or deeds.touch()):
 						pass
 					elif player.near_note.x >= 0:
 						read_note()
@@ -1272,6 +1287,8 @@ func _lie_down(bed: Vector2i) -> void:
 	if why == "":
 		why = story.no_bed(bed)
 	if why == "":
+		why = refuge.no_bed(bed)
+	if why == "":
 		why = sleep.lie_down(bed)
 	if why != "":
 		hud.show_message(why, 2.5)
@@ -1321,6 +1338,7 @@ func read_note() -> void:
 			hud.show_message("그림은 알겠는데 손이 못 따라갈 것 같다. 뭐라도 좀 더 만들어 보고 다시 보자", 4.5)
 	people.read(page)
 	story.note(t)
+	trail.note(t)
 	page_at = player.position
 	Sfx.play("page")
 
@@ -2188,7 +2206,7 @@ func _add_zombies(key: Vector2i, n: int) -> void:
 	while n > 0 and tries < 400:
 		tries += 1
 		var cell := world.random_open_in(key, rng, true)
-		if cell.x < 0 or world.is_settlement(cell) or world.pens.has(cell) or world.zone_of(cell) == WorldMap.HOME:
+		if cell.x < 0 or world.is_settlement(cell) or world.kept_out(cell) or world.pens.has(cell) or world.zone_of(cell) == WorldMap.HOME:
 			continue
 		if Vector2(cell - world.start_cell).length() < 10.0:
 			continue
