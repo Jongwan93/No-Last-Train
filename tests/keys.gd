@@ -54,4 +54,4 @@ func window(m) -> void:
 		for l: Array in part[1]:
 			n += 1; g.show_lesson(l[0]); await frames(1); ok(Glyphs.has(l[2]) and l[4].size() > 0 and l[3].all(func(k): return Guide.JOBS.has(k)), "%s: %s" % [l[0], l[1]])
 			if films: ok(g._film.visible and g._film.stream != null and g._film.loop, "its film runs")
-	ok(n == 23, "%d lessons" % n); await tap(KEY_F1); ok(not g.visible and not g._film.is_playing(), "F1 shuts it and the film stops")
+	ok(n == 36, "%d lessons" % n); g.show_tab("home"); ok(Guide._pages("home").size() == 3 and Guide._pages("home")[0][1].any(func(l): return l[0] == g.lesson) or g.lesson == "pier", "the house page opens on its own lesson: " + g.lesson); await tap(KEY_F1); ok(not g.visible and not g._film.is_playing(), "F1 shuts it and the film stops")

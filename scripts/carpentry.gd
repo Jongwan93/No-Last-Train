@@ -1259,6 +1259,11 @@ static func draw_cell(v: IsoView, look: Look, cell: Vector2i) -> void:
 			v._prop_art("o_towerrail%d/0" % rot, v._iso_t(cell.x + 0.5, cell.y + 0.5))
 	if s.has("stair"):
 		v._prop_art("o_stair/%d" % [0, 2, 3, 1][int(s["stair"])], v._iso_t(cell.x + 0.5, cell.y + 0.5))
+	var lit := v._see_all() or v._floodlit(cell)
+	var seen := lit or v.sight.cell_seen(cell)
+	if not seen:
+		v._dim_from(from, 1.0 - 0.7 * v._dusk())
+	from = v._m.cols.size()
 	if s.has("roof") and not look.under.has(cell):
 		var alpha := 0.35 if look.faint.has(cell) else 1.0
 		var up := Vector2(0, -HIGH)
@@ -1298,7 +1303,8 @@ static func draw_cell(v: IsoView, look: Look, cell: Vector2i) -> void:
 			v._m.poly(PackedVector2Array([pts[2], pts[1], pts[1] + Vector2(0, 5), pts[2] + Vector2(0, 5)]), Color(lip.darkened(0.25), alpha))
 	if (s.has("roof2") or s.has("put")) and not look.under.has(cell):
 		Loft.draw_cell(v, look, cell, s)
-	if not v._see_all() and not v._floodlit(cell) and not v.sight.cell_seen(cell):
+	# 창으로 들여다보이는 칸이라고 그 위의 지붕까지 환하지는 않아요. 지붕에 올라가 있을 때만 보이는 만큼 밝아요
+	if not lit and not (seen and v.player.level == 1 and not s.has("roof2")):
 		v._dim_from(from, 1.0 - 0.7 * v._dusk())
 
 

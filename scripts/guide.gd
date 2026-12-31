@@ -1,8 +1,9 @@
 class_name Guide
 extends UiWindow
-## 조작과 요령 창 (F1). 두 쪽이에요.
+## 조작과 요령 창 (F1). 세 쪽이에요.
 ##   조작: 키보드와 마우스 그림. 글쇠마다 맡은 일이 보이고, 눌러서 다른 글쇠로 옮겨요 (keys.gd)
 ##   요령: 하는 일마다 실제 게임을 찍은 짧은 영상이 되풀이돼요 (assets/film, tools/art/film.gd로 찍어요)
+##   집: 집 짓고 꾸미는 일의 요령. 요령과 같은 모양이에요 (tools/art/film_home.gd)
 
 const BIG := Vector2(1330, 780)
 const GOLD := Color("d8b46a")
@@ -68,7 +69,7 @@ const BOARDS := [
 	[[KEY_CTRL, 1.5], [KEY_ALT, 1.5], [KEY_SPACE, 7.0], [0, 1.0], [KEY_LEFT, 1.0], [KEY_UP, 1.0], [KEY_DOWN, 1.0], [KEY_RIGHT, 1.0]],
 ]
 
-## 요령: [이름표(영상 파일), 이름, 그림, 같이 보여 줄 글쇠의 일, 풀이 한두 줄]
+## 요령: [갈래, 할 일들, 쪽(없으면 "how")]. 할 일은 [이름표(영상 파일), 이름, 그림, 같이 보여 줄 글쇠의 일, 풀이 한두 줄]
 const LESSONS := [
 	["움직이기", [
 		["walk", "걷고 달리기", "path_freerun0", [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SHIFT], ["달리면 빠르지만 숨이 차고, 발소리에 놈들이 돌아본다.", "짐이 무거우면 느려진다."]],
@@ -92,7 +93,6 @@ const LESSONS := [
 	]],
 	["터 잡기", [
 		["wall", "막고 지키기", "solid_wall", [KEY_B, Keys.ATTACK, KEY_P], ["출입구를 모두 막은 곳은 안전 구역이 된다.", "저장하고, 작업대와 침상을 놓는 것은 그 안에서만 된다."]],
-		["house", "집 짓기", "path_engineer0", [KEY_B, Keys.ATTACK, KEY_X], ["망치와 판자, 못으로 벽과 문, 지붕을 세운다. 벽은 바라보는 쪽 칸 끝에 선다.", "가구는 안아서 옮길 수 있다."]],
 		["trap", "함정", "trap_maker", [KEY_B, Keys.ATTACK], ["깡통 줄은 소리로 알려 주고, 철조망과 대못 구덩이는 발을 붙잡는다.", "내가 친 줄에 나도 걸린다. 겨눈 채 천천히 걸으면 안 건드린다."]],
 		["farm", "농사", "soil", [KEY_E], ["씨앗을 심고 흙이 마르기 전에 물을 준다. 제철이 아니면 더디게 자란다.", "다 익으면 새가 물어 가니 허수아비를 세운다."]],
 		["hunt", "사냥", "boar_spear", [KEY_F], ["다친 짐승은 피를 흘리며 달아난다. 쓰러진 곁에서 누르고 있으면 고기를 발라낸다.", "가죽은 말려서 옷을 짓는다."]],
@@ -103,9 +103,29 @@ const LESSONS := [
 		["fix", "고치고 덧대기", "car_doctor", [KEY_T, KEY_X, KEY_C], ["부품으로 고치고, 살펴보기에서 부품을 갈거나 철판을 덧댄다.", "버려진 차에서는 문짝과 배선, 타이어를 뗀다."]],
 		["mount", "지붕 기관총", "hard_hit", [Keys.AIM, Keys.ATTACK], ["지붕에 받침을 세우고 기관총을 얹는다.", "쏘는 동안은 핸들을 못 잡는다. 동료가 타면 대신 맡는다."]],
 	]],
+	["세우기", [
+		["house", "집 짓기", "path_life0", [KEY_B, Keys.ATTACK, KEY_X], ["망치와 판자, 못으로 벽과 문, 지붕을 세운다. 벽은 바라보는 쪽 칸 끝에 선다.", "가구는 안아서 옮길 수 있다."]],
+		["mason", "벽돌과 재료", "double_wall", [KEY_E, KEY_B], ["삽을 들고 물가에서 진흙을 파고, 가마에 구우면 벽돌이 된다. 공사판에서 실어 와도 된다.", "벽돌과 콘크리트는 안 타고 잘 안 낡는다. 곁의 보관함과 짐칸에 둔 재료도 함께 쓴다."]],
+		["draft", "설계도", "measure", [KEY_B, Keys.ATTACK, KEY_E], ["짓기 창의 설계도에서 집 한 채를 골라 땅에 통째로 그린다. 그리는 데는 재료가 안 든다.", "선을 보고 하나씩 짓는다. 손보기를 맡은 주민이 대신 짓기도 한다."]],
+		["upper", "2층집", "climber", [KEY_B, Keys.ATTACK, KEY_X], ["계단으로 내 지붕에 올라가 짓기 창을 열면 2층을 올릴 수 있다. 창과 난간 너머로 내려다보고 쏜다.", "아래층이 뚫리면 놈들도 그 계단으로 올라온다."]],
+		["mend", "집 손보기", "fast_build", [KEY_E], ["나무는 비바람에 낡고, 낡은 지붕은 비가 샌다. 망치를 지니고 상한 벽이나 새는 지붕 밑에서 고친다.", "주민에게 손보기를 맡기면 알아서 돌본다."]],
+	], "home"],
+	["지키기", [
+		["yard", "담과 철조망", "spear_wall", [KEY_B, Keys.ATTACK, KEY_SPACE], ["기는 놈은 담을 넘고, 나머지도 몰리면 서로 밟고 넘는다. 위에 철조망을 얹으면 걸려 떨어진다.", "철조망을 얹은 담은 나도 못 넘는다. 드나들 문을 남겨 둔다."]],
+		["gate", "문과 센서", "doorman", [KEY_B, Keys.ATTACK, KEY_E], ["문에 빗장을 달고 철판 문으로 바꾸면 오래 버틴다. 남의 집 문에도 단다.", "센서문은 전기로 저절로 열린다. 좀비에게도 열리니 카드 인식기를 같이 단다."]],
+		["lamp", "조명과 종", "quick_study", [KEY_B, KEY_E], ["투광등은 앞에서 무엇이 움직이면 켜진다. 불빛은 놈들도 보고 온다.", "종은 깡통 줄이 울리거나 벽이 뚫리면 저절로 울려서 자는 사람을 깨운다."]],
+		["moat", "해자와 도개교", "long_jump", [KEY_B, Keys.ATTACK, KEY_E], ["삽으로 땅을 파면 물이 고인다. 빠진 놈은 허우적거리느라 아주 느려진다.", "도개교는 기둥 곁에서 들어 올리고 내린다."]],
+		["garage", "차고", "v_drive", [KEY_B, Keys.ATTACK], ["벽 자리에 셔터를 두 칸 나란히 단다. 전기가 들어오면 내 차가 다가갈 때 저절로 열리고 닫힌다."]],
+	], "home"],
+	["살기", [
+		["trim", "꾸미기", "home_rest", [KEY_B, Keys.ATTACK, KEY_X], ["벽지와 바닥은 방 하나를 한 번에 바꾼다. 양탄자, 액자, 불빛, 가구가 갖춰질수록 아늑해진다.", "아늑한 집에서는 깊이 자고 마음이 빨리 풀린다."]],
+		["water", "물과 벽난로", "pipe", [KEY_B, KEY_E], ["탱크에 빗물을 모으거나 우물을 두면 세면대와 욕조에서 물이 나온다.", "벽난로는 방을 데우고 목욕물을 끓인다. 낮에는 연기를 보고 놈들이 온다."]],
+		["cellar", "지하실과 땅굴", "path_spear1", [KEY_B, Keys.ATTACK, KEY_E], ["삽으로 바닥에 뚜껑을 내면 밑에 방이 생긴다. 좀비는 사다리를 못 탄다.", "벽을 파서 굴을 내고, 끝에서 위로 비상구를 뚫는다. 한 칸에 판자가 하나씩 든다."]],
+		["pier", "낚시터", "v_sail", [KEY_B, Keys.ATTACK, KEY_E], ["물 위로 널을 깔아 나가고, 끝에 낚시 자리를 놓는다. 둘레에 물이 많을수록 빨리 문다.", "통발은 가라앉혀 두면 저절로 고기가 든다."]],
+	], "home"],
 ]
 
-var tab := "keys"                 # keys 조작, how 요령
+var tab := "keys"                 # keys 조작, how 요령, home 집
 var mode := "foot"
 var lesson := "walk"
 var picked := 0                   # 옮기려고 고른 글쇠
@@ -235,6 +255,8 @@ func press_cap(k: int) -> void:
 func show_tab(to: String) -> void:
 	tab = to
 	picked = 0
+	if to != "keys" and not _pages(to).any(func(g: Array) -> bool: return g[1].any(func(l: Array) -> bool: return l[0] == lesson)):
+		lesson = _pages(to)[0][1][0][0]
 	_play()
 
 
@@ -254,6 +276,11 @@ func back_to_first() -> void:
 	_tell("키를 모두 처음대로 돌렸다")
 
 
+## 이 쪽에 나오는 갈래들
+static func _pages(to: String) -> Array:
+	return LESSONS.filter(func(g: Array) -> bool: return (g[2] if g.size() > 2 else "how") == to)
+
+
 static func find(what: String) -> Array:
 	for g: Array in LESSONS:
 		for l: Array in g[1]:
@@ -269,7 +296,7 @@ func _play() -> void:
 	var reel := FILMS % lesson
 	if Lang.id == "en" and ResourceLoader.exists(FILMS % (lesson + "_en")):
 		reel = FILMS % (lesson + "_en")
-	var on := tab == "how" and is_visible_in_tree() and ResourceLoader.exists(reel)
+	var on := tab != "keys" and is_visible_in_tree() and ResourceLoader.exists(reel)
 	_film.visible = on
 	if not on:
 		_film.stop()
@@ -286,6 +313,7 @@ func _draw() -> void:
 	_hot.clear()
 	_tab(Rect2(22, 44, 150, 42), "조작", "strongbox", tab == "keys", show_tab.bind("keys"))
 	_tab(Rect2(180, 44, 150, 42), "요령", "digest", tab == "how", show_tab.bind("how"))
+	_tab(Rect2(338, 44, 150, 42), "집", "home_rest", tab == "home", show_tab.bind("home"))
 	if tab == "keys":
 		_draw_keys()
 	else:
@@ -308,7 +336,7 @@ func said_of(what: int, at := "") -> Array:
 
 
 func _draw_keys() -> void:
-	var x := 388.0
+	var x := 520.0
 	for m: Array in MODES:
 		var w := maxf(92.0, wide(m[1], 15) + 30.0)
 		_tab(Rect2(x, 48, w, 34), m[1], "", mode == m[0], show_mode.bind(m[0]))
@@ -444,7 +472,7 @@ const SHOW := Rect2(410, 108, 896, 504)
 
 func _draw_how() -> void:
 	var y := 108.0
-	for g: Array in LESSONS:
+	for g: Array in _pages(tab):
 		text(Vector2(24, y + 14), g[0], 14, GOLD)
 		y += 20.0
 		var i := 0

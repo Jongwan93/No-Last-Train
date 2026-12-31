@@ -58,7 +58,7 @@ static func weather(w: WorldMap) -> void:
 		var gap: float = w.now - float(s.get("w", w.now))
 		if s.has("w") and gap < EVERY and gap >= 0.0:
 			continue
-		s["w"] = w.now
+		s["w"] = floorf(w.now * 4.0) / 4.0        # 적어 두었다 읽어도 똑같게
 		if gap > 0.0:
 			var salt := 0.6 + 0.8 * (Region._hash(c.x, c.y) % 100) / 100.0      # 널마다 낡는 빠르기가 달라요
 			s["worn"] = minf(1.0, float(s.get("worn", 0.0)) + 1.5 * salt * WEAR[Carpentry.laid(w, c, "roof")] * harsh * minf(gap / DAY, 20.0))
@@ -71,7 +71,7 @@ static func _age(w: WorldMap, walls: Dictionary, open: Callable, harsh: float) -
 		var gap: float = w.now - float(b.get("w", w.now))
 		if b.has("w") and gap < EVERY and gap >= 0.0:
 			continue
-		b["w"] = w.now
+		b["w"] = floorf(w.now * 4.0) / 4.0        # 적어 두었다 읽어도 똑같게
 		if gap <= 0.0 or not open.call(w, e):
 			continue
 		var top := Carpentry.max_hp(b)
