@@ -268,6 +268,16 @@ def glass(g, i):
     return room(x, g, 0.6, 0.2, 800, 9000)
 def door(g, i):
     x = np.zeros(int(0.9 * R)); put(x, creak(g, i)[: int(0.5 * R)], 0, 0.55); put(x, wood(g, 0.3, 130), 0.5, 0.7); put(x, burst(g, 0.02, 1200, 6000), 0.5, 0.5); put(x, burst(g, 0.015, 1500, 7000), 0.55, 0.3); return room(x, g, 0.5, 0.2)
+def carlatch(g, i):        # 차 문 손잡이: 딸깍, 고무가 떨어지는 소리
+    x = np.zeros(int(0.42 * R)); put(x, burst(g, 0.006, 1800, 9000), 0, 0.7); put(x, peak(fit(burst(g, 0.003, 900, 5000), int(0.09 * R)), g.uniform(1500, 2100), 220) * 6, 0.004, 0.5)
+    put(x, burst(g, 0.009, 900, 5200), 0.055, 0.8); put(x, thud(g, 0.08, 210, 120), 0.055, 0.45); put(x, burst(g, 0.2, 260, 1500), 0.08, 0.16); return x
+def cardoor(g, i):         # 차 문이 닫힘: 묵직한 텅, 걸쇠
+    x = np.zeros(int(0.6 * R)); put(x, thud(g, 0.2, 150, 62), 0, 1.1); put(x, burst(g, 0.035, 160, 1900), 0, 0.8); put(x, burst(g, 0.007, 1400, 7000), 0.012, 0.45)
+    for hz, k in ((168, 0.5), (310, 0.3), (545, 0.16)): put(x, peak(fit(burst(g, 0.006, 90, 2500), int(0.3 * R)), hz * g.uniform(0.94, 1.06), 34) * 9, 0.002, k)
+    return room(squash(x, 1.6), g, 0.35, 0.12, 70, 2600)
+def carslide(g, i):        # 레일을 타고 미끄러지는 문
+    n = int(0.55 * R); x = band(noise(g, n), 220, 2300) * env(n, (0, 0), (0.12, 0.8), (0.7, 1), (1, 0.1)) * np.clip(0.55 + 0.6 * drift(g, n, 40), 0.1, 1.5) * 0.45
+    y = np.zeros(int(0.7 * R)); put(y, burst(g, 0.008, 1200, 7000), 0, 0.7); put(y, x, 0.03, 1.0); put(y, thud(g, 0.1, 170, 85), 0.52, 0.5); return y
 def creak(g, i):           # 삐걱: 달라붙었다 미끄러지는 떨림
     d = g.uniform(0.7, 1.3); n = int(d * R); f = np.clip(env(n, (0, 26), (0.3, 70), (0.6, 48), (1, 90)) * (1 + 0.5 * drift(g, n, 6)), 12, 160); ph = np.cumsum(f) / R
     tick = np.diff(np.floor(ph), prepend=0) * g.uniform(0.5, 1, n); y = np.zeros(n)
@@ -473,6 +483,7 @@ ONE = {  # 이름: (만드는 함수, 몇 가지, 크기)
     "far_door": (far_door, 2, 0.6), "far_siren": (far_siren, 1, 0.45), "thunder": (rumble, 2, 0.95), "hurt": (person, 3, 0.6), "shout": (shout, 2, 0.6), "chatter": (chatter, 8, 0.45), "squelch": (squelch, 2, 0.4), "cough": (cough, 2, 0.5), "sneeze": (sneeze, 2, 0.55), "pant": (pant, 3, 0.4),
     "step": (step_road, 5, 0.4), "step_grass": (step_grass, 4, 0.32), "step_wood": (step_wood, 4, 0.42), "step_snow": (step_snow, 3, 0.36), "drag": (drag, 5, 0.42),
     "hit": (hit, 5, 0.8), "gore": (gore, 3, 0.8), "bite": (bite, 2, 0.65), "swing": (swing, 3, 0.32), "shove": (shove, 2, 0.6), "bash": (bash, 4, 0.85), "break": (splinter, 2, 0.85), "glass": (glass, 3, 0.6), "door": (door, 3, 0.45),
+    "carlatch": (carlatch, 3, 0.4), "cardoor": (cardoor, 3, 0.6), "carslide": (carslide, 2, 0.4),
     "creak": (creak, 5, 0.35), "page": (page, 2, 0.25), "hammer": (hammer, 2, 0.5), "gunshot": (gunshot, 3, 0.9), "rifle": (rifle, 3, 0.95), "shotgun": (shotgun, 2, 0.97), "quiet": (quiet, 2, 0.4), "cannon": (cannon, 1, 0.98), "boom": (boom, 2, 0.98)}
 LOOP = {"wind": (loop_wind, 0.7), "howl": (loop_howl, 0.6), "rain": (loop_rain, 0.6), "roof": (loop_roof, 0.6), "bugs": (loop_bugs, 0.5), "crowd": (loop_crowd, 0.7), "flies": (loop_flies, 0.5), "room": (loop_room, 0.5), "heart": (loop_heart, 0.9), "organ": (loop_organ, 0.7)}
 CUE = {"night": (dusk, 1, 0.9), "death": (death, 1, 0.8)}

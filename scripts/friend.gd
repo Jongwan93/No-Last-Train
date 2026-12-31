@@ -29,6 +29,7 @@ var _care := 0.0
 var _late := 0.0
 var _seen_floor := 0
 var _scared := false
+var _late_t := 0.0                # 차를 두고 못 타고 있은 시간
 
 
 func _ready() -> void:
@@ -51,7 +52,7 @@ func _process(delta: float) -> void:
 	if player.dead:
 		return
 	_follow_inside(delta)
-	if inside:
+	if inside or player.boarding.busy(self):
 		return
 	_cool -= delta
 	_talk(delta)
@@ -77,11 +78,19 @@ func _process(delta: float) -> void:
 func _follow_inside(delta: float) -> void:
 	var car := player.vehicle
 	var ride: bool = not wild and not stay and car != null and (car.stats()["cover"] or car.kind == "handcar")
+	_late_t = _late_t + delta if ride and not inside else 0.0
 	if ride and not inside and position.distance_to(player.position) < 260.0:
-		_hide(true)
+		# 차 옆까지 와서 제 문으로 타요. 차가 떠나거나 길이 막혔으면 얼른 올라타요
+		if absf(car.speed) > Boarding.ROLL or _late_t > 3.0:
+			_hide(true)
+		elif car.gap_to(position) < 96.0:
+			player.boarding.enter(self, car, position)
+			_hide(true)
 	elif inside and (car == null or not ride):
 		_hide(false)
-		position = _beside()
+		var out := player.boarding.leave(self, player.left_car) if car == null and player.level == 0 else Vector2.INF
+		position = out if out.is_finite() else _beside()
+		_waypoint = position
 	if inside:
 		position = player.position
 		return

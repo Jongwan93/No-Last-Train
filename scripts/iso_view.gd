@@ -49,6 +49,7 @@ var air_rows := {}                # 대각선 → 거기서 그릴 비행기와 
 var air_shown: Array = []         # 지금 보이는 비행기들
 var venue_boards := {}            # 대각선 → 거기에 큰 간판이 선 경기장들
 var rig: Rig = null
+var boarding: Boarding            # 타고 내리는 몸짓
 var _open := -1   # 지금 플레이어가 들어가 있는 건물 번호 (지붕을 걷어내고 안을 보여줘요)
 
 var lift_open := Vector2i(-1, -1)  # 문이 열려 있는 승강기 (lift.gd가 정해요)
@@ -688,11 +689,11 @@ func _line_up() -> Array[Dictionary]:
 	var up := world.floors.now > 0
 	var near_own := not built.rows.is_empty() and not up
 	var actors: Array[Dictionary] = []
-	if (not up or _within) and not (player.asleep and player.vehicle != null):
+	if (not up or _within) and not (player.asleep and player.vehicle != null) and not boarding.busy(player):
 		actors.append({"depth": _depth(player.lying, 0.0) + 0.6 if player.asleep else _depth(player.position, player.lift) + rooms.nudge(player.position) + (Carpentry.nudge(world, player.position) if near_own else 0.0), "node": player})
 	for group: Node in [zombies, residents, raiders, customers, animals]:
 		for n: Node2D in group.get_children():
-			if not n.visible or n.get_meta("seen", 1.0) <= 0.02:
+			if not n.visible or n.get_meta("seen", 1.0) <= 0.02 or boarding.busy(n):
 				continue
 			var high: float = n.lift if (n is Zombie or n is Raider or n is Animal) else 0.0
 			if _view.has_point(_iso(n.position) - Vector2(0, high * WorldMap.LOW_H)) and not _hidden(n.position, high) \
@@ -702,6 +703,7 @@ func _line_up() -> Array[Dictionary]:
 		funfair.line_up(self, actors)
 		zoo.line_up(self, actors)
 	if vehicles != null and not _within:
+		boarding.line_up(self, actors, _deep)
 		var around := _view.grow(220.0)
 		for car: Vehicle in vehicles.get_children():
 			if _tucked.has(car):
@@ -716,6 +718,14 @@ func _line_up() -> Array[Dictionary]:
 					actors.append({"depth": 1e12 if car.alt > 0.3 else _depth(car.position, 0.0) + (2.5 if car.level > 0 else 0.01), "node": car})
 	actors.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["depth"] < b["depth"])
 	return actors
+
+
+## 그 차 조각들의 가장 먼 깊이와 가장 가까운 깊이 (boarding.gd)
+func _deep(car: Vehicle) -> Array:
+	var all := _strips(car).map(func(e: Array) -> float: return e[2])
+	if all.is_empty():
+		all = [_depth(car.position, 0.0) + (2.5 if car.level > 0 else 0.01)]
+	return [all.min(), all.max()]
 
 
 ## 긴 차는 세로로 잘라서 조각마다 깊이를 따로 재요. 그래야 차 옆이나 뒤에 선 사람이 바르게 가려져요.
@@ -5012,7 +5022,7 @@ func _draw_horse(car: Vehicle) -> void:
 		var f := Art.beast(who, way, anim, player.anim_phase * (0.6 if anim == "run" else 1.0), 0.0, _time)
 		for lay: Array in Art.layers(who, f[0], f[1]):
 			_m.sprite(lay[1], at, Color(String(tint[lay[0]])) if lay[0] < 2 else Color.WHITE)
-	if car.rider != null:
+	if _seated(car):
 		_player_art(car.position, car.hop, way, "horse", 0.0, false)
 
 
@@ -5056,10 +5066,11 @@ func _draw_handcar(car: Vehicle) -> void:
 	var push := 0.5 + 0.35 * sin(car.spin)
 	if car.rider != null:
 		var at := f * -0.86
-		acts.append([at.x + at.y, func() -> void: _player_art((c + at) * WorldMap.TILE, 14.5 / WorldMap.LOW_H, look, "lunge", push, false, true)])
+		if _seated(car):
+			acts.append([at.x + at.y, func() -> void: _player_art((c + at) * WorldMap.TILE, 14.5 / WorldMap.LOW_H, look, "lunge", push, false, true)])
 		var n := 0
 		for mate: Friend in player.company.mates() if player.company != null else []:
-			if not mate.inside or n >= 2:
+			if not mate.inside or n >= 2 or boarding.busy(mate):
 				continue
 			var spot: Vector2 = [f * 0.82, f * -0.4 - r * 0.45][n]
 			var first := n == 0
@@ -5186,6 +5197,11 @@ func _draw_vehicle(car: Vehicle) -> void:
 			_m.line(tip - sweep, tip + sweep, Color(0.1, 0.1, 0.12, 0.8), 3.0)
 
 
+## 내가 다 올라앉았는지. 올라타는 동안은 boarding.gd가 따로 그려요
+func _seated(car: Vehicle) -> bool:
+	return car.rider != null and not boarding.busy(player)
+
+
 const SEATS := {"motorcycle": "ride", "scooter": "scoot", "bicycle": "cycle"}
 
 func _vehicle_id(car: Vehicle, angle: float, more := "") -> String:
@@ -5207,6 +5223,11 @@ func _strip_skin(car: Vehicle) -> Array:
 		lays.append([Art.at(id + "p"), _faded(_car_color(car), 0.06, 1.12)])
 	for more: Array in _armor(car):
 		lays.append([Art.at(more[0]), more[1] * lays[0][1]])
+	for id2: String in boarding.holes(car):      # 열린 문 안쪽
+		if Art.has(id2):
+			lays.append([Art.at(id2), Color.WHITE])
+		if Art.has(id2 + "p"):
+			lays.append([Art.at(id2 + "p"), _faded(_car_color(car), 0.06, 1.12)])
 	return [Art.at(id + "s") if Art.has(id + "s") else [], lays, car.rider == null and not sight.sees(car.position, true)]
 
 
@@ -5232,7 +5253,7 @@ func _roof_gun(car: Vehicle, own: Color) -> void:
 	var up: float = car.height() + Roofgun.MOUNT[car.kind][1] / WorldMap.LOW_H
 	var id := "v_arm_%s/%d" % ["roofring" if car.mg.is_empty() else "roofgun", posmod(roundi((car.heading.angle() if car.mg.is_empty() else car.aim) / TAU * 32.0), 32)]
 	var gun := func() -> void: _prop_art(id, _iso(at) - Vector2(0, up * WorldMap.LOW_H), own)
-	var who := car.gunner if is_instance_valid(car.gunner) and car.rider != null else null
+	var who := car.gunner if is_instance_valid(car.gunner) and car.rider != null and not boarding.busy(car.gunner) else null
 	if who == null:
 		gun.call()
 		return
@@ -5293,15 +5314,18 @@ func _vehicle_art(car: Vehicle, ground: Vector2, up: float, col: Color) -> void:
 	var worn := func() -> void:
 		for more: Array in _armor(car):
 			_prop_art(more[0], _iso(car.position) - Vector2(0, up), more[1] * own)
-	var astride: bool = car.rider != null and SEATS.has(car.kind)      # 두 바퀴에 단 것은 앉은 사람 위에 겹쳐요
+	var on := _seated(car)
+	var astride: bool = on and SEATS.has(car.kind)      # 두 바퀴에 단 것은 앉은 사람 위에 겹쳐요
 	if not astride:
 		worn.call()
+	for hole: String in boarding.holes(car):
+		_prop_art(hole, _iso(car.position) - Vector2(0, up), own, _faded(col, 0.06, 1.12), 1.0, false)
 	_roof_gun(car, own)
 	var riding := Vector2(car.heading.x - car.heading.y, car.heading.x + car.heading.y)
-	if car.rider != null and SEATS.has(car.kind):
+	if on and SEATS.has(car.kind):
 		_player_art(car.position, 0.0, riding, SEATS[car.kind], 0.0, false)
 		worn.call()
-	elif car.rider != null and car.kind == "boat":
+	elif on and car.kind == "boat":
 		_player_art(car.position, 0.12, riding, "sit", 0.0, false)
 	elif car.kind == "helicopter":
 		var c := car.position / WorldMap.TILE
@@ -5569,13 +5593,13 @@ func _draw_survivor(s: Survivor) -> void:
 ## 거점 주민. 초록 옷을 입고, 경비는 창을 들어요.
 ## 같이 다니는 사람
 ## 궤도차에 함께 탄 일행
-func _mate_art(f: Friend, pos: Vector2, lift: float, look: Vector2, pose: String, t: float) -> void:
+func _mate_art(f: Friend, pos: Vector2, lift: float, look: Vector2, pose: String, t: float, moving := false, ph := 0.0) -> void:
 	if not Art.ready():
 		return
 	var salt := absi(f.who.hash())
 	var coat: Color = [Color("7a5a8a"), Color("a8703a"), Color("4a7a8a"), Color("8a4a4a"), Color("5a6a4a")][salt % 5]
 	_person_art(["human", "pack"], Art.tints(coat, Color("d2a88c").darkened(0.05 * (salt % 4)), Color("4a4a56"), Color("33302e"), HAIR[salt % HAIR.size()], Color("5a5a4a")),
-		pos, lift, look, 0.0, false, false, pose, t, f.hurt_flash / 0.2)
+		pos, lift, look, ph, moving, false, pose, t, f.hurt_flash / 0.2)
 
 
 func _draw_friend(f: Friend) -> void:
@@ -5636,7 +5660,7 @@ static func _raider_tint() -> PackedColorArray:
 
 
 ## 플레이어: 입은 옷의 색, 멘 가방, 쓴 모자, 손에 든 무기가 그대로 보여요.
-func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: float, moving: bool, bare := false) -> void:
+func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: float, moving: bool, bare := false, ph := INF) -> void:
 	var skin := Color("dcb094")
 	var bald := Tailor.hair_step(player) == 0
 	var tint := Art.tints(Color("8a6052"), skin, Color("4a5160"), Color("3a3634"), skin.darkened(0.22) if bald else Tailor.hair_color(player))
@@ -5664,7 +5688,7 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 		pose = {"": "long", "aim": "aiml"}.get(pose, pose)
 	elif pose == "" and hand != "fists":
 		pose = "one"
-	_person_art(who, tint, pos, lift, look, player.anim_phase, moving, player.sprinting, pose, t, player.hurt_flash / 0.3, 1.0, 1.0,
+	_person_art(who, tint, pos, lift, look, player.anim_phase if ph == INF else ph, moving, player.sprinting, pose, t, player.hurt_flash / 0.3, 1.0, 1.0,
 		player if player.aiming and pose in ["", "one", "long", "aim", "aiml"] else null)
 
 

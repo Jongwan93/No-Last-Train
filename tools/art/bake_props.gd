@@ -26,6 +26,7 @@ var _lay := 0                      # 1이면 가로세로를 바꿔 찍어요 (�
 var _art := 0                      # 차에 칠하는 무늬 (prop.gdshader의 art)
 var _cover := false                # 정해진 색의 쇠에도 그려요
 var _coach: Array = [0, 0, 0, 0, 0, 0, 0, 0]
+var _door := {}                    # 문을 연 차에서 파낼 자리 (doors.gd)
 var _harm := {}                    # 지금 굽는 차가 어떻게 부서졌는지 (prop.gdshader의 값들)
 const HARM := {"crush": Vector4.ZERO, "crushb": Vector4.ZERO, "roll": Vector4.ZERO, "roofk": Vector2(9.0, 1.0), "burn": 0.0, "bare": 0.0}
 
@@ -178,6 +179,30 @@ func _initialize() -> void:
 			var foot := Vector2i(ceili(r) + 6, ceili(r * 0.5 + v["h"]) + 8)
 			await _sheet("v_arm_" + id, v["parts"], 32, Vector2i(ceili((r * 2.0 + 12.0) / 20.0) * 20, ceili((foot.y + r * 0.5 + 8.0) / 20.0) * 20), foot, 1, false)
 		_spin = false
+	if part == "door":
+		# 차 문: 돌아가는 문짝과, 문이 열렸을 때 보이는 속과, 앉은 사람 위에 덮는 문 둘레 (doors.gd)
+		var made: Object = load(get_script().resource_path.get_base_dir() + "/doors.gd").new()
+		var pick: PackedStringArray = args[2].split(",") if args.size() > 2 else PackedStringArray()
+		var only := args[3] if args.size() > 3 else ""      # leaf, in, jamb 가운데 하나만 다시 구울 때
+		var leaves: Dictionary = made.leaves() if only in ["", "leaf"] else {}
+		for id: String in leaves:
+			if pick.is_empty() or pick.has(id.get_slice("_", 0)):
+				await _sheet("v_door_" + id, leaves[id], 64, Vector2i(100, 120), Vector2i(50, 84), 1, false)
+		var holes: Dictionary = made.holes(_others())
+		for id: String in holes:
+			if not pick.is_empty() and not pick.has(id.get_slice("_", 0)):
+				continue
+			var v: Dictionary = holes[id]
+			var r := Vector2(v["l"], v["w"]).length() * 0.5 * 45.2548
+			var foot := Vector2i(ceili(r) + 6, ceili(r * 0.5 + v["h"]) + 8)
+			var cell := Vector2i(ceili((r * 2.0 + 12.0) / 20.0) * 20, ceili((foot.y + r * 0.5 + 8.0) / 20.0) * 20)
+			_door = v["cave"]
+			for k in 2:
+				if not only in ["", ["in", "jamb"][k]]:
+					continue
+				_door["carve"] = k + 1
+				await _sheet(["v_in_", "v_jamb_"][k] + id, v["parts"], v["n"], cell, foot, 1, false)
+			_door = {}
 	if part == "paint":
 		# 차에 칠하는 무늬. 칠한 쇠에만 그려요 (armor_parts.gd의 PATTERNS)
 		var made: Object = load(get_script().resource_path.get_base_dir() + "/armor_parts.gd").new()
@@ -240,6 +265,9 @@ func _sheet(id: String, parts: Array, n: int, cell: Vector2i, foot: Vector2i, wa
 			r.material.set_shader_parameter("coach2", Vector4(_coach[4], _coach[5], _coach[6], _coach[7]))
 			for key: String in HARM:
 				r.material.set_shader_parameter(key, _harm.get(key, HARM[key]))
+			r.material.set_shader_parameter("carve", 0)
+			for key: String in _door:
+				r.material.set_shader_parameter(key, _door[key])
 			for pair: Array in [["cell", Vector2(cell)], ["foot", Vector2(foot)], ["dirt", (0.1 if _harm.is_empty() else 0.75) if veh else 0.35], ["glossy", (1.0 if _harm.is_empty() else 0.35) if veh else 0.0],
 					["far", _far], ["reach", 0.45 if id.begins_with("f_") else (0.9 if id.begins_with("s_") or id.begins_with("j_") else (3.2 if shadow else 0.0))]]:
 				r.material.set_shader_parameter(pair[0], pair[1])

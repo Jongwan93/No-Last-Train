@@ -195,11 +195,24 @@ func _ride_along() -> void:
 				r["car"] = false
 				r["x"] = player.position.x
 				r["y"] = player.position.y
+				var out := _bring_out(r)
+				var at := player.boarding.leave(out, player.left_car)
+				if at.is_finite():
+					out.position = at
 			continue
 		var a := body(r["id"])
+		if a != null and player.boarding.busy(a):
+			continue
 		if room and r["heel"] and a != null and absf(v.speed) < 90.0 and v.gap_to(a.position) < 150.0:
-			_put_away(a)
-			r["car"] = true
+			if not player.boarding.enter(a, v, a.position, -1, _hopped_in.bind(r)):
+				_hopped_in(r)
+
+
+func _hopped_in(r: Dictionary) -> void:
+	var a := body(r["id"])
+	if a != null and player.vehicle != null:
+		_put_away(a)
+		r["car"] = true
 
 
 ## 자는 동안: 곁의 개가 다가오는 놈을 먼저 알아채요

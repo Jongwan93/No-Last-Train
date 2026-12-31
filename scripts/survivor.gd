@@ -99,6 +99,8 @@ func _process(delta: float) -> void:
 	if inside:
 		position = player.position
 		return
+	if player.boarding.busy(self):
+		return
 	stab_t = maxf(0.0, stab_t - delta)
 	hurt_flash = maxf(0.0, hurt_flash - delta)
 	health = minf(HP, health + 0.8 * delta)

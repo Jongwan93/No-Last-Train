@@ -212,7 +212,9 @@ static func tracks(plan: Region, key: Vector2i) -> Array[PackedVector2Array]:
 			got = got.duplicate()
 			got.append(Stations.siding(one))
 		return got
-	return Stations.tracks(one, key, false) if one.get("kind", "") == "rail" else [] as Array[PackedVector2Array]
+	if one.get("kind", "") == "rail":
+		return Stations.tracks(one, key, false)
+	return [] as Array[PackedVector2Array]
 
 
 ## 칸마다 선로에서 얼마나 가까운지: 2 = 기차가 지나는 자리, 1 = 자갈 둑

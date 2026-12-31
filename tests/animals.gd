@@ -296,8 +296,8 @@ func dog(m) -> void:
 	z.free(); p.set_process(false); d.calm()
 	# 차에 같이 타요
 	var v = m._make_vehicle({"id": "t1", "kind": "car", "x": p.position.x + 60, "y": p.position.y, "dir": 0.0, "fuel": 100.0, "hp": 320.0})
-	p.vehicle = v; v.rider = p; await wait(0.6); ok(d == null or not is_instance_valid(d) or m.ranch.pets.values()[0]["car"], "hops into the car")
-	p.dismount(); await wait(0.6); d = m.ranch.body(m.ranch.pets.keys()[0]); ok(d != null and d.position.distance_to(p.position) < 120.0, "and out again")
+	p.vehicle = v; v.rider = p; await wait(2.6); ok(d == null or not is_instance_valid(d) or m.ranch.pets.values()[0]["car"], "hops into the car")
+	p.dismount(); await wait(1.4); d = m.ranch.body(m.ranch.pets.keys()[0]); ok(d != null and d.position.distance_to(p.position) < 120.0, "and out again")
 	# 배고프면 떠나요
 	dawn(m); ok(d.rec["hunger"] == 1, "hungry by morning"); p.food = 1; d.fed = 0.0; m.ranch.feed(d); ok(d.rec["hunger"] == 0, "a meal settles it")
 	for i in 3: dawn(m)

@@ -126,7 +126,7 @@ def prop(path):
     dark = small((mat == 14).astype(np.float32), round(mat.shape[1] / SS), round(mat.shape[0] / SS))
     mat = np.where((mat >= 0) & (mat != 6) & (mat != 14), 0, mat)
     lay = layers(rgb, mat, [0, 6], r)
-    polish(lay, 0.82)
+    polish(lay, 1.0 if name.startswith(("v_in_", "v_jamb_")) else 0.82)      # 차체 위에 덮는 조각은 테두리가 보이면 안 돼요
     out, W, H = {}, round(cw * r), round(ch * r)
     done = stacked(lay)
     for i in range(n):

@@ -24,6 +24,12 @@ uniform int art = 0;                   // 칠한 자리에 그릴 무늬: 1 줄,
 uniform int cover = 0;                 // 1이면 정해진 색의 쇠와 얼룩무늬에도 그려요
 uniform vec4 coach = vec4(0.0);        // 앞 끝, 폭의 반, 옆 아래, 옆 위 (미터)
 uniform vec4 coach2 = vec4(0.0);       // 앞면 아래, 앞면 위, 앞바퀴의 앞쪽 끝, 눈 자리
+// 문이 열린 차 (doors.gd): 문 자리를 정말로 파내요. 1 = 파낸 속과 좌석만, 2 = 문 둘레의 차체만 (앉은 사람 위에 덮어요)
+uniform int carve = 0;
+uniform vec4 cave = vec4(0.0);         // 파낸 상자의 가운데 (차 기준, 칸), w = 문이 달린 쪽 (-1 왼쪽, 1 오른쪽)
+uniform vec4 cavh = vec4(0.0);         // 반 크기, w = 차 폭의 반
+uniform vec4 cavx = vec4(0.0);         // 창문의 앞 선 (아래, 위), 뒤 선 (아래, 위)
+uniform vec2 cavz = vec2(0.0);         // 창문의 아래와 위 높이
 uniform float reach = 2.5;   // 그림자가 얼마나 멀리 지는지 (칸)
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -44,6 +50,11 @@ float one(vec3 p, int i) {
 	vec3 q = into(p, i); vec3 h = c1[i].xyz; float r = c1[i].w; int k = int(c2[i].x);
 	float up = clamp((q.z + h.z) / max(2.0 * h.z, 0.001), 0.0, 1.0);
 	if (k == 5) return length(vec2(length(q.xz) - h.x + h.y, q.y)) - h.y;      // 바퀴 테두리
+	if (k == 9) {      // 위로 갈수록 옆으로 기우는 판 (문짝의 창문): w = 기운 거리
+		q.x -= c3[i].a * up; q.y -= c2[i].w * up; h.x *= 1.0 - c2[i].z * up;
+		vec3 d = abs(q) - h + r; float tilt = (abs(c3[i].a) + c2[i].z * h.x + abs(c2[i].w)) / max(2.0 * h.z, 0.001);
+		return (length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0) - r) * 0.92 / sqrt(1.0 + tilt * tilt);
+	}
 	if (k >= 6) {
 		// z = 뚫린 폭의 절반, w = 둥글어지기 시작하는 높이 (바닥에서)
 		float z = q.z + h.z - c2[i].w; float hole = z > 0.0 ? length(vec2(q.x, z)) - c2[i].z : abs(q.x) - c2[i].z;
@@ -80,17 +91,32 @@ vec3 bend(vec3 p) {
 	}
 	return vec3(c * q.x - s * q.y, s * q.x + c * q.y, q.z);
 }
-float map(vec3 p, out int who) {
+vec3 own_side(vec3 p) { float s = sin(yaw); float c = cos(yaw); return vec3(c * p.x + s * p.y, -s * p.x + c * p.y, p.z); }
+// 파낸 자리까지의 거리 (안쪽이 -)
+float hollow(vec3 p) {
+	vec3 q = own_side(p); vec3 d = abs(q - cave.xyz) - cavh.xyz;
+	float box = length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0);
+	float up = clamp((q.z - cavz.x) / max(cavz.y - cavz.x, 0.01), 0.0, 1.0);
+	return max(box, max(q.x - mix(cavx.x, cavx.y, up), mix(cavx.z, cavx.w, up) - q.x) * 0.7);
+}
+float mapc(vec3 p, out int who, bool cut) {
 	float d = 1e3; who = 0;
 	p = bend(p);
+	float seat = 1e3; int on = 0;
 	for (int i = 0; i < count; i++) {
+		if (c2[i].y > 63.5) {      // 좌석과 운전대
+			if (cut) { float x = one(p, i); if (x < seat) { seat = x; on = i; } }
+			continue;
+		}
 		float x = one(p, i); float k = fract(c2[i].x) * 2.0;      // 모양 번호의 소수점 아래 = 앞의 조각들에 녹아 붙는 정도
 		float h = k > 0.01 ? max(k - abs(d - x), 0.0) / k : 0.0;
 		if (x < d) { d = x; who = i; }
 		d -= h * h * k * 0.25;
 	}
+	if (cut) { d = max(d, -hollow(p)); if (seat < d) { d = seat; who = on; } }
 	return bent() ? d * 0.5 : d;
 }
+float map(vec3 p, out int who) { return mapc(p, who, carve == 1); }
 float mapd(vec3 p) { int w; return map(p, w); }
 
 const float R2 = 0.70710678;
@@ -158,9 +184,16 @@ void fragment() {
 	vec3 L = normalize(turn(vec3(-0.62, 0.85, 0.5)));
 	float t = 0.0; bool hit = false; int who = 0;
 	for (int i = 0; i < (bent() || far > 6.5 ? 260 : 110); i++) {
-		float d = map(ro + rd * t, who);
+		float d = mapc(ro + rd * t, who, false);
 		if (d < 0.001) { hit = true; break; }
 		t += d * 0.9; if (t > far * 2.0) break;
+	}
+	if (carve > 0 && hit) {
+		vec3 a = own_side(ro + rd * t); bool in_door = hollow(ro + rd * t) < 0.012 && a.y * cave.w > cavh.w * 0.3;
+		if (carve == 1) {
+			hit = in_door;
+			if (hit) for (int i = 0; i < 120; i++) { float d = map(ro + rd * t, who); if (d < 0.001) break; t += d * 0.8; }
+		} else hit = !in_door && abs(a.x - cave.x) < cavh.x + 0.85;      // 앉은 사람을 앞뒤로 가릴 만큼
 	}
 	float ground = -ro.z / rd.z;
 	if (!hit && reach <= 0.0) { COLOR = vec4(0.0); }
@@ -171,15 +204,17 @@ void fragment() {
 		float near = clamp(mapd(g) * (bent() ? 18.0 : 9.0), 0.0, 1.0);
 		float dark = 1.0 - min(clamp(m, 0.0, 1.0), near);
 		COLOR = dark > 0.3 ? vec4(vec3(dark), 15.0 / 16.0) : vec4(0.0);
-	} else if (c2[who].y > 31.5 || (art > 0 && !canvas(who))) {
+	} else if ((c2[who].y > 31.5 && c2[who].y < 63.5) || (art > 0 && !canvas(who))) {
 		COLOR = vec4(0.0);      // 투명하게 세워 둔 차 (armor_parts.gd): 가리기만 하고 안 찍혀요
 	} else {
-		vec3 p = ro + rd * t; vec3 q = into(bend(p), who); int m = int(c2[who].y);
+		vec3 p = ro + rd * t; vec3 q = into(bend(p), who); int m = int(c2[who].y); bool cabin = m > 63; if (cabin) m -= 64;
+		bool trim = carve == 1 && !cabin && abs(hollow(p)) < 0.012 && abs(own_side(p).y) < cavh.w - 0.07;      // 파낸 속의 바닥과 벽
+		if (trim) m = 8;
 		bool coat = m == 6 || m == 9;      // 게임에서 색을 곱하는 곳 (6 칠한 쇠, 9 천)
 		if (m == 9) m = 3;
 		vec2 e = vec2(0.003, -0.003);
 		vec3 n = normalize(e.xyy * mapd(p + e.xyy) + e.yyx * mapd(p + e.yyx) + e.yxy * mapd(p + e.yxy) + e.xxx * mapd(p + e.xxx));
-		vec3 col = c3[who].rgb; float sd = float(who) * 3.7; float shine = 0.0;
+		vec3 col = trim ? vec3(0.13, 0.13, 0.14) : c3[who].rgb; float sd = float(who) * 3.7; float shine = 0.0;
 		vec3 h = c1[who].xyz; vec3 nq = into(n + c0[who].xyz, who);      // 조각을 따라 돈 겉면의 방향
 		if (m == 1) {
 			// 나무: 긴 쪽을 따라 결이 나요

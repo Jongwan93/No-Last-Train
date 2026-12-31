@@ -146,7 +146,7 @@ func cars(m) -> void:
 	p.position = w.center_of(o + Vector2i(4, 3)) + Vector2(0, 20); await wait(0.2); ok(p.near_vehicle == shut, "beside it")
 	p.use_vehicle(); await wait(0.1); ok(p.vehicle == null and m.ask != null, "cannot just get in"); ok(p.trunk_vehicle() == null, "nor use the trunk")
 	print(m.ask.text()); print(l.smash(shut)); ok(not l.car_locked(shut), "window smashed")
-	p.use_vehicle(); await wait(0.1); ok(p.vehicle == shut and l.no_key(shut) and m.ask != null, "inside, no key: %s" % m.ask.text().split("\n")[0])
+	p.use_vehicle(); await wait(1.8); ok(p.vehicle == shut and l.no_key(shut) and m.ask != null, "inside, no key: %s" % m.ask.text().split("\n")[0])
 	var at: Vector2 = shut.position; Input.action_press("ui_up"); shut.speed = 0.0; await wait(0.2); ok(shut.position.distance_to(at) < 2.0, "goes nowhere")
 	for i in 12:
 		if shut.keyed: break
@@ -462,7 +462,7 @@ func garage(m) -> void:
 func cabin(m) -> void:
 	quiet(m); var w = m.world; var p = m.player; var g = m.garage; m.events.auto = false; for v in m.vehicles.get_children(): v.queue_free()
 	var o := yard(m, 14, 9); var c: Vector2 = w.center_of(o + Vector2i(6, 4)); var v = car_at(m, "bus", c); p.position = c + Vector2(0, 80); await wait(0.3); quiet(m); p.planks = 5; p.parts = 3; g.ask(v); var has := func(word: String) -> int: return m.ask.acts().find_custom(func(a): return a[0].contains(word)) + 1
-	m.ask.pressed(has.call("살림"), false); await work(p); ok(v.fitted, "furnished"); m.ask = null; p.near_vehicle = v; p.use_vehicle(); await wait(0.1); p.stuff = {"rawwater": 9}; await tap(KEY_X); ok(m.ask is Garage.CabinAsk, "inside"); print(m.ask.text())
+	m.ask.pressed(has.call("살림"), false); await work(p); ok(v.fitted, "furnished"); m.ask = null; p.near_vehicle = v; p.use_vehicle(); await wait(2.4); p.stuff = {"rawwater": 9}; await tap(KEY_X); ok(m.ask is Garage.CabinAsk, "inside"); print(m.ask.text())
 	m.ask.pressed(has.call("붓기"), false); ok(v.water == 9.0 and p.stuff.get("bottle", 0) == 9, "water in the tank"); p.vit.thirst = 60.0; m.ask.pressed(has.call("마시기"), false); ok(p.vit.thirst < 25.0, "a drink"); p.vit.dirt = 90.0; m.ask.pressed(has.call("씻기"), false); ok(p.vit.dirt < 40.0 and v.water == 4.0, "a wash")
 	var z = m.make_zombie_at(p.position + Vector2(90, 60)); z.set_process(false); ok(z._can_see(100.0), "seen through the glass"); m.ask.pressed(has.call("커튼 치기"), false); ok(not z._can_see(100.0), "not behind curtains"); z.queue_free(); await wait(0.1)
 	v.add_cargo("fish", 1); v.wear["born:fish"] = int(w.now) - 100; var b0: int = v.wear["born:fish"]; var bat: float = v.part("battery"); g._tick = 1000.0; g._process(0.1); ok(v.wear["born:fish"] > b0 + 700 and v.part("battery") < bat, "a cold box")

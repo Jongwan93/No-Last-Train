@@ -212,8 +212,19 @@ func _tag_along(s: Survivor) -> void:
 	if not is_instance_valid(big) or big.is_queued_for_deletion():
 		s.queue_free()
 		return
-	s.inside = big.inside
-	s.visible = big.visible
+	var car := player.vehicle
+	var wait: float = s.mind.get("board", 0.0) + get_process_delta_time() if big.inside and not s.inside else 0.0
+	s.mind["board"] = wait
+	if big.inside and not s.inside and car != null:
+		# 차까지 뛰어와서 타요
+		if car.gap_to(s.position) < 100.0 or absf(car.speed) > Boarding.ROLL or wait > 3.0:
+			_get_in(s)
+		else:
+			s.go = car.position
+			s.pace = 235.0
+			return
+	elif s.inside and not big.inside:
+		_get_out(s)
 	s.go = big.position if big.position.distance_to(s.position) > 44.0 else Vector2.INF
 	s.pace = 235.0 if big.position.distance_to(s.position) > 130.0 else maxf(big.pace, 90.0)
 
@@ -245,19 +256,32 @@ func _kids(s: Survivor, dt: float) -> void:
 		send_off(s, 95.0)
 
 
+func _get_in(s: Survivor) -> void:
+	if player.vehicle != null and player.vehicle.gap_to(s.position) < 110.0:
+		player.boarding.enter(s, player.vehicle, s.position)
+	s.inside = true
+	s.visible = false
+
+
+func _get_out(s: Survivor) -> void:
+	s.inside = false
+	s.visible = true
+	var out := player.boarding.leave(s, player.left_car) if player.vehicle == null and player.level == 0 else Vector2.INF
+	s.position = out if out.is_finite() else world._free_spot(player.position)
+
+
 ## 나를 따라와요. 차에 타면 같이 타요
 func keep_up(s: Survivor, d: float) -> void:
 	var car := player.vehicle
 	var ride: bool = car != null and car.stats()["cover"]
-	if ride and not s.inside and d < 280.0:
-		s.inside = true
-		s.visible = false
+	var wait: float = s.mind.get("board", 0.0) + get_process_delta_time() if ride and not s.inside else 0.0
+	s.mind["board"] = wait
+	if ride and not s.inside and d < 280.0 and (car.gap_to(s.position) < 100.0 or absf(car.speed) > Boarding.ROLL or wait > 3.0):
+		_get_in(s)
 	elif s.inside and not ride:
-		s.inside = false
-		s.visible = true
-		s.position = world._free_spot(player.position)
-		if is_instance_valid(s.mind.get("sib")):
-			s.mind["sib"].position = world._free_spot(player.position)
+		_get_out(s)
+		if is_instance_valid(s.mind.get("sib")) and s.mind["sib"].inside:
+			_get_out(s.mind["sib"])
 	s.go = player.position if d > 74.0 else Vector2.INF
 	s.pace = 245.0 if d > 230.0 or player.sprinting else (130.0 if d > 120.0 else 90.0)
 

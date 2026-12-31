@@ -88,6 +88,7 @@ var build_page := 0
 var lures: Lures                  # 던져서 소리로 꾀어내는 것들
 var ask: Ask = null               # 옆에 있는 것에 할 일을 고르는 창 (ask.gd)
 var woods: Woods
+var boarding: Boarding            # 차 문을 열고 타고 내리는 몸짓
 var ranch: Ranch                  # 내가 기르는 짐승들
 var pet_of: Animal = null         # 돌보기 창을 띄운 짐승
 var _raid_time := 0.0              # 오늘 약탈단이 올 수도 있는 시각 (그날 아침부터의 초)
@@ -478,6 +479,12 @@ func _ready() -> void:
 	woods.world = world
 	woods.player = player
 	add_child(woods)
+	boarding = Boarding.new()
+	boarding.world = world
+	boarding.player = player
+	add_child(boarding)
+	player.boarding = boarding
+	view.boarding = boarding
 	ranch = Ranch.new()
 	ranch.main = self
 	ranch.world = world

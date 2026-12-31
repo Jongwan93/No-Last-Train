@@ -42,7 +42,7 @@ func _ready() -> void:
 ## 누워요. 못 자면 그 까닭을 돌려줘요.
 ## soft > 0 이면 차 안에서 눕는 거예요 (garage.gd)
 func lie_down(bed: Vector2i, soft: float = 0.0) -> String:
-	if player.dead or player.asleep or player.is_busy() or (player.vehicle != null) != (soft > 0.0):
+	if player.dead or player.asleep or player.is_busy() or (player.vehicle != null) != (soft > 0.0) or player.boarding.busy(player):
 		return ""
 	if player.bleeding() > 0.02:
 		return "피가 나서 잘 수가 없다"

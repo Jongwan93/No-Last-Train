@@ -274,6 +274,10 @@ var near_stray: Animal = null            # 먹이를 건넬 만한 데에 있는
 
 # 탈것과 숙련도 (books.gd, vehicle.gd)
 var vehicle: Vehicle = null       # 지금 타고 있는 탈것
+const HALT := 4.0                 # 내리려고 브레이크를 밟는 가장 긴 시간 (초)
+var _halt := 0.0                   # 0보다 크면 차를 세우고 내리려는 중
+var left_car: Vehicle = null       # 방금 내린 탈것 (같이 탄 이들이 거기서 내려요)
+var boarding: Boarding             # 타고 내리는 몸짓
 var flying := false               # 헬기나 비행기로 떠 있는지
 var fuel := 0                     # 들고 있는 연료통
 var manuals := {}                 # 들고 있는 교본. "drive1" → 권수
@@ -419,7 +423,13 @@ func _process(delta: float) -> void:
 		_pick_brass()
 		_pick_quills()
 		return
-	if _busy:
+	if boarding.busy(self):
+		moving = false               # 내리는 중
+		sprinting = false
+		aiming = false
+		repair_progress = 0.0
+		hint = ""
+	elif _busy:
 		repair_progress = 0.0
 		if down_t >= 0.0:
 			_lie(delta)
@@ -503,7 +513,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if away or asleep or (event is InputEventKey and event.physical_keycode in taken):
+	if away or asleep or boarding.busy(self) or (event is InputEventKey and event.physical_keycode in taken):
 		return
 	if vehicle != null:
 		# 타고 있을 때는 Space(이륙과 착륙)와 C(연료 넣기)만 받아요. 내리기는 E예요.
@@ -581,15 +591,26 @@ func _drive(delta: float) -> void:
 	# W 앞으로, S 브레이크와 후진, A / D 핸들
 	var inp := _input_dir()
 	var v := vehicle
-	if locks != null and locks.no_key(v):
-		inp = Vector2.ZERO             # 열쇠가 없으면 시동이 안 걸려요
-	manning = Roofgun.tick(self, v, delta, Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and (manning or not mouse_busy))
+	var held := boarding.holds(v)
+	if held or locks != null and locks.no_key(v):
+		inp = Vector2.ZERO             # 아직 타는 중이거나, 열쇠가 없어서 시동이 안 걸려요
+	manning = Roofgun.tick(self, v, delta, Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not held and (manning or not mouse_busy))
 	if manning:
 		inp = Vector2.ZERO             # 지붕으로 몸을 내민 동안은 핸들을 못 잡아요
+	if inp.y < 0.0 or v.air:
+		_halt = 0.0                    # 다시 밟으면 그냥 가요
+	if _halt > 0.0:
+		_halt -= delta
+		inp.y = signf(v.speed)
 	v.step(delta, -inp.y, inp.x)
 	if vehicle == null:
+		_halt = 0.0
 		return   # 망가지거나 추락해서 내렸어요
-	if v.stats().has("gun"):
+	if _halt > 0.0 and (absf(v.speed) <= Boarding.ROLL or _halt <= delta):
+		_halt = 0.0
+		dismount()
+		return
+	if v.stats().has("gun") and not held:
 		# 포탑은 마우스를 따라 천천히 돌고, 왼쪽 버튼으로 쏴요
 		var to := world.from_iso(get_global_mouse_position())
 		v.aim = rotate_toward(v.aim, (to - v.position).angle(), delta * 1.6)
@@ -670,7 +691,12 @@ func _repair_hint(v: Vehicle) -> String:
 ## E키: 옆의 탈것에 타거나, 타고 있으면 내려요. 탈것과 상관없으면 false
 func use_vehicle() -> bool:
 	if vehicle != null:
-		dismount()
+		if absf(vehicle.speed) > Boarding.ROLL and not vehicle.air and _halt <= 0.0:
+			_halt = HALT               # 달리던 중이면 세우고 나서 내려요
+		else:
+			_halt = 0.0
+			if absf(vehicle.speed) <= Boarding.ROLL or vehicle.air:
+				dismount()
 		return true
 	if near_vehicle == null or _busy:
 		return false
@@ -690,6 +716,7 @@ func use_vehicle() -> bool:
 	if locks != null and locks.car_locked(near_vehicle):
 		locks.main.open_ask(locks.car_ask(near_vehicle))
 		return true
+	var from := boarding.at(boarding.acts[self].car, boarding._ground(boarding.acts[self])) if boarding.busy(self) and is_instance_valid(boarding.acts[self].car) else position
 	vehicle = near_vehicle
 	if forts != null:
 		forts.drove(vehicle)
@@ -704,14 +731,22 @@ func use_vehicle() -> bool:
 	pose = ""
 	if vehicle.kind == "boat" and prof["sail"] < 1:
 		message.emit("모터를 다룰 줄 모른다. 노를 저어야겠다")
-	Sfx.play("door" if vehicle.kind != "horse" else "hoof", position)
-	if locks != null:
-		var note := locks.look_in(vehicle)
-		if note != "":
-			message.emit(note)
-		if locks.no_key(vehicle):
-			locks.main.open_ask(locks.car_ask(vehicle))
+	if vehicle.kind == "horse":
+		Sfx.play("hoof", position)
+	# 자리에 앉고 나서야 열쇠를 찾아봐요
+	if not boarding.enter(self, vehicle, from, 0, _sat_down.bind(vehicle)):
+		_sat_down(vehicle)
 	return true
+
+
+func _sat_down(v: Vehicle) -> void:
+	if vehicle != v or not is_instance_valid(v) or locks == null:
+		return
+	var note := locks.look_in(v)
+	if note != "":
+		message.emit(note)
+	if locks.no_key(v):
+		locks.main.open_ask(locks.car_ask(v))
 
 
 ## 탈것에서 내려요. 떠 있을 때는 못 내리고, 보트는 뭍 가까이 대야 내릴 수 있어요.
@@ -745,6 +780,8 @@ func dismount() -> bool:
 		message.emit("뭍 가까이 대야 내릴 수 있다" if v.kind == "boat" else "내릴 자리가 없다")
 		return false
 	vehicle = null
+	left_car = v
+	_halt = 0.0
 	flying = false
 	level = v.level
 	lift = world.lift_of(level)
@@ -752,7 +789,10 @@ func dismount() -> bool:
 	moving = false
 	if sealed and v.used:
 		message.emit("차로 길을 막아서 안전 구역이 됐다. 좀비가 두드리면 차가 상한다")
-	if spot != here or not can_stand_here():
+	var out := boarding.leave(self, v, world.center_of(spot))
+	if out.is_finite():
+		position = out                 # 문 앞에 내려서요
+	elif spot != here or not can_stand_here():
 		position = world.center_of(spot)
 	return true
 
@@ -3694,7 +3734,7 @@ var _grabbed := false             # 깨진 차창으로 들어온 손에 맞는 
 func hurt(amount: float, part: String = "", blunt: bool = false, by: String = "") -> void:
 	if dead or away or god:
 		return
-	if vehicle != null and vehicle.stats()["cover"] and not vehicle.broken() and amount < 50.0 and not _grabbed and not (manning and randf() < Roofgun.BARED):
+	if vehicle != null and vehicle.stats()["cover"] and not vehicle.broken() and amount < 50.0 and not _grabbed and not boarding.exposed(self) and not (manning and randf() < Roofgun.BARED):
 		# 차 안에 있으면 좀비는 차체를 두드려요. 차가 많이 상하면 유리가 깨져서, 창을 막지 않은 느린 차에는 팔이 들어와요
 		vehicle.damage(amount * 0.6, "side")
 		if by == "zombie":
