@@ -16,7 +16,7 @@ func plan0(m) -> void:
 		var p := Region.new(sd); var n := {}
 		for k in p.sites: n[p.sites[k]] = n.get(p.sites[k], 0) + 1
 		print(sd, " ", n, " ", Time.get_ticks_msec() - t0, "ms")
-		for id in Traces.SITES: ok(n.get(id, 0) >= (1 if id in ["haven", "refuge"] else (3 if id in ["fort_market", "fort_crew", "fort_dark", "fort_base"] else 5)), "seed %d has %s (%d)" % [sd, id, n.get(id, 0)])
+		for id in Traces.SITES: ok(n.get(id, 0) >= (1 if id in ["haven", "refuge", "crossing", "span"] else (3 if id in ["fort_market", "fort_crew", "fort_dark", "fort_base"] else 5)), "seed %d has %s (%d)" % [sd, id, n.get(id, 0)])
 		ok(Region.new(sd).sites == p.sites, "same seed, same sites")
 		var close := 0
 		for k in p.sites:
@@ -55,7 +55,7 @@ func plan1(m) -> void:
 	ok(bad == 0, "things follow the rules (%d)" % bad)
 	ok(stuck == 0, "nobody stands in a wall (%d)" % stuck)
 	for id in Traces.THINGS:
-		if not id in ["manhole", "hive", "pwall", "hull", "ptower", "pgate", "pgateopen", "stand", "swall", "ride", "fairbox", "parkbox", "fairlamp", "stall", "zbar", "zgate", "cage", "offer", "bucket", "gate", "gateopen", "igateopen", "igatepost", "patch", "laundry", "alarm", "mrail", "msign", "mhole", "mup", "mstep", "mpillar", "mgate", "mticket", "mstop", "plate", "msignexit", "mmap", "cliff", "labtrap", "labrail", "labgate", "labgateopen"]: ok(kinds.has(id) or id == "paint", "there is a " + id)
+		if not id in ["manhole", "hive", "spanrail", "spanphone", "dawncase", "spangate", "spangateopen", "pwall", "hull", "ptower", "pgate", "pgateopen", "stand", "swall", "ride", "fairbox", "parkbox", "fairlamp", "stall", "zbar", "zgate", "cage", "offer", "bucket", "gate", "gateopen", "igateopen", "igatepost", "patch", "laundry", "alarm", "mrail", "msign", "mhole", "mup", "mstep", "mpillar", "mgate", "mticket", "mstop", "plate", "msignexit", "mmap", "cliff", "labtrap", "labrail", "labgate", "labgateopen"]: ok(kinds.has(id) or id == "paint", "there is a " + id)
 ## 막은 골목: 동네 안에 있고, 담은 거의 다 집이고, 가구는 집과 집 사이와 골목 양 끝에만 있어요. 들판에는 없어요
 func blocks(m) -> void:
 	for sd in [777, 5]:

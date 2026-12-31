@@ -96,6 +96,9 @@ const THINGS := {
 	"mrail": {"name": "난간", "solid": true, "fixed": true, "sheer": true, "turn": true}, "msign": {"name": "지하철 입구", "solid": true, "fixed": true, "sheer": true, "turn": true},
 	"manhole": {"flat": true, "fixed": true},
 	# 지하 연구소 (lab.gd): 마룻바닥의 뚜껑, 나선 계단의 난간, 카드로 여는 쇠문
+	# 동쪽 다리 (crossing.gd)
+	"spanrail": {"name": "다리 난간", "solid": true, "fixed": true, "sheer": true}, "spanphone": {"name": "인터폰", "solid": true, "fixed": true, "sheer": true}, "dawncase": {"name": "서리 낀 통", "fixed": true},
+	"spangate": {"name": "다리의 문", "solid": true, "high": true, "up": 88.0, "sheer": true, "fixed": true, "turn": true}, "spangateopen": {"name": "열린 다리의 문", "fixed": true, "turn": true},
 	"hive": {"name": "벌통", "solid": true, "fixed": true},      # refuge.gd
 	"labtrap": {"flat": true, "fixed": true}, "labrail": {"name": "난간", "solid": true, "fixed": true, "sheer": true},
 	"labgate": {"name": "두꺼운 철문", "solid": true, "high": true, "up": 88.0, "sheer": true, "fixed": true, "turn": true}, "labgateopen": {"name": "열린 철문", "fixed": true, "turn": true},
@@ -132,6 +135,8 @@ const SITES := {
 	"lair": {"name": "약탈자 소굴", "zombies": 0.3},
 	"haven": {"name": "", "zombies": 0.0},          # 지도에 안 나오는 산장 (story.gd)
 	"hovel": {"name": "", "zombies": 0.2},          # 지하 연구소를 감춘 허름한 집 (lab.gd)
+	"crossing": {"name": "동쪽 다리", "zombies": 0.2},      # 바깥세상으로 나가는 다리 앞의 검문소 (crossing.gd)
+	"span": {"name": "", "zombies": 0.0},           # 그 다리
 	"refuge": {"name": "", "zombies": 0.0},         # 달아난 연구원들의 집 (refuge.gd)
 }
 const LAIR_RULES: Array[String] = [

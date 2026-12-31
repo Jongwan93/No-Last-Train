@@ -15,6 +15,8 @@ static func deck(w: WorldMap, c: Vector2i) -> bool:
 	if c.y < 0 or w.plan == null or w.test_map or w.tile_at(c) != ".":
 		return false
 	var key := Vector2i(c.x >> 6, c.y >> 6)
+	if w.plan.sites.get(key, "") in ["crossing", "span"]:      # 동쪽 다리는 난간이 따로 있어요 (crossing.gd)
+		return false
 	if w.paving_at(c.x, c.y) == Sector.PIER:      # 부두의 널판. 쇠다리의 바닥만 밑이 비어 있어요
 		return w.plan.lines.has(key)
 	var x := c.x & 63

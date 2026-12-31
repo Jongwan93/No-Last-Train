@@ -7,7 +7,7 @@ extends UiPanel
 const NAME := Splash.NAME         # 게임 이름은 splash.gd에 있어요
 const GOLD := Color("d8c9a4")
 const SOFT := Color(0.9, 0.88, 0.82, 0.72)
-const NEAR := {"title": 1.75, "new": 2.3, "town": 2.3, "set": 1.75, "hard": 1.75, "help": 1.75, "story": 1.05}   # 뒤에 보이는 동네를 얼마나 가까이 볼지
+const NEAR := {"title": 1.75, "new": 2.3, "town": 2.3, "set": 1.75, "hard": 1.75, "help": 1.75, "story": 1.05, "end": 1.05}   # 뒤에 보이는 동네를 얼마나 가까이 볼지
 
 const ANY := "?"
 const GROUPS := ["작은 마을", "도시", "큰 도시"]
@@ -33,6 +33,8 @@ var maps := false                 # 모든 도시의 지도를 갖고 시작할�
 var town := ""                    # 어느 도시에서 눈을 뜰지. "" 조용한 시작 마을, ANY 아무 데나
 var line := 0                     # 글쇠로 고르고 있는 줄
 var lines: Array[String] = []     # 도입 글
+var ending := ""                  # 결말의 글이면 누가 며칠을 살아남았는지 (crossing.gd). 글이 끝나면 end 화면으로 가요
+var stay := Callable()            # 결말 뒤에도 계속 살기로 했을 때
 var _hot: Array[Array] = []       # [Rect2, 눌렀을 때]
 var _own: Dictionary = {}         # 정해진 세 가지가 아닌, 내가 맞춰 둔 난이도
 var _name_box: LineEdit
@@ -67,7 +69,7 @@ func _ready() -> void:
 	main.hud.visible = false
 	for n: Node in [main.view, main.cam]:
 		n.process_mode = Node.PROCESS_MODE_ALWAYS
-	if mode != "story":
+	if not mode in ["story", "end"]:
 		main.cam.zoom = Vector2.ONE * NEAR[mode]
 	open(mode)
 	# 동네가 한 번 그려진 다음에 멈춰요.
@@ -178,7 +180,12 @@ func press(key: int, echo: bool = false) -> void:
 		if not echo:
 			_skip()
 		return
-	if key == KEY_ESCAPE and mode == "hard":
+	if mode == "end":
+		line = posmod(line + step + turn, 2)
+		if enter and _age > 1.0:
+			Sfx.play("ui")
+			[_live_on, _go_title][line].call()
+	elif key == KEY_ESCAPE and mode == "hard":
 		open("set")
 	elif key == KEY_ESCAPE and mode == "town":
 		open("new")
@@ -215,8 +222,20 @@ func _skip() -> void:
 	var full := lines.size() * 1.7
 	if _age < full:
 		_age = full
+	elif ending != "":
+		open("end")
 	else:
 		leave()
+
+
+func _live_on() -> void:
+	leave()
+	stay.call()
+
+
+func _go_title() -> void:
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 
 # ---------------------------------------------------------------- 그리기
@@ -230,6 +249,7 @@ func _draw() -> void:
 		"set": _draw_settings()
 		"hard": _draw_hard()
 		"help": _draw_help()
+		"end": _draw_end()
 		"story": _draw_story()
 
 
@@ -569,3 +589,42 @@ func _draw_story() -> void:
 		text(Vector2(0, y + i * 52.0), lines[i], 23, Color(0.9, 0.88, 0.82, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	if _age > lines.size() * 1.7:
 		text(Vector2(0, y + lines.size() * 52.0 + 30.0), "▼", 15, Color(0.9, 0.88, 0.82, 0.3 + 0.2 * sin(_age * 2.5)), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+
+## 결말: 동트는 강과 다리, 그 위로 지나가는 첫차
+func _draw_end() -> void:
+	var a := clampf(_age / 2.2, 0.0, 1.0)
+	var far := size.y * 0.62
+	for e: Array in [[0.0, 0.3, "141a2b", "1d2136"], [0.3, 0.72, "1d2136", "74505a"], [0.72, 1.0, "74505a", "f0a860"]]:
+		draw_polygon(PackedVector2Array([Vector2(0, far * e[0]), Vector2(size.x, far * e[0]), Vector2(size.x, far * e[1]), Vector2(0, far * e[1])]), PackedColorArray([Color(e[2]), Color(e[2]), Color(e[3]), Color(e[3])]))
+	var sun := Vector2(size.x * 0.5, far + 14.0 - 30.0 * minf(1.0, _age / 9.0))
+	for i in 40:
+		draw_circle(sun, 48.0 + i * 8.0, Color(1.0, 0.78, 0.45, 0.016))
+	draw_circle(sun, 46.0, Color("ffe2a8"))
+	draw_rect(Rect2(0, far, size.x, size.y - far), Color("1b2230"))
+	for i in 34:                                      # 물에 비친 해
+		var y := far + 4.0 + i * i * 0.22
+		var w := 34.0 + i * 5.0 + 14.0 * sin(_age * 1.3 + i * 1.9)
+		draw_rect(Rect2(sun.x - w * 0.5 + 8.0 * sin(_age * 0.7 + i), y, w, 1.6 + i * 0.05), Color(1.0, 0.74, 0.42, 0.5 - i * 0.013))
+	var deck := far - 34.0
+	var dark := Color("12141d")
+	draw_rect(Rect2(0, deck, size.x, 8.0), dark)
+	for k: float in [0.22, 0.78]:
+		var x := size.x * k
+		draw_rect(Rect2(x - 7, deck - 150.0, 14, 200.0), dark)
+		for i in range(1, 12):
+			for way: float in [-1.0, 1.0]:
+				draw_line(Vector2(x, deck - 146.0 + i * 3.0), Vector2(x + way * i * size.x * 0.0235, deck), Color(dark, 0.9), 1.6)
+	var head := fposmod(_age * 62.0, size.x + 900.0) - 60.0      # 첫차
+	for i in 6:
+		var x := head - i * 74.0
+		draw_rect(Rect2(x - 70.0, deck - 21.0, 70.0, 21.0), Color("1d2130"))
+		for w in 5:
+			draw_rect(Rect2(x - 64.0 + w * 13.0, deck - 16.0, 8.0, 7.0), Color("ffdf9c"))
+	draw_circle(Vector2(head + 1.0, deck - 8.0), 3.0, Color("fff4d0"))
+	draw_circle(Vector2(head + 5.0, deck - 8.0), 12.0, Color(1.0, 0.93, 0.7, 0.2))
+	text(Vector2(0, size.y * 0.2), "첫차", 54, Color(0.98, 0.93, 0.82, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	text(Vector2(0, size.y * 0.2 + 42.0), ending, 18, Color(0.95, 0.88, 0.78, a * 0.85), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	if _age > 1.0:
+		_button(Rect2(size.x * 0.5 - 226, size.y * 0.84, 216, 46), "계속 살아간다", line == 0, _live_on)
+		_button(Rect2(size.x * 0.5 + 10, size.y * 0.84, 216, 46), "처음 화면으로", line == 1, _go_title)

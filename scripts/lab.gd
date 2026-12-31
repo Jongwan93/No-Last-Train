@@ -622,7 +622,7 @@ const GATE_UP := 88.0
 static func draw_gate(v: IsoView, c: Vector2i, t: Dictionary, a: float) -> void:
 	var turn := int(t.get("rot", 0)) == 1
 	var red: bool = t.get("need", "") == "redcard"
-	var shut: bool = t["id"] == "labgate"
+	var shut: bool = t["id"] in ["labgate", "spangate"]
 	var from := v._m.cols.size()
 	var box := func(a0: float, b0: float, a1: float, b1: float, z0: float, z1: float, col: Color) -> void:
 		if turn:

@@ -55,6 +55,7 @@ static func write(main: Node) -> bool:
 		"story": main.story.to_save(),
 		"trail": main.trail.to_save(),
 		"refuge": main.refuge.to_save(),
+		"crossing": main.crossing.to_save(),
 		"corpses": main.corpses.to_save(),
 		"infants": main.infants.to_save(),
 		"prison": main.prison.to_save(),
@@ -142,6 +143,7 @@ static func read(main: Node) -> bool:
 	main.story.from_save(data.get("story", {}))
 	main.trail.from_save(data.get("trail", {}))
 	main.refuge.from_save(data.get("refuge", {}))
+	main.crossing.from_save(data.get("crossing", {}))
 	main.corpses.from_save(data.get("corpses", []))
 	main.infants.from_save(data.get("infants", {}))
 	main.prison.from_save(data.get("prison", {}))

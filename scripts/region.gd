@@ -56,6 +56,8 @@ var ports := {}                     # 구역 → 거기 걸친 공항이나 군�
 var grands: Array[Dictionary] = []     # 덩이로 짓는 아주 큰 건물이 선 자리: 중앙역과 마을 역 (grand.gd)
 var labs: Array[Dictionary] = []   # 지하 연구소 다섯 곳 (lab.gd)
 var refuge := Vector2i(-1, -1)     # 달아난 연구원들의 집 (refuge.gd)
+var crossing := Vector2i(-1, -1)   # 바깥세상으로 나가는 다리 앞의 검문소 (crossing.gd)
+var rim := false                   # 둘레의 강이 흐르는지 (자리를 다 잡은 뒤에 켜서, 다른 것들의 자리는 그대로예요)
 var ways := {}                      # 구역 → 고속도로와 고가도로 (highway.gd)
 var lines := {}                     # 구역 → 지상 철길이 난 쪽들 (railway.gd)
 var burrows := {}                  # 굴의 벽을 뚫고 살던 자리가 있는 지상 구역 → 종류 (burrows.gd)
@@ -120,6 +122,8 @@ func _init(p_seed: int) -> void:
 	Highway.claim(self)
 	Lab.claim(self)
 	Refuge.claim(self)
+	_fence_off()
+	Crossing.claim(self)
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:
@@ -179,6 +183,9 @@ func _river_dist(p: Vector2, segs: PackedInt32Array) -> float:
 
 ## 이 칸이 물인지. 0 = 땅, 1 = 모래(물가), 2 = 물. segs는 segments_near로 미리 구해 둔 강 토막이에요.
 func water_at(x: int, y: int, segs: PackedInt32Array) -> int:
+	var bank := rim_at(x, y)
+	if bank < 0.0:
+		return 2
 	var cy := coast_y(x)
 	if y > cy:
 		return 2
@@ -190,7 +197,7 @@ func water_at(x: int, y: int, segs: PackedInt32Array) -> int:
 		d = _river_dist(Vector2(x, y), segs)
 		if d < RIVER_HW:
 			return 2
-	if y > cy - 14.0 or lake > 0.81 or d < RIVER_HW + 3.0:
+	if bank < 5.0 or y > cy - 14.0 or lake > 0.81 or d < RIVER_HW + 3.0:
 		return 1
 	return 0
 
@@ -205,6 +212,37 @@ func is_wet(key: Vector2i) -> bool:
 			if _lake.get_noise_2d(key.x * S + i * 21, key.y * S + j * 21) > 0.74:
 				return true
 	return false
+
+
+## 지도의 둘레를 에워싼 강. 남쪽은 바다라 셋이면 돼요
+func _fence_off() -> void:
+	rim = true
+	for i in SW * SH:
+		var x := i % SW
+		if x < 3 or x >= SW - 3 or i < SW * 3:
+			wet[i] = 1
+
+
+## 둘레의 강물이 끝나는 데까지 몇 칸 남았는지 (0보다 작으면 물속, 멀면 INF)
+func rim_at(x: int, y: int) -> float:
+	if not rim or (x > 192 and x < TW - 193 and y > 192):
+		return INF
+	var out := INF
+	for side in 3:
+		var far: float = [x, TW - 1 - x, y][side]
+		if far > 192.0:
+			continue
+		var along: float = (x if side == 2 else y) + side * 31000.0
+		var wide := 134.0 + _coast.get_noise_1d(along + 90000.0) * 34.0 + sin(along * 0.037) * 5.0 + sin(along * 0.0113) * 8.0
+		if side == 1 and crossing.x >= 0:           # 다리가 놓인 데는 강이 가장 넓어요
+			wide = lerpf(176.0 + sin(along * 0.05) * 4.0, wide, smoothstep(80.0, 700.0, absf(y - crossing.y * S - 32.0)))
+		out = minf(out, far - wide)
+	return out
+
+
+## 지도의 가장자리까지 몇 칸인지
+static func edge(at: Vector2) -> float:
+	return minf(minf(at.x, TW - at.x), minf(at.y, TH - at.y))
 
 
 func _mark_wet() -> void:

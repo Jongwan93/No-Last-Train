@@ -78,6 +78,7 @@ var forts: Forts                  # 사람이 사는 요새들
 var story: Story                  # 한 가족의 쪽지와 숨은 산장
 var trail: Trail                  # 지하 연구소로 이어지는 단서들
 var refuge: Refuge                # 달아난 연구원들의 집
+var crossing: Crossing            # 동쪽 끝의 다리와 치유약, 결말
 var signals: Signals              # 멀리서 보이는 연기와 불빛
 var visits: Visits                # 은신처로 찾아오는 사람
 var storms: Storms                # 태풍, 홍수, 눈보라
@@ -383,6 +384,13 @@ func _ready() -> void:
 	refuge.player = player
 	add_child(refuge)
 	view.under.append(refuge)
+	crossing = Crossing.new()
+	crossing.main = self
+	crossing.world = world
+	crossing.player = player
+	add_child(crossing)
+	view.under.append(crossing)
+	view.over.append(crossing)
 	cycle.mains_out.connect(_on_mains_out)
 	corpses = Corpses.new()
 	corpses.main = self
@@ -685,7 +693,7 @@ func _process(delta: float) -> void:
 		fire_lamp.position = world.iso(view.fire_at) - Vector2(0, 12)
 		fire_lamp.energy = world.darkness * (1.1 + 0.12 * sin(Time.get_ticks_msec() / 90.0))
 	hud.job_at = Vector2(bounty.goal_cell()) if not bounty.active.is_empty() else Vector2(-1, -1)
-	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + trail.marks() + radio.eaves.marks()
+	hud.signs = events.marks() + forts.marks() + people.marks() + story.marks() + trail.marks() + crossing.marks() + radio.eaves.marks()
 	player.talk_hint = prison.hint() if prison.near != "" else funfair.hint() if funfair.near else midway.hint() if midway.near != "" else forts.hint() if forts.hint() != "" else ("E: 말 걸기" if company.near != null or bonds.near != null else (choices.hint() if infants.near == "" else infants.hint()))
 	if player.talk_hint == "":
 		player.talk_hint = crafts.hint() if crafts.near != "" else deeds.hint()
@@ -871,7 +879,7 @@ func _update_street_lamps() -> void:
 	var flood := forts.floodlights() if forts != null and world.darkness > 0.05 else ([] as Array[Vector2i])
 	on = flood + on
 	var below := underground.lamps()
-	var fairs := midway.lights() + funfair.lights() + Lanterns.lights(world, player.position) if world.darkness > 0.05 and world.floors.now == 0 else ([] as Array[Array])
+	var fairs := crossing.lights() + midway.lights() + funfair.lights() + Lanterns.lights(world, player.position) if world.darkness > 0.05 and world.floors.now == 0 else ([] as Array[Array])
 	for i in STREET_LAMPS:
 		var l := street_lamps[i]
 		if world.deep:
@@ -2461,10 +2469,13 @@ func _on_player_died() -> void:
 				spot = world.center_of(bed + dir)
 				break
 		hud.show_message("%s이(가) 쓰러졌다. 주민 %s이(가) 뒤를 잇는다" % [player.char_name, heir], 3.5)
+	var carried := player.get_item("dawn") > 0 and not crossing.drop()
 	await get_tree().create_timer(2.5).timeout
 	if not beds.is_empty():
 		world.set_resident(beds[0], "")
 	player.become(heir, spot)
+	if carried:
+		player.add_item("dawn", 1)
 	bonds.inherit(heir)
 	if not mates.is_empty() and is_instance_valid(mates[0]):
 		var f: Friend = mates[0]

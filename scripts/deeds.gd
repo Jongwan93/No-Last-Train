@@ -25,6 +25,7 @@ const AT := {
 	"golfflag": ["putt", "골프 구멍"], "drivemat": ["swing", "연습 타석"], "tankring": ["net", "수조"], "fishwall": ["net", "수조"], "touchpool": ["net", "손 넣는 못"], "jellytube": ["gaze", "해파리 기둥"],
 	"firering": ["camp", "모닥불 자리"], "domepod": ["tent", "돔 천막"], "bigtent": ["tent", "천막"], "aframe": ["tent", "세모 오두막"], "tipi": ["tent", "장대 천막"], "pyeongsang": ["tent", "평상"],
 	"manhole": ["down", "맨홀"], "ladderup": ["up", "사다리"], "drainmap": ["drain", "하수도 도면"], "moonstill": ["still", "증류기"], "steampipes": ["steam", "증기 배관"], "shanty": ["tent", "판자 천막"], "gatorplush": ["gator", "하얀 악어"],
+	"lbpod": ["pod", "유리 받침대"], "dawncase": ["case", "서리 낀 통"], "spanphone": ["span", "인터폰"],
 	"labtrap": ["hatch", "마룻바닥의 뚜껑"], "labgate": ["seal", "두꺼운 철문"], "wardrobe": ["shove", "옷장"],
 	"washer": ["launder", "세탁기"], "dryer": ["launder", "건조기"], "barberchair": ["trim", "이발 의자"],
 	"projector": ["film", "영사기"], "bookwall": ["shelf", "벽 책장"], "bookstack": ["shelf", "책장"], "cardfile": ["card", "도서 카드함"], "bigglobe": ["globe", "큰 지구본"],
@@ -144,6 +145,8 @@ func line(c: Vector2i, id: String) -> String:
 			return "재 밑에 불씨가 남아 있을 것 같다." if world.now - mark(c, "camp") > 2400.0 or mark(c, "camp") == 0.0 else "불이 탄다."
 		"tent":
 			return "주인은 짐을 두고 떠났다." if mark(c, "tent") == 0.0 else "안은 비었다."
+		"pod", "case", "span":
+			return main.crossing.line(c, String(AT[id][0]))
 		"hatch", "seal", "shove":
 			return main.underground.labs.line(c, String(AT[id][0]))
 		"down":
@@ -228,6 +231,7 @@ func acts(c: Vector2i, id: String) -> Array:
 		"camp": return _camp(c)
 		"tent": return _tent(c)
 		"launder": return _launder(c)
+		"pod", "case", "span": return main.crossing.acts(c, String(AT[id][0]))
 		"hatch", "seal", "shove": return main.underground.labs.acts(c, String(AT[id][0]))
 		"down", "up": return _rungs(c, String(AT[id][0]) == "up")
 		"drain": return _drain(c)

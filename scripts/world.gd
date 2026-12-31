@@ -483,7 +483,7 @@ static func _cook(p_plan: Region, key: Vector2i, snap: Dictionary, path: String)
 			f.close()
 			if typeof(d) == TYPE_DICTIONARY and d.has("rows"):
 				s = Sector.from_snapshot(key, d)
-	if s != null and p_plan != null and p_plan.sites.get(key, "") in ["hovel", "refuge"] and s.buildings.is_empty():
+	if s != null and p_plan != null and p_plan.sites.get(key, "") in ["hovel", "refuge"] and s.buildings.is_empty() or s != null and p_plan != null and Crossing.stale(s, p_plan.sites.get(key, "")):
 		s = null                             # 연구소가 생기기 전에 저장한 빈 들판이에요
 	if s == null:
 		s = Sector.generate(p_plan, key)

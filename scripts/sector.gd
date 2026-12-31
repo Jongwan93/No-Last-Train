@@ -400,6 +400,9 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		elif site == "refuge":
 			Refuge.lay(s, own, Refuge.plan_at(p_key))
 			s.built = true
+		elif site in ["crossing", "span"]:
+			Crossing.lay(s, own, plan)
+			s.built = true
 		elif site != "":
 			Traces.lay(s, own, site, flags)
 			s.built = true
@@ -446,7 +449,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		Ashes.finish(s)
 	elif traced:
 		Traces.sprinkle(s, own, site)
-		if site != "refuge" and (site == "" or not whole):
+		if not site in ["refuge", "crossing", "span"] and (site == "" or not whole):
 			own.seed = hash([p_key, plan.seed, "deaths"])
 			Aftermath.deaths(s, own)
 	Boating.furnish(s, plan)
