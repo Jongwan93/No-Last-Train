@@ -71,6 +71,10 @@ func _actions(item: String) -> Array:
 	elif item.begins_with("mod:"):
 		if Arsenal.fits(player.gun_in_hand(), item.substr(4)):
 			out.append(["달기", func() -> void: player.attach(item.substr(4))])
+	elif item.begins_with("ammo:"):
+		var bow := player.gun_in_hand()
+		if bow != "" and Gear.WEAPONS[bow].get("string", false) and Gear.WEAPONS[bow]["ammo"] == Arsenal.AMMO[item.substr(5)].get("of", item.substr(5)) and (player.loaded(bow) != item.substr(5) or player.mags.get(bow, 0) <= 0):
+			out.append(["메기기", func() -> void: player.nock(item.substr(5))])
 	elif item == "food":
 		out.append(["먹기", func() -> void: player.eat_food()])
 	elif item == "bandage":
@@ -365,6 +369,8 @@ static func describe(item: String) -> String:
 		var m: Dictionary = Arsenal.MODS[item.substr(4)]
 		var names: Array = m["kinds"].map(func(k: String) -> String: return Arsenal.KINDS[k]["label"])
 		return "%s   ·   %s   ·   %s" % [m["name"], m["note"], ", ".join(names)]
+	if item.begins_with("ammo:") and Arsenal.AMMO[item.substr(5)].has("of"):
+		return "%s   ·   %s" % [Arsenal.AMMO[item.substr(5)]["name"], "맞은 놈의 몸에 독이 퍼진다. 도로 주워 써도 독은 남는다"]
 	if Items.LIST.has(item):
 		return "%s   ·   %s" % [Items.LIST[item]["name"], Items.LIST[item]["note"]]
 	return ""

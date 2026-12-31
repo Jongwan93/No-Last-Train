@@ -40,6 +40,31 @@ func arrows(m) -> void:
 	z = corpse_of(m, o + Vector2(90, 0)); z.health = 300.0; shoot(p, z.position); p.quills = []; z.free(); ok(p.quills.is_empty(), "nothing from one that only left")
 	p.quills = [[o + Vector2(200, 0), 0, 0, "bolt", 1.0], [o + Vector2(210, 0), 0, 0, "arrow", 2.0]]; p.in_safe_zone = true; ok(SaveGame.write(m) and SaveGame.read(m), "saved"); ok(p.quills.size() == 2 and p.quills[0][3] == "bolt" and p.quills[0][0] is Vector2 and p.weapons.has("bowself"), "kept %s" % [p.quills])
 	p.position = o; p.weapons["xbowrepeat"] = 1; p.equipped = "xbowrepeat"; p.ammo["bolt"] = 9; p.mags["xbowrepeat"] = 0; p.reload_t = 0.0; p.start_reload(); p._update_reload(9.0); ok(p.mags["xbowrepeat"] == 6 and p.ammo["bolt"] == 3, "six in the box")
+## 독화살: 묻히고, 바꿔 메기고, 도로 주워도 독이 남아요 (venom.gd)
+func dipped(m) -> void:
+	var p = await bare(m); var o: Vector2 = p.position; p.god = true; seed(4); p.weapons = {"bowself": 1}; p.equipped = "bowself"; p.off_hand = ""; p.mags = {"bowself": 1}; p.ammo = {"arrow": 9}; p.stuff = {"venom": 2}; p.reload_t = 0.0
+	ok(Items.use(p, "venom").contains("6") and p.ammo["arrow_v"] == 6 and p.ammo["arrow"] == 4 and p.stuff["venom"] == 1, "six dipped, the nocked one put back: %s" % [p.ammo]); p._update_reload(9.0); ok(p.loaded("bowself") == "arrow_v" and p.mags["bowself"] == 1 and p.ammo["arrow_v"] == 5, "a poisoned one nocked")
+	p.start_reload(); p._update_reload(9.0); ok(p.loaded("bowself") == "arrow" and p.ammo["arrow_v"] == 6 and p.ammo["arrow"] == 3, "R swaps it for a plain one"); p.start_reload(); p._update_reload(9.0); ok(p.loaded("bowself") == "arrow_v" and p.ammo["arrow"] == 4, "and back")
+	# 맞으면 앓고, 화살은 독이 묻은 채로 남아요
+	var back := 0; var stuck := 0; var sick := 0
+	for i in 8:
+		p.quills = []; p.sick.clear(); var z := corpse_of(m, o + Vector2(90, 0), Zombie.State.CHASE); z.set_process(false); z.set_physics_process(false); z.health = 400.0; p.tips["bowself"] = "arrow_v"; shoot(p, z.position); sick += p.sick.size()
+		if p.sick.size() == 1 and i == 0:
+			var hp := z.health; for k in 90: Venom.tick(p, 0.1)
+			ok(absf(hp - z.health - 60.0) < 0.6 and p.sick.is_empty(), "eight seconds of it: %.0f" % (hp - z.health))
+		if z.has_meta("quills"): stuck += 1
+		z.hurt(9999.0, o); await wait(0.08); for q in p.quills: back += int(q[3] == "arrow_v")
+	ok(sick >= 6 and stuck >= 4 and back >= stuck, "%d poisoned, %d stuck, %d fell still wet" % [sick, stuck, back])
+	p.quills = [[o, 0, 0, "arrow_v", 1.0]]; p.position = o; var had: int = p.ammo.get("arrow_v", 0); p._pick_quills(); ok(p.ammo["arrow_v"] == had + 1, "picked up, poison and all")
+	# 보통 화살로는 안 앓아요. 다 쓰면 남은 갈래로
+	p.sick.clear(); p.tips = {}; var y := corpse_of(m, o + Vector2(90, 0), Zombie.State.CHASE); y.set_process(false); y.set_physics_process(false); y.health = 400.0; shoot(p, y.position); ok(p.sick.is_empty(), "a plain one is only an arrow"); y.free()
+	p.ammo = {"arrow": 2, "arrow_v": 1}; p.mags["bowself"] = 0; p.tipped = true; p.reload_t = 0.0; p.start_reload(); p._update_reload(9.0); p.mags["bowself"] = 0; p.start_reload(); p._update_reload(9.0); ok(p.loaded("bowself") == "arrow" and p.ammo["arrow"] == 1, "out of poison, on with the plain")
+	# 연발 석궁은 한 통에 한 갈래만, 만들기 창에서도, 저장
+	p.weapons["xbowrepeat"] = 1; p.equipped = "xbowrepeat"; p.ammo = {"bolt": 9, "bolt_v": 2}; p.mags["xbowrepeat"] = 0; p.start_reload(); p._update_reload(9.0); ok(p.mags["xbowrepeat"] == 2 and p.loaded("xbowrepeat") == "bolt_v", "two in the box"); p.start_reload(); p._update_reload(9.0); ok(p.mags["xbowrepeat"] == 6 and p.ammo["bolt_v"] == 2 and p.ammo["bolt"] == 3, "never mixed: %s" % [p.ammo])
+	p.ammo["bolt"] = 6; ok((await do(p, "ammo", "ammo:bolt_v")) == "" and p.ammo["bolt_v"] == 8 and p.ammo["bolt"] == 0 and p.stuff.get("venom", 0) == 0, "dipped at the bench window: %s" % [p.ammo])
+	p.nock("bolt_v"); p._update_reload(9.0); p.in_safe_zone = true; ok(SaveGame.write(m) and SaveGame.read(m) and p.loaded("xbowrepeat") == "bolt_v" and p.mags["xbowrepeat"] == 6 and p.ammo["bolt_v"] == 2, "kept in a save"); p.unload("xbowrepeat"); ok(p.ammo["bolt_v"] == 8 and p.tips.get("xbowrepeat", "") == "", "comes out as it went in")
+	p.ammo = {}; p.stuff = {"venom": 1}; p.mags = {}; ok(Items.use(p, "venom").contains("없다") and p.stuff["venom"] == 1, "nothing to dip")
+	ok(Gear.label("ammo:arrow_v") == "독화살" and (Figure.has("ammo:arrow_v") and Figure.has("ammo:bolt_v") or not Art.ready()), "drawn")
 ## 놓고, 걸리고, 걷기
 func snares(m) -> void:
 	var p = await stock(m); var w = m.world; p.stuff = {"wire": 9, "barbwire": 9, "spike": 30}; p.planks = 9; var o := field(m) + Vector2i(1, 1); var c := func(i: int) -> Vector2i: return o + Vector2i(i, 3)

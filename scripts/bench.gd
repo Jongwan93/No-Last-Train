@@ -134,6 +134,7 @@ static func jobs(p: Player) -> Dictionary:
 	for a: Array in SHAFTS:
 		out["ammo"].append({"name": "%s %d발" % [Arsenal.AMMO[a[0]]["name"], a[1]], "icon": "ammo:" + a[0], "cost": a[2], "tools": ["blade"], "secs": 12.0, "sound": "squeak", "note": a[3],
 			"done": func(_b: String) -> void: _make(p, "ammo:" + a[0], a[1])})
+	out["ammo"] += Venom.arrows(p)
 	for ammo: String in ROUNDS:
 		var r: Array = ROUNDS[ammo]
 		out["ammo"].append({"name": "%s %d발" % [Arsenal.AMMO[ammo]["name"], r[0]], "icon": "ammo:" + ammo, "cost": {"casing": r[0], "powder": r[1], "lead": r[2]}, "tools": ["press"], "bench": true,

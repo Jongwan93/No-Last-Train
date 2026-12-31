@@ -385,7 +385,7 @@ func _bench() -> Dictionary:
 		"seed_pumpkin": [UPRIGHT, _packet("dc7a24", "508e42", false)],
 		"seed_wheat": [UPRIGHT, _packet("e0b850", "b8a048", true)],
 		"ammo:arrow": [LONG, _shafts(3, 1.0)],
-		"ammo:bolt": [LONG, _shafts(3, 0.62)],
+		"ammo:bolt": [LONG, _shafts(3, 0.62)], "ammo:arrow_v": [LONG, _shafts(3, 1.0, true)], "ammo:bolt_v": [LONG, _shafts(3, 0.62, true)],
 		"casing": [FLAT, range(7).map(func(i: int) -> Array: return ["l", -0.55 + (i % 4) * 0.36, 0.3 - (i / 4) * 0.5, i % 2 * 0.1, -0.4 + (i % 4) * 0.36 + (0.12 if i % 2 else -0.1), 0.62 - (i / 4) * 0.5, i % 2 * 0.1, 0.1, "d0a540", 2, 0.09]) + range(7).map(func(i: int) -> Array: return ["s", -0.55 + (i % 4) * 0.36, 0.3 - (i / 4) * 0.5, i % 2 * 0.1, 0.12, 0.05, 0.12, 0, "b08a30", 2])],
 		"powder": [UPRIGHT, [["y", 0, -0.2, 0, 0.46, 0.5, 0, 0.05, "2f3a34", 3], ["y", 0, 0.34, 0, 0.42, 0.05, 0, 0.02, "a8372c", 3], ["y", 0, -0.18, 0, 0.472, 0.26, 0, 0.0, "d8c89a"], ["l", -0.16, -0.32, 0.47, 0.0, 0.0, 0.47, 0.03, "a8372c"], ["l", 0.0, 0.0, 0.47, 0.16, -0.32, 0.47, 0.03, "a8372c"], ["l", -0.16, -0.32, 0.47, 0.16, -0.32, 0.47, 0.03, "a8372c"]]],
 		"lead": [[-0.5, 0.45, 0.0], [["b", -0.2, -0.25, 0, 0.5, 0.16, 0.24, 0.07, "7a7f88", 2, 0.0], ["b", 0.3, -0.25, -0.35, 0.5, 0.16, 0.24, 0.07, "6d727b", 2, 0.0], ["b", 0.05, 0.1, -0.12, 0.5, 0.16, 0.24, 0.07, "868b94", 2, 0.05], ["b", 0.05, 0.27, -0.12, 0.3, 0.01, 0.12, 0.0, "5f646c", 2, 0.05]]],
@@ -400,16 +400,18 @@ func _packet(fruit: String, leaf: String, long := false) -> Array:
 
 
 ## 나란히 놓은 화살 몇 개. long = 반 길이
-func _shafts(n: int, long: float) -> Array:
+func _shafts(n: int, long: float, dark := false) -> Array:
 	var out: Array = []
 	for i in n:
 		var x := (i - (n - 1) * 0.5) * 0.24
 		var y := 0.06 * (i % 2)
 		out.append(["l", x, y - long, 0, x, y + long * 0.86, 0, 0.034, "b98f5e", 1, 0.034])
-		out.append(["l", x, y + long * 0.84, 0, x, y + long * 1.02, 0, 0.07, "b9c0c5", 2, 0.006])
+		out.append(["l", x, y + long * 0.84, 0, x, y + long * 1.02, 0, 0.07, "6f9a34" if dark else "b9c0c5", 3 if dark else 2, 0.006])
+		if dark:                          # 촉에서 흘러내린 독
+			out.append(["s", x, y + long * 0.8, 0.03, 0.055, 0.085, 0.045, 0, "5f8a2c", 3])
 		for k in 3:
 			var a := k * TAU / 3.0 + 0.4
-			out.append(["b", x + sin(a) * 0.06, y - long * 0.8, cos(a) * 0.06, 0.012 + 0.05 * absf(sin(a)), 0.17, 0.012 + 0.05 * absf(cos(a)), 0.01, ["e6e2d6", "c4493a", "e6e2d6"][k], 4])
+			out.append(["b", x + sin(a) * 0.06, y - long * 0.8, cos(a) * 0.06, 0.012 + 0.05 * absf(sin(a)), 0.17, 0.012 + 0.05 * absf(cos(a)), 0.01, (["8fae62", "3f5a24", "8fae62"] if dark else ["e6e2d6", "c4493a", "e6e2d6"])[k], 4])
 	return out
 
 

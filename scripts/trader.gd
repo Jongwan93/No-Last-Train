@@ -141,7 +141,7 @@ func catalog(tab: int = 0) -> Array:
 		# 열 줄까지만 놓을 수 있어서, 화살과 큰 총의 탄은 하루씩 번갈아 나와요
 		var off := ["9mm", "shell", "rifle"] + (["338", "50"] if stock_day % 2 == 0 else ["arrow", "bolt"])
 		for id: String in Arsenal.AMMO:
-			if not id in off and not Arsenal.AMMO[id].has("lab"):      # 이 셋은 첫 갈래에 있어요
+			if not id in off and not Arsenal.AMMO[id].has("lab") and not Arsenal.AMMO[id].has("of"):      # 이 셋은 첫 갈래에 있어요
 				var a: Dictionary = Arsenal.AMMO[id]
 				out.append({"item": "ammo:" + id, "count": a["lot"], "price": a["price"], "rep": 0 if id in ["38", "arrow", "bolt"] else (75 if id in ["338", "50", "40mm", "rocket"] else 30)})
 		return out

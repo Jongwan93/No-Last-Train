@@ -248,11 +248,11 @@ func _draw_timbers() -> void:
 
 
 ## 땅에 꽂히거나 몸에 박힌 화살 하나. tip = 촉이 있는 곳, way = 날아온 방향
-func quill(tip: Vector2, way: Vector2, short: bool, alpha := 1.0) -> void:
+func quill(tip: Vector2, way: Vector2, short: bool, alpha := 1.0, dark := false) -> void:
 	var tail := tip - way * (12.0 if short else 19.0)
 	_m.line(tip, tail, Color(0.15, 0.1, 0.06, 0.55 * alpha), 2.0)
 	_m.line(tip, tail, Color(0.6, 0.46, 0.29, alpha), 1.0)
-	_m.line(tail, tail + way * 4.5, Color(0.72, 0.7, 0.64, alpha), 2.1)      # 깃
+	_m.line(tail, tail + way * 4.5, Color(0.42, 0.62, 0.26, alpha) if dark else Color(0.72, 0.7, 0.64, alpha), 2.1)      # 깃. 독화살은 풀빛
 
 
 ## 날아가는 로켓이나 유탄. arc = 높이 솟았다 떨어지는지
@@ -322,7 +322,7 @@ func _draw_stains() -> void:
 			continue
 		var at := _iso(q[0]) - Vector2(0, world.lift_of(q[2]) * WorldMap.LOW_H)
 		if _view.has_point(at) and not _hidden(q[0], 0.0):
-			quill(at, (Vector2.from_angle(q[4]) * Vector2(1.0, 0.5) + Vector2(0, 0.75)).normalized(), q[3] == "bolt")
+			quill(at, (Vector2.from_angle(q[4]) * Vector2(1.0, 0.5) + Vector2(0, 0.75)).normalized(), q[3].begins_with("bolt"), 1.0, q[3].ends_with("_v"))
 	_flush()
 
 
@@ -5527,7 +5527,7 @@ func _draw_zombie(z: Zombie) -> void:
 		if z.has_meta("quills") and pose != "down":
 			for i in mini(4, z.get_meta("quills").size()):
 				var way := Vector2.from_angle(z.get_meta("quills")[i][1] + yaw(z).angle())
-				quill(_iso(z.position) - Vector2(sin(i * 2.4) * 3.0, z.lift * WorldMap.LOW_H + (34.0 + (i * 7) % 12) * z.size()), way * Vector2(1.0, 0.55), z.get_meta("quills")[i][0] == "bolt")
+				quill(_iso(z.position) - Vector2(sin(i * 2.4) * 3.0, z.lift * WorldMap.LOW_H + (34.0 + (i * 7) % 12) * z.size()), way * Vector2(1.0, 0.55), z.get_meta("quills")[i][0].begins_with("bolt"), 1.0, z.get_meta("quills")[i][0].ends_with("_v"))
 		if z.has_meta("mask") and pose != "down":
 			Funfair.draw_mask(self, _iso(z.position) - Vector2(-yaw(z).x * 2.0 + yaw(z).y * 2.0, z.lift * WorldMap.LOW_H + 47.0), yaw(z), z.get_meta("mask"), 1.0)
 		return

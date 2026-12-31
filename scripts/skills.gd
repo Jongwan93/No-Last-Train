@@ -157,9 +157,9 @@ const TREES := {
 			{"id": "vital_spot", "name": "급소 읽기", "need": 5, "desc": "나를 못 본 놈을 치면 50% 더 깊이 들어간다", "perks": {"backstab": 1.5}},
 			{"id": "nerve_cut", "name": "신경 끊기", "need": 7, "desc": "나를 못 본 놈은 맞고 버텨도 4초 동안 굳는다. 거인에게는 안 듣는다", "perks": {"paralyze": 4.0}},
 			{"id": "quiet_end", "name": "조용한 끝", "need": 9, "desc": "쓰러진 놈을 한 번에 끝낸다. 덩치와 거인은 버틴다", "but": "한 놈에 스태미나를 10씩 더 쓴다", "perks": {"mercy": 10.0}},
-			{"id": "herb_poison", "name": "독 달이기", "need": 5, "desc": "독버섯이나 약초로 독약을 달인다. 날붙이에 바르면 벤 놈이 8초 동안 앓는다", "perks": {"brew": 1.0}},
+			{"id": "herb_poison", "name": "독 달이기", "need": 5, "desc": "독버섯이나 약초로 독약을 달인다. 날붙이나 화살에 바르면 맞은 놈이 8초 동안 앓는다", "perks": {"brew": 1.0}},
 			{"id": "numbing", "name": "마비시키는 약", "need": 7, "desc": "독이 퍼진 좀비는 절반 빠르기로 걷는다", "perks": {"venom_slow": 0.5}},
-			{"id": "heart_stop", "name": "심장 멎는 약", "need": 9, "desc": "나를 못 본 놈은 독이 퍼지면 3초 뒤에 쓰러진다. 덩치와 거인은 버틴다", "but": "독 한 병으로 절반만 벤다", "perks": {"heart_stop": 1.0, "venom_hits": 0.5}},
+			{"id": "heart_stop", "name": "심장 멎는 약", "need": 9, "desc": "나를 못 본 놈은 독이 퍼지면 3초 뒤에 쓰러진다. 덩치와 거인은 버틴다", "but": "독 한 병으로 절반만 바른다", "perks": {"heart_stop": 1.0, "venom_hits": 0.5}},
 		]},
 	]},
 	"mind": {"name": "지능", "how": "책과 교본을 읽고, 쪽지와 지도를 줍고, 낯선 땅을 밟을수록 오른다", "skills": [

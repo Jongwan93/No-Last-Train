@@ -69,7 +69,7 @@ const LIST := {
 	"honey": {"name": "꿀", "weight": 0.3, "color": "e0a020", "group": "d", "use": "먹기", "eat": [16, 2, 14], "price": 18, "rep": 5, "say": "혀끝이 녹는다", "note": "영영 안 상한다"},
 	"cheese": {"name": "치즈", "weight": 0.4, "color": "f0c850", "group": "d", "use": "먹기", "eat": [28, -2, 8], "keep": 130000.0, "price": 16, "rep": 5, "say": "짭짤하고 고소하다", "note": "보름은 간다"},
 	"cider": {"name": "사과즙", "weight": 0.5, "color": "d89a3a", "group": "d", "use": "마시기", "eat": [8, 36, 9], "keep": 60000.0, "left": "bottle", "price": 12, "rep": 0, "say": "새콤하고 시원하다", "note": "갓 짠 것"},
-	"venom": {"name": "독약", "weight": 0.3, "color": "5f7a3a", "group": "o", "use": "바르기", "note": "버섯이나 약초를 졸인 끈적한 물. 도검, 창, 도끼의 날에 바른다"},
+	"venom": {"name": "독약", "weight": 0.3, "color": "5f7a3a", "group": "o", "use": "바르기", "note": "버섯이나 약초를 졸인 끈적한 물. 도검, 창, 도끼의 날이나 화살촉에 바른다"},
 	"rosewater": {"name": "장미수", "weight": 0.3, "color": "f0a8b8", "group": "o", "use": "바르기", "price": 20, "rep": 5, "note": "땀내와 피 냄새를 덮는다"},
 	"lime": {"name": "석회 자루", "weight": 1.2, "color": "ecece4", "group": "o", "use": "뿌리기", "price": 15, "rep": 0, "note": "둘레에 누운 시체에 뿌리면 썩은 내가 사라진다"},
 	"silver": {"name": "은덩이", "weight": 0.4, "color": "c8d0d8", "group": "o", "use": "팔기", "note": "상인 곁에서 판다"},

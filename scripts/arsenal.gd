@@ -135,6 +135,8 @@ const AMMO := {
 	"rifle": {"name": "7.62×51mm 탄", "weight": 0.02, "lot": 5, "price": 45}, "338": {"name": ".338구경 탄", "weight": 0.045, "lot": 5, "price": 95},
 	"50": {"name": "12.7mm 탄", "weight": 0.12, "lot": 5, "price": 140}, "40mm": {"name": "40mm 유탄", "weight": 0.23, "lot": 2, "price": 130},
 	"arrow": {"name": "화살", "weight": 0.05, "lot": 6, "price": 28}, "bolt": {"name": "석궁 화살", "weight": 0.05, "lot": 6, "price": 34},
+	# 독을 묻힌 화살. of = 원래의 화살. 주워 다시 써도 독이 남아요 (venom.gd). 상인은 안 팔아요
+	"arrow_v": {"name": "독화살", "weight": 0.05, "of": "arrow"}, "bolt_v": {"name": "석궁 독화살", "weight": 0.05, "of": "bolt"},
 	"rocket": {"name": "로켓탄", "weight": 2.2, "lot": 1, "price": 160},
 	# 시제품 총의 탄 (상인은 안 팔아요)
 	"cell": {"name": "축전지", "weight": 0.06, "lot": 6, "price": 90, "lab": true}, "dart": {"name": "신경침", "weight": 0.02, "lot": 6, "price": 80, "lab": true},
