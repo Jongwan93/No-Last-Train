@@ -71,7 +71,7 @@ func way(m) -> void:
 	ok(w.building_at(trap) >= 0 and w.furniture.get(trap, {}).get("type", "") == "wardrobe" and w.thing_at(trap).is_empty(), "a wardrobe hides it")
 	me.position = w.center_of(trap + Vector2i.DOWN); ok(w.walkable(trap + Vector2i.DOWN, 0), "room in front of it"); await frames(30)
 	var d = m.deeds; d._scan(); ok(d.what == "", "nobody tells you"); l.sure[2] = true; d._scan(); ok(d.what == "wardrobe" and l.acts(trap, "shove").size() == 1, "the papers do")
-	w.take_furniture(trap); await frames(40); ok(w.thing_at(trap).get("id", "") == "labtrap" and l.opened.has(2), "the hatch"); d._scan(); ok(d.what == "labtrap", "in reach")
+	w.take_furniture(trap); await create_timer(0.7).timeout; ok(w.thing_at(trap).get("id", "") == "labtrap" and l.opened.has(2), "the hatch"); d._scan(); ok(d.what == "labtrap", "in reach")
 	print(l.climb(trap)); await frames(5); clear_out(m); ok(w.deep and w.in_lab() and w.sector_key(w.cell_of(me.position)) == Lab.gate_key(2) and w.relief is LabRelief, "down in the cellar")
 	ok(w.darkness < 0.2, "the lights are on"); ok(m.underground.lamps().size() > 5, "lamps %d" % m.underground.lamps().size())
 	var g: Vector2i = Lab.gate_cells(2)[0]; ok(not w.walkable(g, 0) and l.acts(g, "seal")[0][0].begins_with("힘껏"), "shut"); me.add_item("labcard", 1); print(l.unlock(g)); await frames(2); ok(w.walkable(g, 0) and w.walkable(g + Vector2i.RIGHT, 0) and me.get_item("labcard") == 1, "the pass opens it and stays")
