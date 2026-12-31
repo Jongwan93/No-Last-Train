@@ -69,7 +69,6 @@ const SHOVE_COOLDOWN := 0.6
 const SHOVE_RANGE := 44.0
 const SHOVE_PUSH := 52.0          # 밀려나는 거리
 const SHOVE_STUN := 1.0           # 밀린 좀비가 비틀거리는 시간
-const AIM_SPREAD := 0.3           # 겨눈 방향에서 이만큼 벗어난 좀비까지 맞아요 (값이 작을수록 넓음)
 
 # 프리러닝 기술. need = 필요한 프리러닝 레벨
 const SKILLS: Array[Dictionary] = [
@@ -293,9 +292,17 @@ var repair_progress := 0.0        # 0~1, 탈것을 고치는 진행도
 var fr_level := 0                 # 프리러닝 레벨
 var fr_xp := 0.0
 # 나머지 기술 갈래 (skills.gd의 ORDER)의 레벨, 경험치, 남은 포인트
-var tree_level := {"might": 0, "gun": 0, "stealth": 0, "engineer": 0, "trade": 0, "life": 0, "medic": 0, "mind": 0}
-var tree_xp := {"might": 0.0, "gun": 0.0, "stealth": 0.0, "engineer": 0.0, "trade": 0.0, "life": 0.0, "medic": 0.0, "mind": 0.0}
-var tree_points := {"might": 0, "gun": 0, "stealth": 0, "engineer": 0, "trade": 0, "life": 0, "medic": 0, "mind": 0}
+var tree_level := {"blade": 0, "spear": 0, "blunt": 0, "axe": 0, "might": 0, "gun": 0, "stealth": 0, "engineer": 0, "trade": 0, "life": 0, "medic": 0, "mind": 0}
+var tree_xp := {"blade": 0.0, "spear": 0.0, "blunt": 0.0, "axe": 0.0, "might": 0.0, "gun": 0.0, "stealth": 0.0, "engineer": 0.0, "trade": 0.0, "life": 0.0, "medic": 0.0, "mind": 0.0}
+var tree_points := {"blade": 0, "spear": 0, "blunt": 0, "axe": 0, "might": 0, "gun": 0, "stealth": 0, "engineer": 0, "trade": 0, "life": 0, "medic": 0, "mind": 0}
+# 근접전 (melee.gd)
+var combo := 0                    # 이어 맞힌 수
+var combo_t := 0.0                # 그 이어짐이 끊기기까지
+var rest_t := 9.0                 # 마지막으로 휘두른 뒤 지난 시간
+var ran_t := 9.0                  # 마지막으로 달린 뒤 지난 시간
+var parry_t := 0.0                # 창벽이 다시 막기까지
+var chained := false              # 방금 도끼로 쓰러뜨려서 다음 도끼질이 빨라요
+var notch: Array = [Vector2i(-1, -1), 0.0]      # 베다 만 나무와 얼마나 벴는지 (lumber.gd)
 var _sneak_t := 0.0
 var skill_points := 0
 var skills := {}                  # 배운 기술 id → true
@@ -387,6 +394,7 @@ func _process(delta: float) -> void:
 	kick = maxf(0.0, kick - KICK_CALM * delta)
 	drift = move_toward(drift, 0.0, KICK_CALM * 0.8 * delta)
 	_steady = maxf(0.0, _steady - delta)
+	Melee.tick(self, delta)
 	if dead:
 		moving = false
 		hint = ""
@@ -434,7 +442,10 @@ func _process(delta: float) -> void:
 		_look_around()
 		if hint == "":
 			if not hauling.is_empty():
-				hint = "E: 짐칸에 싣기" if Power.trunk(self) != null else "E: %s 내려놓기   R: 돌리기" % Movers.name(hauling)
+				if Lumber.hauled(self) > 0:
+					hint = "E: 짐칸에 싣기" if Lumber.trunk(self) != null else "E: 통나무 내려놓기"
+				else:
+					hint = "E: 짐칸에 싣기" if Power.trunk(self) != null else "E: %s 내려놓기   R: 돌리기" % Movers.name(hauling)
 			elif rig != null and rig.at_door():
 				hint = "E: 밖으로 나가기"
 			match near_kind if hint == "" else "-":
@@ -472,7 +483,7 @@ func _process(delta: float) -> void:
 					elif near_door.x >= 0 and not world.broken_doors.has(near_door):
 						hint = "E: 문 닫기" if world.tile_at(near_door) == "o" else "E: 문 열기"
 					else:
-						hint = Woods.hint(self)
+						hint = Lumber.hint(self) if Lumber.hint(self) != "" else Woods.hint(self)
 		if near_kind == "" and near_vehicle == null and near_pet == null and Snares.near(self) != Snares.NONE:
 			hint += ("   " if hint != "" else "") + "X: %s 걷기" % Snares.KINDS[world.snares[Snares.near(self)]["k"]]["name"]
 		elif near_kind == "" and near_vehicle == null and near_pet == null and Carpentry.facing(self) != Carpentry.NONE:
@@ -536,7 +547,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				throwing = ""
 			elif building:
 				building = false
-			elif not Movers.lift(self):
+			elif not Lumber.tie(self) and not Movers.lift(self):
 				dismantle()
 		elif event.physical_keycode == KEY_Z and not dead:
 			cycle_weapon()
@@ -1039,10 +1050,11 @@ func _move(delta: float) -> void:
 	var sprint_speed := SPRINT_SPEED * perk_f("sprint_speed", 1.0) * lerpf(1.0, 0.75, clampf((load - 0.5) / 0.5, 0.0, 1.0))
 	var speed := sprint_speed if sprinting else WALK_SPEED
 	if not hauling.is_empty():
-		speed *= Movers.SLOW
+		speed *= Lumber.slow(self) if Lumber.hauled(self) > 0 else Movers.SLOW
 	speed *= (1.0 - 0.45 * legs) * mire * (1.0 - 0.14 * maxf(world.gale, world.blizzard) * float(not sheltered()))
 	if corpses != null and not corpses.dragging.is_empty():
 		speed *= Corpses.DRAG_SPEED
+	speed *= arm_f("walk", 1.0)
 	if aiming:
 		speed *= AIM_WALK
 		building = false
@@ -1614,14 +1626,14 @@ func _can_fight() -> bool:
 
 
 ## 겨눈 방향 앞쪽, 닿는 거리 안에 있는 좀비들
-func _zombies_in_front(dir: Vector2, reach: float) -> Array:
+func _zombies_in_front(dir: Vector2, reach: float, spread := Melee.SPREAD) -> Array:
 	var found: Array = []
 	for z: Node2D in _foes():
 		# 같은 높이에 있는 적만 닿아요.
-		if z.get("level") != level or (z is Raider and z.climb_t >= 0.0):
+		if z.is_queued_for_deletion() or z.get("level") != level or (z is Raider and z.climb_t >= 0.0):
 			continue
 		var to := z.position - position
-		if to.length() <= reach and to.normalized().dot(dir) >= AIM_SPREAD \
+		if to.length() <= reach and to.normalized().dot(dir) >= spread \
 				and world.reach_clear(position, z.position, level):
 			found.append(z)
 	return found
@@ -1652,47 +1664,10 @@ func attack(dir: Vector2) -> void:
 	if w["gun"]:
 		_shoot(dir, w, id)
 		return
-	var effort: float = w["stamina"] * perk_f("melee_stamina", 1.0)
-	if stamina < effort:
-		message.emit("스태미나가 부족하다")
-		return
-	stamina -= effort
 	# 양손에 하나씩 들면 번갈아 휘둘러서 더 빨라요. 대신 왼손은 힘이 덜 실려요. 팔을 다치면 느려지고 약해져요.
 	var both: bool = off_hand != "" and not Gear.WEAPONS[off_hand]["gun"] and not Gear.WEAPONS[equipped]["gun"] and equipped != "fists"
-	var weak := (0.7 if both and id == off_hand else 1.0) * (1.0 - 0.4 * arm_pain())
-	_start_swing("stab" if w.get("stab", false) else "hit", dir, w["cooldown"] * perk_f("melee_cooldown", 1.0) * (0.72 if both else 1.0) * (1.0 + 0.4 * arm_pain()))
 	_left_next = both and id != off_hand
-	Sfx.play("swing")
-	var hit := false
-	var unseen := true            # 맞은 것이 모두 나를 못 본 놈이었는지
-	# 근접 무기는 모두 크게 휘둘러서, 앞쪽에서 닿는 적을 한꺼번에 때려요.
-	for z: Node2D in _zombies_in_front(dir, w["reach"]):
-		var dmg: float = w["damage"] * perk_f("melee_damage", 1.0) * weak
-		# 뒤치기: 나를 쫓고 있지 않은 좀비에게는 훨씬 세게 들어가요.
-		if z is Zombie and z.state != Zombie.State.CHASE:
-			dmg *= perk_f("backstab", 1.0)
-		else:
-			unseen = false
-		if randf() < perk_f("crit", 0.0):
-			dmg *= 2.0
-		z.call("hurt", dmg, position)
-		if z is Zombie and not z.is_queued_for_deletion():
-			# 철조망에 걸리면 굼떠지고, 사슬에 맞으면 크게 밀려나요
-			z.snag_t = maxf(z.snag_t, w.get("snag", 0.0))
-			if w.has("shove"):
-				z.push(position, w["shove"], 0.5)
-		if perk_f("stagger", 0.0) > 0.0 and is_instance_valid(z) and not z.is_queued_for_deletion() and float(z.get("health")) > 0.0:
-			z.call("push", position, 26.0, 0.45)
-		gain_tree_xp("might", 4.0)
-		hit = true
-	if not hit:
-		unseen = false
-		hit = _bash_door(dir, w)
-	if hit:
-		world.make_noise(position, w["noise"] * (perk_f("sneak_hit", 1.0) if unseen else 1.0))
-		Sfx.play("hit")
-		get_tree().call_group("fx_shake", "shake", 2.5)
-		_wear_weapon(id)
+	Melee.swing(self, dir, id, (0.7 if both and id == off_hand else 1.0) * (1.0 - 0.4 * arm_pain()), (0.72 if both else 1.0) * (1.0 + 0.4 * arm_pain()))
 
 
 ## 밟고 있는 바닥에 맞는 발소리
@@ -1710,13 +1685,13 @@ func _floor_sound() -> String:
 
 
 ## 앞에 적이 없고 닫힌 문이 있으면 문을 때려요. 바리케이드나 울타리는 못 부숴요
-func _bash_door(dir: Vector2, w: Dictionary) -> bool:
+func _bash_door(dir: Vector2, w: Dictionary, k := 1.0) -> bool:
 	if level != 0 or equipped == "fists":
 		return false
 	var cell := world.cell_of(position + dir * 40.0)
 	if world.tile_at(cell) != "d" or (world.is_base(cell) and not (locks != null and locks.locked(cell))):
 		return false
-	world.damage_barrier(cell, w["damage"] * 0.22)
+	world.damage_barrier(cell, w["damage"] * 0.22 * k)
 	world.make_noise(position, 260.0)
 	return true
 
@@ -2168,8 +2143,9 @@ func start_reload() -> void:
 
 ## 가만히 서서 하는 일을 시작해요 (문 젖히기, 배선 잇기, 시체 옮기기 등). 움직이거나 맞으면 그만둬요.
 ## 다 되면 done을 불러요. sound = 하는 동안 되풀이할 소리
-func begin_chore(seconds: float, done: Callable, sound: String = "") -> void:
-	_chore = {"t": 0.0, "need": maxf(0.05, seconds), "done": done, "hp": health, "sound": sound, "beat": 0.0}
+## strike = 소리 대신 박자마다 부를 것 (도끼질)
+func begin_chore(seconds: float, done: Callable, sound: String = "", strike := Callable()) -> void:
+	_chore = {"t": 0.0, "need": maxf(0.05, seconds), "done": done, "hp": health, "sound": sound, "beat": 0.0, "strike": strike}
 
 
 func working() -> bool:
@@ -2200,9 +2176,14 @@ func _work_chore(delta: float) -> void:
 	_chore["hp"] = minf(_chore["hp"], health)
 	_chore["t"] += delta
 	_chore["beat"] -= delta
-	if _chore["sound"] != "" and _chore["beat"] <= 0.0:
+	if _chore["beat"] <= 0.0:
 		_chore["beat"] = 1.1
-		Sfx.play(_chore["sound"], position, -5.0)
+		if _chore["sound"] != "":
+			Sfx.play(_chore["sound"], position, -5.0)
+		if _chore["strike"].is_valid():
+			_chore["strike"].call()
+			if _chore.is_empty():
+				return
 	if _chore["t"] >= _chore["need"]:
 		var done: Callable = _chore["done"]
 		_chore = {}
@@ -2311,6 +2292,8 @@ func shove(dir: Vector2) -> void:
 	Sfx.play("swing")
 	for z: Node2D in _zombies_in_front(dir, SHOVE_RANGE):
 		z.call("push", position, SHOVE_PUSH * perk_f("shove_push", 1.0), SHOVE_STUN)
+		if z is Zombie and randf() < perk_f("shove_fell", 0.0):
+			z.fell(1.6)
 		gain_tree_xp("might", 2.0)
 		Sfx.play("shove")
 
@@ -2426,6 +2409,7 @@ func refresh_perks() -> void:
 		extra.append(Gear.ARMORS[worn[slot]].get("perks", {}))
 	perks = Traits.merge(traits, extra)
 	_tuned.clear()
+	Pack.wood = int(perk_f("wood_stack", 1.0))
 	carry_cap = maxf(carry_cap, CARRY_CAP + perk_f("carry_add", 0.0))
 
 
@@ -2447,6 +2431,8 @@ func unload_arms() -> void:
 		use_vehicle()
 	elif Power.trunk(self) != null:
 		Power.load_up(self, Power.trunk(self))
+	elif Lumber.trunk(self) != null:
+		Lumber.load_up(self, Lumber.trunk(self))
 	elif near_door.x >= 0 and world.door_beside(world.cell_of(position), facing) == near_door:
 		if rig == null or not rig.at_door():
 			use_door()
@@ -2977,7 +2963,7 @@ func _trough_hint() -> String:
 # ---------------------------------------------------------------- 파밍과 짐
 
 func carried_weight() -> float:
-	return planks * ITEM_WEIGHT["plank"] + food * ITEM_WEIGHT["food"] \
+	return planks * ITEM_WEIGHT["plank"] * perk_f("wood_weight", 1.0) + food * ITEM_WEIGHT["food"] \
 		+ bandages * ITEM_WEIGHT["bandage"] + scrap * ITEM_WEIGHT["scrap"] \
 		+ parts * ITEM_WEIGHT["part"] + traps * ITEM_WEIGHT["trap"] + _gear_weight() \
 		+ fuel * ITEM_WEIGHT["fuel"] + feeds * ITEM_WEIGHT["feed"] + wool * ITEM_WEIGHT["wool"] + _manual_count() * ITEM_WEIGHT["manual"] + _stuff_weight()
@@ -2986,7 +2972,7 @@ func carried_weight() -> float:
 func _stuff_weight() -> float:
 	var total := 0.0
 	for id: String in stuff:
-		total += stuff[id] * Items.LIST[id]["weight"]
+		total += stuff[id] * Items.LIST[id]["weight"] * (perk_f("wood_weight", 1.0) if id == "log" else 1.0)
 	return total
 
 
@@ -3566,6 +3552,12 @@ func perk_f(key: String, default: float) -> float:
 	return float(perks.get(key, default))
 
 
+## 근접 무기의 갈래에만 듣는 효과. school을 비우면 지금 손에 든 것 (skills.gd의 "blade.dmg" 같은 것)
+func arm_f(key: String, default: float, school := "?") -> float:
+	var s := Melee.held(self) if school == "?" else school
+	return default if s == "" else perk_f(s + "." + key, default)
+
+
 func max_health() -> float:
 	return MAX_HEALTH + perk_f("health_add", 0.0)
 
@@ -3738,7 +3730,7 @@ func hurt(amount: float, part: String = "", blunt: bool = false, by: String = ""
 	if by == "zombie" and Tailor.grabbed(self, part):
 		amount *= 1.25
 		message.emit("긴 머리채를 잡혔다!")
-	var got := amount * (1.0 - block_at(part)) * perk_f("damage_taken", 1.0)
+	var got := amount * (1.0 - block_at(part)) * perk_f("damage_taken", 1.0) * (1.0 if blunt else Melee.guard(self))
 	var spare := Tailor.guard(self, part)
 	Tailor.tear(self, part, amount, blunt)
 	health = maxf(0.0, health - got)
@@ -3912,9 +3904,10 @@ func from_save(d: Dictionary) -> void:
 	skill_points = int(d.get("skill_points", 0))
 	skills.clear()
 	for id: String in d.get("skills", []):
-		skills[id] = true
+		if Skills.known(id):
+			skills[id] = true
 	var had: Dictionary = d.get("tree_level", {})
-	var old: Array = Skills.HEIRS.keys().filter(func(t: String) -> bool: return not had.has(t))
+	var old: Array = (Skills.HEIRS.keys() + Skills.ARMS).filter(func(t: String) -> bool: return not had.has(t))
 	for key: String in ["tree_level", "tree_xp", "tree_points"]:
 		Skills.inherit(d.get(key, {}))
 	for tree: String in tree_level:
@@ -3924,6 +3917,8 @@ func from_save(d: Dictionary) -> void:
 	# 갈래가 나뉘기 전의 저장: 레벨은 그대로 물려받고, 아직 안 배운 만큼 포인트로 돌려받아요
 	for tree: String in old:
 		tree_points[tree] = maxi(0, tree_level[tree] - Skills.spent(tree, skills))
+	if "blade" in old:                # 근력의 무기 기술이 따로 나갔어요
+		tree_points["might"] = maxi(0, tree_level["might"] - Skills.spent("might", skills))
 	if "medic" in old:
 		tree_points["life"] = maxi(tree_points["life"], tree_level["life"] - Skills.spent("life", skills))
 	refresh_perks()

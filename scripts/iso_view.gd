@@ -31,6 +31,7 @@ var under: Array = []                # 바닥에 놓인 것을 그리는 것들 
 var over: Array[Node] = []            # draw_over(self)를 가진 것들. 건물보다 나중에 그려요 (하늘에 뜬 것, 연기)
 var _booms: Array[Dictionary] = []   # 터지는 중인 것들
 var _scorch: Array[Array] = []       # 그을린 자리 [어디, 반지름]
+var _timbers: Array[Dictionary] = []  # 넘어가는 나무 (lumber.gd)
 var _shafts: Array[Dictionary] = []  # 날아가는 화살
 var _rockets: Array[Dictionary] = [] # 날아가는 로켓과 유탄
 var _tracers: Array[Dictionary] = [] # 총알이 지나간 자국
@@ -218,6 +219,33 @@ func shaft(from: Vector2, to: Vector2, lift: float, short: bool) -> void:
 	_shafts.append({"a": a, "b": b, "age": 0.0, "secs": clampf(a.distance_to(b) / 1900.0, 0.05, 0.4), "long": 13.0 if short else 21.0})
 
 
+## 나무 한 그루가 넘어가요. way = 넘어가는 쪽 (칸), spot = 토막이 쌓이는 칸
+func timber(cell: Vector2i, way: Vector2i, spot: Vector2i) -> void:
+	_timbers.append({"cell": cell, "way": way, "spot": spot, "look": _tree_look(cell), "age": 0.0})
+
+
+func _draw_timbers() -> void:
+	for t in _timbers:
+		var look: Array = t["look"]
+		if look.is_empty():
+			continue
+		var e: Array = look[0]
+		var k: float = look[2]
+		var foot := _iso_t(t["cell"].x + 0.5, t["cell"].y + 0.5)
+		var way := _iso_t(t["way"].x, t["way"].y) - _iso_t(0, 0)
+		var part := clampf(t["age"] / Lumber.LAND, 0.0, 1.0)
+		var turn := wrapf(way.angle() + PI * 0.5, -PI, PI) * (part * part * part * 0.8 + part * 0.2)
+		var col: Color = look[1]
+		col.a = 1.0 - clampf((t["age"] - Lumber.LAND) / 0.6, 0.0, 1.0)
+		var a: Vector2 = -e[3] * k
+		var b: Vector2 = a + e[2] * k
+		var u: Vector2 = e[0]
+		var v: Vector2 = u + e[1]
+		draw_set_transform(foot, turn, Vector2.ONE)
+		draw_polygon(PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]), PackedColorArray([col, col, col, col]), PackedVector2Array([u, Vector2(v.x, u.y), v, Vector2(u.x, v.y)]), Art.tex)
+		draw_set_transform(Vector2.ZERO)
+
+
 ## 땅에 꽂히거나 몸에 박힌 화살 하나. tip = 촉이 있는 곳, way = 날아온 방향
 func quill(tip: Vector2, way: Vector2, short: bool, alpha := 1.0) -> void:
 	var tail := tip - way * (12.0 if short else 19.0)
@@ -350,6 +378,9 @@ func _process(delta: float) -> void:
 		r["age"] += delta
 	for s in _shafts:
 		s["age"] += delta
+	for t in _timbers:
+		t["age"] += delta
+	_timbers = _timbers.filter(func(t: Dictionary) -> bool: return t["age"] < Lumber.LAND + 0.6)
 	_shafts = _shafts.filter(func(s: Dictionary) -> bool: return s["age"] < s["secs"])
 	_rockets = _rockets.filter(func(r: Dictionary) -> bool: return r["age"] < r["secs"] + 0.7)
 	for t in _tracers:
@@ -1189,7 +1220,7 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 		if t == "J" or t == "u":
 			_draw_mach(cell, t, sec, body, veil)
 			return
-		_put_prop(cell, t, 0.35 if up > 0.0 and _covers(cell, up, body) else 1.0)
+		_put_prop(cell, t, (0.75 if player.working() and cell == player.notch[0] else 0.35) if up > 0.0 and _covers(cell, up, body) else 1.0)
 		if (t == "l" or t == "x") and not street_look(cell).is_empty() and (_see_all() or sight.cell_seen(cell)):
 			Streets.live(self, cell, t, street_look(cell))
 		return
@@ -1849,6 +1880,7 @@ func _draw_bits() -> void:
 	_draw_booms()
 	_draw_reticle()
 	_draw_rockets()
+	_draw_timbers()
 	for s in _shafts:
 		var way: Vector2 = (s["b"] - s["a"]).normalized()
 		var at: Vector2 = s["a"].lerp(s["b"], s["age"] / s["secs"])
@@ -3058,7 +3090,7 @@ func _draw_mach(cell: Vector2i, t: String, sec: Sector, body: Vector2, veil: boo
 			Lanterns.shine(self, main, id, int(one["rot"]))
 		return
 	var up := _high_of(one) if t == "J" and veil and absf(_iso_t(cell.x + 0.5, cell.y + 0.5).x - body.x) < 50.0 else 0.0
-	_put_prop(cell, t, 0.35 if up > 0.0 and _covers(cell, up, body) else 1.0)
+	_put_prop(cell, t, (0.75 if player.working() and cell == player.notch[0] else 0.35) if up > 0.0 and _covers(cell, up, body) else 1.0)
 
 
 ## 남긴 것이 뒤에 선 사람을 가릴 만큼 높으면 그 높이
@@ -3733,27 +3765,33 @@ func _tree_kind(cell: Vector2i) -> String:
 	return _tree_kinds[key]
 
 
+## 그 칸의 나무 그림: [그림, 색, 크기, 잎이 없는지]. 그림이 없으면 빈 줄
+func _tree_look(cell: Vector2i) -> Array:
+	if not Art.ready():
+		return []
+	var h := Region._hash(cell.x, cell.y)
+	if world.ash_near(cell) > 0.3 + float(h >> 7 & 31) * 0.014:
+		var soot := 0.2 + float(h >> 3 & 7) * 0.015       # 숯이 된 나무
+		return [Art.at("bare%d" % (h & 3)), Color(soot, soot * 0.93, soot * 0.88), 1.0 if h % 3 else 1.25, true]
+	var kind := _tree_kind(cell)
+	if world.season == 3 and kind != "palm":
+		return [Art.at("bare%d" % (h & 3)), Color.WHITE, 1.0 if h % 3 else 1.25, true]
+	if kind != "" and not (kind == "cherry" and world.season == 2):
+		var shade := 0.92 + float((h >> 6) % 10) * 0.012
+		return [Art.at("m_%s_0/0" % kind), Color(shade, shade, shade), (1.0 if kind == "palm" else 1.05) + float((h >> 4) % 5) * 0.06, false]
+	var tone := 0.86 + float((h >> 6) % 10) * 0.016
+	return [Art.at(("fall%d" if world.season == 2 else "tree%d") % (h & 3)), Color(tone, tone, tone), 1.05 + float((h >> 4) % 5) * 0.08, false]
+
+
 ## 나무: 칸 좌표에 따라 크기와 색이 조금씩 달라요. 겨울에는 잎이 지고 눈이 얹혀요.
 func _draw_tree(cell: Vector2i, alpha: float) -> void:
 	var h := Region._hash(cell.x, cell.y)
 	var k := 0.85 + float(h % 40) / 100.0
 	var foot := _iso_t(cell.x + 0.5, cell.y + 0.5)
 	_m.poly(_ellipse(foot + Vector2(4, 2), 20.0 * k, 9.0 * k), Color(0, 0, 0, 0.28 * alpha))
-	if Art.ready() and world.ash_near(cell) > 0.3 + float(h >> 7 & 31) * 0.014:
-		var soot := 0.2 + float(h >> 3 & 7) * 0.015       # 숯이 된 나무
-		_m.sprite(Art.at("bare%d" % (h & 3)), foot.round(), Color(soot, soot * 0.93, soot * 0.88, alpha), 1.0 if h % 3 else 1.25)
-		return
-	if Art.ready() and world.season == 3 and _tree_kind(cell) != "palm":
-		_m.sprite(Art.at("bare%d" % (h & 3)), foot.round(), Color(1, 1, 1, alpha), 1.0 if h % 3 else 1.25)
-		return
-	var kind := _tree_kind(cell)
-	if kind != "" and not (kind == "cherry" and world.season == 2):
-		var shade := 0.92 + float((h >> 6) % 10) * 0.012
-		_m.sprite(Art.at("m_%s_0/0" % kind), foot, Color(shade, shade, shade, alpha), (1.0 if kind == "palm" else 1.05) + float((h >> 4) % 5) * 0.06)
-		return
-	if Art.ready():
-		var tone := 0.86 + float((h >> 6) % 10) * 0.016
-		_m.sprite(Art.at(("fall%d" if world.season == 2 else "tree%d") % (h & 3)), foot, Color(tone, tone, tone, alpha), 1.05 + float((h >> 4) % 5) * 0.08)
+	var look := _tree_look(cell)
+	if not look.is_empty():
+		_m.sprite(look[0], foot.round() if look[3] else foot, Color(look[1], alpha), look[2])
 		return
 	var trunk := Color(Color("4a3724"), alpha)
 	_m.line(foot, foot + Vector2(0, -34.0 * k), trunk, 5.0)
@@ -4732,7 +4770,12 @@ func _draw_crate(cell: Vector2i, level: int, alpha: float) -> void:
 	var searched: bool = pile["searched"]
 	if pile["items"].has("drop"):
 		# 바닥에 내려놓은 짐
+		if _timbers.any(func(t: Dictionary) -> bool: return t["spot"] == cell and t["age"] < Lumber.LAND):
+			return                         # 아직 넘어가는 중이에요
 		var c := _iso_t(cell.x + 0.5, cell.y + 0.5) - Vector2(0, world.lift_of(level) * WorldMap.LOW_H)
+		if Art.ready() and int(pile["items"].get("log", 0)) > 0 and Art.has("o_logs4/0"):
+			Lumber.draw_pile(self, c, cell, pile["items"], alpha)
+			return
 		if Art.ready():
 			_prop_art("s_drop/0", c, Color(1, 1, 1, alpha))
 			return
@@ -4890,7 +4933,7 @@ func _draw_actor(node: Node2D, how := {}) -> void:
 
 func _draw_actor_full(node: Node2D) -> void:
 	if node == player:
-		var front := player.facing.x + player.facing.y > 0
+		var front := (player.facing.x + player.facing.y > 0) != (Lumber.hauled(player) > 0)      # 통나무는 등에, 가구는 품에
 		if not player.hauling.is_empty() and not front:
 			Movers.draw(self, player)
 		_draw_player()
@@ -5413,7 +5456,7 @@ func _draw_zombie(z: Zombie) -> void:
 		var t := clampf(z.attack_t / Zombie.ATTACK_WINDUP, 0.0, 1.0) if z.attack_t >= 0.0 else fposmod(_time * 1.6, 1.0)
 		if z.roar_t >= 0.0:
 			t = 0.35 + 0.06 * sin(_time * 34.0)      # 두 팔을 벌리고 소리를 질러요
-		if z.rise > 0.0 or z.lurking() and z.state == Zombie.State.WANDER:
+		if z.rise > 0.0 or z.floored > 0.0 or z.lurking() and z.state == Zombie.State.WANDER:
 			pose = "down"
 		var own: Array = z.get_meta("look", [])
 		if own.is_empty():

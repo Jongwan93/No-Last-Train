@@ -61,7 +61,7 @@ const LIST := {
 	"이글네스트": {"at": "eagle", "title": "독수리 바위의 정비 구덩이", "line": "바위 밑에 오토바이 패가 쓰던 연장이 가지런하다.",
 		"acts": [{"id": "tune", "name": "옆에 세운 두 바퀴를 손본다", "note": "오토바이나 스쿠터를 바위 곁에 대 놓아야 한다", "need": {"part": 1}, "secs": 18.0, "sound": "clatter", "xp": ["engineer", 8.0], "fx": "tune"}]},
 	"시더폴스": {"at": "lumberjack", "title": "거인 나무꾼", "line": "발치에 통나무와 받침이 놓여 있다. '이기면 도끼는 네 것'이라고 적혀 있다.",
-		"acts": [{"id": "split", "name": "장작을 팬다", "note": "팔 힘이 붙는다", "make": {"plank": 3}, "secs": 16.0, "sound": "hit", "loud": 320.0, "every": 0.12, "xp": ["might", 9.0], "fx": "split"}]},
+		"acts": [{"id": "split", "name": "장작을 팬다", "note": "팔 힘이 붙는다", "make": {"plank": 3}, "secs": 16.0, "sound": "hit", "loud": 320.0, "every": 0.12, "xp": ["axe", 9.0], "fx": "split"}]},
 	"윌로우크릭": {"at": "steamtrain", "title": "증기 기관차", "line": "보일러에 금이 갔고 관 하나가 떨어져 있다. 바퀴는 선로에 눌어붙었다.",
 		"acts": [{"id": "fix", "name": "보일러를 때운다", "need": {"part": 3, "scrap": 4}, "secs": 30.0, "sound": "hammer", "loud": 420.0, "once": true, "xp": ["engineer", 40.0], "said": "보일러가 다시 물을 품는다. 이제 불만 넣으면 된다"},
 			{"id": "fire", "name": "화실에 장작을 넣는다", "note": "몇 시간은 뜨겁다. 달리지는 못해도 물은 끓는다", "need": {"plank": 4}, "secs": 10.0, "sound": "crackle", "after": "fix", "cold": true, "fx": "fire"},

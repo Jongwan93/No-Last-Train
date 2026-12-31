@@ -1,14 +1,17 @@
 class_name Skills
 extends RefCounted
-## 기술 트리. 아홉 갈래가 있고, 그 갈래에 해당하는 행동을 할수록 경험치가 쌓여요.
+## 기술 트리. 열세 갈래가 있고, 그 갈래에 해당하는 행동을 할수록 경험치가 쌓여요.
 ## 레벨이 오르면 그 갈래의 기술 포인트를 하나 받아서, 그 갈래의 기술을 배워요.
 ## need = 필요한 레벨, perks = 배우면 생기는 효과 (특성과 같은 방식으로 합쳐져요)
+## but = 아주 센 기술에 붙는 대가. 그 대가도 perks에 들어 있어요
+## "blade.dmg"처럼 점이 있는 효과는 그 갈래의 무기를 들었을 때만 들어요 (player.gd의 arm_f, melee.gd)
 ## 갈래마다 밑동(skills)이 있고, 레벨 5부터 두 길(paths)로 갈라져요. 한 길에 들어서면 다른 길은 닫혀요.
 ## 들어선 길을 끝내고 레벨 BOTH가 되면 다른 길도 걸을 수 있어요. 길의 기술은 앞의 것부터 차례로 배워요.
 ## 어느 직업이든 모든 갈래를 배울 수 있어요. 직업은 시작할 때의 특성과 물건만 달라요.
 ## 프리러닝의 밑동은 player.gd의 SKILLS에 있어요 (동작 자체가 달라져서 효과표가 없어요). 그림은 glyphs.gd
 
-const ORDER: Array[String] = ["freerun", "might", "gun", "stealth", "engineer", "trade", "life", "medic", "mind"]
+const ORDER: Array[String] = ["freerun", "might", "stealth", "engineer", "trade", "life", "medic", "mind", "blade", "spear", "blunt", "axe", "gun"]
+const ARMS: Array[String] = ["blade", "spear", "blunt", "axe"]      # 근접 무기의 갈래
 const BOTH := 12                  # 다른 길까지 열리는 레벨
 const HEIRS := {"might": "combat", "gun": "combat", "medic": "life"}      # 예전에 한 갈래였던 것 → 그때의 이름
 
@@ -25,22 +28,22 @@ const TREES := {
 			{"id": "rigger", "name": "줄 다루기", "need": 9, "desc": "짚라인을 부품 1개와 고철 1개로 걸고, 줄을 탈 때 스태미나를 절반만 쓴다", "perks": {"zip_cost": 0.5}},
 		]},
 	]},
-	"might": {"name": "근력", "how": "때리고, 밀치고, 힘쓰는 일을 할수록 오른다", "skills": [
-		{"id": "heavy_blow", "name": "강타", "need": 1, "desc": "근접 피해 +20%", "perks": {"melee_damage": 1.2}},
+	"might": {"name": "근력", "how": "맨손으로 치고, 밀치고, 무기로 맞힐수록 오른다. 근력이 셀수록 통나무를 많이 멘다", "skills": [
 		{"id": "tough", "name": "버티기", "need": 1, "desc": "받는 피해 -10%", "perks": {"damage_taken": 0.9}},
-		{"id": "flurry", "name": "연속 공격", "need": 2, "desc": "근접 무기를 20% 더 빨리 휘두른다", "perks": {"melee_cooldown": 0.8}},
-		{"id": "weak_point", "name": "급소", "need": 3, "desc": "근접 공격이 15% 확률로 두 배 피해", "perks": {"crit": 0.15}},
-		{"id": "strong_back", "name": "짐 지는 등", "need": 4, "desc": "들 수 있는 무게 +5kg", "perks": {"carry_add": 5.0}},
+		{"id": "strong_back", "name": "짐 지는 등", "need": 1, "desc": "들 수 있는 무게 +5kg", "perks": {"carry_add": 5.0}},
+		{"id": "stout_legs", "name": "두꺼운 허벅지", "need": 2, "desc": "최대 스태미나 +15", "perks": {"stamina_add": 15.0}},
+		{"id": "bare_fist", "name": "맨주먹", "need": 3, "desc": "맨손 피해가 두 배 반이 된다", "perks": {"fist": 2.5}},
+		{"id": "sure_feet", "name": "무너지지 않는 다리", "need": 4, "desc": "넘어져도 두 배 빨리 일어난다", "perks": {"get_up": 0.5}},
 	], "paths": [
 		{"name": "몸으로 버티는 길", "note": "코앞에서 맞붙어 이긴다", "skills": [
 			{"id": "thick_skin", "name": "맷집", "need": 5, "desc": "받는 피해 -12%, 떠밀려도 절반만 넘어진다", "perks": {"damage_taken": 0.88, "knock": 0.5}},
-			{"id": "arm_in_hand", "name": "손에 익은 연장", "need": 7, "desc": "새로 얻거나 손보는 근접 무기가 50% 더 오래간다", "perks": {"durability": 1.5}},
-			{"id": "finisher", "name": "마지막 일격", "need": 9, "desc": "근접 피해 +15%, 두 배 피해가 날 확률 +15%", "perks": {"melee_damage": 1.15, "crit": 0.15}},
+			{"id": "iron_body", "name": "무쇠 몸", "need": 7, "desc": "최대 체력 +20", "perks": {"health_add": 20.0}},
+			{"id": "last_stand", "name": "쓰러지지 않는 몸", "need": 9, "desc": "체력이 30% 아래로 떨어지면 받는 피해가 절반이 된다", "perks": {"last_stand": 0.5}},
 		]},
 		{"name": "밀어붙이는 길", "note": "여럿이 몰려와도 물러서지 않는다", "skills": [
 			{"id": "push_off", "name": "밀어내기", "need": 5, "desc": "밀치기 스태미나 -40%, 밀리는 거리 +40%", "perks": {"shove_cost": 0.6, "shove_push": 1.4}},
-			{"id": "iron_arm", "name": "지치지 않는 팔", "need": 7, "desc": "근접 무기를 휘두를 때 스태미나 소모 -35%", "perks": {"melee_stamina": 0.65}},
-			{"id": "quake", "name": "휘청이게 하는 힘", "need": 9, "desc": "근접 무기에 맞은 놈이 뒤로 밀리며 비틀거린다", "perks": {"stagger": 1.0}},
+			{"id": "iron_arm", "name": "지치지 않는 팔", "need": 7, "desc": "어떤 근접 무기를 휘두르든 스태미나 소모 -35%", "perks": {"melee_stamina": 0.65}},
+			{"id": "ram", "name": "들이받기", "need": 9, "desc": "밀쳐진 놈이 둘에 한 번은 나자빠진다", "perks": {"shove_fell": 0.5}},
 		]},
 	]},
 	"gun": {"name": "사격", "how": "총과 활로 맞힐수록 오른다", "skills": [
@@ -170,6 +173,94 @@ const TREES := {
 			{"id": "head_atlas", "name": "머릿속의 지도", "need": 9, "desc": "지도를 주우면 가까운 도시가 하나 더 그려지고, 가진 지도마다 둘레가 더 넓어진다", "perks": {"map_extra": 1.0, "map_rim": 8.0}},
 		]},
 	]},
+	"blade": {"name": "도검", "how": "식칼, 마체테, 고철 칼로 벨수록 오른다", "skills": [
+		{"id": "clean_cut", "name": "깨끗한 베기", "need": 1, "desc": "도검 피해 +20%", "perks": {"blade.dmg": 1.2}},
+		{"id": "light_wrist", "name": "가벼운 손목", "need": 1, "desc": "도검을 15% 더 빨리 휘두른다", "perks": {"blade.time": 0.85}},
+		{"id": "tendon", "name": "힘줄 끊기", "need": 2, "desc": "베인 놈이 3초 동안 30% 굼뜨다", "perks": {"blade.slow": 0.7}},
+		{"id": "hush_blade", "name": "소리 없는 날", "need": 2, "desc": "도검으로 베는 소리가 절반만 난다", "perks": {"blade.noise": 0.5}},
+		{"id": "whetting", "name": "날 세우는 버릇", "need": 3, "desc": "도검이 60% 더 오래간다", "perks": {"blade.wear": 0.625}},
+		{"id": "fine_carving", "name": "칼잡이의 손질", "need": 4, "desc": "짐승을 손질할 때 고기가 하나 더 나온다", "perks": {"meat_add": 1.0}},
+		{"id": "quick_draw", "name": "뽑아 베기", "need": 4, "desc": "달려들며 휘두른 첫 칼은 피해 +50%", "perks": {"blade.rush": 1.5}},
+	], "paths": [
+		{"name": "연격의 길", "note": "멈추지 않는 칼이 가장 무섭다", "skills": [
+			{"id": "cut_storm", "name": "몰아치기", "need": 5, "desc": "이어 맞힐수록 칼이 5%씩 빨라진다. 다섯 번까지 쌓인다", "perks": {"blade.quicken": 0.05}},
+			{"id": "blood_scent", "name": "피 냄새", "need": 7, "desc": "칼로 하나를 쓰러뜨릴 때마다 스태미나 +20", "perks": {"blade.feast": 20.0}},
+			{"id": "blade_dance", "name": "칼춤", "need": 9, "desc": "도검을 30% 더 빨리 휘두르고 피해 +20%", "but": "도검을 든 동안 받는 피해 +20%", "perks": {"blade.time": 0.7, "blade.dmg": 1.2, "blade.taken": 1.2}},
+			{"id": "thousand_cuts", "name": "천 번의 칼질", "need": 11, "desc": "이어 맞힐수록 피해가 8%씩 커진다. 다섯 번까지 쌓인다", "but": "헛치면 스태미나가 두 배로 든다", "perks": {"blade.build": 0.08, "blade.miss_cost": 2.0}},
+		]},
+		{"name": "암살의 길", "note": "들키기 전에 끝난다", "skills": [
+			{"id": "throat_cut", "name": "목 긋기", "need": 5, "desc": "나를 못 본 놈에게 도검 피해 +80%", "perks": {"blade.unseen": 1.8}},
+			{"id": "stalk", "name": "스며드는 걸음", "need": 7, "desc": "도검을 든 동안 좀비와 짐승이 나를 알아보는 거리 -15%", "perks": {"blade.seen": 0.85}},
+			{"id": "one_breath", "name": "한 호흡", "need": 9, "desc": "나를 못 본 놈을 도검으로 베면 아무 소리도 안 난다", "perks": {"blade.mute": 1.0}},
+			{"id": "one_point", "name": "급소 하나", "need": 11, "desc": "나를 못 본 놈은 단칼에 쓰러진다. 덩치와 거인은 버틴다", "but": "나를 본 놈에게는 도검 피해 -20%", "perks": {"blade.assassin": 1.0, "blade.seen_dmg": 0.8}},
+		]},
+	]},
+	"spear": {"name": "창술", "how": "나무 창, 식칼 창, 마체테 창으로 찌를수록 오른다", "skills": [
+		{"id": "long_thrust", "name": "긴 찌르기", "need": 1, "desc": "창이 15% 더 멀리 닿는다", "perks": {"spear.reach": 1.15}},
+		{"id": "firm_stance", "name": "단단한 자세", "need": 1, "desc": "창 피해 +20%", "perks": {"spear.dmg": 1.2}},
+		{"id": "oiled_shaft", "name": "자루 다듬기", "need": 2, "desc": "창이 60% 더 오래간다", "perks": {"spear.wear": 0.625}},
+		{"id": "measure", "name": "간격 재기", "need": 2, "desc": "창끝이 겨우 닿는 거리에서 찌르면 피해 +30%", "perks": {"spear.tip": 1.3}},
+		{"id": "pin_foot", "name": "발 묶기", "need": 3, "desc": "찔린 놈이 3초 동안 35% 굼뜨다", "perks": {"spear.slow": 0.65}},
+		{"id": "light_thrust", "name": "힘 빼고 찌르기", "need": 4, "desc": "창을 찌를 때 스태미나 소모 -30%", "perks": {"spear.tire": 0.7}},
+		{"id": "boar_spear", "name": "사냥 창", "need": 4, "desc": "짐승에게 창 피해 +60%", "perks": {"spear.beast": 1.6}},
+	], "paths": [
+		{"name": "꿰뚫는 길", "note": "한 번에 여럿을, 깊숙이", "skills": [
+			{"id": "skewer", "name": "꼬챙이", "need": 5, "desc": "맞은 놈 바로 뒤에 선 놈까지 꿰뚫는다", "perks": {"spear.skewer": 1.5}},
+			{"id": "deep_flesh", "name": "살 깊이", "need": 7, "desc": "덩치, 부푼 놈, 거인에게 창 피해 +40%", "perks": {"spear.big": 1.4}},
+			{"id": "lunge", "name": "내지르기", "need": 9, "desc": "한 걸음 파고들며 찌른다. 창 피해 +35%", "but": "창을 찌를 때 스태미나 소모 +40%", "perks": {"spear.dmg": 1.35, "spear.step": 26.0, "spear.tire": 1.4}},
+			{"id": "run_through", "name": "깊이 박기", "need": 11, "desc": "창 피해 +80%", "but": "열에 한 번은 창이 몸에 박혀 손을 떠난다. 다시 주워야 한다", "perks": {"spear.dmg": 1.8, "spear.stuck": 0.1}},
+		]},
+		{"name": "문지기의 길", "note": "아무도 이 앞을 지나지 못한다", "skills": [
+			{"id": "brace", "name": "버티고 서기", "need": 5, "desc": "가만히 서서 찌르면 창 피해 +30%", "perks": {"spear.still": 1.3}},
+			{"id": "tip_push", "name": "밀어내는 창끝", "need": 7, "desc": "찔린 놈이 뒤로 크게 밀려난다", "perks": {"spear.push": 28.0}},
+			{"id": "doorman", "name": "문지기", "need": 9, "desc": "양옆이 막힌 좁은 데서 창을 들면 받는 피해 -40%", "but": "탁 트인 데서는 창 피해 -10%", "perks": {"spear.narrow": 0.6, "spear.open": 0.9}},
+			{"id": "spear_wall", "name": "창벽", "need": 11, "desc": "창을 들고 마주 보고 있으면, 덤비는 놈을 먼저 찔러 막아 낸다", "but": "창을 든 동안 걸음 -12%", "perks": {"spear.wall": 1.0, "spear.walk": 0.88}},
+		]},
+	]},
+	"blunt": {"name": "둔기", "how": "몽둥이, 방망이, 쇠파이프, 망치로 때릴수록 오른다", "skills": [
+		{"id": "full_weight", "name": "무게 싣기", "need": 1, "desc": "둔기 피해 +20%", "perks": {"blunt.dmg": 1.2}},
+		{"id": "firm_grip", "name": "단단히 쥐기", "need": 1, "desc": "둔기를 휘두를 때 스태미나 소모 -20%", "perks": {"blunt.tire": 0.8}},
+		{"id": "ring_head", "name": "머리 울리기", "need": 2, "desc": "맞은 놈이 1초쯤 비틀거린다", "perks": {"blunt.daze": 1.0}},
+		{"id": "tough_haft", "name": "안 부러지는 자루", "need": 2, "desc": "둔기가 60% 더 오래간다", "perks": {"blunt.wear": 0.625}},
+		{"id": "knee_break", "name": "무릎 치기", "need": 3, "desc": "맞은 놈이 넷에 한 번은 나자빠진다", "perks": {"blunt.fell": 0.25}},
+		{"id": "dent", "name": "우그러뜨리기", "need": 4, "desc": "방탄조끼와 철모가 둔기를 못 막는다", "perks": {"blunt.dent": 1.0}},
+		{"id": "smith_hand", "name": "대장장이 손", "need": 4, "desc": "벽과 함정을 25% 빨리 세운다", "perks": {"build_time": 0.75}},
+	], "paths": [
+		{"name": "뼈 부수는 길", "note": "한 놈을 확실하게", "skills": [
+			{"id": "bone_break", "name": "뼈 부수기", "need": 5, "desc": "덩치, 군인, 거인에게 둔기 피해 +40%", "perks": {"blunt.big": 1.4}},
+			{"id": "home_run", "name": "장외 홈런", "need": 7, "desc": "숨이 가득 찼을 때 때리면 피해 +50%, 맞은 놈이 멀리 날아간다", "perks": {"blunt.full": 1.5}},
+			{"id": "crown", "name": "정수리", "need": 9, "desc": "나자빠진 놈에게 둔기 피해 두 배", "perks": {"blunt.down": 2.0}},
+			{"id": "wrecker", "name": "철거반", "need": 11, "desc": "둔기 피해 +60%, 문을 세 배 빨리 부순다", "but": "25% 느리게 휘두르고 소리가 두 배로 크다", "perks": {"blunt.dmg": 1.6, "blunt.door": 3.0, "blunt.time": 1.25, "blunt.noise": 2.0}},
+		]},
+		{"name": "휩쓰는 길", "note": "몰려드는 놈들을 한꺼번에", "skills": [
+			{"id": "wide_swing", "name": "크게 휘두르기", "need": 5, "desc": "둔기가 옆에 선 놈까지 닿는다", "perks": {"blunt.wide": 0.5}},
+			{"id": "domino", "name": "도미노", "need": 7, "desc": "맞은 놈이 뒤엣놈에게 부딪혀 함께 다치고 밀려난다", "perks": {"blunt.domino": 0.4}},
+			{"id": "earthshake", "name": "땅울림", "need": 9, "desc": "세 번 이어 맞히면 땅을 울려, 둘레의 놈들이 나자빠진다", "perks": {"blunt.quake": 3.0}},
+			{"id": "berserk", "name": "눈 돌아가기", "need": 11, "desc": "체력이 절반 아래면 둔기가 40% 빠르고 피해 +40%", "but": "그동안 휘두를 때마다 악을 써서 놈들을 부른다", "perks": {"blunt.fury": 1.4, "blunt.howl": 440.0}},
+		]},
+	]},
+	"axe": {"name": "도끼", "how": "도끼, 손도끼, 곡괭이, 삽으로 찍거나 나무를 벨수록 오른다", "skills": [
+		{"id": "split_blow", "name": "쪼개기", "need": 1, "desc": "도끼 피해 +20%", "perks": {"axe.dmg": 1.2}},
+		{"id": "lumber_arm", "name": "나무꾼의 팔", "need": 1, "desc": "나무를 40% 빨리 벤다", "perks": {"chop_time": 0.6}},
+		{"id": "shoulder_log", "name": "어깨에 메기", "need": 2, "desc": "통나무와 판자가 절반만 무겁고 가방에 두 배로 쌓인다. 묶어 멜 때 네 토막을 더 멘다", "perks": {"wood_weight": 0.5, "wood_stack": 2.0, "bundle_add": 4.0}},
+		{"id": "spare_edge", "name": "날 아끼기", "need": 2, "desc": "도끼가 50% 더 오래가고, 나무를 벨 때는 닳지 않는다", "perks": {"axe.wear": 0.67, "chop_wear": 0.0}},
+		{"id": "door_axe", "name": "문 따는 도끼", "need": 3, "desc": "도끼로 문을 세 배 빨리 부순다", "perks": {"axe.door": 3.0}},
+		{"id": "read_grain", "name": "결 읽기", "need": 4, "desc": "나무 한 그루에서 통나무가 하나 더 나온다", "perks": {"log_add": 1.0}},
+		{"id": "topple_chop", "name": "찍어 넘기기", "need": 4, "desc": "맞은 놈이 다섯에 한 번은 나자빠진다", "perks": {"axe.fell": 0.2}},
+	], "paths": [
+		{"name": "처형인의 길", "note": "도끼는 두 번 들지 않는다", "skills": [
+			{"id": "coup", "name": "마무리 도끼질", "need": 5, "desc": "체력이 3분의 1 아래로 떨어진 놈은 그대로 끝난다. 거인은 버틴다", "perks": {"axe.finish": 0.33}},
+			{"id": "first_chop", "name": "내려찍기", "need": 7, "desc": "숨을 고른 뒤의 첫 도끼질은 피해가 두 배", "perks": {"axe.fresh": 2.0}},
+			{"id": "returning", "name": "돌아가는 날", "need": 9, "desc": "하나를 쓰러뜨리면 다음 도끼질이 절반 만에 나간다", "perks": {"axe.chain": 0.5}},
+			{"id": "headsman", "name": "망나니", "need": 11, "desc": "도끼 피해 +70%", "but": "헛치면 다음 도끼질까지 두 배로 걸린다", "perks": {"axe.dmg": 1.7, "axe.miss_time": 2.0}},
+		]},
+		{"name": "벌목꾼의 길", "note": "숲이 곧 무기고 집이다", "skills": [
+			{"id": "timber", "name": "넘어간다!", "need": 5, "desc": "베인 나무가 쓰러지며 그 자리의 놈들을 깔아뭉갠다", "perks": {"tree_crush": 1.0}},
+			{"id": "log_master", "name": "장작 장인", "need": 7, "desc": "통나무 하나에서 판자가 하나 더 나온다", "perks": {"plank_add": 1.0}},
+			{"id": "ox_back", "name": "황소 등짝", "need": 9, "desc": "들 수 있는 무게 +12kg", "but": "달리기 속도 -6%", "perks": {"carry_add": 12.0, "sprint_speed": 0.94}},
+			{"id": "forest_lord", "name": "숲의 주인", "need": 11, "desc": "나무를 두 배 빨리, 절반만 시끄럽게 벤다. 나무 곁에서는 도끼 피해 +30%", "but": "마을과 거점 안에서는 도끼 피해 -15%", "perks": {"chop_time": 0.5, "chop_noise": 0.5, "axe.woods": 1.3, "axe.town": 0.85}},
+		]},
+	]},
 }
 
 
@@ -211,6 +302,15 @@ static func inherit(values: Dictionary) -> void:
 		if not values.has(tree) and values.has(HEIRS[tree]):
 			values[tree] = values[HEIRS[tree]]
 	values.erase("combat")
+	# 무기 갈래가 따로 없던 때에는 다 근력이었어요. 절반쯤 익힌 것으로 쳐요
+	for tree in ARMS:
+		if not values.has(tree) and values.has("might"):
+			values[tree] = int(values["might"]) / 2
+
+
+## 지금도 있는 기술인지 (예전 저장에는 없어진 기술이 적혀 있기도 해요)
+static func known(id: String) -> bool:
+	return ORDER.any(func(tree: String) -> bool: return list(tree).any(func(s: Dictionary) -> bool: return s["id"] == id))
 
 
 ## 그 갈래에서 배운 기술의 수

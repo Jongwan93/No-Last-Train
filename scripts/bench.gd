@@ -36,7 +36,7 @@ const BINDS := {
 ## 연장. 이 가운데 하나만 있으면 돼요
 const TOOLS := {
 	"hammer": {"name": "망치", "any": ["w:hammer", "w:sledge", "w:maul"]}, "press": {"name": "탄약 틀", "any": ["press"]}, "welder": {"name": "용접기", "any": ["welder"]},
-	"whetstone": {"name": "숫돌", "any": ["whetstone"]}, "sew": {"name": "반짇고리", "any": ["sewkit"]}, "cut": {"name": "가위나 칼", "any": ["scissors", "w:knife", "w:scrapblade"]}, "shave": {"name": "면도기나 칼", "any": ["razor", "w:knife"]}, "blade": {"name": "깎을 날", "any": ["w:knife", "w:machete", "w:hatchet", "w:axe", "w:scrapblade", "saw"]},
+	"axe": {"name": "도끼", "any": ["w:axe", "w:hatchet"]}, "whetstone": {"name": "숫돌", "any": ["whetstone"]}, "sew": {"name": "반짇고리", "any": ["sewkit"]}, "cut": {"name": "가위나 칼", "any": ["scissors", "w:knife", "w:scrapblade"]}, "shave": {"name": "면도기나 칼", "any": ["razor", "w:knife"]}, "blade": {"name": "깎을 날", "any": ["w:knife", "w:machete", "w:hatchet", "w:axe", "w:scrapblade", "saw"]},
 	"wrench": {"name": "렌치", "any": ["wrench"]}, "pry": {"name": "지렛대나 렌치", "any": ["wrench", "w:crowbar", "w:pipe", "w:hatchet", "w:maul"]},
 }
 
@@ -133,6 +133,8 @@ static func jobs(p: Player) -> Dictionary:
 	for m: Array in MATERIALS:
 		out["mat"].append({"name": Gear.label(m[0]) + (" %d개" % m[1] if m[1] > 1 else ""), "icon": m[0], "cost": m[2], "tools": m[3], "bench": m[4], "secs": m[5], "sound": m[6], "loud": 260.0 if m[6] == "hammer" else 80.0,
 			"note": m[7], "weld": "welder" in m[3], "done": func(_b: String) -> void: _make(p, m[0], m[1])})
+	out["mat"].append({"name": Gear.label("plank") + (" %d개" % Lumber.planks(p) if Lumber.planks(p) > 1 else ""), "icon": "plank", "cost": {"log": 1}, "tools": ["axe"], "secs": 3.0 * Lumber.pace(p), "sound": "hammer", "loud": Lumber.LOUD * p.perk_f("chop_noise", 1.0),
+		"note": "통나무를 결대로 쪼갠다", "done": func(_b: String) -> void: _make(p, "plank", Lumber.planks(p))})
 	for s: Array in SEWN:
 		out["wear"].append({"name": Gear.ARMORS[s[0]]["name"], "icon": "a:" + s[0], "cost": s[1], "tools": ["sew"], "secs": s[2], "sound": "step", "note": s[3],
 			"done": func(_b: String) -> void: _make(p, "a:" + s[0], 1)})

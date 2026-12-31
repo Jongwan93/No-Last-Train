@@ -9,7 +9,7 @@ const ROW_KG := 3.5               # 가방이 더해 주는 무게 이만큼마�
 
 ## 물건: [가로, 세로, 한 자리에 겹치는 수]
 const SIZES := {
-	"plank": [1, 1, 2], "scrap": [2, 1, 1], "part": [1, 1, 4], "food": [1, 1, 2], "bandage": [1, 1, 5], "trap": [2, 1, 1], "fuel": [2, 2, 1],
+	"plank": [1, 1, 2], "log": [2, 1, 1], "scrap": [2, 1, 1], "part": [1, 1, 4], "food": [1, 1, 2], "bandage": [1, 1, 5], "trap": [2, 1, 1], "fuel": [2, 2, 1],
 	"feed": [2, 1, 2], "wool": [2, 1, 2],
 	"tire": [3, 3, 1], "carbattery": [2, 2, 1], "rod": [1, 1, 1], "saw": [2, 1, 1], "burner": [2, 1, 1], "boombox": [3, 2, 1], "guitar": [2, 2, 1], "extinguisher": [2, 3, 1],
 	"lp_a": [2, 2, 4], "lp_b": [2, 2, 4], "lp_c": [2, 2, 4], "lp_d": [2, 2, 4], "noisemaker": [2, 1, 1], "peg": [2, 1, 1],
@@ -17,6 +17,8 @@ const SIZES := {
 	"nails": [1, 1, 60], "casing": [1, 1, 60], "weldrod": [1, 1, 20], "spike": [1, 1, 8], "steel": [2, 2, 1], "welder": [2, 2, 1], "press": [2, 1, 1], "chain": [1, 1, 2], "tent": [3, 2, 1], "rawhide": [2, 1, 2], "pelt": [2, 1, 2], "barbwire": [1, 1, 2], "wrench": [1, 1, 1],
 }
 const SLOT := {"body": [3, 2], "head": [2, 2], "back": [3, 2], "feet": [2, 1], "legs": [2, 2], "shoulder": [2, 1], "shin": [2, 1]}
+
+static var wood := 1              # 통나무와 판자가 한 자리에 몇 배로 쌓이는지 (기술 "어깨에 메기")
 
 var p: Player
 var slots: Array = []             # [[물건, 수, Rect2i]]
@@ -26,6 +28,8 @@ var _key := 0
 
 
 static func size_of(item: String) -> Array:
+	if item in ["plank", "log"]:
+		return [SIZES[item][0], SIZES[item][1], SIZES[item][2] * wood]
 	if SIZES.has(item):
 		return SIZES[item]
 	if item.begins_with("w:"):
@@ -115,7 +119,7 @@ static func arrange(items: Dictionary, limit: int = 999) -> Array:
 ## 바뀐 것이 있을 때만 다시 쌓아요
 func refresh() -> void:
 	var now := hash([p.weapons.keys(), p.armors.keys(), p.ammo, p.mods, p.manuals, p.stuff, p.worn, p.equipped, p.off_hand,
-		p.food, p.bandages, p.traps, p.fuel, p.feeds, p.planks, p.scrap, p.parts, p.wool])
+		p.food, p.bandages, p.traps, p.fuel, p.feeds, p.planks, p.scrap, p.parts, p.wool, wood])
 	if now == _key:
 		return
 	_key = now

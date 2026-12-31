@@ -82,6 +82,8 @@ var rise := 0.0                     # 물려서 쓰러진 뒤 다시 일어날 �
 var rush_t := 0.0                   # 거인이 달려드는 남은 시간
 var stun := 0.0                     # 맞거나 밀려서 비틀거리는 남은 시간
 var hurt_flash := 0.0
+var floored := 0.0                # 나자빠져서 못 일어나는 남은 시간 (melee.gd)
+var snag_k := 0.45                 # 굼떠졌을 때의 빠르기
 var snag_t := 0.0                 # 철조망 감은 무기에 맞아 굼떠져 있는 시간
 
 # 그리기용 정보
@@ -193,7 +195,7 @@ func chase_speed() -> float:
 	# 계절에 따라 빨라지거나 굼떠져요.
 	var k: float = WorldMap.SEASON_ZOMBIE_SPEED[world.season]
 	if snag_t > 0.0:
-		k *= 0.45                      # 살에 철조망이 걸렸어요
+		k *= snag_k                    # 살에 철조망이 걸렸거나 힘줄이 끊겼어요
 	if kind == "walker" and not runs:
 		return SPEED_SHAMBLE * k
 	return _stats["speed"] * k
@@ -259,6 +261,8 @@ func _process(delta: float) -> void:
 	bashing = false
 	hurt_flash = maxf(0.0, hurt_flash - delta)
 	snag_t = maxf(0.0, snag_t - delta)
+	if snag_t <= 0.0:
+		snag_k = 0.45
 	_rush = maxf(0.0, _rush - delta)
 	if player.dead:
 		return
@@ -274,6 +278,9 @@ func _process(delta: float) -> void:
 			Sfx.play("groan", position, -4.0, throat(), salt)
 			state = State.WANDER
 			alert(player.position if position.distance_to(player.position) < 420.0 else position)
+		return
+	if floored > 0.0:
+		floored -= delta
 		return
 	if stun > 0.0:
 		stun -= delta
@@ -318,6 +325,9 @@ func _process(delta: float) -> void:
 		attack_t += delta
 		if attack_t >= ATTACK_WINDUP:
 			if dist < arm() + 10.0 and same_level and world.reach_clear(position, player.position, level):
+				if Melee.parry(player, self):
+					_cooldown = ATTACK_COOLDOWN
+					return
 				player.hurt(_stats["damage"], "", false, "zombie")
 				player.knock(position, KNOCK.get(kind, 0.0))
 				Sfx.play("bite", position, -2.0)
@@ -637,6 +647,27 @@ func _charge(delta: float) -> void:
 	stun = 2.6                              # 단단한 벽에 부딪혀서 비틀거려요
 
 
+## 방탄조끼와 철모를 뚫고 들어오는 비율
+func armor() -> float:
+	return float(_stats.get("armor", 1.0))
+
+
+## 나자빠져요. 덩치와 부푼 놈은 금방 일어나고, 거인은 꿈쩍도 안 해요
+func fell(seconds: float) -> void:
+	if kind in ["giant", "half"] or tied or dozing or rise > 0.0 or health <= 0.0:
+		return
+	floored = maxf(floored, seconds * (0.5 if kind in ["brute", "fat"] else 1.0))
+	attack_t = -1.0
+	bashing = false
+	Sfx.play("land", position, -4.0)
+
+
+## 잠깐 굼떠져요. k = 그동안의 빠르기
+func slow(seconds: float, k: float) -> void:
+	snag_k = minf(snag_k, k) if snag_t > 0.0 else k
+	snag_t = maxf(snag_t, seconds)
+
+
 ## from_pos 반대쪽으로 밀려나고 seconds 동안 비틀거려요. 덩치는 거의 안 밀려요.
 func push(from_pos: Vector2, distance: float, seconds: float) -> void:
 	var resist: float = _stats["push"]
@@ -670,7 +701,7 @@ func _can_see(dist: float) -> bool:
 		if kind == "climber":
 			return dist < SIGHT_RANGE
 		return dist < SIGHT_RANGE_ROOF
-	var sight := SIGHT_RANGE * float(_stats.get("sight", 1.0)) * lerpf(1.0, LIGHT_SIGHT if player.has_light() else NIGHT_SIGHT, world.darkness) * lerpf(1.0, FOG_SIGHT, world.fog) * lerpf(1.0, RAIN_SIGHT, world.rain) * (0.6 if player.asleep else 1.0) * player.perk_f("seen_range", 1.0)
+	var sight := SIGHT_RANGE * float(_stats.get("sight", 1.0)) * lerpf(1.0, LIGHT_SIGHT if player.has_light() else NIGHT_SIGHT, world.darkness) * lerpf(1.0, FOG_SIGHT, world.fog) * lerpf(1.0, RAIN_SIGHT, world.rain) * (0.6 if player.asleep else 1.0) * player.perk_f("seen_range", 1.0) * player.arm_f("seen", 1.0)
 	sight *= player.vit.hidden()
 	if player.vehicle != null and absf(player.vehicle.speed) < 5.0 and Plating.on(player.vehicle, "window") == "slits":
 		sight *= 0.45                  # 틈만 남긴 창으로는 안이 잘 안 보여요

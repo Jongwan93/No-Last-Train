@@ -13,7 +13,7 @@ func grab(p, tree: String, id: String) -> bool:
 func tree(m) -> void:
 	var ids := {}; var bad := []
 	for t in Skills.ORDER:
-		ok(Skills.trunk(t).size() in [5, 6] and Skills.TREES[t]["paths"].size() == 2 and Skills.list(t).size() == Skills.trunk(t).size() + 6, t + " forks in two")
+		ok(Skills.trunk(t).size() in ([7] if t in Skills.ARMS else [5, 6]) and Skills.TREES[t]["paths"].size() == 2 and Skills.TREES[t]["paths"].all(func(w): return w["skills"].size() == (4 if t in Skills.ARMS else 3)), t + " forks in two")
 		if Art.ready() and not (Glyphs.has("tree_" + t) and Glyphs.has("path_%s0" % t) and Glyphs.has("path_%s1" % t)): bad.append(t)
 		for s in Skills.list(t):
 			if ids.has(s["id"]): bad.append("twice " + s["id"])
@@ -23,11 +23,12 @@ func tree(m) -> void:
 	if Art.ready():
 		for t in Traits.LIST: if not Glyphs.has("t_" + t): bad.append("no icon t_" + t)
 		for v in Books.ORDER: if not Glyphs.has("v_" + v): bad.append("no icon v_" + v)
-	ok(ids.size() == 101 and bad.is_empty(), "%d skills, all drawn %s" % [ids.size(), bad])
+	ok(ids.size() == 161 and bad.is_empty(), "%d skills, all drawn %s" % [ids.size(), bad])
 	# 새 효과는 어디선가 쓰여야 해요
 	var code := ""
 	for f in DirAccess.get_files_at("res://scripts"): if f.ends_with(".gd") and not f in ["skills.gd", "traits.gd"]: code += FileAccess.get_file_as_string("res://scripts/" + f)
-	for t in Skills.ORDER: for s in Skills.list(t): for k in s.get("perks", {}): if not code.contains('perk_f("%s"' % k): bad.append(k)
+	for t in Skills.ORDER: for s in Skills.list(t): for k in s.get("perks", {}): if not code.contains(('perk_f("%s"' % k) if not "." in k else ('arm_f("%s"' % k.get_slice(".", 1))): bad.append(k)
+	ok(Gear.MELEE.keys().all(func(id): return (Gear.school(id) in Skills.ARMS) != (id == "fists")) and Gear.school("bat+nail+grip") == "blunt" and Gear.school("pistol") == "", "every weapon belongs to a tree")
 	ok(bad.is_empty(), "every effect is used %s" % [bad])
 ## 길은 하나만, 차례대로. 끝내고 나면 다른 길도
 func paths(m) -> void:
@@ -36,10 +37,12 @@ func paths(m) -> void:
 		rich(p, 9); var a: Array = Skills.TREES[t]["paths"][0]["skills"]; var b: Array = Skills.TREES[t]["paths"][1]["skills"]
 		var early := grab(p, t, a[1]["id"]); var one := grab(p, t, a[0]["id"]); var other := grab(p, t, b[0]["id"])
 		ok(not early and one and not other, t + ": in order, one path")
+		if a.size() > 3:
+			grab(p, t, a[1]["id"]); grab(p, t, a[2]["id"]); ok(not grab(p, t, a[3]["id"]) and not grab(p, t, b[0]["id"]), t + ": the last waits for 11"); p.tree_level[t] = 11; ok(grab(p, t, a[3]["id"]), t + ": learned at 11")
 		grab(p, t, a[1]["id"]); grab(p, t, a[2]["id"]); ok(p.has_skill(a[2]["id"]) and not grab(p, t, b[0]["id"]), t + ": still closed at 9")
 		if t == "freerun": p.fr_level = Skills.BOTH
 		else: p.tree_level[t] = Skills.BOTH
-		ok(grab(p, t, b[0]["id"]) and p.points_of(t) == 16, t + ": opens at %d" % Skills.BOTH)
+		ok(grab(p, t, b[0]["id"]) and p.points_of(t) == 20 - a.size() - 1, t + ": opens at %d" % Skills.BOTH)
 	rich(p, 4); ok(not grab(p, "life", "big_harvest") and grab(p, "life", "forager"), "level first"); rich(p, 9, 0); ok(not grab(p, "life", "soil"), "and a point")
 	# 저장, 예전 저장, 일지, 새 사람
 	rich(p, 6, 3); grab(p, "life", "soil"); grab(p, "medic", "field_medic"); p.in_safe_zone = true; ok(SaveGame.write(m) and SaveGame.read(m) and p.has_skill("field_medic") and p.tree_level["life"] == 6 and p.tree_points["life"] == 2 and p.tree_points["medic"] == 2 and p.perk_f("germ", 1.0) == 0.5, "kept")
@@ -47,9 +50,12 @@ func paths(m) -> void:
 	p.from_save(d); ok(p.tree_level["life"] == 0 and p.tree_points["medic"] == 0 and p.tree_level["mind"] == 0 and p.tree_level["might"] == 6, "an old save still opens")
 	# 전투가 한 갈래이고 의술이 생활에 들어 있던 저장: 레벨은 물려받고, 안 배운 만큼 포인트를 돌려받아요
 	d["tree_level"] = {"combat": 7, "stealth": 1, "engineer": 0, "trade": 0, "life": 5}; d["tree_xp"] = {"combat": 20.0, "life": 3.0}; d["tree_points"] = {"combat": 1, "life": 1}; d["skills"] = ["heavy_blow", "tough", "steady_aim", "snap_shot", "hard_hit", "clean_dress", "soil"]
-	p.from_save(d); ok([p.tree_level["might"], p.tree_points["might"], p.tree_level["gun"], p.tree_points["gun"], p.tree_xp["gun"]] == [7, 5, 7, 4, 20.0], "combat becomes two: %s %s" % [p.tree_level, p.tree_points])
+	p.from_save(d); ok([p.tree_level["might"], p.tree_points["might"], p.tree_level["gun"], p.tree_points["gun"], p.tree_xp["gun"]] == [7, 6, 7, 4, 20.0], "combat becomes two: %s %s" % [p.tree_level, p.tree_points])
 	ok(p.tree_level["medic"] == 5 and p.tree_points["medic"] == 4 and p.tree_level["life"] == 5 and p.tree_points["life"] == 4 and p.has_skill("hard_hit") and not p.tree_level.has("combat"), "and so does living")
-	var diary := {"combat": 4, "life": 2}; Skills.inherit(diary); ok(diary == {"might": 4, "gun": 4, "life": 2, "medic": 2}, "an old diary too")
+	var diary := {"combat": 4, "life": 2}; Skills.inherit(diary); ok(diary == {"might": 4, "gun": 4, "life": 2, "medic": 2, "blade": 2, "spear": 2, "blunt": 2, "axe": 2}, "an old diary too")
+	# 무기 기술이 근력에 들어 있던 저장 (162단계)
+	d["tree_level"] = {"might": 8.0, "gun": 3.0, "medic": 1.0, "life": 1.0, "mind": 0.0}; d["tree_xp"] = {"might": 5.0}; d["tree_points"] = {"might": 1.0, "gun": 1.0}; d["skills"] = ["heavy_blow", "tough", "flurry", "thick_skin", "finisher"]
+	p.from_save(d); ok(p.tree_level["might"] == 8 and p.tree_points["might"] == 6 and p.skills.keys() == ["tough", "thick_skin"] and Skills.ARMS.all(func(t): return p.tree_level[t] == 4 and p.tree_points[t] == 4) and p.tree_points["gun"] == 1, "strength gives its weapon skills back: %s %s" % [p.tree_level, p.tree_points])
 	p.tree_level["life"] = 6; m.admin.learn_all(); ok(Skills.ORDER.all(func(t): return Skills.list(t).all(func(s): return p.has_skill(s["id"]))), "admin learns both paths")
 	p.become("새사람", p.position); ok(p.skills.is_empty() and p.tree_level["life"] == 0 and p.perk_f("wary", 1.0) == 1.0, "a new person starts over")
 ## 새 효과들
@@ -85,8 +91,8 @@ func split(m) -> void:
 	# 근력: 힘이 덜 들고, 맞은 놈이 밀려나요
 	var swing := func() -> Array:
 		var z = foe.call(24.0); p.weapons = {"club": 60}; p.equipped = "club"; p._act_cooldown = 0.0; p.swing_t = 0.0; p.stamina = 100.0; var at: Vector2 = z.position; p.attack(Vector2.RIGHT); var out := [100.0 - p.stamina, z.position.distance_to(at)]; z.free(); return out
-	var a: Array = swing.call(); for id in ["push_off", "iron_arm", "quake"]: grab(p, "might", id)
-	var b: Array = swing.call(); ok(b[0] < a[0] * 0.7 and b[1] > a[1] + 8.0, "easier and heavier: %s, %s" % [a, b]); var cap: float = p.carry_max(); grab(p, "might", "strong_back"); ok(p.carry_max() == cap + 5.0, "carries more")
+	var a: Array = swing.call(); for id in ["push_off", "iron_arm"]: grab(p, "might", id)
+	var b: Array = swing.call(); ok(b[0] < a[0] * 0.7, "easier: %s, %s" % [a, b]); var cap: float = p.carry_max(); grab(p, "might", "strong_back"); ok(p.carry_max() == cap + 5.0, "carries more")
 	# 사격: 하나를 더 꿰뚫고, 멀리 닿고, 못 본 놈에게 세게
 	p.weapons = {"pistol": 1}; p.equipped = "pistol"; var g: Dictionary = p.gun("pistol").duplicate()
 	var fire := func() -> Array:
@@ -146,7 +152,7 @@ func window(m) -> void:
 	quiet(m); var p = m.player; var s = m.hud.skills; rich(p, 6, 2); await wait(0.2); hold(KEY_TAB, true); hold(KEY_TAB, false); await wait(0.15); ok(s.visible and s.tab == 0 and not m.hud.page.visible and not paused, "opens")
 	var room: Vector2 = s.get_viewport_rect().size; ok(s.size.x < room.x * 0.42 and s.size.y < room.y * 0.62, "small: %s" % s.size)
 	var at := func(kind: String, what) -> Vector2: return s.position + s._hot.filter(func(h): return h[1] == kind and h[2] is String == what is String and h[2] == what)[0][0].get_center() * s.scale
-	click(at.call("tree", 6)); await wait(0.1); ok(s.tab == 6, "picks a tree")
+	var living: int = Skills.ORDER.find("life"); click(at.call("tree", living)); await wait(0.1); ok(s.tab == living, "picks a tree")
 	var i := no_of("life", "soil"); click(at.call("skill", i)); await wait(0.1); ok(s._pick == i and not p.has_skill("soil"), "a click only picks")
 	click(at.call("learn", i)); await wait(0.1); ok(p.has_skill("soil") and p.tree_points["life"] == 1, "the button learns"); ok(s._hot.all(func(h): return h[1] != "learn"), "and goes away")
 	s._pick = -1; var e := InputEventMouseButton.new(); e.position = (at.call("skill", no_of("life", "big_harvest")) - s.position) / s.scale; e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.double_click = true; s._gui_input(e); ok(p.has_skill("big_harvest"), "a double click learns")

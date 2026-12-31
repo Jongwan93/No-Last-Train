@@ -1010,6 +1010,8 @@ func _unhandled_input(event: InputEvent) -> void:
 						pass
 					elif player.bed_first():
 						_lie_down(player.near_bed)
+					elif player.near_door.x < 0 and Lumber.use(player):
+						pass
 					elif player.near_door.x < 0 and Woods.pick(player):
 						pass
 					elif player.near_door.x < 0 and player.vehicle == null and company.touch():

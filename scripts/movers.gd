@@ -74,8 +74,11 @@ static func can_put(p: Player) -> bool:
 
 ## E키: 내려놓기
 static func put(p: Player) -> void:
-	if not can_put(p):
+	if not can_put(p) and Lumber.hauled(p) <= 0:
 		p.message.emit("여기에는 못 내려놓는다")
+		return
+	if p.hauling["type"] == "logs":
+		Lumber.put(p)
 		return
 	if p.hauling["type"] == "genny":
 		if not Power.put(p):
@@ -92,5 +95,8 @@ static func put(p: Player) -> void:
 
 ## 안고 있는 가구와 내려놓을 자리를 그려요
 static func draw(v: IsoView, p: Player) -> void:
+	if Lumber.hauled(p) > 0:
+		Lumber.draw_load(v, p)
+		return
 	var at := v._iso(p.position + Vector2(p.facing) * WorldMap.TILE * 0.42) - Vector2(0, 15)
 	v._prop_art("f_%s/%d" % [p.hauling["type"], rot(p)], at, Color.WHITE, Color.WHITE, 1.0, false)

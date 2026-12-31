@@ -8,12 +8,16 @@ const HUE := {
 	"freerun": Color("6fb3cc"), "might": Color("d8705c"), "gun": Color("c3b49a"), "stealth": Color("a08fd0"),
 	"engineer": Color("dc9348"), "trade": Color("d9c25c"), "life": Color("8cbf70"),
 	"medic": Color("e594b4"), "mind": Color("7f9cec"),
+	"blade": Color("a9c4d4"), "spear": Color("7fc4a8"), "blunt": Color("d19a7a"), "axe": Color("c98f4e"),
 }
-const LEFT := Rect2(12, 42, 252, 588)
+const LEFT := Rect2(12, 42, 252, 606)
 const TREE := Rect2(276, 42, 502, 488)
-const INFO := Rect2(276, 538, 502, 92)
+const INFO := Rect2(276, 538, 502, 110)
 const PIPS := 12
-const ROW := 38.0
+const ROW := 35.0
+const STEP := 54.0                # 기술 한 줄
+const WEAPONS: Array[String] = ["blade", "spear", "blunt", "axe", "gun"]      # 한 줄에 그림으로 모아 두는 갈래
+const COST := Color("e8935a")      # 대가가 있는 기술의 표시
 const NODE := 44.0
 
 var tab := 0                      # 보고 있는 갈래
@@ -26,7 +30,7 @@ func _ready() -> void:
 	id = "skills"
 	title = "기술"
 	home = Vector2(-84, 116)
-	size = Vector2(790, 642)
+	size = Vector2(790, 660)
 	visible = false
 
 
@@ -102,9 +106,9 @@ func _badge(c: Vector2, icon: String, px: float, back: Color, ink: Color) -> voi
 
 
 ## 네모 칸 여러 개. 다음 칸은 지금까지 쌓인 만큼만 차올라요
-func _pips(at: Vector2, n: int, full: int, part: float, px: float, col: Color) -> void:
+func _pips(at: Vector2, n: int, full: int, part: float, px: float, col: Color, gap := 3.0) -> void:
 	for i in n:
-		var r := Rect2(at + Vector2(i * (px + 3.0), 0), Vector2(px, px))
+		var r := Rect2(at + Vector2(i * (px + gap), 0), Vector2(px, px))
 		draw_rect(r, Color(1, 1, 1, 0.1))
 		if i < full:
 			draw_rect(r, col)
@@ -113,44 +117,65 @@ func _pips(at: Vector2, n: int, full: int, part: float, px: float, col: Color) -
 			draw_rect(Rect2(r.position + Vector2(0, px - h), Vector2(px, h)), Color(col, 0.5))
 
 
+## 배울 수 있는 기술 포인트의 수
+func _count(c: Vector2, n: int, r := 11.0) -> void:
+	draw_circle(c, r + 0.8 * sin(_t * 3.0), Color("f0c850"), true, -1.0, true)
+	text(c + Vector2(-12, 5), str(n), 14, Color("1b1a17"), HORIZONTAL_ALIGNMENT_CENTER, 24)
+
+
 func _draw_left() -> void:
 	var y := LEFT.position.y
 	for i in Skills.ORDER.size():
 		var name := Skills.ORDER[i]
+		if name in WEAPONS:
+			continue
 		var hue: Color = HUE[name]
-		var r := Rect2(LEFT.position.x, y, LEFT.size.x, ROW - 4.0)
+		var r := Rect2(LEFT.position.x, y, LEFT.size.x, ROW - 3.0)
 		box(r, Color(hue, 0.2) if i == tab else Color(1, 1, 1, 0.09 if _over(r) else 0.04), 6, Color(hue, 0.7) if i == tab else Color(0, 0, 0, 0))
-		_badge(r.position + Vector2(22, 17), "tree_" + name, 30.0, Color(hue, 0.9), Color("16181b"))
+		_badge(r.position + Vector2(22, 16), "tree_" + name, 28.0, Color(hue, 0.9), Color("16181b"))
 		text(r.position + Vector2(46, 15), Skills.TREES[name]["name"], 14)
 		var level := player.level_of(name)
 		if level > PIPS:
 			text(r.position + Vector2(46, 15), "%d" % level, 14, hue, HORIZONTAL_ALIGNMENT_RIGHT, 160)
 		_pips(r.position + Vector2(46, 21), PIPS, level, player.xp_of(name) / (40.0 + 30.0 * level), 9.0, hue)
 		if player.points_of(name) > 0:
-			var c := r.position + Vector2(r.size.x - 18, 17)
-			draw_circle(c, 11.0 + 0.8 * sin(_t * 3.0), Color("f0c850"), true, -1.0, true)
-			text(c + Vector2(-12, 5), str(player.points_of(name)), 14, Color("1b1a17"), HORIZONTAL_ALIGNMENT_CENTER, 24)
+			_count(r.position + Vector2(r.size.x - 18, 16), player.points_of(name))
 		_hot.append([r, "tree", i])
 		y += ROW
-	y += 16.0
+	y += 14.0
+	text(Vector2(LEFT.position.x + 2, y), "무기", 14, Color("d8c9a4"))
+	for k in WEAPONS.size():
+		var name := WEAPONS[k]
+		var i := Skills.ORDER.find(name)
+		var hue: Color = HUE[name]
+		var r := Rect2(LEFT.position.x + k * 51.0, y + 6.0, 48, 62)
+		box(r, Color(hue, 0.2) if i == tab else Color(1, 1, 1, 0.09 if _over(r) else 0.04), 5, Color(hue, 0.7) if i == tab else Color(0, 0, 0, 0))
+		_badge(r.position + Vector2(24, 21), "tree_" + name, 34.0, Color(hue, 0.9), Color("16181b"))
+		var level := player.level_of(name)
+		for row in 2:
+			_pips(r.position + Vector2(3.5, 42 + row * 8), PIPS / 2, level - row * PIPS / 2, player.xp_of(name) / (40.0 + 30.0 * level), 5.0, hue, 2.0)
+		if player.points_of(name) > 0:
+			_count(r.position + Vector2(39, 9), player.points_of(name), 9.0)
+		_hot.append([r, "tree", i])
+	y += 82.0
 	text(Vector2(LEFT.position.x + 2, y), "탈것", 14, Color("d8c9a4"))
 	for i in Books.ORDER.size():
 		var name := Books.ORDER[i]
-		var r := Rect2(LEFT.position.x + i * 51.0, y + 8.0, 48, 58)
+		var r := Rect2(LEFT.position.x + i * 51.0, y + 6.0, 48, 54)
 		var lv: int = player.prof[name]
 		box(r, Color(1, 1, 1, 0.09 if _over(r) else 0.04), 5)
-		Glyphs.draw(self, "v_" + name, Rect2(r.position + Vector2(8, 5), Vector2(32, 32)), INK if lv > 0 else Color(1, 1, 1, 0.35))
-		_pips(r.position + Vector2(7, 42), Books.MAX_LEVEL, lv, 0.0, 9.0, Color("9fc0b0"))
+		Glyphs.draw(self, "v_" + name, Rect2(r.position + Vector2(8, 4), Vector2(32, 32)), INK if lv > 0 else Color(1, 1, 1, 0.35))
+		_pips(r.position + Vector2(7, 39), Books.MAX_LEVEL, lv, 0.0, 9.0, Color("9fc0b0"))
 		_hot.append([r, "car", name])
-	y += 88.0
+	y += 76.0
 	text(Vector2(LEFT.position.x + 2, y), "몸에 붙은 것", 14, Color("d8c9a4"))
 	var n := 0
 	for one: String in player.traits:
 		if not Traits.LIST.has(one):
 			continue
-		var r := Rect2(LEFT.position.x + n % 6 * 42.5, y + 8.0 + n / 6 * 42.0, 39, 39)
+		var r := Rect2(LEFT.position.x + n % 7 * 36.4, y + 6.0 + n / 7 * 36.0, 34, 34)
 		box(r, Color("5c5136") if _over(r) else Color("443d2b"), 6)
-		Glyphs.draw(self, "t_" + one, r.grow(-6.0), Color("ecd9a8"))
+		Glyphs.draw(self, "t_" + one, r.grow(-5.0), Color("ecd9a8"))
 		_hot.append([r, "trait", one])
 		n += 1
 	if n == 0:
@@ -177,14 +202,13 @@ func _draw_tree() -> void:
 			spots[row[k]] = Vector2(mid + (0.0 if row.size() == 1 else (-46.0 if k == 0 else 46.0)), y)
 		_rung(need, y, level)
 		last = y
-		y += 54.0
-	var fork := last + 40.0
-	var tall := 0.0
+		y += STEP
+	var long: int = Skills.TREES[name]["paths"][0]["skills"].size()
+	var fork := last + 36.0
 	for k in 2:
-		for j in 3:
-			var at := Vector2(mid + (-60.0 if k == 0 else 60.0), fork + 58.0 + j * 54.0)
-			spots[trunk.size() + k * 3 + j] = at
-			tall = at.y
+		for j in long:
+			var at := Vector2(mid + (-60.0 if k == 0 else 60.0), fork + 56.0 + j * STEP)
+			spots[trunk.size() + k * long + j] = at
 			if k == 0:
 				_rung(list[trunk.size() + j]["need"], at.y, level)
 	# 줄기와 갈림길
@@ -201,14 +225,14 @@ func _draw_tree() -> void:
 		var path: Dictionary = Skills.TREES[name]["paths"][k]
 		var shut := Skills.closed(name, k, player.skills, level)
 		var on := Skills.walked(name, k, player.skills) > 0
-		var first: Vector2 = spots[trunk.size() + k * 3]
+		var first: Vector2 = spots[trunk.size() + k * long]
 		if on:
 			draw_line(Vector2(mid, from), Vector2(mid, fork), hue, 3.0, true)
 		draw_polyline(PackedVector2Array([Vector2(mid, fork), Vector2(first.x, fork + 14.0), first]), hue if on else off, 3.0, true)
-		for j in range(1, 3):
-			var a: Vector2 = spots[trunk.size() + k * 3 + j - 1]
-			var b: Vector2 = spots[trunk.size() + k * 3 + j]
-			draw_line(a, b, hue if player.has_skill(list[trunk.size() + k * 3 + j]["id"]) else off, 3.0, true)
+		for j in range(1, long):
+			var a: Vector2 = spots[trunk.size() + k * long + j - 1]
+			var b: Vector2 = spots[trunk.size() + k * long + j]
+			draw_line(a, b, hue if player.has_skill(list[trunk.size() + k * long + j]["id"]) else off, 3.0, true)
 		# 길의 이름
 		var side := -1.0 if k == 0 else 1.0
 		var c := Vector2(first.x + side * 26.0, fork + 14.0)
@@ -248,6 +272,9 @@ func _node(i: int, s: Dictionary, c: Vector2, to_left: bool, hue: Color) -> void
 	st.border_color = INK if i == _pick else edge
 	draw_style_box(st, r)
 	Glyphs.draw(self, s["id"], r.grow(-6.0), ink)
+	if s.has("but"):                  # 대가가 있는 기술: 모서리의 작은 세모
+		var tip := r.position + Vector2(r.size.x - 3.0, 3.0)
+		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-13, 0), tip + Vector2(0, 13)]), COST if have or able else Color(COST, 0.55))
 	text(Vector2(r.position.x - 156.0 if to_left else r.end.x + 8.0, c.y + 5), s["name"], 14, INK if have or able else Color(1, 1, 1, 0.5),
 		HORIZONTAL_ALIGNMENT_RIGHT if to_left else HORIZONTAL_ALIGNMENT_LEFT, 148)
 	_hot.append([full, "skill", i])
@@ -266,6 +293,7 @@ func _draw_info() -> void:
 	var name := ""
 	var line := ""
 	var note := ""
+	var cost := ""                 # 센 기술의 대가
 	var tint: Color = HUE[tree()]
 	match kind:
 		"tree":
@@ -275,11 +303,14 @@ func _draw_info() -> void:
 			name = Skills.TREES[t]["name"]
 			line = Skills.TREES[t]["how"]
 			note = "기술 포인트 %d" % player.points_of(t) if player.points_of(t) > 0 else ""
+			if t == "might":
+				cost = "지금은 통나무를 %d토막까지 묶어 멘다" % Lumber.most(player)
 		"skill":
 			var s: Dictionary = Skills.list(tree())[what]
 			icon = s["id"]
 			name = s["name"]
 			line = s["desc"]
+			cost = "대신 " + s["but"] if s.has("but") else ""
 			note = player.why_not_learn(tree(), what)
 			var path := Skills.path_of(tree(), s["id"])
 			if note == "" and path >= 0 and Skills.walked(tree(), path, player.skills) == 0 and Skills.walked(tree(), 1 - path, player.skills) == 0:
@@ -303,15 +334,17 @@ func _draw_info() -> void:
 			icon = "t_" + what
 			name = Traits.LIST[what]["name"]
 			line = Traits.LIST[what]["desc"]
-	Glyphs.draw(self, icon, Rect2(INFO.position + Vector2(14, 20), Vector2(52, 52)), tint)
+	Glyphs.draw(self, icon, Rect2(INFO.position + Vector2(14, 27), Vector2(52, 52)), tint)
 	var can: bool = kind == "skill" and what == _pick and player.why_not_learn(tree(), _pick) == ""
 	var room := INFO.size.x - 90.0 - (112.0 if can else 0.0)
 	text(INFO.position + Vector2(80, 23), name, 16, tint.lightened(0.25), HORIZONTAL_ALIGNMENT_LEFT, room)
 	var y := para(INFO.position + Vector2(80, 44), line, room, INK)
+	if cost != "":
+		y = para(Vector2(INFO.position.x + 80, y + 1.0), cost, room, COST if kind == "skill" else INK)
 	if note != "" and y < INFO.end.y:
 		para(Vector2(INFO.position.x + 80, y + 1.0), note, room, Color("e0b070") if kind == "skill" else DIM)
 	if can:
-		var r := Rect2(INFO.end.x - 110, INFO.position.y + 28, 98, 36)
+		var r := Rect2(INFO.end.x - 110, INFO.position.y + 36, 98, 36)
 		box(r, Color("f0c850") if _over(r) else Color("cfa93e"), 6)
 		text(r.position + Vector2(0, 24), "배우기", 16, Color("1b1a17"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		_hot.insert(0, [r, "learn", _pick])

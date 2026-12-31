@@ -86,6 +86,19 @@ static func _upped(w: Dictionary, up: String) -> Dictionary:
 	return out
 
 
+## 무기의 갈래 (skills.gd의 ARMS). 맨손과 총은 빈 글
+const SCHOOLS := {
+	"knife": "blade", "machete": "blade", "scrapblade": "blade",
+	"spear": "spear", "woodspear": "spear", "forkspear": "spear", "machetespear": "spear", "glassspear": "spear",
+	"club": "blunt", "nailbat": "blunt", "bat": "blunt", "metalbat": "blunt", "pipe": "blunt", "crowbar": "blunt", "hammer": "blunt", "maul": "blunt", "sledge": "blunt",
+	"hatchet": "axe", "axe": "axe", "pickaxe": "axe", "shovel": "axe",
+}
+
+
+static func school(id: String) -> String:
+	return SCHOOLS.get(base_of(id), "")
+
+
 ## 덧붙이기 전의 무기
 static func base_of(id: String) -> String:
 	return id.get_slice("+", 0)

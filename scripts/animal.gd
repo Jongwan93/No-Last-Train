@@ -246,7 +246,7 @@ func _player_near(reach: float) -> bool:
 		k = 1.45
 	elif not player.moving:
 		k = 0.62
-	k *= lerpf(1.0, 0.75, world.rain) * player.perk_f("seen_range", 1.0) * player.perk_f("wary", 1.0)
+	k *= lerpf(1.0, 0.75, world.rain) * player.perk_f("seen_range", 1.0) * player.arm_f("seen", 1.0) * player.perk_f("wary", 1.0)
 	return position.distance_to(player.position) < reach * k
 
 

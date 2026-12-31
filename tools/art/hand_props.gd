@@ -25,8 +25,47 @@ func hand() -> Dictionary:
 		"o_fire1": [campfire(true), 1, Vector2i(100, 80), Vector2i(50, 50)],
 		"o_pitfull": [pit(true), 1, Vector2i(100, 80), Vector2i(50, 50)],
 	})
+	for n: int in [4, 8, 14, 20]:        # 벤 나무 (lumber.gd). 이름 끝의 b = 안 묶은 더미
+		out["o_logs%d" % n] = [logs(n, true), 4, Vector2i(100, 90), Vector2i(50, 58)]
+		out["o_logs%db" % n] = [logs(n, false), 4, Vector2i(100, 90), Vector2i(50, 58)]
 	for id: String in ["mushroom", "badcap", "greens", "herb", "berry", "acorn", "ginseng"]:
 		out["o_" + id] = [forage(id), 2, Vector2i(64, 60), Vector2i(32, 44)]
+	return out
+
+
+## 통나무 토막을 쌓은 것. 밑줄부터 하나씩 줄여 가며 쌓고, 묶었으면 밧줄을 두 군데 둘러요
+func logs(n: int, tied: bool) -> Array:
+	var out: Array = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = n * 7 + 3
+	var r := 0.066
+	var row: int = {4: 3, 8: 4, 14: 5, 20: 6}[n]
+	var left := n
+	var z := r * Z
+	var outline: Array = []
+	while left > 0:
+		var k := mini(row, left)
+		outline.append([0.5 - (k - 1) * r, 0.5 + (k - 1) * r, z])
+		for i in k:
+			var u := 0.5 + (i - (k - 1) * 0.5) * r * 2.0
+			var slip := rng.randf_range(-0.03, 0.03) * (1.0 if tied else 2.6)
+			var bark: String = ["6e4f34", "7a5a3c", "644730", "82633f"][rng.randi() % 4]
+			var fat := r * rng.randf_range(0.9, 1.0)
+			out.append(stick(Vector3(u, 0.06 + slip, z), Vector3(u, 0.94 + slip, z), fat, fat * 0.96, bark))
+			out.append(stick(Vector3(u, 0.05 + slip, z), Vector3(u, 0.95 + slip, z), fat * 0.82, fat * 0.8, "d9b680"))      # 갓 벤 단면
+		left -= k
+		row -= 1
+		z += r * Z * 1.74
+	if tied:
+		for v: float in [0.27, 0.73]:
+			var ring: Array[Vector3] = []
+			var low: Array = outline[0]
+			var top: Array = outline[-1]
+			var o := r + 0.012
+			ring.append_array([Vector3(low[0] - 0.02, v, low[2] - o * Z), Vector3(low[0] - o, v, low[2]), Vector3(top[0] - o * 0.8, v, top[2] + o * 0.6 * Z), Vector3(top[0], v, top[2] + o * Z),
+				Vector3(top[1], v, top[2] + o * Z), Vector3(top[1] + o * 0.8, v, top[2] + o * 0.6 * Z), Vector3(low[1] + o, v, low[2]), Vector3(low[1] + 0.02, v, low[2] - o * Z)])
+			for i in ring.size():
+				out.append(stick(ring[i], ring[(i + 1) % ring.size()], 0.018, 0.018, "cdb27c", C))
 	return out
 
 

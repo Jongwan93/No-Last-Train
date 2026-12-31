@@ -321,17 +321,18 @@ static func burn(w: WorldMap, cell: Vector2i, f: Dictionary) -> void:
 static func feed(p: Player, cell: Vector2i) -> String:
 	var w := p.world
 	var f: Dictionary = w.facilities[cell]
-	if p.planks <= 0:
-		return "땔 판자가 없다"
+	var wood := p.get_item("log") > 0            # 통나무부터 얹어요. 판자의 두 배쯤 타요
+	if not wood and p.planks <= 0:
+		return "땔 나무가 없다"
 	if int(f["heat"]) >= FULL - 2:
 		return "불길이 벌써 높다"
 	var light := func() -> void:
-		if not w.facilities.has(cell) or p.planks <= 0:
+		if not w.facilities.has(cell) or p.get_item("log" if wood else "plank") <= 0:
 			return
-		p.planks -= 1
+		p.add_item("log" if wood else "plank", -1)
 		if int(f["heat"]) <= 0:
 			f["at"] = w.now
-		f["heat"] = mini(FULL, int(f["heat"]) + 4)
+		f["heat"] = mini(FULL, int(f["heat"]) + (8 if wood else 4))
 		w.touch(cell)
 		Sfx.play("crackle", w.center_of(cell))
 		p.message.emit("불길이 살아났다")
