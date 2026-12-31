@@ -8,7 +8,7 @@ func kinds(m) -> void:
 		var tail: String = "" if mat == "wood" else "." + mat; var a := o + Vector2i(0, i); i += 1; make(m, "c:wall" + tail, a, Vector2i.RIGHT); var e := Carpentry.key(a, Vector2i.RIGHT)
 		ok(w.built.has(e) and w.built[e]["hp"] > last and Carpentry.mat_of(w.built[e]) == mat, "%s stands: %s" % [Carpentry.name_of(w, e) if w.built.has(e) else heard, w.built.get(e)]); last = w.built[e]["hp"] if w.built.has(e) else 0.0
 		for b in Carpentry.ALL:
-			if Carpentry.cut(b["id"])[1] == mat: for k in b["cost"]: if not (k in ["plank", "scrap"] or Items.LIST.has(k) and Figure.has(k)): ok(false, "%s needs %s" % [b["id"], k])
+			if Carpentry.cut(b["id"])[1] == mat: for k in b["cost"]: if not (k in ["plank", "scrap", "part"] or Items.LIST.has(k) and Figure.has(k)): ok(false, "%s needs %s" % [b["id"], k])
 			for n in BuildPanel.pics(b["id"]): if Art.ready() and not Art.has(n): ok(false, "no picture %s" % n)
 	p.stuff.erase("trowel"); make(m, "c:wall.brick", o + Vector2i(0, 5), Vector2i.RIGHT); ok(heard.contains("흙손"), "needs a trowel: " + heard); p.stuff["trowel"] = 1
 	# 그 자리에서 다른 재료로
@@ -60,5 +60,5 @@ func panel(m) -> void:
 		for mat in Carpentry.MATS: b.mat = mat; for i in b.shown(): seen[i] = true
 		await wait(0.1); ok(b._buttons.size() > 3, "%s: %d things" % [k, b.shown().size()])
 	ok(seen.size() == p.build_list().size(), "nothing left out: %d of %d" % [seen.size(), p.build_list().size()])
-	for one in p.build_list(): if Art.ready() and not BuildPanel.STAND.has(one["id"]) and not BuildPanel.pics(one["id"]).any(func(n): return Art.has(n)): ok(false, "no picture of " + one["id"])
-	b.cat = "home"; b.mat = "brick"; b.pick(0); ok(p.building and p.build_list()[p.build_index]["id"] == "c:wall.brick" and m.build_open, "picked, and the window stays"); b.turn(1); ok(b.cat == "door", "next page")
+	for one in p.build_list(): if Art.ready() and not String(one["id"]).begins_with("b:") and not BuildPanel.STAND.has(one["id"]) and not BuildPanel.pics(one["id"]).any(func(n): return Art.has(n)): ok(false, "no picture of " + one["id"])
+	b.cat = "home"; b.mat = "brick"; b.pick(0); ok(p.building and p.build_list()[p.build_index]["id"] == "c:wall.brick" and m.build_open, "picked, and the window stays"); b.turn(1); ok(b.cat == "plan", "next page")

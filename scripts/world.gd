@@ -43,6 +43,7 @@ signal residents_changed
 var taken := {}                    # 거점 사람들이 쓰는 이름 (bonds.gd). 새로 오는 사람은 다른 이름을 써요
 
 var built := {}                    # 내가 세운 벽과 문과 울타리: Vector3i(칸, 쪽) → {"id", "hp", "plate"} (carpentry.gd)
+var plots := {}                    # 땅에 그려 둔 설계도 (blueprint.gd)
 var slabs := {}                    # 내가 깐 마루와 지붕과 계단: 칸 → {"floor", "roof", "stair"}
 var built_rev := 0                 # 위의 둘이 바뀔 때마다 올라가요
 
@@ -525,6 +526,9 @@ func _has_builds(s: Sector) -> bool:
 	for e: Vector3i in built:
 		if s.has(Vector2i(e.x, e.y)):
 			return true
+	for k: Vector4i in plots:
+		if s.has(Vector2i(k.x, k.y)):
+			return true
 	return false
 
 
@@ -658,6 +662,9 @@ func _evict(key: Vector2i) -> void:
 		if s.has(Vector2i(e.x, e.y)):
 			built.erase(e)
 			built_rev += 1
+	for k: Vector4i in plots.keys():
+		if s.has(Vector2i(k.x, k.y)):
+			plots.erase(k)
 	for d: Dictionary in [facilities, slabs, snares, traps, barricade_hp, fence_hp, door_hp, broken_doors, fits, decor, _under]:
 		for c: Vector2i in d.keys():
 			if s.has(c):

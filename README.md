@@ -307,6 +307,7 @@ These are the defaults. **조작과 요령** (Controls and tips), on the title s
 - [x] Bring water and warmth home: dig a well, raise a tank that fills from the rain and feeds the taps through pipes, take a hot bath, and build a fireplace whose chimney smoke can be seen from far away
 - [x] Go underground: fit a hatch in the floor, dig a cellar the dead cannot climb into, push a tunnel through the earth board by board, and come up through a grass-covered escape hole. Dig far enough and you may break into the subway
 - [x] Dig a moat that turns a charge into a slow wade, cross it on a drawbridge you can haul up behind you, and drive straight into a garage whose shutter rolls up when it sees your car
+- [x] Chalk a whole house on the ground in the material you want, then build it wall by wall, or leave planks in a chest and let a resident do it. Weather wears timber down and old roofs leak, so somebody has to keep the place up
 - [x] Bows and crossbows that hardly make a sound, arrows you carve and pull back out of the dead, and tripwires of tin cans, barbed wire lines and spike pits to set around your home
 - [x] Real farming: ten crops with their own seasons, seeds to find and save, watering, compost, bugs, birds and scarecrows, and plastic tunnels that carry a garden through the winter
 - [x] Life in the woods: footprints and blood trails to follow, hides to cure and sew into leather and fur clothes, seasonal mushrooms, herbs, berries and acorns to forage, and tents and campfires anywhere outdoors

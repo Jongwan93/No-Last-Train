@@ -194,10 +194,15 @@ static func ground_of(world: WorldMap, cell: Vector2i, tile: String) -> String:
 
 ## 지금 바라보는 데에 id를 지을 수 없는 까닭. 지을 수 있으면 ""
 static func why_not(p: Player, id: String, swap := false) -> String:
-	var world := p.world
-	var here := world.cell_of(p.position)
-	var front := here + p.facing
-	if p.level > 0 or world.floors.now > 0 or here.y < 0 or not world.inside(front):
+	if p.level > 0:
+		return "여기에는 지을 수 없다"
+	return refuse(p.world, p.world.cell_of(p.position), p.facing, id, swap, p)
+
+
+## 이 칸(here)에 서서 dir 쪽에 지을 수 없는 까닭. 주민이 지을 때도 물어요 (upkeep.gd)
+static func refuse(world: WorldMap, here: Vector2i, dir: Vector2i, id: String, swap: bool, who: Node) -> String:
+	var front := here + dir
+	if world.floors.now > 0 or here.y < 0 or not world.inside(front):
 		return "여기에는 지을 수 없다"
 	for c: Vector2i in [here, front]:
 		if world.building_at(c) >= 0:
@@ -206,18 +211,18 @@ static func why_not(p: Player, id: String, swap := false) -> String:
 			return "남의 터에는 지을 수 없다"
 	var t := world.tile_at(front)
 	if PIECES.has(id):
-		if not swap and (world.built.has(key(here, p.facing)) or world.barred(here, p.facing)):
+		if not swap and (world.built.has(key(here, dir)) or world.barred(here, dir)):
 			return "이미 막혀 있다"
 		if world.parked.has(here) or world.parked.has(front):
 			return "차가 걸린다"
 		if not WorldMap.GROUND.contains(world.tile_at(here)) and world.tile_at(here) != "d" or " ~HT".contains(t):
 			return "여기에는 지을 수 없다"
-		if not swap and PIECES[id].has("leaf") and _leaf_spot(world, here, p.facing).x < 0:
+		if not swap and PIECES[id].has("leaf") and _leaf_spot(world, here, dir).x < 0:
 			return "문이 드나들 자리가 막혀 있다"
-		if _in_the_way(p, key(here, p.facing)):
+		if who != null and _in_the_way(who, key(here, dir)):
 			return "누가 서 있어서 지을 수 없다"
 		return ""
-	if world.barred(here, p.facing):
+	if world.barred(here, dir):
 		return "벽 너머에는 못 짓는다"
 	var s: Dictionary = world.slabs.get(front, {})
 	match id:
@@ -263,7 +268,7 @@ static func _leaf_spot(world: WorldMap, here: Vector2i, dir: Vector2i) -> Vector
 	return Vector2i(-1, -1)
 
 
-static func _in_the_way(p: Player, e: Vector3i) -> bool:
+static func _in_the_way(p: Node, e: Vector3i) -> bool:
 	for group in ["zombies", "residents", "customers", "raiders", "kids"]:
 		for n: Node2D in p.get_tree().get_nodes_in_group(group):
 			if touching(e, n.position, 13.0):
@@ -315,6 +320,9 @@ static func build(p: Player, item: Dictionary) -> void:
 		if id == "pier":
 			_pry(p, "floor", here + dir)
 		return
+	if id == "roof" and laid(world, here + dir, id) == m and float(world.slabs[here + dir].get("worn", 0.0)) > 0.25:
+		Upkeep.mend_roof(p, here + dir)
+		return
 	if not swap and _pry(p, id, here + dir):
 		return
 	var why := why_not(p, id, swap)
@@ -347,6 +355,7 @@ static func build(p: Player, item: Dictionary) -> void:
 			if swap:
 				_salvage(p, {"id": id, "m": laid(world, here + dir, id), "hp": 1.0, "plate": 0.0})
 				world.slabs[here + dir][id] = true if m == "wood" else m
+				Upkeep.fresh(world, here + dir)
 				_changed(world, Vector3i(here.x + dir.x, here.y + dir.y, 0))
 			else:
 				lay(world, here + dir, "floor" if id == "pier" else id, WorldMap.DIRS.find(dir), m)
@@ -566,6 +575,7 @@ static func raise(world: WorldMap, here: Vector2i, dir: Vector2i, id: String, m 
 		b["at"] = at
 		b["t"] = world.tile_at(at)
 	world.built[e] = b
+	Blueprint.done(world, e.x, e.y, e.z, 0)
 	_wake(world, e)
 	if b.has("at"):
 		var k := WorldMap.DIRS.find(dir if b["at"] == here else -dir)
@@ -622,6 +632,7 @@ static func _changed(world: WorldMap, e: Vector3i) -> void:
 ## 칸에 마루, 지붕, 계단을 놓아요
 static func lay(world: WorldMap, cell: Vector2i, id: String, rot := 0, m := "wood") -> void:
 	var s: Dictionary = world.slabs.get_or_add(cell, {})
+	Blueprint.done(world, cell.x, cell.y, 0, Blueprint.LAYERS[id])
 	match id:
 		"floor":
 			s["t"] = world.tile_at(cell)
@@ -649,6 +660,7 @@ static func strip(world: WorldMap, cell: Vector2i, id: String) -> void:
 			s.erase("pier")
 		"roof":
 			world.set_roof(cell, 0)
+			Upkeep.fresh(world, cell)
 			if s.has("stair"):
 				strip(world, cell, "stair")
 		"stair":
@@ -711,6 +723,7 @@ static func _let_fall(world: WorldMap, near: Array) -> void:
 			s.erase("stair")
 			s.erase("was")
 		s.erase("roof")
+		Upkeep.fresh(world, c)
 		world.set_roof(c, 0)
 		if s.is_empty():
 			world.slabs.erase(c)
@@ -843,7 +856,8 @@ static func write(world: WorldMap, s: Sector) -> Dictionary:
 			one["y"] = c.y
 			flat.append(one)
 	var snares := Snares.write(world, s)
-	return {} if walls.is_empty() and flat.is_empty() and snares.is_empty() else {"walls": walls, "slabs": flat, "snares": snares}
+	var plots := Blueprint.write(world, s)
+	return {} if walls.is_empty() and flat.is_empty() and snares.is_empty() and plots.is_empty() else {"walls": walls, "slabs": flat, "snares": snares, "plots": plots}
 
 
 static func read(d: Dictionary) -> Dictionary:
@@ -866,7 +880,7 @@ static func read(d: Dictionary) -> Dictionary:
 				"stair": s[k] = int(one[k])
 				_: s[k] = one[k]
 		flat[Vector2i(int(one["x"]), int(one["y"]))] = s
-	return {"walls": walls, "slabs": flat, "snares": Snares.read(d.get("snares", []))}
+	return {"walls": walls, "slabs": flat, "snares": Snares.read(d.get("snares", [])), "plots": Blueprint.read(d.get("plots", []))}
 
 
 ## 구역이 올라왔을 때: 지붕 높이를 다시 적고, 막힌 데를 다시 따져요
@@ -874,6 +888,7 @@ static func arrive(world: WorldMap, s: Sector, own: Dictionary) -> void:
 	world.built.merge(own["walls"], true)
 	world.slabs.merge(own["slabs"], true)
 	world.snares.merge(own["snares"], true)
+	world.plots.merge(own["plots"], true)
 	world.built_rev += 1
 	for c: Vector2i in own["slabs"]:
 		if own["slabs"][c].has("roof"):
@@ -1231,7 +1246,14 @@ static func draw_cell(v: IsoView, look: Look, cell: Vector2i) -> void:
 				v._m.line(pts[i], pts[(i + 1) % 4], Color(WOOD.darkened(0.15), alpha), 3.0)
 			v._prop_art("o_stair/%d" % [0, 2, 3, 1][int(s["stair"])], v._iso_t(x + 0.5, y + 0.5), Color(1, 1, 1, alpha))
 		elif Art.ready() and Art.has(slate):
-			_lay_art(v._m, slate, pts, tint)
+			var worn: float = s.get("worn", 0.0)
+			_lay_art(v._m, slate, pts, tint.darkened(0.3 * worn))
+			if worn > Upkeep.LEAK:         # 들뜬 널과 뚫린 자리
+				var h := Region._hash(x * 3, y * 7)
+				for i in 2 + int(worn * 3.0):
+					var q := pts[0].lerp(pts[1], ((h >> i * 3 & 7) + 0.5) / 8.0).lerp(pts[3].lerp(pts[2], ((h >> i * 3 & 7) + 0.5) / 8.0), ((h >> i * 2 + 5 & 7) + 0.5) / 8.0)
+					v._m.poly(PackedVector2Array([q + Vector2(-5, 0), q + Vector2(1, -2.6), q + Vector2(5, 0.6), q + Vector2(-1, 2.8)]), Color(0.09, 0.07, 0.05, 0.75 * alpha))
+					v._m.line(q + Vector2(-5, 0), q + Vector2(2, -4.5), Color(lip.lightened(0.18), alpha), 1.6)
 			if v.world.drift > 0.1:
 				v._m.poly(pts, Color(0.93, 0.96, 1.0, minf(0.85, v.world.drift) * alpha))
 		else:
@@ -1256,6 +1278,8 @@ static func draw_rail(v: IsoView) -> void:
 ## 지을 자리를 비쳐 보여 줘요. 그렸으면 true
 static func draw_ghost(v: IsoView, item: Dictionary) -> bool:
 	var id: String = item["id"]
+	if Blueprint.draw_ghost(v, item):
+		return true
 	if not id.begins_with("c:") and id != "M" or v.player.level > 0:
 		return false
 	var m := cut(id)[1]

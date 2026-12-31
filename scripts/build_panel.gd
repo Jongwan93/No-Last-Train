@@ -4,7 +4,7 @@ extends UiWindow
 ## 집의 조각은 위에서 재료(판자, 통나무, 벽돌, 콘크리트)를 고르고 모양을 골라요. 칸을 누르면 바로 짓기 시작하고, 창은 띄워 둔 채로도 지어요.
 ## 무엇을 짓는지는 carpentry.gd, snares.gd, fixture.gd, player.gd의 BUILDABLES에 있어요.
 
-const CATS := {"home": "집", "door": "문", "deco": "꾸미기", "yard": "담과 마당", "fac": "거점 시설", "trap": "함정", "furn": "가구와 탈것", "roof": "옥상"}
+const CATS := {"home": "집", "plan": "설계도", "door": "문", "deco": "꾸미기", "yard": "담과 마당", "fac": "거점 시설", "trap": "함정", "furn": "가구와 탈것", "roof": "옥상"}
 const GRID := Rect2(118, 40, 340, 420)
 const TILE := Vector2(82, 100)
 const PER := 4
@@ -137,6 +137,9 @@ static func pics(one: String) -> Array:
 const STAND := {"barricade": "plank", "bridge": "plank", "zip": "rope"}
 
 func _picture(one: String, r: Rect2, col := Color.WHITE) -> void:
+	if one.begins_with("b:"):
+		Blueprint.sketch(self, one, r, col.a)
+		return
 	if STAND.has(one):
 		Figure.icon(self, STAND[one], r)
 		return
@@ -189,7 +192,7 @@ func _draw() -> void:
 		_button(Rect2(10, y, 98, 34), CATS[k], show_cat.bind(k), k == cat)
 		y += 39.0
 	var area := GRID
-	if cat == "home":
+	if cat in ["home", "plan"]:
 		var i := 0
 		for m: String in Carpentry.MATS:             # 재료 고르기: 그 재료로 쌓은 벽의 한 조각
 			var r := Rect2(GRID.position.x + i * 86.0, GRID.position.y, 80, 52)
@@ -198,11 +201,14 @@ func _draw() -> void:
 			text(r.position + Vector2(0, 47), Carpentry.MATS[m]["name"], 13, INK, HORIZONTAL_ALIGNMENT_CENTER, 80)
 			_buttons.append([r, func() -> void:
 				mat = m
+				Blueprint.mat = m
 				_scroll = 0])
 			i += 1
 		area = Rect2(GRID.position + Vector2(0, 62), GRID.size - Vector2(0, 62))
 	var over := _tiles(area)
 	_info(over)
+	if player.level == 0 and over >= 0 and Blueprint.fits(player.build_list()[over]["id"]):
+		_button(Rect2(INFO.position.x, INFO.end.y - 32, INFO.size.x, 32), "설계도로 그려만 두기", func() -> void: Blueprint.drawing = not Blueprint.drawing, Blueprint.drawing)
 
 
 ## 벽 그림의 가운데 한 토막
@@ -294,6 +300,8 @@ static func tools(one: String) -> Array:
 		return [Doors.TOOL[one.substr(2)]]
 	if one.begins_with("i:"):
 		return ["hammer"] if one.begins_with("i:hang") or one in ["i:wall.panel", "i:floor.oak", "i:floor.walnut"] else []
+	if one.begins_with("b:"):
+		return []
 	if one in ["s:pit", "u:hatch", "u:shaft", "c:moat"]:
 		return ["shovel"]
 	if one.begins_with("c:") or one == "M":

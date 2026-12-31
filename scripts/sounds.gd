@@ -9,6 +9,7 @@ static func build(s: Sfx) -> void:
 	s.add("rattle", s._stream(s._join(s._join(clack, clack), clack), 0.35))
 	s.add("toll", s._stream(s._mix(s._mix(s._tone(1.5, 392.0, 390.0, 2.2), s._tone(1.5, 940.0, 936.0, 3.2), 0.4), s._mix(s._tone(1.5, 196.0, 195.0, 1.6), s._tone(0.4, 1560.0, 1550.0, 6.0), 0.3), 0.45), 0.5))
 	s.add("tick", s._stream(s._noise(0.018, 3.0, 0.9), 0.25))
+	s.add("drip", s._stream(s._join(s._tone(0.02, 1500.0, 900.0, 3.0), s._tone(0.07, 820.0, 1500.0, 3.4)), 0.24))
 	s.add("snap", s._stream(s._mix(s._noise(0.05, 4.0, 0.95), s._tone(0.05, 1500.0, 700.0, 3.0), 0.5), 0.4))
 	s.add("pry", s._stream(s._tone(0.34, 170.0, 260.0, 0.8, 0.25, 1), 0.28))
 	s.add("wire", s._stream(s._noise(0.07, 2.0, 0.95), 0.2))

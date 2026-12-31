@@ -825,6 +825,8 @@ func _draw_layer() -> void:
 		u.draw_on(self)
 	Lanterns.glow(self)
 	Plumbing.draw_pipes(self)
+	Blueprint.draw(self)
+	Upkeep.draw(self)
 	Nightwatch.glow(self)
 	_flush()
 	_draw_drops()

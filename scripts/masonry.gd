@@ -151,6 +151,25 @@ static func can(p: Player, cost: Dictionary) -> bool:
 	return true
 
 
+## 더미들에서 이만큼 덜어 내요
+static func draw(w: WorldMap, cost: Dictionary, stores: Array) -> void:
+	for item: String in cost:
+		var left: int = cost[item]
+		for s: Array in stores:
+			var n := mini(left, int(s[0].get(item, 0)))
+			if n <= 0:
+				continue
+			left -= n
+			match s[2]:
+				"pile": Lumber._change(w, s[1], item, -n)
+				"car": s[1].add_cargo(item, -n)
+				_:
+					s[0][item] -= n
+					if s[0][item] <= 0:
+						s[0].erase(item)
+					w.touch(s[1])
+
+
 ## 내 짐에서 먼저, 모자라면 곁의 더미에서
 static func pay(p: Player, cost: Dictionary) -> void:
 	var stores: Array = [] if p._has_cost(cost) else _stores(p)
@@ -163,16 +182,4 @@ static func pay(p: Player, cost: Dictionary) -> void:
 		if mine > 0:
 			p.add_item(item, -mine)
 			left -= mine
-		for s: Array in stores:
-			var n := mini(left, int(s[0].get(item, 0)))
-			if n <= 0:
-				continue
-			left -= n
-			match s[2]:
-				"pile": Lumber._change(p.world, s[1], item, -n)
-				"car": s[1].add_cargo(item, -n)
-				_:
-					s[0][item] -= n
-					if s[0][item] <= 0:
-						s[0].erase(item)
-					p.world.touch(s[1])
+		draw(p.world, {item: left}, stores)

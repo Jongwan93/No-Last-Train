@@ -517,6 +517,8 @@ func _process(delta: float) -> void:
 						if hint == "":
 							hint = Cellar.hint(self) if Cellar.hint(self) != "" else Moat.hint(self)
 						if hint == "":
+							hint = Blueprint.hint(self) if Blueprint.hint(self) != "" else Upkeep.hint(self)
+						if hint == "":
 							hint = Woods.hint(self)
 		if near_kind == "" and near_vehicle == null and near_pet == null and Snares.near(self) != Snares.NONE:
 			hint += ("   " if hint != "" else "") + "X: %s 걷기" % Snares.KINDS[world.snares[Snares.near(self)]["k"]]["name"]
@@ -2701,7 +2703,7 @@ func build_list() -> Array[Dictionary]:
 	# 시설 다음에 집 짓기 (carpentry.gd), 그다음이 가구예요
 	if _build_all.is_empty():
 		var n := BUILDABLES.find_custom(func(b: Dictionary) -> bool: return String(b["id"]).begins_with("f:"))
-		_build_all.assign(BUILDABLES.slice(0, n) + Fixture.all() + Carpentry.ALL + Doors.ALL + Decor.all() + Snares.ALL + BUILDABLES.slice(n))
+		_build_all.assign(BUILDABLES.slice(0, n) + Fixture.all() + Blueprint.all() + Carpentry.ALL + Doors.ALL + Decor.all() + Snares.ALL + BUILDABLES.slice(n))
 	return _build_all if has_skill("railcar") else _build_all.slice(0, -1)
 
 
@@ -2714,7 +2716,7 @@ func pick_build(index: int) -> void:
 		build_index = index
 	building = true
 	var b := build_list()[index]
-	message.emit("%s (%s)" % [b["name"], cost_text(b["cost"])])
+	message.emit("%s (%s)" % [b["name"], cost_text(b["cost"])] if not b["cost"].is_empty() else b["name"])
 
 
 ## 고른 것을 앞 칸에 지어요. 앞 칸이 바리케이드면 해체해요.
@@ -2728,6 +2730,12 @@ func try_build() -> void:
 			_build_zipline()
 		return
 	var b := build_list()[build_index]
+	if String(b["id"]).begins_with("b:"):
+		Blueprint.build(self, b)
+		return
+	if Blueprint.drawing and Blueprint.fits(b["id"]):
+		Blueprint.mark(self, b)
+		return
 	if String(b["id"]).begins_with("c:") or b["id"] == "M":
 		Carpentry.build(self, b)
 		return

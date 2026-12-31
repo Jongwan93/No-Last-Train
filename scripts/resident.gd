@@ -1,7 +1,7 @@
 class_name Resident
 extends Node2D
 ## 내 거점에 사는 주민. 침상(D) 하나에 한 명이 살아요.
-## 맡은 일(role): 0 = 쉬기, 1 = 경비, 2 = 가게 보기
+## 맡은 일(role): 0 = 쉬기, 1 = 경비, 2 = 가게 보기, 3 = 집 손보기 (upkeep.gd)
 ##   경비: 거점 근처에 온 좀비를 울타리 너머로 창으로 찔러요.
 ##   가게 보기: 가판대 옆에 서서, 창고의 부품을 진열대에 채워요 (채우는 일은 base_sim.gd가 해요).
 ## 아침에 텃밭 열매를 못 먹으면 그날은 배고파서 일을 안 해요.
@@ -27,6 +27,12 @@ var hurt_flash := 0.0
 
 var bonds: Bonds = null             # 다른 주민과의 사이 (bonds.gd)
 var sitting := false
+var upkeep: Upkeep = null
+var job := {}                       # 손보거나 짓고 있는 것 (upkeep.gd)
+var idle := 0.0
+var gate := 0.0
+var detour := Vector2.INF
+var left_open: Array = []           # 열고 지나온 문 [칸, 닫을 때까지]
 var _rally := 0.0                   # 친한 사람이 맞고 있어서 달려드는 시간
 var _home := Vector2.ZERO
 var _cool := 0.0
@@ -93,6 +99,8 @@ func _process(delta: float) -> void:
 			_guard(delta)
 		2:
 			_go(delta, _shop_post())
+		3:
+			upkeep.work(self, delta)
 		_:
 			_go(delta, _home)
 

@@ -883,7 +883,7 @@ func place(r: Resident) -> Vector2:
 		return foe.position + (r.position - foe.position).normalized() * 40.0
 	if seats.has(who):
 		return seats[who][0]
-	if r.role() == 2 or r.hungry():
+	if r.role() >= 2 or r.hungry():
 		return Vector2.INF
 	return _stroll(r, who)
 
@@ -1207,10 +1207,10 @@ class TalkAsk extends Ask:
 			return out
 		var f: Dictionary = home.facility(who)
 		out.append(["다른 일을 맡기기      (지금은 %s)" % main.ROLE_NAMES[int(f.get("role", 0))], func() -> void:
-			f["role"] = (int(f.get("role", 0)) + 1) % 3
+			f["role"] = (int(f.get("role", 0)) + 1) % 4
 			world.touch(r.bed)
 			home._seat_at = 0.0
-			line = ["그럼 좀 쉴게요.", "창은 제가 들게요. 서 있을게요.", "가게요? 네, 셈은 자신 있어요."][f["role"]]])
+			line = ["그럼 좀 쉴게요.", "창은 제가 들게요. 서 있을게요.", "가게요? 네, 셈은 자신 있어요.", "망치질이요? 재료만 보관함에 넣어 두세요."][f["role"]]])
 		out.append(["같이 나가자고 하기", func() -> void:
 			if home.bites.has(who):
 				line = "저는… 오늘은 안 될 것 같아요. 다음에요."

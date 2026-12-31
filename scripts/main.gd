@@ -59,6 +59,7 @@ var residents: Node
 var raiders: Node
 var wildlife: Wildlife            # 짐승들
 var locks: Locks                  # 잠긴 문과 차, 경보기
+var upkeep: Upkeep                 # 낡음과 손보기, 주민이 짓는 설계도
 var moat: Moat                     # 해자와 도개교, 차고 셔터
 var watch: Nightwatch             # 투광등과 마당등, 경보 종
 var doors: Doors                  # 빗장과 철문, 저절로 열리는 문
@@ -275,6 +276,10 @@ func _ready() -> void:
 	locks.on = not skip_intro and not test_map
 	add_child(locks)
 	player.locks = locks
+	upkeep = Upkeep.new()
+	upkeep.world = world
+	upkeep.player = player
+	add_child(upkeep)
 	moat = Moat.new()
 	moat.world = world
 	moat.player = player
@@ -343,6 +348,7 @@ func _ready() -> void:
 	bonds.player = player
 	bonds.cycle = cycle
 	bonds.auto = not skip_intro and not test_map
+	upkeep.bonds = bonds
 	add_child(bonds)
 	cycle.day_started.connect(bonds.on_day)
 	forts = Forts.new()
@@ -1071,6 +1077,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					elif player.near_door.x < 0 and Masonry.use(player):
 						pass
 					elif Moat.use(player):
+						pass
+					elif player.near_door.x < 0 and (Blueprint.use(player) or Upkeep.use(player)):
 						pass
 					elif player.near_door.x < 0 and Cellar.dig(player):
 						pass
@@ -2360,7 +2368,7 @@ func make_zombie_at(pos: Vector2, kind: String = "walker") -> Zombie:
 
 # ---------------------------------------------------------------- 주민
 
-const ROLE_NAMES: Array[String] = ["쉬기", "경비", "가게 보기"]
+const ROLE_NAMES: Array[String] = ["쉬기", "경비", "가게 보기", "집 손보기"]
 
 
 ## 주민이 사는 침상마다 화면에 걸어 다니는 주민이 하나씩 있게 맞춰요.
@@ -2377,6 +2385,7 @@ func _sync_residents() -> void:
 		r.world = world
 		r.bed = bed
 		r.bonds = bonds
+		r.upkeep = upkeep
 		residents.add_child(r)
 
 
@@ -2407,6 +2416,7 @@ func _bed_menu_text(bed: Vector2i) -> String:
 		lines.append("  4   같이 나가자고 하기")
 		lines.append("  5   말 걸기")
 		lines.append("  6   침상 밑을 들여다보기")
+		lines.append("  7   집 손보기: 상한 벽과 지붕을 고치고, 그려 둔 설계도대로 짓는다")
 		lines.append("  9   내보내기")
 		lines.append("")
 		lines.append("주민은 아침마다 텃밭 열매를 하나씩 먹는다.")
@@ -2429,9 +2439,9 @@ func _bed_key(n: int, bed: Vector2i) -> String:
 		if n == 3:
 			return company.read()
 		return ""
-	if n >= 1 and n <= 3:
-		f["role"] = n - 1
-		return "%s에게 '%s'을(를) 맡겼다" % [f["resident"], ROLE_NAMES[n - 1]]
+	if n >= 1 and n <= 3 or n == 7:
+		f["role"] = 3 if n == 7 else n - 1
+		return "%s에게 '%s'을(를) 맡겼다" % [f["resident"], ROLE_NAMES[f["role"]]]
 	if n == 4:
 		bed_open = false
 		return company.take_out(bed)

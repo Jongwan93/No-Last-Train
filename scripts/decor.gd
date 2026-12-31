@@ -276,7 +276,7 @@ static func cozy(w: WorldMap, at: Vector2i) -> float:
 			if Fixture.info(f).has("cozy"):
 				kinds[f["kind"]] = true
 	var n := float(cells.size())
-	_cozy = clampf(0.2 * wall / n + 0.16 * floor_ / n + 0.12 * minf(1.0, rug / 3.0) + 0.075 * kinds.size() + (0.12 if lamp else 0.0), 0.0, 1.0)
+	_cozy = clampf(0.2 * wall / n + 0.16 * floor_ / n + 0.12 * minf(1.0, rug / 3.0) + 0.075 * kinds.size() + (0.12 if lamp else 0.0) - (0.7 if w.rain > 0.1 else 0.3) * Upkeep.damp(w, cells), 0.0, 1.0)
 	return _cozy
 
 
