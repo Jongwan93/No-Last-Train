@@ -4,7 +4,7 @@ extends UiWindow
 ## 집의 조각은 위에서 재료(판자, 통나무, 벽돌, 콘크리트)를 고르고 모양을 골라요. 칸을 누르면 바로 짓기 시작하고, 창은 띄워 둔 채로도 지어요.
 ## 무엇을 짓는지는 carpentry.gd, snares.gd, fixture.gd, player.gd의 BUILDABLES에 있어요.
 
-const CATS := {"home": "집", "plan": "설계도", "door": "문", "deco": "꾸미기", "yard": "담과 마당", "fac": "거점 시설", "trap": "함정", "furn": "가구와 탈것", "up": "2층", "roof": "옥상"}
+const CATS := {"home": "집", "plan": "설계도", "door": "문", "deco": "꾸미기", "yard": "담과 마당", "fac": "거점 시설", "guard": "터렛과 방책", "trap": "함정", "furn": "가구와 탈것", "up": "2층", "roof": "옥상"}
 const GRID := Rect2(118, 40, 340, 420)
 const TILE := Vector2(82, 100)
 const PER := 4
@@ -40,7 +40,9 @@ static func cat_of(b: Dictionary) -> String:
 		return "trap"
 	if one.begins_with("f:") or one == "handcar":
 		return "furn"
-	return "yard" if one in ["M", "barricade"] else "fac"
+	if one in ["A", "barricade"]:
+		return "guard"
+	return "yard" if one == "M" else "fac"
 
 
 func cats() -> Array:
@@ -134,7 +136,7 @@ static func pics(one: String) -> Array:
 	if one.begins_with("d:"):
 		return {"d:leaf": ["own_wall_0", "own_leaf"], "d:bar": ["own_wall_0", "own_leaf", "own_bar"], "d:card": ["own_wall_0", "own_leaf_slide", "own_eye", "own_card"], "d:slide": ["own_wall_0", "own_leaf_slide", "own_eye"]}.get(one, ["own_wall_0", "own_leaf_" + one.substr(2)])
 	if one.begins_with("s:"):
-		return ["o_%s/0" % one.substr(2)]
+		return [String(Snares.KINDS[one.substr(2)].get("art", "o_" + one.substr(2))) + "/0"]
 	if one.begins_with("u:"):
 		return Fixture.pics(one.substr(2))
 	if one.begins_with("f:"):
@@ -169,6 +171,9 @@ func _picture(one: String, r: Rect2, col := Color.WHITE) -> void:
 		return
 	if ids.has("own_coil") or ids.has("own_shards"):          # 위에 얹는 것까지 칸 안에
 		r = Rect2(r.position + Vector2(0, r.size.y * 0.2), r.size * Vector2(1.0, 0.8))
+	if one in ["u:gategun", "u:yardgun"]:                     # 받침 위의 총머리까지 칸 안에
+		var up := 0.2 if one == "u:gategun" else 0.48
+		r = Rect2(r.position + Vector2(0, r.size.y * up), r.size * Vector2(1.0, 1.0 - up))
 	var k := minf(r.size.x / body[2].x, r.size.y / body[2].y)
 	var from: Vector2 = r.get_center() - body[2] * k * 0.5
 	for i in ids.size():
@@ -180,6 +185,8 @@ func _picture(one: String, r: Rect2, col := Color.WHITE) -> void:
 			at = from + Vector2((body[2].x - e[2].x) * 0.5, body[2].y - e[2].y) * k
 		elif i > 0 and ids[i] in ["own_bar", "own_eye", "own_card"]:
 			at = from + {"own_bar": Vector2(3, 38), "own_eye": Vector2(12, 6), "own_card": Vector2(27, 36)}[ids[i]] * k
+		elif ids[i].begins_with("h_gunhead") or ids[i].begins_with("h_shothead"):      # 받침 위에
+			at -= Vector2(0, Sentry.GUNS[one.substr(2)]["up"]) * k
 		elif ids[i] in ["own_coil", "own_shards"]:
 			at = from - Vector2(0, e[2].y - 2.0) * k
 		draw_texture_rect_region(sheet[0], Rect2(at, e[2] * k), Rect2((e[0] - Vector2(sheet[1], 0)) * full, e[1] * full), col)

@@ -31,6 +31,8 @@ const PIECES := {
 		"note": "지붕에도 짐을 싣는다"},
 	"gunmount": {"name": "기관총 받침", "slot": "roof", "icon": "steel", "cost": {"steel": 2, "scrap": 4, "part": 2}, "secs": 16.0, "save": 0.0, "mass": 0.04, "tough": 2.0,
 		"note": "지붕을 둥글게 도려내고 받침을 세운다. 기관총은 따로 얹는다"},
+	"autogun": {"name": "자동 터렛", "slot": "roof", "icon": "ammo:556", "cost": {"steel": 2, "part": 6, "wire": 3, "scrap": 3}, "secs": 18.0, "save": 0.0, "mass": 0.04, "tough": 1.8,
+		"note": "지붕에서 저 혼자 돌며 달려드는 놈을 쏜다. 5.56mm 탄과 차 배터리를 먹는다. 세워 둔 차도 지킨다"},
 	# 두 바퀴 (BIKES)
 	"bikeshield": {"name": "앞 방패", "slot": "front", "bike": true, "icon": "steel", "cost": {"steel": 1, "scrap": 2}, "secs": 9.0, "ram": 0.3, "keep": 0.82, "save": 0.5, "mass": 0.03, "tough": 0.9, "hide": 0.25,
 		"note": "손잡이 앞에 철판을 세운다. 하나쯤은 치고 지나가도 안 넘어간다"},
@@ -65,7 +67,7 @@ const LOST := {"burnt": ["wires", "tires", "battery", "bumper"], "half": ["batte
 static func can(kind: String, piece: String) -> bool:
 	if kind in BIKES or PIECES[piece].has("bike"):
 		return kind in BIKES and PIECES[piece].has("bike")
-	return kind in KINDS and not (piece == "rack" and kind in NO_RACK) and (piece != "gunmount" or Roofgun.can(kind))
+	return kind in KINDS and not (piece == "rack" and kind in NO_RACK) and (not piece in ["gunmount", "autogun"] or Roofgun.can(kind))
 
 
 static func on(v: Vehicle, slot: String) -> String:
@@ -80,6 +82,7 @@ static func jobs(p: Player, v: Vehicle) -> Array:
 	if v.broken():
 		return Roofgun.jobs(p, v)
 	out.append_array(Roofgun.jobs(p, v))
+	out.append_array(Sentry.jobs(p, v))
 	for id: String in PIECES:
 		var a: Dictionary = PIECES[id]
 		var had := on(v, a["slot"])
@@ -109,6 +112,8 @@ static func jobs(p: Player, v: Vehicle) -> Array:
 			"done": func(_b: String) -> void:
 				if not v.armor.has(slot) or slot == "roof" and not v.mg.is_empty():
 					return
+				if id == "autogun" and Sentry.rounds(v) > 0:
+					p.ammo["556"] = int(p.ammo.get("556", 0)) + Sentry.rounds(v)
 				v.armor.erase(slot)
 				v.used = true
 				for item: String in a["cost"]:
@@ -187,10 +192,13 @@ static func rub(v: Vehicle, slot: String, amount: float) -> void:
 	v.armor[slot][1] -= amount / a["tough"]
 	if v.armor[slot][1] > 0.0:
 		return
+	var shots := Sentry.rounds(v) if v.armor[slot][0] == "autogun" else 0
 	v.armor.erase(slot)
 	Sfx.play("clatter", v.position, 2.0)
 	v.world.make_noise(v.position, 420.0)
 	var left := {"scrap": 2}
+	if shots > 0:
+		left["ammo:556"] = shots
 	if slot == "roof" and not v.mg.is_empty():
 		left["w:" + v.mg["id"]] = 1           # 얹어 둔 기관총도 함께 떨어져요
 		v.mg = {}
@@ -230,7 +238,7 @@ static func looks(v: Vehicle, way: int) -> Array[String]:
 	var shape := "car" if v.kind in ["taxi", "police"] else v.kind
 	var on_it := "_on" if v.rider != null and v.kind in BIKES else ""      # 앉은 사람에게 가리는 데를 뺀 그림
 	for slot: String in ORDER:
-		if v.armor.has(slot) and v.armor[slot][0] != "gunmount":      # 받침은 총과 함께 돌아서 따로 그려요
+		if v.armor.has(slot) and not v.armor[slot][0] in ["gunmount", "autogun"]:      # 받침은 총과 함께 돌아서 따로 그려요
 			out.append("v_arm_%s_%s%s/%d" % [shape, v.armor[slot][0], on_it, way])
 	return out
 
@@ -251,6 +259,8 @@ static func load(d: Dictionary, plate: int, kind: String) -> Dictionary:
 	for slot: String in d:
 		if SLOTS.has(slot) and PIECES.has(d[slot][0]) and PIECES[d[slot][0]]["slot"] == slot and can(kind, d[slot][0]):
 			out[slot] = [String(d[slot][0]), float(d[slot][1])]
+			if d[slot].size() > 3:               # 자동 터렛의 남은 탄과 켜짐
+				out[slot].append_array([int(d[slot][2]), bool(d[slot][3])])
 	if out.is_empty() and plate > 0 and kind in KINDS:
 		for i in mini(plate, 3):
 			out[["front", "side", "window"][i]] = [["bumper", "sheets", "bars"][i], 1.0]

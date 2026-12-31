@@ -181,6 +181,9 @@ func _car(job: Dictionary, r: Rect2, bind: String) -> void:
 		ids.append([id, Color.WHITE])
 	if Plating.on(v, "roof") == "gunmount":
 		ids.append(["v_arm_%s/%d" % ["roofgun" if job.get("gun", not v.mg.is_empty()) else "roofring", way], Color.WHITE])
+	if Plating.on(v, "roof") == "autogun":
+		ids.append(["h_autobase/0", Color.WHITE])
+		ids.append(["h_gunhead/0", Color.WHITE])
 	v.armor = was[0]
 	v.paint = was[1]
 	v.art = was[2]
@@ -197,8 +200,10 @@ func _car(job: Dictionary, r: Rect2, bind: String) -> void:
 		var sheet := Art.sheet_of(e)
 		var full: Vector2 = sheet[0].get_size()
 		var at := from
-		if one[0].begins_with("v_arm_roof"):
+		if one[0].begins_with("v_arm_roof") or one[0].begins_with("h_"):
 			var m: Array = Roofgun.MOUNT[v.kind]
+			if one[0].begins_with("h_gunhead"):
+				at.y -= 7.0 * k
 			at += Vector2(m[0] * 32.0, m[0] * 16.0 - m[1]) * k      # 앞 = 화면 오른쪽 아래
 		draw_texture_rect_region(sheet[0], Rect2(at - e[3] * k, e[2] * k), Rect2((e[0] - Vector2(sheet[1], 0)) * full, e[1] * full), one[1])
 

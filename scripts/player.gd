@@ -2321,6 +2321,9 @@ func start_reload() -> void:
 	if vehicle != null:
 		if not vehicle.mg.is_empty():
 			Roofgun.reload(self, vehicle)
+		elif Sentry.on(vehicle) and Sentry.rounds(vehicle) < Sentry.GUNS["autogun"]["cap"]:
+			var n := Sentry.load_car(self, vehicle)
+			message.emit("%s %d발을 채웠다" % [Arsenal.AMMO["556"]["name"], n] if n > 0 else "5.56mm 탄이 없다")
 		return
 	var id := gun_in_hand()
 	if id == "" or reload_t > 0.0:
@@ -2766,6 +2769,9 @@ func try_build() -> void:
 		return
 	var cell := build_cell()
 	var t := world.tile_at(cell)
+	if t == "B" and world.snares.has(cell):
+		Snares.take(self)
+		return
 	if t == "B":
 		world.remove_barricade(cell)
 		planks += 1

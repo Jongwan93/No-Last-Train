@@ -63,6 +63,7 @@ var locks: Locks                  # 잠긴 문과 차, 경보기
 var upkeep: Upkeep                 # 낡음과 손보기, 주민이 짓는 설계도
 var moat: Moat                     # 해자와 도개교, 차고 셔터
 var watch: Nightwatch             # 투광등과 마당등, 경보 종
+var sentry: Sentry               # 저절로 쏘는 총 (sentry.gd)
 var doors: Doors                  # 빗장과 철문, 저절로 열리는 문
 var lock_panel: LockPanel
 var events: WorldEvents           # 헬기, 보급품, 떠도는 무리
@@ -295,6 +296,16 @@ func _ready() -> void:
 	doors.world = world
 	doors.player = player
 	add_child(doors)
+	sentry = Sentry.new()
+	sentry.main = self
+	sentry.world = world
+	sentry.player = player
+	sentry.add_to_group("sentry")
+	add_child(sentry)
+	world.sentry_down.connect(func(c: Vector2i) -> void:
+		if world.center_of(c).distance_to(player.position) < 1200.0:
+			hud.show_message("앞마당 터렛이 쓰러졌다!", 2.5)
+			shake(3.0))
 	home = Homestead.new()
 	home.main = self
 	home.world = world

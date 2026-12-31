@@ -421,8 +421,8 @@ func mend() -> int:
 	var n := 0
 	for zone: int in _zones():
 		for c: Vector2i in world.zone_barricades(zone):
-			if world.barricade_hp.has(c) and world.barricade_hp[c] < WorldMap.BARRICADE_HP:
-				world.barricade_hp[c] = WorldMap.BARRICADE_HP
+			if world.barricade_hp.has(c) and world.barricade_hp[c] < Snares.full(world, c):
+				world.barricade_hp[c] = Snares.full(world, c)
 				world.touch(c)
 				n += 1
 			if world.door_hp.has(c):
@@ -691,7 +691,7 @@ func _watch_raid() -> void:
 	var near := player.position.distance_to(at) < CLOSE and player.level == 0
 	if not raid["told"] and left < EARLY and has("signal") and (near or player.get_item("radio") > 0):
 		raid["told"] = true
-		Sfx.play("radio", player.position, -4.0)
+		Sfx.play("static", player.position, -8.0)
 		player.message.emit("무전: \"%s예요. 큰 무리가 쉘터로 오고 있어요. 돌아올 수 있으면 지금 와요!\"" % here["signal"] if not near else "%s 소리친다. \"무리가 이리로 오고 있어요!\"" % Items.ko(here["signal"], "이가"))
 	if left > 0.0:
 		return
@@ -749,6 +749,10 @@ func strength(beds: Array, pay := false) -> float:
 				player.stash_ammo -= 10
 		elif Fixture.at(world, c).get("kind", "") in ["bell", "flood"]:
 			out += 0.7
+		elif Sentry.GUNS.has(Fixture.at(world, c).get("kind", "")) and f["on"] and f["powered"] and int(f["n"]) >= 10:
+			out += Sentry.GUNS[f["kind"]]["power"] * (1.3 if has("gunsmith") else 1.0)
+			if pay:
+				f["n"] = float(int(f["n"]) - 10)
 	var traps := 0.0
 	for c: Vector2i in world.snares:
 		traps += float(Vector2(c).distance_to(home) < REACH)
@@ -787,7 +791,7 @@ func defences(near: Vector2i) -> Array:
 	for zone: int in _zones() + ([z] if z >= 0 and not z in _zones() else []):
 		for c: Vector2i in world.zone_barricades(zone):
 			walls += 1
-			hold += world.barricade_hp.get(c, world.door_hp.get(c, 100.0)) / 100.0
+			hold += minf(1.6, world.barricade_hp.get(c, world.door_hp.get(c, 100.0)) / 100.0)
 		for e: Vector3i in world.zone_built(zone):
 			if world.built.has(e):
 				walls += 1
@@ -811,6 +815,7 @@ func defences(near: Vector2i) -> Array:
 		var f: Dictionary = world.facilities[c]
 		match f["type"]:
 			"A": guns += int(f["powered"] and player.stash_ammo > 0)
+			"U": guns += int(Sentry.GUNS.has(f["kind"]) and f["on"] and f["powered"] and int(f["n"]) > 0)
 			"G": power += 2 * int(f["on"])
 			"L", "Z": power += 1
 			"P": food += int(f["ready"])

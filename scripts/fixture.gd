@@ -12,6 +12,8 @@ const KINDS := {
 	"creel": {"name": "통발", "cost": {"wire": 2, "plank": 1, "rope": 1}, "cat": "yard", "turns": 1, "secs": 5.0, "water": true, "desc": "물에 가라앉혀 두면 저절로 고기가 든다. 상한 음식을 넣으면 더 잘 든다"},
 	"flood": {"name": "투광등", "cost": {"scrap": 3, "part": 2, "wire": 2}, "cat": "yard", "out": true, "turns": 4, "secs": 8.0, "ahead": true, "desc": "앞에서 무엇이 움직이면 켜진다. 전기를 쓰고, 밝은 불은 멀리서도 보인다"},
 	"yardlamp": {"name": "마당등", "cost": {"scrap": 2, "part": 1, "wire": 1}, "cat": "yard", "out": true, "turns": 1, "secs": 6.0, "desc": "어두워지면 켜져서 마당을 밝힌다. 전기를 쓰고, 불빛은 좀비도 본다"},
+	"gategun": {"name": "정문 터렛", "cost": {"steel": 2, "part": 6, "wire": 3, "scrap": 4}, "cat": "guard", "out": true, "turns": 4, "secs": 16.0, "ahead": true, "desc": "문 곁에 세운 기둥 꼭대기에서 담 너머를 내려다보고 쏜다. 9mm 탄과 전기를 먹는다"},
+	"yardgun": {"name": "앞마당 터렛", "cost": {"steel": 1, "part": 5, "wire": 2, "scrap": 5}, "cat": "guard", "out": true, "turns": 4, "secs": 12.0, "ahead": true, "desc": "세 발로 버티고 서서 다가오는 것을 산탄으로 날려 버린다. 좀비가 두드리면 부서진다"},
 	"bell": {"name": "경보 종", "cost": {"scrap": 3, "plank": 2, "rope": 1}, "cat": "yard", "out": true, "turns": 1, "secs": 8.0, "desc": "가까운 문이나 담이 뚫리면 울려서 잠을 깨우고 사람들을 불러낸다. 좀비도 듣는다"},
 	"well": {"name": "우물", "cost": {"brick": 10, "mortar": 2, "plank": 2, "rope": 1}, "cat": "fac", "out": true, "turns": 1, "secs": 26.0, "soil": true, "desc": "물이 마르지 않는다. 끓여 마시는 게 좋다"},
 	"tank": {"name": "물탱크", "cost": {"plank": 6, "scrap": 6, "part": 2, "nails": 6}, "cat": "fac", "out": true, "turns": 1, "secs": 18.0, "desc": "빗물을 모아 가까운 세면대와 욕조, 조리대의 꼭지로 보낸다. 우물 곁에서 전기가 들어오면 펌프가 채운다"},
@@ -81,7 +83,7 @@ static func why_not(p: Player, kind: String, cell: Vector2i) -> String:
 		return "지붕이 없는 바깥에 놓아야 한다"
 	if i.get("zone", false) and w.zone_of(w.cell_of(p.position)) < 0:
 		return "안전 구역 안에 놓아야 한다"
-	return ""
+	return Sentry.why_not(w, kind, cell) if Sentry.GUNS.has(kind) else ""
 
 
 static func build(p: Player, item: Dictionary) -> void:
@@ -123,7 +125,7 @@ static func put(w: WorldMap, cell: Vector2i, kind: String, turn := 0) -> bool:
 		return false
 	if KINDS[kind].get("shore", false):
 		turn = to_water(w, cell)
-	w.facilities[cell].merge({"kind": kind, "rot": turn, "at": w.now, "n": WAX if kind == "candles" else 0.0, "on": LAMPS.has(kind)}, true)
+	w.facilities[cell].merge({"kind": kind, "rot": turn, "at": w.now, "n": WAX if kind == "candles" else 0.0, "on": LAMPS.has(kind) or Sentry.GUNS.has(kind), "hp": Sentry.GUNS.get(kind, {}).get("hp", 100.0)}, true)
 	w.changed.emit()
 	return true
 
@@ -189,6 +191,8 @@ static func take(p: Player, cell: Vector2i) -> void:
 		return
 	if f["kind"] == "hatch":
 		Cellar.close(p.world, cell)
+	if Sentry.GUNS.has(f["kind"]):
+		Sentry.unload(p, f)
 	for item: String in info(f)["cost"]:
 		var n: int = info(f)["cost"][item] / 2
 		if n > 0:
@@ -204,6 +208,7 @@ static func hint(p: Player) -> String:
 	var act := ""
 	match f["kind"]:
 		"board": act = "E: 게시판 보기   "
+		"gategun", "yardgun": act = Sentry.hint(p, f)
 		"kiln": act = "E: 벽돌 굽기   "
 		"fishseat": act = "E: 앉아서 낚시하기   "
 		"hatch": act = "E: 내려가기   "
@@ -226,6 +231,7 @@ static func use(main: Node, p: Player) -> void:
 		"board":
 			main.hud.shelter.open(p.near_cell)
 			Sfx.play("ui")
+		"gategun", "yardgun": Sentry.use(p, f)
 		"kiln": main.open_ask(KilnAsk.new(p.near_cell))
 		"lamp", "candles", "yardlamp": switch(p, f)
 		"hatch", "rungs":
@@ -319,6 +325,8 @@ static func pics(kind: String) -> Array:
 		return ["h_rungs/0"]
 	if kind == "bell":
 		return ["h_bell0/0"]
+	if Sentry.GUNS.has(kind):
+		return ["h_%s/0" % kind, Sentry.GUNS[kind]["head"] + "/1"]
 	return ["h_kiln0/0"] if kind == "kiln" else ["h_%s/0" % kind]
 
 
@@ -346,6 +354,8 @@ static func draw(v: IsoView, cell: Vector2i, f: Dictionary) -> void:
 			v._prop_art("h_hearth/%d" % turn, top)
 			if f["n"] > 0.0 and turn in [0, 3]:
 				Plumbing.flames(v, v._iso_t(cell.x + 0.5, cell.y + 0.5) + (Vector2(-7, 1) if turn == 0 else Vector2(7, 1)), f["n"])
+		"gategun", "yardgun":
+			Sentry.draw(v, cell, f, top)
 		"bell":
 			v._prop_art("h_bell%d/0" % v.get_tree().get_first_node_in_group("nightwatch").swing(cell, v._time), top)
 		"flood":

@@ -32,6 +32,7 @@ class Cast extends Node2D:
 	var base := Vector2.ZERO
 	var step := -1
 	var rev := -1
+	var set_up := -1                # 그때 세워 둔 장애물과 시설의 수
 	var row := 0                    # 나무와 담은 몇째 줄까지 만들었는지
 	var next: IsoView.Mesh2 = null
 	func _draw() -> void:
@@ -117,7 +118,7 @@ func draw(v: IsoView) -> void:
 			_root.add_child(c)
 			_cast[key] = c
 			_make(v, key, c, 0)
-		elif c.next != null or c.step != _step or c.rev != v._rev:
+		elif c.next != null or c.step != _step or c.rev != v._rev or c.set_up != _set_up():
 			if Time.get_ticks_usec() < until:
 				_make(v, key, c, until)
 		c.visible = true
@@ -144,6 +145,7 @@ func _make(v: IsoView, key: Vector2i, c: Cast, until: int) -> void:
 		c.row = 0
 		c.step = _step
 		c.rev = v._rev
+		c.set_up = _set_up()
 		for id: int in world.buildings:
 			var b: Dictionary = world.buildings[id]
 			if int(b["x"]) >> 6 == key.x and int(b["y"]) >> 6 == key.y:
@@ -192,6 +194,16 @@ func _mine(v: IsoView, m: IsoView.Mesh2, key: Vector2i) -> void:
 		var a := v._iso_t(e.x, e.y)
 		var b := v._iso_t(e.x + 1, e.y) if e.z == 0 else v._iso_t(e.x, e.y + 1)
 		m.poly(PackedVector2Array([a, b, b + up, a + up]), Color.BLACK)
+	for cell: Vector2i in world.snares:
+		if cell.x >> 6 == key.x and cell.y >> 6 == key.y:
+			Snares.cast(v, m, cell, lean)
+	for cell: Vector2i in world.facilities:
+		if cell.x >> 6 == key.x and cell.y >> 6 == key.y:
+			Sentry.cast(v, m, cell, world.facilities[cell], lean)
+
+
+func _set_up() -> int:
+	return world.snares.size() * 4096 + world.facilities.size()
 
 
 ## 네모를 s만큼 끌고 간 자리 (s.x는 늘 0보다 커요)

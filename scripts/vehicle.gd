@@ -472,6 +472,8 @@ func _ground_ok(c: Vector2i) -> bool:
 			return to > 0                  # 비탈 위
 		if to > Highway.FOOT and to < Highway.FLAT and (here == 0 or here >= Highway.FLAT):
 			return false                   # 비탈의 옆벽과 고가 밑의 끝벽
+	if not world.snares.is_empty() and level == 0 and KINDS[kind]["ram"] < 3.0 and KINDS[kind]["medium"] == "ground" and world.snares.get(c, {}).get("k", "") == "hedge":
+		return false                       # 쇠 고슴도치에 걸려요. 장갑차와 전차는 밀고 가요
 	var t := world.tile_at(c)
 	match kind:
 		"boat":

@@ -18,6 +18,13 @@ func home() -> Dictionary:
 		"h_fishseat": [make_fishseat(), 4, Vector2i(150, 130), Vector2i(75, 98)], "h_creel": one.call(make_creel()), "h_lamp": one.call(make_lamp()), "h_candles": one.call(make_candles()),
 		"h_kiln0": [make_kiln(false), 1, Vector2i(100, 130), Vector2i(50, 98)],
 		"h_kiln1": [make_kiln(true), 1, Vector2i(100, 130), Vector2i(50, 98)],
+		"h_board": [make_board(), 4, Vector2i(100, 130), Vector2i(50, 98)],
+		# 터렛과 장애물 (sentry.gd, snares.gd). 총머리는 받침 위에 따로 얹어서 겨눈 쪽으로 돌려요
+		"h_gunhead": [make_gunhead(), 16, Vector2i(110, 84), Vector2i(55, 60)], "h_shothead": [make_shothead(), 16, Vector2i(110, 84), Vector2i(55, 60)],
+		"h_gategun": [make_gatepole(), 4, Vector2i(100, 160), Vector2i(50, 128)], "h_yardgun": one.call(make_tripod()), "h_autobase": [make_autobase(), 1, Vector2i(80, 60), Vector2i(40, 42)],
+		"h_sand": [make_sandbags(false), 4, Vector2i(100, 100), Vector2i(50, 68)], "h_sandx": [make_sandbags(true), 1, Vector2i(100, 100), Vector2i(50, 68)],
+		"h_stakes": [make_stakes(), 4, Vector2i(110, 110), Vector2i(55, 76)], "h_slab": [make_slab(false), 4, Vector2i(100, 110), Vector2i(50, 78)], "h_slabx": [make_slab(true), 1, Vector2i(100, 110), Vector2i(50, 78)],
+		"h_hedge": one.call(make_hedgehog()), "h_volt": [make_volt(), 4, Vector2i(100, 110), Vector2i(50, 78)],
 	}
 
 
@@ -288,3 +295,169 @@ func make_rack() -> Array:
 func make_trough() -> Array:
 	return [b(0.06, 0.24, 0.94, 0.3, 4, 13, PINE2, W, 0.01), b(0.06, 0.7, 0.94, 0.76, 4, 13, PINE, W, 0.01), b(0.06, 0.26, 0.12, 0.74, 4, 13, PINE2, W, 0.01), b(0.88, 0.26, 0.94, 0.74, 4, 13, PINE3, W, 0.01), b(0.1, 0.28, 0.9, 0.72, 4, 10, "c2a04e", C, 0.02),
 		b(0.12, 0.22, 0.2, 0.78, 0, 5, PINE3, W), b(0.8, 0.22, 0.88, 0.78, 0, 5, PINE3, W)]
+
+
+# ---------------------------------------------------------------- 쉘터 게시판
+
+## 두 기둥에 건 코르크 판: 쪽지와 사진, 빨간 실, 비를 가리는 작은 지붕
+func make_board() -> Array:
+	var out: Array = [b(0.1, 0.46, 0.17, 0.54, 0, 58, PINE3, W, 0.01), b(0.83, 0.46, 0.9, 0.54, 0, 58, PINE3, W, 0.01), b(0.08, 0.47, 0.92, 0.53, 18, 53, PINE, W, 0.01), b(0.13, 0.525, 0.87, 0.545, 21, 50, "b58a5c", C),
+		b(0.04, 0.36, 0.96, 0.66, 56, 58.6, "6f4a32", W, 0.01), b(0.08, 0.4, 0.92, 0.6, 58.4, 60.4, "7d5438", W, 0.01)]
+	for n: Array in [[0.17, 38, 0.13, 10, "f2ead2"], [0.33, 36, 0.12, 12, "e8dcb8"], [0.49, 38.5, 0.15, 9.5, "f4f0e4"], [0.68, 36.5, 0.14, 11.5, "efd98a"], [0.18, 24, 0.15, 11, "e9e2cc"], [0.37, 23, 0.11, 10, "cfe0e6"], [0.52, 24.5, 0.12, 11, "f2ead2"], [0.68, 23, 0.15, 11, "e6d7b2"]]:
+		out.append(b(n[0], 0.545, n[0] + n[2], 0.552, n[1], n[1] + n[3], n[4], C))
+		out.append(b(n[0] + n[2] * 0.42, 0.552, n[0] + n[2] * 0.6, 0.562, n[1] + n[3] - 2.0, n[1] + n[3] - 0.4, "c8402f", O))
+	for n: Array in [[0.35, 40, 0.08, 6.5], [0.7, 27, 0.08, 5.5]]:      # 얼굴 사진
+		out += [b(n[0], 0.552, n[0] + n[2], 0.555, n[1], n[1] + n[3], "6a7a80", O), b(n[0] + 0.02, 0.555, n[0] + n[2] - 0.02, 0.558, n[1] + 1.4, n[1] + n[3] - 1.0, "d8a888", C)]
+	for n: Array in [[0.17, 0.33, 42, 40], [0.49, 0.68, 41, 41], [0.33, 0.52, 33, 30]]:
+		for k in 3:
+			out.append(b(n[0] + 0.02, 0.553, n[0] + 0.1, 0.556, n[2] + k * 1.7, n[2] + k * 1.7 + 0.6, "5a5348", C))
+	out += [stick(Vector3(0.24, 0.566, 47), Vector3(0.75, 0.566, 34), 0.007, 0.007, "c03a30", C), stick(Vector3(0.24, 0.566, 34), Vector3(0.4, 0.566, 46), 0.007, 0.007, "c03a30", C)]
+	return out
+
+
+# ---------------------------------------------------------------- 저절로 쏘는 총
+
+const GUNGREEN := "5d6650"
+const GUNDARK := "2b2e30"
+
+## 가운데(0.5, 0.5)에서 +u 쪽을 겨눈 기관총 머리. 바닥은 z 0
+func make_gunhead() -> Array:
+	return [cz(0.5, 0.5, 0.11, 0, 5, "4a4e50", M), cz(0.5, 0.5, 0.15, 4, 7, GUNDARK, M),
+		b(0.28, 0.38, 0.72, 0.62, 7, 19, GUNGREEN, M, 0.03), b(0.24, 0.41, 0.3, 0.59, 9, 17, GUNDARK, M, 0.02), b(0.34, 0.36, 0.66, 0.4, 9, 17, "4d5643", M, 0.01), b(0.34, 0.6, 0.66, 0.64, 9, 17, "4d5643", M, 0.01),
+		stick(Vector3(0.7, 0.5, 13), Vector3(0.86, 0.5, 13), 0.052, 0.046, "3a3d3f", M), stick(Vector3(0.84, 0.5, 13), Vector3(1.24, 0.5, 13), 0.024, 0.024, "1f2123", M), stick(Vector3(1.2, 0.5, 13), Vector3(1.3, 0.5, 13), 0.038, 0.038, "2a2c2e", M),
+		b(0.36, 0.64, 0.6, 0.84, 4, 15, "6e6a3e", M, 0.02), b(0.37, 0.65, 0.59, 0.83, 14.6, 16, "56532f", M, 0.02), stick(Vector3(0.48, 0.72, 15.5), Vector3(0.5, 0.6, 17.5), 0.04, 0.03, "c8a04a", M),
+		b(0.42, 0.42, 0.62, 0.58, 19, 24.5, "33373a", O, 0.02), b(0.615, 0.44, 0.635, 0.56, 20, 23.5, "101417", G), ball(0.635, 0.47, 0.022, 20.6, 22.8, "d8382c", G), ball(0.635, 0.53, 0.022, 20.6, 22.8, "5a8cc0", G),
+		b(0.3, 0.44, 0.4, 0.56, 19, 20.6, "e0b62e", O, 0.01), stick(Vector3(0.33, 0.45, 19), Vector3(0.3, 0.42, 33), 0.008, 0.005, "1b1c1e", M)]
+
+
+## 산탄을 쏘는 짧고 굵은 머리: 총열 둘과 둥근 탄통
+func make_shothead() -> Array:
+	return [cz(0.5, 0.5, 0.12, 0, 5, "4a4e50", M), cz(0.5, 0.5, 0.17, 4, 7, GUNDARK, M), b(0.28, 0.34, 0.7, 0.66, 7, 18, "8a5a34", M, 0.03), b(0.3, 0.33, 0.68, 0.35, 9, 16, "6d452a", M), b(0.3, 0.65, 0.68, 0.67, 9, 16, "6d452a", M),
+		stick(Vector3(0.68, 0.43, 13), Vector3(1.08, 0.43, 13), 0.048, 0.044, "2a2c2e", M), stick(Vector3(0.68, 0.57, 13), Vector3(1.08, 0.57, 13), 0.048, 0.044, "2a2c2e", M), b(0.86, 0.36, 0.92, 0.64, 9.5, 16.5, "55595c", M, 0.01),
+		cz(0.42, 0.5, 0.2, 18, 26, "4c5052", M), cz(0.42, 0.5, 0.21, 25, 27, "33373a", M), cz(0.42, 0.5, 0.05, 27, 29, "b8bcc0", M), b(0.6, 0.43, 0.7, 0.57, 18, 23, "33373a", O, 0.02), ball(0.7, 0.5, 0.03, 19, 22, "d8382c", G),
+		b(0.3, 0.655, 0.44, 0.68, 10, 15, "e0b62e", O), b(0.48, 0.655, 0.62, 0.68, 10, 15, "e0b62e", O)]
+
+
+## 문 곁에 세우는 높은 기둥. 꼭대기(z 92)에 총머리를 얹어요. 팔이 +v 쪽으로 나와요
+func make_gatepole() -> Array:
+	var out: Array = [b(0.3, 0.3, 0.7, 0.7, 0, 5, "9a978e", C, 0.02), cz(0.5, 0.5, 0.055, 4, 90, "5c6063", M), cz(0.5, 0.5, 0.09, 4, 8, "44484a", M), cz(0.5, 0.5, 0.15, 88, 92, "3f4345", M)]
+	for k in 4:
+		var a := PI * 0.5 * k + PI * 0.25
+		out.append(stick(Vector3(0.5 + cos(a) * 0.17, 0.5 + sin(a) * 0.17, 5), Vector3(0.5, 0.5, 26), 0.018, 0.018, "6b6f72", M))
+		out.append(cz(0.5 + cos(a) * 0.22, 0.5 + sin(a) * 0.22, 0.026, 5, 7, "3a3d40", M))
+	out += [b(0.41, 0.53, 0.59, 0.63, 38, 54, "c9c8c0", O, 0.02), b(0.44, 0.63, 0.56, 0.64, 41, 51, "a8a79f", O), b(0.46, 0.64, 0.5, 0.645, 47, 49, "4fae5a", O), stick(Vector3(0.55, 0.57, 54), Vector3(0.555, 0.53, 90), 0.012, 0.012, "1f1f21", O),
+		stick(Vector3(0.45, 0.57, 38), Vector3(0.45, 0.6, 1), 0.012, 0.012, "1f1f21", O), b(0.4, 0.54, 0.6, 0.56, 62, 72, "e0b62e", O), b(0.43, 0.56, 0.57, 0.563, 64, 70, "2a2a2a", O)]
+	return out
+
+
+## 앞마당에 놓는 세 발 받침. 위(z 27)에 총머리, 옆에 탄통과 배터리
+func make_tripod() -> Array:
+	var out: Array = [cz(0.5, 0.5, 0.06, 16, 27, "55595c", M), cz(0.5, 0.5, 0.11, 24, 27, "3f4345", M)]
+	for k in 3:
+		var a := TAU * k / 3.0 + 0.35
+		out.append(stick(Vector3(0.5 + cos(a) * 0.4, 0.5 + sin(a) * 0.4, 1), Vector3(0.5, 0.5, 21), 0.028, 0.032, "6b6f72", M))
+		out.append(cz(0.5 + cos(a) * 0.4, 0.5 + sin(a) * 0.4, 0.055, 0, 2.2, "33373a", M))
+	out += [b(0.12, 0.7, 0.36, 0.9, 0, 9, "3a4148", O, 0.02), b(0.12, 0.7, 0.36, 0.9, 8.6, 10, "23272b", O, 0.01), cz(0.18, 0.8, 0.022, 10, 12, "b0413a", M), cz(0.3, 0.8, 0.022, 10, 12, "2a2a2c", M), stick(Vector3(0.18, 0.8, 11.5), Vector3(0.47, 0.55, 20), 0.012, 0.012, "b0413a", O),
+		stick(Vector3(0.3, 0.8, 11.5), Vector3(0.5, 0.56, 19), 0.012, 0.012, "1c1d20", O)]
+	return out
+
+
+## 차 지붕에 볼트로 박은 둥근 받침. 위(z 7)에 총머리
+func make_autobase() -> Array:
+	var out: Array = [cz(0.5, 0.5, 0.3, 0, 3, "4a4e50", M), cz(0.5, 0.5, 0.2, 3, 7, "5c6063", M)]
+	for k in 8:
+		var a := TAU * k / 8.0
+		out.append(cz(0.5 + cos(a) * 0.25, 0.5 + sin(a) * 0.25, 0.024, 3, 4.4, "a4abb0", M))
+	return out
+
+
+# ---------------------------------------------------------------- 길을 막는 것
+
+## 모래주머니 하나: 배가 부른 자루. along = +u로 길게 놓였는지
+func _bag(u: float, v: float, z: float, along: bool, k: int) -> Array:
+	var long := 0.165
+	var wide := 0.115
+	var col: String = ["b9a27a", "a8926b", "c4ae86", "b09a74"][k % 4]
+	var du := long if along else wide
+	var dv := wide if along else long
+	return [b(u - du, v - dv, u + du, v + dv, z, z + 8.2, col, C, 0.055), b(u - du * 0.99, v - dv * 0.1, u + du * 0.99, v + dv * 0.1, z + 7.4, z + 8.7, "96815c", C, 0.01) if along else b(u - du * 0.1, v - dv * 0.99, u + du * 0.1, v + dv * 0.99, z + 7.4, z + 8.7, "96815c", C, 0.01)]
+
+
+## 엇갈려 쌓은 모래주머니 담 (+u로 길게). cross = 네 방향으로 이어지는 모퉁이
+func make_sandbags(cross: bool) -> Array:
+	var out: Array = []
+	for row in 4:
+		var z := row * 7.8
+		var n := 0
+		for u: float in ([0.17, 0.5, 0.83] if row % 2 == 0 else [0.03, 0.34, 0.66, 0.97]):
+			for v: float in ([0.38, 0.62] if row < 2 else [0.5]):
+				out += _bag(u, v, z, true, row * 3 + n)
+				n += 1
+		if cross:
+			for v: float in ([0.12, 0.88] if row % 2 == 0 else [0.05, 0.95, 0.24, 0.76]):
+				for u: float in ([0.38, 0.62] if row < 2 else [0.5]):
+					out += _bag(u, v, z, false, row * 3 + n)
+					n += 1
+	return out
+
+
+## 통나무에 뾰족한 말뚝을 엇갈려 꿴 방책 (+u로 길게)
+func make_stakes() -> Array:
+	var out: Array = [stick(Vector3(-0.02, 0.5, 19), Vector3(1.02, 0.5, 19), 0.055, 0.055, PINE3)]
+	for i in 7:
+		var u := 0.06 + i * 0.147
+		var s := 1.0 if i % 2 == 0 else -1.0
+		var foot := Vector3(u, 0.5 - s * 0.33, 0)
+		var tip := Vector3(u, 0.5 + s * 0.36, 41)
+		var neck := foot.lerp(tip, 0.8)
+		out += [stick(foot, neck, 0.036, 0.032, PINE if i % 3 else PINE2), stick(neck, tip, 0.032, 0.003, "dcb988")]
+		out += [stick(Vector3(u + 0.07, 0.5, 19), Vector3(u + 0.07, 0.5 + s * 0.2, 27), 0.009, 0.003, "8a9094", M)]
+	for u: float in [0.2, 0.8]:
+		for k in 3:
+			out.append(cz(u + k * 0.012, 0.5, 0.064, 15 + k * 2.6, 17.4 + k * 2.6, "c2a673", C))
+	return out
+
+
+## 밑이 넓은 콘크리트 방벽 (+u로 길게). cross = 모퉁이
+func make_slab(cross: bool) -> Array:
+	var out: Array = [b(0.0, 0.26, 1.0, 0.74, 0, 7, "9b9990", C, 0.02), b(0.0, 0.33, 1.0, 0.67, 6, 15, "a5a399", C, 0.03), b(0.0, 0.4, 1.0, 0.6, 14, 42, "adaba1", C, 0.02), b(0.0, 0.39, 1.0, 0.61, 41, 43.5, "b9b7ad", C, 0.01)]
+	if cross:
+		out += [b(0.26, 0.0, 0.74, 1.0, 0, 7, "9b9990", C, 0.02), b(0.33, 0.0, 0.67, 1.0, 6, 15, "a5a399", C, 0.03), b(0.4, 0.0, 0.6, 1.0, 14, 42, "adaba1", C, 0.02), b(0.39, 0.0, 0.61, 1.0, 41, 43.5, "b9b7ad", C, 0.01)]
+	else:
+		for i in 4:
+			out.append(b(0.04 + i * 0.25, 0.6, 0.15 + i * 0.25, 0.606, 30, 38, "d8b03a" if i % 2 == 0 else "33322e", C))
+			out.append(b(0.04 + i * 0.25, 0.394, 0.15 + i * 0.25, 0.4, 30, 38, "d8b03a" if i % 2 == 0 else "33322e", C))
+		out += [stick(Vector3(0.22, 0.5, 43), Vector3(0.22, 0.5, 47), 0.012, 0.012, "7a5a48", M), stick(Vector3(0.22, 0.5, 47), Vector3(0.34, 0.5, 47), 0.012, 0.012, "7a5a48", M), stick(Vector3(0.34, 0.5, 47), Vector3(0.34, 0.5, 43), 0.012, 0.012, "7a5a48", M)]
+	return out
+
+
+## 쇠막대 셋을 엇갈려 용접한 고슴도치
+func make_hedgehog() -> Array:
+	var out: Array = []
+	var c := Vector3(0.5, 0.5, 18)
+	for k in 3:                          # 화면에서 셋이 다 갈라져 보이는 각도
+		var a := TAU * k / 3.0 - PI * 0.25
+		var d := Vector3(cos(a) * 0.4, sin(a) * 0.4, 18)
+		for s: float in [-0.042, 0.042]:
+			var off := Vector3(-sin(a) * s, cos(a) * s, 0)
+			out.append(stick(c - d + off, c + d + off, 0.04, 0.04, "7a5e50" if s < 0.0 else "8b6b58", M))
+		out.append(stick(c - d, c + d, 0.028, 0.028, "5c463c", M))
+	out.append(ball(0.5, 0.5, 0.09, 13, 23, "9aa0a4", M))
+	return out
+
+
+## 전기가 흐르는 철조망: 흰 애자를 단 말뚝 둘과 네 가닥, 노란 경고판 (+u로 길게)
+func make_volt() -> Array:
+	var out: Array = []
+	for u: float in [0.05, 0.95]:
+		out.append(stick(Vector3(u, 0.5, 0), Vector3(u, 0.5, 47), 0.032, 0.028, PINE3))
+		for z: float in [10, 21, 32, 43]:
+			out.append(ball(u + (0.04 if u < 0.5 else -0.04), 0.5, 0.032, z - 1.7, z + 1.7, "ece8dc", G))
+	for z: float in [10, 21, 32, 43]:
+		out.append(stick(Vector3(0.09, 0.5, z), Vector3(0.5, 0.5, z - 1.2), 0.0085, 0.0085, "c2c8cc", M))
+		out.append(stick(Vector3(0.5, 0.5, z - 1.2), Vector3(0.91, 0.5, z), 0.0085, 0.0085, "c2c8cc", M))
+		for i in 5:
+			var u := 0.17 + i * 0.165
+			out.append(stick(Vector3(u - 0.02, 0.48, z - 3.2), Vector3(u + 0.02, 0.52, z + 1.8), 0.0075, 0.0075, "9aa0a4", M))
+	out += [b(0.36, 0.515, 0.64, 0.525, 22, 35, "e6bd34", O, 0.01), stick(Vector3(0.53, 0.53, 33), Vector3(0.47, 0.53, 28.4), 0.011, 0.011, "26241f", O), stick(Vector3(0.47, 0.53, 28.6), Vector3(0.53, 0.53, 28.6), 0.011, 0.011, "26241f", O), stick(Vector3(0.53, 0.53, 28.8), Vector3(0.48, 0.53, 24), 0.011, 0.005, "26241f", O)]
+	return out

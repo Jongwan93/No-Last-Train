@@ -469,6 +469,11 @@ func _to_stairs(delta: float) -> bool:
 
 func _on_ground(delta: float, dist: float, same_level: bool) -> void:
 	var speed := chase_speed()
+	if not Sentry.spots.is_empty() and level == 0 and (dist > 90.0 or not same_level):      # 손 닿는 데서 쏘아 대는 것부터 두드려요
+		var gun := Sentry.within(world, position)
+		if gun.x >= 0:
+			_pound(delta, world.center_of(gun), func() -> void: Sentry.hit(world, gun, _stats["bash"]))
+			return
 	# 플레이어를 쫓는 중이 아니거나, 쫓는데 닿을 길이 없으면 가까운 주민이나 손님을 노려요.
 	if (state != State.CHASE or _blocked) and _hunt_people(delta):
 		return
@@ -1084,7 +1089,10 @@ func _drop_back(seconds: float) -> void:
 ## 바로 옆 칸의 바리케이드나 울타리를 쳐요.
 func _bash_at(delta: float, cell: Vector2i) -> void:
 	var k := Sector.leaf_of(world.edge_of(cell))
-	_pound(delta, world.center_of(cell) + (Vector2(WorldMap.DIRS[k]) * WorldMap.TILE * 0.5 if k >= 0 else Vector2.ZERO), func() -> void: world.damage_barrier(cell, _stats["bash"]))
+	_pound(delta, world.center_of(cell) + (Vector2(WorldMap.DIRS[k]) * WorldMap.TILE * 0.5 if k >= 0 else Vector2.ZERO), func() -> void:
+		world.damage_barrier(cell, _stats["bash"])
+		if not world.snares.is_empty():
+			Snares.struck(world, self, cell))
 
 
 func _pound(delta: float, at: Vector2, blow: Callable) -> void:

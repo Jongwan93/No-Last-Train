@@ -29,6 +29,7 @@ signal fence_broken(cell: Vector2i)
 ## 내가 지은 벽이 무너졌을 때, 받쳐 줄 벽을 잃은 지붕이 내려앉았을 때 (carpentry.gd)
 signal wall_broken(e: Vector3i)
 signal roof_fell(cells: Array)
+signal sentry_down(cell: Vector2i)                   # 앞마당 터렛이 쓰러졌어요 (sentry.gd)
 signal rattled(cell: Vector2i)                       # 깡통 줄에 무엇이 걸렸어요 (snares.gd)
 ## 좀비가 문을 부쉈을 때
 signal door_broken(cell: Vector2i)
@@ -1520,6 +1521,7 @@ func remove_barricade(cell: Vector2i) -> bool:
 	set_tile(cell, _under.get(cell, "."))
 	_under.erase(cell)
 	barricade_hp.erase(cell)
+	snares.erase(cell)                 # 모래주머니 같은 것이면 함께 (snares.gd)
 	_rezone(cell)
 	changed.emit()
 	return true

@@ -2731,7 +2731,7 @@ func _ground_cell(x: int, y: int) -> bool:
 	var tile := world.tile_at(Vector2i(x, y))
 	if tile == "J":
 		tile = world.thing_at(Vector2i(x, y)).get("under", ".")
-	elif Homestead.BLANK.has(tile):              # 시설 밑의 땅은 그대로예요
+	elif Homestead.BLANK.has(tile) or "BGAWL".contains(tile):              # 시설과 바리케이드 밑의 땅은 그대로예요
 		tile = world._under.get(Vector2i(x, y), tile)
 	if tile == " ":
 		return false   # 아직 안 만들어진 먼 구역
@@ -4605,6 +4605,8 @@ func _draw_wall(p: Vector2, q: Vector2, h: float, col: Color, alpha: float, salt
 ## 울타리(F)와 바리케이드(B)를 그려요. 옆 칸의 벽 쪽으로 판자가 이어져요.
 func _draw_fence(cell: Vector2i, t: String) -> void:
 	var barricade := t == "B"
+	if barricade and not world.snares.is_empty() and world.snares.has(cell):
+		return                             # 모래주머니 같은 것은 snares.gd가 그려요
 	var fh := 26.0 if barricade else 22.0
 	var wood := Color("d8b47c") if barricade else Color("b5814a")
 	var joins := "FBJ#H" if barricade else "FBJ"
@@ -5439,6 +5441,9 @@ func _armor(car: Vehicle) -> Array:
 
 ## 지붕 기관총과, 구멍으로 몸을 내민 사람 (roofgun.gd). 총이 화면 앞쪽을 향하면 사람을 먼저 그려요
 func _roof_gun(car: Vehicle, own: Color) -> void:
+	if Sentry.on(car):
+		Sentry.draw_car(self, car, own)
+		return
 	if Plating.on(car, "roof") != "gunmount":
 		return
 	var at := Roofgun.spot(car)

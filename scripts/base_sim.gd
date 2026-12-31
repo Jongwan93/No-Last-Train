@@ -98,7 +98,7 @@ func _process(delta: float) -> void:
 			banks.append(cell)
 	for cell: Vector2i in world.facilities:
 		var f: Dictionary = world.facilities[cell]
-		if not f["type"] in ["W", "A", "E", "O"]:
+		if not f["type"] in ["W", "A", "E", "O"] and not (f["type"] == "U" and Sentry.GUNS.has(f["kind"])):
 			continue
 		f["powered"] = world.power_at(cell)
 		for g in generators:
@@ -116,7 +116,7 @@ func _process(delta: float) -> void:
 		if f["type"] == "A":
 			_turret(cell, f, real)
 			continue
-		if f["type"] in ["E", "O"]:
+		if f["type"] in ["E", "O", "U"]:
 			continue                   # 냉장고는 homestead.gd가 돌봐요
 		# 창고에 재료가 있을 때만 돌아가요.
 		var m: Dictionary = MAKES[f["make"]]
@@ -130,7 +130,7 @@ func _process(delta: float) -> void:
 
 
 const BANK := 9000.0              # 축전지에 담기는 전기 (시설 하나가 쓰는 초)
-const USE := {"E": 0.5, "O": 0.4, "A": 0.6}   # 시설이 먹는 전기 (작업대 = 1)
+const USE := {"E": 0.5, "O": 0.4, "A": 0.6, "U": 0.4}   # 시설이 먹는 전기 (작업대 = 1)
 
 ## 낮에 가까운 태양광판마다 전기를 모아요. 겨울과 궂은 날에는 덜 모여요.
 func _store(delta: float) -> void:

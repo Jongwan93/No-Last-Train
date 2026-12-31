@@ -100,7 +100,7 @@ func _card(k: String, r: Rect2) -> void:
 	box(r, Color("4c5a40") if k == pick else Color(1, 1, 1, 0.11 if hot else 0.05), 5, Color("d8b060") if k == pick else LINE)
 	var foot := Vector2(r.get_center().x, r.position.y + 74.0)
 	var here: bool = s["is"] in ["home", "mate"]
-	person(self, experts.who_is(k), foot, 1.36, Color.WHITE if here else Color(0.03, 0.035, 0.04, 0.85) if s["is"] != "dead" else Color(0.45, 0.12, 0.1, 0.5), not here)
+	person(self, experts.who_is(k), foot, 1.26, Color.WHITE if here else Color(0.03, 0.035, 0.04, 0.85) if s["is"] != "dead" else Color(0.45, 0.12, 0.1, 0.5), not here)
 	Figure.icon(self, Experts.JOBS[k]["icon"], Rect2(r.position + Vector2(r.size.x - 29, 4), Vector2(25, 21)))
 	if s["is"] == "out":
 		var spot := r.position + Vector2(15, 17)
