@@ -152,6 +152,7 @@ func window(m) -> void:
 	quiet(m); var p = m.player; var s = m.hud.skills; rich(p, 6, 2); await wait(0.2); hold(KEY_TAB, true); hold(KEY_TAB, false); await wait(0.15); ok(s.visible and s.tab == 0 and not m.hud.page.visible and not paused, "opens")
 	var room: Vector2 = s.get_viewport_rect().size; ok(s.size.x < room.x * 0.42 and s.size.y < room.y * 0.62, "small: %s" % s.size)
 	var at := func(kind: String, what) -> Vector2: return s.position + s._hot.filter(func(h): return h[1] == kind and h[2] is String == what is String and h[2] == what)[0][0].get_center() * s.scale
+	var rows: Array = s._hot.filter(func(h): return h[1] == "tree"); ok(rows.size() == Skills.ORDER.size() and rows.all(func(h): return h[0].size == rows[0][0].size and h[0].position.x == rows[0][0].position.x), "every tree is a row of its own")
 	var living: int = Skills.ORDER.find("life"); click(at.call("tree", living)); await wait(0.1); ok(s.tab == living, "picks a tree")
 	var i := no_of("life", "soil"); click(at.call("skill", i)); await wait(0.1); ok(s._pick == i and not p.has_skill("soil"), "a click only picks")
 	click(at.call("learn", i)); await wait(0.1); ok(p.has_skill("soil") and p.tree_points["life"] == 1, "the button learns"); ok(s._hot.all(func(h): return h[1] != "learn"), "and goes away")

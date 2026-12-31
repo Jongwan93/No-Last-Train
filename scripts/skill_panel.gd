@@ -14,9 +14,8 @@ const LEFT := Rect2(12, 42, 252, 606)
 const TREE := Rect2(276, 42, 502, 488)
 const INFO := Rect2(276, 538, 502, 110)
 const PIPS := 12
-const ROW := 35.0
+const ROW := 31.0                 # 왼쪽 갈래 한 줄
 const STEP := 54.0                # 기술 한 줄
-const WEAPONS: Array[String] = ["blade", "spear", "blunt", "axe", "gun"]      # 한 줄에 그림으로 모아 두는 갈래
 const COST := Color("e8935a")      # 대가가 있는 기술의 표시
 const NODE := 44.0
 
@@ -127,37 +126,20 @@ func _draw_left() -> void:
 	var y := LEFT.position.y
 	for i in Skills.ORDER.size():
 		var name := Skills.ORDER[i]
-		if name in WEAPONS:
-			continue
 		var hue: Color = HUE[name]
 		var r := Rect2(LEFT.position.x, y, LEFT.size.x, ROW - 3.0)
 		box(r, Color(hue, 0.2) if i == tab else Color(1, 1, 1, 0.09 if _over(r) else 0.04), 6, Color(hue, 0.7) if i == tab else Color(0, 0, 0, 0))
-		_badge(r.position + Vector2(22, 16), "tree_" + name, 28.0, Color(hue, 0.9), Color("16181b"))
-		text(r.position + Vector2(46, 15), Skills.TREES[name]["name"], 14)
+		_badge(r.position + Vector2(22, 14), "tree_" + name, 25.0, Color(hue, 0.9), Color("16181b"))
+		text(r.position + Vector2(46, 13), Skills.TREES[name]["name"], 14)
 		var level := player.level_of(name)
 		if level > PIPS:
-			text(r.position + Vector2(46, 15), "%d" % level, 14, hue, HORIZONTAL_ALIGNMENT_RIGHT, 160)
-		_pips(r.position + Vector2(46, 21), PIPS, level, player.xp_of(name) / (40.0 + 30.0 * level), 9.0, hue)
+			text(r.position + Vector2(46, 13), "%d" % level, 14, hue, HORIZONTAL_ALIGNMENT_RIGHT, 160)
+		_pips(r.position + Vector2(46, 17), PIPS, level, player.xp_of(name) / (40.0 + 30.0 * level), 9.0, hue)
 		if player.points_of(name) > 0:
-			_count(r.position + Vector2(r.size.x - 18, 16), player.points_of(name))
+			_count(r.position + Vector2(r.size.x - 18, 14), player.points_of(name))
 		_hot.append([r, "tree", i])
 		y += ROW
 	y += 14.0
-	text(Vector2(LEFT.position.x + 2, y), "무기", 14, Color("d8c9a4"))
-	for k in WEAPONS.size():
-		var name := WEAPONS[k]
-		var i := Skills.ORDER.find(name)
-		var hue: Color = HUE[name]
-		var r := Rect2(LEFT.position.x + k * 51.0, y + 6.0, 48, 62)
-		box(r, Color(hue, 0.2) if i == tab else Color(1, 1, 1, 0.09 if _over(r) else 0.04), 5, Color(hue, 0.7) if i == tab else Color(0, 0, 0, 0))
-		_badge(r.position + Vector2(24, 21), "tree_" + name, 34.0, Color(hue, 0.9), Color("16181b"))
-		var level := player.level_of(name)
-		for row in 2:
-			_pips(r.position + Vector2(3.5, 42 + row * 8), PIPS / 2, level - row * PIPS / 2, player.xp_of(name) / (40.0 + 30.0 * level), 5.0, hue, 2.0)
-		if player.points_of(name) > 0:
-			_count(r.position + Vector2(39, 9), player.points_of(name), 9.0)
-		_hot.append([r, "tree", i])
-	y += 82.0
 	text(Vector2(LEFT.position.x + 2, y), "탈것", 14, Color("d8c9a4"))
 	for i in Books.ORDER.size():
 		var name := Books.ORDER[i]
