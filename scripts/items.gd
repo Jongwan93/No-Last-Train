@@ -120,6 +120,14 @@ const LIST := {
 	"barbwire": {"name": "철조망", "weight": 0.7, "color": "8a7a68", "group": "k", "price": 18, "rep": 5, "note": "장갑 없이 만지면 손을 긁힌다"},
 	"ducttape": {"name": "덕트 테이프", "weight": 0.15, "color": "9aa0a6", "group": "k", "price": 14, "rep": 0, "note": "무엇이든 묶는다. 빨리 되지만 오래는 못 간다"},
 	"glue": {"name": "강력 본드", "weight": 0.1, "color": "d8b83a", "group": "k", "price": 18, "rep": 0, "note": "마르는 데 시간이 걸리지만 테이프보다 단단하다"},
+	"clay": {"name": "진흙", "weight": 0.8, "color": "8a6248", "group": "k", "price": 1, "rep": 0, "note": "물가에서 삽으로 판다. 가마에 구우면 벽돌이 된다"},
+	"sand": {"name": "모래", "weight": 0.8, "color": "d8c08c", "group": "k", "price": 1, "rep": 0, "note": "시멘트와 섞으면 회반죽이 된다"},
+	"brick": {"name": "벽돌", "weight": 0.6, "color": "a4584a", "group": "k", "price": 4, "rep": 0, "note": "불에 안 타는 벽을 쌓는다"},
+	"rooftile": {"name": "기와", "weight": 0.5, "color": "565c62", "group": "k", "price": 4, "rep": 0, "note": "널 위에 겹쳐 얹어 지붕을 인다"},
+	"cement": {"name": "시멘트 포대", "weight": 2.0, "color": "c9c2b2", "group": "k", "price": 16, "rep": 0, "note": "공사판에 쌓여 있다. 모래와 물을 섞어 갠다"},
+	"mortar": {"name": "회반죽", "weight": 1.0, "color": "a8a7a0", "group": "k", "price": 7, "rep": 0, "note": "벽돌 사이에 바르고, 거푸집에 부으면 콘크리트가 된다"},
+	"rebar": {"name": "철근", "weight": 1.2, "color": "7a6458", "group": "k", "price": 9, "rep": 0, "note": "콘크리트 속에 세우는 쇠막대"},
+	"trowel": {"name": "흙손", "weight": 0.3, "color": "aeb6bb", "group": "k", "price": 14, "rep": 0, "note": "벽돌을 쌓고 벽을 바를 때 쓴다"},
 	"log": {"name": "통나무", "weight": 3.0, "color": "8a6238", "group": "k", "price": 6, "rep": 0, "note": "도끼로 패면 판자가 되고, 모닥불에 얹으면 오래 탄다. 여럿은 밧줄로 묶어 멘다"},
 	"rope": {"name": "밧줄", "weight": 0.5, "color": "b89a62", "group": "k", "price": 12, "rep": 0, "note": "창끝을 묶거나 통나무를 묶어 멘다"},
 	"chain": {"name": "쇠사슬", "weight": 0.9, "color": "8c949a", "group": "k", "price": 20, "rep": 0, "note": "몽둥이나 도끼 자루에 감는다"},
@@ -203,7 +211,7 @@ const LOOT := {
 }
 ## 씨앗이 나오는 곳: 씨앗마다 이 비율로 (farm.gd)
 const SEEDS := {"goods": 0.02, "planks": 0.05, "kitchen": 0.011, "food": 0.012, "locker": 0.006, "herbs": 0.02}
-const GROWING := {"guns": [["nationmap", 0.04, 1]], "arms": [["nationmap", 0.05, 1]], "planks": [["sprayred", 0.045, 2], ["spraywhite", 0.05, 2], ["sprayblack", 0.05, 2], ["spraygreen", 0.045, 2], ["sprayblue", 0.04, 2], ["sprayyellow", 0.04, 2], ["wateringcan", 0.1, 1], ["fertilizer", 0.14, 2], ["vinyl", 0.14, 2]], "goods": [["scissors", 0.03, 1], ["dyeblue", 0.015, 1], ["dyegreen", 0.015, 1], ["tent", 0.012, 1], ["sewkit", 0.02, 1], ["wateringcan", 0.02, 1], ["fertilizer", 0.03, 1], ["vinyl", 0.04, 1]], "parts": [["vinyl", 0.07, 1], ["sprayblack", 0.05, 2], ["spraywhite", 0.05, 2], ["sprayred", 0.04, 2], ["sprayyellow", 0.035, 2], ["sprayorange", 0.04, 2], ["spraypink", 0.03, 2], ["sprayblue", 0.035, 2], ["spraygreen", 0.035, 2]], "clothes": [["sewkit", 0.09, 1], ["denim", 0.12, 2], ["dyeblue", 0.03, 1], ["dyered", 0.02, 1]], "desk": [["sewkit", 0.03, 1], ["scissors", 0.06, 1]],
+const GROWING := {"guns": [["nationmap", 0.04, 1]], "arms": [["nationmap", 0.05, 1]], "planks": [["sprayred", 0.045, 2], ["spraywhite", 0.05, 2], ["sprayblack", 0.05, 2], ["spraygreen", 0.045, 2], ["sprayblue", 0.04, 2], ["sprayyellow", 0.04, 2], ["wateringcan", 0.1, 1], ["fertilizer", 0.14, 2], ["vinyl", 0.14, 2], ["cement", 0.16, 2], ["trowel", 0.12, 1], ["rebar", 0.08, 3]], "goods": [["scissors", 0.03, 1], ["dyeblue", 0.015, 1], ["dyegreen", 0.015, 1], ["tent", 0.012, 1], ["sewkit", 0.02, 1], ["wateringcan", 0.02, 1], ["fertilizer", 0.03, 1], ["vinyl", 0.04, 1]], "parts": [["vinyl", 0.07, 1], ["sprayblack", 0.05, 2], ["spraywhite", 0.05, 2], ["sprayred", 0.04, 2], ["sprayyellow", 0.035, 2], ["sprayorange", 0.04, 2], ["spraypink", 0.03, 2], ["sprayblue", 0.035, 2], ["spraygreen", 0.035, 2], ["rebar", 0.08, 4], ["cement", 0.05, 1], ["trowel", 0.05, 1]], "clothes": [["sewkit", 0.09, 1], ["denim", 0.12, 2], ["dyeblue", 0.03, 1], ["dyered", 0.02, 1]], "desk": [["sewkit", 0.03, 1], ["scissors", 0.06, 1]],
 	"medicine": [["razor", 0.1, 1], ["scissors", 0.06, 1], ["dyeblack", 0.04, 1], ["bleach", 0.04, 1], ["dyeyellow", 0.02, 1]], "locker": [["razor", 0.03, 1]]}
 const LOOT_FAR := {
 	"medicine": [["cure", 0.02, 1], ["antibiotic", 0.08, 1], ["booster", 0.05, 1]],

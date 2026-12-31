@@ -49,16 +49,16 @@ static func build(p: Player, item: Dictionary) -> void:
 		_mend(p, at, kind)
 		return
 	var why := why_not(p, kind)
-	if why == "" and not p._has_cost(item["cost"]):
+	if why == "" and not Masonry.can(p, item["cost"]):
 		why = "재료가 모자란다 (%s 필요)" % p.cost_text(item["cost"])
 	if why != "":
 		p.message.emit(why)
 		return
 	p.begin_chore(SECS[kind] * p.perk_f("build_time", 1.0), func() -> void:
-		if why_not(p, kind) != "" or w.cell_of(p.position) + p.facing != at or not p._has_cost(item["cost"]):
+		if why_not(p, kind) != "" or w.cell_of(p.position) + p.facing != at or not Masonry.can(p, item["cost"]):
 			p.message.emit("자리에서 벗어났다")
 			return
-		p._pay(item["cost"])
+		Masonry.pay(p, item["cost"])
 		put(w, at, kind, 0 if p.facing.y != 0 else 1)
 		w.make_noise(p.position, 160.0 if kind == "pit" else 80.0)
 		p.gain_tree_xp("engineer", 6.0), "write" if kind == "pit" else "squeak")
@@ -77,12 +77,12 @@ static func _mend(p: Player, at: Vector2i, kind: String) -> void:
 		p.message.emit("아직 멀쩡하다")
 	elif kind == "pit" and not p.weapons.has("shovel"):
 		p.message.emit("삽이 있어야 한다")
-	elif not p._has_cost(cost):
+	elif not Masonry.can(p, cost):
 		p.message.emit("재료가 모자란다 (%s 필요)" % p.cost_text(cost))
 	else:
 		p.begin_chore(SECS[kind] * 0.6, func() -> void:
-			if p.world.snares.has(at) and p._has_cost(cost):
-				p._pay(cost)
+			if p.world.snares.has(at) and Masonry.can(p, cost):
+				Masonry.pay(p, cost)
 				p.world.snares[at]["hp"] = KINDS[kind]["hp"]
 				p.world.touch(at)
 				p.message.emit("구덩이를 비웠다" if kind == "pit" else "다시 팽팽하게 맸다"), "write" if kind == "pit" else "squeak")

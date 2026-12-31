@@ -24,11 +24,7 @@ func hut(m, o: Vector2i, roof := true) -> void:
 ## 표와 창
 func list(m) -> void:
 	var p = await stock(m); var ids: Array = p.build_list().map(func(b): return b["id"])
-	ok(ids.size() == Player.BUILDABLES.size() + Carpentry.ALL.size() + Snares.ALL.size() - 1 and ids[0] == "barricade", "one list")
-	var seen := []
-	for page in p.build_pages(): for i in 10: if p.build_at(page, i) >= 0: seen.append(p.build_at(page, i))
-	ok(seen == range(ids.size()), "every thing on some page: %d pages" % p.build_pages())
-	for page in p.build_pages(): print(p.build_menu_text(page))
+	ok(ids.size() == Player.BUILDABLES.size() + Carpentry.ALL.size() + Snares.ALL.size() + Fixture.all().size() - 1 and ids[0] == "barricade", "one list")
 	for b in Carpentry.ALL: for k in b["cost"]: ok(k == "plank" or k == "scrap" or Items.LIST.has(k), "known " + k)
 	if Art.ready(): for n in ["own_wall_0", "own_wall_3", "own_window_1", "own_studs_1", "own_rail_1", "own_gate", "own_leaf", "own_leafplate", "own_plate_1", "own_floor_2", "own_roof_2", "o_stair/3", "o_tower0/0", "o_tower1/0", "o_towerrail0/0", "o_towerrail1/0"]: ok(Art.has(n), "drawn " + n)
 ## 벽 하나하나

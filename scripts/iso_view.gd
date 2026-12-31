@@ -4641,6 +4641,10 @@ func _draw_facility(cell: Vector2i, t: String) -> void:
 	if t in ["Q", "I"]:
 		Woods.draw_camp(self, cell, world.facilities.get(cell, {}))
 		return
+	if t == "U":
+		if world.facilities.has(cell):
+			Fixture.draw(self, cell, world.facilities[cell])
+		return
 	var cx := cell.x + 0.5
 	var cy := cell.y + 0.5
 	var f: Dictionary = world.facilities.get(cell, {})
@@ -4735,8 +4739,11 @@ func _draw_facility(cell: Vector2i, t: String) -> void:
 			else:
 				_draw_box(cx, cy, 0.4, 12.0, Color("8a6238") if left < 0.5 else Color("c2a04e"))
 		"C":
-			_draw_box(cx, cy, 0.36, 17.0, Color("7c706a"))
-			_draw_box(cx, cy, 0.2, 21.0, Color("3a3634"))
+			if art and Art.has("h_stove/0"):
+				_prop_art("h_stove/0", top)
+			else:
+				_draw_box(cx, cy, 0.36, 17.0, Color("7c706a"))
+				_draw_box(cx, cy, 0.2, 21.0, Color("3a3634"))
 			if int(f.get("heat", 0)) > 0:
 				_m.circle(top + Vector2(0, -21), 9.0, Color(1.0, 0.45, 0.12, 0.35))
 				for i in 9:
@@ -4744,26 +4751,42 @@ func _draw_facility(cell: Vector2i, t: String) -> void:
 					_m.circle(top + Vector2(sin(i * 2.1 + _time * 5.0) * 5.0 * (1.0 - k), -21 - k * 25.0), 6.4 * (1.0 - k * 0.85), Color(1.0, 0.8 - 0.5 * k, 0.22, 0.8 * (1.0 - k)))
 		"V":
 			var full: float = float(f.get("water", 0.0)) / Homestead.BARREL
-			_m.poly(_ellipse(top + Vector2(0, 1), 17.0, 8.0), Color(0, 0, 0, 0.35))
-			for i in 6:
-				_m.poly(_ellipse(top - Vector2(0, i * 5.0), 14.0, 7.0), Color("3f6a8a").darkened(0.35 - i * 0.05))
-			_m.poly(_ellipse(top - Vector2(0, 27), 14.0, 7.0), Color("2c4a62"))
-			_m.poly(_ellipse(top - Vector2(0, 26), 11.5, 5.6), Color("7ab0cc") if full > 0.05 else Color("20303c"))
+			if art and Art.has("h_barrel/0"):
+				_prop_art("h_barrel/0", top)
+				if full > 0.05:
+					_m.poly(_ellipse(top - Vector2(0, 26), 11.0, 5.4), Color("7ab0cc"))
+					_m.line(top + Vector2(-6, -27), top + Vector2(1, -28), Color(1, 1, 1, 0.5), 1.2)
+			else:
+				_m.poly(_ellipse(top + Vector2(0, 1), 17.0, 8.0), Color(0, 0, 0, 0.35))
+				for i in 6:
+					_m.poly(_ellipse(top - Vector2(0, i * 5.0), 14.0, 7.0), Color("3f6a8a").darkened(0.35 - i * 0.05))
+				_m.poly(_ellipse(top - Vector2(0, 27), 14.0, 7.0), Color("2c4a62"))
+				_m.poly(_ellipse(top - Vector2(0, 26), 11.5, 5.6), Color("7ab0cc") if full > 0.05 else Color("20303c"))
+		"N" when art and Art.has("h_chest/0"):
+			_prop_art("h_chest/0", top)
 		"N":
 			_draw_box(cx, cy, 0.4, 20.0, Color("8a6238"))
 			_m.line(_iso_t(cx - 0.4, cy + 0.4) - Vector2(0, 14), _iso_t(cx + 0.4, cy + 0.4) - Vector2(0, 14), Color("4a3420"), 1.6)
 			_m.rect(Rect2(_iso_t(cx, cy + 0.4) - Vector2(2, 16), Vector2(4, 5)), Color("c9b060"))
 		"E":
-			_draw_box(cx, cy, 0.34, 46.0, Color("dfe3e4"))
-			_m.line(_iso_t(cx - 0.34, cy + 0.34) - Vector2(0, 30), _iso_t(cx + 0.34, cy + 0.34) - Vector2(0, 30), Color("8a9094"), 1.4)
+			if art and Art.has("h_fridge/0"):
+				_prop_art("h_fridge/0", top)
+			else:
+				_draw_box(cx, cy, 0.34, 46.0, Color("dfe3e4"))
+				_m.line(_iso_t(cx - 0.34, cy + 0.34) - Vector2(0, 30), _iso_t(cx + 0.34, cy + 0.34) - Vector2(0, 30), Color("8a9094"), 1.4)
 			_m.circle(_iso_t(cx + 0.2, cy + 0.34) - Vector2(0, 38), 1.5, Color("6fdc6f") if f.get("powered", false) else Color("5a3a36"))
 		"Z":
-			_draw_box(cx, cy, 0.4, 20.0, Color("4a5560"))
+			if art and Art.has("h_bank/0"):
+				_prop_art("h_bank/0", top)
+			else:
+				_draw_box(cx, cy, 0.4, 20.0, Color("4a5560"))
 			for k in 3:
 				var at := _iso_t(cx - 0.22 + k * 0.22, cy + 0.4) - Vector2(0, 11)
 				_m.line(at + Vector2(0, 5), at - Vector2(0, 5), Color("6fdc6f") if f.get("charge", 0.0) > BaseSim.BANK * (0.05 + k * 0.33) else Color("2a3036"), 2.6)
-			_m.line(top + Vector2(-9, -21), top + Vector2(-9, -26), Color("b0413a"), 3.0)
-			_m.line(top + Vector2(9, -21), top + Vector2(9, -26), Color("1c1d20"), 3.0)
+		"O" when art and Art.has("h_phono/0"):
+			_prop_art("h_phono/0", top)
+			if f.get("powered", false):
+				_m.circle(top + Vector2(15, -17), 1.4, Color("ffd27a"))
 		"O":
 			_draw_box(cx, cy, 0.36, 24.0, Color("6a4430"))
 			_m.poly(_ellipse(top - Vector2(0, 26), 13.0, 6.5), Color("16171a"))
@@ -4772,16 +4795,21 @@ func _draw_facility(cell: Vector2i, t: String) -> void:
 		"Y":
 			var a := _iso_t(cx - 0.4, cy - 0.1)
 			var b := _iso_t(cx + 0.4, cy - 0.1)
-			for q: Vector2 in [a, b]:
-				_m.line(q, q - Vector2(0, 40), Color("7d5a3a"), 3.0)
-			_m.line(a - Vector2(0, 39), b - Vector2(0, 39), Color("8a6a48"), 2.4)
+			var made := art and Art.has("h_rack/0")
+			if made:
+				_prop_art("h_rack/0", top)
+			else:
+				for q: Vector2 in [a, b]:
+					_m.line(q, q - Vector2(0, 40), Color("7d5a3a"), 3.0)
+				_m.line(a - Vector2(0, 39), b - Vector2(0, 39), Color("8a6a48"), 2.4)
 			var hung: Array = f.get("jobs", [])
 			for i in hung.size():
 				var at := a.lerp(b, (i + 0.7) / (Homestead.STACK + 0.4)) - Vector2(0, 38)
 				_m.line(at, at + Vector2(0, 13), Color("8a3a2a") if hung[i][0] in ["jerky", "driedfish"] else Color("c87a3a"), 4.0)
-			var jar := _iso_t(cx, cy + 0.22)
-			_m.poly(_ellipse(jar - Vector2(0, 7), 9.0, 9.0), Color("5a3226"))
-			_m.poly(_ellipse(jar - Vector2(0, 14), 7.0, 3.4), Color("7a4a36"))
+			if not made:
+				var jar := _iso_t(cx, cy + 0.22)
+				_m.poly(_ellipse(jar - Vector2(0, 7), 9.0, 9.0), Color("5a3226"))
+				_m.poly(_ellipse(jar - Vector2(0, 14), 7.0, 3.4), Color("7a4a36"))
 		"D":
 			if art:
 				_prop_art("s_D/0", top, Color.WHITE, Color("7f9a78") if f.get("resident", "") != "" else Color("85888c"))
@@ -4944,7 +4972,7 @@ func _draw_build_cursor() -> void:
 		col = Color(1.0, 0.75, 0.3, 0.6)
 	elif not player.hauling.is_empty():
 		col = Color(1, 1, 1, 0.45) if Movers.can_put(player) else Color(1.0, 0.3, 0.3, 0.4)
-	elif not player._has_cost(player.build_list()[player.build_index]["cost"]):
+	elif not Masonry.can(player, player.build_list()[player.build_index]["cost"]):
 		col = Color(1.0, 0.3, 0.3, 0.4)
 	var pts := PackedVector2Array([
 		_iso_t(cell.x, cell.y), _iso_t(cell.x + 1, cell.y),

@@ -6,6 +6,7 @@ extends RefCounted
 ## 지붕을 덮은 칸은 구역의 지붕 높이가 1이 돼서, 비를 피하고 그 위를 걸을 수 있어요.
 
 const NONE := Vector3i(-1, -1, -1)
+const WOOD := Color("a88256")
 const HIGH := 72.0                # 벽의 높이 (WorldMap.LOW_H와 같아요)
 const STUB := 13.0                # 안이 보이게 낮게 자른 벽의 높이
 const THICK := 0.05               # 벽 두께의 절반 (칸)
@@ -17,6 +18,13 @@ const PIECES := {
 	"door": {"name": "판자문", "hp": 170.0, "leaf": true},
 	"rail": {"name": "나무 울타리", "hp": 90.0, "see": true, "low": true}, "gate": {"name": "울타리 문", "hp": 80.0, "see": true, "low": true, "leaf": true},
 }
+## 집을 짓는 재료. hp, secs = 판자의 몇 배인지, burn = 불에 얼마나 상하는지 (1 = 다 탐), mend = 손보는 데 드는 것, back = 뜯어낸 벽에서 건지는 것
+const MATS := {
+	"wood": {"name": "판자", "hp": 1.0, "secs": 1.0, "burn": 1.0, "col": WOOD, "mend": {"plank": 1, "nails": 2}, "back": {"plank": 2, "nails": 2}},
+	"log": {"name": "통나무", "hp": 1.8, "secs": 1.5, "burn": 0.55, "col": Color("8a6544"), "mend": {"log": 1, "nails": 1}, "back": {"log": 1, "nails": 1}},
+	"brick": {"name": "벽돌", "hp": 3.4, "secs": 2.2, "burn": 0.0, "col": Color("a05a48"), "mend": {"brick": 2, "mortar": 1}, "back": {"brick": 4}},
+	"con": {"name": "콘크리트", "hp": 5.5, "secs": 2.8, "burn": 0.0, "col": Color("a3a39c"), "mend": {"mortar": 1}, "back": {"rebar": 1}},
+}
 const SECS := {"wall": 5.0, "window": 6.0, "door": 7.0, "rail": 2.5, "gate": 4.0, "floor": 3.0, "roof": 5.0, "stair": 9.0, "plate": 6.0, "M": 14.0}
 const ALL: Array[Dictionary] = [
 	{"id": "c:wall", "name": "판자벽", "cost": {"plank": 3, "nails": 4}, "zone": false, "desc": "바라보는 쪽 칸 끝에 세운다. 망치가 있어야 한다"},
@@ -27,9 +35,49 @@ const ALL: Array[Dictionary] = [
 	{"id": "c:stair", "name": "계단", "cost": {"plank": 6, "nails": 10}, "zone": false, "desc": "지붕을 덮은 칸에 놓으면 지붕 위로 걸어 올라간다"},
 	{"id": "c:rail", "name": "나무 울타리", "cost": {"plank": 1, "nails": 3}, "zone": false, "desc": "허리 높이. 뛰어넘을 수 있고, 너머로 때릴 수 있다"},
 	{"id": "c:gate", "name": "울타리 문", "cost": {"plank": 2, "nails": 3, "scrap": 1}, "zone": false, "desc": "울타리에 다는 문. 차도 드나든다"},
+	{"id": "c:wall.log", "name": "통나무벽", "cost": {"log": 2, "nails": 2}, "zone": false, "desc": "판자보다 훨씬 두껍다. 불이 붙어도 한 번은 버틴다"},
+	{"id": "c:window.log", "name": "창 낸 통나무벽", "cost": {"log": 2, "nails": 4}, "zone": false, "desc": "밖을 내다보고 쏠 수 있다"},
+	{"id": "c:door.log", "name": "통나무집 문", "cost": {"log": 1, "plank": 2, "nails": 6, "scrap": 1}, "zone": false, "desc": "통나무 문틀에 단 문"},
+	{"id": "c:roof.log", "name": "너와 지붕", "cost": {"log": 1, "nails": 6}, "zone": false, "desc": "통나무를 얇게 쪼개 비늘처럼 얹는다"},
+	{"id": "c:wall.brick", "name": "벽돌벽", "cost": {"brick": 6, "mortar": 1}, "zone": false, "desc": "불에 안 타고 오래 버틴다. 흙손이 있어야 쌓는다"},
+	{"id": "c:window.brick", "name": "창 낸 벽돌벽", "cost": {"brick": 5, "mortar": 1, "plank": 1}, "zone": false, "desc": "밖을 내다보고 쏠 수 있다"},
+	{"id": "c:door.brick", "name": "벽돌집 문", "cost": {"brick": 4, "mortar": 1, "plank": 2, "nails": 4}, "zone": false, "desc": "벽돌 문틀에 단 문"},
+	{"id": "c:floor.brick", "name": "벽돌 바닥", "cost": {"brick": 3, "sand": 1}, "zone": false, "desc": "모래를 깔고 벽돌을 맞춰 놓는다"},
+	{"id": "c:roof.brick", "name": "기와 지붕", "cost": {"rooftile": 4, "plank": 2, "nails": 4}, "zone": false, "desc": "구운 기와를 얹는다. 불똥이 튀어도 안 탄다"},
+	{"id": "c:wall.con", "name": "콘크리트벽", "cost": {"mortar": 3, "rebar": 1, "plank": 1}, "zone": false, "desc": "거푸집에 철근을 세우고 붓는다. 가장 단단하다"},
+	{"id": "c:window.con", "name": "창 낸 콘크리트벽", "cost": {"mortar": 3, "rebar": 1, "plank": 2}, "zone": false, "desc": "밖을 내다보고 쏠 수 있다"},
+	{"id": "c:door.con", "name": "콘크리트집 문", "cost": {"mortar": 2, "rebar": 1, "plank": 2, "nails": 4}, "zone": false, "desc": "콘크리트 문틀에 단 문"},
+	{"id": "c:floor.con", "name": "콘크리트 바닥", "cost": {"mortar": 2}, "zone": false, "desc": "평평하게 부어 굳힌다"},
+	{"id": "c:roof.con", "name": "슬래브 지붕", "cost": {"mortar": 3, "rebar": 2}, "zone": false, "desc": "평평한 옥상이 된다"},
 	{"id": "M", "name": "망루", "cost": {"plank": 8, "nails": 14, "rope": 1}, "zone": false, "desc": "사다리로 올라가 멀리 내다본다. 밑동을 두드리면 무너진다"},
 	{"id": "c:plate", "name": "철판 덧대기", "cost": {"steel": 1, "nails": 6}, "zone": false, "desc": "세워 둔 벽이나 문에 박는다. 훨씬 오래 버틴다"},
 ]
+
+
+## 목록의 이름을 [조각, 재료]로
+static func cut(id: String) -> Array[String]:
+	var a := id.trim_prefix("c:").split(".")
+	return [a[0], a[1] if a.size() > 1 else "wood"]
+
+
+## 벽이나 마루 한 조각의 재료
+static func mat_of(b: Dictionary) -> String:
+	return b.get("m", "wood")
+
+
+## 이 칸에 깐 것(floor, roof)의 재료. 안 깔았으면 ""
+static func laid(world: WorldMap, cell: Vector2i, id: String) -> String:
+	var v: Variant = world.slabs.get(cell, {}).get(id, "")
+	return v if v is String else "wood"
+
+
+## 목록에서 이 조각을 찾아요
+static func entry(id: String, m: String) -> Dictionary:
+	var want := "c:" + id + ("" if m == "wood" else "." + m)
+	for b: Dictionary in ALL:
+		if b["id"] == want:
+			return b
+	return {}
 
 
 # ---------------------------------------------------------------- 자리
@@ -62,11 +110,13 @@ static func facing(p: Player) -> Vector3i:
 
 
 static func name_of(world: WorldMap, e: Vector3i) -> String:
-	return PIECES[world.built[e]["id"]]["name"]
+	var b: Dictionary = world.built[e]
+	var one := entry(b["id"], mat_of(b))
+	return one["name"] if not one.is_empty() else PIECES[b["id"]]["name"]
 
 
 static func max_hp(b: Dictionary) -> float:
-	return PIECES[b["id"]]["hp"]
+	return PIECES[b["id"]]["hp"] * MATS[mat_of(b)]["hp"]
 
 
 ## 문짝이 달린 변의 문 칸. 문이 아니면 (-1, -1)
@@ -124,7 +174,7 @@ static func ground_of(world: WorldMap, cell: Vector2i, tile: String) -> String:
 # ---------------------------------------------------------------- 짓기
 
 ## 지금 바라보는 데에 id를 지을 수 없는 까닭. 지을 수 있으면 ""
-static func why_not(p: Player, id: String) -> String:
+static func why_not(p: Player, id: String, swap := false) -> String:
 	var world := p.world
 	var here := world.cell_of(p.position)
 	var front := here + p.facing
@@ -137,13 +187,13 @@ static func why_not(p: Player, id: String) -> String:
 			return "남의 터에는 지을 수 없다"
 	var t := world.tile_at(front)
 	if PIECES.has(id):
-		if world.built.has(key(here, p.facing)) or world.barred(here, p.facing):
+		if not swap and (world.built.has(key(here, p.facing)) or world.barred(here, p.facing)):
 			return "이미 막혀 있다"
 		if world.parked.has(here) or world.parked.has(front):
 			return "차가 걸린다"
 		if not WorldMap.GROUND.contains(world.tile_at(here)) and world.tile_at(here) != "d" or " ~HT".contains(t):
 			return "여기에는 지을 수 없다"
-		if PIECES[id].has("leaf") and _leaf_spot(world, here, p.facing).x < 0:
+		if not swap and PIECES[id].has("leaf") and _leaf_spot(world, here, p.facing).x < 0:
 			return "문이 드나들 자리가 막혀 있다"
 		if _in_the_way(p, key(here, p.facing)):
 			return "누가 서 있어서 지을 수 없다"
@@ -153,14 +203,16 @@ static func why_not(p: Player, id: String) -> String:
 	var s: Dictionary = world.slabs.get(front, {})
 	match id:
 		"floor":
-			if s.has("floor"):
+			if s.has("floor") and not swap:
 				return "이미 마루가 깔려 있다"
-			if not world.is_open(front) or world.things_on(front) or world.parked.has(front):
+			if not swap and not world.is_open(front) or world.things_on(front) or world.parked.has(front):
 				return "여기에는 마루를 깔 수 없다"
 		"M":
 			if not world.is_open(front) or world.things_on(front) or world.parked.has(front) or s.has("roof"):
 				return "여기에는 망루를 세울 수 없다"
 		"roof":
+			if swap:
+				return ""
 			if s.has("roof"):
 				return "이미 지붕이 덮여 있다"
 			if world.roof_of(front) > 0 or not (WorldMap.GROUND + "du").contains(t) and not world.facilities.has(front) or world.deck_at(front) > 0:
@@ -201,12 +253,14 @@ static func touching(e: Vector3i, pos: Vector2, r: float) -> bool:
 
 ## B로 고른 것을 바라보는 데에 지어요
 static func build(p: Player, item: Dictionary) -> void:
-	var id: String = String(item["id"]).trim_prefix("c:")
+	var id := cut(item["id"])[0]
+	var m := cut(item["id"])[1]
 	var world := p.world
 	if p.busy_hands():
 		return
-	if not Bench.has_tool(p, "hammer"):
-		p.message.emit("망치가 있어야 한다")
+	var tool := "trowel" if m in ["brick", "con"] else "hammer"
+	if not Bench.has_tool(p, tool):
+		p.message.emit("망치가 있어야 한다" if tool == "hammer" else "흙손이 있어야 한다")
 		return
 	var here := world.cell_of(p.position)
 	var dir := p.facing
@@ -214,37 +268,54 @@ static func build(p: Player, item: Dictionary) -> void:
 	if id == "plate":
 		_plate(p, item, e)
 		return
-	if world.built.has(e) and PIECES.has(id):
+	var old: Dictionary = world.built.get(e, {}) if PIECES.has(id) else {}
+	if not old.is_empty() and old["id"] == id and mat_of(old) == m:
 		_mend(p, e)
 		return
-	if _pry(p, id, here + dir):
+	# 다른 재료나 다른 조각으로 짚으면 그 자리에서 바꿔요
+	var swap := not old.is_empty() or id in ["floor", "roof"] and not laid(world, here + dir, id) in ["", m] and not world.barred(here, dir)
+	if not swap and _pry(p, id, here + dir):
 		return
-	var why := why_not(p, id)
-	if why == "" and not p._has_cost(item["cost"]):
+	var why := why_not(p, id, swap)
+	if why == "" and not Masonry.can(p, item["cost"]):
 		why = "재료가 모자란다 (%s 필요)" % p.cost_text(item["cost"])
 	if why != "":
 		p.message.emit(why)
 		return
-	p.begin_chore(SECS[id] * p.perk_f("build_time", 1.0), func() -> void:
-		var no := why_not(p, id) if p.facing == dir and world.cell_of(p.position) == here else "자리에서 벗어났다"
-		if no != "" or not p._has_cost(item["cost"]):
+	p.begin_chore(SECS[id] * MATS[m]["secs"] * p.perk_f("build_time", 1.0), func() -> void:
+		var no := why_not(p, id, swap) if p.facing == dir and world.cell_of(p.position) == here else "자리에서 벗어났다"
+		if no != "" or not Masonry.can(p, item["cost"]):
 			p.message.emit(no if no != "" else "재료가 모자란다")
 			return
-		p._pay(item["cost"])
+		Masonry.pay(p, item["cost"])
 		if PIECES.has(id):
-			raise(world, here, dir, id)
+			if swap and world.built.has(e):
+				_salvage(p, world.built[e])
+				pull(world, e, false)
+				if PIECES[id].has("leaf") and _leaf_spot(world, here, dir).x < 0:
+					_let_fall(world, sides(e))
+					return
+			raise(world, here, dir, id, m)
+			if swap:
+				_let_fall(world, sides(e))
 			_step_back(p, e)
 		elif id == "M":
 			world.place_facility(here + dir, "M")
 			world.facilities[here + dir]["rot"] = 0 if dir.y != 0 else 1
 		else:
-			lay(world, here + dir, id, WorldMap.DIRS.find(dir))
-		_noise(p), "hammer")
+			if swap:
+				_salvage(p, {"id": id, "m": laid(world, here + dir, id), "hp": 1.0, "plate": 0.0})
+				world.slabs[here + dir][id] = true if m == "wood" else m
+				_changed(world, Vector3i(here.x + dir.x, here.y + dir.y, 0))
+			else:
+				lay(world, here + dir, id, WorldMap.DIRS.find(dir), m)
+		_noise(p, m), "squeak" if tool == "trowel" else "hammer")
 
 
-static func _noise(p: Player) -> void:
-	p.world.make_noise(p.position, Player.NOISE_BUILD * p.perk_f("build_noise", 1.0))
-	Sfx.play("hammer")
+static func _noise(p: Player, m := "wood") -> void:
+	var soft := m in ["brick", "con"]                # 못질보다 조용해요
+	p.world.make_noise(p.position, Player.NOISE_BUILD * (0.5 if soft else 1.0) * p.perk_f("build_noise", 1.0))
+	Sfx.play("clack" if soft else "hammer")
 	p.gain_tree_xp("engineer", 6.0)
 
 
@@ -257,24 +328,37 @@ static func _step_back(p: Player, e: Vector3i) -> void:
 	p.position = p.position.clamp(c - Vector2(room, room), c + Vector2(room, room))
 
 
-## 상한 벽을 손봐요: 판자 하나와 못 두 개
+## 뜯어낸 벽에서 건지는 것
+static func _salvage(p: Player, b: Dictionary) -> void:
+	if b["plate"] > PLATE * 0.5:
+		p.add_item("steel", 1)
+	var whole: bool = b["hp"] > max_hp(b) * 0.5 if PIECES.has(b["id"]) else false
+	var back: Dictionary = MATS[mat_of(b)]["back"]
+	for item: String in back:
+		var n: int = back[item]
+		if item in ["plank", "brick"] and (not whole or PIECES.get(b["id"], {}).has("low")):
+			n = maxi(1, n / 2)
+		p.add_item(item, n)
+
+
+## 상한 벽을 손봐요: 판자벽이면 판자 하나와 못 두 개
 static func _mend(p: Player, e: Vector3i) -> void:
 	var b: Dictionary = p.world.built[e]
 	if b["hp"] >= max_hp(b) - 0.5:
 		p.message.emit("%s은(는) 멀쩡하다" % name_of(p.world, e))
 		return
-	var cost := {"plank": 1, "nails": 2}
-	if not p._has_cost(cost):
+	var cost: Dictionary = MATS[mat_of(b)]["mend"]
+	if not Masonry.can(p, cost):
 		p.message.emit("손보려면 %s이(가) 있어야 한다" % p.cost_text(cost))
 		return
 	p.begin_chore(3.0, func() -> void:
-		if p.world.built.get(e, {}) != b or not p._has_cost(cost):
+		if p.world.built.get(e, {}) != b or not Masonry.can(p, cost):
 			return
-		p._pay(cost)
+		Masonry.pay(p, cost)
 		b["hp"] = minf(max_hp(b), b["hp"] + max_hp(b) * 0.6)
 		p.world.touch(Vector2i(e.x, e.y))
 		p.world.changed.emit()
-		_noise(p), "hammer")
+		_noise(p, mat_of(b)), "hammer")
 
 
 static func _plate(p: Player, item: Dictionary, e: Vector3i) -> void:
@@ -285,13 +369,13 @@ static func _plate(p: Player, item: Dictionary, e: Vector3i) -> void:
 	if b["plate"] >= PLATE - 0.5:
 		p.message.emit("이미 철판이 덮여 있다")
 		return
-	if not p._has_cost(item["cost"]):
+	if not Masonry.can(p, item["cost"]):
 		p.message.emit("재료가 모자란다 (%s 필요)" % p.cost_text(item["cost"]))
 		return
 	p.begin_chore(SECS["plate"], func() -> void:
-		if not p.world.built.has(e) or not p._has_cost(item["cost"]):
+		if not p.world.built.has(e) or not Masonry.can(p, item["cost"]):
 			return
-		p._pay(item["cost"])
+		Masonry.pay(p, item["cost"])
 		p.world.built[e]["plate"] = PLATE
 		p.world.touch(Vector2i(e.x, e.y))
 		p.world.changed.emit()
@@ -312,9 +396,16 @@ static func _pry(p: Player, id: String, cell: Vector2i) -> bool:
 	p.begin_chore(2.5, func() -> void:
 		if not p.world.slabs.get(cell, {}).has(id):
 			return
+		var m := laid(p.world, cell, id) if id != "stair" else "wood"
 		strip(p.world, cell, id)
-		p.add_item("plank", {"floor": 1, "roof": 1, "stair": 3}[id])
-		_noise(p), "creak")
+		match m:
+			"wood": p.add_item("plank", {"floor": 1, "roof": 1, "stair": 3}[id])
+			"log": p.add_item("plank", 1)
+			"brick": p.add_item("brick" if id == "floor" else "rooftile", 2)
+			"con":
+				if id == "roof":
+					p.add_item("rebar", 1)
+		_noise(p, m), "creak")
 	return true
 
 
@@ -325,15 +416,10 @@ static func tear(p: Player) -> bool:
 		return false
 	if p.busy_hands():
 		return true
-	p.begin_chore(3.0, func() -> void:
+	p.begin_chore(3.0 * MATS[mat_of(p.world.built[e])]["secs"], func() -> void:
 		if not p.world.built.has(e):
 			return
-		var b: Dictionary = p.world.built[e]
-		var whole: bool = b["hp"] > max_hp(b) * 0.5
-		if b["plate"] > PLATE * 0.5:
-			p.add_item("steel", 1)
-		p.add_item("plank", (1 if PIECES[b["id"]].has("low") else 2) if whole else 1)
-		p.add_item("nails", 2)
+		_salvage(p, p.world.built[e])
 		pull(p.world, e)
 		_noise(p), "creak")
 	return true
@@ -342,9 +428,11 @@ static func tear(p: Player) -> bool:
 # ---------------------------------------------------------------- 지도에 적기
 
 ## 변에 벽을 세워요
-static func raise(world: WorldMap, here: Vector2i, dir: Vector2i, id: String) -> void:
+static func raise(world: WorldMap, here: Vector2i, dir: Vector2i, id: String, m := "wood") -> void:
 	var e := key(here, dir)
-	var b := {"id": id, "hp": float(PIECES[id]["hp"]), "plate": 0.0}
+	var b := {"id": id, "hp": float(PIECES[id]["hp"]) * float(MATS[m]["hp"]), "plate": 0.0}
+	if m != "wood":
+		b["m"] = m
 	if PIECES[id].has("leaf"):
 		var at := _leaf_spot(world, here, dir)
 		b["at"] = at
@@ -361,8 +449,8 @@ static func raise(world: WorldMap, here: Vector2i, dir: Vector2i, id: String) ->
 	_changed(world, e)
 
 
-## 변의 벽을 없애요
-static func pull(world: WorldMap, e: Vector3i) -> void:
+## 변의 벽을 없애요. fall = 받치던 지붕도 내려앉아요
+static func pull(world: WorldMap, e: Vector3i, fall := true) -> void:
 	var b: Dictionary = world.built.get(e, {})
 	if b.is_empty():
 		return
@@ -377,7 +465,8 @@ static func pull(world: WorldMap, e: Vector3i) -> void:
 		world.door_hp.erase(at)
 	world.bar(Vector2i(e.x, e.y), e.z, false)
 	_changed(world, e)
-	_let_fall(world, sides(e))
+	if fall:
+		_let_fall(world, sides(e))
 
 
 static func _wake(world: WorldMap, e: Vector3i) -> void:
@@ -400,15 +489,15 @@ static func _changed(world: WorldMap, e: Vector3i) -> void:
 
 
 ## 칸에 마루, 지붕, 계단을 놓아요
-static func lay(world: WorldMap, cell: Vector2i, id: String, rot := 0) -> void:
+static func lay(world: WorldMap, cell: Vector2i, id: String, rot := 0, m := "wood") -> void:
 	var s: Dictionary = world.slabs.get_or_add(cell, {})
 	match id:
 		"floor":
 			s["t"] = world.tile_at(cell)
-			s["floor"] = true
+			s["floor"] = true if m == "wood" else m
 			world.set_tile(cell, "f")
 		"roof":
-			s["roof"] = true
+			s["roof"] = true if m == "wood" else m
 			world.set_roof(cell, 1)
 		"stair":
 			s["stair"] = rot
@@ -497,6 +586,8 @@ static func _let_fall(world: WorldMap, near: Array) -> void:
 	world.roof_fell.emit(fell)
 
 
+static var dust := WOOD              # 방금 무너진 벽의 가루 색
+
 ## 벽이 맞았어요. 철판부터 상해요. 무너졌으면 true
 static func hit(world: WorldMap, e: Vector3i, amount: float) -> bool:
 	var b: Dictionary = world.built.get(e, {})
@@ -511,6 +602,7 @@ static func hit(world: WorldMap, e: Vector3i, amount: float) -> bool:
 		world.built_rev += 1
 	if b["hp"] > 0.0:
 		return false
+	dust = MATS[mat_of(b)]["col"]
 	pull(world, e)
 	world.wall_broken.emit(e)
 	return true
@@ -523,14 +615,14 @@ static func shake(world: WorldMap, at: Vector2, r: float, amount: float) -> void
 			hit(world, e, amount)
 
 
-## 불이 이 칸에서 다 탔어요. 철판을 댄 벽은 살아남아요
+## 불이 이 칸에서 다 탔어요. 철판을 댄 벽은 살아남고, 벽돌과 콘크리트는 안 타요
 static func burn(world: WorldMap, cell: Vector2i) -> void:
 	for dir in WorldMap.DIRS:
 		var e := key(cell, dir)
 		if world.built.has(e) and world.built[e]["plate"] <= 0.0:
-			hit(world, e, 999.0)
+			hit(world, e, max_hp(world.built[e]) * float(MATS[mat_of(world.built[e])]["burn"]) * 1.01)
 	for id in ["stair", "roof", "floor"]:
-		if world.slabs.get(cell, {}).has(id) and (id != "floor" or world.tile_at(cell) == "f"):
+		if world.slabs.get(cell, {}).has(id) and (id == "stair" or MATS[laid(world, cell, id)]["burn"] > 0.0) and (id != "floor" or world.tile_at(cell) == "f"):
 			strip(world, cell, id)
 
 
@@ -597,7 +689,14 @@ static func write(world: WorldMap, s: Sector) -> Dictionary:
 	for e: Vector3i in world.built:
 		if s.has(Vector2i(e.x, e.y)):
 			var b: Dictionary = world.built[e]
-			walls.append([e.x, e.y, e.z, b["id"], b["hp"], b["plate"]] + ([b["at"].x, b["at"].y, b["t"]] if b.has("at") else []))
+			var one: Array = [e.x, e.y, e.z, b["id"], b["hp"], b["plate"]] + ([b["at"].x, b["at"].y, b["t"]] if b.has("at") else [])
+			var more := {}
+			for k: String in b:
+				if not k in ["id", "hp", "plate", "at", "t"]:
+					more[k] = b[k]
+			if not more.is_empty():
+				one.append(more)
+			walls.append(one)
 	var flat: Array = []
 	for c: Vector2i in world.slabs:
 		if s.has(c):
@@ -613,7 +712,10 @@ static func read(d: Dictionary) -> Dictionary:
 	var walls := {}
 	for a: Array in d.get("walls", []):
 		var b := {"id": String(a[3]), "hp": float(a[4]), "plate": float(a[5])}
-		if a.size() > 6:
+		if a[-1] is Dictionary:               # 재료처럼 나중에 생긴 것들
+			for k: String in a[-1]:
+				b[k] = a[-1][k]
+		if a.size() > 7:
 			b["at"] = Vector2i(int(a[6]), int(a[7]))
 			b["t"] = String(a[8])
 		walls[Vector3i(int(a[0]), int(a[1]), int(a[2]))] = b
@@ -746,21 +848,22 @@ static func _bar(v: IsoView, e: Vector3i, u0: float, u1: float, w0: float, w1: f
 		v._slab(e.x + w0, e.y + u0, e.x + w1, e.y + u1, z0, z1, col)
 
 
-const WOOD := Color("a88256")
-
 ## 벽 한 토막. inside = 앞면이 집 안쪽이에요 (기둥이 보여요). alpha < 1이면 지을 자리를 보여 주는 그림
 static func draw_piece(v: IsoView, e: Vector3i, b: Dictionary, tall: bool, inside: bool, alpha := 1.0, ghost := Color.WHITE) -> void:
 	var kind: Dictionary = PIECES[b["id"]]
 	var m := v._m
 	var dim := 0.0 if e.z == 0 else 0.24
-	var hurt := clampf(1.0 - float(b["hp"]) / float(kind["hp"]), 0.0, 1.0)
+	var mat := mat_of(b)
+	var base: Color = MATS[mat]["col"]
+	var pre := "own_" if mat == "wood" else "own_%s_" % mat
+	var hurt := clampf(1.0 - float(b["hp"]) / max_hp(b), 0.0, 1.0)
 	var tint := Color(ghost.darkened(dim + floorf(hurt * 3.0) * 0.07), alpha)
-	var wood := Color(WOOD.lerp(ghost, 0.4 if alpha < 1.0 else 0.0).darkened(dim), alpha)
+	var wood := Color(base.lerp(ghost, 0.4 if alpha < 1.0 else 0.0).darkened(dim), alpha)
 	var foot := _p(v, e, 0.0 if e.z == 0 else 1.0, THICK)
 	var slope := 0.5 if e.z == 0 else -0.5
 	var salt := Region._hash(e.x * 3 + 1, e.y * 5 + e.z)
 	var plated: bool = b["plate"] > 0.0
-	if not Art.ready() or not Art.has("own_wall_0"):
+	if not Art.ready() or not Art.has(pre + "wall_0"):
 		_bar(v, e, 0.0, 1.0, -THICK, THICK, 0.0, (30.0 if kind.has("low") else HIGH) if tall else STUB, wood)
 		return
 	var shut := not b.has("at") or v.world.tile_at(b["at"]) != "o"
@@ -791,23 +894,23 @@ static func draw_piece(v: IsoView, e: Vector3i, b: Dictionary, tall: bool, insid
 				_bar(v, e, 0.04, 0.96, THICK, THICK + 0.02, 0.0, STUB - 1.0, Color("9298a0"))
 		return
 	if b["id"] == "door":
-		var art := Art.at("own_studs_0" if inside else "own_wall_%d" % (salt & 3))
+		var art := Art.at(pre + "studs_0" if inside else pre + "wall_%d" % (salt & 3))
 		m.face(art, foot, slope, 0.0, 0.0, tint, 0.0, 0.17)
 		m.face(art, foot, slope, 32.0 * 0.83, 0.0, tint, 0.83, 1.0)
 		if not shut:                       # 열린 문 너머는 어두워요
 			var far := foot + Vector2(32.0 * 0.83, 32.0 * 0.83 * slope)
 			var near := foot + Vector2(32.0 * 0.17, 32.0 * 0.17 * slope)
 			m.poly(PackedVector2Array([near + Vector2(0, -62), far + Vector2(0, -62), far, near]), Color(0.05, 0.045, 0.04, 0.35 * alpha))
-		var lintel := Art.at("own_wall_%d" % (salt & 3))
+		var lintel := Art.at(pre + "wall_%d" % (salt & 3))
 		_top_strip(m, lintel, foot, slope, 10.0, tint)
 		if shut:
 			m.face(Art.at("own_leaf"), foot, slope, 5.5, 0.0, tint)
 			if plated:
 				m.face(Art.at("own_leafplate"), foot, slope, 5.5, 0.0, tint)
 		else:
-			_bar(v, e, 0.17, 0.22, 0.0, 0.62, 0.0, 61.0, wood.darkened(0.08))
+			_bar(v, e, 0.17, 0.22, 0.0, 0.62, 0.0, 61.0, Color(WOOD.darkened(dim + 0.08), alpha))
 	else:
-		var name := "own_window_%d" % (salt & 1) if b["id"] == "window" else ("own_studs_%d" % (salt & 1) if inside else "own_wall_%d" % (salt & 3))
+		var name := pre + ("window_%d" % (salt & 1) if b["id"] == "window" else ("studs_%d" % (salt & 1) if inside else "wall_%d" % (salt & 3)))
 		if b["id"] == "window" and not inside:
 			var a := foot + Vector2(8.0, 8.0 * slope)
 			m.poly(PackedVector2Array([a + Vector2(0, -55), a + Vector2(16, 16 * slope - 55), a + Vector2(16, 16 * slope - 31), a + Vector2(0, -31)]), Color(0.05, 0.045, 0.04, 0.45 * alpha))
@@ -826,7 +929,7 @@ static func draw_piece(v: IsoView, e: Vector3i, b: Dictionary, tall: bool, insid
 	var q0 := _p(v, e, 1.0, -THICK)
 	var q1 := _p(v, e, 1.0, THICK)
 	m.poly(PackedVector2Array([q1 + up, q0 + up, q0, q1]), Color(wood.darkened(0.3 if e.z == 0 else 0.1), alpha))
-	m.poly(PackedVector2Array([_p(v, e, -THICK, -THICK) + up, _p(v, e, 1.0 + THICK, -THICK) + up, _p(v, e, 1.0 + THICK, THICK) + up, _p(v, e, -THICK, THICK) + up]), Color(WOOD.lightened(0.12), alpha))
+	m.poly(PackedVector2Array([_p(v, e, -THICK, -THICK) + up, _p(v, e, 1.0 + THICK, -THICK) + up, _p(v, e, 1.0 + THICK, THICK) + up, _p(v, e, -THICK, THICK) + up]), Color(base.lightened(0.12), alpha))
 
 
 ## 그림의 위쪽 tall만큼만 (문 위의 벽)
@@ -840,10 +943,12 @@ static func _top_strip(m: IsoView.Mesh2, e: Array, foot: Vector2, slope: float, 
 ## 마루 한 칸 (땅과 같이 그려요)
 static func draw_floor(v: IsoView, x: int, y: int, pts: PackedVector2Array) -> void:
 	var tint := Color("d8d0c4") if v.world.slabs.get(Vector2i(x, y), {}).has("roof") else Color.WHITE
-	if Art.ready() and Art.has("own_floor_0"):
-		_lay_art(v._m, "own_floor_%d" % (Region._hash(x, y) % 3), pts, tint)
+	var mat := laid(v.world, Vector2i(x, y), "floor")
+	var name := ("own_floor_%d" if mat in ["", "wood", "log"] else "own_%s_floor_%%d" % mat) % (Region._hash(x, y) % 3)
+	if Art.ready() and Art.has(name):
+		_lay_art(v._m, name, pts, tint)
 	else:
-		v._m.poly(pts, WOOD * tint)
+		v._m.poly(pts, MATS.get(mat, MATS["wood"])["col"] * tint)
 
 
 static func _lay_art(m: IsoView.Mesh2, name: String, pts: PackedVector2Array, tint: Color) -> void:
@@ -868,15 +973,17 @@ static func draw_cell(v: IsoView, look: Look, cell: Vector2i) -> void:
 		var y := cell.y
 		var pts := PackedVector2Array([v._iso_t(x, y) + up, v._iso_t(x + 1, y) + up, v._iso_t(x + 1, y + 1) + up, v._iso_t(x, y + 1) + up])
 		var tint := Color(Color.WHITE.lerp(Color("eef3f8"), v.world.drift * 0.8), alpha)
-		var lip := Color(WOOD.darkened(0.3), alpha)
+		var mat := laid(v.world, cell, "roof")
+		var lip := Color((MATS[mat]["col"] as Color).darkened(0.3), alpha)
+		var slate := ("own_roof_%d" if mat == "wood" else "own_%s_roof_%%d" % mat) % (Region._hash(x, y) % 3)
 		if s.has("stair"):
 			# 계단이 올라오는 구멍
 			v._m.poly(pts, Color(0.06, 0.05, 0.045, 0.55 * alpha))
 			for i in 4:
 				v._m.line(pts[i], pts[(i + 1) % 4], Color(WOOD.darkened(0.15), alpha), 3.0)
 			v._prop_art("o_stair/%d" % [0, 2, 3, 1][int(s["stair"])], v._iso_t(x + 0.5, y + 0.5), Color(1, 1, 1, alpha))
-		elif Art.ready() and Art.has("own_roof_0"):
-			_lay_art(v._m, "own_roof_%d" % (Region._hash(x, y) % 3), pts, tint)
+		elif Art.ready() and Art.has(slate):
+			_lay_art(v._m, slate, pts, tint)
 			if v.world.drift > 0.1:
 				v._m.poly(pts, Color(0.93, 0.96, 1.0, minf(0.85, v.world.drift) * alpha))
 		else:
@@ -901,16 +1008,17 @@ static func draw_ghost(v: IsoView, item: Dictionary) -> bool:
 	var id: String = item["id"]
 	if not id.begins_with("c:") and id != "M" or v.player.level > 0:
 		return false
-	id = id.trim_prefix("c:")
+	var m := cut(id)[1]
+	id = cut(id)[0]
 	var p := v.player
 	var here := v.world.cell_of(p.position)
 	var e := key(here, p.facing)
 	var front := here + p.facing
 	var had: bool = v.world.built.has(e) and (id == "plate" or PIECES.has(id)) or v.world.slabs.get(front, {}).has(id)
-	var ok: bool = p._has_cost(item["cost"]) and (had or id != "plate" and why_not(p, id) == "")
+	var ok: bool = Masonry.can(p, item["cost"]) and (had or id != "plate" and why_not(p, id) == "")
 	var col := Color(1.0, 0.75, 0.3) if had else (Color("dff2df") if ok else Color(1.0, 0.45, 0.4))
 	if PIECES.has(id) and not had:
-		draw_piece(v, e, {"id": id, "hp": PIECES[id]["hp"], "plate": 0.0}, true, false, 0.45, col)
+		draw_piece(v, e, {"id": id, "hp": PIECES[id]["hp"] * MATS[m]["hp"], "plate": 0.0, "m": m}, true, false, 0.45, col)
 		return true
 	var up := Vector2(0, -HIGH if id == "roof" else 0.0)
 	var pts := PackedVector2Array([v._iso_t(front.x, front.y) + up, v._iso_t(front.x + 1, front.y) + up, v._iso_t(front.x + 1, front.y + 1) + up, v._iso_t(front.x, front.y + 1) + up])

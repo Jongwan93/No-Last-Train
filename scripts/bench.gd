@@ -37,7 +37,7 @@ const BINDS := {
 const TOOLS := {
 	"hammer": {"name": "망치", "any": ["w:hammer", "w:sledge", "w:maul"]}, "press": {"name": "탄약 틀", "any": ["press"]}, "welder": {"name": "용접기", "any": ["welder"]},
 	"axe": {"name": "도끼", "any": ["w:axe", "w:hatchet", "w:tomahawk", "w:fireaxe"]}, "whetstone": {"name": "숫돌", "any": ["whetstone"]}, "sew": {"name": "반짇고리", "any": ["sewkit"]}, "cut": {"name": "가위나 칼", "any": ["scissors", "w:knife", "w:scrapblade"]}, "shave": {"name": "면도기나 칼", "any": ["razor", "w:knife"]}, "blade": {"name": "깎을 날", "any": ["w:knife", "w:machete", "w:hatchet", "w:axe", "w:scrapblade", "w:tomahawk", "w:katana", "saw"]},
-	"wrench": {"name": "렌치", "any": ["wrench"]}, "pry": {"name": "지렛대나 렌치", "any": ["wrench", "w:crowbar", "w:pipe", "w:hatchet", "w:maul"]},
+	"shovel": {"name": "삽", "any": ["w:shovel"]}, "trowel": {"name": "흙손", "any": ["trowel"]}, "wrench": {"name": "렌치", "any": ["wrench"]}, "pry": {"name": "지렛대나 렌치", "any": ["wrench", "w:crowbar", "w:pipe", "w:hatchet", "w:maul"]},
 }
 
 ## 덧붙이기: [드는 것, 연장, 붙이는 방법, 시간, 소리, 퍼지는 거리]
@@ -77,6 +77,11 @@ const SHAFTS := [
 
 ## 재료: [만드는 것, 수, 드는 것, 연장, 작업대, 시간, 소리, 설명]
 const MATERIALS := [
+	["mortar", 8, {"cement": 1, "sand": 3}, [], false, 8.0, "rustle", "시멘트와 모래에 물을 부어 갠다. 벽돌 사이에 바르고 거푸집에 붓는다"],
+	["mortar", 4, {"lime": 1, "sand": 2}, [], false, 8.0, "rustle", "시멘트가 없으면 석회로도 된다"],
+	["mortar", 1, {"clay": 2, "sand": 1}, [], false, 7.0, "rustle", "진흙과 모래로 갠 흙반죽. 옛날 집은 이걸로 쌓았다"],
+	["trowel", 1, {"scrap": 1, "plank": 1}, ["hammer"], false, 9.0, "hammer", "쇠판을 두드려 펴고 손잡이를 박는다"],
+	["rebar", 1, {"scrap": 3}, ["hammer"], true, 9.0, "hammer", "고철을 길게 두드려 편다"],
 	["nails", 10, {"scrap": 1}, ["hammer"], false, 7.0, "hammer", "고철을 두드려 가늘게 편다"],
 	["spike", 4, {"scrap": 2}, ["hammer"], true, 9.0, "hammer", "굵은 철근 토막을 뾰족하게 두드린다"],
 	["barbwire", 1, {"wire": 2}, ["pry"], false, 8.0, "squeak", "철사를 꼬아 가시를 세운다"],

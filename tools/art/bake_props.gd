@@ -1,5 +1,5 @@
 extends SceneTree
-## 가구, 탈것, 시설 그림을 구워요.  godot --path . -s <이 파일의 전체 경로> -- 저장할폴더 [furn | veh | site | trace | plant | town | street | ride]
+## 가구, 탈것, 시설 그림을 구워요.  godot --path . -s <이 파일의 전체 경로> -- 저장할폴더 [furn | veh | site | trace | plant | town | street | ride | hand | home]
 ## 조각 하나 = [u0, v0, u1, v1, z0, z1, 색, 재질, 둥글기, 모양, 앞뒤로 좁아짐, 앞으로 밀림, 좌우로 좁아짐]
 ##   u = 벽을 따라 가로(0~1), v = 벽에서 방 안쪽으로(0~1), z = 높이(픽셀. 사람 키가 52쯤)
 ##   재질: 1 나무, 2 쇠, 3 천, 4 유리, 5 풀, 6 칠(게임에서 색을 곱해요), 7 빛, 8 그 밖, 9 천 (게임에서 색을 곱해요), 10 정해진 색의 칠, 11 얼룩무늬, 12 쌓은 돌, 13 지붕 기와, 14 바위
@@ -90,9 +90,9 @@ func _initialize() -> void:
 				await _whole(id, all[id], town.SIZE[id], 2 if id in town.TURN else 1, made.WING.get(id, 0) if "WING" in made else 0)
 		quit()
 		return
-	if part == "hand":
+	if part in ["hand", "home"]:
 		# 손으로 지은 것들. own.py가 한 장에 모아요
-		var made: Dictionary = load(get_script().resource_path.get_base_dir() + "/hand_props.gd").new().hand()
+		var made: Dictionary = load(get_script().resource_path.get_base_dir() + "/%s_props.gd" % part).new().call(part)
 		_far = 9.0
 		_spin = true                   # 둥근 막대도 함께 돌려요
 		for id: String in made:

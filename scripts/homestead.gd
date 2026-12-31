@@ -18,6 +18,7 @@ const BLANK := {
 	"Q": {"type": "Q", "heat": 0, "at": 0.0},                       # 모닥불 (woods.gd). at = 마지막으로 셈한 때
 	"I": {"type": "I", "rot": 0},                                  # 천막
 	"Y": {"type": "Y", "jobs": []},                                 # 건조대와 장독. jobs = [[만들 것, 수, 다 되는 때]]
+	"U": Fixture.BLANK,                                            # 벽돌 가마를 비롯한 여러 장치 (fixture.gd)
 }
 const HOLDS := {"N": 120.0, "E": 45.0}          # 들어가는 무게 (kg)
 const BARREL := 24.0              # 빗물통에 차는 물 (병)
@@ -580,11 +581,12 @@ class Chest extends RefCounted:
 
 
 func to_save() -> Dictionary:
-	return {"tapped": tapped, "picked": Woods.save_picked(world)}
+	return {"tapped": tapped, "picked": Woods.save_picked(world), "dug": Masonry.write(world)}
 
 
 func from_save(d: Dictionary) -> void:
 	Woods.load_picked(world, d.get("picked", []))
+	Masonry.read(world, d.get("dug", []))
 	tapped = {}
 	for k: String in d.get("tapped", {}):
 		tapped[k] = int(d["tapped"][k])

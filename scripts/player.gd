@@ -489,6 +489,7 @@ func _process(delta: float) -> void:
 				"M": hint = "망루   X: 철거"
 				"Q": hint = "E: %s   X: 치우기" % Woods.fire_word(world.facilities.get(near_cell, {}))
 				"I": hint = "E: 들어가 눕기   X: 걷기"
+				"U": hint = Fixture.hint(self)
 				"":
 					if near_pet != null:
 						hint = get_tree().get_first_node_in_group("ranch").touch_hint(near_pet)
@@ -505,7 +506,9 @@ func _process(delta: float) -> void:
 					elif near_door.x >= 0 and not world.broken_doors.has(near_door):
 						hint = "E: 문 닫기" if world.tile_at(near_door) == "o" else "E: 문 열기"
 					else:
-						hint = Lumber.hint(self) if Lumber.hint(self) != "" else Woods.hint(self)
+						hint = Lumber.hint(self) if Lumber.hint(self) != "" else Masonry.hint(self)
+						if hint == "":
+							hint = Woods.hint(self)
 		if near_kind == "" and near_vehicle == null and near_pet == null and Snares.near(self) != Snares.NONE:
 			hint += ("   " if hint != "" else "") + "X: %s 걷기" % Snares.KINDS[world.snares[Snares.near(self)]["k"]]["name"]
 		elif near_kind == "" and near_vehicle == null and near_pet == null and Carpentry.facing(self) != Carpentry.NONE:
@@ -2687,31 +2690,11 @@ func build_list() -> Array[Dictionary]:
 	# 시설 다음에 집 짓기 (carpentry.gd), 그다음이 가구예요
 	if _build_all.is_empty():
 		var n := BUILDABLES.find_custom(func(b: Dictionary) -> bool: return String(b["id"]).begins_with("f:"))
-		_build_all.assign(BUILDABLES.slice(0, n) + Carpentry.ALL + Snares.ALL + BUILDABLES.slice(n))
+		_build_all.assign(BUILDABLES.slice(0, n) + Fixture.all() + Carpentry.ALL + Snares.ALL + BUILDABLES.slice(n))
 	return _build_all if has_skill("railcar") else _build_all.slice(0, -1)
 
 
 static var _build_all: Array[Dictionary] = []
-
-## 짓기 창의 쪽마다 [제목, 목록에서 몇 번째부터, 몇 개]
-func build_groups() -> Array[Array]:
-	var list := build_list()
-	if level > 0:
-		return [["옥상", 0, list.size()]]
-	var n := BUILDABLES.find_custom(func(b: Dictionary) -> bool: return String(b["id"]).begins_with("f:"))
-	var out: Array[Array] = []
-	for g: Array in [["거점 시설", 0, n], ["집 짓기", n, Carpentry.ALL.size()], ["함정", n + Carpentry.ALL.size(), Snares.ALL.size()],
-			["가구와 탈것", n + Carpentry.ALL.size() + Snares.ALL.size(), list.size() - n - Carpentry.ALL.size() - Snares.ALL.size()]]:
-		for from in range(0, g[2], 10):
-			out.append([g[0], g[1] + from, mini(10, g[2] - from)])
-	return out
-
-
-## 짓기 창의 이 쪽에서 i번째 것이 목록의 몇 번째인지. 없으면 -1
-func build_at(page: int, i: int) -> int:
-	var g := build_groups()[page]
-	return g[1] + i if i < g[2] else -1
-
 
 func pick_build(index: int) -> void:
 	if level > 0:
@@ -2721,26 +2704,6 @@ func pick_build(index: int) -> void:
 	building = true
 	var b := build_list()[index]
 	message.emit("%s (%s)" % [b["name"], cost_text(b["cost"])])
-
-
-## B키로 여는 짓기 창
-func build_pages() -> int:
-	return build_groups().size()
-
-
-func build_menu_text(page: int = 0) -> String:
-	var list := build_list()
-	var lines: Array[String] = ["짓기", ""]
-	var g := build_groups()[page]
-	if list.size() > 10:
-		lines.insert(1, "◀      %s   (%d / %d쪽)      ▶" % [g[0], page + 1, build_pages()])
-	for i: int in g[2]:
-		var b := list[g[1] + i]
-		lines.append("  %d   %s   ← %s%s" % [(i + 1) % 10, b["name"], cost_text(b["cost"]), "" if _has_cost(b["cost"]) else "   (재료 모자람)"])
-		lines.append("        %s" % b["desc"])
-	lines.append("")
-	lines.append("고른 뒤 바라보는 칸에 왼쪽 클릭이나 E로 짓는다. X로 그만둔다.")
-	return "\n".join(lines)
 
 
 ## 고른 것을 앞 칸에 지어요. 앞 칸이 바리케이드면 해체해요.
@@ -2760,6 +2723,9 @@ func try_build() -> void:
 	if String(b["id"]).begins_with("s:"):
 		Snares.build(self, b)
 		return
+	if String(b["id"]).begins_with("u:"):
+		Fixture.build(self, b)
+		return
 	var cell := build_cell()
 	var t := world.tile_at(cell)
 	if t == "B":
@@ -2769,7 +2735,7 @@ func try_build() -> void:
 		return
 	if not world.is_open(cell) and t != "f":
 		return
-	if not _has_cost(b["cost"]):
+	if not Masonry.can(self, b["cost"]):
 		message.emit("재료가 모자란다 (%s 필요)" % cost_text(b["cost"]))
 		return
 	if b["id"] == "handcar":
@@ -2820,7 +2786,7 @@ func try_build() -> void:
 		world.remove_facility(cell)
 		message.emit("가판대는 내 안전 구역의 출입구 자리에 놓아야 한다 (안쪽은 나, 바깥쪽은 손님)")
 		return
-	_pay(b["cost"])
+	Masonry.pay(self, b["cost"])
 	if b["id"] == "trap":
 		world.traps[cell] += int(perk_f("trap_uses", 0.0))
 	world.make_noise(position, NOISE_BUILD * perk_f("build_noise", 1.0))
@@ -2951,6 +2917,9 @@ func dismantle() -> void:
 			add_item("lp_" + song, 1)
 	elif id == "I":
 		add_item("tent", 1)
+	elif id == "U":
+		Fixture.take(self, near_cell)
+		return
 	world.remove_facility(near_cell)
 	for b in build_list():
 		if b["id"] == id:

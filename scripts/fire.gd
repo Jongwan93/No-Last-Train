@@ -39,11 +39,14 @@ func flam(cell: Vector2i) -> float:
 		"F": return 0.2 if world.can_break_fence(cell) else 0.0
 		"t": return 0.03 if world.season == 3 else (0.2 if dry else 0.08)
 		",": return (0.05 if dry else 0.012) * float(world.season != 3)
-	return 0.4 if world.facilities.has(cell) and not t in ["G", "L", "A", "V"] else 0.0
+	return 0.4 if world.facilities.has(cell) and not t in ["G", "L", "A", "V", "U"] else 0.0
 
 
 func _wooden(cell: Vector2i) -> bool:
 	var b := world.building_at(cell)
+	if b < 0 and world.slabs.has(cell):              # 내가 지은 집: 나무와 통나무는 잘 타요
+		var s: Dictionary = world.slabs[cell]
+		return ["floor", "roof"].any(func(k: String) -> bool: return s.has(k) and Carpentry.MATS[Carpentry.laid(world, cell, k)]["burn"] > 0.0)
 	return b >= 0 and world.buildings.has(b) and world.buildings[b]["type"] in WOODEN
 
 

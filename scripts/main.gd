@@ -88,7 +88,6 @@ var choices: Choices              # 어려운 선택
 var people: People                # 떠도는 사람, 갇힌 사람, 소굴
 var fire: Fire
 var home: Homestead               # 물, 요리, 보관함
-var build_page := 0
 var lures: Lures                  # 던져서 소리로 꾀어내는 것들
 var ask: Ask = null               # 옆에 있는 것에 할 일을 고르는 창 (ask.gd)
 var woods: Woods
@@ -584,6 +583,7 @@ func _ready() -> void:
 	hud.bag.closed.connect(func() -> void: bag_open = false)
 	hud.skills.closed.connect(func() -> void: skills_open = false)
 	hud.craft.closed.connect(func() -> void: craft_open = false)
+	hud.build.closed.connect(func() -> void: build_open = false)
 	hud.body.closed.connect(func() -> void: body_open = false)
 	hud.page.closed.connect(func() -> void:
 		if pause.is_open:
@@ -631,7 +631,7 @@ func _ready() -> void:
 		shake(4.0))
 	world.wall_broken.connect(func(e: Vector3i) -> void:
 		Sfx.play("break", Carpentry.middle(e))
-		get_tree().call_group("fx_view", "burst", Carpentry.middle(e), 0.4, Color("a88256"), 16)
+		get_tree().call_group("fx_view", "burst", Carpentry.middle(e), 0.4, Carpentry.dust, 16)
 		shake(4.0))
 	world.rattled.connect(func(c: Vector2i) -> void:
 		var far := world.center_of(c).distance_to(player.position)
@@ -728,10 +728,9 @@ func _process(delta: float) -> void:
 		note_open = false
 	if build_open and player.vehicle != null:
 		build_open = false
-	if not build_open or build_page >= player.build_pages():
-		build_page = 0
 	hud.bag.visible = bag_open
 	hud.craft.visible = craft_open
+	hud.build.visible = build_open
 	hud.skills.visible = skills_open
 	hud.body.visible = body_open
 	# 탈것에서 멀어지거나 차가 움직이면 짐칸 창이 닫혀요.
@@ -762,8 +761,6 @@ func _process(delta: float) -> void:
 		hud.set_trade(shop.menu_text(player.near_cell))
 	elif books_open:
 		hud.set_trade(player.book_menu_text())
-	elif build_open:
-		hud.set_trade(player.build_menu_text(build_page))
 	elif note_open:
 		hud.set_trade(_notebook_text())
 	elif ask != null:
@@ -1055,6 +1052,8 @@ func _unhandled_input(event: InputEvent) -> void:
 						_lie_down(player.near_bed)
 					elif player.near_door.x < 0 and Lumber.use(player):
 						pass
+					elif player.near_door.x < 0 and Masonry.use(player):
+						pass
 					elif player.near_door.x < 0 and Woods.pick(player):
 						pass
 					elif player.near_door.x < 0 and player.vehicle == null and company.touch():
@@ -1090,6 +1089,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					player.try_action()
 				"I":
 					_lie_down(player.near_cell)
+				"U":
+					Fixture.use(self, player)
 				"C", "Q":
 					open_ask(home.cook_ask(player.near_cell))
 				"V":
@@ -1215,14 +1216,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if build_open:
 		if key == KEY_LEFT or key == KEY_RIGHT:
-			build_page = posmod(build_page + (-1 if key == KEY_LEFT else 1), player.build_pages())
+			hud.build.turn(-1 if key == KEY_LEFT else 1)
 			Sfx.play("ui")
 			return
-		if n >= 0 and n <= 9 and player.build_at(build_page, (n + 9) % 10) >= 0:
+		if n >= 0 and n <= 9:
 			Sfx.play("ui")
-			player.pick_build(player.build_at(build_page, (n + 9) % 10))
-			build_open = false
-		return
+			hud.build.pick((n + 9) % 10)
+			return
 	if n >= 0 and n <= 9 and (diff_open or bed_open or shop_open or trade_open or books_open or trunk_open):
 		Sfx.play("ui")
 	if diff_open:

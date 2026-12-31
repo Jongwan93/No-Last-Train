@@ -153,6 +153,7 @@ var broken_doors := {}        # 부서져서 못 닫는 문 칸
 ## 바닥에 깔린 덫. 칸 → 남은 사용 횟수
 var traps := {}
 var tracks: Array[Array] = []      # 들짐승의 발자국 (woods.gd)
+var dug := {}                      # 파낸 자리 → [몇 번, 언제] (masonry.gd)
 var picked := {}                   # 숲에서 이미 딴 자리 → 딴 때
 var fireside := false              # 내가 모닥불 곁에 있는지
 var snares := {}                   # 설치한 함정 (snares.gd)
