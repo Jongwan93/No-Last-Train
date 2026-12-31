@@ -2078,7 +2078,7 @@ func _loose(d: Vector2, w: Dictionary, kind: String) -> void:
 		if blind and not z.heavy():
 			dmg *= UNSEEN
 		Sfx.play("thud", z.position)
-		if k == int(w["pierce"]) - 1:
+		if k == int(w["pierce"]) - 1 or k == hits.size() - 1 and randf() < 0.65:      # 센 활은 뚫고 나가기도 해요
 			end = z.position
 			spent = true
 			if randf() > 0.22:
@@ -2089,7 +2089,7 @@ func _loose(d: Vector2, w: Dictionary, kind: String) -> void:
 		if z is Animal:
 			_spill(z)              # 짐승은 쓰러져도 그 자리에 남아 있어요
 		gain_tree_xp("gun", 3.0)
-	get_tree().call_group("fx_view", "shaft", position, end, lift, w["ammo"] == "bolt")
+	get_tree().call_group("fx_view", "shaft", position, end, lift, kind)
 	if not spent and not (wall and randf() < 0.5):
 		if wall:
 			Sfx.play("thud", end, -6.0)
@@ -2104,7 +2104,7 @@ func _stick(z: Node2D, kind: String, ways: float) -> void:
 	if not z.has_meta("quills"):
 		z.set_meta("quills", [])
 		z.tree_exiting.connect(func() -> void: _spill(z))
-	z.get_meta("quills").append([kind, ways - (z.get("look") as Vector2).angle() if z.get("look") is Vector2 else ways])
+	z.get_meta("quills").append([kind, ways - (z.get_meta("yaw") if z.has_meta("yaw") else (z.get("look") as Vector2).angle() if z.get("look") is Vector2 else 0.0)])
 
 
 func _spill(z: Node2D) -> void:

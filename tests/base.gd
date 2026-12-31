@@ -821,7 +821,7 @@ func arsenal(m) -> void:
 	var bad: Array = []; var seen := {}
 	for id in Arsenal.GUNS:
 		var g: Array = Arsenal.GUNS[id]; var s: Dictionary = Gear.WEAPONS[id]
-		if g.size() != 13 or not Arsenal.KINDS.has(g[1]) or not Arsenal.AMMO.has(g[2]) or not Art.ready() or not Art._people.has("w_" + s["held"]): bad.append(id)
+		if g.size() != 12 or not Arsenal.drawn() or not Arsenal._book.has(id) or not Arsenal.KINDS.has(g[1]) or not Arsenal.AMMO.has(g[2]) or not Art.ready() or not Art._people.has("w_" + s["held"]): bad.append(id)
 		seen[[g[3], g[4], g[7], g[8]]] = true
 	ok(bad.is_empty() and Arsenal.GUNS.size() >= 65 and seen.size() == Arsenal.GUNS.size(), "%d guns, each its own damage, rate, recoil, range %s" % [Arsenal.GUNS.size(), bad])
 	for kind in ["pistol", "smg", "ar", "shotgun", "mg", "sniper", "launcher"]: ok(Arsenal.GUNS.values().any(func(g): return g[1] == kind), kind)

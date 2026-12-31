@@ -302,18 +302,41 @@ func _bow(id: String, drawn: bool, at: Vector3, dir: Vector3) -> void:
 		_bone(at + dir * 0.1 + up * 0.03, 0.011, at + dir * 0.5 + up * 0.03, 0.009, 7, 0.002)
 		return
 	var hand := at + dir * 0.32
-	var steel := id == "cbow"
-	var tall := 0.5 if steel else 0.62
-	var back := (0.22 if steel else 0.27) if drawn else (0.12 if steel else 0.15)
-	_bone(hand - up * 0.1, 0.022, hand + up * 0.1, 0.022, 6 if steel else 7, 0.01)
+	if id == "cbow":
+		_compound(drawn, at, hand, dir, up, over)
+		return
+	var tall := 0.62
+	var back := 0.27 if drawn else 0.15
+	_bone(hand - up * 0.1, 0.022, hand + up * 0.1, 0.022, 7, 0.01)
 	for k: float in [-1.0, 1.0]:
 		var mid := hand + up * k * tall * 0.55 + dir * 0.03
 		var tip := hand + up * k * tall * (0.94 if drawn else 1.0) - dir * back
-		_bone(hand + up * k * 0.08, 0.021, mid, 0.019, 6 if steel else 7, 0.01)
-		_bone(mid, 0.019, tip, 0.012, 6 if steel else 7, 0.01)
-		if steel:                                  # 바퀴
-			_bone(tip - over * 0.008, 0.032, tip + over * 0.008, 0.032, 8, 0.002)
+		_bone(hand + up * k * 0.08, 0.021, mid, 0.019, 7, 0.01)
+		_bone(mid, 0.019, tip, 0.012, 7, 0.01)
 		_bone(tip, 0.008, at if drawn else hand - dir * back, 0.008, 8, 0.002)
+	if drawn:
+		_bone(at, 0.01, hand + dir * 0.12, 0.009, 7, 0.002)
+		_bone(hand + dir * 0.12, 0.014, hand + dir * 0.17, 0.004, 8, 0.002)
+
+
+## 컴파운드 활: 앞으로 불룩한 쇠 몸통, 짧고 가파른 날개, 양 끝의 큰 바퀴, 엇갈린 줄, 조준기와 앞으로 뻗은 균형추
+func _compound(drawn: bool, at: Vector3, hand: Vector3, dir: Vector3, up: Vector3, over: Vector3) -> void:
+	_bone(hand - up * 0.055, 0.023, hand + up * 0.055, 0.023, 7, 0.004)
+	var ends: Array[Vector3] = []
+	for k: float in [-1.0, 1.0]:
+		var bend := hand + up * k * 0.13 + dir * 0.055
+		var pocket := hand + up * k * 0.25 + dir * 0.05
+		var tip := hand + up * k * (0.385 if drawn else 0.41) - dir * (0.17 if drawn else 0.11)
+		_bone(hand + up * k * 0.05, 0.02, bend, 0.022, 8, 0.012)
+		_bone(bend, 0.022, pocket, 0.024, 8, 0.012)
+		_bone(pocket, 0.019, tip, 0.014, 6, 0.004)
+		_bone(tip - up * 0.02, 0.033, tip + up * 0.02, 0.033, 6, 0.004, 0.0, 0.45, over)      # 납작한 바퀴와 굴대
+		_bone(tip - over * 0.022, 0.013, tip + over * 0.022, 0.013, 8, 0.002)
+		ends.append(tip)
+		_bone(tip - dir * 0.03, 0.007, at if drawn else hand - dir * 0.14, 0.007, 9, 0.002)
+	_bone(ends[0] + dir * 0.03, 0.006, ends[1] - dir * 0.0, 0.006, 8, 0.002)
+	_bone(hand + up * 0.12 + dir * 0.06, 0.01, hand + up * 0.13 + dir * 0.1 + over * 0.04, 0.016, 6, 0.002)
+	_bone(hand - up * 0.08 + dir * 0.05, 0.012, hand - up * 0.08 + dir * 0.26, 0.016, 6, 0.002)
 	if drawn:
 		_bone(at, 0.01, hand + dir * 0.12, 0.009, 7, 0.002)
 		_bone(hand + dir * 0.12, 0.014, hand + dir * 0.17, 0.004, 8, 0.002)

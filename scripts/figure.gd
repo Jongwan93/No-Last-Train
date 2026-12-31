@@ -81,7 +81,7 @@ static func has(item: String) -> bool:
 ## 물건을 r 안에 꼭 맞게. seen = 보이는 곳 (굴리다가 반만 걸친 것). 총은 arsenal.gd가 그려요
 static func icon(ci: CanvasItem, item: String, r: Rect2, mods := {}, seen := Rect2(), dye := Color(0, 0, 0, 0)) -> void:
 	if item.begins_with("w:") and Arsenal.GUNS.has(item.substr(2)):
-		Arsenal.draw(ci, item.substr(2), r, mods)
+		Arsenal.draw(ci, item.substr(2), r, mods, seen)
 	elif has(item):
 		var e: Array = at["icons"][_name(item)]
 		var size := Vector2(e[2], e[3])
@@ -223,10 +223,8 @@ static func _held(ci: CanvasItem, p: Player, id: String, left: bool, foot: Vecto
 	var hand := foot + Vector2(0.313 * side, -0.845) * METER * k
 	if Arsenal.GUNS.has(id):
 		# 총구를 아래로
-		var long: float = Arsenal.GUNS[id][12][0]
 		var u := METER * k / 100.0
-		ci.draw_set_transform(hand, PI * 0.5 - 0.1 * side, Vector2(1.0, 1.0))
-		Arsenal.draw(ci, id, Rect2(Vector2(-(4.0 if long < 40.0 else minf(30.0, long * 0.36)) - 3.0, -13.0) * u, Vector2(long + 6.0, 30.0) * u), p.gun_mods.get(id, {}))
+		Arsenal.lay(ci, id, Transform2D(PI * 0.5 - 0.1 * side, Vector2(u, u), 0.0, hand) * Transform2D(0.0, -Arsenal.hold(id)), p.gun_mods.get(id, {}))
 	elif LENGTH.has(Gear.base_of(id)):
 		# 칸의 그림은 자루가 왼쪽 아래, 끝이 오른쪽 위예요. 그대로 돌려서 아래로 늘어뜨려요
 		var e: Array = at["icons"][_name("w:" + id)]

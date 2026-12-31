@@ -224,10 +224,10 @@ func tracer(from: Vector2, to: Vector2, lift: float) -> void:
 
 
 ## 날아가는 화살. 땅이나 몸에 꽂힐 때까지 잠깐 보여요
-func shaft(from: Vector2, to: Vector2, lift: float, short: bool) -> void:
+func shaft(from: Vector2, to: Vector2, lift: float, kind: String) -> void:
 	var a := _iso(from) - Vector2(0, lift * WorldMap.LOW_H + 34.0)
 	var b := _iso(to) - Vector2(0, 18.0)
-	_shafts.append({"a": a, "b": b, "age": 0.0, "secs": clampf(a.distance_to(b) / 1900.0, 0.05, 0.4), "long": 13.0 if short else 21.0})
+	_shafts.append({"a": a, "b": b, "age": 0.0, "secs": clampf(a.distance_to(b) / 1900.0, 0.05, 0.4), "kind": kind})
 
 
 ## 나무 한 그루가 넘어가요. way = 넘어가는 쪽 (칸), spot = 토막이 쌓이는 칸
@@ -257,12 +257,47 @@ func _draw_timbers() -> void:
 		draw_set_transform(Vector2.ZERO)
 
 
-## 땅에 꽂히거나 몸에 박힌 화살 하나. tip = 촉이 있는 곳, way = 날아온 방향
-func quill(tip: Vector2, way: Vector2, short: bool, alpha := 1.0, dark := false) -> void:
-	var tail := tip - way * (12.0 if short else 19.0)
-	_m.line(tip, tail, Color(0.15, 0.1, 0.06, 0.55 * alpha), 2.0)
-	_m.line(tip, tail, Color(0.6, 0.46, 0.29, alpha), 1.0)
-	_m.line(tail, tail + way * 4.5, Color(0.42, 0.62, 0.26, alpha) if dark else Color(0.72, 0.7, 0.64, alpha), 2.1)      # 깃. 독화살은 풀빛
+const QUILL := [26.0, 18.0]          # 화살과 석궁 화살의 길이 (픽셀)
+
+## 화살 하나의 조각들 [윤곽, 색]. tip = 촉끝, way = 날아가는 방향 (비스듬히 보이면 1보다 짧아요)
+## stuck = 몸에 박혀서 촉은 안 보이고 tip이 살갗이에요. 독화살은 깃이 풀빛이고 촉에 독이 묻어 있어요
+static func quill(tip: Vector2, way: Vector2, kind: String, stuck := false) -> Array:
+	var bolt := kind.begins_with("bolt")
+	var dark := kind.ends_with("_v")
+	var long: float = QUILL[int(bolt)] * (0.72 if stuck else 1.0)
+	var n := way.orthogonal().normalized()
+	var tail := tip - way * long
+	var neck := tip if stuck else tip - way * 5.0
+	var out := []
+	var bar := func(a: Vector2, b: Vector2, w: float, c: Color) -> void:
+		out.append([PackedVector2Array([a + n * w, b + n * w, b - n * w, a - n * w]), c])
+	bar.call(neck, tail, 1.05, Color("2a1c10"))
+	if not stuck:
+		out.append([PackedVector2Array([tip + way * 1.0, neck - way * 0.9 + n * 2.5, neck - way * 0.9 - n * 2.5]), Color("1d2226")])
+	bar.call(neck, tail, 0.55, Color("5a6068") if bolt else Color("c79d62"))
+	if not stuck:                                       # 날 선 촉: 볕 드는 쪽과 그늘진 쪽
+		out.append([PackedVector2Array([tip, neck - way * 0.4 + n * 1.8, neck + way * 0.9]), Color("a8d070") if dark else Color("dfe5e8")])
+		out.append([PackedVector2Array([tip, neck + way * 0.9, neck - way * 0.4 - n * 1.8]), Color("6c9a3c") if dark else Color("8d979e")])
+	var vane := 5.0 if bolt else 7.0
+	for s: float in [1.0, -1.0]:                        # 깃 두 장
+		var c := (Color("7fb045") if s > 0.0 else Color("55802c")) if dark else (Color("b8452f") if s > 0.0 else Color("cfc8b4"))
+		out.append([PackedVector2Array([tail + way * (vane + 1.4), tail + way * (vane - 2.0) + n * s * 2.2, tail - way * 0.2 + n * s * 2.2, tail + way * 0.8]), Color(0.1, 0.08, 0.06, 0.7)])
+		out.append([PackedVector2Array([tail + way * (vane + 0.6), tail + way * (vane - 2.2) + n * s * 1.7, tail + way * 0.3 + n * s * 1.7, tail + way * 1.2]), c])
+	return out
+
+
+## 몸에 박힌 화살들. 쏜 사람 쪽으로 꼬리가 나와요. front = 보는 쪽으로 나온 것만, 아니면 몸 뒤로 가려지는 것만
+func _stuck(z: Node2D, face: float, front: bool) -> void:
+	var all: Array = z.get_meta("quills")
+	for i in mini(5, all.size()):
+		var way := Vector2.from_angle(all[i][1] + face) * Vector2(1.0, 0.55)
+		if (way.y <= 0.12) != front:
+			continue
+		var at: Vector2 = _iso(z.position) - Vector2(sin(i * 2.4) * 2.6, z.lift * WorldMap.LOW_H + (33.0 + (i * 7) % 11) * z.size()) - way * 3.4 * z.size()
+		if front:
+			_m.circle(at, 1.7, Color(0.32, 0.03, 0.03, 0.85))
+		for p: Array in quill(at, way, all[i][0], true):
+			_m.poly(p[0], p[1])
 
 
 ## 날아가는 로켓이나 유탄. arc = 높이 솟았다 떨어지는지
@@ -327,12 +362,16 @@ func _draw_stains() -> void:
 			var way := Vector2.from_angle(b[0].x * 1.7 + b[0].y) * Vector2(3.0, 1.6)
 			_m.line(at - way, at + way, Color("7a5a1c"), 2.6)
 			_m.line(at - way - Vector2(0, 0.6), at + way - Vector2(0, 0.6), Color("d9b04a"), 1.3)
-	for q: Array in player.quills:             # 빗나가서 땅에 꽂힌 화살
+	for q: Array in player.quills:             # 빗나가서 땅에 떨어진 화살
 		if (q[1] > 0) != _within or q[1] != _floor_of(q[0]) or q[2] != player.level and q[2] > 0:
 			continue
 		var at := _iso(q[0]) - Vector2(0, world.lift_of(q[2]) * WorldMap.LOW_H)
 		if _view.has_point(at) and not _hidden(q[0], 0.0):
-			quill(at, (Vector2.from_angle(q[4]) * Vector2(1.0, 0.5) + Vector2(0, 0.75)).normalized(), q[3].begins_with("bolt"), 1.0, q[3].ends_with("_v"))
+			var way := (Vector2.from_angle(q[4]) * Vector2(1.0, 0.6)).normalized()      # 땅에 누워서 촉부터 깃까지 다 보여요
+			var half: float = QUILL[int(q[3].begins_with("bolt"))] * 0.5
+			_m.line(at + way * half + Vector2(0.6, 1.8), at - way * half + Vector2(0.6, 1.8), Color(0, 0, 0, 0.3), 2.6)
+			for p: Array in quill(at + way * half, way, q[3]):
+				_m.poly(p[0], p[1])
 	_flush()
 
 
@@ -1932,9 +1971,10 @@ func _draw_bits() -> void:
 	for s in _shafts:
 		var way: Vector2 = (s["b"] - s["a"]).normalized()
 		var at: Vector2 = s["a"].lerp(s["b"], s["age"] / s["secs"])
-		draw_line(at, at - way * s["long"], Color(0.2, 0.14, 0.08, 0.9), 2.6)
-		draw_line(at, at - way * s["long"], Color("c9a066"), 1.4)
-		draw_line(at - way * s["long"], at - way * (s["long"] + 14.0), Color(1, 1, 1, 0.16), 1.4)
+		var tail: Vector2 = at - way * QUILL[int(s["kind"].begins_with("bolt"))]
+		draw_line(tail, tail - way * 16.0, Color(1, 1, 1, 0.16), 1.4)
+		for p: Array in quill(at, way, s["kind"]):
+			draw_colored_polygon(p[0], p[1])
 	for t in _tracers:
 		var k: float = 1.0 - t["age"] / 0.09
 		draw_line(t["a"], t["b"], Color(1.0, 0.92, 0.6, 0.8 * k), 2.0)
@@ -5564,11 +5604,12 @@ func _draw_zombie(z: Zombie) -> void:
 			var burnt := z.kind == "walker" and world.ash_near(world.cell_of(z.position)) > 0.6      # 불탄 마을의 놈들은 다 까맣게 탔어요
 			own = _zombie_tint(z.kind, z.salt - z.salt % BODIES.size() + BODIES.size() - 1 if burnt else z.salt)
 			z.set_meta("look", own)
+		var stuck: bool = z.has_meta("quills") and pose != "down"
+		if stuck:
+			_stuck(z, yaw(z).angle(), false)
 		_person_art([own[0]], Strain.ice(z, own[1]), z.position, z.lift + Strain.hop(z), yaw(z), z.anim_phase, z.moving, true, pose, t, z.hurt_flash / 0.2, Strain.fade(z))
-		if z.has_meta("quills") and pose != "down":
-			for i in mini(4, z.get_meta("quills").size()):
-				var way := Vector2.from_angle(z.get_meta("quills")[i][1] + yaw(z).angle())
-				quill(_iso(z.position) - Vector2(sin(i * 2.4) * 3.0, z.lift * WorldMap.LOW_H + (34.0 + (i * 7) % 12) * z.size()), way * Vector2(1.0, 0.55), z.get_meta("quills")[i][0].begins_with("bolt"), 1.0, z.get_meta("quills")[i][0].ends_with("_v"))
+		if stuck:
+			_stuck(z, yaw(z).angle(), true)
 		if z.has_meta("mask") and pose != "down":
 			Funfair.draw_mask(self, _iso(z.position) - Vector2(-yaw(z).x * 2.0 + yaw(z).y * 2.0, z.lift * WorldMap.LOW_H + 47.0), yaw(z), z.get_meta("mask"), 1.0)
 		return

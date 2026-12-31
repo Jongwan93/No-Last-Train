@@ -99,7 +99,7 @@ static func _arc(p: Player, d: Vector2, w: Dictionary) -> void:
 
 static func _needle(p: Player, d: Vector2, w: Dictionary) -> void:
 	var first := _first(p, d, w)
-	p.get_tree().call_group("fx_view", "shaft", p.position, first[0], p.lift, true)
+	p.get_tree().call_group("fx_view", "shaft", p.position, first[0], p.lift, "bolt")
 	var z: Node2D = first[1]
 	if z == null:
 		return

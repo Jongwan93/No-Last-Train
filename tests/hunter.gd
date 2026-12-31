@@ -40,6 +40,42 @@ func arrows(m) -> void:
 	z = corpse_of(m, o + Vector2(90, 0)); z.health = 300.0; shoot(p, z.position); p.quills = []; z.free(); ok(p.quills.is_empty(), "nothing from one that only left")
 	p.quills = [[o + Vector2(200, 0), 0, 0, "bolt", 1.0], [o + Vector2(210, 0), 0, 0, "arrow", 2.0]]; p.in_safe_zone = true; ok(SaveGame.write(m) and SaveGame.read(m), "saved"); ok(p.quills.size() == 2 and p.quills[0][3] == "bolt" and p.quills[0][0] is Vector2 and p.weapons.has("bowself"), "kept %s" % [p.quills])
 	p.position = o; p.weapons["xbowrepeat"] = 1; p.equipped = "xbowrepeat"; p.ammo["bolt"] = 9; p.mags["xbowrepeat"] = 0; p.reload_t = 0.0; p.start_reload(); p._update_reload(9.0); ok(p.mags["xbowrepeat"] == 6 and p.ammo["bolt"] == 3, "six in the box")
+## 화살의 생김새와 박히는 쪽, 총마다 따로 된 그림 (iso_view.gd의 quill, arsenal.gd의 그림)
+func shapes(m) -> void:
+	for kind in ["arrow", "bolt", "arrow_v", "bolt_v"]:
+		for way in [Vector2.RIGHT, Vector2(-0.6, 0.3), Vector2(0.1, -0.55)]:
+			var tip := Vector2(50, 40); var head := -INF; var back := INF; var wide := 0.0
+			for q: Array in IsoView.quill(tip, way, kind):
+				ok(not Geometry2D.triangulate_polygon(q[0]).is_empty(), "a shape that can be filled")
+				for v: Vector2 in q[0]:
+					var on: float = (v - tip).dot(way.normalized()); head = maxf(head, on); back = minf(back, on)
+					if on > -way.length() * 8.0: wide = maxf(wide, absf((v - tip).dot(way.orthogonal().normalized())))
+			ok(head >= 0.0 and head < 2.0 and back < -IsoView.QUILL[int(kind.begins_with("bolt"))] * way.length() * 0.9 and wide >= 2.0, "%s: head in front, broad enough to see, feathers behind (%.1f %.1f %.1f)" % [kind, head, back, wide])
+	var p = await bare(m); var o: Vector2 = p.position; p.god = true; seed(4); p.weapons = {"bowself": 1}; p.equipped = "bowself"; p.off_hand = ""; p.ammo = {"arrow": 99}
+	# 어느 쪽에서 쏘아도, 어디를 보고 있던 놈이어도 깃은 쏜 사람 쪽으로 나와요
+	for i in 8:
+		var way := Vector2.from_angle(i * PI / 4.0); var z := corpse_of(m, o + way * 80.0, Zombie.State.CHASE); z.set_process(false); z.set_physics_process(false); z.set_meta("yaw", i * 1.3)
+		for k in 9:
+			z.health = 900.0; z.position = o + way * 80.0
+			if not z.has_meta("quills"): shoot(p, z.position)
+		ok(z.has_meta("quills"), "one stuck")
+		if z.has_meta("quills"):
+			var seen := Vector2(way.x - way.y, way.x + way.y).normalized(); var fly := Vector2.from_angle(z.get_meta("quills")[0][1] + i * 1.3); ok(fly.dot(seen) > 0.95, "on the screen it flew away from me (%.2f)" % fly.dot(seen))
+			var tail := Vector2.ZERO; var got: Array = IsoView.quill(Vector2.ZERO, fly, "arrow", true)
+			for v: Vector2 in got[-1][0]: tail += v
+			ok(tail.normalized().dot(seen) < -0.9, "feathers on my side")
+		z.free()
+	if not Art.ready(): return
+	ok(Arsenal.drawn(), "the sheet is there"); var size: Vector2 = Arsenal._sheet.get_size(); var where := {}
+	for id in Arsenal.GUNS:
+		if not Arsenal._book.has(id): ok(false, "no picture of " + id); continue
+		var mods := {}
+		for slot in Arsenal.SLOTS:
+			for mod in Arsenal.MODS:
+				if Arsenal.MODS[mod]["slot"] == slot and Arsenal.fits(id, mod): mods[slot] = mod
+		var bare_one: Array = Arsenal._layers(id, {}); var full: Array = Arsenal._layers(id, mods)
+		ok(not bare_one.is_empty() and full.all(func(l): return Rect2(Vector2.ZERO, size).encloses(l[0]) and l[1].has_area()), "%s with %s" % [id, mods.values()]); where[str(bare_one[0][0])] = id
+	ok(where.size() == Arsenal.GUNS.size(), "no two guns share a picture (%d)" % where.size())
 ## 독화살: 묻히고, 바꿔 메기고, 도로 주워도 독이 남아요 (venom.gd)
 func dipped(m) -> void:
 	var p = await bare(m); var o: Vector2 = p.position; p.god = true; seed(4); p.weapons = {"bowself": 1}; p.equipped = "bowself"; p.off_hand = ""; p.mags = {"bowself": 1}; p.ammo = {"arrow": 9}; p.stuff = {"venom": 2}; p.reload_t = 0.0
