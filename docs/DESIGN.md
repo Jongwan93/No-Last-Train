@@ -291,6 +291,11 @@
    - 근접 무기 54가지와 병, 약, 염색약, 재료 45가지의 아이콘도 새로 그림
    - 화살은 땅에 있어도 촉과 깃이 보임. 몸에는 쏜 쪽에서 박혀 깃이 쏜 사람 쪽으로 나오고, 몸 뒤쪽에 박힌 것은 몸에 가려짐. 놈이 돌아서면 화살도 같이 돌아감
    - 한 화살이 여럿을 뚫어도 마지막 놈의 몸에 박힐 수 있음
+178. [완료] 무기를 쥐고 서는 큰 사람 (`figure.gd`의 `stance`, `tools/art/poses.gd`). 소지품 창의 사람이 든 무기에 따라 자세를 바꿈.
+   - 소총은 어깨에 댄 채 총구를 낮추고, 긴 저격총과 발사기는 더 세워 들고, 권총은 두 손을 모아 쥠. 활은 왼손으로 세워 들고 오른손으로 화살을 시위에 걸고, 칼은 어깨 앞에, 도끼와 창은 몸 앞에 비스듬히 듦
+   - 한 손 무기는 오른손과 왼손의 자세를 따로 골라 반씩 붙임. 방패는 왼팔에 걸고 유리 너머로 몸이 비침. 빈손은 힘을 빼고 살짝 말림
+   - 손가락과 소매는 무기 앞에, 손바닥은 무기 뒤에 그려져서 정말 감싸 쥔 것으로 보임. 옷은 자세를 따라가고 겨드랑이, 팔꿈치, 무릎에 주름이 몰림
+   - 자세마다 그림 한 장(`pose_*.png`)이고 쓰는 것만 불러옴. 몸 상태 창의 모형은 그대로 똑바로 서 있음
 179. [완료] 총 겨누기 (`crosshair.gd`, `player.gd`의 `gun_spread`와 `mark`). 겨누면 걸음이 느려지는 것(70%)은 그대로이고, 나머지를 뚜렷하게 함.
    - 총을 겨누는 동안 마우스 커서가 조준점으로 바뀜. 벌어진 폭이 실제로 탄이 퍼질 수 있는 폭이라 폭이 몸통보다 좁으면 거의 맞음. 산탄총은 둥근 테. 사거리 밖이거나 재장전 중이면 흐려짐. 숫자는 안 띄움. 전에 그리던 두 줄 조준선은 없앰
    - 빗나가는 각도 = 총이 퍼지는 것 + 손떨림. 각도라서 멀수록 안 맞고, 아주 가까우면 막 쏴도 맞음
@@ -358,7 +363,7 @@
 - 도시마다 다른 벽과 명물 그림은 `town.png`, `town.json`, `glow.json`에 따로 있음 (무늬 자리의 x에 8을 더함). 다시 만들기: `godot --path . -s res://tools/art/bake_props.gd -- <폴더> town`으로 명물을 굽고 (`town_props.gd`), `python tools/art/town.py <폴더> assets/art`로 벽 (`town_walls.py`), 간판, 기와, 어귀 간판까지 모음. 처음 불러올 때는 가져오기 설정을 `plant.png`와 같게 (고품질 압축, 밉맵) 맞춰야 함
 - 움직이는 놀이기구와 전구 그림은 `ride.png`와 `ride.json`에 따로 있음 (무늬 자리의 x에 10을 더함). 다시 만들기: `godot --path . -s res://tools/art/bake_props.gd -- <폴더> ride`로 굽고 (`ride_parts.gd`), `python tools/art/ride.py <폴더> assets/art`로 모음. 기구의 그림자는 `town.png`의 것을 같이 씀. 가져오기 설정은 `town.png`와 같게
 - 공항의 비행기와 시설 그림은 `air.png`와 `air.json`에 따로 있음 (무늬 자리의 x에 12를 더함). 다시 만들 때는 `bake_props.gd -- <폴더> air` 다음에 `air.py`
-- 창에 나오는 큰 사람, 모형, 물건 그림은 `figure.png`와 `figure.json`에 따로 있음. 몸과 옷은 `figure.gdshader`에 거리 함수로 조각했고(옷 하나 = `layer` 번호 하나), 물건은 `bake_items.gd`의 표에 조각을 적음. 새 옷이나 물건을 더하면 여기에도 더해야 함(없으면 `survival:pack` 시험이 알려 줌). 다시 만들기: `bake_figure.gd -- <폴더>`, `bake_items.gd -- <폴더>`, 그다음 `python tools/art/figure.py <폴더>`
+- 창에 나오는 큰 사람, 모형, 물건 그림은 `figure.png`와 `figure.json`에 따로 있음. 몸과 옷은 `figure.gdshader`에 거리 함수로 조각했고(옷 하나 = `layer` 번호 하나), 물건은 `bake_items.gd`의 표에 조각을 적음. 새 옷이나 물건을 더하면 여기에도 더해야 함(없으면 `survival:pack`과 `stance:holds` 시험이 알려 줌). 다시 만들기: `bake_figure.gd -- <폴더>`, `bake_items.gd -- <폴더>`, 그다음 `python tools/art/figure.py <폴더>`
 - 손으로 그린 그림은 없음. 바닥, 지붕, 비늘판 벽은 무채색이고 건물 색을 게임에서 곱함
 
 ## 파일 구조
@@ -522,6 +527,7 @@
 - `tools/art/english.py`: 간판과 표지판의 영어판 굽기
 - `tools/art/icon.py`: 게임 아이콘 그리기
 - `tools/art/skill_icons.gd`: 기술과 특성의 아이콘을 한 장으로 굽기
+- `tools/art/poses.gd`: 무기를 쥔 자세의 표와 팔 관절 계산. 자세나 옷을 더하면 `bake_figure.gd -- <폴더> <옷 또는 all> <자세 또는 all>`로 굽고 `python tools/art/pose_pack.py <폴더>`로 묶음
 - `tools/art/side/`: 총, 활, 근접 무기, 물건의 옆모습 하나하나 (kit.py = 쇠와 나무의 빛과 결)
 - `tools/art/bake_guns.py`, `tools/art/bake_flat.py`: 그 옆모습을 총 그림 한 장과 물건 아이콘으로 굽기
 - `tools/art/more.py`: 새로 구운 손 그림과 아이콘을 있던 그림 아래에 덧붙이기

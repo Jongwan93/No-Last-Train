@@ -8,6 +8,16 @@ uniform float yaw = 0.0;        // 옷만 구울 때 돌려 보는 각도
 uniform float pitch = 0.0;
 uniform vec2 cell = vec2(1.0, 1.92);   // 담는 넓이 (미터)
 uniform vec2 mid = vec2(0.0, 0.93);    // 그 가운데
+// 무기를 쥔 자세 (poses.gd가 계산해서 넣어요). 팔은 뼈마다 똑바로 선 몸의 자리로 되돌려서 재요
+uniform bool posed = false;
+uniform bool near_only = false;             // 무기보다 앞에 오는 손과 팔만
+uniform vec4 bone[18];                  // 왼팔의 위팔, 아래팔, 손, 그다음 오른팔. 뼈마다 세 줄 (오른팔은 좌우를 뒤집은 다음에 곱해요)
+uniform vec4 fist_l;                    // 쥔 것의 반지름, 검지를 폈는지, 손을 폈는지
+uniform vec4 fist_r;
+uniform vec3 twist;                     // 발, 가슴, 머리가 돌아간 각도
+uniform vec4 stance;                    // 골반이 옆으로 빠진 만큼, 윗몸 기울기, 발 벌림, 앞뒤로 벌림
+uniform vec4 stance2;                   // 앞무릎 굽힘, 고개 기울임, 숙임
+uniform vec4 plane;                     // 무기가 놓인 면: 법선과 거리
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) {
@@ -35,7 +45,7 @@ const vec3 HIP = vec3(0.086, 0.940, 0.0);
 const vec3 KNEE = vec3(0.103, 0.505, 0.012);
 const vec3 ANKLE = vec3(0.118, 0.088, -0.022);
 
-float hand(vec3 p, float fat) {
+float palm(vec3 p, float fat) {
 	// 손목에서 손끝 쪽이 아래(-y), 손등이 바깥(+x)이에요
 	vec3 q = p - WRIST; q.xy = rot(q.xy, -0.17); q.yz = rot(q.yz, 0.10); q.xz = rot(q.xz, 0.55);
 	float d = ell(q - vec3(0.0, -0.045, 0.0), vec3(0.021, 0.052, 0.040) + fat);
@@ -50,6 +60,7 @@ float hand(vec3 p, float fat) {
 	float th = smin(cone(q, t0, t1, 0.0155 + fat, 0.0115 + fat), cone(q, t1, t2, 0.0112 + fat, 0.0088 + fat), 0.006);
 	return smin(d, th, 0.016);
 }
+float hand(vec3 p, float fat) { return posed ? 1000.0 : palm(p, fat); }      // 자세를 잡은 손은 one이 따로 그려요
 float arm(vec3 p) {
 	float d = cone(p, SHOULDER, ELBOW, 0.047, 0.036);
 	d = smin(d, ell(p - vec3(0.198, 1.395, -0.008), vec3(0.055, 0.085, 0.058)), 0.03);          // 어깨 세모근
@@ -149,7 +160,7 @@ float nude(vec3 p, bool plain) {
 	}
 	d = smin(d, t, 0.03);
 	float a = arm(p);
-	d = smin(d, a, p.y > 1.24 ? 0.028 : 0.004);
+	d = smin(d, a, mix(0.004, 0.028, smoothstep(1.16, 1.34, p.y)));
 	if (p.y < 1.05) d = smin(d, hand(p, 0.0), 0.014);
 	return d;
 }
@@ -180,6 +191,24 @@ int part_of(vec3 w, out float cut) {
 float crease(vec3 p, vec3 k) {      // 옷 주름: 휘어진 골
 	vec3 w = p * k; w += 1.6 * vec3(noise(p * 9.0), noise(p * 9.0 + 7.0), noise(p * 9.0 + 13.0));
 	return abs(noise(w) - 0.5) * 2.0 - 0.4;
+}
+// 천이 당기고 처지며 생기는 길쭉한 주름: 날 선 마루와 완만한 골. k = 결의 방향으로 늘인 크기
+float fold(vec3 p, vec3 k) {
+	vec3 w = p * k; w += 0.55 * vec3(noise(p * 6.0), noise(p * 6.0 + 7.0), noise(p * 6.0 + 13.0));
+	float a = 1.0 - abs(noise(w) * 2.0 - 1.0); float b = 1.0 - abs(noise(w * 1.9 + 5.0) * 2.0 - 1.0); return a * a * 0.72 + b * b * 0.28 - 0.42;
+}
+// 몸통: 겨드랑이에서 배로 비스듬히 당기고, 아랫단에서는 세로로 처져요
+float drape(vec3 w, float hem) {
+	vec3 p = mirror(w); vec3 q = p; q.xy = rot(q.xy, -0.75);
+	float pull = exp(-dot((p.xy - vec2(0.145, 1.255)) * vec2(8.0, 7.0), (p.xy - vec2(0.145, 1.255)) * vec2(8.0, 7.0)));
+	float sag = smoothstep(1.16, hem + 0.02, p.y); vec3 s = w; s.xy = rot(s.xy, w.x * 1.3);
+	return 0.72 * pull * fold(q + step(0.0, w.x) * 3.0, vec3(5.0, 30.0, 9.0)) + 0.85 * sag * fold(s, vec3(21.0, 4.5, 14.0)) + 0.35 * (1.0 - pull) * (1.0 - sag) * fold(w, vec3(9.0, 11.0, 9.0));
+}
+// 소매: 팔꿈치 안쪽에 몰리는 가로 주름과, 소매를 따라 비틀리는 긴 주름
+float bunch(vec3 w) {
+	vec3 p = mirror(w); float e = (p.y - 1.135) * 11.0; float at = exp(-e * e); float t = atan(p.z + 0.012, p.x - 0.262);
+	float ring = fold(vec3(t * 0.10 + step(0.0, w.x), p.y + 0.022 * sin(t * 2.0 + 1.0), 0.0), vec3(8.0, 36.0, 1.0)); float low = smoothstep(1.02, 0.94, p.y);
+	return ring * (0.30 + 1.05 * at + 0.70 * low) + 0.40 * fold(vec3(t * 0.16 + p.y * 0.55, p.y * 0.5, step(0.0, w.x)), vec3(16.0, 7.0, 3.0));
 }
 float fuzz(vec3 p) { p.xy = rot(p.xy, 0.6); p.yz = rot(p.yz, 0.7); return noise(p * 82.0) * 0.55 + noise(p.zxy * 141.0 + 3.0) * 0.45; }
 float tube(vec3 p, float y0, float y1, vec2 r0, vec2 r1) {      // 아래 y0에서 위 y1까지 납작한 통
@@ -231,7 +260,7 @@ float wear(vec3 w) {
 		d = pant(p, g * 0.9, 0.024, 0.024, 0.115);
 		d = smin(d, trunk(p, g, 0.900, army ? vec2(0.178, 0.126) : vec2(0.190, 0.136)), 0.030);
 		d = smin(d, sleeve(p, g, g * 0.9, 0.022, 0.915), 0.03);
-		d -= 0.0062 * crease(w, vec3(7.0, 13.0, 7.0));
+		d -= posed ? 0.0095 * (p.x > 0.156 + 0.26 * max(1.31 - p.y, 0.0) && p.y > 0.8 && p.y < 1.45 ? bunch(w) : (p.y > 0.98 ? drape(w, 0.95) : fold(w, vec3(11.0, 17.0, 11.0)))) : 0.0062 * crease(w, vec3(7.0, 13.0, 7.0));
 		vec3 q = shoe(p);
 		if (p.y < 0.40) { float b = smin(foot(p) - 0.010, upper(q, 0.012), 0.01); b = smin(b, smax(cone(p, vec3(0.110, 0.34, -0.020), ANKLE, 0.080, 0.060), p.y - 0.250, 0.008), 0.02); d = min(d, min(b, sole(q, 0.012, 0.018))); }
 		if (p.y < 1.05) d = min(d, hand(p, 0.0055)); d = min(d, smax(cone(p, ELBOW, WRIST, 0.056, 0.048), abs(p.y - 0.945) - 0.018, 0.006));                     // 손목의 조임쇠
@@ -253,7 +282,8 @@ float wear(vec3 w) {
 			d = trunk(p, 0.011, 0.905, vec2(0.170, 0.112));
 			d = smin(d, sleeve(p, 0.011, 0.012, 0.012, 1.235), 0.030);
 			d = collar(p, d, vec3(0.078, 0.066, 0.092));
-			d -= 0.0045 * crease(w, vec3(9.0, 13.0, 9.0)) * (0.5 + smoothstep(1.25, 0.95, p.y));
+			if (posed) d -= p.x > 0.17 && p.y > 1.2 ? 0.0050 * fold(w, vec3(12.0, 20.0, 12.0)) : 0.0082 * drape(w, 0.905);
+			else d -= 0.0045 * crease(w, vec3(9.0, 13.0, 9.0)) * (0.5 + smoothstep(1.25, 0.95, p.y));
 			d = min(d, smax(abs(ell(p - vec3(0.0, 1.520, 0.022), vec3(0.079, 0.067, 0.093))) - 0.0045, abs(trunk(p, 0.012, 0.905, vec2(0.170, 0.112))) - 0.006, 0.003));
 		} else if (layer == 11 || layer == 12 || layer == 13 || layer == 18) {            // 가죽 재킷, 비옷, 양털 외투
 			float g = layer == 11 ? 0.019 : (layer == 12 ? 0.022 : 0.028); float hem = layer == 11 ? 0.905 : (layer == 12 ? 0.690 : 0.850);
@@ -261,7 +291,10 @@ float wear(vec3 w) {
 			d = smin(d, sleeve(p, g, g * 0.8, layer == 12 ? 0.019 : 0.012, 0.915), 0.03);
 			d = collar(p, d, vec3(0.074, 0.074, 0.120));
 			float elbow = exp(-pow((p.y - 1.14) * 12.0, 2.0)) * smoothstep(0.17, 0.2, p.x);
-			d -= (layer == 13 || layer == 18 ? 0.003 : 0.0050) * crease(w, vec3(8.0, 15.0, 8.0)) * (0.55 + 0.8 * elbow);
+			if (posed) {
+				float limb = smoothstep(-0.004, 0.012, p.x - (0.156 + 0.26 * max(1.31 - p.y, 0.0))); float amp = layer == 12 ? 0.0100 : (layer == 11 ? 0.0082 : 0.0045);
+				d -= amp * (limb > 0.5 ? 1.05 * bunch(w) : drape(w, hem));
+			} else d -= (layer == 13 || layer == 18 ? 0.003 : 0.0050) * crease(w, vec3(8.0, 15.0, 8.0)) * (0.55 + 0.8 * elbow);
 			if (layer == 13) d -= 0.0050 * (fuzz(w) - 0.4);
 			if (layer == 18) d -= 0.0090 * (fuzz(w * vec3(1.0, 0.45, 1.0)) - 0.4);      // 결이 아래로 누운 털
 			// 앞섶과 깃
@@ -280,7 +313,7 @@ float wear(vec3 w) {
 			for (int i = 0; i < 2; i++) d = min(d, smax(d - 0.014, rbox(p - vec3(0.034 + 0.062 * float(i), 1.065, 0.12), vec3(0.026, 0.036, 0.08), 0.006), 0.005));
 		} else if (layer == 15) {                                         // 진압 방호복
 			float s = smin(trunk(p, 0.014, 0.915, vec2(0.170, 0.116)), sleeve(p, 0.013, 0.013, 0.010, 0.915), 0.025); s = collar(p, s, vec3(0.074, 0.072, 0.110));
-			d = s - 0.003 * crease(w, vec3(9.0, 15.0, 9.0));
+			d = s - (posed ? 0.0055 * (p.x > 0.19 ? bunch(w) : drape(w, 0.915)) : 0.003 * crease(w, vec3(9.0, 15.0, 9.0)));
 			float c = torso(p) - 0.032; float h = smax(c, max(1.215 - p.y - 0.10 * p.x, p.x - 0.148), 0.012); h = collar(p, h, vec3(0.088, 0.090, 0.160));
 			for (int i = 0; i < 3; i++) h = min(h, smax(tube(p, 0.95, 1.30, vec2(0.184, 0.142), vec2(0.182, 0.146)), max(abs(p.y - 1.172 + 0.066 * float(i)) - 0.029, p.x - 0.128), 0.010));
 			h = min(h, smax(ell(p - vec3(0.206, 1.405, -0.004), vec3(0.074, 0.084, 0.078)), 1.345 - p.y, 0.012));
@@ -307,7 +340,11 @@ float wear(vec3 w) {
 		if (p.y > 1.12) return 0.10;
 		if (layer == 20) d = pant(p, 0.004, 0.010, 0.017, 0.060); else if (layer == 21) d = pant(p, 0.011, 0.018, 0.022, 0.060); else d = pant(p, 0.001, 0.003, 0.009, 0.070);
 		float knee = exp(-pow((p.y - 0.49) * 9.0, 2.0)); float cuff = smoothstep(0.26, 0.08, p.y); float groin = exp(-pow((p.y - 0.84) * 9.0, 2.0)) * smoothstep(0.15, 0.03, p.x);
-		d -= 0.0062 * crease(w, vec3(10.0, 20.0, 10.0)) * (0.30 + 0.8 * knee + 1.1 * cuff + 0.7 * groin);
+		if (posed) {                                                       // 샅에서 뻗는 주름, 무릎 뒤로 몰리는 주름, 신발에 쌓이는 단
+			vec3 g = p; g.xy = rot(g.xy, 0.62); float thigh = smoothstep(0.98, 0.86, p.y) * smoothstep(0.58, 0.74, p.y);
+			vec3 k = p; k.y += 0.55 * sqrt((p.x - 0.098) * (p.x - 0.098) + 0.0012) + 0.10 * (noise(w * 9.0) - 0.5); float s = step(0.0, w.x) * 3.0;
+			d -= (layer == 22 ? 0.0040 : 0.0062) * (0.62 * thigh * fold(g + s, vec3(7.0, 34.0, 9.0)) + 1.0 * knee * fold(k + s, vec3(9.0, 34.0, 9.0)) + 1.15 * cuff * fold(k + s, vec3(8.0, 42.0, 8.0)) + 0.28 * fold(w, vec3(13.0, 5.0, 13.0)));
+		} else d -= 0.0062 * crease(w, vec3(10.0, 20.0, 10.0)) * (0.30 + 0.8 * knee + 1.1 * cuff + 0.7 * groin);
 		d += 0.0035 * groin * sin((p.y - 0.55 * p.x) * 130.0);
 		if (layer == 21) {
 			vec3 q = p - vec3(0.176, 0.655, 0.012); q.xy = rot(q.xy, -0.06); d = min(d, rbox(q, vec3(0.026, 0.080, 0.062), 0.010)); d = min(d, rbox(q - vec3(0.004, 0.062, 0.0), vec3(0.027, 0.024, 0.066), 0.006));
@@ -672,7 +709,7 @@ Skin flesh(vec3 w, vec3 n) {
 
 // ---------------------------------------------------------------- 그리기. who: 0 몸과 옷, 1 몸만, 2 옷만
 
-float map(vec3 p, int who) {
+float stand(vec3 p, int who) {
 	if (layer <= 2) return nude(p, layer > 0);
 	if (who == 2) return wear(p);
 	if (who == 1) return nude(p, false);
@@ -683,6 +720,122 @@ float map(vec3 p, int who) {
 	}
 	return min(nude(p, false), wear(p));
 }
+
+// ---------------------------------------------------------------- 자세
+
+// 서 있는 자리에서 똑바로 선 몸의 자리로. 가슴은 통째로 돌고 허리와 다리는 부드럽게 비틀려요
+vec3 unbend(vec3 p) {
+	float up = p.y - 0.95;
+	p.x -= stance.x * exp(-up * up * 5.0) + stance.y * max(up, 0.0) + stance2.y * max(p.y - 1.50, 0.0);
+	p.z -= stance2.z * max(up, 0.0);
+	float a = mix(twist.x, twist.y, smoothstep(0.72, 1.14, p.y)); a = mix(a, twist.z, smoothstep(1.47, 1.60, p.y));
+	p.xz = rot(p.xz, a);
+	float t = clamp((0.90 - p.y) / 0.82, 0.0, 1.0); t = t * t * (3.0 - 2.0 * t); float side = smoothstep(-0.03, 0.03, p.x) * 2.0 - 1.0;
+	p.x -= side * stance.z * t; p.z -= side * stance.w * t;
+	float k = (p.y - 0.50) * 4.2; p.z -= stance2.x * exp(-k * k) * (0.5 + 0.5 * side);
+	return p;
+}
+// 손목이 0이고 손가락 쪽이 아래(-y), 손등이 +x, 엄지 쪽이 +z인 주먹. grip.x = 쥔 것의 반지름
+float fist(vec3 q, vec4 grip, float fat) {
+	float r = grip.x; vec2 c = vec2(-0.016 - r, -0.084); float R = r + 0.0100;
+	float d = ell(q - vec3(-0.001, -0.044, 0.000), vec3(0.0175, 0.050, 0.0405) + fat);
+	d = smin(d, cone(q, vec3(0.0, 0.012, 0.0), vec3(0.0, -0.030, 0.0), 0.0245 + fat, 0.0235 + fat), 0.020);
+	d = smin(d, ell(q - vec3(-0.012, -0.036, 0.022), vec3(0.0165, 0.031, 0.0185) + fat), 0.014);
+	for (int i = 0; i < 4; i++) {
+		float f = float(i); float z = 0.0290 - f * 0.0194; float len = i == 1 ? 1.06 : (i == 3 ? 0.84 : 1.0); float w = i == 3 ? 0.0092 : 0.0106;
+		vec3 a = vec3(0.0030 - 0.0020 * abs(f - 1.2), -0.079 + 0.0030 * abs(f - 1.0), z);        // 주먹의 등마디
+		d = smin(d, length(q - a) - 0.0112 - fat, 0.014); float g;
+		if (i == 0 && grip.y > 0.5) {
+			vec3 b = vec3(-0.004, -0.121, z + 0.003); vec3 e = vec3(-0.011, -0.158, z + 0.003);
+			g = min(cone(q, a, b, 0.0104 + fat, 0.0094 + fat), cone(q, b, e, 0.0094 + fat, 0.0076 + fat));
+		} else {
+			// 첫마디는 곧게 앞으로, 가운뎃마디는 쥔 것 앞을 가로지르고, 끝마디는 손바닥 쪽으로 파고들어요
+			float t1 = 0.95 + 0.30 * clamp((0.030 - r) * 50.0, 0.0, 1.0); float t2 = t1 + 0.0300 * len / R; float t3 = t2 + 0.0210 * len / R;
+			vec3 p1 = vec3(c + R * 1.08 * vec2(cos(t1), -sin(t1)), z); vec3 p2 = vec3(c + R * 1.06 * vec2(cos(t2), -sin(t2)), z * 0.98); vec3 p3 = vec3(c + R * 0.98 * vec2(cos(t3), -sin(t3)), z * 0.95);
+			g = min(cone(q, a, p1, w + fat, w * 0.97 + fat), min(cone(q, p1, p2, w * 0.97 + fat, w * 0.90 + fat), cone(q, p2, p3, w * 0.90 + fat, w * 0.80 + fat)));
+		}
+		d = smin(d, g, 0.0026);
+	}
+	// 엄지는 반대로 감아서 검지와 중지의 끝을 눌러요
+	vec3 t0 = vec3(-0.010, -0.018, 0.026); vec3 t1 = vec3(c + (R + 0.004) * vec2(cos(-1.10), -sin(-1.10)), 0.0400); vec3 t2 = vec3(c + (R + 0.0075) * vec2(cos(-2.20), -sin(-2.20)), 0.0340); vec3 t3 = vec3(c + (R + 0.0100) * vec2(cos(-3.10), -sin(-3.10)), 0.0225);
+	float th = smin(cone(q, t0, t1, 0.0155 + fat, 0.0124 + fat), min(cone(q, t1, t2, 0.0122 + fat, 0.0108 + fat), cone(q, t2, t3, 0.0108 + fat, 0.0086 + fat)), 0.003);
+	return smin(d, th, 0.0050);
+}
+// 힘을 뺀 빈손: 새끼손가락으로 갈수록 더 말리고, 엄지는 검지 옆에 붙어요. curl = 말린 정도
+float rest(vec3 q, float curl, float fat) {
+	float d = ell(q - vec3(-0.001, -0.046, 0.000), vec3(0.0160, 0.052, 0.0400) + fat);
+	d = smin(d, cone(q, vec3(0.0, 0.012, 0.0), vec3(0.0, -0.030, 0.0), 0.0240 + fat, 0.0225 + fat), 0.020);
+	d = smin(d, ell(q - vec3(-0.011, -0.038, 0.021), vec3(0.0155, 0.032, 0.0175) + fat), 0.014);
+	for (int i = 0; i < 4; i++) {
+		float f = float(i); float z = 0.0285 - f * 0.0187; float len = i == 1 ? 1.08 : (i == 3 ? 0.80 : (i == 2 ? 1.02 : 1.0));
+		vec3 a = vec3(0.0020 - 0.002 * abs(f - 1.2), -0.081 + 0.0040 * abs(f - 1.0), z);
+		float t = curl * (0.34 + 0.13 * f); vec3 b = a + 0.0430 * len * vec3(-sin(t), -cos(t), -0.05 * (z / 0.028));
+		t += curl * (0.62 + 0.10 * f); vec3 c = b + 0.0270 * len * vec3(-sin(t), -cos(t), -0.06 * (z / 0.028));
+		t += curl * (0.36 + 0.05 * f); vec3 e = c + 0.0185 * len * vec3(-sin(t), -cos(t), -0.05 * (z / 0.028));
+		d = smin(d, length(q - a) - 0.0106 - fat, 0.012);
+		float g = cone(q, a, b, 0.0100 + fat, 0.0088 + fat); g = smin(g, cone(q, b, c, 0.0088 + fat, 0.0080 + fat), 0.0008); g = smin(g, cone(q, c, e, 0.0080 + fat, 0.0068 + fat), 0.0008);
+		d = smin(d, g, 0.0042);
+	}
+	vec3 t0 = vec3(-0.009, -0.018, 0.026); vec3 t1 = vec3(-0.018, -0.054, 0.0395); vec3 t2 = vec3(-0.025 - 0.006 * curl, -0.078, 0.0400); vec3 t3 = vec3(-0.030 - 0.012 * curl, -0.099, 0.0355);
+	float th = smin(cone(q, t0, t1, 0.0150 + fat, 0.0112 + fat), smin(cone(q, t1, t2, 0.0110 + fat, 0.0100 + fat), cone(q, t2, t3, 0.0100 + fat, 0.0076 + fat), 0.0010), 0.0015);
+	return smin(d, th, 0.010);
+}
+float glove_fat() { return layer == 19 || layer == 73 ? 0.0055 : (layer == 35 || layer == 36 ? 0.0035 : -1.0); }
+float puff() {                    // 소매가 팔보다 얼마나 부푼지
+	return layer < 10 ? 0.0 : (layer == 10 ? 0.006 : (layer == 11 ? 0.016 : (layer == 12 ? 0.018 : (layer == 15 ? 0.032 : 0.030))));
+}
+vec3 to_bone(vec3 p, int i) {
+	if (i > 2) p.x = -p.x;
+	vec4 w = vec4(p, 1.0); return vec3(dot(bone[i * 3], w), dot(bone[i * 3 + 1], w), dot(bone[i * 3 + 2], w));
+}
+// 팔이 몸에서 갈라지는 자리 (0보다 크면 팔)
+float armpit(vec3 p) { return p.x - (p.y > 1.31 ? 0.150 + 0.06 * (p.y - 1.31) : 0.150 + 0.19 * (1.31 - p.y)); }
+bool sleeved() { return layer == 11 || layer == 12 || layer == 13 || layer == 15 || layer == 18 || layer == 19 || layer == 73; }
+float one(vec3 p, int i, int who, float now, out vec3 q) {
+	q = to_bone(p, i); int b = i % 3; float g;
+	if (b == 2) {
+		if (length(q - WRIST - vec3(0.0, -0.06, 0.0)) - 0.14 > now) return 1000.0;
+		vec3 h = q - WRIST; vec4 grip = i > 2 ? fist_r : fist_l; float f = glove_fat(); float d = 1000.0; bool loose = grip.z > 0.05;
+		if (who != 2) d = loose ? rest(h, grip.z, 0.0) : fist(h, grip, 0.0);
+		if (who != 1 && f > 0.0) d = min(d, (loose ? rest(h, grip.z, f) : fist(h, grip, f)) - (layer == 36 ? 0.0018 * step(0.5, fract((h.y + h.x * 0.3) * 42.0)) : 0.0));
+		return d;
+	}
+	// 소매만 남기고 몸통은 버려요. 관절 너머로는 둥글게 줄어들어서 이음매가 안 보여요
+	g = who == 1 ? 0.0 : puff(); vec3 a0 = b == 0 ? SHOULDER : ELBOW; vec3 a1 = b == 0 ? ELBOW : WRIST; vec3 way = normalize(a1 - a0);
+	float bend = length(q - ELBOW) - (who == 1 ? (sleeved() ? 0.022 : 0.0345) : 0.0365 + g * 0.95);
+	float side = b == 0 ? cone(q, SHOULDER, ELBOW, 0.071 + g, 0.057 + g) : cone(q, ELBOW, WRIST, 0.062 + g, 0.044 + g);
+	if (b == 0 && who != 1) side = max(side, min(1.29 - q.y, 0.150 + 0.27 * (1.31 - q.y) + 0.010 - q.x));      // 옆구리의 천은 몸통에 남겨요
+	if (side > now + 0.03) return 1000.0;
+	float over = 0.034 + 0.7 * g; float ends = max(dot(q - a1, way) - (b == 0 ? over : 0.006), b == 0 ? -1.0 : dot(a0 - q, way) - over);
+	vec3 w = vec3(i > 2 ? -q.x : q.x, q.y, q.z);
+	float d = who == 0 && sleeved() ? min(stand(w, 2), stand(w, 1) + 0.014) : (who == 1 && sleeved() ? stand(w, 1) + 0.014 : stand(w, who));      // 긴소매 속의 팔은 비치지 않게 조금 가늘게
+	return smin(smax(smax(d, side, 0.004), ends, 0.030), who == 2 && !sleeved() ? 1000.0 : bend, 0.012);      // 팔꿈치가 많이 굽어도 비지 않게
+}
+bool armless() { return (layer >= 20 && layer < 35) || layer == 14 || layer == 17 || layer == 40 || layer == 41 || layer >= 45 && layer < 73; }
+float map(vec3 p, int who) {
+	if (!posed) return stand(p, who);
+	vec3 c = unbend(p); vec3 q; float d;
+	if (who == 0 && armless()) d = min(smax(stand(c, 1), armpit(mirror(c)), 0.010), stand(c, 2));      // 가방과 어깨 보호대는 팔을 따라가지 않아요
+	else if (who == 2 && armless()) return stand(c, 2);
+	else d = smax(stand(c, who), armpit(mirror(c)), 0.010);
+	int w = who == 0 && armless() ? 1 : who;
+	for (int s = 0; s < 2; s++) {
+		float u = one(p, s * 3, w, d, q); float f = one(p, s * 3 + 1, w, d, q); float h = one(p, s * 3 + 2, w, d, q);
+		f = smin(f, h, 0.014); d = smin(d, u, 0.024); d = min(d, smin(f, u, 0.026));
+	}
+	return d;
+}
+// 맞은 자리가 어느 뼈인지. 칠은 똑바로 선 몸의 자리로 해요
+int bone_at(vec3 p, out vec3 w) {
+	w = unbend(p); vec3 c = w; vec3 q; int best = -1; float d = armless() ? min(smax(stand(c, 1), armpit(mirror(c)), 0.010), stand(c, 2)) : smax(stand(c, 0), armpit(mirror(c)), 0.010);
+	for (int i = 0; i < 6; i++) { float e = one(p, i, armless() ? 1 : 0, 0.02, q); if (e < d) { d = e; best = i; w = vec3(i > 2 ? -q.x : q.x, q.y, q.z); } }
+	return best;
+}
+vec3 turn_back(vec3 n, vec3 p, int b) {          // 법선도 같이 되돌려요
+	if (b < 0) return normalize(unbend(p + n * 0.01) - unbend(p));
+	vec3 m = to_bone(p + n * 0.01, b) - to_bone(p, b); if (b > 2) m.x = -m.x; return normalize(m);
+}
+
 vec3 normal(vec3 p, float e, int who) {
 	vec2 k = vec2(e, -e);
 	return normalize(k.xyy * map(p + k.xyy, who) + k.yyx * map(p + k.yyx, who) + k.yxy * map(p + k.yxy, who) + k.xxx * map(p + k.xxx, who));
@@ -708,14 +861,16 @@ void fragment() {
 	float t = 0.0; bool hit = false;
 	for (int i = 0; i < 260; i++) { float d = map(ro + rd * t, 0); if (d < 0.00025) { hit = true; break; } t += d * 0.6; if (t > 2.4) break; }
 	COLOR = vec4(0.0);
-	if (hit) {
+	vec3 w = ro + rd * t; int limb = -1; if (hit && posed) limb = bone_at(ro + rd * t, w);
+	bool elbow = posed && sleeved() && limb >= 0 && limb % 3 < 2 && length(mirror(w) - ELBOW) < 0.085;      // 많이 굽은 팔꿈치도 소매 속이에요
+	if (hit && !(near_only && (limb < 0 || limb % 3 == 0 && !elbow || dot(ro + rd * t, plane.xyz) < plane.w))) {
 		vec3 p = ro + rd * t;
-		if (layer > 2 && !alone && nude(p, false) < wear(p)) {
+		if (posed ? layer > 2 && !elbow && map(p, 1) < map(p, 2) : layer > 2 && !alone && nude(p, false) < wear(p)) {
 			// 옷이 몸에 드리운 그늘
 			vec3 n = normal(p, 0.0012, 1); float dark = 1.0 - shade(p, n, key, 2) * 0.6 - 0.4; dark = max(dark, 1.0 - hollow(p, n, 2));
 			COLOR = vec4(0.03, 0.02, 0.03, clamp(dark, 0.0, 1.0) * 0.62);
 		} else {
-			vec3 n = normal(p, layer <= 2 ? 0.0012 : 0.0009, 0); float cut; int part = part_of(p, cut);
+			vec3 n = normal(p, layer <= 2 ? 0.0012 : 0.0009, 0); float cut; int part = part_of(w, cut);
 			float face = max(dot(n, eye), 0.0); float rim = pow(1.0 - face, 3.0);
 			float dif = max(dot(n, key), 0.0) * shade(p, n, key, 0); float ao = hollow(p, n, 0);
 			float fill = 0.5 + 0.5 * dot(n, normalize(spin(vec3(0.6, 0.2, 0.7)))); vec3 halfway = normalize(key + eye);
@@ -730,7 +885,7 @@ void fragment() {
 				l *= mix(0.78, 1.0, smoothstep(0.0006, 0.0018, thin));
 				COLOR = vec4(vec3(clamp(l, 0.0, 1.0)), 1.0);
 			} else {
-				Skin s = layer == 0 ? flesh(p, n) : paint(p, n);
+				vec3 m = posed ? turn_back(n, p, limb) : n; Skin s = layer == 0 ? flesh(w, m) : paint(w, m);
 				vec3 lit = vec3(1.06, 1.00, 0.90) * dif + vec3(0.30, 0.33, 0.39) * fill * ao + vec3(0.10, 0.11, 0.13) * ao;
 				if (layer == 0) lit += vec3(0.10, 0.035, 0.02) * smoothstep(-0.25, 0.35, dot(n, key)) * (1.0 - dif);      // 살을 뚫고 번지는 빛
 				vec3 c = s.col * lit + s.spec * (0.55 * pow(max(dot(n, halfway), 0.0), s.gloss) * (0.25 + 0.75 * dif) + 0.30 * rim * ao * vec3(0.8, 0.9, 1.0));

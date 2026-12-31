@@ -362,7 +362,7 @@ static func draw(ci: CanvasItem, gun: String, r: Rect2, mods: Dictionary = {}, s
 
 
 ## 총열의 뒤끝이 to의 가운데에 오게, 1cm를 to의 1만큼으로
-static func lay(ci: CanvasItem, gun: String, to: Transform2D, mods: Dictionary = {}, seen := Rect2(), lit := 1.0) -> void:
+static func lay(ci: CanvasItem, gun: String, to: Transform2D, mods: Dictionary = {}, seen := Rect2(), lit := 1.0, alpha := 1.0) -> void:
 	for l: Array in _layers(gun, mods):
 		var m: Transform2D = to * (l[2] as Transform2D)
 		var src: Rect2 = l[0]
@@ -375,7 +375,7 @@ static func lay(ci: CanvasItem, gun: String, to: Transform2D, mods: Dictionary =
 			src = Rect2(src.position + (part.position - dst.position) * k, part.size * k)
 			dst = part
 		ci.draw_set_transform_matrix(m)
-		ci.draw_texture_rect_region(_sheet, dst, src, Color(lit, lit, lit))
+		ci.draw_texture_rect_region(_sheet, dst, src, Color(lit, lit, lit, alpha))
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -384,5 +384,14 @@ static func hold(gun: String) -> Vector2:
 	if not drawn():
 		return Vector2.ZERO
 	var a: Dictionary = _book[gun]["a"]
-	var p: Array = a.get("hand", a.get("pull", [_book[gun]["long"] * 0.3, 4.0]))
+	if not a.has("hand") and a.has("pull"):                # 권총 손잡이가 없는 총은 방아쇠 뒤 개머리판의 목을 쥐어요
+		return Vector2(a["pull"][0] - 4.5, a["pull"][1] - 1.6)
+	var p: Array = a.get("hand", [_book[gun]["long"] * 0.3, 4.0])
 	return Vector2(p[0], p[1])
+
+
+## 쥐는 자리에서 [앞손까지, 총구까지] (cm)
+static func reach(gun: String) -> Vector2:
+	if not drawn():
+		return Vector2(30, 60)
+	return Vector2(_book[gun]["a"]["under"][0], _book[gun]["a"]["tip"][0]) - Vector2.ONE * hold(gun).x

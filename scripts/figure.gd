@@ -15,13 +15,18 @@ const LENGTH := {"knife": [0.34, 0.15], "club": [0.82, 0.13], "pipe": [0.8, 0.13
 	"bat": [0.84, 0.12], "metalbat": [0.84, 0.12], "hammer": [0.42, 0.16], "machete": [0.62, 0.13], "shovel": [1.12, 0.4], "axe": [0.92, 0.3], "pickaxe": [0.9, 0.3], "sledge": [0.92, 0.3],
 	"woodspear": [1.5, 0.45], "forkspear": [1.56, 0.45], "machetespear": [1.66, 0.45], "glassspear": [1.54, 0.45],
 	"katana": [1.04, 0.15], "longsword": [1.06, 0.15], "greatblade": [1.04, 0.15], "tomahawk": [0.46, 0.14], "fireaxe": [0.94, 0.3]}
+const SWORDS := ["katana", "longsword", "greatblade"]
+const GRIP := {"axe": 0.62, "fireaxe": 0.62, "pickaxe": 0.62, "sledge": 0.62, "shovel": 0.58, "spear": 0.55, "woodspear": 0.55, "forkspear": 0.55, "machetespear": 0.55, "glassspear": 0.55, "katana": 0.20, "longsword": 0.17, "greatblade": 0.20}      # 두 손으로 들 때 윗손의 자리
 const FACE_HID: Array[String] = ["helmet", "potlid"]      # 머리카락까지 덮는 것
 const SEALS: Array[String] = ["sealsuit", "sealarmy"]    # 온몸을 덮어서 다른 옷이 안 보여요
 
 static var tex: Texture2D
 static var at := {}
+static var poses := {}              # 무기를 쥔 자세들 (tools/art/poses.gd, pose_pack.py)
+static var _sheets := {}            # 자세마다 그림 한 장. 쓰는 것만 불러요
 static var _tried := false
 static var _gray := {}               # 색을 뺀 그림들 (물들인 옷과 머리)
+static var _loose := []              # [그림, 압축을 푼 그림]
 
 
 static func ready() -> bool:
@@ -30,6 +35,7 @@ static func ready() -> bool:
 		if ResourceLoader.exists("res://assets/art/figure.png") and FileAccess.file_exists("res://assets/art/figure.json"):
 			tex = load("res://assets/art/figure.png")
 			at = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/figure.json"))
+			poses = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/poses.json"))
 	return tex != null
 
 
@@ -92,11 +98,56 @@ static func icon(ci: CanvasItem, item: String, r: Rect2, mods := {}, seen := Rec
 			var k := float(e[2]) / size.x
 			var from := (part.position - to.position) * k
 			if dye.a > 0.0:
-				ci.draw_texture_rect_region(_plain("i:" + _name(item), e), part, Rect2(from, part.size * k), dye)
+				ci.draw_texture_rect_region(_plain("i:" + _name(item), e, tex), part, Rect2(from, part.size * k), dye)
 			else:
 				ci.draw_texture_rect_region(tex, part, Rect2(Vector2(e[0], e[1]) + from, part.size * k))
 	else:
 		ci.draw_circle(r.get_center(), minf(r.size.x, r.size.y) * 0.3, Color("8a7a5a"))
+
+
+## 무기를 쥔 자세: [화면 왼쪽 반(오른팔)의 자세, 오른쪽 반(왼팔)의 자세]. 두 손으로 쥐면 둘이 같아요
+static func stance(right: String, left: String) -> Array:
+	var gun := Arsenal.GUNS.has(right)
+	var kind: String = Arsenal.GUNS[right][1] if gun else ""
+	if right in Gear.TWO_HANDED:
+		if kind == "bow":
+			return ["bow", "bow"]
+		if gun:
+			var far := Arsenal.reach(right)                # 앞손까지, 총구까지
+			var id := "long" if far.y > 78.0 or kind == "launcher" and far.y > 50.0 else ("short" if far.x < 24.0 else "rifle")
+			return [id, id]
+		return ["sword", "sword"] if Gear.base_of(right) in SWORDS else ["pole", "pole"]
+	if gun and left == "":
+		return ["pistol", "pistol"]
+	return ["one_b" if gun else ("one_c" if right in ["", "fists"] else "one_a"),
+		"one_a" if left == "" else ("one_d" if left == Shield.ID else ("one_c" if Arsenal.GUNS.has(left) else "one_b"))]
+
+
+static func _sheet(pose: String) -> Texture2D:
+	if not _sheets.has(pose):
+		_sheets[pose] = load("res://assets/art/pose_%s.png" % pose)
+	return _sheets[pose]
+
+
+## 자세 잡은 사람의 한 겹. 두 팔의 자세가 다르면 반씩 붙여요. key가 있으면 dye로 물들여요
+static func _coat(ci: CanvasItem, how: Array, id: String, foot: Vector2, k: float, dye := Color(0, 0, 0, 0)) -> void:
+	for half in (1 if how[0] == how[1] else 2):
+		var all: Dictionary = poses[how[half]]["layers"]
+		if not all.has(id):
+			continue
+		var e: Array = all[id]
+		var from := 0.0
+		var to: float = e[2]
+		if how[0] != how[1]:
+			from = 0.0 if half == 0 else clampf(MID.x - e[4], 0.0, to)
+			to = clampf(MID.x - e[4], 0.0, to) if half == 0 else to
+		if to <= from:
+			continue
+		var dst := Rect2(foot + (Vector2(e[4] + from, e[5]) - MID) * k, Vector2(to - from, e[3]) * k)
+		if dye.a > 0.0:
+			ci.draw_texture_rect_region(_plain(how[half] + "/" + id, e, _sheet(how[half])), dst, Rect2(from, 0, to - from, e[3]), dye)
+		else:
+			ci.draw_texture_rect_region(_sheet(how[half]), dst, Rect2(e[0] + from, e[1], to - from, e[3]))
 
 
 ## 지금 차림 그대로의 사람. foot = 두 발 사이의 바닥
@@ -106,65 +157,64 @@ static func person(ci: CanvasItem, p: Player, foot: Vector2, k: float) -> void:
 			doll(ci, part, foot, k, Color("8a7a6a"))
 		return
 	var on := p.worn
-	var all: Dictionary = at["layers"]
-	var put := func(id: String) -> void:
-		if not all.has(id):
+	var how := stance(p.equipped, p.off_hand)
+	var put := func(id: String, near := false) -> void:
+		if id == "":
 			return
 		var own := id.trim_suffix("_")
-		var dye := Tailor.tint(p, own) if p.cloth.has(own) else Color(0, 0, 0, 0)
-		if dye.a > 0.0:
-			_dyed(ci, id, all[id], foot, k, dye)
-		else:
-			_piece(ci, all[id], foot, k)
-		if p.cloth.has(id):
-			_mends(ci, p, id, foot, k)
-	if on.get("body", "") in SEALS:
-		put.call(on.get("back", ""))
-		_held(ci, p, p.equipped, false, foot, k)
-		_held(ci, p, p.off_hand, true, foot, k)
-		put.call("nude")
-		put.call(on["body"])
-		if on.has("back"):
-			put.call(on["back"] + "_")
-		return
+		_coat(ci, how, id + ("_f" if near else ""), foot, k, Tailor.tint(p, own) if p.cloth.has(own) else Color(0, 0, 0, 0))
+		if p.cloth.has(id) and not near:
+			_mends(ci, p, id, how, foot, k)
+	var sealed: bool = on.get("body", "") in SEALS
 	put.call(on.get("back", ""))                 # 등에 멘 가방은 몸 뒤에
-	_held(ci, p, p.equipped, false, foot, k)     # 손에 쥔 것은 손가락 뒤에
-	_held(ci, p, p.off_hand, true, foot, k)
 	put.call("nude")
-	if not on.get("head", "") in FACE_HID:
-		var mop := Tailor.hair_step(p)
-		var chin := Tailor.beard_step(p)
-		var tone := Tailor.hair_color(p)
-		if mop > 0:
-			var cut: String = ["", "hair", "hair2", "hair3"][mop]
-			_dyed(ci, cut, all.get(cut, all["hair"]), foot, k, tone)
-		if chin > 0 and all.has("beard"):
-			_dyed(ci, "beard2" if chin == 3 else "beard", all["beard2" if chin == 3 else "beard"], foot, k, Color(tone, 0.4 if chin == 1 else 1.0))
-	var shoes: String = on.get("feet", "")
-	if shoes == "sneakers":                      # 운동화는 바짓단 아래, 장화는 바지 위
-		put.call(shoes)
-	put.call(on.get("legs", ""))
-	if shoes != "sneakers":
-		put.call(shoes)
-	put.call(on.get("shin", ""))
-	put.call("shirt")
-	put.call(on.get("body", ""))
+	if sealed:
+		put.call(on["body"])
+	else:
+		if not on.get("head", "") in FACE_HID:
+			var mop := Tailor.hair_step(p)
+			var chin := Tailor.beard_step(p)
+			var tone := Tailor.hair_color(p)
+			if mop > 0:
+				_coat(ci, how, ["", "hair", "hair2", "hair3"][mop], foot, k, tone)
+			if chin > 0:
+				_coat(ci, how, "beard2" if chin == 3 else "beard", foot, k, Color(tone, 0.4 if chin == 1 else 1.0))
+		var shoes: String = on.get("feet", "")
+		if shoes == "sneakers":                  # 운동화는 바짓단 아래, 장화는 바지 위
+			put.call(shoes)
+		put.call(on.get("legs", ""))
+		if shoes != "sneakers":
+			put.call(shoes)
+		put.call(on.get("shin", ""))
+		put.call("shirt")
+		put.call(on.get("body", ""))
 	if on.has("back"):
 		put.call(on["back"] + "_")               # 앞으로 온 멜빵
-	for slot: String in ["neck", "shoulder", "hands", "wrist", "eyes", "mask", "head"]:
-		put.call(on.get(slot, ""))
-	if p.off_hand == Shield.ID and has("w:" + Shield.ID):      # 방패는 왼손 앞에 세워 들어요
-		var tall := 0.98 * METER * k
-		icon(ci, "w:" + Shield.ID, Rect2(foot + Vector2(0.27, -1.32) * METER * k - Vector2(tall * 0.3, 0.0), Vector2(tall * 0.6, tall)))
+	if not sealed:
+		for slot: String in ["neck", "shoulder", "hands", "wrist", "eyes", "mask", "head"]:
+			put.call(on.get(slot, ""))
+	_wield(ci, p, p.equipped, false, how, foot, k)
+	_wield(ci, p, p.off_hand, true, how, foot, k)
+	put.call("nude", true)                       # 무기를 감싸 쥔 손가락과 소매
+	for id: String in [on["body"]] if sealed else ["shirt", on.get("body", ""), on.get("hands", ""), on.get("wrist", "")]:
+		put.call(id, true)
+	if p.off_hand == Shield.ID:                  # 방패는 왼손 앞에 세워 들어요
+		var tall := 0.94 * METER * k
+		var at: Array = poses[how[1]]["l"]["at"]
+		var e: Array = poses["held"]["icons"]["w:" + Shield.ID]
+		ci.draw_texture_rect_region(_sheet("held"), Rect2(foot + (Vector2(at[0], at[1]) + Vector2(0.02, -0.42)) * METER * k - Vector2(tall * 0.27, 0.0), Vector2(tall * 0.54, tall)), Rect2(e[0], e[1], e[2], e[3]))
 
 
 ## 색을 뺀 그림. 여기에 물감 색을 곱해요
-static func _plain(key: String, e: Array) -> Texture2D:
+static func _plain(key: String, e: Array, from: Texture2D) -> Texture2D:
 	if not _gray.has(key):
-		var sheet := tex.get_image()
-		if sheet.is_compressed():
-			sheet.decompress()
-		var im := sheet.get_region(Rect2i(e[0], e[1], e[2], e[3]))
+		if _loose.is_empty() or _loose[0] != from:      # 한 장을 푸는 데 오래 걸려서 마지막으로 푼 것은 들고 있어요
+			var sheet := from.get_image()
+			sheet.clear_mipmaps()
+			if sheet.is_compressed():
+				sheet.decompress()
+			_loose = [from, sheet]
+		var im: Image = _loose[1].get_region(Rect2i(e[0], e[1], e[2], e[3]))
 		im.convert(Image.FORMAT_RGBA8)
 		var sum := 0.0
 		var n := 0
@@ -180,12 +230,8 @@ static func _plain(key: String, e: Array) -> Texture2D:
 	return _gray[key]
 
 
-static func _dyed(ci: CanvasItem, id: String, e: Array, foot: Vector2, k: float, col: Color) -> void:
-	ci.draw_texture_rect(_plain(id, e), Rect2(foot + (Vector2(e[4], e[5]) - MID) * k, Vector2(e[2], e[3]) * k), false, col)
-
-
 ## 덧댄 조각과 찢어진 자리
-static func _mends(ci: CanvasItem, p: Player, id: String, foot: Vector2, k: float) -> void:
+static func _mends(ci: CanvasItem, p: Player, id: String, how: Array, foot: Vector2, k: float) -> void:
 	var c := Tailor.code(p, id)
 	var groups: Array = Gear.ARMORS[id]["covers"]
 	var holes := 0 if not Tailor.SOFT.has(id) else (3 if Tailor.hp(c) <= 20 else (2 if Tailor.hp(c) <= 55 else (1 if Tailor.hp(c) <= 85 else 0)))
@@ -193,9 +239,9 @@ static func _mends(ci: CanvasItem, p: Player, id: String, foot: Vector2, k: floa
 		var i := groups.find(Body.PARTS[part]["group"])
 		if i < 0 or i > 1 or not groups[i] in ["torso", "arms", "thighs", "shins"] or part == "chest":
 			continue
-		var s := spot(part, foot, k)
 		var u: float = METER * k * 0.01                    # 1센티미터
-		var turn := Transform2D(float(s[2]) * 0.6 + (0.12 if part.begins_with("l_") else -0.09), s[0] - Vector2(0, 5.5 * u if groups[i] == "shins" else 0.0))
+		var s: Array = poses[how[1 if part.begins_with("l_") else 0]]["spots"][part]
+		var turn := Transform2D(-float(s[2]) + (0.12 if part.begins_with("l_") else -0.09), foot + Vector2(s[0], -s[1]) * METER * k - Vector2(0, 5.5 * u if groups[i] == "shins" else 0.0))
 		var kind := Tailor.patch(c, i)
 		if kind > 0:
 			var half := Vector2(4.2, 4.8) * u
@@ -216,21 +262,50 @@ static func _mends(ci: CanvasItem, p: Player, id: String, foot: Vector2, k: floa
 			ci.draw_line(at - d, at - d * 0.2 + n, Color(1, 1, 1, 0.28), maxf(1.0, 0.25 * u), true)
 
 
-static func _held(ci: CanvasItem, p: Player, id: String, left: bool, foot: Vector2, k: float) -> void:
-	if id == "" or id == "fists":
+## 손에 쥔 것을 자세가 정한 자리에. 몸에는 그늘을 드리워요
+static func _wield(ci: CanvasItem, p: Player, id: String, left: bool, how: Array, foot: Vector2, k: float) -> void:
+	if id in ["", "fists", Shield.ID]:
 		return
-	var side := 1.0 if left else -1.0
-	var hand := foot + Vector2(0.313 * side, -0.845) * METER * k
-	if Arsenal.GUNS.has(id):
-		# 총구를 아래로
-		var u := METER * k / 100.0
-		Arsenal.lay(ci, id, Transform2D(PI * 0.5 - 0.1 * side, Vector2(u, u), 0.0, hand) * Transform2D(0.0, -Arsenal.hold(id)), p.gun_mods.get(id, {}))
-	elif LENGTH.has(Gear.base_of(id)):
-		# 칸의 그림은 자루가 왼쪽 아래, 끝이 오른쪽 위예요. 그대로 돌려서 아래로 늘어뜨려요
-		var e: Array = at["icons"][_name("w:" + id)]
-		var size := Vector2(e[2], e[3])
-		var z: float = LENGTH[Gear.base_of(id)][0] * METER * k / size.length()
-		var grip := Vector2(0, size.y).lerp(Vector2(size.x, 0), LENGTH[Gear.base_of(id)][1])
-		ci.draw_set_transform(hand, PI * 0.5 - 0.14 * side - Vector2(size.x, -size.y).angle(), Vector2(z, z))
-		ci.draw_texture_rect_region(tex, Rect2(-grip, size), Rect2(e[0], e[1], e[2], e[3]))
-	ci.draw_set_transform(Vector2.ZERO)
+	var spot_: Dictionary = poses[how[int(left)]]["l" if left else "r"]
+	var m := METER * k
+	var x := Vector2(spot_["x"][0], spot_["x"][1])
+	var y := Vector2(spot_["y"][0], spot_["y"][1])
+	var hand := foot + Vector2(spot_["at"][0], spot_["at"][1]) * m
+	var gun := Arsenal.GUNS.has(id)
+	if gun and Arsenal.GUNS[id][1] == "bow":               # 활은 왼손이 쥐어요
+		spot_ = poses[how[0]]["l"]
+		hand = foot + Vector2(spot_["at"][0], spot_["at"][1]) * m
+	elif not gun and not LENGTH.has(Gear.base_of(id)):
+		return
+	for shade in [true, false]:
+		var at := hand + (Vector2(0.018, 0.026) * m if shade else Vector2.ZERO)
+		if gun:
+			var hold := Arsenal.hold(id)
+			var to := Transform2D(x * m * 0.01, y * m * 0.01, at) * Transform2D(0.0, -hold)
+			Arsenal.lay(ci, id, to, p.gun_mods.get(id, {}), Rect2(), 0.0 if shade else 1.2, 0.34 if shade else 1.0)
+		else:
+			# 칸의 그림은 자루가 왼쪽 아래, 끝이 오른쪽 위, 날이 오른쪽 아래예요
+			var e: Array = poses["held"]["icons"][_name("w:" + id)]
+			var size := Vector2(e[2], e[3])
+			var way := Vector2(size.x, -size.y)
+			var z: float = LENGTH[Gear.base_of(id)][0] * m / way.length()
+			var grip: float = GRIP.get(Gear.base_of(id), LENGTH[Gear.base_of(id)][1])
+			var side := 1.0 if left else -1.0              # 날은 몸 바깥쪽으로
+			var to := Transform2D(x * z, x.orthogonal() * -z * side, at) * Transform2D(-way.angle(), Vector2.ZERO)
+			ci.draw_set_transform_matrix(to * Transform2D(0.0, -Vector2(0, size.y).lerp(Vector2(size.x, 0), grip)))
+			ci.draw_texture_rect_region(_sheet("held"), Rect2(Vector2.ZERO, size), Rect2(e[0], e[1], e[2], e[3]), Color(0, 0, 0, 0.34) if shade else Color.WHITE)
+			ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	if how[0] == "bow" and (p.mags.get(id, 0) > 0 or p.ammo.get("arrow", 0) > 0 or p.ammo.get("arrow_v", 0) > 0):
+		_nock(ci, foot + Vector2(poses["bow"]["r"]["at"][0], poses["bow"]["r"]["at"][1]) * m, -y, m, p.loaded(id).ends_with("_v"))
+
+
+## 시위에 메긴 화살. at = 시위, way = 겨누는 쪽 (1미터)
+static func _nock(ci: CanvasItem, at: Vector2, way: Vector2, m: float, dark: bool) -> void:
+	var n := way.orthogonal().normalized() * m
+	var tip := at + way * 0.60 * m
+	ci.draw_line(at, tip, Color("3a2a1a"), 0.0105 * m, true)
+	ci.draw_line(at, tip, Color("c79d62"), 0.0065 * m, true)
+	var red := Color("7fae3e") if dark else Color("c8432f")
+	for s: float in [-1.0, 1.0]:
+		ci.draw_colored_polygon(PackedVector2Array([at + way * 0.03 * m, at + way * 0.05 * m + n * 0.013 * s, at + way * 0.12 * m + n * 0.011 * s, at + way * 0.15 * m]), red if s > 0.0 else Color("e6dfd0"))
+	ci.draw_colored_polygon(PackedVector2Array([tip + way * 0.055 * m, tip + n * 0.013, tip + way * 0.012 * m, tip - n * 0.013]), Color("a8d070") if dark else Color("ccd4d8"))

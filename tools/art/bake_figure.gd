@@ -1,6 +1,7 @@
 extends SceneTree
 ## 몸 상태 창의 모형과 소지품 창의 큰 사람, 옷 그림을 구워요. figure.py가 줄여서 한 장에 모아요.
 ##   godot --path . -s <이 파일의 전체 경로> -- 저장할폴더 [이름,이름]     (창이 잠깐 떠요)
+##   godot --path . -s <이 파일의 전체 경로> -- 저장할폴더 [이름,이름 또는 all] 자세,자세   (또는 all. 무기를 쥔 자세를 구워요. 그다음 python tools/art/pose_pack.py)
 const PX := 500.0                  # 1미터가 몇 픽셀인지 (다 구운 그림 기준)
 const SS := 3
 const CELL := Vector2(1.0, 1.92)     # figure.gdshader, figure.py와 같아요
@@ -17,6 +18,45 @@ const TURN := {"sealsuit": [0.4, 0.05], "sealarmy": [0.4, 0.05], "sneakers": [0.
 	"glasses": [0.35, 0.1], "goggles": [0.35, 0.1], "dustmask": [0.4, 0.1], "gasmask": [0.35, 0.05], "scarf": [0.2, 0.1], "chainneck": [0.2, 0.15], "schoolbag": [2.65, 0.15], "hikebag": [2.65, 0.15], "armybag": [2.65, 0.15]}
 
 
+const ARMS := ["nude", "shirt", "jacket", "raincoat", "fleece", "riot", "furcoat", "sealsuit", "sealarmy", "gloves", "tapeglove", "watch"]      # 무기 앞으로 나오는 손과 소매
+const STRIPS := 6                  # 한 장을 나눠 구워서 그래픽 카드가 오래 멈추지 않게
+
+
+## 자세마다 모든 옷을. 뒤에 _f가 붙은 것은 무기보다 앞에 오는 손과 팔이에요
+func _poses(args: PackedStringArray, view: SubViewport, mat: ShaderMaterial, r: ColorRect) -> void:
+	var book = load(get_script().resource_path.get_base_dir() + "/poses.gd")
+	var all: Dictionary = book.all()
+	view.size = Vector2i(roundi(CELL.x * PX * SS), roundi(CELL.y * PX * SS) / STRIPS)
+	r.size = view.size
+	mat.set_shader_parameter("posed", true)
+	mat.set_shader_parameter("alone", false)
+	mat.set_shader_parameter("yaw", 0.0)
+	mat.set_shader_parameter("pitch", 0.0)
+	mat.set_shader_parameter("cell", Vector2(CELL.x, CELL.y / STRIPS))
+	for id: String in (all.keys() if args[2] == "all" else Array(args[2].split(","))):
+		book.feed(mat, all[id])
+		DirAccess.make_dir_recursive_absolute(args[0] + "/" + id)
+		for name: String in LAYERS:
+			if name in ["doll", "parts"] or not (args[1] == "all" or name in args[1].split(",")):
+				continue
+			for near in ([false, true] if name in ARMS else [false]):
+				mat.set_shader_parameter("layer", LAYERS[name])
+				mat.set_shader_parameter("near_only", near)
+				var out: Image
+				for i in STRIPS:
+					mat.set_shader_parameter("mid", Vector2(0.0, 0.93 + CELL.y * 0.5 - (i + 0.5) * CELL.y / STRIPS))
+					await process_frame
+					await RenderingServer.frame_post_draw
+					var im := view.get_texture().get_image()
+					if out == null:
+						out = Image.create(im.get_width(), im.get_height() * STRIPS, false, im.get_format())
+					out.blit_rect(im, Rect2i(Vector2i.ZERO, im.get_size()), Vector2i(0, i * im.get_height()))
+				out.save_png("%s/%s/%s%s.png" % [args[0], id, name, "_f" if near else ""])
+		print(id)
+	var f := FileAccess.open(args[0] + "/poses.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(book.places()))
+
+
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var only: Array = Array(args[1].split(",", false)) if args.size() > 1 else []
@@ -30,6 +70,10 @@ func _initialize() -> void:
 	r.material = ShaderMaterial.new()
 	r.material.shader = shader
 	view.add_child(r)
+	if args.size() > 2:
+		await _poses(args, view, r.material, r)
+		quit()
+		return
 	var jobs: Array = []                    # [파일 이름, 무엇, 따로 구울 때의 각도 [옆, 위]]
 	for id: String in LAYERS:
 		jobs.append([id, LAYERS[id], []])

@@ -64,5 +64,5 @@ func hair(m) -> void:
 	if Figure.ready() and Art.ready():
 		for id in ["hair2", "hair3", "beard", "beard2"]: ok(Figure.at["layers"].has(id), id)
 		for who in ["hairl", "beardl"]: for i in 16: ok(not Art.layers(who, "idle", i % 8 * 4 + (Art.HALF if i >= 8 else 0)).is_empty(), "%s %d" % [who, i]) if i % 5 == 0 else null
-		var t := Time.get_ticks_usec(); Figure._plain("jeans", Figure.at["layers"]["jeans"]); print("gray ", (Time.get_ticks_usec() - t) / 1000, "ms"); ok(Figure._gray.has("jeans"), "plain copy")
+		var t := Time.get_ticks_usec(); Figure._plain("jeans", Figure.at["layers"]["jeans"], Figure.tex); print("gray ", (Time.get_ticks_usec() - t) / 1000, "ms"); ok(Figure._gray.has("jeans"), "plain copy")
 	p.become("다음", p.position); ok(p.cloth.is_empty() and Tailor.hair_step(p) == 1, "a new face")
