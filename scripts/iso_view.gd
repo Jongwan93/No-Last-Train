@@ -2039,13 +2039,13 @@ func _draw_corpses() -> void:
 			var salt: int = c["salt"]
 			var own := _zombie_tint(c["kind"], salt)
 			if c["kind"] == "person":
-				own = ["human", Art.tints(Color("5f7f9f"), Color("d0a486"), Color("5a5248"), Color("2b2a2a"), HAIR[salt % HAIR.size()])]
+				own = ["", Art.tints(Color("5f7f9f"), Folk.skin(salt), Color("5a5248"), Color("2b2a2a"), Folk.hair(salt))]
 			elif c["kind"] == "raider":
-				own = ["human", _raider_tint()]
+				own = ["", _raider_tint(salt)]
 			var skin: PackedColorArray = own[1].duplicate()
 			for i in skin.size() if rot > 0.0 else 0:
 				skin[i] = skin[i].lerp(Color("3d3a2c"), rot)
-			_person_art([own[0]], skin, c["pos"], 0.0, c["look"], 0.0, false, false, "down", 0.0, 0.0, fade)
+			_person_art([own[0]] if own[0] != "" else Folk.who(salt), skin, c["pos"], 0.0, c["look"], 0.0, false, false, "down", 0.0, 0.0, fade)
 			modulate_corpse = 1.0
 			continue
 		_m.poly(_ellipse(_iso(c["pos"]), 17.0, 8.0), Color(0.35, 0.05, 0.05, 0.45 * fade))
@@ -4919,7 +4919,7 @@ func _draw_trader(cell: Vector2i) -> void:
 	# 상인이 가판대 뒤에 서 있어요.
 	if Art.ready():
 		var salt := Region._hash(cell.x, cell.y)
-		_person_art(["human"], Art.tints(_faded([Color("4f7396"), Color("7a5a48"), Color("5a6b4e")][salt % 3], 0.2, 1.0), Color("cf9f80"), Color("5a5046"), Color("2b2a2a"), Color("8a8a86")),
+		_person_art(Folk.who(salt), Art.tints(_faded([Color("4f7396"), Color("7a5a48"), Color("5a6b4e")][salt % 3], 0.2, 1.0), Folk.skin(salt), Color("5a5046"), Color("2b2a2a"), Folk.hair(salt)),
 			Vector2(cx - 0.3, cy - 0.3) * WorldMap.TILE, 0.0, Vector2(0, 1), 0.0, false, false, "", 0.0, 0.0)
 	else:
 		_draw_person(Vector2(cx - 0.18, cy - 0.18) * WorldMap.TILE, 0.0, Vector2(0, 1), 0.0, false, false,
@@ -5741,7 +5741,8 @@ func _draw_raider(r: Raider) -> void:
 	var pose := ("aim" if r.weapon == "gun" else "swing") if r.swing_t > 0.0 else ("air" if r.lift > 0.2 else "")
 	if Art.ready():
 		var arm: String = {"gun": "w_pistol", "blade": "w_knife"}.get(r.weapon, "w_club")
-		_person_art(["human", "pack", arm], _raider_tint(), r.position, r.lift, yaw(r), r.anim_phase, r.moving, r.state == Raider.State.FLEE,
+		var salt := int(r.get_instance_id() / 64 % 9973)
+		_person_art(Folk.who(salt, true, false, [arm]), _raider_tint(salt), r.position, r.lift, yaw(r), r.anim_phase, r.moving, r.state == Raider.State.FLEE,
 			pose if pose != "" else "one", 1.0 - r.swing_t / 0.25, r.hurt_flash / 0.2, 1.0, 1.0, r if pose == "aim" else null)
 		return
 	_draw_person(r.position, r.lift, yaw(r), r.anim_phase, r.moving, r.state == Raider.State.FLEE,
@@ -5757,11 +5758,7 @@ func _draw_survivor(s: Survivor) -> void:
 		_person_art(["kid" if s.kid == 1 else "kidl"], Art.tints(s.coat, Color("dcb396").darkened(0.05 * (salt % 5)), s.pants, Color("3a3532"), HAIR[salt % HAIR.size()]),
 			s.position, 0.0, yaw(s), s.anim_phase, s.moving, s.running, "sit" if s.sitting else "", 0.0, 0.0, 1.0, s.tall)
 		return
-	var who: Array = ["human"]
-	if s.bag:
-		who.append("pack")
-	if s.helmet:
-		who.append("hat")
+	var who: Array = Folk.who(salt, s.bag, s.helmet)
 	if s.hold != "":
 		who.append(s.hold)
 	var pose := "one" if s.hold != "" else ""
@@ -5775,9 +5772,9 @@ func _draw_survivor(s: Survivor) -> void:
 	elif s.stab_t > 0.0:
 		pose = "swing"
 	elif s.sitting:
-		who = ["beg"]
-		pose = "yield"
-	var tint := Art.tints(s.coat.darkened(0.04 * (salt % 4)), Color("d2a88c").darkened(0.05 * (salt % 5)), s.pants, Color("33302e"), HAIR[salt % HAIR.size()], Color("5a5a4a"))
+		who = Folk.who(salt)
+		pose = "yield"          # 무릎 꿇고 두 손을 들어요
+	var tint := Art.tints(s.coat.darkened(0.04 * (salt % 4)), Folk.skin(salt), s.pants, Color("33302e"), Folk.hair(salt), Color("5a5a4a"))
 	if s.helmet:
 		tint[10] = Color("4d573c")
 	if s.perch > 0.0:
@@ -5798,18 +5795,19 @@ func _mate_art(f: Friend, pos: Vector2, lift: float, look: Vector2, pose: String
 		return
 	var salt := absi(f.who.hash())
 	var coat: Color = [Color("7a5a8a"), Color("a8703a"), Color("4a7a8a"), Color("8a4a4a"), Color("5a6a4a")][salt % 5]
-	_person_art(["human", "pack"], Art.tints(coat, Color("d2a88c").darkened(0.05 * (salt % 4)), Color("4a4a56"), Color("33302e"), HAIR[salt % HAIR.size()], Color("5a5a4a")),
+	_person_art(Folk.who(salt, true), Art.tints(coat, Folk.skin(salt), Color("4a4a56"), Color("33302e"), Folk.hair(salt), Color("5a5a4a")),
 		pos, lift, look, ph, moving, false, pose, t, f.hurt_flash / 0.2)
 
 
 func _draw_friend(f: Friend) -> void:
 	var salt := absi(f.who.hash())
-	var who: Array = ["human", "pack"]
+	var who: Array = Folk.who(salt, true)
+	var bare := who.size()
 	if f.weapon != "" or not f.wild:
 		who.append_array(Gear.held_art(f.weapon if f.weapon != "" else "pipe"))
 	var coat: Color = [Color("7a5a8a"), Color("a8703a"), Color("4a7a8a"), Color("8a4a4a"), Color("5a6a4a")][salt % 5]
-	_person_art(who, Art.tints(coat, Color("d2a88c").darkened(0.05 * (salt % 4)), Color("4a4a56"), Color("33302e"), HAIR[salt % HAIR.size()], Color("5a5a4a")),
-		f.position, 0.0, yaw(f), f.anim_phase, f.moving, f.moving and f.position.distance_to(player.position) > 190.0, "swing" if f.stab_t > 0.0 else ("one" if who.size() > 2 else ""), 1.0 - f.stab_t / 0.25, f.hurt_flash / 0.2)
+	_person_art(who, Art.tints(coat, Folk.skin(salt), Color("4a4a56"), Color("33302e"), Folk.hair(salt), Color("5a5a4a")),
+		f.position, 0.0, yaw(f), f.anim_phase, f.moving, f.moving and f.position.distance_to(player.position) > 190.0, "swing" if f.stab_t > 0.0 else ("one" if who.size() > bare else ""), 1.0 - f.stab_t / 0.25, f.hurt_flash / 0.2)
 
 
 func _draw_resident(r: Resident) -> void:
@@ -5835,7 +5833,7 @@ func _draw_resident(r: Resident) -> void:
 			# 엎어 놓은 나무 상자에 걸터앉아요
 			var c := r.position / WorldMap.TILE - Vector2(yaw(r).x + yaw(r).y, yaw(r).y - yaw(r).x).normalized() * -0.09
 			Funfair.box(self, c.x - 0.2, c.y - 0.2, c.x + 0.2, c.y + 0.2, 0.0, 14.0, Color("7d6243"))
-		_person_art(["human", "w_pipe"] if armed else ["human"], Art.tints(look["coat"], skin, look["pants"], Color("33302e"), look["hair"]),
+		_person_art([look["body"], look["mop"], "w_pipe"] if armed else [look["body"], look["mop"]], Art.tints(look["coat"], skin, look["pants"], Color("33302e"), look["hair"]),
 			r.position, 0.0, yaw(r), r.anim_phase, r.moving, false, "sit" if r.sitting else (pose if pose != "" else ("one" if armed else "")), 1.0 - r.stab_t / 0.25, r.hurt_flash / 0.2)
 		return
 	_draw_person(r.position, 0.0, yaw(r), r.anim_phase, r.moving, false, pose, pal, r.hurt_flash / 0.2)
@@ -5849,14 +5847,14 @@ func _draw_customer(c: Customer) -> void:
 	}
 	if Art.ready():
 		var salt := int(c.get_instance_id() / 64 % 9973)
-		_person_art(["human", "pack"], Art.tints(_faded(c.shirt, 0.55, 0.92), Color("d0a88c").darkened(0.05 * (salt % 4)), RAGS[salt % RAGS.size()][1].lightened(0.1), Color("33302e"), HAIR[salt % HAIR.size()], Color("6a6450")),
+		_person_art(Folk.who(salt, true), Art.tints(_faded(c.shirt, 0.55, 0.92), Folk.skin(salt), RAGS[salt % RAGS.size()][1].lightened(0.1), Color("33302e"), Folk.hair(salt), Color("6a6450")),
 			c.position, 0.0, yaw(c), c.anim_phase, c.moving, c.scared, "", 0.0, c.hurt_flash / 0.2)
 		return
 	_draw_person(c.position, 0.0, yaw(c), c.anim_phase, c.moving, c.scared, "", pal, c.hurt_flash / 0.2)
 
 
-static func _raider_tint() -> PackedColorArray:
-	return Art.tints(Color("3a3a3e"), Color("c09a80"), Color("34343a"), Color("232225"), Color("8a2f28"), Color("4a4438"))
+static func _raider_tint(salt: int) -> PackedColorArray:
+	return Art.tints([Color("3f3f45"), Color("4a3a36"), Color("3a4240")][salt % 3], Folk.skin(salt).darkened(0.06), Color("34343a"), Color("232225"), [Color("9a352c"), Color("2a2322"), Color("8a7a5a")][salt / 3 % 3], Color("4a4438"))
 
 
 ## 플레이어: 입은 옷의 색, 멘 가방, 쓴 모자, 손에 든 무기가 그대로 보여요.
@@ -5878,11 +5876,11 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 		# 몸에 바른 것이 옷에 말라붙어 있어요.
 		for i in [0, 1, 2]:
 			tint[i] = tint[i].lerp(Color("5a1e1a"), 0.62 * minf(1.0, player.vit.guts / 45.0))
-	var who: Array[String] = ["human"]
+	var who: Array[String] = ["woman" if player.lady else "human"]
 	if player.worn.has("back"):
 		who.append("pack")
-	if Tailor.hair_step(player) >= 2 and not seal:
-		who.append("hairl")
+	if not bald and not seal:
+		who.append(Tailor.mop(player))
 	if Tailor.beard_step(player) >= 2 and not bald and not seal:
 		who.append("beardl")
 	if player.worn.has("head") and not (seal and player.worn["body"] == "sealsuit") or seal and player.worn["body"] == "sealarmy":
@@ -5913,10 +5911,12 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 		_m.poly(_ellipse(ground - Vector2(0, surface), 10.0 * shrink, 4.6 * shrink), Color(0, 0, 0, 0.3 * alpha))
 	var at := ground - Vector2(0, height)
 	var hurt := clampf(flash, 0.0, 1.0) * 0.6
+	if who[0] == "woman":
+		big *= Folk.SMALL
 	# 겨눈 채 걸을 때: 윗몸은 겨눈 자세 그대로고, 다리는 실제로 가는 쪽으로 디뎌요 (뒷걸음, 옆걸음)
 	if tread != null:
 		_tread(tread)
-	var legs: Array = Art.tread(look, tread.get_meta("go", 0), tread.get_meta("stride", 0.0)) if tread != null and moving else []
+	var legs: Array = Art.tread(look, tread.get_meta("go", 0), tread.get_meta("stride", 0.0), who[0]) if tread != null and moving else []
 	var f := Art.frame(who[0], look, ph, moving and legs.is_empty(), fast, pose, t, _time)
 	if not _aboard and _waist <= 0.0 and height - surface < 30.0 and not pose in ["ride", "scoot", "cycle", "horse"]:
 		_cast_shadow(who, f, legs, pos, ground - Vector2(0, surface), alpha, big)
@@ -5928,7 +5928,7 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 		at.y += (float({"aim": -0.03, "aiml": -0.04}.get(pose, -0.015)) + 0.045 - 0.018 * cos(tread.get_meta("stride", 0.0) * 2.0)) * 30.3 * big      # 걸음에 맞춰 윗몸도 오르내려요
 	for one: String in who:
 		for lay: Array in Art.layers(one, f[0], f[1]):
-			if not legs.is_empty() and one == "human" and (lay[0] == 2 or lay[0] == 3):
+			if not legs.is_empty() and one in Folk.BODIES and (lay[0] == 2 or lay[0] == 3):
 				continue
 			var c := tint[lay[0]]
 			if hurt > 0.0:
@@ -5945,7 +5945,7 @@ func _cast_shadow(who: Array, f: Array, legs: Array, pos: Vector2, foot: Vector2
 			Sunshine.lay(_m, lay[1], foot, one[0], col, big)
 		for w: String in who:
 			for lay: Array in Art.layers(w, f[0], f[1]):
-				if not legs.is_empty() and w == "human" and (lay[0] == 2 or lay[0] == 3):
+				if not legs.is_empty() and w in Folk.BODIES and (lay[0] == 2 or lay[0] == 3):
 					continue
 				Sunshine.lay(_m, lay[1], foot, one[0], col, big)
 

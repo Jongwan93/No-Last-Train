@@ -23,6 +23,7 @@ uniform vec3 chest = vec3(0.0, -50.0, 0.0);
 uniform vec3 chest_up = vec3(0.0, 1.0, 0.0);
 uniform vec3 chest_front = vec3(0.0, 0.0, 1.0);
 uniform float dust = 0.35;          // 흙먼지가 묻는 높이 (미터)
+uniform float fine = 0.0;           // 산 사람 (0.5 = 겹쳐 그릴 것만 굽는 중, 1 = 남자, 2 = 여자)
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) {
@@ -76,6 +77,100 @@ vec3 local(vec3 p, int i) {
 	vec3 q = p - a; return vec3(dot(q, s), dot(q, d), dot(q, f));
 }
 
+// 산 사람의 옷과 얼굴. q = 뼈대에서 본 자리, c = 가슴에서 본 자리 (옆, 위, 앞)
+void dress(inout vec3 col, inout int mat, inout vec3 n, float kind, vec3 q, vec3 c, vec3 p, float seed) {
+	bool own = fine > 0.75;            // 제 색(9)인 것은 온전한 몸을 구울 때만
+	bool lady = fine > 1.5;
+	if (mat == 0 || mat == 2) {
+		// 천: 굵고 부드러운 주름 몇 개와 아주 옅은 결
+		vec3 w = (q + seed) * (mat == 0 ? vec3(9.0, 13.0, 9.0) : vec3(12.0, 9.0, 12.0)); float h0 = noise(w); float g = 0.06;
+		vec3 gr = vec3(noise(w + vec3(g, 0, 0)) - h0, noise(w + vec3(0, g, 0)) - h0, noise(w + vec3(0, 0, g)) - h0) / g;
+		n = normalize(n - gr * 0.2);
+		col *= 0.95 + 0.1 * noise((q + seed) * 11.0);
+	}
+	if (kind > 29.5 && kind < 30.5 && mat == 0) {
+		float hem = c.y + 0.3;             // 가슴에서 아랫단까지
+		if (c.z > 0.0) {
+			float open = 0.012 + 0.05 * smoothstep(-0.02, 0.2, c.y);
+			if (abs(c.x) < open && c.y > -0.02) {
+				// 벌어진 깃 사이의 티셔츠
+				col = vec3(0.86, 0.85, 0.82); if (own) mat = 9;
+				col *= 1.0 - 0.45 * smoothstep(open - 0.014, open, abs(c.x));
+			} else {
+				float edge = abs(c.x) - max(open, 0.0);
+				col *= 1.0 - 0.42 * smoothstep(0.009, 0.003, abs(edge - 0.004));
+				if (c.y < -0.02) col *= 1.0 + 0.5 * smoothstep(0.004, 0.0, abs(c.x));          // 지퍼
+				vec2 pk = vec2(abs(c.x) - 0.075, c.y + 0.165 + (abs(c.x) - 0.075) * 0.9);
+				col *= 1.0 - 0.38 * smoothstep(0.008, 0.002, abs(pk.y)) * step(abs(pk.x), 0.03);  // 주머니
+				if (!lady) col *= 1.0 - 0.2 * smoothstep(0.007, 0.002, abs(c.y - 0.075)) * step(0.03, abs(c.x));
+			}
+		} else col *= 1.0 - 0.24 * smoothstep(0.008, 0.002, abs(c.y - 0.11 + c.x * c.x * 2.0));    // 등의 이음선
+		col *= 1.0 - 0.2 * smoothstep(0.035, 0.026, hem);                                        // 아랫단
+		col *= 1.0 - 0.3 * smoothstep(0.007, 0.002, abs(hem - 0.036));
+	}
+	if (kind > 33.5 && kind < 34.5) col *= 0.9;
+	if (kind > 31.4 && kind < 31.9 && mat == 0) {
+		col *= 1.0 - 0.22 * smoothstep(0.196, 0.202, q.y) - 0.25 * smoothstep(0.006, 0.002, abs(q.y - 0.197));      // 소맷부리
+		float cr = sin((q.y + q.x * 0.5) * 190.0) * smoothstep(0.07, 0.0, q.y); col *= 1.0 - 0.13 * max(cr, 0.0);   // 팔꿈치 주름
+	}
+	if (kind > 30.9 && kind < 31.1 && mat == 0) col *= 1.0 - 0.2 * smoothstep(0.007, 0.002, abs(q.y - 0.02));
+	if ((abs(kind - 32.0) < 0.1 || abs(kind - 33.0) < 0.1) && mat == 2) {
+		col *= 1.0 - 0.2 * smoothstep(0.008, 0.002, abs(q.z + 0.004)) * step(0.02, abs(q.x));      // 옆선
+		if (kind > 32.5) {
+			float cr = sin((q.y - q.z * 0.7) * 130.0) * (smoothstep(0.1, 0.0, q.y) + 0.8 * smoothstep(0.28, 0.4, q.y)); col *= 1.0 - 0.08 * max(cr, 0.0);
+			col *= 1.0 - 0.28 * smoothstep(0.006, 0.002, abs(q.y - 0.385));
+		} else col *= 1.0 + 0.07 * smoothstep(0.05, 0.0, abs(q.x)) * step(0.0, q.z);               // 앞이 조금 바랬어요
+	}
+	if (abs(kind - 35.0) < 0.1 && mat == 3) {
+		col *= 1.0 - 0.35 * smoothstep(0.006, 0.002, abs(q.y - 0.07)) ;                            // 앞코
+		if (q.z > 0.02 && fract(q.y * 70.0) > 0.55 && q.y > 0.01 && q.y < 0.06) col = min(col * 1.6, vec3(1.0));      // 끈
+	}
+	if (abs(kind - 36.0) < 0.1) col = mat == 9 ? vec3(0.66, 0.65, 0.62) : col;
+	if (abs(kind - 43.0) < 0.1) col *= 1.0 - 0.25 * smoothstep(0.007, 0.002, abs(q.x));
+	if (mat == 4) {
+		// 머리카락의 결과 윤기
+		float strand = noise(vec3(q.x * 70.0, q.y * 7.0, q.z * 70.0) + seed);
+		col *= 0.74 + 0.5 * strand;
+		col *= 1.0 + 0.55 * smoothstep(0.55, 0.95, dot(n, normalize(vec3(-0.35, 0.92, 0.3)))) * (0.6 + 0.6 * strand);
+	}
+	if (abs(kind - 42.0) < 0.1) col *= 0.97;
+	if (abs(kind - 40.0) < 0.1 && mat == 1) {
+		vec3 f = q / head_k; f.y -= 0.048;       // 머리 한가운데에서
+		float front = smoothstep(0.02, 0.05, f.z);
+		float x = abs(f.x);
+		// 볕에 그을린 뺨과 코, 옅은 그늘이 지는 눈두덩
+		col = mix(col, col * vec3(1.05, 0.86, 0.82), (lady ? 0.55 : 0.32) * smoothstep(0.03, 0.008, length(vec2(x - 0.043, f.y + 0.012))) * front);
+		col *= 1.0 - (lady ? 0.12 : 0.2) * smoothstep(0.026, 0.008, length(vec2(x - 0.029, (f.y - 0.028) * 1.2))) * front;
+		if (!lady) col *= mix(vec3(1.0), vec3(0.86, 0.85, 0.86), smoothstep(-0.028, -0.05, f.y) * front);      // 면도한 턱
+		vec2 e = vec2(x - 0.0305, f.y - 0.014);
+		float lid = lady ? 0.0140 : 0.0115; float broad = lady ? 0.0185 : 0.0172;
+		float open = 1.0 - pow(abs(e.x) / broad, 2.0);
+		if (front > 0.3) {
+			// 눈: 흰자, 눈동자, 짙은 위 눈꺼풀
+			float yy = e.y / lid;
+			if (open > 0.0 && abs(yy) < open) {
+				col = vec3(1.02, 1.0, 0.98);
+				if (abs(e.x + 0.001) < 0.0078) col = vec3(0.2, 0.14, 0.11);
+				if (length(e - vec2(-0.0032, 0.0035)) < 0.0026) col = vec3(1.1);
+			}
+			float line = abs(e.y - lid * max(open, 0.0) - 0.001);
+			if (abs(e.x) < broad + (lady ? 0.004 : 0.0) && e.y > -0.002) col = mix(col, vec3(0.16, 0.1, 0.09), smoothstep(lady ? 0.0062 : 0.0045, 0.002, line));
+			// 눈썹
+			vec2 b = vec2(x - 0.031, f.y - (lady ? 0.042 : 0.0375) + 0.05 * (x - 0.031) + 7.0 * (x - 0.031) * (x - 0.031));
+			col = mix(col, vec3(0.3, 0.22, 0.18), (lady ? 0.7 : 0.88) * smoothstep(lady ? 0.0042 : 0.0058, 0.002, abs(b.y)) * step(abs(b.x), 0.0185));
+			// 콧방울과 입
+			col *= 1.0 - 0.3 * smoothstep(0.006, 0.002, length(vec2(x - 0.008, f.y + 0.021)));
+			vec2 m = vec2(f.x, f.y + 0.041 - 6.0 * f.x * f.x);
+			float half_w = lady ? 0.0185 : 0.0205;
+			if (abs(m.x) < half_w) {
+				float lip = smoothstep(lady ? 0.0095 : 0.0070, 0.003, abs(m.y));
+				col = mix(col, col * (lady ? vec3(1.02, 0.52, 0.52) : vec3(1.0, 0.76, 0.72)), 0.85 * lip);
+				col *= 1.0 - (lady ? 0.4 : 0.42) * smoothstep(0.003, 0.001, abs(m.y - 0.0008));
+			}
+		}
+	}
+}
+
 void fragment() {
 	vec2 px = (UV * cell - foot) / bulk;
 	float ce = 0.8660254; float se = 0.5;
@@ -124,7 +219,10 @@ void fragment() {
 		if (dead && mat == 4 && noise(qn * 17.0 + 4.0) > 0.72) mat = 1;      // 뭉텅뭉텅 빠진 머리카락
 		vec3 col = tint[mat].rgb; float rough = tint[mat].a;
 		// 옷 주름: 재질이 천이면 면을 울퉁불퉁하게
-		if (rough > 0.5) {
+		if (fine > 0.0) {
+			vec3 lc = vec3(cx, cy, cz);
+			dress(col, mat, n, pm[who].z, q, lc, p, pm[who].z * 7.3);
+		} else if (rough > 0.5) {
 			vec3 w = qn * vec3(9.0, 17.0, 9.0); float h0 = noise(w); float g = 0.05;
 			vec3 gr = vec3(noise(w + vec3(g,0,0)) - h0, noise(w + vec3(0,g,0)) - h0, noise(w + vec3(0,0,g)) - h0) / g;
 			n = normalize(n - gr * 0.42);
@@ -163,7 +261,7 @@ void fragment() {
 				if (abs(mp.y) > 0.56 && fract(f.x * 78.0) > 0.28) col = vec3(0.72, 0.66, 0.48);
 				wet = true;
 			}
-		} else if (mat == 1 && kind == 9) {
+		} else if (mat == 1 && kind == 9 && fine == 0.0) {
 			// 얼굴: 눈가의 그늘, 코, 입
 			vec3 f = q; float front = smoothstep(0.02, 0.06, f.z);
 			float eye = smoothstep(0.026, 0.012, length(vec2(abs(f.x) - 0.033, (f.y - 0.052) * 1.3)));
@@ -213,6 +311,16 @@ void fragment() {
 		for (int i = 1; i < 5; i++) { float h = 0.02 + 0.03 * float(i); ao += (h - mapd(p + n * h)) * sc; sc *= 0.75; }
 		ao = clamp(1.0 - 2.6 * ao, 0.25, 1.0);
 		vec3 lit = vec3(1.18, 1.12, 1.0) * dif * sh + vec3(0.36, 0.4, 0.47) * ao * (0.65 + 0.35 * n.y) + vec3(0.12, 0.11, 0.1) * max(n.z, 0.0) * ao;
+		if (fine > 0.0) {
+			// 산 사람: 부드럽게 감기는 볕, 살결에 비치는 붉은 기, 뒤에서 드는 하늘빛 테두리
+			float wrap = clamp((dot(n, L) + 0.25) / 1.25, 0.0, 1.0);
+			float soft = mix(dif, wrap, 0.45) * mix(0.35, 1.0, sh);
+			lit = vec3(1.16, 1.09, 0.98) * soft + vec3(0.40, 0.44, 0.52) * ao * (0.66 + 0.34 * n.y) + vec3(0.16, 0.15, 0.14) * max(n.z, 0.0) * ao;
+			if (mat == 1 && abs(pm[who].z - 40.0) < 0.1) lit = lit * 1.05 + vec3(0.07);      // 얼굴은 조금 환하게
+			if (mat == 1) lit = mix(lit, vec3(dot(lit, vec3(0.333))), 0.15) * 0.94 + vec3(0.17, 0.07, 0.04) * (1.0 - soft) * ao;
+			float rim = pow(1.0 - max(dot(n, -rd), 0.0), 3.0) * smoothstep(-0.1, 0.7, dot(n, normalize(vec3(0.75, 0.6, -0.4))));
+			lit += vec3(0.42, 0.5, 0.62) * rim * ao;
+		}
 		COLOR = vec4(clamp(col * lit, 0.0, 1.0), float(mat + 1) / 16.0);     // 투명도 자리에 재질 번호를 적어요
 	}
 }

@@ -74,18 +74,18 @@ def cut(rgb, a, foot, r):
 GAIN = {0: 1.34, 1: 1.24, 2: 1.34, 3: 1.4, 4: 1.45, 5: 1.35, 9: 1.2, 10: 1.3}
 
 
-def person(raw, who):
+def person(raw, who, r=R):
     out = {}
     name = "pack" if who == "humanp" else who
-    cw, ch = round(CW * R), round(CH * R)
+    cw, ch = round(CW * r), round(CH * r)
     for path in sorted(glob.glob(f"{raw}/{who}-*.png")):
         _, anim, n = os.path.basename(path)[:-4].split("-")
         n = int(n)
         rgb, mat = load(path)
         mat = np.where(np.isin(mat, (6, 7, 8, 10) if who == "w_riot" else (6, 7, 8)), 9, mat)
         # 무기, 모자, 가방은 그것만 덧그려요
-        keep = [9] if who.startswith("w_") else ([10] if who == "hat" else ([5] if who == "humanp" else ([4] if who in ("hairl", "beardl") else sorted(GAIN))))
-        lay = layers(rgb, mat, keep, R)
+        keep = [9] if who.startswith("w_") else ([10] if who == "hat" else ([5] if who == "humanp" else ([4] if who.startswith("h_") or who == "beardl" else sorted(GAIN))))
+        lay = layers(rgb, mat, keep, r)
         polish(lay, 0.8)
         for k, (col, a) in stacked(lay).items():
             if anim.startswith("legs") and k not in (2, 3):
@@ -94,7 +94,7 @@ def person(raw, who):
             for d in range(8):
                 for i in range(n):
                     box = np.s_[d * ch:(d + 1) * ch, i * cw:(i + 1) * cw]
-                    one = cut(col[box], a[box], (FX, FY), R)
+                    one = cut(col[box], a[box], (FX, FY), r)
                     if one:
                         out[f"@{name}/{anim}/{d}/{i}/{k}"] = one
     return out

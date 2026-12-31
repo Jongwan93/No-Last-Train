@@ -845,7 +845,7 @@ func rise(r: Resident, tied: bool) -> Zombie:
 	z.rise = randf_range(2.5, 4.5)
 	z.tied = tied
 	z.look = r.look
-	z.set_meta("look", ["zombie", Art.tints(look["coat"].darkened(0.12), Color("9a9d88"), look["pants"], Color("33302e"), look["hair"])])
+	z.set_meta("look", ["zombie2" if look["body"] == "woman" else "zombie", Art.tints(look["coat"].darkened(0.12), Color("9a9d88"), look["pants"], Color("33302e"), look["hair"])])
 	return z
 
 
@@ -855,8 +855,7 @@ static func looks(who: String) -> Dictionary:
 	return {
 		"coat": [Color("5f8a68"), Color("a8703a"), Color("5a7a96"), Color("9a5a52"), Color("7a6a92"), Color("b59a5a"), Color("4f6a5a"), Color("8a8478")][salt % 8],
 		"pants": [Color("565c4e"), Color("4a4a56"), Color("5e5044"), Color("3f4a58")][salt / 8 % 4],
-		"skin": Color("d6ae90").darkened(0.05 * (salt / 32 % 4)),
-		"hair": IsoView.HAIR[salt / 128 % IsoView.HAIR.size()],
+		"skin": Folk.skin(salt), "hair": Folk.hair(salt), "body": Folk.body(salt), "mop": Folk.mop(salt),
 	}
 
 

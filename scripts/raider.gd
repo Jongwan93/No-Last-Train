@@ -307,7 +307,7 @@ func _walk(delta: float, speed: float, goal: Vector2) -> void:
 	var d := position.distance_to(before)
 	if d > 0.0:
 		moving = true
-		anim_phase += d * 0.05
+		anim_phase += d * 0.062
 		_face(to)
 
 

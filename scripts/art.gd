@@ -29,6 +29,7 @@ static var words: Texture2D            # 간판과 표지판의 영어판 (sign_
 static var _english := {}              # 이름 → 영어판
 static var _korean := {}               # 이름 → 갈아 끼운 동안 치워 둔 원래 그림
 static var _held := {}                 # "누구" → armed.png에 있는 것
+static var _folk := {}                 # "누구/동작" → atlas.png의 밑에 새로 모은 산 사람들 (folk.py)
 static var _px4 := Vector2.ONE
 static var street: Texture2D           # 도시마다 다른 길거리 (street.png). x에 16을 더해요
 static var air: Texture2D              # 공항의 비행기와 시설 (air.png). x에 12를 더해요
@@ -112,6 +113,7 @@ static func ready() -> bool:
 			if ResourceLoader.exists("res://assets/art/own.png"):
 				own = load("res://assets/art/own.png")
 				_add_sheet(own, "own", 28.0)
+			_gather()
 			_mirror()
 			if ResourceLoader.exists("res://assets/art/sign_en.png"):
 				words = load("res://assets/art/sign_en.png")
@@ -123,6 +125,19 @@ static func ready() -> bool:
 					_english[id] = [Vector2(e[0], e[1]) * px + Vector2(30.0, 0), Vector2(e[2], e[3]) * px, Vector2(e[2], e[3]) / k, Vector2(e[4], e[5]) / k, px * k]
 			speak(Lang.id)
 	return on and tex != null
+
+
+## 산 사람들과 그 머리 모양, 처음부터 있던 무기 (folk.py). 예전 그림 대신 써요
+static func _gather() -> void:
+	if not FileAccess.file_exists("res://assets/art/folk.json"):
+		return
+	var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/folk.json"))
+	for who: String in book["@whole"]:
+		_held.erase(who)
+		_people[who] = book["@whole"][who]
+		_halves[who] = book["@half"].get(who, {})
+		for anim: String in _people[who]:
+			_folk[who + "/" + anim] = true
 
 
 ## 글씨가 있는 그림을 그 언어의 것으로 갈아 끼워요 (lang.gd)
@@ -253,7 +268,7 @@ static func layers(who: String, anim: String, i: int) -> Array:
 		# 처음 쓰는 장은 여기서 그리기 좋은 모양으로 바꿔 둬요.
 		var made := []
 		for e: Array in f:
-			made.append([int(e[0]), _entry(e, 1, _second.has(who + "/" + anim), half or _third.has(who + "/" + anim), _held.has(who))])
+			made.append([int(e[0]), _entry(e, 1, _second.has(who + "/" + anim), half or _third.has(who + "/" + anim), _held.has(who)) if not _folk.has(who + "/" + anim) else _entry(e, 1)])
 		all[i] = made
 		f = made
 	return f
@@ -261,12 +276,12 @@ static func layers(who: String, anim: String, i: int) -> Array:
 
 ## 겨눈 채 걷는 다리 (바지와 신발만). go = 바라보는 쪽에서 가는 쪽까지 (0 앞, 1 오른쪽 앞 … 4 뒤 … 7 왼쪽 앞), stride = 걸음의 진행도
 ## 네 방향만 구워 두고, 반대쪽은 같은 걸음을 거꾸로 밟아요
-static func tread(look: Vector2, go: int, stride: float) -> Array:
+static func tread(look: Vector2, go: int, stride: float, who := "human") -> Array:
 	var anim := "legs%d" % (go % 4)
-	if not _people.get("human", {}).has(anim):
+	if not _people.get(who, {}).has(anim):
 		return []
-	var way := _way("human", look, anim)
-	return layers("human", anim, way[0] * 8 + int(fposmod(stride if go < 4 else -stride, TAU) / TAU * 8.0) % 8 + way[1])
+	var way := _way(who, look, anim)
+	return layers(who, anim, way[0] * 8 + int(fposmod(stride if go < 4 else -stride, TAU) / TAU * 8.0) % 8 + way[1])
 
 
 const HALF := 100000                   # 장 번호에 이만큼 더하면 사이 방향(22.5도 돌아간 쪽)의 그림이에요
@@ -311,6 +326,7 @@ static func beast(who: String, look: Vector2, anim: String, ph: float, t: float,
 static func frame(who: String, look: Vector2, ph: float, moving: bool, fast: bool, pose: String, t: float, time: float) -> Array:
 	var anim := pose
 	var i := 0
+	var step := -1.0                  # 걸음의 진행도 (0~1). 장수는 사람마다 달라요
 	match pose:
 		"ride", "scoot", "cycle", "horse":
 			# 두 바퀴와 말에 앉은 자세는 32방향으로 구워 뒀어요. 자전거는 페달을 밟아요
@@ -321,7 +337,7 @@ static func frame(who: String, look: Vector2, ph: float, moving: bool, fast: boo
 			i = int(time * 9.0)
 		"shamble", "reach":
 			if moving:
-				i = int(fposmod(ph, TAU) / TAU * 8.0)
+				step = fposmod(ph, TAU) / TAU
 			else:
 				anim = "idle"
 				i = int(time * 1.7)
@@ -329,7 +345,7 @@ static func frame(who: String, look: Vector2, ph: float, moving: bool, fast: boo
 			var held: String = {"one": "b", "long": "g"}.get(pose, "")
 			if moving:
 				anim = held + ("run" if fast else "walk")
-				i = int(fposmod(ph, TAU) / TAU * 8.0)
+				step = fposmod(ph, TAU) / TAU
 			else:
 				anim = held + "idle"
 				i = int(time * 1.7)
@@ -338,6 +354,8 @@ static func frame(who: String, look: Vector2, ph: float, moving: bool, fast: boo
 		anim = "idle"
 		all = _people[who]["idle"]
 	var n := all.size() / 8
+	if step >= 0.0:
+		i = int(step * n)
 	if pose in ["swing", "lunge", "trip", "knock", "rise", "riseb"]:
 		i = clampi(int(t * n), 0, n - 1)
 	var way := _way(who, look, anim)

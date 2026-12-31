@@ -282,7 +282,7 @@ func _step(delta: float, goal: Vector2, speed: float) -> void:
 		moving = true
 		running = speed > WALK * 1.5
 		sitting = false
-		anim_phase += d * (0.05 if kid == 0 else 0.066)
+		anim_phase += d * (0.062 if kid == 0 else 0.08)
 		_face(to)
 
 

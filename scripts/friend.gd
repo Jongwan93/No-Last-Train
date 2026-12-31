@@ -172,7 +172,7 @@ func _step(delta: float, goal: Vector2, speed: float) -> void:
 	var d := position.distance_to(before)
 	if d > 0.0:
 		moving = true
-		anim_phase += d * 0.05
+		anim_phase += d * 0.062
 		_face(to)
 	elif position.distance_to(player.position) > 900.0 and not stay:
 		position = _beside() if world.zone_of(world.cell_of(player.position)) < 0 else position

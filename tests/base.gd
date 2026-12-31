@@ -428,7 +428,7 @@ func round(_m) -> void:
 			seen += 1; var half: Array = Art._halves.get(who, {}).get(anim, []); var all: Array = Art._people[who][anim]
 			if half.is_empty(): few.append(who + "/" + anim)
 			elif half.size() != all.size(): gaps.append(who + "/" + anim)
-			else: for i in all.size(): if all[i].is_empty() != half[i].is_empty() and not who.begins_with("w_") and not who in ["pack", "hat"]: gaps.append("%s/%s %d" % [who, anim, i])
+			else: for i in all.size(): if all[i].is_empty() != half[i].is_empty() and not who.begins_with("w_") and not who.begins_with("h_") and not who in ["pack", "hat", "beardl"]: gaps.append("%s/%s %d" % [who, anim, i])
 	ok(seen > 200 and few.is_empty(), "%d poses, all with sixteen directions %s" % [seen, few]); ok(gaps.is_empty(), "no missing frame %s" % [gaps.slice(0, 6)])
 	for who in ["horse", "saddle"]: ok(Art._people[who]["down"].size() == 16, who)
 	for id in ["Rcup0", "Rcup6", "Rchair0", "Rchair1"]: ok(Art.has(id + "/31") and Art.has(id + "/0"), id + " turns in thirty-two steps")
@@ -452,6 +452,7 @@ func strafe(m) -> void:
 			var look := Vector2.from_angle(i * TAU / 16.0)
 			for go in 8: if Art.tread(look, go, 1.0).size() != 2 or not Art.tread(look, go, 1.0).all(func(l): return l[0] == 2 or l[0] == 3): ok(false, "legs %d %d" % [i, go])
 			if Art.tread(look, 6, 1.0) != Art.tread(look, 2, TAU - 1.0): ok(false, "left is right the other way round")
+			if Art.tread(look, i % 8, 1.0, "woman").size() != 2: ok(false, "her legs %d" % i)
 		ok(Art.tread(Vector2.RIGHT, 0, 1.0) != Art.tread(Vector2.RIGHT, 2, 1.0) and Art.tread(Vector2.RIGHT, 0, 1.0) != Art.tread(Vector2.RIGHT, 4, 1.0), "forward, sideways and back all differ")
 	# 경계에서 깜빡이지 않아요
 	p.set_meta("yaw", 0.0); p.set_meta("trod_at", -9); var flips := 0; var last: int = p.get_meta("go"); for i in 40:
@@ -466,7 +467,7 @@ func turning(m) -> void:
 		seen[Art.frame("human", now, 0.0, false, false, "", 0.0, 0.0)[1]] = true; if absf(now.angle_to(p.look)) > 0.05: slow = maxf(slow, dt)
 	ok(last.dot(Vector2(-1, 0)) > 0.95 and most < 0.02, "turns round step by step (%.2f over)" % most); if Art.ready(): ok(seen.size() >= 4 or slow > 0.04, "through the poses between (%d, slowest frame %.3f)" % [seen.size(), slow])      # 한 장이 너무 길면 사이 자세를 건너뛰는 것이 맞아요
 	if Art.ready():
-		for who in ["human", "zombie", "brute", "w_club", "hat", "pack"]:
+		for who in ["human", "woman", "h_long", "zombie", "brute", "w_club", "hat", "pack"]:
 			var n := 0
 			for i in 16: n += int(Art.frame(who, Vector2.from_angle(i * TAU / 16.0), 0.0, true, true, "bwalk" if who == "w_club" else ("shamble" if who in ["zombie", "brute"] else "one"), 0.0, 0.0)[1] >= Art.HALF)
 			ok(n == 8, "%s has sixteen directions" % who)

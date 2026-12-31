@@ -63,6 +63,6 @@ func hair(m) -> void:
 	q.dyeing = false; q.pressed(1, false); finish(p); ok(Tailor.hair_step(p) == 0 and p.hair_dye == 0, "bald"); var shop := Tailor.TrimAsk.new(p, true); p.hair = 3.0; p.stuff = {}; ok(shop.acts()[0][1] == "", "the barber has everything")
 	if Figure.ready() and Art.ready():
 		for id in ["hair2", "hair3", "beard", "beard2"]: ok(Figure.at["layers"].has(id), id)
-		for who in ["hairl", "beardl"]: for i in 16: ok(not Art.layers(who, "idle", i % 8 * 4 + (Art.HALF if i >= 8 else 0)).is_empty(), "%s %d" % [who, i]) if i % 5 == 0 else null
+		for who in ["h_crop", "h_quiff", "h_shag", "h_bob", "h_long", "beardl"]: for i in 16: ok(not Art.layers(who, "idle", i % 8 * 4 + (Art.HALF if i >= 8 else 0)).is_empty(), "%s %d" % [who, i]) if i % 5 == 0 else null
 		var t := Time.get_ticks_usec(); Figure._plain("jeans", Figure.at["layers"]["jeans"], Figure.tex); print("gray ", (Time.get_ticks_usec() - t) / 1000, "ms"); ok(Figure._gray.has("jeans"), "plain copy")
 	p.become("다음", p.position); ok(p.cloth.is_empty() and Tailor.hair_step(p) == 1, "a new face")

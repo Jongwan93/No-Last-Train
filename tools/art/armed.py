@@ -2,7 +2,7 @@
   godot --path . -s res://tools/art/bake_people.gd -- <폴더>/whole melee
   godot --path . -s res://tools/art/bake_people.gd -- <폴더>/half melee bidle,bwalk,brun,gidle,gwalk,grun,aiml,swing,lunge,trip,knock,rise,riseb half
   godot --path . -s res://tools/art/bake_props.gd -- <폴더2> armor
-  python tools/art/armed.py <폴더> <폴더2> assets/art
+  python tools/art/armed.py <폴더> <폴더2> assets/art      (<폴더2>에 예전 armed.png와 armed.json이 있으면 차에 덧댄 것은 거기서 옮겨 담아요)
 armed.json: "@whole"과 "@half" = 누구 -> 동작 -> [방향 * 장수 + 장] -> [재질, 일곱 숫자]들 (turns.json과 같아요).
 나머지는 이름 -> 일곱 숫자. 게임에서는 무늬 자리의 x에 26을 더해서 구분해요 (iso_view.gd의 BOTH 셰이더)"""
 import glob, json, os, sys
@@ -18,13 +18,20 @@ def folk(a):
 
 if __name__ == "__main__":
     hand, cars, out = sys.argv[1:4]
+    Image.MAX_IMAGE_PIXELS = None
     things = {}      # 이름이나 (whole/half, 누구, 동작, 방향, 장, 재질) -> 조각
-    with Pool(6) as pool:
+    with Pool(8) as pool:
         jobs = [(k, f"{hand}/{k}", w) for k in ("whole", "half") for w in sorted({os.path.basename(p).split("-")[0] for p in glob.glob(f"{hand}/{k}/*.png")})]
         for k, got in pool.imap_unordered(folk, jobs, 1):
             for key, one in got.items():
                 who, anim, d, i, m = key[1:].split("/")
                 things[k, who, anim, int(d), int(i), int(m)] = one
+        if os.path.exists(cars + "/armed.json"):
+            was, book = np.asarray(Image.open(cars + "/armed.png").convert("RGBA")), json.load(open(cars + "/armed.json"))
+            for k, v in book.items():
+                if k[0] != "@":
+                    x, y, w, h = v[:4]
+                    things[k,] = (was[y:y + h, x:x + w].copy(), v[4], v[5], v[6])
         for got in pool.imap_unordered(prop, sorted(glob.glob(cars + "/v_arm_*.png")), 1):
             things.update({(k,): v for k, v in got.items()})
     WIDE, GAP, UNIT = 8192, 3, 2

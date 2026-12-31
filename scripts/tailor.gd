@@ -27,7 +27,7 @@ const DYEABLE: Array[String] = ["jacket", "raincoat", "fleece", "scarf", "jeans"
 const DAY := 7200.0
 const HAIR_DAY := 0.09
 const BEARD_DAY := 0.24
-const NATURAL: Array[Color] = [Color("4a3426"), Color("2b2523"), Color("6a4a30"), Color("54382a"), Color("3a3230")]
+const NATURAL: Array[Color] = [Color("4a3426"), Color("2b2523"), Color("6a4a30"), Color("54382a"), Color("3a3230"), Color("8a5c38"), Color("7c3b26")]
 
 
 static func code(p: Player, id: String) -> int:
@@ -205,7 +205,7 @@ static func colour(p: Player, id: String, b: String) -> void:
 # ---------------------------------------------------------------- 머리와 수염
 
 static func fresh_face(p: Player) -> void:
-	p.hair = randf_range(0.8, 1.3)
+	p.hair = randf_range(0.8, 1.3) if not p.lady else 2.0
 	p.beard = 0.0
 	p.hair_dye = 0
 	p.hair_own = randi() % NATURAL.size()
@@ -219,6 +219,14 @@ static func grow(p: Player, secs: float) -> void:
 ## 0 민머리, 1 짧은 머리, 2 귀를 덮는 머리, 3 어깨를 넘는 머리
 static func hair_step(p: Player) -> int:
 	return 0 if p.hair < 0.3 else (1 if p.hair < 1.7 else (2 if p.hair < 2.5 else 3))
+
+
+## 몸에 겹쳐 그릴 머리 모양
+static func mop(p: Player) -> String:
+	match hair_step(p):
+		1: return "h_crop" if p.hair < 0.75 else "h_quiff"
+		2: return "h_bob" if p.lady else "h_shag"
+	return "h_long"
 
 
 ## 0 없음, 1 까칠한 수염, 2 턱수염, 3 가슴까지 내려온 수염

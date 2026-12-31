@@ -8,10 +8,10 @@ const UP := Vector3(0, 1, 0)
 # 재질 번호: 0 겉옷, 1 살, 2 바지, 3 신발, 4 머리카락, 5 가방, 6 검은 총몸, 7 나무, 8 쇠, 9 국방색(좀비는 피), 10 모자
 # 0~5와 10은 무채색으로 구워서 게임에서 옷 색을 곱해요. 6~9는 제 색 그대로예요.
 const TINT := {0: ["b8b8b8", 1], 1: ["c4c4c4", 0], 2: ["b8b8b8", 1], 3: ["a8a8a8", 0], 4: ["a8a8a8", 0], 5: ["b4b4b4", 1], 6: ["34373c", 0], 7: ["7c5a38", 0], 8: ["73777b", 0], 9: ["5c6344", 0], 10: ["bcbcbc", 0]}
-const HUMAN := {"idle": 4, "walk": 8, "run": 8, "bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "gidle": 4, "gwalk": 8, "grun": 8,
+const HUMAN := {"idle": 4, "walk": 12, "run": 12, "bidle": 4, "bwalk": 12, "brun": 12, "swing": 6, "gidle": 4, "gwalk": 12, "grun": 12,
 	"aim": 1, "aiml": 1, "lunge": 4, "air": 1, "climb": 4, "sit": 1, "down": 1,
 	"trip": 8, "knock": 8, "rise": 8, "riseb": 8, "ride": 4, "scoot": 4, "cyca": 4, "cycb": 4, "cycc": 4, "cycd": 4, "horse": 4,
-	"legs0": 8, "legs1": 8, "legs2": 8, "legs3": 8}
+	"legs0": 8, "legs1": 8, "legs2": 8, "legs3": 8, "yield": 1}
 ## legs = 겨눈 채 걷는 다리: 앞, 오른쪽 앞, 오른쪽, 오른쪽 뒤. 나머지 넷은 이것을 거꾸로 돌려요. 다리만 쓰고 윗몸은 겨눈 그림을 얹어요
 ## 두 바퀴에 앉은 자세: 32방향이라, 네 장이 8방향 사이를 4로 나눈 방향이에요. 자리는 vehicles.gd의 두 바퀴와 맞춰요 (미터)
 ## seat = 엉덩이 [앞뒤, 높이], hands = [앞뒤, 좌우, 높이], feet = [앞뒤, 좌우, 높이], lean = 숙임
@@ -51,17 +51,22 @@ const TUMBLE := {
 		[0.82, 0.0, 0.45, -0.2, 0.4, 0.2, 0.6, 0.3, 0.2, 0.4, 0.14, 0.0, 0.0, -0.1, 0.0, -0.1, 0.1],
 		[1.0, 0.0, 0.1, -0.02, 0.05, 0.16, 0.25, 0.05, 0.16, 0.25, 0.06, 0.0, 0.0, -0.06, 0.0, 0.0, 0.0]],
 }
-const CHILD := {"idle": 4, "walk": 8, "run": 8, "sit": 1}
-const HAND := {"bidle": 4, "bwalk": 8, "brun": 8}
-const LONG := {"gidle": 4, "gwalk": 8, "grun": 8, "aiml": 1, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}
+const CHILD := {"idle": 4, "walk": 12, "run": 12, "sit": 1}
+## 머리 모양은 다리만 굽는 동작이 필요 없어요
+const MOP := {"idle": 4, "walk": 12, "run": 12, "bidle": 4, "bwalk": 12, "brun": 12, "swing": 6, "gidle": 4, "gwalk": 12, "grun": 12,
+	"aim": 1, "aiml": 1, "lunge": 4, "air": 1, "climb": 4, "sit": 1, "down": 1, "yield": 1,
+	"trip": 8, "knock": 8, "rise": 8, "riseb": 8, "ride": 4, "scoot": 4, "cyca": 4, "cycb": 4, "cycc": 4, "cycd": 4, "horse": 4}
+const HAND := {"bidle": 4, "bwalk": 12, "brun": 12}
+const LONG := {"gidle": 4, "gwalk": 12, "grun": 12, "aiml": 1, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}
 ## 구울 것. only = 이 재질들만 남기는 덧그림 (무기, 모자)
 const LOOKS := {
+	# 산 사람들 (folk.py가 atlas.png의 밑에 모아요). 몸은 민머리로 굽고, 머리 모양은 따로 구워 겹쳐요 (h_로 시작하는 것들)
 	"human": {"anims": HUMAN},
-	"humanp": {"anims": HUMAN, "pack": true},
-	"beg": {"anims": {"yield": 1}, "apart": true},      # 무릎 꿇고 두 손을 든 사람
-	# 아이들. 머리가 크고 팔다리가 짧아요 (apart = 둘째 장에 모아요)
-	"kid": {"anims": CHILD, "apart": true, "bulk": 0.76, "head": 1.4, "legs": 0.84, "arms": 0.92, "thin": 0.92, "neck": 0.7},
-	"kidl": {"anims": CHILD, "apart": true, "bulk": 0.71, "head": 1.44, "legs": 0.82, "arms": 0.9, "thin": 0.9, "neck": 0.7, "long": true},
+	"woman": {"anims": HUMAN, "woman": true},
+	"humanp": {"anims": HUMAN, "pack": true, "only": true},
+	# 아이들. 머리가 크고 팔다리가 짧아요
+	"kid": {"anims": CHILD, "mop": "crop", "bulk": 0.76, "head": 1.4, "legs": 0.84, "arms": 0.92, "thin": 0.92, "neck": 0.7},
+	"kidl": {"anims": CHILD, "mop": "pony", "woman": true, "bulk": 0.71, "head": 1.44, "legs": 0.82, "arms": 0.9, "thin": 0.9, "neck": 0.7},
 	# 좀비. 몸의 생김새: legs/arms = 길이, neck, head = 크기, wide = 어깨너비, fat = 배, thick = 다리 굵기, big = 오른팔 굵기,
 	# claw = 손톱 길이, gape = 벌어진 턱, noarm = 왼팔이 없음, bare = 윗도리가 없음, half = 허리 아래가 없음, hump = 등의 혹
 	# gore = [벌어진 입, 드러난 갈비뼈, 눈(0 허연 눈, 1 눈이 없음, 2 불그스름한 눈), 불에 탄 정도]
@@ -102,12 +107,14 @@ const LOOKS := {
 	"vsold": {"anims": FALLEN, "zombie": true, "helmet": true, "vest": true, "gape": 0.3, "torn": 0.15, "blood": Vector4(1.1, 1, 71, 0), "gore": Vector4(0.4, 0.0, 0, 0)},
 	"vburn": {"anims": FALLEN, "zombie": true, "thin": 0.82, "bald": true, "gape": 0.9, "torn": 0.9, "blood": Vector4(0.6, 1, 33, 0), "gore": Vector4(0.9, 0.7, 0, 1.0)},
 	"hat": {"anims": HUMAN, "hat": true, "only": true},
-	"hairl": {"anims": HUMAN, "long": true, "only": true}, "beardl": {"anims": HUMAN, "beard": true, "only": true},      # 자란 머리와 수염 (armed.py가 모아요)
-	"w_club": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "club", "only": true},
-	"w_pipe": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "pipe", "only": true},
-	"w_hatchet": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "hatchet", "only": true},
-	"w_knife": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "knife", "only": true},
-	"w_pistol": {"anims": {"bidle": 4, "bwalk": 8, "brun": 8, "aim": 1, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "pistol", "only": true},
+	"h_crop": {"anims": MOP, "mop": "crop", "only": true}, "h_quiff": {"anims": MOP, "mop": "quiff", "only": true}, "h_curl": {"anims": MOP, "mop": "curl", "only": true},
+	"h_shag": {"anims": MOP, "mop": "shag", "only": true}, "h_bob": {"anims": MOP, "mop": "bob", "woman": true, "only": true}, "h_pony": {"anims": MOP, "mop": "pony", "woman": true, "only": true},
+	"h_long": {"anims": MOP, "mop": "long", "woman": true, "only": true}, "beardl": {"anims": MOP, "beard": true, "only": true},
+	"w_club": {"anims": {"bidle": 4, "bwalk": 12, "brun": 12, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "club", "only": true},
+	"w_pipe": {"anims": {"bidle": 4, "bwalk": 12, "brun": 12, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "pipe", "only": true},
+	"w_hatchet": {"anims": {"bidle": 4, "bwalk": 12, "brun": 12, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "hatchet", "only": true},
+	"w_knife": {"anims": {"bidle": 4, "bwalk": 12, "brun": 12, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "knife", "only": true},
+	"w_pistol": {"anims": {"bidle": 4, "bwalk": 12, "brun": 12, "aim": 1, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "pistol", "only": true},
 	"w_shotgun": {"anims": LONG, "weapon": "shotgun", "only": true},
 	"w_rifle": {"anims": LONG, "weapon": "rifle", "only": true},
 	"w_smg": {"anims": LONG, "weapon": "smg", "only": true}, "w_ar": {"anims": LONG, "weapon": "ar", "only": true},
@@ -154,7 +161,7 @@ const BOWS: Array[String] = ["bow", "cbow", "xbow"]
 ## 무기마다의 그림과, 못과 철조망처럼 그 위에 겹쳐 그리는 그림 ("w_nail_long")
 static func _held_looks() -> Dictionary:
 	var out := {}
-	var anims := {"bidle": 4, "bwalk": 8, "brun": 8, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}
+	var anims := {"bidle": 4, "bwalk": 12, "brun": 12, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}
 	for id: String in MELEE:
 		out["w_" + id] = {"anims": anims, "weapon": id, "only": true}
 	for id: String in ONE_HAND:
@@ -211,11 +218,11 @@ func _initialize() -> void:
 	var view := SubViewport.new()
 	view.transparent_bg = true
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	view.size = Vector2i(CELL.x * 8, CELL.y * 8) * SS
+	view.size = Vector2i(CELL.x * 12, CELL.y * 8) * SS
 	root.add_child(view)
 	var rects: Array[ColorRect] = []
 	for d in 8:
-		for i in 8:
+		for i in 12:
 			var r := ColorRect.new()
 			r.size = CELL * SS
 			r.position = Vector2(i * CELL.x, d * CELL.y) * SS
@@ -230,20 +237,21 @@ func _initialize() -> void:
 		var anims: Dictionary = look["anims"]
 		var cell: Vector2i = look.get("cell", CELL)
 		var foot: Vector2 = look.get("foot", Vector2(48, 90))
-		view.size = cell * 8 * SS
+		var row := 8 if look.get("zombie", false) else 12
+		view.size = Vector2i(cell.x * row, cell.y * 8) * SS
 		for j in rects.size():
 			rects[j].size = cell * SS
-			rects[j].position = Vector2(j % 8 * cell.x, j / 8 * cell.y) * SS
+			rects[j].position = Vector2(j % 12 * cell.x, j / 12 * cell.y) * SS
 			rects[j].material.set_shader_parameter("cell", Vector2(cell))
 			rects[j].material.set_shader_parameter("foot", foot)
 		for anim: String in anims:
-			if not some.is_empty() and not some.has(anim) or anim.begins_with("legs") and who != "human":
+			if not some.is_empty() and not some.has(anim) or anim.begins_with("legs") and not who in ["human", "woman"]:
 				continue
 			var n: int = anims[anim]
 			var fine: float = PI / 16.0 if RIDES.has(anim.trim_suffix(anim.right(1))) or RIDES.has(anim) else 0.0
 			for d in 8:
-				for i in 8:
-					var r := rects[d * 8 + i]
+				for i in 12:
+					var r := rects[d * 12 + i]
 					r.visible = i < n
 					if i < n:
 						_pose(look, anim, float(i) / n, d * PI / 4.0 + i * fine + half)
@@ -274,7 +282,7 @@ func _send(mat: ShaderMaterial, look: Dictionary) -> void:
 		var e: Array = TINT.get(i, ["808080", 0])
 		var c := Color(String(e[0]))
 		t.append(Vector4(c.r, c.g, c.b, e[1]))
-	for pair: Array in [["count", a.size()], ["pa", a], ["pb", b], ["pm", m], ["ps", s], ["tint", t], ["blood", look.get("blood", Vector4.ZERO)], ["bulk", look.get("bulk", 1.0)],
+	for pair: Array in [["fine", 0.0 if look.get("zombie", false) else (0.5 if look.get("only", false) else (2.0 if look.get("woman", false) else 1.0))], ["count", a.size()], ["pa", a], ["pb", b], ["pm", m], ["ps", s], ["tint", t], ["blood", look.get("blood", Vector4.ZERO)], ["bulk", look.get("bulk", 1.0)],
 			["gore", look.get("gore", Vector4.ZERO)], ["torn", look.get("torn", 0.0)], ["head_k", look.get("head", 1.0)], ["jaw", float(look.get("gape", 0.0)) * 0.034],
 			["chest", _chest], ["chest_up", _chest_up], ["chest_front", _chest_front]]:
 		mat.set_shader_parameter(pair[0], pair[1])
@@ -352,6 +360,27 @@ func _knee(hip: Vector3, foot: Vector3, l1: float, l2: float, fwd: Vector3) -> V
 	return hip + dir * x + (fwd - dir * fwd.dot(dir)).normalized() * h
 
 
+## 산 사람의 걸음: 뒤꿈치부터 딛고, 발바닥으로 구르고, 발끝으로 밀어요. [앞뒤, 높이, 발끝 들림]
+func _stride(p: float) -> Array:
+	p = fposmod(p, 1.0)
+	if p < 0.6:
+		var up := smoothstep(0.36, 0.6, p)
+		return [lerpf(0.33, -0.33, p / 0.6), up * 0.075, 0.34 * (1.0 - smoothstep(0.0, 0.12, p)) - 0.62 * up]
+	var k := (p - 0.6) / 0.4
+	var ease := k * k * (3.0 - 2.0 * k)
+	return [lerpf(-0.33, 0.33, ease), lerpf(0.075, 0.0, k) + sin(pow(k, 0.8) * PI) * 0.055, lerpf(-0.62, 0.34, smoothstep(0.1, 0.8, k))]
+
+
+## 달음박질: 짧게 딛고 길게 떠요. 뒤로 찬 발은 엉덩이 가까이 접혀 올라가요
+func _sprint(p: float) -> Array:
+	p = fposmod(p, 1.0)
+	if p < 0.36:
+		var up := smoothstep(0.16, 0.36, p)
+		return [lerpf(0.27, -0.45, p / 0.36), up * 0.12, 0.1 * (1.0 - smoothstep(0.0, 0.1, p)) - 0.85 * up]
+	var k := (p - 0.36) / 0.64
+	return [lerpf(-0.45, 0.27, smoothstep(0.02, 0.92, k)) + 0.16 * sin(k * PI) * smoothstep(0.4, 0.75, k), lerpf(0.12, 0.0, k) + sin(pow(k, 0.72) * PI) * 0.33, lerpf(-1.35, 0.1, smoothstep(0.15, 0.9, k))]
+
+
 ## 걸을 때 발의 자리: [앞뒤, 높이, 발끝 들림]
 func _step(p: float, reach: float, lift: float) -> Array:
 	p = fposmod(p, 1.0)
@@ -386,6 +415,8 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	var al := [0.05, 0.16, 0.25]
 	var ar := [0.05, 0.16, 0.25]
 	var head := Vector3(0, 0, 0)                 # 앞, 옆 기울기
+	var fine := not zombie                       # 산 사람: 새 몸과 새 걸음
+	var sway := 0.0                              # 디딘 발 쪽으로 골반이 실리는 정도
 	if kind.begins_with("legs"):
 		go = int(kind.right(1)) * PI * 0.25
 		# 옆으로는 발이 엇갈리지 않게 보폭을 줄이고 다리를 벌려요
@@ -400,14 +431,29 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		"idle":
 			bob = -0.012 - 0.008 * sin(ph)
 			al[1] += 0.02 * sin(ph)
+			if fine:
+				# 한 다리에 몸을 싣고 편하게 서요
+				bob = -0.006 - 0.004 * sin(ph); lean = 0.015; twist = 0.08; sway = 0.55
+				fl = [0.075, 0.0, 0.0]; fr = [-0.035, 0.0, 0.0]; spread = 0.088
+				al = [0.09, 0.15 + 0.012 * sin(ph), 0.26]; ar = [-0.03, 0.13 + 0.012 * sin(ph), 0.2]
 		"walk":
 			fl = _step(t, 0.27, 0.09); fr = _step(t + 0.5, 0.27, 0.09)
 			lean = 0.1; bob = -0.035 + 0.02 * cos(ph * 2.0); twist = 0.14 * cos(ph)
 			al = [-0.45 * cos(ph), 0.14, 0.35]; ar = [0.45 * cos(ph), 0.14, 0.35]
+			if fine:
+				fl = _stride(t); fr = _stride(t + 0.5); spread = 0.072; sway = sin(ph)
+				lean = 0.055; bob = -0.04 - 0.02 * cos(ph * 2.0 - 0.3); twist = 0.17 * cos(ph)
+				al = [0.06 - 0.5 * cos(ph - 0.15), 0.11, 0.3 + 0.16 * maxf(0.0, -cos(ph - 0.4))]; ar = [0.06 + 0.5 * cos(ph - 0.15), 0.11, 0.3 + 0.16 * maxf(0.0, cos(ph - 0.4))]
+				head = Vector3(0.03, 0.0, 0)
 		"run":
 			fl = _step(t, 0.42, 0.26); fr = _step(t + 0.5, 0.42, 0.26)
 			lean = 0.3; bob = -0.07 + 0.035 * cos(ph * 2.0); twist = 0.25 * cos(ph)
 			al = [-0.85 * cos(ph), 0.16, 1.35]; ar = [0.85 * cos(ph), 0.16, 1.35]
+			if fine:
+				fl = _sprint(t); fr = _sprint(t + 0.5); spread = 0.066; sway = 0.5 * sin(ph)
+				lean = 0.22; bob = -0.045 - 0.042 * cos(ph * 2.0 - 2.2); twist = 0.26 * cos(ph)
+				al = [0.02 - 0.95 * cos(ph - 0.1), 0.1, 1.5 + 0.25 * cos(ph)]; ar = [0.02 + 0.95 * cos(ph - 0.1), 0.1, 1.5 - 0.25 * cos(ph)]
+				head = Vector3(0.06, 0.0, 0)
 		"swing":
 			# 어깨 뒤로 젖혔다가 앞으로 내려쳐요
 			var k := smoothstep(0.0, 0.55, t)
@@ -472,7 +518,7 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	var reach: float = look.get("arms", 1.0)
 	var thick: float = look.get("thick", 1.0)
 	var wide: float = look.get("wide", 1.0)
-	var skull: float = look.get("head", 1.0)
+	var skull: float = look.get("head", 1.0 if zombie else 1.07)
 	var claw: float = look.get("claw", 0.0)
 	var half: bool = look.get("half", false)
 	var bare_top: int = 1 if look.get("bare", false) else 0
@@ -526,8 +572,8 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	if bat and kind in ["idle", "walk"]:
 		ar = [ar[0] * 0.4 + 0.15, 0.2, 0.55]
 
-	var hip_h := 0.9 * legs + bob
-	var pel := UP * hip_h + f * (lean * -0.08)
+	var hip_h := (0.918 if fine and ride.is_empty() else 0.9) * legs + bob
+	var pel := UP * hip_h + f * (lean * -0.08) - s * sway * 0.02
 	if kind == "climb": pel += f * -0.06
 	if not ride.is_empty(): pel = UP * hip_h + f * float(ride["seat"][0])
 	var ut := (UP * cos(lean) + f * sin(lean)).normalized()
@@ -548,6 +594,10 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		knees.append(hip)
 		knees.append(knee)
 		var tk := thick * (0.86 if zombie and thick <= 1.0 else 1.0)
+		if fine:
+			_leg(look, f, hip, knee, ankle, leg[2], side)
+			side = 1.0
+			continue
 		_bone(hip, 0.088 * tk, knee, 0.064 * tk, 2, 0.05, side + 2.0)
 		if bare:
 			# 찢어진 바지 아래 드러난 정강이
@@ -567,6 +617,9 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		_bone(pel - f * 0.2 + s * (0.05 + drag) - UP * 0.09, 0.034, pel - f * 0.4 - s * (0.03 + drag) - UP * 0.1, 0.024, 9, 0.03, 20.0)
 		_bone(pel - f * 0.06 - s * 0.06 - UP * 0.07, 0.036, pel - f * 0.3 - s * 0.13 - UP * 0.1, 0.022, 9, 0.03, 20.0)
 		_bone(pel, 0.022, pel - ut * 0.13, 0.017, 8, 0.01, 22.0)      # 등뼈
+	elif fine:
+		var hips := 1.06 if look.get("woman", false) else 1.0
+		_bone(pel - s * 0.056 * hips, 0.093 * hips, pel + s * 0.056 * hips, 0.093 * hips, 2, 0.05, 32.0)
 	else:
 		_bone(pel - s * 0.06 * wide, 0.105 * lerpf(1.0, thick, 0.6), pel + s * 0.06 * wide, 0.105 * lerpf(1.0, thick, 0.6), 2, 0.06, 0.0)
 
@@ -576,11 +629,13 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	_chest_up = ut
 	_chest_front = fc
 	var waist := lerpf(1.0, wide, 0.4)
-	_bone(pel + ut * 0.09 - s * 0.075 * waist, 0.108 * thin, pel + ut * 0.09 + s * 0.075 * waist, 0.108 * thin, bare_top, 0.09, 1.0, 0.9)
-	_bone(pel + ut * 0.24 - st * 0.07 * waist, 0.112 * thin, pel + ut * 0.24 + st * 0.07 * waist, 0.112 * thin, bare_top, 0.09, 1.0, 0.9, fc)
-	_bone(pel + ut * 0.38 - st * 0.09 * wide, 0.122 * thin, pel + ut * 0.38 + st * 0.09 * wide, 0.122 * thin, bare_top, 0.09, 1.0, 0.88, fc)
+	if fine:
+		_torso(look, pel, ut, st, fc, sh_y)
+	else: _bone(pel + ut * 0.09 - s * 0.075 * waist, 0.108 * thin, pel + ut * 0.09 + s * 0.075 * waist, 0.108 * thin, bare_top, 0.09, 1.0, 0.9)
+	if not fine: _bone(pel + ut * 0.24 - st * 0.07 * waist, 0.112 * thin, pel + ut * 0.24 + st * 0.07 * waist, 0.112 * thin, bare_top, 0.09, 1.0, 0.9, fc)
+	if not fine: _bone(pel + ut * 0.38 - st * 0.09 * wide, 0.122 * thin, pel + ut * 0.38 + st * 0.09 * wide, 0.122 * thin, bare_top, 0.09, 1.0, 0.88, fc)
 	var trap := 0.062 * (1.0 if thin < 1.2 else thin * 1.05)
-	_bone(pel + ut * (sh_y - 0.015) - st * 0.15 * wide, trap, pel + ut * (sh_y - 0.015) + st * 0.15 * wide, trap, bare_top, 0.07, 1.0)
+	if not fine: _bone(pel + ut * (sh_y - 0.015) - st * 0.15 * wide, trap, pel + ut * (sh_y - 0.015) + st * 0.15 * wide, trap, bare_top, 0.07, 1.0)
 	var fat: float = look.get("fat", 0.0)
 	if fat > 0.0:
 		# 부푼 배. 옷이 다 못 덮어서 아랫배가 나와요
@@ -619,12 +674,11 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	var hd := (ut + UP * 0.8 + f * head.x + s * head.y).normalized()
 	if half: hd = (ut * 0.75 + UP * 0.8 + s * head.y).normalized()
 	var nl := (float(look.get("neck", 1.0)) - 1.0) * 0.1
-	_bone(neck, 0.052 if thin < 1.2 else 0.075, neck + hd * (0.09 + nl), 0.047 if thin < 1.2 else 0.065, 1, 0.02)
-	if not zombie:
-		# 두건 달린 겉옷의 깃과 안에 입은 티셔츠
-		_bone(neck - fc * 0.075 - st * 0.06 + ut * 0.02, 0.048, neck - fc * 0.075 + st * 0.06 + ut * 0.02, 0.048, 0, 0.05, 2.0)
-		_bone(neck + fc * 0.05 - ut * 0.02, 0.052, neck + fc * 0.085 - ut * 0.075, 0.03, 1, 0.02)
-	else:
+	if fine:
+		var slim := 0.04 if look.get("woman", false) else 0.05
+		_bone(neck - ut * 0.02, slim * 1.12, neck + hd * (0.1 + nl), slim, 1, 0.03, 41.0)
+	else: _bone(neck, 0.052 if thin < 1.2 else 0.075, neck + hd * (0.09 + nl), 0.047 if thin < 1.2 else 0.065, 1, 0.02)
+	if zombie:
 		_bone(neck + fc * 0.06 - ut * 0.035, 0.05, neck + fc * 0.09 - ut * 0.09, 0.03, 1, 0.02)
 
 	# 머리
@@ -634,8 +688,12 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	if zombie and not half:
 		# 고개를 꺾은 채 앞으로 내밀어요
 		hc += f * 0.035
-	_bone(hc - hd * (0.05 * skull + jaw) + hf * (0.018 + jaw * 0.35), (0.066 - jaw * 0.3) * skull, hc + hd * 0.035 * skull, 0.086 * skull, 1, 0.03, 9.0, 0.0, hf)
-	if not look.get("bald", false):
+	if fine:
+		_head(look, hc, hd, hf, s, skull)
+	else: _bone(hc - hd * (0.05 * skull + jaw) + hf * (0.018 + jaw * 0.35), (0.066 - jaw * 0.3) * skull, hc + hd * 0.035 * skull, 0.086 * skull, 1, 0.03, 9.0, 0.0, hf)
+	if fine:
+		pass
+	elif not look.get("bald", false):
 		_bone(hc + hd * 0.052 * skull - hf * 0.022, 0.092 * skull, hc + hd * 0.045 * skull - hf * 0.03, 0.09 * skull, 4, 0.03, 0.0)
 		_bone(hc - hd * 0.02 - hf * 0.05, 0.072 * skull, hc + hd * 0.05 * skull - hf * 0.04, 0.086 * skull, 4, 0.03, 0.0)
 	else:
@@ -665,10 +723,9 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		_bone(hc - hd * 0.07 + hf * 0.05 - s * 0.03, 0.036, hc - hd * 0.07 + hf * 0.05 + s * 0.03, 0.036, 4, 0.03, 0.0)
 		_bone(hc - hd * 0.09 + hf * 0.065, 0.034, hc - hd * 0.16 + hf * 0.07, 0.016, 4, 0.03, 0.0)
 	if look.get("hat", false):
-		_bone(hc + hd * 0.058 - hf * 0.018 - s * 0.012, 0.121, hc + hd * 0.058 - hf * 0.018 + s * 0.012, 0.121, 10, 0.02)
-		_bone(hc + hd * 0.045 + hf * 0.09 - s * 0.05, 0.022, hc + hd * 0.045 + hf * 0.09 + s * 0.05, 0.022, 10, 0.05)
-	if not zombie:
-		_bone(hc + hd * 0.105 + hf * 0.045 - s * 0.03, 0.035, hc + hd * 0.1 + hf * 0.05 + s * 0.035, 0.03, 4, 0.04, 0.0)
+		_bone(hc + hd * 0.062 - hf * 0.012 - s * 0.01, 0.104, hc + hd * 0.062 - hf * 0.012 + s * 0.01, 0.104, 10, 0.02, 43.0)
+		_bone(hc + hd * 0.052 + hf * 0.1 - s * 0.045, 0.016, hc + hd * 0.052 + hf * 0.1 + s * 0.045, 0.016, 10, 0.05, 43.0)
+		_bone(hc + hd * 0.046 + hf * 0.13 - s * 0.03, 0.012, hc + hd * 0.046 + hf * 0.13 + s * 0.03, 0.012, 10, 0.05, 43.0)
 
 	# 두 손으로 드는 총: 총의 자리를 먼저 정하고 손을 거기에 맞춰요
 	var gun_at := Vector3.ZERO
@@ -687,7 +744,7 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	var grip_dir := Vector3.ZERO
 	var fore: Array[Vector3] = []             # 왼 팔꿈치와 손목 (방패를 차는 데)
 	for arm: Array in [al, ar]:
-		var sh := pel + ut * (sh_y - 0.03) + st * side * 0.185 * wide
+		var sh := pel + ut * (sh_y - (0.042 if fine else 0.03)) + st * side * (0.185 * wide if not fine else (0.156 if look.get("woman", false) else 0.176))
 		var ak := thin * (float(look.get("big", 1.0)) if side > 0.0 else lerpf(1.0, float(look.get("big", 1.0)), 0.25))
 		var gone: bool = look.get("noarm", false) and side < 0.0
 		var a1: float = arm[0]
@@ -720,6 +777,14 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 			el = _knee(sh, wr, 0.28, 0.26, (-UP * 0.8 + s * side * 0.8).normalized())
 			d2 = (wr - el).normalized()
 			wr -= d2 * 0.05
+		if fine:
+			_arm(look, sh, el, wr, d2, f, s * side)
+			if side < 0.0:
+				fore = [el, wr]
+			grip = wr + d2 * 0.06
+			grip_dir = d2
+			side = 1.0
+			continue
 		_bone(sh, 0.062 * ak, el, 0.05 * ak, bare_top, 0.04, side + 11.0)
 		if zombie and (side < 0.0 and not look.get("sleeved", false) or bare_top == 1):
 			_bone(el, 0.05 * ak, el + d2 * 0.05, 0.05 * ak, bare_top, 0.03, 12.0)
@@ -826,6 +891,154 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	if kind == "down":
 		_chest_front = Vector3.ZERO      # 엎드려 있어서 가슴이 안 보여요
 		_lay(f, s)
+
+
+## 산 사람의 몸. 무늬 번호 30 윗옷의 몸통, 31 소매, 32 허벅지, 33 정강이, 35 신발, 36 밑창, 40 얼굴, 41 목과 귀, 42 손, 43 모자, 44 머리카락
+## 겹쳐 그릴 것(only)을 구울 때는 제 색(9)인 밑창이 남지 않게 신발 재질로 바꿔요
+func _leg(look: Dictionary, f: Vector3, hip: Vector3, knee: Vector3, ankle: Vector3, pitch: float, side: float) -> void:
+	var w: bool = look.get("woman", false)
+	var k: float = look.get("thin", 1.0)
+	_bone(hip, 0.083 * k, knee, (0.048 if w else 0.053) * k, 2, 0.03, 32.0, 0.0, f)
+	_bone(knee, (0.048 if w else 0.053) * k, ankle + UP * 0.015, (0.038 if w else 0.044) * k, 2, 0.025, 33.0, 0.0, f)
+	var calf := knee.lerp(ankle, 0.3) - f * 0.012
+	_bone(calf, 0.043 * k, knee.lerp(ankle, 0.6) - f * 0.004, 0.036 * k, 2, 0.04, 33.0, 0.0, f)
+	var toe := (f * cos(pitch) + UP * sin(pitch)).normalized()
+	var up := (UP - toe * UP.dot(toe)).normalized()
+	var heel := ankle - up * 0.028 - toe * 0.035
+	_bone(ankle + up * 0.012, 0.043, ankle - up * 0.028, 0.043, 3, 0.03, 35.0, 0.0, f)
+	_bone(heel, 0.037, ankle - up * 0.038 + toe * 0.115, 0.03, 3, 0.04, 35.0, 0.0, f)
+	var own := 3 if look.get("only", false) else 9
+	_bone(heel - up * 0.02 - toe * 0.004, 0.0375, ankle - up * 0.056 + toe * 0.124, 0.031, own, 0.02, 36.0)
+
+
+func _torso(look: Dictionary, pel: Vector3, ut: Vector3, st: Vector3, fc: Vector3, sh_y: float) -> void:
+	var w: bool = look.get("woman", false)
+	var k: float = look.get("thin", 1.0)
+	# [높이, 옆, 굵기, 납작함, 앞으로]
+	var rows: Array = [[0.035, 0.066, 0.1, 0.92, 0.0], [0.13, 0.046, 0.098, 0.9, 0.004], [0.26, 0.072, 0.105, 0.86, 0.006], [0.375, 0.095, 0.11, 0.84, 0.008]]
+	if w:
+		rows = [[0.03, 0.07, 0.098, 0.94, 0.0], [0.135, 0.036, 0.084, 0.92, 0.004], [0.26, 0.05, 0.093, 0.9, 0.006], [0.37, 0.07, 0.096, 0.88, 0.012]]
+	for r: Array in rows:
+		var c := pel + ut * float(r[0]) + fc * float(r[4])
+		_bone(c - st * float(r[1]), float(r[2]) * k, c + st * float(r[1]), float(r[2]) * k, 0, 0.09, 30.0, r[3], fc)
+	if w:
+		_bone(pel + ut * 0.345 + fc * 0.045 - st * 0.042, 0.066, pel + ut * 0.345 + fc * 0.045 + st * 0.042, 0.066, 0, 0.08, 30.0)
+	# 목에서 어깨 끝으로 비스듬히 내려오는 어깨선
+	var out := 0.132 if w else 0.155
+	for side: float in [-1.0, 1.0]:
+		_bone(pel + ut * (sh_y + 0.012) + st * side * 0.035, 0.05 * k, pel + ut * (sh_y - 0.034) + st * side * out, 0.046 * k, 0, 0.06, 30.0, 0.0, fc)
+	# 세운 깃
+	var neck := pel + ut * (sh_y + 0.03)
+	_bone(neck - fc * 0.05 - st * 0.035, 0.023, neck - fc * 0.05 + st * 0.035, 0.023, 0, 0.03, 34.0)
+	for side: float in [-1.0, 1.0]:
+		_bone(neck - fc * 0.045 + st * side * 0.04, 0.022, neck + fc * 0.03 + st * side * 0.057 - ut * 0.012, 0.015, 0, 0.03, 34.0)
+		_bone(neck + fc * 0.03 + st * side * 0.057 - ut * 0.012, 0.015, neck + fc * 0.085 + st * side * 0.05 - ut * 0.075, 0.009, 0, 0.03, 34.0)
+
+
+func d1_up(sh: Vector3, el: Vector3) -> Vector3:
+	return (sh - el).normalized() * 0.4 + UP * 0.6
+
+
+func _arm(look: Dictionary, sh: Vector3, el: Vector3, wr: Vector3, d2: Vector3, f: Vector3, out: Vector3) -> void:
+	var k: float = look.get("thin", 1.0) * (0.86 if look.get("woman", false) else 1.0)
+	_bone(sh - d1_up(sh, el) * 0.002, 0.047 * k, sh.lerp(el, 0.35), 0.046 * k, 0, 0.05, 31.0, 0.0, f)
+	_bone(sh.lerp(el, 0.35), 0.046 * k, el, 0.039 * k, 0, 0.03, 31.0, 0.0, f)
+	_bone(el, 0.0395 * k, wr, 0.034 * k, 0, 0.02, 31.5, 0.0, f)
+	# 손: 손바닥, 살짝 굽은 손가락, 엄지
+	var in_way := (f * 0.6 - out).normalized()
+	_bone(wr + d2 * 0.012, 0.024, wr + d2 * 0.055, 0.027, 1, 0.02, 42.0)
+	_bone(wr + d2 * 0.06, 0.024, wr + d2 * 0.1 + in_way * 0.016, 0.015, 1, 0.02, 42.0)
+	_bone(wr + d2 * 0.03 + f * 0.018, 0.013, wr + d2 * 0.07 + f * 0.034 + in_way * 0.01, 0.0095, 1, 0.008, 42.0)
+
+
+## 머리: 턱이 갸름하고, 코와 귀가 있어요. 눈썹, 눈, 입은 body.gdshader가 그려요
+func _head(look: Dictionary, hc: Vector3, hd: Vector3, hf: Vector3, s: Vector3, k: float) -> void:
+	var w: bool = look.get("woman", false)
+	var side := hd.cross(hf).normalized()
+	_bone(hc - hd * 0.048 * k + hf * 0.02 * k, (0.049 if w else 0.055) * k, hc + hd * 0.036 * k, 0.079 * k, 1, 0.03, 40.0, 0.0, hf)
+	_bone(hc + hd * 0.045 * k - hf * 0.026 * k, 0.078 * k, hc + hd * 0.03 * k - hf * 0.03 * k, 0.076 * k, 1, 0.04, 41.0)
+	_bone(hc + hd * 0.012 * k + hf * 0.076 * k, 0.007 * k, hc - hd * 0.004 * k + hf * 0.086 * k, 0.0095 * k, 1, 0.026, 41.0)
+	if not w:
+		for x: float in [-1.0, 1.0]:
+			_bone(hc + hd * 0.022 * k + side * x * 0.079 * k - hf * 0.008, 0.013 * k, hc - hd * 0.012 * k + side * x * 0.074 * k - hf * 0.004, 0.01 * k, 1, 0.008, 41.0)
+	if look.has("mop"):
+		_mop(look["mop"], hc, hd, hf, side, k)
+
+
+## 머리 모양들
+func _mop(id: String, hc: Vector3, hd: Vector3, hf: Vector3, x: Vector3, k: float) -> void:
+	var at := func(side: float, up: float, front: float) -> Vector3: return hc + (x * side + hd * up + hf * front) * k
+	var lock := func(a: Vector3, ra: float, b: Vector3, rb: float, mix := 0.03) -> void: _bone(a, ra * k, b, rb * k, 4, mix, 44.0, 0.0, hf)
+	# 머리통을 덮는 밑머리: 이마는 드러나요
+	lock.call(at.call(0.0, 0.058, -0.022), 0.085, at.call(0.0, 0.05, -0.034), 0.085, 0.03)
+	lock.call(at.call(0.0, 0.0, -0.05), 0.066, at.call(0.0, 0.045, -0.042), 0.08, 0.03)
+	match id:
+		"crop":
+			# 옆은 짧고 위는 앞으로 살짝 세운 머리
+			for i in 5:
+				var u := (i - 2) * 0.026
+				lock.call(at.call(u, 0.112, -0.03), 0.03, at.call(u * 1.15 + 0.006, 0.118 - absf(u) * 0.3, 0.052), 0.019, 0.02)
+		"quiff":
+			# 옆 가르마를 타서 앞머리를 부풀려 넘긴 머리
+			for i in 6:
+				var u := -0.055 + i * 0.022
+				var high := 0.118 + 0.022 * sin((i + 0.6) / 6.0 * PI)
+				lock.call(at.call(u * 0.6 - 0.01, high - 0.01, -0.045), 0.034, at.call(u + 0.012, high, 0.045), 0.026, 0.018)
+				lock.call(at.call(u + 0.012, high, 0.045), 0.026, at.call(u + 0.03, high - 0.018, 0.074), 0.012, 0.015)
+			for u: float in [-0.076, 0.076]:
+				lock.call(at.call(u, 0.05, 0.0), 0.021, at.call(u, 0.01, 0.012), 0.012, 0.02)
+		"curl":
+			# 곱슬머리
+			for i in 22:
+				var a := i * 2.4
+				var h := 1.0 - (i + 0.5) / 22.0 * 1.15
+				var r := sqrt(maxf(0.0, 1.0 - h * h))
+				var p := Vector3(cos(a) * r, h, sin(a) * r)
+				if p.z > 0.45 and p.y < 0.55:
+					continue
+				lock.call(at.call(p.x * 0.083, 0.052 + p.y * 0.08, -0.022 + p.z * 0.085), 0.03, at.call(p.x * 0.092 + 0.004, 0.056 + p.y * 0.086, -0.022 + p.z * 0.094), 0.025, 0.008)
+		"shag":
+			# 귀를 덮는 자란 머리. 앞머리가 이마로 흘러내려요
+			for i in 6:
+				var u := -0.062 + i * 0.025
+				lock.call(at.call(u * 0.7, 0.11, -0.02), 0.034, at.call(u, 0.096, 0.055), 0.023, 0.02)
+				lock.call(at.call(u, 0.096, 0.055), 0.021, at.call(u * 1.12 + 0.01, 0.062 - 0.008 * (i % 2), 0.078), 0.008, 0.012)
+			for u: float in [-1.0, 1.0]:
+				lock.call(at.call(u * 0.074, 0.07, -0.005), 0.033, at.call(u * 0.084, -0.022, 0.004), 0.017, 0.03)
+				lock.call(at.call(u * 0.06, 0.03, -0.06), 0.045, at.call(u * 0.056, -0.075, -0.062), 0.02, 0.03)
+			lock.call(at.call(0.0, 0.0, -0.075), 0.055, at.call(0.0, -0.09, -0.07), 0.026, 0.03)
+		"bob":
+			# 턱까지 오는 단발. 옆으로 넘긴 앞머리
+			for i in 6:
+				var u := -0.06 + i * 0.024
+				lock.call(at.call(-0.035, 0.13, -0.005), 0.026, at.call(u * 1.05 + 0.012, 0.106 - maxf(0.0, u + 0.03) * 0.42, 0.06), 0.015, 0.018)
+			for u: float in [-1.0, 1.0]:
+				lock.call(at.call(u * 0.07, 0.08, 0.012), 0.036, at.call(u * 0.092, -0.035, 0.022), 0.03, 0.03)
+				lock.call(at.call(u * 0.092, -0.035, 0.022), 0.03, at.call(u * 0.07, -0.082, 0.032), 0.014, 0.02)
+				lock.call(at.call(u * 0.06, 0.04, -0.055), 0.054, at.call(u * 0.058, -0.075, -0.045), 0.032, 0.04)
+			lock.call(at.call(0.0, 0.02, -0.07), 0.062, at.call(0.0, -0.08, -0.06), 0.034, 0.04)
+		"pony":
+			# 뒤로 높이 묶은 머리
+			for i in 5:
+				var u := -0.05 + i * 0.025
+				lock.call(at.call(u * 0.5, 0.125, -0.03), 0.03, at.call(u * 1.2, 0.1 - absf(u) * 0.35, 0.058), 0.015, 0.02)
+			for u: float in [-1.0, 1.0]:
+				lock.call(at.call(u * 0.07, 0.07, 0.02), 0.02, at.call(u * 0.078, -0.02, 0.036), 0.007, 0.012)
+			lock.call(at.call(0.0, 0.09, -0.1), 0.028, at.call(0.0, 0.1, -0.13), 0.024, 0.01)
+			lock.call(at.call(0.0, 0.1, -0.13), 0.03, at.call(0.006, 0.02, -0.165), 0.037, 0.02)
+			lock.call(at.call(0.006, 0.02, -0.165), 0.037, at.call(0.012, -0.12, -0.15), 0.014, 0.02)
+		"long":
+			# 어깨를 넘는 긴 머리. 가운데에서 살짝 비킨 가르마
+			for i in 6:
+				var u := -0.062 + i * 0.025
+				lock.call(at.call(-0.015, 0.13, -0.01), 0.026, at.call(u * 1.2 + signf(u + 0.015) * 0.014, 0.1 - absf(u) * 0.55, 0.058), 0.014, 0.018)
+			for u: float in [-1.0, 1.0]:
+				lock.call(at.call(u * 0.07, 0.08, 0.01), 0.036, at.call(u * 0.094, -0.05, 0.018), 0.03, 0.03)
+				lock.call(at.call(u * 0.094, -0.05, 0.018), 0.031, at.call(u * 0.088, -0.17, 0.034), 0.024, 0.025)
+				lock.call(at.call(u * 0.088, -0.17, 0.034), 0.024, at.call(u * 0.078, -0.245, 0.052), 0.008, 0.02)
+				lock.call(at.call(u * 0.056, 0.03, -0.06), 0.058, at.call(u * 0.062, -0.2, -0.078), 0.042, 0.04)
+			lock.call(at.call(0.0, 0.0, -0.08), 0.062, at.call(0.0, -0.23, -0.092), 0.04, 0.04)
+			lock.call(at.call(0.0, -0.22, -0.092), 0.04, at.call(0.0, -0.3, -0.082), 0.014, 0.03)
 
 
 ## 왼팔에 찬 경찰 방패: 검은 테두리에 들여다보이는 위쪽 창. 들면 앞을, 내리면 왼쪽 옆을 가려요. 재질 10 = 투명한 판
