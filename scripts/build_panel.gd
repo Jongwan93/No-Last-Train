@@ -29,7 +29,7 @@ static func cat_of(b: Dictionary) -> String:
 	if b.has("cat"):
 		return b["cat"]
 	if one.begins_with("c:"):
-		return "yard" if one in ["c:rail", "c:gate", "c:plate"] else "home"
+		return "home" if Carpentry.cut(one)[0] in ["wall", "window", "door", "floor", "roof", "stair"] else "yard"
 	if one.begins_with("s:") or one == "trap":
 		return "trap"
 	if one.begins_with("f:") or one == "handcar":
@@ -101,6 +101,10 @@ static func pics(one: String) -> Array:
 			"door": return [pre + "wall_0", "own_leaf"]
 			"wall", "window", "rail", "floor", "roof", "plate": return [pre + p[0] + "_0"]
 			"gate": return ["own_gate"]
+			"mesh", "ygate": return ["own_" + p[0]]
+			"yard": return [pre + "yard_0"]
+			"wire": return ["own_yard_0", "own_coil"]
+			"glass": return ["own_brick_yard_0", "own_shards"]
 			"stair": return ["o_stair/0"]
 	if one.begins_with("s:"):
 		return ["o_%s/0" % one.substr(2)]
@@ -123,6 +127,8 @@ func _picture(one: String, r: Rect2, col := Color.WHITE) -> void:
 	if ids.is_empty():
 		return
 	var body: Array = Art.at(ids[0])
+	if ids.has("own_coil") or ids.has("own_shards"):          # 위에 얹는 것까지 칸 안에
+		r = Rect2(r.position + Vector2(0, r.size.y * 0.2), r.size * Vector2(1.0, 0.8))
 	var k := minf(r.size.x / body[2].x, r.size.y / body[2].y)
 	var from: Vector2 = r.get_center() - body[2] * k * 0.5
 	for i in ids.size():
@@ -132,6 +138,8 @@ func _picture(one: String, r: Rect2, col := Color.WHITE) -> void:
 		var at: Vector2 = from + (body[3] - e[3]) * k
 		if ids[i] == "own_leaf":                 # 문틀 한가운데 아래에
 			at = from + Vector2((body[2].x - e[2].x) * 0.5, body[2].y - e[2].y) * k
+		elif ids[i] in ["own_coil", "own_shards"]:
+			at = from - Vector2(0, e[2].y - 2.0) * k
 		draw_texture_rect_region(sheet[0], Rect2(at, e[2] * k), Rect2((e[0] - Vector2(sheet[1], 0)) * full, e[1] * full), col)
 
 
@@ -248,5 +256,5 @@ static func tools(one: String) -> Array:
 	if one == "s:pit":
 		return ["shovel"]
 	if one.begins_with("c:") or one == "M":
-		return ["trowel"] if Carpentry.cut(one)[1] in ["brick", "con"] else ["hammer"]
+		return ["trowel"] if Carpentry.cut(one)[1] in ["brick", "con"] or one == "c:glass" else ["hammer"]
 	return []

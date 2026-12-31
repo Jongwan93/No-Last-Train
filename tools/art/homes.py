@@ -10,7 +10,7 @@ import own
 from own import N, Sheet, noise
 from shrink import prop
 
-MINE = ("own_log_", "own_brick_", "own_con_", "h_")
+MINE = ("own_log_", "own_brick_", "own_con_", "own_yard_", "own_mesh", "own_ygate", "own_coil", "own_shards", "h_")
 rng = np.random.default_rng(181)
 own.rng = rng
 PINE = own.PINE
@@ -235,8 +235,113 @@ def con_roof():
     return s
 
 
+# ------------------------------------------------- 담 (키만 한 높이)
+
+def tip(s, x, w, y0, y1, col):
+    """널이나 말뚝의 뾰족한 끝"""
+    n = round((y1 - y0) * N)
+    for j in range(n):
+        k = (j + 1) / n
+        r = np.s_[round(y0 * N) + j, max(0, round((x + w / 2 * (1 - k)) * N)):round((x + w - w / 2 * (1 - k)) * N)]
+        ww = s.a[r].shape[0]
+        if ww:
+            s.c[r] = np.array(col, np.float32) * np.linspace(1.12, 0.72, ww)[:, None]
+            s.a[r] = 1
+
+
+def yard(m):
+    s = Sheet(32, 50)
+    if m == "wood":
+        s.board(0, 10, 32, 13.5, (118, 88, 58), nails=False); s.board(0, 38, 32, 41.5, (118, 88, 58), nails=False)
+        for i in range(6):
+            x, top = i * 5.34, rng.uniform(0.4, 2.6)
+            col = np.array(PINE[rng.integers(5)]) * rng.uniform(0.82, 0.96)
+            s.board(x + 0.12, top + 2, x + 5.2, 50, col, False, False, 0.9)
+            tip(s, x + 0.12, 5.08, top, top + 2.05, col)
+            for y in (11.8, 39.8):
+                s.dot(x + 2.6, y, 0.5, (66, 62, 60))
+    elif m == "log":                          # 끝을 깎은 말뚝을 촘촘히 세운 울짱
+        for i in range(5):
+            x, w, top = i * 6.4, 6.4, rng.uniform(0.2, 2.8)
+            b = s.box(x, top + 5, x + w, 50)
+            hh, ww = s.a[b].shape
+            u = np.linspace(-1, 1, ww)[None, :]
+            v = (np.sqrt(np.clip(1 - u ** 2 * 0.96, 0, 1)) * 0.75 + 0.3 - u * 0.16) * (noise(hh, ww, 40, 1.6) * 0.36 + noise(hh, ww, 90, 5) * 0.2 + 0.7)
+            s.c[b] = np.array([(138, 98, 62), (126, 90, 58), (148, 110, 74)][rng.integers(3)], np.float32) * v[..., None]
+            s.a[b] = 1
+            tip(s, x, w, top, top + 5.05, (206, 168, 116))
+        for y in (14, 37):
+            s.line(0, y, 32, y + 0.3, 0.9, (176, 152, 108))
+    elif m == "brick":
+        courses(s, 0, 3.4, 32, 50)
+        slabstone(s, 0, 0, 32, 3.6)
+        s.dim(0, 3.6, 32, 4.8, 0.62)
+        weather(s, 0.2)
+    else:
+        t = concrete(32, 50, (152, 153, 150))
+        s.c, s.a = t.c, t.a
+        slabstone(s, 0, 0, 32, 3.2, (176, 177, 172))
+        s.dim(0, 3.2, 32, 4.4, 0.6); s.dim(0, 27, 32, 27.5, 0.72); s.dim(15.8, 3.2, 16.2, 50, 0.74)
+        weather(s, 0.3)
+    return s
+
+
+def mesh():
+    """철망"""
+    s = Sheet(32, 50)
+    for k in np.arange(-50, 34, 3.6):
+        s.line(k, 3, k + 47, 50, 0.22, (186, 192, 194), False); s.line(k + 47, 3, k, 50, 0.22, (168, 174, 176), False)
+    s.a[s.box(0, 0, 32, 2.4)] = 0
+    for y in (2.6, 48.4):
+        s.line(0, y, 32, y, 0.75, (158, 164, 166))
+    s.line(16, 26, 16.01, 26.01, 0.1, (150, 150, 150), False)
+    return s
+
+
+def ygate():
+    """널대문 한 짝"""
+    s = Sheet(21, 46)
+    for i in range(4):
+        s.board(i * 5.25, 0, i * 5.25 + 5.25, 46, np.array(PINE[(i * 3 + 1) % 5]) * 0.88, False, False, 0.8)
+    s.line(2.5, 37, 18.5, 10, 1.5, (122, 90, 58))
+    s.board(0.4, 6, 20.6, 10.4, (128, 94, 62)); s.board(0.4, 36, 20.6, 40.4, (128, 94, 62))
+    for y in (8.2, 38.2):
+        s.line(0.4, y, 9, y, 0.9, (52, 52, 56), False)
+    s.dot(17.6, 24, 1.5, (40, 40, 44)); s.dot(17.3, 23.6, 0.5, (160, 160, 166))
+    return s
+
+
+def coil():
+    """담 위에 얹은 둥근 철조망"""
+    s = Sheet(32, 15)
+    for i in range(9):
+        cx = i * 3.6 + 1.6
+        for a in np.linspace(0, 2 * np.pi, 15)[:-1]:
+            b = a + 2 * np.pi / 14
+            s.line(cx + np.cos(a) * 3.2, 7.6 + np.sin(a) * 6.2, cx + np.cos(b) * 3.2, 7.6 + np.sin(b) * 6.2, 0.3, (190, 194, 198) if np.sin(a) < 0.3 else (150, 145, 140), False)
+        for a in (0.4, 1.9, 3.3, 4.8):
+            x, y = cx + np.cos(a) * 3.2, 7.6 + np.sin(a) * 6.2
+            s.line(x - 0.9, y - 0.6, x + 0.9, y + 0.6, 0.18, (206, 210, 214), False)
+    return s
+
+
+def shards():
+    """시멘트에 박은 깨진 병 조각"""
+    s = Sheet(32, 9)
+    s.board(0, 7.4, 32, 9, (172, 170, 162), nails=False, worn=0.1)
+    for i in range(11):
+        x, h, w = i * 2.9 + rng.uniform(0.2, 0.8), rng.uniform(3.5, 7), rng.uniform(1.6, 2.4)
+        col = [(96, 150, 104), (150, 180, 176), (134, 92, 52)][i % 3]
+        tip(s, x, w, 7.8 - h, 7.9, col)
+        s.line(x + w * 0.45, 8 - h, x + w * 0.3, 7.5, 0.14, (226, 240, 232), False)
+    return s
+
+
 def flats():
-    out = {}
+    out = {"own_mesh": mesh(), "own_ygate": ygate(), "own_coil": coil(), "own_shards": shards()}
+    for i in range(2):
+        for m in ("wood", "log", "brick", "con"):
+            out[("own_yard_%d" if m == "wood" else "own_" + m + "_yard_%d") % i] = yard(m)
     for i in range(4):
         out[f"own_log_wall_{i}"], out[f"own_brick_wall_{i}"], out[f"own_con_wall_{i}"] = log_wall("wall"), brick_wall("wall"), con_wall("wall")
     for i in range(2):

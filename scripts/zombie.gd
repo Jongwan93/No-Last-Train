@@ -318,6 +318,7 @@ func _process(delta: float) -> void:
 	if snag_t <= 0.0:
 		snag_k = 0.45
 	_rush = maxf(0.0, _rush - delta)
+	_over_cool = maxf(0.0, _over_cool - delta)
 	shown = maxf(0.0, shown - delta)
 	if chill > 0.0 and stun <= 0.0:
 		chill = 0.0 if chill >= 1.0 else maxf(0.0, chill - 0.09 * delta)
@@ -344,6 +345,9 @@ func _process(delta: float) -> void:
 		return
 	if tied:
 		_tugging(delta)
+		return
+	if not over.is_empty():
+		_cross(delta)
 		return
 	if level == 0 and floor_at == 0 and _repelled(delta):
 		return
@@ -752,6 +756,8 @@ func slow(seconds: float, k: float) -> void:
 
 ## from_pos 반대쪽으로 밀려나고 seconds 동안 비틀거려요. 덩치는 거의 안 밀려요.
 func push(from_pos: Vector2, distance: float, seconds: float) -> void:
+	if not over.is_empty() and over["t"] < over["need"] * 0.6:
+		_drop_back(1.0)                # 담을 타던 놈은 도로 떨어져요
 	var resist: float = _stats["push"]
 	stun = maxf(stun, seconds * minf(1.0, resist) * float(_stats.get("numb", 1.0)))
 	attack_t = -1.0
@@ -896,6 +902,12 @@ func _update_siege() -> void:
 			best_d = d
 			_siege = NO_CELL
 			_plank = e
+	# 마당에 둘린 담처럼 그 앞에 먼저 막아선 것이 있으면 그것부터
+	if not world.built.is_empty() and (_plank != Carpentry.NONE or _siege != NO_CELL):
+		var first := Carpentry.on_way(world, position, Carpentry.middle(_plank) if _plank != Carpentry.NONE else world.center_of(_siege))
+		if first != Carpentry.NONE and first != _plank and not (_siege != NO_CELL and Carpentry.leaf_cell(world.built[first]) == _siege):
+			_plank = first
+			_siege = NO_CELL
 	_repath = 0.0
 
 
@@ -903,9 +915,14 @@ func _do_siege(delta: float) -> void:
 	var here := world.cell_of(position)
 	if _plank != Carpentry.NONE:
 		var two := Carpentry.sides(_plank)
-		var out := two[0] if world.zone_of(two[0]) != world.zone_of(world.cell_of(player.position)) else two[1]
+		var home := world.zone_of(world.cell_of(player.position))
+		var out := two[0] if world.zone_of(two[0]) != home else two[1]
+		if world.zone_of(two[0]) != home and world.zone_of(two[1]) != home and position.distance_squared_to(world.center_of(two[1])) < position.distance_squared_to(world.center_of(two[0])):
+			out = two[1]               # 마당의 담이면 내가 있는 쪽으로
 		if here != out and here != two[0] and here != two[1]:
 			_walk(delta, chase_speed(), world.center_of(out), false)
+			return
+		if _climb_over(_plank):
 			return
 		_pound(delta, Carpentry.middle(_plank), func() -> void: Carpentry.hit(world, _plank, _stats["bash"]))
 		return
@@ -914,7 +931,92 @@ func _do_siege(delta: float) -> void:
 	if gap.x + gap.y != 1 and not by_door or gap.x + gap.y == 1 and world.barred(here, _siege - here) and not by_door:
 		_walk(delta, chase_speed(), world.center_of(_siege), false)
 		return
+	if not world.built.is_empty():
+		var e := Carpentry.door_at(world, _siege)
+		if e != Carpentry.NONE and _climb_over(e):
+			return
 	_bash_at(delta, _siege)
+
+
+# ---------------------------------------------------------------- 담 넘기
+
+const CROWD := {"low": 3, "mid": 5}        # 이만큼 몰리면 서로 밟고 넘어와요
+var over := {}                     # 넘고 있는 담: {"e", "t", "need", "from", "to", "tried"}
+var _over_cool := 0.0
+
+## 내가 세운 울타리나 담을 넘기 시작해요. 기는 놈은 혼자서도, 나머지는 떼로 몰려야 넘어요. 시작했으면 true
+func _climb_over(e: Vector3i) -> bool:
+	if _over_cool > 0.0 or not world.built.has(e) or not kind in ["climber", "runner", "walker", "hunter", "screamer"]:
+		return false
+	var piece: Dictionary = Carpentry.PIECES[world.built[e]["id"]]
+	var how := "low" if piece.has("low") else ("mid" if piece.has("mid") else "")
+	if how == "":
+		return false
+	_over_cool = _rng.randf_range(1.0, 3.0)
+	if kind != "climber":
+		var n := 0
+		var here := world.cell_of(position)
+		for y in range(-1, 2):
+			for x in range(-1, 2):
+				n += _grid.get(here + Vector2i(x, y), []).size() if _grid_world == world else 0
+		if n < CROWD[how]:
+			return false
+	var two := Carpentry.sides(e)
+	var here := world.cell_of(position)
+	var to := two[1] if here == two[0] else two[0]
+	if not here in two or not world.walkable(to, 0):
+		return false
+	over = {"e": e, "t": 0.0, "need": (0.9 if how == "low" else 1.7) * (0.7 if kind == "climber" else 1.3), "from": position, "to": world.center_of(to).lerp(position, 0.3), "tried": false}
+	_face(over["to"] - position)
+	Sfx.play("land", position, -8.0, 0.8)
+	return true
+
+
+func _cross(delta: float) -> void:
+	over["t"] += delta
+	moving = true
+	anim_phase += delta * 5.0
+	var k: float = over["t"] / over["need"]
+	if k >= 0.45 and not over["tried"]:
+		over["tried"] = true
+		var b: Dictionary = world.built.get(over["e"], {})
+		match b.get("top", ""):
+			"wire":                    # 걸려서 도로 떨어져요
+				Sfx.play("wire", position)
+				Carpentry.fray(world, over["e"], 7.0)
+				_drop_back(2.4)
+				slow(4.0, 0.45)
+				hurt(16.0, position, false)
+				return
+			"glass":
+				Sfx.play("wire", position, 0.0, 1.3)
+				Carpentry.fray(world, over["e"], 6.0)
+				slow(5.0, 0.4)
+				health -= 26.0
+				hurt_flash = 0.2
+				get_tree().call_group("fx_view", "burst", position, lift, Color("7a1f1f"), 8)
+	var from: Vector2 = over["from"]
+	position = from.lerp(over["to"], smoothstep(0.3, 0.9, k))
+	lift = world.lift_of(level) + sin(clampf(k, 0.0, 1.0) * PI) * (0.75 if Carpentry.PIECES.get(world.built.get(over["e"], {}).get("id", ""), {}).has("mid") else 0.45)
+	if k >= 1.0:
+		over = {}
+		lift = world.lift_of(level)
+		_plank = Carpentry.NONE
+		_siege = NO_CELL
+		_blocked = false
+		_repath = 0.0
+		Sfx.play("land", position, -3.0)
+		if health <= 0.0:
+			hurt(1.0, position, false)
+
+
+func _drop_back(seconds: float) -> void:
+	position = over["from"]
+	lift = world.lift_of(level)
+	over = {}
+	stun = maxf(stun, seconds)
+	_over_cool = 5.0
+	Sfx.play("land", position, -3.0)
 
 
 ## 바로 옆 칸의 바리케이드나 울타리를 쳐요.

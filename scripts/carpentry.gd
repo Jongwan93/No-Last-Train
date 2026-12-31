@@ -8,16 +8,21 @@ extends RefCounted
 const NONE := Vector3i(-1, -1, -1)
 const WOOD := Color("a88256")
 const HIGH := 72.0                # 벽의 높이 (WorldMap.LOW_H와 같아요)
+const MID := 50.0                 # 담의 높이
 const STUB := 13.0                # 안이 보이게 낮게 자른 벽의 높이
 const THICK := 0.05               # 벽 두께의 절반 (칸)
 const SPAN := 3                   # 지붕이 벽에서 이만큼(칸)까지만 뻗어요
 const PLATE := 320.0              # 철판이 더 버티는 만큼
-## 벽에 서는 것들. see = 너머가 보여요, low = 넘어가고 너머로 때릴 수 있어요, leaf = 여닫아요
+## 벽에 서는 것들. see = 너머가 보여요, low = 넘어가고 너머로 때릴 수 있어요, mid = 키만 한 담 (지붕은 못 받쳐요), leaf = 여닫아요. mend, back은 재료의 것 대신
 const PIECES := {
 	"wall": {"name": "판자벽", "hp": 240.0}, "window": {"name": "창 낸 벽", "hp": 180.0, "see": true},
 	"door": {"name": "판자문", "hp": 170.0, "leaf": true},
 	"rail": {"name": "나무 울타리", "hp": 90.0, "see": true, "low": true}, "gate": {"name": "울타리 문", "hp": 80.0, "see": true, "low": true, "leaf": true},
+	"yard": {"name": "널담", "hp": 150.0, "mid": true}, "mesh": {"name": "철망 담", "hp": 170.0, "see": true, "mid": true, "mend": {"wire": 1}, "back": {"wire": 1, "scrap": 1}},
+	"ygate": {"name": "널대문", "hp": 150.0, "mid": true, "leaf": true},
 }
+## 담 위에 얹는 것. hp = 얼마나 버티는지, cost = 새로 얹는 데 드는 것
+const TOPS := {"wire": {"name": "철조망", "hp": 70.0}, "glass": {"name": "유리 조각", "hp": 48.0}}
 ## 집을 짓는 재료. hp, secs = 판자의 몇 배인지, burn = 불에 얼마나 상하는지 (1 = 다 탐), mend = 손보는 데 드는 것, back = 뜯어낸 벽에서 건지는 것
 const MATS := {
 	"wood": {"name": "판자", "hp": 1.0, "secs": 1.0, "burn": 1.0, "col": WOOD, "mend": {"plank": 1, "nails": 2}, "back": {"plank": 2, "nails": 2}},
@@ -25,7 +30,7 @@ const MATS := {
 	"brick": {"name": "벽돌", "hp": 3.4, "secs": 2.2, "burn": 0.0, "col": Color("a05a48"), "mend": {"brick": 2, "mortar": 1}, "back": {"brick": 4}},
 	"con": {"name": "콘크리트", "hp": 5.5, "secs": 2.8, "burn": 0.0, "col": Color("a3a39c"), "mend": {"mortar": 1}, "back": {"rebar": 1}},
 }
-const SECS := {"wall": 5.0, "window": 6.0, "door": 7.0, "rail": 2.5, "gate": 4.0, "floor": 3.0, "roof": 5.0, "stair": 9.0, "plate": 6.0, "M": 14.0}
+const SECS := {"wall": 5.0, "window": 6.0, "door": 7.0, "rail": 2.5, "gate": 4.0, "yard": 4.0, "mesh": 5.0, "ygate": 7.0, "top": 5.0, "floor": 3.0, "roof": 5.0, "stair": 9.0, "plate": 6.0, "M": 14.0}
 const ALL: Array[Dictionary] = [
 	{"id": "c:wall", "name": "판자벽", "cost": {"plank": 3, "nails": 4}, "zone": false, "desc": "바라보는 쪽 칸 끝에 세운다. 망치가 있어야 한다"},
 	{"id": "c:window", "name": "창 낸 벽", "cost": {"plank": 3, "nails": 6}, "zone": false, "desc": "밖을 내다보고 쏠 수 있다. 급하면 넘어 다닌다"},
@@ -49,6 +54,14 @@ const ALL: Array[Dictionary] = [
 	{"id": "c:door.con", "name": "콘크리트집 문", "cost": {"mortar": 2, "rebar": 1, "plank": 2, "nails": 4}, "zone": false, "desc": "콘크리트 문틀에 단 문"},
 	{"id": "c:floor.con", "name": "콘크리트 바닥", "cost": {"mortar": 2}, "zone": false, "desc": "평평하게 부어 굳힌다"},
 	{"id": "c:roof.con", "name": "슬래브 지붕", "cost": {"mortar": 3, "rebar": 2}, "zone": false, "desc": "평평한 옥상이 된다"},
+	{"id": "c:yard", "name": "널담", "cost": {"plank": 2, "nails": 4}, "zone": false, "desc": "키만 한 담. 안이 안 보인다. 지붕은 못 얹는다"},
+	{"id": "c:yard.log", "name": "통나무 울짱", "cost": {"log": 2, "wire": 1}, "zone": false, "desc": "끝을 깎은 통나무를 촘촘히 세운다"},
+	{"id": "c:yard.brick", "name": "벽돌담", "cost": {"brick": 4, "mortar": 1}, "zone": false, "desc": "좀처럼 무너지지 않는다. 흙손이 있어야 쌓는다"},
+	{"id": "c:yard.con", "name": "콘크리트담", "cost": {"mortar": 2, "rebar": 1}, "zone": false, "desc": "떼로 두드려도 한참 버틴다"},
+	{"id": "c:mesh", "name": "철망 담", "cost": {"wire": 2, "scrap": 2}, "zone": false, "desc": "너머가 보이고, 쏠 수도 있다"},
+	{"id": "c:ygate", "name": "널대문", "cost": {"plank": 4, "nails": 6, "scrap": 1}, "zone": false, "desc": "담에 다는 문. 차도 드나든다"},
+	{"id": "c:wire", "name": "철조망 얹기", "cost": {"barbwire": 1}, "zone": false, "desc": "울타리나 담 위에 감는다. 타고 넘던 놈이 걸려 떨어진다"},
+	{"id": "c:glass", "name": "유리 조각 박기", "cost": {"glassbottle": 2, "mortar": 1}, "zone": false, "desc": "벽돌담이나 콘크리트담 위에 박는다. 넘어오긴 해도 크게 다친다"},
 	{"id": "M", "name": "망루", "cost": {"plank": 8, "nails": 14, "rope": 1}, "zone": false, "desc": "사다리로 올라가 멀리 내다본다. 밑동을 두드리면 무너진다"},
 	{"id": "c:plate", "name": "철판 덧대기", "cost": {"steel": 1, "nails": 6}, "zone": false, "desc": "세워 둔 벽이나 문에 박는다. 훨씬 오래 버틴다"},
 ]
@@ -258,7 +271,7 @@ static func build(p: Player, item: Dictionary) -> void:
 	var world := p.world
 	if p.busy_hands():
 		return
-	var tool := "trowel" if m in ["brick", "con"] else "hammer"
+	var tool := "trowel" if m in ["brick", "con"] or id == "glass" else "hammer"
 	if not Bench.has_tool(p, tool):
 		p.message.emit("망치가 있어야 한다" if tool == "hammer" else "흙손이 있어야 한다")
 		return
@@ -267,6 +280,9 @@ static func build(p: Player, item: Dictionary) -> void:
 	var e := key(here, dir)
 	if id == "plate":
 		_plate(p, item, e)
+		return
+	if TOPS.has(id):
+		_top(p, item, e, id)
 		return
 	var old: Dictionary = world.built.get(e, {}) if PIECES.has(id) else {}
 	if not old.is_empty() and old["id"] == id and mat_of(old) == m:
@@ -333,7 +349,9 @@ static func _salvage(p: Player, b: Dictionary) -> void:
 	if b["plate"] > PLATE * 0.5:
 		p.add_item("steel", 1)
 	var whole: bool = b["hp"] > max_hp(b) * 0.5 if PIECES.has(b["id"]) else false
-	var back: Dictionary = MATS[mat_of(b)]["back"]
+	var back: Dictionary = PIECES.get(b["id"], {}).get("back", MATS[mat_of(b)]["back"])
+	if b.get("top", "") == "wire":
+		p.add_item("barbwire", 1)
 	for item: String in back:
 		var n: int = back[item]
 		if item in ["plank", "brick"] and (not whole or PIECES.get(b["id"], {}).has("low")):
@@ -347,7 +365,7 @@ static func _mend(p: Player, e: Vector3i) -> void:
 	if b["hp"] >= max_hp(b) - 0.5:
 		p.message.emit("%s은(는) 멀쩡하다" % name_of(p.world, e))
 		return
-	var cost: Dictionary = MATS[mat_of(b)]["mend"]
+	var cost: Dictionary = PIECES[b["id"]].get("mend", MATS[mat_of(b)]["mend"])
 	if not Masonry.can(p, cost):
 		p.message.emit("손보려면 %s이(가) 있어야 한다" % p.cost_text(cost))
 		return
@@ -361,9 +379,76 @@ static func _mend(p: Player, e: Vector3i) -> void:
 		_noise(p, mat_of(b)), "hammer")
 
 
+## 울타리나 담 위에 철조망이나 유리 조각을 얹을 수 없는 까닭
+static func no_top(world: WorldMap, e: Vector3i, id: String) -> String:
+	var b: Dictionary = world.built.get(e, {})
+	if b.is_empty() or not (PIECES[b["id"]].has("low") or PIECES[b["id"]].has("mid")):
+		return "울타리나 담을 바라보고 해야 한다"
+	if id == "glass" and (b["id"] != "yard" or not mat_of(b) in ["brick", "con"]):
+		return "유리 조각은 벽돌담이나 콘크리트담에만 박힌다"
+	if b.get("top", "") == id and b["topp"] >= TOPS[id]["hp"] - 0.5:
+		return "이미 얹혀 있다"
+	return ""
+
+
+static func _top(p: Player, item: Dictionary, e: Vector3i, id: String) -> void:
+	var why := no_top(p.world, e, id)
+	if why == "" and not Masonry.can(p, item["cost"]):
+		why = "재료가 모자란다 (%s 필요)" % p.cost_text(item["cost"])
+	if why != "":
+		p.message.emit(why)
+		return
+	p.begin_chore(SECS["top"], func() -> void:
+		if no_top(p.world, e, id) != "" or not Masonry.can(p, item["cost"]):
+			return
+		Masonry.pay(p, item["cost"])
+		crown(p.world, e, id)
+		if id == "wire" and p.worn.get("hands", "") == "":
+			p.hurt(2.0, ["l_hand", "r_hand"][randi() % 2], false, "wire")      # 맨손으로 만지면 긁혀요
+		_noise(p, "con"), "squeak")
+
+
+static func crown(world: WorldMap, e: Vector3i, id: String) -> void:
+	world.built[e]["top"] = id
+	world.built[e]["topp"] = float(TOPS[id]["hp"])
+	world.built_rev += 1
+	world.touch(Vector2i(e.x, e.y))
+	world.changed.emit()
+
+
+## 담 위의 것이 닳아요
+static func fray(world: WorldMap, e: Vector3i, amount: float) -> void:
+	var b: Dictionary = world.built.get(e, {})
+	if not b.has("top"):
+		return
+	b["topp"] -= amount
+	world.touch(Vector2i(e.x, e.y))
+	if b["topp"] <= 0.0:
+		b.erase("top")
+		b.erase("topp")
+		world.built_rev += 1
+		Sfx.play("snap", middle(e))
+
+
+## from에서 to로 곧장 갈 때 처음 만나는, 내가 세운 막힌 벽. 없으면 NONE
+static func on_way(world: WorldMap, from: Vector2, to: Vector2) -> Vector3i:
+	var c := world.cell_of(from)
+	var last := world.cell_of(to)
+	for i in 60:
+		if c == last:
+			break
+		var d := to - (Vector2(c) + Vector2(0.5, 0.5)) * WorldMap.TILE
+		var dir := Vector2i(signi(int(d.x)), 0) if absf(d.x) > absf(d.y) else Vector2i(0, signi(int(d.y)))
+		if world.barred(c, dir):
+			var e := key(c, dir)
+			return e if world.built.has(e) else NONE
+		c += dir
+	return NONE
+
+
 static func _plate(p: Player, item: Dictionary, e: Vector3i) -> void:
 	var b: Dictionary = p.world.built.get(e, {})
-	if b.is_empty() or PIECES[b["id"]].has("low"):
+	if b.is_empty() or PIECES[b["id"]].has("low") or PIECES[b["id"]].has("mid"):
 		p.message.emit("철판은 내가 세운 벽이나 문에 댄다")
 		return
 	if b["plate"] >= PLATE - 0.5:
@@ -533,7 +618,7 @@ static func strip(world: WorldMap, cell: Vector2i, id: String) -> void:
 static func _walled(world: WorldMap, cell: Vector2i) -> bool:
 	for dir in WorldMap.DIRS:
 		var b: Dictionary = world.built.get(key(cell, dir), {})
-		if not b.is_empty() and not PIECES[b["id"]].has("low"):
+		if not b.is_empty() and not PIECES[b["id"]].has("low") and not PIECES[b["id"]].has("mid"):
 			return true
 	return false
 
@@ -666,9 +751,13 @@ static func action(p: Player) -> Dictionary:
 		return {}
 	var b: Dictionary = world.built[e]
 	var kind: Dictionary = PIECES[b["id"]]
-	if not kind.has("see") or not world.barred(here, p.facing):
+	if not kind.has("see") and not kind.has("mid") or not world.barred(here, p.facing):
 		return {}
 	var low := kind.has("low")
+	if b.has("top"):
+		return {"kind": "blocked", "msg": "위에 얹은 %s 때문에 못 넘는다" % TOPS[b["top"]]["name"], "hint": ""}
+	if kind.has("mid"):
+		return {"kind": "vault", "target": world.center_of(front), "cost": 16.0, "time": 1.15, "end_level": 0, "arc": 0.8, "noise": 80.0, "xp": 2.0, "hint": "Space: 담 넘기"}
 	return {"kind": "vault", "target": world.center_of(front), "cost": 5.0 if low else 9.0, "time": 0.3 if low else 0.85, "end_level": 0, "arc": 0.55 if low else 0.45,
 		"noise": 100.0 if low else 60.0, "xp": 2.0, "hint": "Space: 넘기" if low else "Space: 창으로 넘기"}
 
@@ -871,6 +960,7 @@ static func draw_piece(v: IsoView, e: Vector3i, b: Dictionary, tall: bool, insid
 		if not kind.has("leaf"):
 			_bar(v, e, -0.05, 0.05, -0.05, 0.05, 0.0, 34.0, wood)
 			m.face(Art.at("own_rail_%d" % (salt & 1)), foot, slope, 0.0, 0.0, tint)
+			_draw_top(m, b, foot, slope, 28.0, tint)
 			return
 		_bar(v, e, 0.0, 0.12, -0.06, 0.06, 0.0, 37.0, wood)
 		_bar(v, e, 0.88, 1.0, -0.06, 0.06, 0.0, 37.0, wood)
@@ -878,6 +968,11 @@ static func draw_piece(v: IsoView, e: Vector3i, b: Dictionary, tall: bool, insid
 			m.face(Art.at("own_gate"), foot, slope, 5.5, 1.0, tint)
 		else:
 			_bar(v, e, 0.13, 0.19, 0.0, 0.72, 4.0, 31.0, wood)
+		if shut:
+			_draw_top(m, b, foot, slope, 28.0, tint)
+		return
+	if kind.has("mid"):
+		_draw_yard(v, e, b, tall, inside, alpha, tint, wood, foot, slope, salt, shut)
 		return
 	var up := Vector2(0, -(HIGH if tall else STUB))
 	if not tall:
@@ -930,6 +1025,51 @@ static func draw_piece(v: IsoView, e: Vector3i, b: Dictionary, tall: bool, insid
 	var q1 := _p(v, e, 1.0, THICK)
 	m.poly(PackedVector2Array([q1 + up, q0 + up, q0, q1]), Color(wood.darkened(0.3 if e.z == 0 else 0.1), alpha))
 	m.poly(PackedVector2Array([_p(v, e, -THICK, -THICK) + up, _p(v, e, 1.0 + THICK, -THICK) + up, _p(v, e, 1.0 + THICK, THICK) + up, _p(v, e, -THICK, THICK) + up]), Color(base.lightened(0.12), alpha))
+
+
+## 담 위의 철조망이나 유리 조각
+static func _draw_top(m: IsoView.Mesh2, b: Dictionary, foot: Vector2, slope: float, z: float, tint: Color) -> void:
+	if b.has("top"):
+		var worn: float = 0.6 + 0.4 * b["topp"] / TOPS[b["top"]]["hp"]
+		m.face(Art.at("own_coil" if b["top"] == "wire" else "own_shards"), foot, slope, 0.0, z, Color(tint, tint.a * worn))
+
+
+static func _draw_yard(v: IsoView, e: Vector3i, b: Dictionary, tall: bool, _inside: bool, alpha: float, tint: Color, wood: Color, foot: Vector2, slope: float, salt: int, shut: bool) -> void:
+	var m := v._m
+	var id: String = b["id"]
+	var mat := mat_of(b)
+	var iron := Color(Color("8d9498").darkened(0.0 if e.z == 0 else 0.24), alpha)
+	if not Art.has("own_mesh"):
+		_bar(v, e, 0.0, 1.0, -THICK, THICK, 0.0, MID if tall else STUB, wood)
+		return
+	if id == "mesh":
+		_bar(v, e, -0.035, 0.035, -0.035, 0.035, 0.0, MID + 2.0, iron)
+		m.face(Art.at("own_mesh"), foot, slope, 0.0, 0.0, tint)
+		_draw_top(m, b, foot, slope, MID - 2.0, tint)
+		return
+	if id == "ygate":
+		_bar(v, e, 0.0, 0.13, -0.08, 0.08, 0.0, MID + 5.0 if tall else STUB, wood)
+		if shut:
+			if tall:
+				m.face(Art.at("own_ygate"), foot, slope, 5.5, 1.0, tint)
+			else:
+				_bar(v, e, 0.13, 0.87, -0.03, 0.03, 0.0, STUB - 3.0, wood.darkened(0.12))
+		else:
+			_bar(v, e, 0.13, 0.19, 0.0, 0.72, 2.0, 46.0 if tall else STUB, wood.darkened(0.1))
+		_bar(v, e, 0.87, 1.0, -0.08, 0.08, 0.0, MID + 5.0 if tall else STUB, wood)
+		if tall and shut:
+			_draw_top(m, b, foot, slope, MID - 3.0, tint)
+		return
+	if not tall:
+		_bar(v, e, 0.0, 1.0, -THICK, THICK, 0.0, STUB, wood)
+		return
+	m.face(Art.at("own_yard_%d" % (salt & 1) if mat == "wood" else "own_%s_yard_%d" % [mat, salt & 1]), foot, slope, 0.0, 0.0, tint)
+	if mat in ["brick", "con"]:
+		var up := Vector2(0, -MID)
+		var cap := Color(Color("b6b0a4") if mat == "brick" else Color("b0b1ac"), alpha)
+		m.poly(PackedVector2Array([_p(v, e, 1.0, THICK) + up, _p(v, e, 1.0, -THICK) + up, _p(v, e, 1.0, -THICK), _p(v, e, 1.0, THICK)]), Color(wood.darkened(0.3 if e.z == 0 else 0.1), alpha))
+		m.poly(PackedVector2Array([_p(v, e, -THICK, -THICK) + up, _p(v, e, 1.0 + THICK, -THICK) + up, _p(v, e, 1.0 + THICK, THICK) + up, _p(v, e, -THICK, THICK) + up]), cap)
+	_draw_top(m, b, foot, slope, MID - 1.0, tint)
 
 
 ## 그림의 위쪽 tall만큼만 (문 위의 벽)
@@ -1014,18 +1154,20 @@ static func draw_ghost(v: IsoView, item: Dictionary) -> bool:
 	var here := v.world.cell_of(p.position)
 	var e := key(here, p.facing)
 	var front := here + p.facing
-	var had: bool = v.world.built.has(e) and (id == "plate" or PIECES.has(id)) or v.world.slabs.get(front, {}).has(id)
-	var ok: bool = Masonry.can(p, item["cost"]) and (had or id != "plate" and why_not(p, id) == "")
+	var had: bool = v.world.built.has(e) and (id == "plate" or TOPS.has(id) and no_top(v.world, e, id) == "" or PIECES.has(id)) or v.world.slabs.get(front, {}).has(id)
+	var ok: bool = Masonry.can(p, item["cost"]) and (had or id != "plate" and not TOPS.has(id) and why_not(p, id) == "")
 	var col := Color(1.0, 0.75, 0.3) if had else (Color("dff2df") if ok else Color(1.0, 0.45, 0.4))
 	if PIECES.has(id) and not had:
 		draw_piece(v, e, {"id": id, "hp": PIECES[id]["hp"] * MATS[m]["hp"], "plate": 0.0, "m": m}, true, false, 0.45, col)
 		return true
 	var up := Vector2(0, -HIGH if id == "roof" else 0.0)
 	var pts := PackedVector2Array([v._iso_t(front.x, front.y) + up, v._iso_t(front.x + 1, front.y) + up, v._iso_t(front.x + 1, front.y + 1) + up, v._iso_t(front.x, front.y + 1) + up])
-	if id == "plate" or PIECES.has(id):
+	if id == "plate" or PIECES.has(id) or TOPS.has(id):
 		var a := _p(v, e, 0.0, 0.0)
 		var b := _p(v, e, 1.0, 0.0)
-		pts = PackedVector2Array([a - Vector2(0, HIGH), b - Vector2(0, HIGH), b, a])
+		var kind: Dictionary = PIECES[v.world.built[e]["id"]] if v.world.built.has(e) else {}
+		var z := HIGH if kind.is_empty() or not (kind.has("low") or kind.has("mid")) else (MID if kind.has("mid") else 32.0)
+		pts = PackedVector2Array([a - Vector2(0, z), b - Vector2(0, z), b, a])
 	elif id == "stair" and ok and not had:
 		v._prop_art("o_stair/%d" % [0, 2, 3, 1][WorldMap.DIRS.find(p.facing)], v._iso_t(front.x + 0.5, front.y + 0.5), Color(col, 0.5))
 	v._m.poly(pts, Color(col, 0.16))

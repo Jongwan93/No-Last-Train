@@ -29,12 +29,12 @@ func fire(m) -> void:
 ## 삽으로 진흙을 파고, 가마에 굽고, 곁의 보관함에서 꺼내 쌓아요
 func bake(m) -> void:
 	var p = await stock(m); var w = m.world; var o := field(m) + Vector2i(1, 1); w.set_tile(o, "~"); w.set_tile(o + Vector2i(1, 0), ","); w.set_tile(o + Vector2i(1, 1), ":")
-	p.planks = 0; p.scrap = 40; p.position = w.center_of(o + Vector2i(2, 0)); p.facing = Vector2i.LEFT; ok(Masonry.dig(p).is_empty(), "nothing with bare hands"); p.weapons["shovel"] = 100; p.equipped = "shovel";
+	p.planks = 0; p.scrap = 0; p.stuff = {}; p.position = w.center_of(o + Vector2i(2, 0)); p.facing = Vector2i.LEFT; ok(Masonry.dig(p).is_empty(), "nothing with bare hands"); p.weapons["shovel"] = 100; p.equipped = "shovel";
 	ok(Masonry.hint(p).contains("진흙"), "clay by the water: " + Masonry.hint(p))
 	ok(Masonry.use(p), "digging"); for i in 9: if p.working(): p.stamina = 100.0; p._chore["t"] = 999.0; p._work_chore(0.01)
 	ok(p.stuff.get("clay", 0) == 16 and Masonry.dig(p).is_empty(), "four scoops and the bank is spent: %s" % p.stuff.get("clay", 0)); p.position = w.center_of(o + Vector2i(2, 1)); ok(Masonry.dig(p).get("item", "") == "sand", "sand on the beach")
 	var kept := Masonry.write(w); Masonry.read(w, JSON.parse_string(JSON.stringify(kept))); ok(Masonry.taken(w, o + Vector2i(1, 0)) == 4, "remembered")
-	p.planks = 400 # 가마
+	p.planks = 400; p.scrap = 40 # 가마
 	p.stuff["clay"] = 30; var at := o + Vector2i(3, 3); make(m, "u:kiln", at + Vector2i(0, 1), Vector2i.UP); ok(Fixture.at(w, at).get("kind", "") == "kiln", "a kiln: " + heard); p.position = w.center_of(at + Vector2i(0, 1)); p.facing = Vector2i.UP; p._look_around()
 	ok(p.near_kind == "U" and Fixture.hint(p).contains("벽돌"), Fixture.hint(p)); Fixture.use(m, p); ok(m.ask != null and "벽돌" in m.ask.text(), "opens"); print(m.ask.text())
 	ok(m.ask.pressed(1, false).contains("불이") and p.stuff["clay"] == 10 and p.planks == 398, "lit: %d clay %d planks" % [p.stuff["clay"], p.planks]); ok(Fixture.burning(w, Fixture.at(w, at)) and m.ask.pressed(9, false).contains("뜨거"), "still hot")
