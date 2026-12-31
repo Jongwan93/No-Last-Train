@@ -2,7 +2,7 @@ class_name Skills
 extends RefCounted
 ## 기술 트리. 열세 갈래가 있고, 그 갈래에 해당하는 행동을 할수록 경험치가 쌓여요.
 ## 레벨이 오르면 그 갈래의 기술 포인트를 하나 받아서, 그 갈래의 기술을 배워요.
-## 도검과 도끼는 두 길이 한 손과 두 손이에요. 길마다 줄(lanes)이 둘씩 있어서, 고른 손 안에서는 두 줄을 다 배울 수 있어요
+## 도검과 도끼는 두 길이 한 손과 두 손이고, 의술은 살리는 손과 끊는 손이에요. 길마다 줄(lanes)이 둘씩 있어서, 고른 길 안에서는 두 줄을 다 배울 수 있어요
 ## need = 필요한 레벨, perks = 배우면 생기는 효과 (특성과 같은 방식으로 합쳐져요)
 ## but = 아주 센 기술에 붙는 대가. 그 대가도 perks에 들어 있어요
 ## "blade.dmg"처럼 점이 있는 효과는 그 갈래의 무기를 들었을 때만 들어요 (player.gd의 arm_f, melee.gd)
@@ -138,22 +138,28 @@ const TREES := {
 			{"id": "hale", "name": "다부진 몸", "need": 9, "desc": "최대 체력 +20, 비에 30% 덜 젖는다", "perks": {"health_add": 20.0, "soak": 0.7}},
 		]},
 	]},
-	"medic": {"name": "의술", "how": "붕대를 감고, 소독하고, 약을 쓰고, 남을 돌볼수록 오른다", "skills": [
+	"medic": {"name": "의술", "how": "붕대를 감고, 소독하고, 약을 쓰고, 남을 돌볼수록 오른다. 독을 달이고 급소를 노려도 오른다", "skills": [
 		{"id": "clean_dress", "name": "깨끗한 매듭", "need": 1, "desc": "붕대가 30% 더 잘 듣는다", "perks": {"bandage": 1.3}},
 		{"id": "stanch", "name": "지혈", "need": 1, "desc": "피가 40% 덜 난다", "perks": {"bleed": 0.6}},
 		{"id": "saver", "name": "약 아끼기", "need": 2, "desc": "소독약과 먹는 약이 셋에 한 번은 줄지 않는다", "perks": {"med_save": 0.33}},
 		{"id": "dosage", "name": "약 쓰는 법", "need": 3, "desc": "항생제, 진통제, 예방약이 50% 더 오래 듣는다", "perks": {"dose": 1.5}},
 		{"id": "mend", "name": "새살", "need": 4, "desc": "상처가 30% 더 빨리 아문다", "perks": {"heal_speed": 1.3}},
 	], "paths": [
-		{"name": "상처를 꿰매는 길", "note": "찢어진 몸을 다시 붙인다", "skills": [
+		{"name": "살리는 손", "note": "찢어진 몸을 다시 붙이고 병과 싸운다", "lanes": ["봉합", "병"], "skills": [
 			{"id": "field_medic", "name": "약손", "need": 5, "desc": "붕대가 40% 더 잘 듣고, 상처가 절반만 덧난다", "perks": {"bandage": 1.4, "germ": 0.5}},
 			{"id": "steady_knife", "name": "흔들림 없는 칼", "need": 7, "desc": "팔다리를 잘라 낼 때 절반만 다치고, 상처가 20% 더 빨리 아문다", "perks": {"surgery": 0.5, "heal_speed": 1.2}},
-			{"id": "life_hand", "name": "살리는 손", "need": 9, "desc": "크게 다쳐도 체력이 더 높이 돌아오고, 상처가 40% 더 빨리 아문다", "perks": {"wound_cap": 0.6, "heal_speed": 1.4}},
-		]},
-		{"name": "병을 다스리는 길", "note": "눈에 안 보이는 것과 싸운다", "skills": [
+			{"id": "life_hand", "name": "되살리는 손", "need": 9, "desc": "크게 다쳐도 체력이 더 높이 돌아오고, 상처가 40% 더 빨리 아문다", "perks": {"wound_cap": 0.6, "heal_speed": 1.4}},
 			{"id": "immune", "name": "싸우는 피", "need": 5, "desc": "물린 뒤에 병과 싸우는 힘이 40% 더 빨리 자란다", "perks": {"antibody": 1.4}},
 			{"id": "herbal", "name": "약초 처방", "need": 7, "desc": "찧은 약초가 소독약만큼 잘 듣고, 배탈이 절반만 난다", "perks": {"herbal": 1.0, "belly": 0.5}},
 			{"id": "last_cure", "name": "병을 막는 몸", "need": 9, "desc": "물려도 병이 절반만 옮고, 감기에 절반만 걸린다", "perks": {"catch": 0.5, "cold": 0.5}},
+		]},
+		{"name": "끊는 손", "note": "몸을 아는 사람은 어디를 끊을지도 안다", "lanes": ["급소", "독"], "skills": [
+			{"id": "vital_spot", "name": "급소 읽기", "need": 5, "desc": "나를 못 본 놈을 치면 50% 더 깊이 들어간다", "perks": {"backstab": 1.5}},
+			{"id": "nerve_cut", "name": "신경 끊기", "need": 7, "desc": "나를 못 본 놈은 맞고 버텨도 4초 동안 굳는다. 거인에게는 안 듣는다", "perks": {"paralyze": 4.0}},
+			{"id": "quiet_end", "name": "조용한 끝", "need": 9, "desc": "쓰러진 놈을 한 번에 끝낸다. 덩치와 거인은 버틴다", "but": "한 놈에 스태미나를 10씩 더 쓴다", "perks": {"mercy": 10.0}},
+			{"id": "herb_poison", "name": "독 달이기", "need": 5, "desc": "독버섯이나 약초로 독약을 달인다. 날붙이에 바르면 벤 놈이 8초 동안 앓는다", "perks": {"brew": 1.0}},
+			{"id": "numbing", "name": "마비시키는 약", "need": 7, "desc": "독이 퍼진 좀비는 절반 빠르기로 걷는다", "perks": {"venom_slow": 0.5}},
+			{"id": "heart_stop", "name": "심장 멎는 약", "need": 9, "desc": "나를 못 본 놈은 독이 퍼지면 3초 뒤에 쓰러진다. 덩치와 거인은 버틴다", "but": "독 한 병으로 절반만 벤다", "perks": {"heart_stop": 1.0, "venom_hits": 0.5}},
 		]},
 	]},
 	"mind": {"name": "지능", "how": "책과 교본을 읽고, 쪽지와 지도를 줍고, 낯선 땅을 밟을수록 오른다", "skills": [

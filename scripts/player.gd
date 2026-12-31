@@ -306,6 +306,8 @@ var combo := 0                    # 이어 맞힌 수
 var combo_t := 0.0                # 그 이어짐이 끊기기까지
 var rest_t := 9.0                 # 마지막으로 휘두른 뒤 지난 시간
 var ran_t := 9.0                  # 마지막으로 달린 뒤 지난 시간
+var venom := {}                   # 무기 → 발라 둔 독으로 더 벨 수 있는 수 (venom.gd)
+var sick: Array = []              # 지금 독이 퍼지고 있는 놈들
 var parry_t := 0.0                # 창벽이 다시 막기까지
 var block_t := 99.0               # 방패로 마지막으로 막은 뒤 지난 시간 (shield.gd)
 var grudge := 0                   # 막으면서 쌓인 앙갚음
@@ -3714,6 +3716,8 @@ func become(new_name: String, pos: Vector2) -> void:
 	money = 0
 	brass = []
 	quills = []
+	venom = {}
+	sick = []
 	mods = {}
 	gun_mods = {}
 	_tuned = {}
@@ -3854,7 +3858,7 @@ func to_save() -> Dictionary:
 		"fr_level": fr_level, "fr_xp": fr_xp, "skill_points": skill_points, "skills": skills.keys(),
 		"hands": true, "tree_level": tree_level, "tree_xp": tree_xp, "tree_points": tree_points,
 		"light_on": light_on, "fuel": fuel, "feeds": feeds, "wool": wool, "manuals": manuals, "prof": prof, "reading": reading, "read_done": read_done,
-		"riding": vehicle.id if vehicle != null else "", "stuff": stuff, "born": born, "gas": gas, "vit": vit.to_save(), "habits": habits.n,
+		"riding": vehicle.id if vehicle != null else "", "stuff": stuff, "born": born, "gas": gas, "vit": vit.to_save(), "habits": habits.n, "venom": venom,
 	}
 
 
@@ -3954,6 +3958,11 @@ func from_save(d: Dictionary) -> void:
 	born = {}
 	for id: String in d.get("born", {}):
 		born[id] = float(d["born"][id])
+	venom = {}
+	sick = []
+	for id: String in d.get("venom", {}):
+		if weapons.has(id):
+			venom[id] = int(d["venom"][id])
 	gas = int(d.get("gas", 0))
 	habits.from_save(d.get("habits", {}))
 	hunger = float(d.get("hunger", 15.0))

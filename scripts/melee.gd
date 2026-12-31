@@ -25,6 +25,7 @@ static func tick(p: Player, delta: float) -> void:
 	p.ran_t = 0.0 if p.sprinting else p.ran_t + delta
 	p.parry_t = maxf(0.0, p.parry_t - delta)
 	Shield.tick(p, delta)
+	Venom.tick(p, delta)
 	p.combo_t -= delta
 	if p.combo_t <= 0.0:
 		p.combo = 0
@@ -99,7 +100,7 @@ static func swing(p: Player, dir: Vector2, id: String, weak: float, pace: float)
 			continue                      # 앞엣놈에게 떠밀려 벌써 쓰러졌어요
 		var blind: bool = z is Zombie and z.state != Zombie.State.CHASE
 		unseen = unseen and blind
-		if _strike(p, z, s, dmg, dir, reach, full, blind, hits):
+		if _strike(p, z, s, dmg, dir, reach, full, blind, hits, id):
 			down += 1
 		elif w.has("shove") and z is Zombie:
 			z.push(p.position, w["shove"], 0.5)      # 사슬에 맞으면 크게 밀려나요
@@ -133,10 +134,12 @@ static func _sound(p: Player, id: String, loud: float) -> void:
 
 
 ## 한 놈에게 들어가는 한 방. 쓰러졌으면 true
-static func _strike(p: Player, z: Node2D, s: String, dmg: float, dir: Vector2, reach: float, full: bool, blind: bool, hits: Array) -> bool:
+static func _strike(p: Player, z: Node2D, s: String, dmg: float, dir: Vector2, reach: float, full: bool, blind: bool, hits: Array, id := "") -> bool:
 	var kind: String = z.kind if z is Zombie else ""
 	if blind:
 		dmg *= p.perk_f("backstab", 1.0) * p.arm_f("unseen", 1.0, s)
+		if p.has_skill("vital_spot"):
+			p.gain_tree_xp("medic", 3.0)
 	else:
 		dmg *= p.arm_f("seen_dmg", 1.0, s)
 	if z.position.distance_to(p.position) > reach * 0.66:
@@ -152,6 +155,11 @@ static func _strike(p: Player, z: Node2D, s: String, dmg: float, dir: Vector2, r
 			dmg /= z.armor()                          # 방탄조끼 위로 우그러뜨려요
 		if blind and p.arm_f("assassin", 0.0, s) > 0.0 and not kind in ["brute", "giant"]:
 			dmg = maxf(dmg, z.health / z.armor() + 1.0)
+		var toll := p.perk_f("mercy", 0.0)
+		if toll > 0.0 and z.floored > 0.0 and p.stamina >= toll and not kind in Venom.TOUGH:
+			dmg = maxf(dmg, z.health / z.armor() + 1.0)      # 조용한 끝: 누운 놈의 목덜미를 끊어요
+			p.stamina -= toll
+			p.gain_tree_xp("medic", 3.0)
 	z.call("hurt", dmg, p.position)
 	if not _up(z):
 		return true
@@ -163,6 +171,9 @@ static func _strike(p: Player, z: Node2D, s: String, dmg: float, dir: Vector2, r
 			z.slow(3.0, p.arm_f("slow", 1.0, s))
 		if p.arm_f("daze", 0.0, s) > 0.0 and kind != "giant":
 			z.stun = maxf(z.stun, p.arm_f("daze", 0.0, s))
+		if blind and p.perk_f("paralyze", 0.0) > 0.0 and kind != "giant":
+			z.stun = maxf(z.stun, p.perk_f("paralyze", 0.0))      # 신경 끊기
+	Venom.touch(p, z, id, blind)
 	var far := p.arm_f("push", 0.0, s) + (75.0 if full and p.arm_f("full", 1.0, s) > 1.0 else 0.0)
 	if far > 0.0:
 		z.call("push", p.position, far, 0.6)

@@ -13,7 +13,7 @@ func grab(p, tree: String, id: String) -> bool:
 func tree(m) -> void:
 	var ids := {}; var bad := []
 	for t in Skills.ORDER:
-		ok(Skills.trunk(t).size() in ([7] if t in Skills.ARMS else [5, 6]) and Skills.TREES[t]["paths"].size() == 2 and Skills.TREES[t]["paths"].all(func(w): return w["skills"].size() == (8 if t in ["blade", "axe"] else 4 if t in Skills.ARMS else 3)), t + " forks in two")
+		ok(Skills.trunk(t).size() in ([7] if t in Skills.ARMS else [5, 6]) and Skills.TREES[t]["paths"].size() == 2 and Skills.TREES[t]["paths"].all(func(w): return w["skills"].size() == (8 if t in ["blade", "axe"] else 6 if t == "medic" else 4 if t in Skills.ARMS else 3)), t + " forks in two")
 		if Art.ready() and not (Glyphs.has("tree_" + t) and Glyphs.has("path_%s0" % t) and Glyphs.has("path_%s1" % t)): bad.append(t)
 		for s in Skills.list(t):
 			if ids.has(s["id"]): bad.append("twice " + s["id"])
@@ -23,7 +23,7 @@ func tree(m) -> void:
 	if Art.ready():
 		for t in Traits.LIST: if not Glyphs.has("t_" + t): bad.append("no icon t_" + t)
 		for v in Books.ORDER: if not Glyphs.has("v_" + v): bad.append("no icon v_" + v)
-	ok(ids.size() == 177 and bad.is_empty(), "%d skills, all drawn %s" % [ids.size(), bad])
+	ok(ids.size() == 183 and bad.is_empty(), "%d skills, all drawn %s" % [ids.size(), bad])
 	# 새 효과는 어디선가 쓰여야 해요
 	var code := ""
 	for f in DirAccess.get_files_at("res://scripts"): if f.ends_with(".gd") and not f in ["skills.gd", "traits.gd"]: code += FileAccess.get_file_as_string("res://scripts/" + f)
@@ -37,7 +37,7 @@ func paths(m) -> void:
 		rich(p, 9); var a: Array = Skills.TREES[t]["paths"][0]["skills"]; var b: Array = Skills.TREES[t]["paths"][1]["skills"]
 		var early := grab(p, t, a[1]["id"]); var one := grab(p, t, a[0]["id"]); var other := grab(p, t, b[0]["id"])
 		ok(not early and one and not other, t + ": in order, one path")
-		if a.size() > 3:
+		if a.size() > 3 and a[3]["need"] == 11:
 			grab(p, t, a[1]["id"]); grab(p, t, a[2]["id"]); ok(not grab(p, t, a[3]["id"]) and not grab(p, t, b[0]["id"]), t + ": the last waits for 11"); p.tree_level[t] = 11; ok(grab(p, t, a[3]["id"]), t + ": learned at 11")
 		for s in a: if s["need"] <= p.level_of(t): grab(p, t, s["id"])
 		ok(p.has_skill(a[2]["id"]) and not grab(p, t, b[0]["id"]), t + ": still closed at 9")

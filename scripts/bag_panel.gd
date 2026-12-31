@@ -281,6 +281,8 @@ func _note(item: String) -> String:
 		return "%d / %d발" % [player.mags.get(id, 0), player.gun(id)["mag"]]
 	if w["durability"] <= 0:
 		return ""
+	if player.venom.has(id):
+		return "독 바름"
 	var k: float = float(player.weapons.get(id, 0)) / w["durability"]
 	return "새것 같음" if k > 0.8 else ("쓸 만함" if k > 0.5 else ("많이 닳음" if k > 0.2 else "곧 부서짐"))
 

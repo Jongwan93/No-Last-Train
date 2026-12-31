@@ -72,7 +72,7 @@ func _meet(a: Dictionary) -> bool:
 			continue
 		a["hit"].append(z)
 		var blind: bool = z is Zombie and z.state != Zombie.State.CHASE
-		Melee._strike(player, z, "axe1", a["dmg"] * (player.arm_f("hurl_unseen", 1.0, "axe1") if blind else 1.0), a["dir"], 9999.0, false, blind, a["hit"])
+		Melee._strike(player, z, "axe1", a["dmg"] * (player.arm_f("hurl_unseen", 1.0, "axe1") if blind else 1.0), a["dir"], 9999.0, false, blind, a["hit"], a["id"])
 		Sfx.play("hit", a["at"])
 		world.make_noise(a["at"], 60.0)
 		player.gain_tree_xp("axe", 5.0)

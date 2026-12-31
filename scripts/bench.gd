@@ -133,6 +133,7 @@ static func jobs(p: Player) -> Dictionary:
 	for m: Array in MATERIALS:
 		out["mat"].append({"name": Gear.label(m[0]) + (" %d개" % m[1] if m[1] > 1 else ""), "icon": m[0], "cost": m[2], "tools": m[3], "bench": m[4], "secs": m[5], "sound": m[6], "loud": 260.0 if m[6] == "hammer" else 80.0,
 			"note": m[7], "weld": "welder" in m[3], "done": func(_b: String) -> void: _make(p, m[0], m[1])})
+	out["mat"] += Venom.jobs(p)
 	out["mat"].append({"name": Gear.label("plank") + (" %d개" % Lumber.planks(p) if Lumber.planks(p) > 1 else ""), "icon": "plank", "cost": {"log": 1}, "tools": ["axe"], "secs": 3.0 * Lumber.pace(p), "sound": "hammer", "loud": Lumber.LOUD * p.perk_f("chop_noise", 1.0),
 		"note": "통나무를 결대로 쪼갠다", "done": func(_b: String) -> void: _make(p, "plank", Lumber.planks(p))})
 	for s: Array in SEWN:
