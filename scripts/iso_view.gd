@@ -226,6 +226,10 @@ func dust(pos: Vector2, up: float, color: Color, count: int, wide := 13.0) -> vo
 
 ## 총알이 지나간 길을 잠깐 번쩍이는 선으로 보여줘요.
 func tracer(from: Vector2, to: Vector2, lift: float) -> void:
+	for group: Node in [player, raiders, residents]:          # 쏜 사람의 어깨가 밀려요 (gait.gd)
+		for n: Node in ([group] if group == player else (group.get_children() if group != null else [])):
+			if n is Node2D and n.position.distance_squared_to(from) < 4.0:
+				n.set_meta("kick", _time)
 	var up := Vector2(0, lift * WorldMap.LOW_H + 30.0)
 	_tracers.append({"a": _iso(from) - up, "b": _iso(to) - Vector2(0, 26.0), "age": 0.0})
 
@@ -502,6 +506,12 @@ func _tread(n: Node2D) -> void:
 		go = posmod(roundi(off), 8)
 		n.set_meta("go", go)
 	n.set_meta("stride", fposmod(n.get_meta("stride", 0.0) + far * [0.075, 0.09, 0.11, 0.09][go % 4], TAU))
+
+
+## 방금 총을 쏴서 어깨가 밀린 정도 (0 ~ 1)
+func kick_of(n: Node2D) -> float:
+	var k := clampf(1.0 - (_time - float(n.get_meta("kick", -9.0))) / 0.17, 0.0, 1.0)
+	return k * k
 
 
 ## 지금 보이는 몸의 방향 (화면 기준)
@@ -5105,6 +5115,8 @@ func _draw_actor(node: Node2D, how := {}) -> void:
 		_in_shade = lerpf(node.get_meta("shade", 0.0), sun.shade_at(node.position) if node.get("level") in [null, 0] else 0.0, 0.14)
 		node.set_meta("shade", _in_shade)
 		_draw_actor_full(node)
+		if not node is Vehicle and not node is Animal:
+			Gait.weigh(self, node, _m, first)
 		_dim_from(from, 1.0 - 0.3 * _in_shade)          # 건물 그늘에 들어서면 몸도 어두워져요
 		if storms != null:
 			storms.wade(self, node, from)

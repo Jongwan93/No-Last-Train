@@ -312,6 +312,7 @@ These are the defaults. **조작과 요령** (Controls and tips), on the title s
 - [x] Learn it all from thirty-six short looping clips, with a page of their own for building, defending and living in a house
 - [x] A sun that crosses the sky: long golden shadows at dawn and dusk, short ones at noon, bars of light through windows, and at night warm lamps with halos that throw your shadow away from them
 - [x] People who look like people: men and women with their own faces, hairstyles, skin and hair colours, open jackets over T-shirts, and laces on their shoes
+- [x] Bodies with weight: smoother twelve-frame strides, leaning into a run and rocking back when you stop, breathing, flinching, recoil, bent knees on landing, dust under running feet, and the dead lurching as they walk
 - [x] Bows and crossbows that hardly make a sound, arrows you carve and pull back out of the dead, and tripwires of tin cans, barbed wire lines and spike pits to set around your home
 - [x] Real farming: ten crops with their own seasons, seeds to find and save, watering, compost, bugs, birds and scarecrows, and plastic tunnels that carry a garden through the winter
 - [x] Life in the woods: footprints and blood trails to follow, hides to cure and sew into leather and fur clothes, seasonal mushrooms, herbs, berries and acorns to forage, and tents and campfires anywhere outdoors
