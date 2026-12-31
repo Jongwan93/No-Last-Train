@@ -170,7 +170,7 @@ static func shoot(p: Player, v: Vehicle) -> void:
 			end = z.position
 		z.call("hurt", w["damage"] * (p.perk_f("gun_damage", 1.0) if v.gunner == p else 0.85) * pow(0.8, i), from)
 		if v.gunner == p:
-			p.gain_tree_xp("combat", 3.0)
+			p.gain_tree_xp("gun", 3.0)
 	p.get_tree().call_group("fx_view", "tracer", from + d * 56.0, end, v.height() + MOUNT[v.kind][1] / WorldMap.LOW_H - 0.4)
 
 

@@ -151,7 +151,8 @@ class TalkAsk extends Ask:
 					player.message.emit("붕대가 없다")
 					return
 				player.bandages -= 1
-				f.health = minf(Friend.FULL, f.health + 45.0)
+				f.health = minf(Friend.FULL, f.health + 45.0 * player.perk_f("bandage", 1.0))
+				player.gain_tree_xp("medic", 8.0)
 				f.bond = minf(100.0, f.bond + 6.0)
 				f.say("훨씬 나아요")])
 		if player.equipped != "fists" and not Gear.WEAPONS[player.equipped]["gun"] and player.equipped != f.weapon:
@@ -248,6 +249,7 @@ func read() -> String:
 		return ""
 	player.begin_chore(14.0, func() -> void:
 		read_by = player.char_name
+		player.gain_tree_xp("mind", 20.0)
 		var got: Array[String] = []
 		for t: String in diary["levels"]:
 			var to := int(diary["levels"][t]) / 2
@@ -276,4 +278,5 @@ func from_save(d: Dictionary) -> void:
 		var f := meet(Vector2(float(r["x"]), float(r["y"])))
 		f.from_save(r)
 	diary = d.get("diary", {})
+	Skills.inherit(diary.get("levels", {}))
 	read_by = String(d.get("read_by", ""))

@@ -102,7 +102,8 @@ func talk(t: Trader) -> String:
 		player.money += pay
 		t.reputation = minf(100.0, t.reputation + 12.0)
 		player.gain_tree_xp("trade", 20.0)
-		player.gain_tree_xp("combat", 20.0)
+		player.gain_tree_xp("might", 10.0)
+		player.gain_tree_xp("gun", 10.0)
 		active = {}
 		finished += 1
 		return "의뢰 완료! %d원을 받았다 (평판 +12)" % pay

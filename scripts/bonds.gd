@@ -780,6 +780,7 @@ func _bite_acts(who: String, ask: TalkAsk) -> Array:
 
 
 func heal(who: String) -> void:
+	player.gain_tree_xp("medic", 20.0)
 	bites.erase(who)
 	of[who]["me"] = 100.0
 	of[who]["mood"] = 80.0

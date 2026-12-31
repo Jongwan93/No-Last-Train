@@ -108,7 +108,7 @@ func note(t: Dictionary) -> void:
 		return
 	read[i] = true
 	player.vit.cheer(-3.0 if i == 4 else 3.0)
-	player.gain_tree_xp("stealth", 12.0)
+	player.gain_tree_xp("mind", 12.0)
 
 
 ## 지도에 적어 둔 다음 자리

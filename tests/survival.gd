@@ -385,8 +385,8 @@ func company(m) -> void:
 	# 뒤를 이어요
 	var who: String = f.who; f.cargo = {"bandage": 2}; f.position = p.position + Vector2(40, 0); p.health = 1.0; p.hurt(50.0); await wait(3.4); ok(not p.dead and p.char_name == who and p.weapons.has("club"), "%s goes on: %s" % [who, p.char_name]); ok(co.mates().size() == 1, "one left")
 func journal(m) -> void:
-	quiet(m); var p = m.player; var co = m.company; await wait(0.2); p.tree_level["combat"] = 6; p.stuff = {}; print(co.write()); ok(p._chore.is_empty(), "no paper"); p.stuff = {"journal": 1}; co.write(); p._chore["need"] = 0.05; await wait(0.3); ok(co.diary.get("by", "") == p.char_name and not co.can_read(), "written")
-	p.become("새사람", p.position); p.tree_level["combat"] = 1; var pts: int = p.tree_points["combat"]; ok(co.can_read(), "someone else can read it"); co.read(); p._chore["need"] = 0.05; await wait(0.3); ok(p.tree_level["combat"] == 3 and p.tree_points["combat"] == pts + 2 and not co.can_read(), "learns half")
+	quiet(m); var p = m.player; var co = m.company; await wait(0.2); p.tree_level["might"] = 6; p.stuff = {}; print(co.write()); ok(p._chore.is_empty(), "no paper"); p.stuff = {"journal": 1}; co.write(); p._chore["need"] = 0.05; await wait(0.3); ok(co.diary.get("by", "") == p.char_name and not co.can_read(), "written")
+	p.become("새사람", p.position); p.tree_level["might"] = 1; var pts: int = p.tree_points["might"]; ok(co.can_read(), "someone else can read it"); co.read(); p._chore["need"] = 0.05; await wait(0.3); ok(p.tree_level["might"] == 3 and p.tree_points["might"] == pts + 2 and not co.can_read(), "learns half")
 	# 살아온 대로
 	var h = p.habits; p.traits = ["jumpy"]; p.refresh_perks(); ok(p.perk_f("panic", 1.0) > 1.2, "jumpy"); h.add("kills", 301.0); ok(p.traits == ["numb"] and p.perk_f("panic", 1.0) < 0.7, "gets used to it: %s" % [p.traits]); h.add("fear", 900.0); ok(not p.traits.has("jumpy"), "no more")
 	for k in ["melee", "sprint", "search", "hurt", "cook", "belly", "drink", "play", "sad"]: h.add(k, 99999.0)

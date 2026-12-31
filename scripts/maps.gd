@@ -19,6 +19,8 @@ var open_all := false
 var known := {}                   # 도시 번호 (Region.towns의 몇 번째) → true
 var walked := {}                  # 지나온 구역 → true
 var nation := false               # 전국 지도를 주웠는지
+var rims := {}                    # 도시 번호 → 지도를 읽을 줄 알아서 더 그려 넣은 둘레 (구역). 한번 그리면 안 줄어요
+var _here := Vector2i(-1, -1)     # 지금 서 있는 구역
 var _owner := PackedByteArray()   # 구역마다 그 땅이 그려진 도시의 번호
 var _lands: Array[Rect2i] = []    # 도시마다 그 지도가 닿는 네모 (구역)
 var _tick := 0.0
@@ -28,6 +30,8 @@ var _tick := 0.0
 func begin() -> void:
 	known.clear()
 	walked.clear()
+	rims.clear()
+	_here = Vector2i(-1, -1)
 	nation = false
 	_owner.clear()
 	_lands.clear()
@@ -57,7 +61,7 @@ func shows(key: Vector2i) -> bool:
 
 
 ## 이 도시의 지도에 이 구역이 그려져 있는지: 다른 도시보다 가까운 땅은 모두, 그리고 이웃 땅으로 넘어간 둘레 조금
-func covers(town: int, key: Vector2i) -> bool:
+func covers(town: int, key: Vector2i, extra := -1) -> bool:
 	var t: Dictionary = world.plan.towns[town]
 	if not world.plan.has(key):
 		return false
@@ -67,13 +71,28 @@ func covers(town: int, key: Vector2i) -> bool:
 	if world.plan.ports.has(key):
 		return false              # 공항 같은 큰 시설은 한 도시의 지도에만 끝까지 그려져 있어요
 	var d := Vector2(key.x - int(t["x"]), key.y - int(t["y"])).length() - float(t["r"])
-	return d < AROUND or d < ROADS and world.plan.roads_at(key) != 0
+	var more := rim(town) if extra < 0 else extra
+	return d < AROUND + more or d < ROADS + more and world.plan.roads_at(key) != 0
 
 
 ## 이 도시의 지도가 닿는 네모 (구역)
-func land(town: int) -> Rect2i:
+func land(town: int, extra := -1) -> Rect2i:
 	_share()
-	return _lands[town]
+	return _lands[town].grow(rim(town) if extra < 0 else extra).intersection(Rect2i(0, 0, Region.SW, Region.SH))
+
+
+## 이 도시의 지도에 더 그려 넣은 둘레
+func rim(town: int) -> int:
+	return int(rims.get(town, 0))
+
+
+## 지도 읽는 솜씨가 늘면 이미 가진 지도에도 둘레를 더 그려 넣어요 (지능 기술)
+func widen() -> void:
+	var more := int(player.perk_f("map_rim", 0.0))
+	for i: int in known:
+		if more > rim(i):
+			rims[i] = more
+	changed.emit()
 
 
 ## 온 땅을 가장 가까운 도시에 나눠 줘요. 한 번만 해요.
@@ -135,8 +154,19 @@ func _process(delta: float) -> void:
 		return
 	_tick = 0.4
 	var key := world.sector_key(world.cell_of(world.on_map(player.position)))
-	if key.y >= 0 and not walked.has(key):
-		walked[key] = true
+	if key.y < 0 or key == _here:
+		return
+	_here = key
+	var r := int(player.perk_f("scout", 0.0))
+	var fresh := false
+	for y in range(-r, r + 1):
+		for x in range(-r, r + 1):
+			var k := key + Vector2i(x, y)
+			if x * x + y * y <= r * r and not walked.has(k) and (k == key or world.plan.has(k)):
+				walked[k] = true
+				fresh = true
+	if fresh:
+		player.gain_tree_xp("mind", 0.5)      # 낯선 땅
 		changed.emit()
 
 
@@ -165,7 +195,18 @@ func found(at: Vector2) -> String:
 	if town < 0:
 		return ""
 	learn(town)
-	return "%s 지도" % world.plan.towns[town]["name"]
+	player.gain_tree_xp("mind", 15.0)
+	# 지도 하나로 이웃 도시까지 짐작해요
+	var mid := Vector2i(world.plan.towns[town]["x"], world.plan.towns[town]["y"])
+	var also: Array = range(world.plan.towns.size()).filter(func(i: int) -> bool: return not known.has(i))
+	also.sort_custom(func(a: int, b: int) -> bool: return _far(a, mid) < _far(b, mid))
+	also = also.slice(0, int(player.perk_f("map_extra", 0.0)))
+	for i: int in also:
+		learn(i)
+	var name: String = world.plan.towns[town]["name"]
+	if also.is_empty():
+		return "%s 지도" % name
+	return "%s 지도 (이웃한 %s까지)" % [name, ", ".join(also.map(func(i: int) -> String: return world.plan.towns[i]["name"]))]
 
 
 ## 전국 지도를 집어 들었어요. 이미 있으면 도시 지도 하나로 쳐요
@@ -173,17 +214,18 @@ func found_nation(at: Vector2) -> String:
 	if nation:
 		return found(at)
 	nation = true
+	player.gain_tree_xp("mind", 40.0)
 	changed.emit()
 	return "전국 지도"
 
 
 func learn(town: int) -> void:
 	known[town] = true
-	changed.emit()
+	widen()
 
 
 func to_save() -> Dictionary:
-	return {"all": open_all, "known": known.keys(), "nation": nation, "walked": walked.keys().map(func(k: Vector2i) -> int: return k.y * Region.SW + k.x)}
+	return {"all": open_all, "known": known.keys(), "nation": nation, "rims": known.keys().map(rim), "walked": walked.keys().map(func(k: Vector2i) -> int: return k.y * Region.SW + k.x)}
 
 
 func from_save(d: Dictionary) -> void:
@@ -192,6 +234,10 @@ func from_save(d: Dictionary) -> void:
 	nation = bool(d.get("nation", false))
 	for i: Variant in d.get("known", []):
 		known[int(i)] = true
+	var wide: Array = d.get("rims", [])
+	for i in wide.size():
+		if int(wide[i]) > 0:
+			rims[int(d["known"][i])] = int(wide[i])
 	for i: Variant in d.get("walked", []):
 		walked[Vector2i(int(i) % Region.SW, int(i) / Region.SW)] = true
 	changed.emit()

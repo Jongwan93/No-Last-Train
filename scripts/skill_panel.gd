@@ -5,14 +5,15 @@ extends UiWindow
 ## 그림에 마우스를 올리면 아래쪽에 설명이 나오고, 눌러서 고른 다음 배우기를 누르거나 두 번 눌러서 배워요.
 
 const HUE := {
-	"freerun": Color("6fb3cc"), "combat": Color("d8705c"), "stealth": Color("a08fd0"),
+	"freerun": Color("6fb3cc"), "might": Color("d8705c"), "gun": Color("c3b49a"), "stealth": Color("a08fd0"),
 	"engineer": Color("dc9348"), "trade": Color("d9c25c"), "life": Color("8cbf70"),
+	"medic": Color("e594b4"), "mind": Color("7f9cec"),
 }
 const LEFT := Rect2(12, 42, 252, 588)
 const TREE := Rect2(276, 42, 502, 488)
 const INFO := Rect2(276, 538, 502, 92)
 const PIPS := 12
-const ROW := 52.0
+const ROW := 38.0
 const NODE := 44.0
 
 var tab := 0                      # 보고 있는 갈래
@@ -119,19 +120,19 @@ func _draw_left() -> void:
 		var hue: Color = HUE[name]
 		var r := Rect2(LEFT.position.x, y, LEFT.size.x, ROW - 4.0)
 		box(r, Color(hue, 0.2) if i == tab else Color(1, 1, 1, 0.09 if _over(r) else 0.04), 6, Color(hue, 0.7) if i == tab else Color(0, 0, 0, 0))
-		_badge(r.position + Vector2(26, 24), "tree_" + name, 38.0, Color(hue, 0.9), Color("16181b"))
-		text(r.position + Vector2(54, 20), Skills.TREES[name]["name"], 15)
+		_badge(r.position + Vector2(22, 17), "tree_" + name, 30.0, Color(hue, 0.9), Color("16181b"))
+		text(r.position + Vector2(46, 15), Skills.TREES[name]["name"], 14)
 		var level := player.level_of(name)
 		if level > PIPS:
-			text(r.position + Vector2(54, 20), "%d" % level, 14, hue, HORIZONTAL_ALIGNMENT_RIGHT, 160)
-		_pips(r.position + Vector2(54, 28), PIPS, level, player.xp_of(name) / (40.0 + 30.0 * level), 10.0, hue)
+			text(r.position + Vector2(46, 15), "%d" % level, 14, hue, HORIZONTAL_ALIGNMENT_RIGHT, 160)
+		_pips(r.position + Vector2(46, 21), PIPS, level, player.xp_of(name) / (40.0 + 30.0 * level), 9.0, hue)
 		if player.points_of(name) > 0:
-			var c := r.position + Vector2(r.size.x - 18, 24)
+			var c := r.position + Vector2(r.size.x - 18, 17)
 			draw_circle(c, 11.0 + 0.8 * sin(_t * 3.0), Color("f0c850"), true, -1.0, true)
 			text(c + Vector2(-12, 5), str(player.points_of(name)), 14, Color("1b1a17"), HORIZONTAL_ALIGNMENT_CENTER, 24)
 		_hot.append([r, "tree", i])
 		y += ROW
-	y += 20.0
+	y += 16.0
 	text(Vector2(LEFT.position.x + 2, y), "탈것", 14, Color("d8c9a4"))
 	for i in Books.ORDER.size():
 		var name := Books.ORDER[i]
@@ -141,7 +142,7 @@ func _draw_left() -> void:
 		Glyphs.draw(self, "v_" + name, Rect2(r.position + Vector2(8, 5), Vector2(32, 32)), INK if lv > 0 else Color(1, 1, 1, 0.35))
 		_pips(r.position + Vector2(7, 42), Books.MAX_LEVEL, lv, 0.0, 9.0, Color("9fc0b0"))
 		_hot.append([r, "car", name])
-	y += 92.0
+	y += 88.0
 	text(Vector2(LEFT.position.x + 2, y), "몸에 붙은 것", 14, Color("d8c9a4"))
 	var n := 0
 	for one: String in player.traits:

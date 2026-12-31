@@ -407,6 +407,7 @@ func learn_all() -> String:
 	for skill: String in player.prof:
 		player.prof[skill] = Books.MAX_LEVEL
 	player.refresh_perks()
+	main.maps.widen()
 	return "기술과 탈것 숙련도를 전부 익혔다"
 
 

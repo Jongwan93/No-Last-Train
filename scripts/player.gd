@@ -292,10 +292,10 @@ var repair_progress := 0.0        # 0~1, 탈것을 고치는 진행도
 
 var fr_level := 0                 # 프리러닝 레벨
 var fr_xp := 0.0
-# 나머지 기술 갈래 (전투, 은신, 공학, 장사, 생활)의 레벨, 경험치, 남은 포인트
-var tree_level := {"combat": 0, "stealth": 0, "engineer": 0, "trade": 0, "life": 0}
-var tree_xp := {"combat": 0.0, "stealth": 0.0, "engineer": 0.0, "trade": 0.0, "life": 0.0}
-var tree_points := {"combat": 0, "stealth": 0, "engineer": 0, "trade": 0, "life": 0}
+# 나머지 기술 갈래 (skills.gd의 ORDER)의 레벨, 경험치, 남은 포인트
+var tree_level := {"might": 0, "gun": 0, "stealth": 0, "engineer": 0, "trade": 0, "life": 0, "medic": 0, "mind": 0}
+var tree_xp := {"might": 0.0, "gun": 0.0, "stealth": 0.0, "engineer": 0.0, "trade": 0.0, "life": 0.0, "medic": 0.0, "mind": 0.0}
+var tree_points := {"might": 0, "gun": 0, "stealth": 0, "engineer": 0, "trade": 0, "life": 0, "medic": 0, "mind": 0}
 var _sneak_t := 0.0
 var skill_points := 0
 var skills := {}                  # 배운 기술 id → true
@@ -966,11 +966,12 @@ func _read(delta: float) -> void:
 			hint = "%s: 멈춰 서면 이어서 읽는다 (%d%%)" % [Books.title(reading), read_pct(reading)]
 		return
 	var p := Books.parse(reading)
-	read_done[reading] = float(read_done.get(reading, 0.0)) + delta
+	read_done[reading] = float(read_done.get(reading, 0.0)) + delta / perk_f("read_time", 1.0)
 	hint = "읽는 중: %s  %d%%   (움직이면 멈춘다)" % [Books.title(reading), read_pct(reading)]
 	if read_done[reading] < Books.READ_TIME[p[1] - 1]:
 		return
 	prof[p[0]] = p[1]
+	gain_tree_xp("mind", 25.0 * p[1] * perk_f("book_xp", 1.0))
 	manuals[reading] -= 1
 	if manuals[reading] <= 0:
 		manuals.erase(reading)
@@ -1651,10 +1652,11 @@ func attack(dir: Vector2) -> void:
 	if w["gun"]:
 		_shoot(dir, w, id)
 		return
-	if stamina < w["stamina"]:
+	var effort: float = w["stamina"] * perk_f("melee_stamina", 1.0)
+	if stamina < effort:
 		message.emit("스태미나가 부족하다")
 		return
-	stamina -= w["stamina"]
+	stamina -= effort
 	# 양손에 하나씩 들면 번갈아 휘둘러서 더 빨라요. 대신 왼손은 힘이 덜 실려요. 팔을 다치면 느려지고 약해져요.
 	var both: bool = off_hand != "" and not Gear.WEAPONS[off_hand]["gun"] and not Gear.WEAPONS[equipped]["gun"] and equipped != "fists"
 	var weak := (0.7 if both and id == off_hand else 1.0) * (1.0 - 0.4 * arm_pain())
@@ -1679,7 +1681,9 @@ func attack(dir: Vector2) -> void:
 			z.snag_t = maxf(z.snag_t, w.get("snag", 0.0))
 			if w.has("shove"):
 				z.push(position, w["shove"], 0.5)
-		gain_tree_xp("combat", 4.0)
+		if perk_f("stagger", 0.0) > 0.0 and is_instance_valid(z) and not z.is_queued_for_deletion() and float(z.get("health")) > 0.0:
+			z.call("push", position, 26.0, 0.45)
+		gain_tree_xp("might", 4.0)
 		hit = true
 	if not hit:
 		unseen = false
@@ -1847,10 +1851,17 @@ func _take_right(id: String) -> void:
 		off_hand = ""
 
 
-## 부착물까지 셈한 그 무기의 수치
+## 부착물과 사격 기술까지 셈한 그 무기의 수치
 func gun(id: String) -> Dictionary:
 	if not _tuned.has(id):
-		_tuned[id] = Arsenal.tuned(Gear.WEAPONS[id], gun_mods.get(id, {}))
+		var w: Dictionary = Arsenal.tuned(Gear.WEAPONS[id], gun_mods.get(id, {})).duplicate()
+		if w["gun"]:
+			w["range"] *= perk_f("gun_range", 1.0)
+			w["aim_t"] *= perk_f("aim_time", 1.0)
+			w["recoil"] *= perk_f("recoil", 1.0)
+			w["sway"] = lerpf(1.0, w["sway"], perk_f("sway", 1.0))
+			w["pierce"] += int(perk_f("gun_pierce", 0.0))
+		_tuned[id] = w
 	return _tuned[id]
 
 
@@ -1976,9 +1987,14 @@ func _shoot(dir: Vector2, _base: Dictionary, id: String) -> void:
 			if k == pierce - 1:
 				end = z.position
 			# 꿰뚫고 나간 탄은 힘이 조금씩 빠져요
-			z.call("hurt", w["damage"] * perk_f("gun_damage", 1.0) * pow(0.8, k), position)
-			gain_tree_xp("combat", 3.0)
+			z.call("hurt", w["damage"] * perk_f("gun_damage", 1.0) * _first_shot(z) * pow(0.8, k), position)
+			gain_tree_xp("gun", 3.0)
 		get_tree().call_group("fx_view", "tracer", position, end, lift)
+
+
+## 나를 못 본 놈에게 쏜 첫 발 (기술 "첫 발")
+func _first_shot(z: Node2D) -> float:
+	return perk_f("gun_unseen", 1.0) if z is Zombie and z.state != Zombie.State.CHASE else 1.0
 
 
 ## 쏜 화살: 맞은 몸에 박혔다가 쓰러지면 그 자리에, 빗나가면 땅에 남아요. 지나가면서 도로 주워요.
@@ -1998,7 +2014,7 @@ func _loose(d: Vector2, w: Dictionary) -> void:
 	var spent := false
 	for k in hits.size():
 		var z: Node2D = hits[k]
-		var dmg: float = w["damage"] * perk_f("gun_damage", 1.0) * pow(0.75, k)
+		var dmg: float = w["damage"] * perk_f("gun_damage", 1.0) * _first_shot(z) * pow(0.75, k)
 		if z is Zombie and (z.dozing or z.state != Zombie.State.CHASE) and not z.kind in ["giant", "brute"]:
 			dmg *= UNSEEN
 		Sfx.play("thud", z.position)
@@ -2010,7 +2026,7 @@ func _loose(d: Vector2, w: Dictionary) -> void:
 		z.call("hurt", dmg, position)
 		if z is Animal:
 			_spill(z)              # 짐승은 쓰러져도 그 자리에 남아 있어요
-		gain_tree_xp("combat", 3.0)
+		gain_tree_xp("gun", 3.0)
 	get_tree().call_group("fx_view", "shaft", position, end, lift, w["ammo"] == "bolt")
 	if not spent and not (wall and randf() < 0.5):
 		if wall:
@@ -2295,7 +2311,7 @@ func shove(dir: Vector2) -> void:
 	Sfx.play("swing")
 	for z: Node2D in _zombies_in_front(dir, SHOVE_RANGE):
 		z.call("push", position, SHOVE_PUSH * perk_f("shove_push", 1.0), SHOVE_STUN)
-		gain_tree_xp("combat", 2.0)
+		gain_tree_xp("might", 2.0)
 		Sfx.play("shove")
 
 
@@ -2311,13 +2327,26 @@ func xp_needed() -> float:
 
 ## 넘고 오르고 뛸 때마다 경험치가 쌓이고, 레벨이 오르면 기술 포인트를 하나 받아요.
 func gain_xp(amount: float) -> void:
-	fr_xp += amount * perk_f("xp", 1.0)
+	fr_xp += amount * perk_f("xp", 1.0) * perk_f("learn", 1.0)
+	_echo("freerun", amount)
 	while fr_xp >= xp_needed():
 		fr_xp -= xp_needed()
 		fr_level += 1
-		skill_points += 1
+		skill_points += _new_points()
 		message.emit("몸이 가벼워졌다. 새 기술을 배울 수 있다")
 		Sfx.play("levelup")
+
+
+## 다른 갈래에서 배운 것의 일부가 지능에도 쌓여요 (기술 "어깨너머")
+func _echo(tree: String, amount: float) -> void:
+	var part := perk_f("learn_echo", 0.0)
+	if tree != "mind" and part > 0.0:
+		gain_tree_xp("mind", amount * part)
+
+
+## 레벨이 오를 때 받는 포인트. 가끔 하나 더 (기술 "깨달음")
+func _new_points() -> int:
+	return 2 if randf() < perk_f("point_luck", 0.0) else 1
 
 
 ## 프리러닝 기술을 번호로 배워요 (예전 방식. learn_in("freerun", index)와 같아요).
@@ -2337,16 +2366,17 @@ func points_of(tree: String) -> int:
 	return skill_points if tree == "freerun" else int(tree_points[tree])
 
 
-## 갈래별 경험치. 프리러닝 말고 전투, 은신, 공학, 장사에 써요.
+## 갈래별 경험치. 프리러닝이면 gain_xp로 넘겨요.
 func gain_tree_xp(tree: String, amount: float) -> void:
 	if tree == "freerun":
 		gain_xp(amount)
 		return
-	tree_xp[tree] += amount
+	tree_xp[tree] += amount * perk_f("learn", 1.0)
+	_echo(tree, amount)
 	while tree_xp[tree] >= 40.0 + 30.0 * tree_level[tree]:
 		tree_xp[tree] -= 40.0 + 30.0 * tree_level[tree]
 		tree_level[tree] += 1
-		tree_points[tree] += 1
+		tree_points[tree] += _new_points()
 		message.emit("%s 솜씨가 늘었다. 새 기술을 배울 수 있다" % Skills.TREES[tree]["name"])
 		Sfx.play("levelup")
 
@@ -2360,7 +2390,7 @@ func why_not_learn(tree: String, index: int) -> String:
 	if path >= 0 and Skills.closed(tree, path, skills, level_of(tree)):
 		return "다른 길을 걷는 중이다. 그 길을 끝내고 레벨 %d가 되면 이 길도 열린다" % Skills.BOTH
 	if level_of(tree) < s["need"]:
-		return "%s 레벨 %d가 필요하다" % [Skills.TREES[tree]["name"], s["need"]]
+		return "%s 레벨 %d부터 배울 수 있다" % [Skills.TREES[tree]["name"], s["need"]]
 	if path >= 0:
 		for one: Dictionary in Skills.TREES[tree]["paths"][path]["skills"]:
 			if one["id"] == s["id"]:
@@ -2384,6 +2414,8 @@ func learn_in(tree: String, index: int) -> String:
 		tree_points[tree] -= 1
 	skills[list[index]["id"]] = true
 	refresh_perks()
+	if maps != null:
+		maps.widen()
 	return "'%s'을(를) 배웠다" % list[index]["name"]
 
 
@@ -2393,6 +2425,7 @@ func refresh_perks() -> void:
 	for slot: String in worn:
 		extra.append(Gear.ARMORS[worn[slot]].get("perks", {}))
 	perks = Traits.merge(traits, extra)
+	_tuned.clear()
 	carry_cap = maxf(carry_cap, CARRY_CAP + perk_f("carry_add", 0.0))
 
 
@@ -3158,11 +3191,14 @@ func _search(delta: float) -> void:
 	var parts: Array[String] = []
 	for name: String in items:
 		var n: int = items[name]
+		if name.begins_with("ammo:") and not dropped:
+			n = roundi(n * perk_f("ammo_find", 1.0))
 		if name == "book":
 			# 책을 읽으면 아무 기술 갈래나 경험치가 올라요.
 			var trees: Array = Skills.TREES.keys()
 			var tree: String = trees[randi() % trees.size()]
-			gain_tree_xp(tree, 40.0)
+			gain_tree_xp(tree, 40.0 * perk_f("book_xp", 1.0))
+			gain_tree_xp("mind", 15.0 * perk_f("book_xp", 1.0))
 			parts.append("책 (%s 경험치)" % Skills.TREES[tree]["name"])
 			continue
 		if name in ["citymap", "nationmap"]:
@@ -3261,7 +3297,7 @@ func use_bandage(part: String = "") -> void:
 		wounds[part]["bleed"] = 0.0
 		wounds[part]["sev"] *= 0.8 / perk_f("bandage", 1.0)
 		health = minf(health_cap(), health + BANDAGE_HEAL * perk_f("bandage", 1.0))
-		gain_tree_xp("life", 5.0)
+		gain_tree_xp("medic", 5.0)
 		Sfx.play("pickup")
 		message.emit("%s에 붕대를 감았다" % Body.PARTS[part]["name"])
 
@@ -3273,7 +3309,7 @@ func bleeding() -> float:
 	var total := 0.0
 	for id: String in wounds:
 		total += wounds[id]["bleed"]
-	return total
+	return total * perk_f("bleed", 1.0)
 
 
 ## 상처가 아물기 전에는 체력이 여기까지만 돌아와요.
@@ -3281,7 +3317,7 @@ func health_cap() -> float:
 	var sum := 0.0
 	for id: String in wounds:
 		sum += wounds[id]["sev"]
-	return maxf(max_health() * 0.4, max_health() - sum * 0.5)
+	return maxf(max_health() * 0.4, max_health() - sum * 0.5 * perk_f("wound_cap", 1.0))
 
 
 func _pain(ids: Array[String]) -> float:
@@ -3385,7 +3421,7 @@ func _update_body(delta: float) -> void:
 	if god:
 		_stay_well(delta)
 		return
-	hunger = minf(100.0, hunger + 100.0 / HUNGER_TIME * (0.5 if asleep else 1.0) * delta)
+	hunger = minf(100.0, hunger + 100.0 / HUNGER_TIME * perk_f("hunger", 1.0) * (0.5 if asleep else 1.0) * delta)
 	if not asleep:
 		tired = minf(100.0, tired + 100.0 / TIRE_TIME * delta)
 	_update_wet(delta)
@@ -3394,11 +3430,11 @@ func _update_body(delta: float) -> void:
 	var resting := 3.0 if in_safe_zone and not moving else 1.0
 	for id: String in wounds.keys():
 		var w: Dictionary = wounds[id]
-		lost += w["bleed"] * delta
+		lost += w["bleed"] * perk_f("bleed", 1.0) * delta
 		w["bleed"] = maxf(0.0, w["bleed"] - Body.BLEED_STOP * delta)
 		if w.get("germ", 0.0) > 25.0:
 			continue                   # 곪은 상처는 소독하기 전에는 안 아물어요
-		w["sev"] -= (Body.HEAL_BANDAGED if w["band"] or w["kind"] == "bruise" else Body.HEAL) * resting * delta
+		w["sev"] -= (Body.HEAL_BANDAGED if w["band"] or w["kind"] == "bruise" else Body.HEAL) * resting * perk_f("heal_speed", 1.0) * delta
 		if w["sev"] <= 0.0:
 			wounds.erase(id)
 	if hunger >= 99.0 and health > 10.0:
@@ -3877,8 +3913,17 @@ func from_save(d: Dictionary) -> void:
 	skills.clear()
 	for id: String in d.get("skills", []):
 		skills[id] = true
+	var had: Dictionary = d.get("tree_level", {})
+	var old: Array = Skills.HEIRS.keys().filter(func(t: String) -> bool: return not had.has(t))
+	for key: String in ["tree_level", "tree_xp", "tree_points"]:
+		Skills.inherit(d.get(key, {}))
 	for tree: String in tree_level:
 		tree_level[tree] = int(d.get("tree_level", {}).get(tree, 0))
 		tree_xp[tree] = float(d.get("tree_xp", {}).get(tree, 0.0))
 		tree_points[tree] = int(d.get("tree_points", {}).get(tree, 0))
+	# 갈래가 나뉘기 전의 저장: 레벨은 그대로 물려받고, 아직 안 배운 만큼 포인트로 돌려받아요
+	for tree: String in old:
+		tree_points[tree] = maxi(0, tree_level[tree] - Skills.spent(tree, skills))
+	if "medic" in old:
+		tree_points["life"] = maxi(tree_points["life"], tree_level["life"] - Skills.spent("life", skills))
 	refresh_perks()

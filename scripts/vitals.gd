@@ -137,7 +137,7 @@ func on_wound(w: Dictionary, by: String, spare := 0.0) -> void:
 	if by != "zombie" or Difficulty.infect_pct <= 0 or randf() < spare:      # spare = 덧댄 감이 이빨을 막을 확률
 		return
 	if randf() < BITE[w["kind"]] * Difficulty.infect_pct / 100.0:
-		bite(w, randf() < CATCH * (0.15 if shield > 0.0 else 1.0) * pow(0.4, beaten))
+		bite(w, randf() < CATCH * p.perk_f("catch", 1.0) * (0.15 if shield > 0.0 else 1.0) * pow(0.4, beaten))
 
 
 func bite(w: Dictionary, sick: bool) -> void:
@@ -194,7 +194,7 @@ func update(delta: float) -> float:
 	if p.health < 10.0 and thirst < 99.0:
 		lost = 0.0
 	if infected:
-		antibody = minf(100.0, antibody + 100.0 / BODY_TIME * care() * delta)
+		antibody = minf(100.0, antibody + 100.0 / BODY_TIME * care() * p.perk_f("antibody", 1.0) * delta)
 		virus += 100.0 / VIRUS_TIME * (1.0 - FIGHT * antibody / 100.0) * delta
 		if virus <= 0.0:
 			infected = false
@@ -217,7 +217,7 @@ func _catch_cold(delta: float) -> void:
 	var freezing: bool = p.world.spell in ["cold", "blizzard"] and not p.sheltered()
 	if flu <= 0.0:
 		if p.wet > 50.0:
-			soaked += 100.0 / SOAKED * (p.wet - 30.0) / 70.0 * SOAK_SEASON[p.world.season] * (1.6 if freezing else 1.0) * delta
+			soaked += 100.0 / SOAKED * (p.wet - 30.0) / 70.0 * SOAK_SEASON[p.world.season] * p.perk_f("cold", 1.0) * (1.6 if freezing else 1.0) * delta
 		else:
 			soaked = maxf(0.0, soaked - 100.0 / 2400.0 * delta)
 		if soaked >= 100.0:
@@ -285,7 +285,7 @@ func _daily(delta: float) -> float:
 	belly = maxf(0.0, belly - delta)
 	drunk = maxf(0.0, drunk - 100.0 / SOBER_TIME * delta)
 	var hot := 1.35 if p.world.season == 1 and not p.sheltered() else 1.0
-	thirst = minf(100.0, thirst + 100.0 / THIRST_TIME * (0.5 if p.asleep else 1.0) * (1.5 if p.sprinting else 1.0) * (1.6 if belly > 0.0 else 1.0) * hot * p.world.heat * delta)
+	thirst = minf(100.0, thirst + 100.0 / THIRST_TIME * p.perk_f("thirst", 1.0) * (0.5 if p.asleep else 1.0) * (1.5 if p.sprinting else 1.0) * (1.6 if belly > 0.0 else 1.0) * hot * p.world.heat * delta)
 	# 이상한 날씨: 폭염에는 땡볕에서, 한파에는 젖은 채로 밖에 있으면 몸이 상해요. 먼지바람에는 기침이 나요.
 	var out_hp := 0.0
 	if not p.sheltered() and p.level <= 0:
@@ -536,9 +536,11 @@ func cut_off(part: String) -> void:
 		p.wounds.erase(id)
 		missing[id] = ""
 	p.wounds[part] = {"kind": "deep", "sev": 70.0, "bleed": 0.12, "band": true, "stump": true}
-	if randf() < 0.3:
+	var skill_k := p.perk_f("surgery", 1.0)
+	if randf() < 0.3 * skill_k:
 		p.wounds[part]["germ"] = 1.0
-	p.health = maxf(6.0, p.health - (20.0 if dull > 0.0 else 38.0))
+	p.gain_tree_xp("medic", 25.0)
+	p.health = maxf(6.0, p.health - (20.0 if dull > 0.0 else 38.0) * skill_k)
 	p.stamina = 0.0
 	p.exhausted = true
 	p.hurt_flash = 0.3
@@ -601,6 +603,7 @@ func attach(id: String) -> String:
 # ---------------------------------------------------------------- 약
 
 func use(id: String) -> String:
+	var dose := p.perk_f("dose", 1.0)
 	match id:
 		"disinfect", "poultice":
 			return clean("", id)
@@ -613,16 +616,16 @@ func use(id: String) -> String:
 				return "방독면을 써야 끼울 수 있다"
 			filter = FILTER_TIME
 		"antibiotic":
-			anti = ANTI_TIME
+			anti = ANTI_TIME * dose
 		"painkiller":
-			dull = DULL_TIME
-			pill = DULL_TIME
+			dull = DULL_TIME * dose
+			pill = dull
 		"booster":
 			if infected:
 				antibody = minf(100.0, antibody + 14.0)
 			shield = maxf(shield, 600.0)
 		"shield":
-			shield = SHIELD_TIME
+			shield = SHIELD_TIME * dose
 		"cure":
 			if infected:
 				virus = maxf(1.0, virus - 60.0)
@@ -631,10 +634,21 @@ func use(id: String) -> String:
 				shield = SHIELD_TIME * 2.0
 		_:
 			return ""
-	p.add_item(id, -1)
+	if id in ["filter", "cure"]:
+		p.add_item(id, -1)
+	else:
+		_spend(id)
+	if id != "filter":
+		p.gain_tree_xp("medic", 4.0)
 	Sfx.play("pickup")
 	return {"filter": "정화통을 돌려 끼웠다. 숨소리가 크게 들린다", "antibiotic": "항생제를 삼켰다", "painkiller": "아픈 데가 멀어지는 것 같다", "booster": "쓴 약을 삼켰다",
 		"shield": "예방약을 먹었다", "cure": "주사기를 허벅지에 꽂았다. 온몸이 불에 덴 듯 뜨겁다"}[id]
+
+
+## 약을 하나 써요. 손에 익으면 가끔 남아요 (기술 "약 아끼기")
+func _spend(id: String) -> void:
+	if randf() >= p.perk_f("med_save", 0.0):
+		p.add_item(id, -1)
 
 
 ## 상처를 소독해요. part가 비어 있으면 가장 많이 곪은 곳부터
@@ -651,11 +665,13 @@ func clean(part: String, with := "") -> String:
 		return "소독할 상처가 없다"
 	if p.stuff.get(with, 0) <= 0:
 		return "소독약이 없다"
-	p.add_item(with, -1)
-	p.gain_tree_xp("life", 5.0)
+	_spend(with)
+	p.gain_tree_xp("medic", 5.0)
 	Sfx.play("pickup")
 	if with == "poultice":                # 약초는 덜 듣지만 상처도 조금 아물려요
 		p.wounds[part]["germ"] = maxf(0.0, p.wounds[part].get("germ", 0.0) - 45.0)
+		if p.perk_f("herbal", 0.0) > 0.0:
+			p.wounds[part].erase("germ")
 		p.wounds[part]["sev"] *= 0.92
 		return "%s 찧은 약초를 붙였다. 시원하다" % (Body.PARTS[part]["name"] + "에")
 	p.wounds[part].erase("germ")

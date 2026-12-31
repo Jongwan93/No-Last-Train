@@ -31,8 +31,8 @@ var _view: Control
 var _far: ImageTexture              # 굵은 그림
 var _full: Image                    # 온 땅을 다 그린 것 (한 번만 만들어요)
 var _rails: Array[PackedVector2Array] = []      # 지상 철길 (railway.gd의 sketch)
-var _near := {}                     # 도시 번호 → ImageTexture (만드는 중이면 null)
-var _jobs := {}                     # 도시 번호 → 일꾼 번호
+var _near := {}                     # 도시 번호 (_slot) → ImageTexture (만드는 중이면 null)
+var _jobs := {}                     # 도시 번호 (_slot) → 일꾼 번호
 var _drag := false
 var _stale := true
 var _first := true
@@ -122,19 +122,26 @@ func _masked() -> Image:
 	return out
 
 
+## 둘레를 넓혀 그린 지도는 새로 그려야 해서, 도시 번호에 둘레를 더해 구별해요
+func _slot(town: int) -> int:
+	return town + maps.rim(town) * 1000
+
+
 ## 도시 하나를 자세히. 다른 일꾼이 그려요 (plan은 읽기만 해요)
-func _detail(town: int) -> void:
-	var land := maps.land(town)
+func _detail(slot: int) -> void:
+	var town := slot % 1000
+	var extra := slot / 1000
+	var land := maps.land(town, extra)
 	var img := Image.create(land.size.x * FINE, land.size.y * FINE, true, Image.FORMAT_RGBA8)
 	for y in land.size.y:
 		for x in land.size.x:
 			var key := land.position + Vector2i(x, y)
-			if maps.covers(town, key):
+			if maps.covers(town, key, extra):
 				paint_sector(world.plan, img, Vector2i(x, y) * FINE, key)
 			elif world.plan.has(key):
 				img.fill_rect(Rect2i(Vector2i(x, y) * FINE, Vector2i(FINE, FINE)), Color(_full.get_pixelv(key), 0.0))      # 안 비치지만, 줄여 볼 때 가장자리에 검은 금이 안 가게
 	img.generate_mipmaps()
-	_near[town] = img
+	_near[slot] = img
 
 
 static func paint_sector(plan: Region, img: Image, at: Vector2i, key: Vector2i) -> void:
@@ -245,13 +252,14 @@ func _paint() -> void:
 		var land := Rect2(maps.land(i))
 		if not room.intersects(to * land):
 			continue
-		if not _near.has(i):
+		var slot := _slot(i)
+		if not _near.has(slot):
 			if _jobs.size() < 2:
-				_near[i] = null
-				_jobs[i] = WorkerThreadPool.add_task(_detail.bind(i))
+				_near[slot] = null
+				_jobs[slot] = WorkerThreadPool.add_task(_detail.bind(slot))
 			continue
-		if not _jobs.has(i) and _near[i] is ImageTexture:
-			v.draw_texture_rect(_near[i], land, false)
+		if not _jobs.has(slot) and _near[slot] is ImageTexture:
+			v.draw_texture_rect(_near[slot], land, false)
 	_paint_ways(plan)
 	_paint_rails(plan)
 	if underground != null and not underground.pipes.is_empty():

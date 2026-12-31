@@ -310,6 +310,7 @@ func _bitten_acts(c: Dictionary, ask: Forts.FortAsk) -> Array:
 			player.add_item(cure, -1)
 			if cure == "booster":
 				player.add_item("antibiotic", -1)
+			player.gain_tree_xp("medic", 20.0)
 			feel("proud", 34.0, "약을 다 먹을 때까지 형이 동생 코를 잡아 줬다")
 			finish("bitten")
 			after(2, "bitten_cured", c)
@@ -971,6 +972,7 @@ func _surrender_acts(ask: CaseAsk) -> Array:
 	if player.bandages > 0:
 		out.append(["붕대를 감아 주고 보내기", func() -> void:
 			player.bandages -= 1
+			player.gain_tree_xp("medic", 8.0)
 			feel("proud", 14.0, "손이 떨려서 매듭은 내가 묶어 줬다")
 			feel("doubt", 10.0, "보내 준 사람이 어느 쪽으로 갔는지 자꾸 보게 된다")
 			end.call(3, 0.85, "왜 이렇게까지 해? …이름이 뭐야. 아니, 됐어. 얼굴 봤으니까")])
