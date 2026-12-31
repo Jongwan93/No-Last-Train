@@ -27,9 +27,32 @@ func pages(m) -> void:
 			for text in [T.city_text("c%d%d" % [i, k]), T.town_text(i, k)]:
 				all[text] = true
 				if text.contains("%s") or not text.contains("\n"): ok(false, "filled in: " + text)
-		ok(T.city_text("c%d2" % i).contains(m.world.plan.labs[i]["name"]) and T.town_text(i, 2).contains("옷장"), "the paper names the village, the last page the wardrobe")
+		ok(range(3).all(func(k): return not T.city_text("c%d%d" % [i, k]).contains(m.world.plan.labs[i]["name"])) and T.town_text(i, 2).contains("옷장"), "no page names the village, the last one the wardrobe")
 		ok(T.town_keys(i).size() == 3 and T.town_keys(i) == T.town_keys(i), "three streets in %s" % m.world.plan.labs[i]["name"])
 	ok(all.size() == 30, "thirty different pages"); print(T.city_text("bee")); print(T.city_text("c00")); print(T.town_text(1, 1))
+
+## 찾기 어렵지만 풀 수는 있어요: 방향 셋을 겹치면 마을이 몇 곳으로 좁혀지고, 허름한 집은 진짜보다 가짜가 많아요
+func hard(m) -> void:
+	var T: Trail = m.trail; var w = m.world; var was: Region = w.plan
+	for sd in [777, 5, 31]:
+		var p := Region.new(sd); w.plan = p; var left := []; var lucky := 0; var shacks := 0; var same := 0
+		for l in p.labs:
+			var at := Vector2i(p.towns[l["town"]]["x"], p.towns[l["town"]]["y"]); var n := 0
+			for t in p.towns:
+				if int(t["rank"]) == 0 and range(3).all(func(k): var c := T.city_by(at, T.third_city(at) if k == 2 else k); var o := Vector2i(c["x"], c["y"]); return Trail.way(o, Vector2i(t["x"], t["y"])) == Trail.way(o, at)): n += 1
+			left.append(n); var side := Trail.way(at, l["key"]); var near := 0
+			for k in p.sites:
+				if p.sites[k] == "hovel" and k != l["key"] and Vector2(k - at).length() < int(p.towns[l["town"]]["r"]) + 12.0: near += 1; same += int(Trail.way(at, k) == side and Vector2(k - at).length() < int(p.towns[l["town"]]["r"]) + 4.0)
+			ok(near >= 1, "%s: other shabby houses nearby (%d)" % [l["name"], near])
+		for y in Region.SH: for x in Region.SW:
+			var k := Vector2i(x, y); if p.kind_at(k) != Region.WILD and not p.places.has(k) and int(p.town_at(k).get("rank", 0)) > 0 and posmod(hash([p.seed, x, y, "trail"]), 100) < Trail.LUCK: lucky += 1
+		for k in p.sites: shacks += int(p.sites[k] == "hovel")
+		ok(left.min() >= 1 and left.max() <= 4, "seed %d: the bearings leave %s villages" % [sd, left]); ok(shacks >= 20 and same == 0, "%d shabby houses, five of them real" % shacks); ok(lucky >= 30, "%d streets where a page may lie" % lucky)
+	w.plan = was
+	# 가짜 집: 옷장을 들어내도 마룻바닥뿐
+	for k in was.sites:
+		if was.sites[k] == "hovel" and Lab.over(was, k) < 0:
+			await go(m, k); var trap: Vector2i = Lab.hovel_plan(k)["trap"]; ok(w.furniture.get(trap, {}).get("type", "") == "wardrobe" and w.place_name(m.player.position) == "", "the same wardrobe"); w.take_furniture(trap); await wait(0.7); ok(w.thing_at(trap).get("id", "") != "labtrap" and m.underground.labs.opened.is_empty(), "and nothing under it"); break
 
 ## 큰 도시: 책과 책상 곁에 놓인 신문과 잡지와 논문. 셋이 모이면 마을을 알아요
 func city(m) -> void:
@@ -46,11 +69,12 @@ func city(m) -> void:
 						var id: String = m.world.thing_at(got[0])["trail"]; ok(m.world.is_indoor(got[0]) and m.world.walkable(got[0], 0), "on a floor indoors: %s" % id)
 	ok(found >= 4, "%d pages in %d streets" % [found, seen])
 	T.read.clear(); T.towns.clear(); m.player.stuff.erase("scraps")
-	T.note({"trail": "c10"}); ok(m.player.get_item("scraps") == 1 and T.marks().is_empty(), "one page is only a page"); T.note({"trail": "c12"}); ok(T.next_clue(Vector2i(9, 9)) == "bee", "the third page is about bees")
-	T.note({"trail": "bee"}); ok(T.marks().size() == 1 and T.marks()[0][1] == "벌통이 있는 숲", "the wood goes on the map"); T.note({"trail": "c11"}); ok(T.towns.has(1) and T.marks().size() == 2, "three pages, one village")
-	var one := {"trail": "c10", "text": "x"}; T.note(one); ok(one["seen"] and T.read.size() == 4, "reading twice changes nothing")
+	T.note({"trail": "c10"}); ok(m.player.get_item("scraps") == 1 and T.marks().is_empty(), "one page is only a page"); T.note({"trail": "c12"}); T.note({"trail": "c11"}); ok(T.towns.has(1) and T.marks().is_empty(), "three pages, and still nothing on the map"); ok(m.refuge.call_out() == "", "no voice yet")
+	for id in ["c00", "c01", "c20"]: T.note({"trail": id})
+	ok(T.next_clue(Vector2i(9, 9)) == "bee", "the seventh page is about bees"); T.note({"trail": "bee"}); ok(T.marks().is_empty() and m.refuge.call_out() != "", "the wood is only a word, and a voice on the air")
+	var one := {"trail": "c10", "text": "x"}; T.note(one); ok(one["seen"] and T.read.size() == 7, "reading twice changes nothing")
 	print(Items.use(m.player, "scraps")); ok(m.ask is Trail.ScrapAsk and m.ask.text().contains("넘겨"), "the clippings"); var was: String = m.ask.text(); m.ask.turned(1); ok(m.ask.text() != was, "turn the page"); m.close_text()
-	var d: Dictionary = JSON.parse_string(JSON.stringify(T.to_save())); T.read = {}; T.towns = {}; T.from_save(d); ok(T.read.size() == 4 and T.towns.has(1), "remembered")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(T.to_save())); T.read = {}; T.towns = {}; T.from_save(d); ok(T.read.size() == 7 and T.towns.has(1), "remembered")
 
 ## 그 마을: 글 세 장과 카드를 목에 건 군인. 다 읽으면 옷장을 밀 줄 알아요
 func town(m) -> void:
@@ -63,9 +87,9 @@ func town(m) -> void:
 			var c: Vector2i = w.cell_of(men[0].position); T.arrive(keys[0]); ok(m.zombies.get_children().filter(func(z): return z.has_meta("card")).size() == 1, "only one")
 			men[0].hurt(999.0, m.player.position); await wait(0.1); ok(w.loot.keys().any(func(q): return Vector2(q.x - c.x, q.y - c.y).length() < 3.0 and w.loot[q]["items"].has("labcard")) and T.carded.has(0), "drops it")
 		pick_up(m, got[0])
-	ok(m.underground.labs.sure.has(0) and T.marks().any(func(e): return e[1] == "허름한 집"), "I know the house")
+	ok(m.underground.labs.sure.has(0) and T.marks().is_empty(), "I know what to look for, not where")
 	var key: Vector2i = w.plan.labs[0]["key"]; await go(m, key); await wait(0.6); var trap: Vector2i = Lab.hovel_plan(key)["trap"]
-	ok(m.underground.labs.loose(trap), "and which wardrobe"); clear_out(m); T.arrive(keys[0]); ok(m.zombies.get_children().filter(func(z): return z.has_meta("card")).is_empty(), "the soldier stays dead")
+	ok(m.underground.labs.loose(trap), "and which wardrobe"); w.take_furniture(trap); await wait(0.7); ok(T.marks().size() == 1 and T.marks()[0][1] == "허름한 집", "found, and on the map"); clear_out(m); T.arrive(keys[0]); ok(m.zombies.get_children().filter(func(z): return z.has_meta("card")).is_empty(), "the soldier stays dead")
 
 ## 세 사람의 집
 func house(m) -> void:
@@ -84,6 +108,7 @@ func house(m) -> void:
 	a = talk.call(0); p.add_item("labdisk", 1); a.pressed(1, false); print(a.line); var cure := -1
 	for i in 5: if w.plan.labs[i]["cure"]: cure = i
 	ok(R.step == 4 and m.underground.labs.sure.has(cure) and a.line.contains(w.plan.labs[cure]["name"]), "the one that matters")
+	var kept: Array = m.trail.read.keys().filter(func(id): return id[0] == "h"); ok(kept.size() == 4 and kept.all(func(id): return m.trail.city_text(id).contains("들은 말")) and m.trail.city_text(kept[3]).contains(w.plan.labs[cure]["name"]), "written down"); print(m.trail.city_text(kept[3])); ok(m.trail.marks().all(func(e): return e[1] == "로웬 박사의 집"), "but not on the map")
 	for i in 3:
 		a = talk.call(i); a.pressed(1, false); var was: String = a.line; p.add_item("dawn", 1); a.pressed(1, false); ok(a.line != was, "about the cure"); p.add_item("dawn", -1)
 		for k in 5: a.pressed(2, false)

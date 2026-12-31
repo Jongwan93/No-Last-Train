@@ -1,28 +1,30 @@
 class_name Trail
 extends Node
 ## 지하 연구소(lab.gd)로 이어지는 단서들.
-##   큰 도시   서점과 사무실과 병원에 떨어져 있는 신문, 잡지, 논문. 연구소마다 셋이고, 셋을 다 읽으면 어느 마을인지 알아요
-##   그 마을   집과 가게에 흩어진 글 셋. 다 읽으면 허름한 집과 옷장이 어디인지 알아요 (labs.gd의 sure)
+##   큰 도시   서점과 사무실과 병원에 아주 드물게 떨어져 있는 신문, 잡지, 논문. 연구소마다 셋이고, 저마다 다른 도시에서 본 방향을 알려 줘요.
+##             마을의 이름은 어디에도 없어요. 지도를 펴고 방향 셋을 겹쳐 봐야 해요
+##   그 마을   집과 가게에 흩어진 글 셋. 목에 검은 카드를 건 군인, 허름한 집의 방향, 옷장. 다 읽으면 옷장을 밀 줄 알아요 (labs.gd의 sure)
+## 지도에는 직접 찾아낸 곳만 적혀요. 마을 곁에는 뚜껑이 없는 똑같은 집도 있어요 (lab.gd의 decoys).
 ##   꿀벌 이야기   달아난 연구원들이 숨은 집으로 이어져요 (refuge.gd)
 ## 글은 그 구역이 올라올 때 아직 안 읽은 것으로 놓고, 다른 데서 이미 읽은 것이면 안 읽은 것으로 바꿔 둬요. 읽은 것은 오려서 모아 둬요 (소지품의 "오려 둔 글").
 
-## 연구소의 성격(theme)마다 [신문, 잡지, 논문]. 신문은 가까운 도시에서 본 방향, 잡지는 다른 도시에서 본 방향, 논문은 마을의 이름을 알려 줘요
+## 연구소의 성격(theme)마다 [신문, 잡지, 논문]. 신문은 가장 가까운 도시, 잡지는 둘째로 가까운 도시, 논문은 후보를 가장 많이 줄여 주는 또 다른 도시에서 본 방향이에요
 const CITY := [
 	["그레이하버 저널 6면\n\n작은 마을이 도시 하나만큼 전기를 쓴다\n\n전력 회사는 계기가 고장 났다고 했다. 세 번 갈았는데 세 번 다 같았다.\n%s에서 %s으로 한참 떨어진 마을이다.\n이름은 싣지 말라는 전화를 받았다.",
 		"월간 정원사. 독자의 편지\n\n비료 트럭이 밤에만 옵니다. 온실은 한 채도 없는데 말이에요.\n빈집 마당에는 한겨울에도 꽃이 핍니다. 벌은 한 마리도 앉지 않아요.\n\n편지에 찍힌 소인은 %s의 %s에 있는 우체국 것이다.",
-		"식물 세포의 끝없는 분열에 대하여. 로웬 외 넷\n\n시들지 않는 조직은 빛이 없어도 자란다. 심는 대상은 가리지 않는다.\n\n감사의 말. 땅 밑을 빌려준 %s에 감사드린다.\n주민들은 아직 이 사실을 모른다."],
+		"식물 세포의 끝없는 분열에 대하여. 로웬 외 넷\n\n시들지 않는 조직은 빛이 없어도 자란다. 심는 대상은 가리지 않는다.\n\n감사의 말. 땅 밑을 빌려준, %s에서 %s으로 가면 있는 작은 마을에 감사드린다.\n주민들은 아직 이 사실을 모른다."],
 	["그레이하버 저널 사회면\n\n가축 실은 트럭 또 사라져\n\n이번 달에만 열한 대. 마지막으로 찍힌 곳은 모두 %s의 %s 길목이다.\n경찰은 그 앞에 작은 마을 하나밖에 없다며 수색을 접었다.",
 		"주말 사냥꾼 12월호\n\n이상한 발자국 사진을 받았습니다.\n곰만 한데 발가락이 다섯이고, 두 발로 서서 달렸습니다.\n%s에서 %s으로 가다 나오는 마을의 정육점 주인이 보내 주셨습니다.\n그 뒤로 전화를 안 받으십니다.",
-		"포유류의 회복 한계. 로웬 외 셋\n\n숨이 멎은 개체 마흔 가운데 서른아홉이 여섯 시간 안에 일어섰다.\n나머지 하나는 찾지 못했다.\n\n감사의 말. 짐승을 내준 %s의 농가들에 감사드린다. 돌려주지 못해 미안하다."],
+		"포유류의 회복 한계. 로웬 외 셋\n\n숨이 멎은 개체 마흔 가운데 서른아홉이 여섯 시간 안에 일어섰다.\n나머지 하나는 찾지 못했다.\n\n감사의 말. 짐승을 내준 농가들에 감사드린다. 돌려주지 못해 미안하다.\n농가들의 주소는 모두 %s에서 %s이다."],
 	["그레이하버 저널 건강면\n\n무료 임상 시험, 돌아온 사람이 없다\n\n지원자 예순 명의 가족이 병원을 찾았지만 병원은 처음부터 없었다.\n버스는 %s에서 %s으로 떠났다고 한다.",
 		"당신의 건강. 기적의 치료 특집\n\n말기 환자 여러분, 아직 늦지 않았습니다. 재워 드리고 먹여 드립니다.\n%s에서 %s 방향, 조용한 마을입니다. 밤에 우는 소리가 나도 놀라지 마십시오.\n\n마지막 줄은 누가 까맣게 칠해 놓았다.",
-		"사망 이후의 언어 기능. 로웬 외 여섯\n\n환자 7호는 죽은 지 이틀째에 자기 이름을 말했다. 11호는 우리 이름을 말했다.\n\n감사의 말. 침대를 내어 준 %s에 감사드린다. 빈 침대는 이제 없다."],
+		"사망 이후의 언어 기능. 로웬 외 여섯\n\n환자 7호는 죽은 지 이틀째에 자기 이름을 말했다. 11호는 우리 이름을 말했다.\n\n감사의 말. 침대를 내어 준 마을에 감사드린다. 빈 침대는 이제 없다.\n마을은 %s에서 %s이라고만 적어 둔다."],
 	["그레이하버 저널 2면\n\n국방부, 지도에 없는 도로를 닦다\n\n공사는 %s의 %s에서 멈췄다. 그 끝에는 작은 마을뿐이다.\n국방부는 도로가 없다고 했다. 기자가 서 있는 그 도로가.",
 		"총과 사람 가을호\n\n이름 없는 총의 소문\n\n탄피가 없고, 벽 뒤를 쏘고, 얼리기도 한다는 총 이야기입니다.\n술집에서 떠들던 군인은 %s에서 %s으로 가는 버스를 탔습니다. 다음 주에도 떠들기로 했는데 안 왔습니다.",
-		"물리지 않는 섬유에 대하여. 저자 이름은 지워져 있다\n\n이빨 이천 번을 견뎠다. 안에 든 것은 한 번도 다치지 않았다.\n무엇이 들어 있었는지는 적지 않는다.\n\n감사의 말. 소음을 참아 준 %s 주민들께 감사드린다."],
+		"물리지 않는 섬유에 대하여. 저자 이름은 지워져 있다\n\n이빨 이천 번을 견뎠다. 안에 든 것은 한 번도 다치지 않았다.\n무엇이 들어 있었는지는 적지 않는다.\n\n감사의 말. 소음을 참아 준 주민들께 감사드린다.\n시험장은 %s에서 %s으로 간 곳에 있었다. 더는 적지 않는다."],
 	["그레이하버 저널 문화면\n\n도서관 다섯 곳에서 같은 책이 사라졌다\n\n모두 죽지 않는 세포에 관한 책이다. 빌려 간 사람의 주소는 다 같았다.\n%s에서 %s으로 가면 있는 마을. 그 주소에는 빈터만 있다.",
 		"퍼즐과 암호 9월호. 이달의 정답자 없음\n\n이번 문제는 라디오에서 받아 적은 숫자였습니다. 저희도 답을 모릅니다.\n전파를 재 보니 %s의 %s 땅속에서 나왔습니다. 땅속에서요.",
-		"기억의 보존과 복제. 로웬 외 둘\n\n사람은 잊지만 기록은 잊지 않는다. 그래서 사람을 기록으로 옮기기로 했다.\n열두 명을 옮겼다. 열두 명이 지금도 문을 열어 달라고 한다.\n\n감사의 말. 서늘한 지하를 내준 %s에 감사드린다."],
+		"기억의 보존과 복제. 로웬 외 둘\n\n사람은 잊지만 기록은 잊지 않는다. 그래서 사람을 기록으로 옮기기로 했다.\n열두 명을 옮겼다. 열두 명이 지금도 문을 열어 달라고 한다.\n\n감사의 말. 서늘한 지하를 내준 마을에 감사드린다.\n찾아올 사람을 위해 적는다. %s에서 %s."],
 ]
 
 ## 마을에 흩어진 글 [수상한 사람들, 허름한 집의 방향, 옷장]. 가운데 글에만 방향이 들어가요
@@ -48,7 +50,8 @@ const BEES := "계간 양봉. 할머니의 벌통\n\n%s에서 %s으로, 길이 �
 ## 신문이나 책이 있을 법한 곳. 앞의 것일수록 먼저 봐요
 const SHELVES: Array[String] = ["magazines", "bookisland", "bookshelf", "cubicle", "desk", "reception", "register", "lectern", "schooldesk", "table", "cafetable", "bed"]
 const READERS: Array[String] = ["bookstore", "office", "academy", "school", "hospital", "clinic", "unimain", "unicancer", "pcbang", "cafe", "convenience", "bank", "department", "mall", "hotel", "townhall", "library", "cityhall", "post"]
-const LUCK := 17                       # 글 읽을 만한 건물이 있는 구역 백 곳 가운데 이만큼에 하나씩
+const LUCK := 4                        # 글 읽을 만한 건물이 있는 구역 백 곳 가운데 이만큼에 하나씩
+const BEES_AT := 6                     # 이만큼 읽었는데도 꿀벌 이야기를 못 봤으면 다음은 꼭 그것이에요
 
 var main: Node
 var world: WorldMap
@@ -102,11 +105,11 @@ func _in_city(key: Vector2i) -> void:
 		_put(at, id, city_text(id))
 
 
-## 이 구역에 놓을, 아직 안 읽은 글. 두 장을 읽었으면 다음은 꼭 꿀벌 이야기예요
+## 이 구역에 놓을, 아직 안 읽은 글
 func next_clue(key: Vector2i) -> String:
 	var left: Array[String] = []
 	if not read.has("bee"):
-		if read.size() >= 2:
+		if pages() >= BEES_AT:
 			return "bee"
 		left.append("bee")
 	for i in labs().size():
@@ -115,6 +118,11 @@ func next_clue(key: Vector2i) -> String:
 			if not read.has(id):
 				left.append(id)
 	return left[posmod(hash([key.x, key.y, world.plan.seed]), left.size())] if not left.is_empty() else ""
+
+
+## 큰 도시에서 읽은 글의 수
+func pages() -> int:
+	return read.keys().filter(func(id: String) -> bool: return id[0] == "c").size()
 
 
 ## 마을의 구역들 가운데 글이 있는 세 곳
@@ -217,7 +225,30 @@ func city_by(key: Vector2i, n: int) -> Dictionary:
 	return all[mini(n, all.size() - 1)]
 
 
+## 논문에 적힐 도시의 차례: 앞의 두 방향으로도 남는 마을을 가장 많이 걸러 내는, 되도록 가까운 도시
+func third_city(at: Vector2i) -> int:
+	var left: Array[Vector2i] = []
+	for t in world.plan.towns:
+		if int(t["rank"]) == 0:
+			left.append(Vector2i(t["x"], t["y"]))
+	var from := func(k: int) -> Vector2i: return Vector2i(city_by(at, k)["x"], city_by(at, k)["y"])
+	for k in 2:
+		var c: Vector2i = from.call(k)
+		left = left.filter(func(v: Vector2i) -> bool: return way(c, v) == way(c, at))
+	var best := 2
+	var least := left.size() + 1
+	for k in range(2, 14):
+		var c: Vector2i = from.call(k)
+		var n := left.filter(func(v: Vector2i) -> bool: return way(c, v) == way(c, at)).size()
+		if n < least:
+			least = n
+			best = k
+	return best
+
+
 func city_text(id: String) -> String:
+	if id[0] == "h":                       # 연구원들에게 들은 말
+		return main.refuge.recall(int(id[1]), int(id[2]))
 	if id == "bee":
 		var c := city_by(world.plan.refuge, 0)
 		return BEES % [c["name"], way(Vector2i(c["x"], c["y"]), world.plan.refuge)]
@@ -227,9 +258,7 @@ func city_text(id: String) -> String:
 	var t: Dictionary = world.plan.towns[one["town"]]
 	var at := Vector2i(t["x"], t["y"])
 	var text: String = CITY[int(one["theme"])][k]
-	if k == 2:
-		return text % one["name"]
-	var city := city_by(at, k)
+	var city := city_by(at, third_city(at) if k == 2 else k)
 	return text % [city["name"], way(Vector2i(city["x"], city["y"]), at)]
 
 
@@ -255,15 +284,15 @@ func note(t: Dictionary) -> void:
 	if player.get_item("scraps") < 1:
 		player.add_item("scraps", 1)
 	if id == "bee":
-		player.message.emit("벌통이 있는 숲을 지도에 적어 두었다")
+		player.message.emit("꿀벌 이야기를 오려 두었다. 숲이라는 말에 볼펜으로 밑줄이 그어져 있다")
 		return
 	var i := int(id[1])
 	if id[0] == "c" and not towns.has(i) and _all("c", i):
 		know_town(i)
-		player.message.emit("세 글이 모두 한 마을을 가리킨다. 지도에 적어 두었다")
+		player.message.emit("세 글이 한 마을을 이야기하는 것 같다. 방향을 겹쳐 보면 어디인지 짚을 수 있을지도 모른다")
 	elif id[0] == "t" and _all("t", i):
 		know_house(i)
-		player.message.emit("허름한 집, 구석의 옷장. 어디인지 알겠다. 지도에 적어 두었다")
+		player.message.emit("허름한 집, 구석의 옷장. 무엇을 찾아야 하는지 알겠다")
 
 
 func _all(what: String, i: int) -> bool:
@@ -279,21 +308,21 @@ func know_house(i: int) -> void:
 	main.underground.labs.sure[i] = true
 
 
-## 지도에 적어 둔 자리
+## 연구원들에게 들은 말도 오려 둔 글 사이에 적어 둬요 (refuge.gd)
+func heard(n: int, i: int) -> void:
+	read["h%d%d" % [n, i]] = read.size()
+	if player.get_item("scraps") < 1:
+		player.add_item("scraps", 1)
+
+
+## 지도에 적힌 자리: 직접 찾아낸 곳뿐이에요
 func marks() -> Array:
 	var out := []
-	for i: int in towns:
-		if i >= labs().size():
-			continue
-		var one := labs()[i]
-		if main.underground.labs.sure.has(i):
-			var key: Vector2i = one["key"]
-			out.append([Vector2(key * 64 + Vector2i(32, 32)), "허름한 집"])
-		else:
-			var t: Dictionary = world.plan.towns[one["town"]]
-			out.append([Vector2(Vector2i(t["x"], t["y"]) * 64 + Vector2i(32, 32)), "글이 가리키는 마을"])
-	if read.has("bee") and not labs().is_empty():
-		out.append([Vector2(world.plan.refuge * 64 + Vector2i(32, 32)), "로웬 박사의 집" if main.refuge.met else "벌통이 있는 숲"])
+	for i: int in main.underground.labs.opened:
+		if i < labs().size():
+			out.append([Vector2(Vector2i(labs()[i]["key"]) * 64 + Vector2i(32, 32)), "허름한 집"])
+	if main.refuge.met and not labs().is_empty():
+		out.append([Vector2(world.plan.refuge * 64 + Vector2i(32, 32)), "로웬 박사의 집"])
 	return out
 
 

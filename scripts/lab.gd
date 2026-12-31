@@ -157,8 +157,29 @@ static func claim(plan: Region) -> void:
 	homes.assign(plan.labs.map(func(l: Dictionary) -> Vector2i: return l["key"]))
 
 
+## 뚜껑이 없는 허름한 집들. 겉모습도 방 안의 옷장도 똑같아서, 낡은 집만 찾아다녀서는 어느 것이 진짜인지 몰라요.
+## 연구소가 있는 마을 곁에는 다른 방향으로 둘, 나머지 작은 마을 곁에는 셋 가운데 둘꼴로 하나씩. 다른 자리를 다 잡은 뒤에 놓아서 아무것도 안 밀려나요
+static func decoys(plan: Region) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([plan.seed, "decoys"])
+	for t in plan.towns.size():
+		var town: Dictionary = plan.towns[t]
+		if int(town["rank"]) > 0 or plan.labs.is_empty():
+			continue
+		var at := Vector2i(town["x"], town["y"])
+		var ways := {}
+		for l in plan.labs:
+			if int(l["town"]) == t:
+				ways[Trail.way(at, l["key"])] = true
+		for n in 2 if not ways.is_empty() else int(rng.randf() < 0.67):
+			var key := _lot(plan, town, rng, ways)
+			if key.x >= 0:
+				plan.sites[key] = "hovel"
+				ways[Trail.way(at, key)] = true
+
+
 ## 허름한 집을 놓을 자리: 마을 가장자리에서 한두 구역 떨어진, 길도 물도 없는 빈 땅
-static func _lot(plan: Region, town: Dictionary, rng: RandomNumberGenerator) -> Vector2i:
+static func _lot(plan: Region, town: Dictionary, rng: RandomNumberGenerator, taken := {}) -> Vector2i:
 	var from := Vector2i(town["x"], town["y"])
 	var r := int(town["r"])
 	for d in range(r + 1, r + 9):
@@ -166,7 +187,7 @@ static func _lot(plan: Region, town: Dictionary, rng: RandomNumberGenerator) -> 
 		for y in range(-d, d + 1):
 			for x in range(-d, d + 1):
 				var key := from + Vector2i(x, y)
-				if maxi(absi(x), absi(y)) == d and _free(plan, key):
+				if maxi(absi(x), absi(y)) == d and _free(plan, key) and (taken.is_empty() or not taken.has(Trail.way(from, key))):
 					some.append(key)
 		if not some.is_empty():
 			return some[rng.randi_range(0, some.size() - 1)]
@@ -548,7 +569,7 @@ static func hovel_plan(key: Vector2i) -> Dictionary:
 
 
 ## 다 쓰러져 가는 외딴집. 뚜껑은 구석의 옷장 밑에 있어요 (labs.gd가 옷장이 치워졌는지 봐요)
-static func lay_hovel(s: Sector, rng: RandomNumberGenerator, one: Dictionary) -> void:
+static func lay_hovel(s: Sector, rng: RandomNumberGenerator) -> void:
 	var p := hovel_plan(s.key)
 	var o: Vector2i = p["rect"].position
 	var r: Rect2i = p["house"]
@@ -565,7 +586,7 @@ static func lay_hovel(s: Sector, rng: RandomNumberGenerator, one: Dictionary) ->
 	for q: Array in yard:
 		var more := {"n": rng.randi_range(0, Traces.THINGS[q[0]]["var"] - 1)} if Traces.THINGS[q[0]].has("var") else {}
 		Traces.put(s, o + Vector2i(q[1], q[2]), q[0], 0, more)
-	Traces.put(s, o + Vector2i(10, 16), "board", 0, {"text": HOVEL_SIGNS[posmod(hash(one["name"]), HOVEL_SIGNS.size())]})
+	Traces.put(s, o + Vector2i(10, 16), "board", 0, {"text": HOVEL_SIGNS[posmod(hash([s.key.x, s.key.y, "sign"]), HOVEL_SIGNS.size())]})
 	s._add_vehicle(rng, "pickup", o + Vector2i(19, 16), 0.3, 1.0)
 
 

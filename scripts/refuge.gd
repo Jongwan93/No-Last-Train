@@ -4,7 +4,7 @@ extends Node
 ##   로웬   바이러스를 만든 박사      하나   요람의 조수      이든   문과 전기를 보던 기사
 ## 셋은 할머니가 벌을 달래던 연기로 좀비가 싫어하는 기피제를 만들었고, 그 통을 사람들이 사는 곳마다 보냈어요.
 ## 그래서 요새와 산장과 이 집의 둘레에는 좀비가 다가오지 못해요 (world.gd의 kept_out). 세 사람은 다치지 않아요: 이야기가 여기서 끊기면 안 되니까요.
-## 부탁을 차례로 들어주면 연구소가 있는 마을, 검은 출입증, 허름한 집, 치유약이 있는 연구소를 차례로 알려 줘요.
+## 부탁을 차례로 들어주면 연구소가 있는 마을, 검은 출입증, 허름한 집, 치유약이 있는 연구소를 차례로 말로 알려 줘요. 지도에는 안 적히고 들은 말만 남아요 (trail.gd의 heard).
 
 const NAMES: Array[String] = ["로웬", "하나", "이든"]
 const COATS: Array[Color] = [Color("e6e3da"), Color("b9d2cc"), Color("5c6470")]
@@ -195,6 +195,7 @@ func _reward(n: int) -> String:
 			if i < 0:
 				return "마을은 벌써 다 찾아냈군요. 그럼 카드가 있어야 해요. 이든한테 물어봐요."
 			t.know_town(i)
+			t.heard(1, i)
 			return "우리끼리 부르던 이름은 %s. %s 밑에 있어요.\n마을 사람들은 끝까지 몰랐어요. 알았던 사람은 글을 남겼을지도 모르고요." % [Lab.NAMES[t.labs()[i]["theme"]], t.labs()[i]["name"]]
 		2:
 			player.add_item("labcard", 1)
@@ -202,6 +203,7 @@ func _reward(n: int) -> String:
 			if i < 0:
 				return "첫 문은 이 검은 카드로 열려요. 다섯 군데가 다 같아요."
 			t.know_town(i)
+			t.heard(2, i)
 			return "첫 문은 이 검은 카드로 열려요. 다섯 군데가 다 같아요.\n그중 하나는 %s 밑이고요. 내가 전기를 끌어 준 데예요." % t.labs()[i]["name"]
 		3:
 			player.add_item("booster", 2)
@@ -209,18 +211,37 @@ func _reward(n: int) -> String:
 			if i < 0:
 				return "벌써 다 찾아냈네요. 이 주사는 내려가기 전에 맞아요."
 			t.know_house(i)
-			return "%s에서 조금 떨어진 낡은 집이에요.\n안방 구석의 옷장을 옆으로 밀어요. 이 주사는 내려가기 전에 맞고요." % t.labs()[i]["name"]
+			t.heard(3, i)
+			return "%s에서 %s으로 나가면 낡은 집이 있어요. 비슷한 집이 또 있으니까 방향을 잊지 말아요.\n안방 구석의 옷장을 옆으로 밀어요. 이 주사는 내려가기 전에 맞고요." % [t.labs()[i]["name"], _side(i)]
 		4:
 			for i in t.labs().size():
 				if t.labs()[i]["cure"]:
 					t.know_house(i)
-					return "여기 있네요. 새벽 0호. 한 병뿐이에요. %s, %s 밑이에요.\n가장 안쪽 붉은 문 너머 받침대에요. 부탁이에요. 꺼내 줘요." % [Lab.NAMES[t.labs()[i]["theme"]], t.labs()[i]["name"]]
+					t.heard(4, i)
+					return "여기 있네요. 새벽 0호. 한 병뿐이에요. %s, %s에서 %s으로 나간 낡은 집 밑이에요.\n가장 안쪽 붉은 문 너머 받침대에요. 부탁이에요. 꺼내 줘요." % [Lab.NAMES[t.labs()[i]["theme"]], t.labs()[i]["name"], _side(i)]
 	return ""
+
+
+## 마을에서 본 허름한 집의 방향
+func _side(i: int) -> String:
+	var one: Dictionary = main.trail.labs()[i]
+	var t: Dictionary = world.plan.towns[one["town"]]
+	return Trail.way(Vector2i(t["x"], t["y"]), one["key"])
+
+
+## 들은 말을 적어 둔 쪽지 (오려 둔 글에서 넘겨 봐요)
+func recall(n: int, i: int) -> String:
+	var name: String = main.trail.labs()[i]["name"]
+	match n:
+		1: return "로웬에게 들은 말\n\n%s 밑에 연구소가 있다. 마을 사람이 남긴 글을 찾아볼 것." % name
+		2: return "이든에게 들은 말\n\n%s 밑에도 하나 있다. 첫 문은 검은 카드로 열린다." % name
+		3: return "하나에게 들은 말\n\n%s에서 %s으로 나간 낡은 집. 안방 구석의 옷장." % [name, _side(i)]
+	return "로웬에게 들은 말\n\n새벽 0호. 한 병뿐이다.\n%s에서 %s으로 나간 낡은 집. 옷장 밑. 가장 안쪽 붉은 문 너머." % [name, _side(i)]
 
 
 ## 라디오에 섞여 드는 말 (radio.gd)
 func call_out() -> String:
-	if world.plan == null or not Era.traced() or met or main.trail.read.is_empty():
+	if world.plan == null or not Era.traced() or met or main.trail.pages() < 4:
 		return ""
 	var c: Dictionary = main.trail.city_by(world.plan.refuge, 0)
 	return "…새벽은 실패했습니다. …아직 사람이면 %s에서 %s으로 오세요. …벌통이 있는 숲입니다. 연기 냄새를 따라…" % [c["name"], Trail.way(Vector2i(c["x"], c["y"]), world.plan.refuge)]

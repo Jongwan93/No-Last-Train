@@ -124,6 +124,7 @@ func _init(p_seed: int) -> void:
 	Refuge.claim(self)
 	_fence_off()
 	Crossing.claim(self)
+	Lab.decoys(self)
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:
