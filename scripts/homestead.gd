@@ -210,6 +210,8 @@ func snack() -> bool:
 func water_near() -> String:
 	if player.near_kind == "V":
 		return "V"
+	if player.near_kind == "U" and Fixture.at(world, player.near_cell).get("kind", "") in ["well", "tank"]:
+		return Fixture.at(world, player.near_cell)["kind"]
 	if player.level != 0:
 		return ""
 	var f: Dictionary = world.furniture.get(player.near_furniture, {})
@@ -229,6 +231,15 @@ func _tap_key(cell: Vector2i) -> String:
 
 ## 이 수도에서 더 나오는 물 (병)
 func tap_left(cell: Vector2i) -> int:
+	var own := pipe_left(cell)
+	if own > 0 or world.aboard:
+		return own
+	var from := Plumbing.source(world, cell) if TAPS.has(world.furniture.get(cell, {}).get("type", "")) else Fixture.NONE
+	return int(world.facilities[from]["n"]) if from != Fixture.NONE else 0
+
+
+## 그 가운데 수도관에 남은 물
+func pipe_left(cell: Vector2i) -> int:
 	var f: Dictionary = world.furniture.get(cell, {})
 	var span: Array = TAPS.get(f.get("type", ""), [0, 0])
 	var h := hash([world.seed, _tap_key(cell), "tap"]) & 0xffff
@@ -260,6 +271,10 @@ func _draw_water(from: String, cell: Vector2i, n: int) -> void:
 	if from == "V":
 		world.facilities[cell]["water"] = maxf(0.0, world.facilities[cell]["water"] - n)
 		world.touch(cell)
+	elif from == "tank" or from == "tap" and not world.aboard and pipe_left(cell) <= 0:
+		var c := cell if from == "tank" else Plumbing.source(world, cell)
+		if c != Fixture.NONE:
+			world.facilities[c]["n"] = maxf(0.0, world.facilities[c]["n"] - n)
 	elif from == "tap" and world.aboard:
 		main.rig.use(n)
 	elif from == "tap":
@@ -268,7 +283,7 @@ func _draw_water(from: String, cell: Vector2i, n: int) -> void:
 
 func water_ask() -> Ask:
 	var from := water_near()
-	return WaterAsk.new(self, from, player.near_cell if from == "V" else player.near_furniture)
+	return WaterAsk.new(self, from, player.near_cell if from in ["V", "well", "tank"] else player.near_furniture)
 
 
 class WaterAsk extends Ask:
@@ -285,15 +300,27 @@ class WaterAsk extends Ask:
 		match from:
 			"V": return int(home.barrel(world.facilities[cell])) if world.facilities.has(cell) else 0
 			"tap": return home.tap_left(cell)
+			"tank": return int(Plumbing.fill(home.world, home.world.facilities[cell])) if home.world.facilities.has(cell) else 0
 		return 99
 
 	func kind() -> String:
-		return "water" if from == "tap" and not (home.world.aboard and home.main.rig.raw()) else "rawwater"
+		return "water" if from == "tap" and not (home.world.aboard and home.main.rig.raw()) and not tanked() else "rawwater"
+
+	## 물탱크에서 오는 꼭지인지
+	func tanked() -> bool:
+		return from == "tap" and not home.world.aboard and home.pipe_left(cell) <= 0 and home.tap_left(cell) > 0
+
+	## 욕조에 받아 데울 수 있는지
+	func tub() -> bool:
+		return from == "tap" and left() >= Plumbing.BATH and home.world.furniture.get(cell, {}).get("type", "") == "bathtub" and Plumbing.hot(home.world, cell)
 
 	func text() -> String:
 		var n := left()
 		var note: String = {"V": "빗물통이 비었다" if n <= 0 else ("바닥에 조금 있다" if n < 5 else "빗물이 찰랑거린다"),
-			"tap": "꼭지를 돌려도 바람 소리만 난다" if n <= 0 else "쿨럭거리더니 물이 가늘게 나온다", "river": "흐린 물이다. 그냥 마시면 탈이 날지도 모른다"}[from]
+			"tap": "꼭지를 돌려도 바람 소리만 난다" if n <= 0 else "쿨럭거리더니 물이 가늘게 나온다", "river": "흐린 물이다. 그냥 마시면 탈이 날지도 모른다",
+			"well": "두레박이 어둠 속으로 한참 내려간다. 물은 차고 맑아 보인다", "tank": "탱크가 비었다. 두드리면 텅 소리가 난다" if n <= 0 else ("바닥에서 찰박거린다" if n < 10 else "두드리면 묵직한 소리가 난다")}[from]
+		if tanked():
+			note = "탱크에서 내려온 물이 콸콸 나온다. 마시려면 끓이는 게 좋겠다"
 		if home.world.aboard and from == "tap":
 			note = "탱크가 비었다. 밖에서 물을 이어야 한다" if n <= 0 else ("탱크에서 흐린 물이 나온다. 끓여 마시는 게 좋겠다" if home.main.rig.raw() else "탱크에서 맑은 물이 나온다")
 		var lines: Array[String] = ["물", "", "[ %s ]" % note]
@@ -301,6 +328,8 @@ class WaterAsk extends Ask:
 			lines.append("  1   바로 마시기")
 			lines.append("  2   빈 병에 담기      (빈 병 %d개)" % player.stuff.get("bottle", 0))
 			lines.append("  3   몸 씻기")
+			if tub():
+				lines.append("  4   뜨거운 물 받아 목욕하기")
 		lines.append_array(["", "E: 물러서기"])
 		return "\n".join(lines)
 
@@ -312,7 +341,7 @@ class WaterAsk extends Ask:
 				home._draw_water(from, cell, 1)
 				player.vit.thirst = maxf(0.0, player.vit.thirst - 36.0)
 				Sfx.play("gulp", player.position)
-				if randf() < {"tap": 0.0 if kind() == "water" else 0.3, "V": 0.12, "river": 0.35}[from] * player.perk_f("belly", 1.0):
+				if randf() < {"tap": 0.0 if kind() == "water" else 0.3, "V": 0.12, "river": 0.35, "well": 0.1, "tank": 0.12}[from] * player.perk_f("belly", 1.0):
 					player.vit.upset()
 				return "벌컥벌컥 마셨다"
 			2:
@@ -327,6 +356,13 @@ class WaterAsk extends Ask:
 			3:
 				home._draw_water(from, cell, mini(2, left()))
 				return player.vit.wash()
+			4:
+				if not tub() or player.busy_hands():
+					return ""
+				home._draw_water(from, cell, Plumbing.BATH)
+				Sfx.play("splash", player.position)
+				player.begin_chore(8.0, func() -> void: player.message.emit(Plumbing.bathe(player)), "splash")
+				return "물이 차오르고 김이 서린다"
 		return ""
 
 	func alive() -> bool:

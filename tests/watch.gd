@@ -12,8 +12,8 @@ func light(m) -> void:
 	z.position = w.center_of(c) - Vector2(200, 0); m.watch._look(c, f, 1.0); ok(f["on"], "stays on a while"); m.watch._look(c, f, Nightwatch.STAY); ok(not f["on"], "behind it is dark again")
 	z.position = w.center_of(c) + Vector2(200, 0); w.mains = false; m.watch._look(c, f, 0.2); ok(not f["on"], "no power, no light"); w.mains = true
 	p.near_kind = "U"; p.near_cell = c; Fixture.use(m, p); z.moving = false; m.watch._look(c, f, 0.2); ok(f["tag"] == "on" and f["on"], "kept on: " + heard); ok(Fixture.lights(w, p).size() >= 1, "a real light")
-	z.position = w.center_of(c) + Vector2(0, 700); z.state = Zombie.State.WANDER; for i in 60: m.watch._lure(w.center_of(c), Nightwatch.LURE["flood"])
-	ok(z.state == Zombie.State.INVESTIGATE, "the light draws it"); z.state = Zombie.State.WANDER; w.darkness = 0.1; for i in 60: m.watch._lure(w.center_of(c), Nightwatch.LURE["flood"])
+	z.position = w.center_of(c) + Vector2(0, 700); z.state = Zombie.State.WANDER; for i in 60: m.watch._beat = 0.0; m.watch._call = 0.0; m.watch._process(0.01)
+	ok(z.state == Zombie.State.INVESTIGATE, "the light draws it"); z.state = Zombie.State.WANDER; w.darkness = 0.1; for i in 60: m.watch._beat = 0.0; m.watch._call = 0.0; m.watch._process(0.01)
 	ok(z.state == Zombie.State.WANDER, "not by day"); Fixture.use(m, p); m.watch._look(c, f, 0.2); ok(not f["on"], "switched off")
 	make(m, "u:yardlamp", o + Vector2i(1, 4), Vector2i.RIGHT); var y := o + Vector2i(2, 4); ok(not Fixture.lit(w, y, w.facilities[y]), "a yard lamp sleeps by day"); w.darkness = 0.9; ok(Fixture.lit(w, y, w.facilities[y]), "and wakes at dusk")
 func bell(m) -> void:

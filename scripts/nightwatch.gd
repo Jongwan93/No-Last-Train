@@ -6,6 +6,7 @@ extends Node
 const SEES := 430.0                # 투광등의 눈이 앞을 보는 거리
 const STAY := 9.0                  # 아무도 없어도 켜져 있는 시간
 const LURE := {"flood": 1050.0, "yardlamp": 520.0}      # 빛이 좀비를 부르는 거리 (아주 어두울 때)
+const SMOKE := 950.0               # 굴뚝 연기가 보이는 거리
 const EARSHOT := 900.0             # 종이 지키는 둘레
 const TOLL := 7.0                  # 종이 흔들리는 시간
 const LOUD := 760.0                # 종소리가 퍼지는 거리
@@ -40,12 +41,14 @@ func _process(delta: float) -> void:
 		return
 	for c: Vector2i in world.facilities:
 		var f: Dictionary = world.facilities[c]
+		if f["type"] == "U" and f["kind"] == "hearth" and f["n"] > 0.0 and calling:
+			_lure(world.center_of(c), SMOKE * clampf(1.0 - world.darkness * 2.0, 0.0, 1.0) * (1.0 - 0.7 * world.fog), 0.12)      # 낮에는 굴뚝 연기가 멀리서 보여요
 		if f["type"] != "U" or not LURE.has(f["kind"]):
 			continue
 		if f["kind"] == "flood":
 			_look(c, f, step)
 		if calling and Fixture.lit(world, c, f):
-			_lure(world.center_of(c), LURE[f["kind"]])
+			_lure(world.center_of(c), LURE[f["kind"]] * clampf((world.darkness - 0.2) / 0.6, 0.0, 1.0) * lerpf(1.0, 0.35, world.fog))
 
 
 ## 투광등 하나. tag가 ""면 움직이는 것이 있을 때만, "on"이면 늘, "off"면 꺼 둬요
@@ -81,13 +84,12 @@ func _within(at: Vector2, way: Vector2, pos: Vector2) -> bool:
 	return d < SEES and (d < 70.0 or to.dot(way) > d * 0.5)
 
 
-## 불빛을 본 놈들이 하나둘 돌아서요
-func _lure(at: Vector2, far: float) -> void:
-	var r := far * clampf((world.darkness - 0.2) / 0.6, 0.0, 1.0) * lerpf(1.0, 0.35, world.fog)
+## 불빛이나 연기를 본 놈들이 하나둘 돌아서요
+func _lure(at: Vector2, r: float, odds := 0.3) -> void:
 	if r < 60.0:
 		return
 	for z: Node2D in get_tree().get_nodes_in_group("zombies"):
-		if z.get("level") == 0 and z.get("state") == Zombie.State.WANDER and z.position.distance_to(at) < r and randf() < 0.3:
+		if z.get("level") == 0 and z.get("state") == Zombie.State.WANDER and z.position.distance_to(at) < r and randf() < odds:
 			z.alert(at + Vector2(randf_range(-60, 60), randf_range(-60, 60)))
 
 

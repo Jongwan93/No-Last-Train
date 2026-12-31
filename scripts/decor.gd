@@ -236,7 +236,7 @@ static func hung(w: WorldMap, c: Vector2i, dir: Vector2i) -> Dictionary:
 # ---------------------------------------------------------------- 아늑함
 
 const NOWHERE := Vector2i(-99999, -99999)
-const HOMELY: Array[String] = ["bed", "hotelbed", "table", "dinetable", "roundtable", "sofa", "loungesofa", "bookshelf", "wardrobe", "plant", "tv", "desk", "cabinet", "shelf"]
+const HOMELY: Array[String] = ["bed", "hotelbed", "table", "dinetable", "roundtable", "sofa", "loungesofa", "bookshelf", "wardrobe", "plant", "tv", "desk", "cabinet", "shelf", "bathtub", "sink"]
 static var _cozy_at := NOWHERE
 static var _cozy_t := -9.0
 static var _cozy := 0.0

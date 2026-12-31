@@ -824,6 +824,7 @@ func _draw_layer() -> void:
 	for u: Node in under:
 		u.draw_on(self)
 	Lanterns.glow(self)
+	Plumbing.draw_pipes(self)
 	Nightwatch.glow(self)
 	_flush()
 	_draw_drops()
@@ -897,6 +898,8 @@ func _draw_layer() -> void:
 	while next < actors.size():
 		_draw_actor(actors[next]["node"], actors[next])
 		next += 1
+	_m = _batch
+	Plumbing.draw_over(self)
 	_flush()
 	_draw_ziplines()
 	_draw_signs()

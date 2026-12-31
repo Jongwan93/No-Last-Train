@@ -1215,6 +1215,8 @@ static func draw_cell(v: IsoView, look: Look, cell: Vector2i) -> void:
 				v._m.poly(pts, Color(0.93, 0.96, 1.0, minf(0.85, v.world.drift) * alpha))
 		else:
 			v._m.poly(pts, lip.lightened(0.2))
+		if Fixture.at(v.world, cell).get("kind", "") == "hearth":
+			Plumbing.chimney(v, cell, HIGH, alpha)
 		if not v.world.slabs.get(cell + Vector2i.DOWN, {}).has("roof"):      # 처마
 			v._m.poly(PackedVector2Array([pts[3], pts[2], pts[2] + Vector2(0, 5), pts[3] + Vector2(0, 5)]), lip)
 		if not v.world.slabs.get(cell + Vector2i.RIGHT, {}).has("roof"):

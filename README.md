@@ -304,6 +304,7 @@ These are the defaults. **조작과 요령** (Controls and tips), on the title s
 - [x] Make it a home: paint or paper a whole room at once, lay oak, tile or carpet, join rugs, hang curtains, pictures and a clock that keeps time, and light candles. A cozy room means deeper sleep, a lighter mind and people who stay
 - [x] Build a fishing spot: a jetty out over the water, a stool with a rod rest at the end of it, and traps that fill while you are away
 - [x] Light the yard and hang an alarm: floodlights that snap on when something moves, lamps that wake at dusk, and a bell that rings when a door gives way. The dead see the light and hear the bell too
+- [x] Bring water and warmth home: dig a well, raise a tank that fills from the rain and feeds the taps through pipes, take a hot bath, and build a fireplace whose chimney smoke can be seen from far away
 - [x] Bows and crossbows that hardly make a sound, arrows you carve and pull back out of the dead, and tripwires of tin cans, barbed wire lines and spike pits to set around your home
 - [x] Real farming: ten crops with their own seasons, seeds to find and save, watering, compost, bugs, birds and scarecrows, and plastic tunnels that carry a garden through the winter
 - [x] Life in the woods: footprints and blood trails to follow, hides to cure and sew into leather and fur clothes, seasonal mushrooms, herbs, berries and acorns to forage, and tents and campfires anywhere outdoors

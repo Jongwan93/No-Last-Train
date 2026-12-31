@@ -11,11 +11,68 @@ func home() -> Dictionary:
 	return {
 		"h_stove": one.call(make_stove()), "h_barrel": one.call(make_barrel()), "h_chest": one.call(make_chest()), "h_fridge": one.call(make_fridge()), "h_bank": one.call(make_bank()),
 		"h_phono": one.call(make_phono()), "h_rack": one.call(make_rack()), "h_trough": one.call(make_trough()),
+		"h_well": [make_well(), 1, Vector2i(140, 170), Vector2i(70, 125)], "h_tank": [make_tank(), 1, Vector2i(130, 230), Vector2i(65, 190)], "h_hearth": [make_hearth(), 4, Vector2i(120, 160), Vector2i(60, 120)], "h_chimney": [make_chimney(), 1, Vector2i(80, 110), Vector2i(40, 85)],
 		"h_flood": [make_flood(), 4, Vector2i(100, 130), Vector2i(50, 98)], "h_yardlamp": one.call(make_yardlamp()), "h_bell0": one.call(make_bell(0.0)), "h_bell1": one.call(make_bell(1.0)), "h_bell2": one.call(make_bell(-1.0)),
 		"h_fishseat": [make_fishseat(), 4, Vector2i(150, 130), Vector2i(75, 98)], "h_creel": one.call(make_creel()), "h_lamp": one.call(make_lamp()), "h_candles": one.call(make_candles()),
 		"h_kiln0": [make_kiln(false), 1, Vector2i(100, 130), Vector2i(50, 98)],
 		"h_kiln1": [make_kiln(true), 1, Vector2i(100, 130), Vector2i(50, 98)],
 	}
+
+
+## 벽돌로 두른 우물: 지붕과 도르래, 두레박
+func make_well() -> Array:
+	var out: Array = [cz(0.5, 0.5, 0.42, 0, 15, "8d5a48", C), cz(0.5, 0.5, 0.44, 14.6, 17.4, "a99f90", C), cz(0.5, 0.5, 0.33, 16.6, 17.7, "0c1a20", G)]
+	for z: float in [4.6, 9.6]:
+		out.append(cz(0.5, 0.5, 0.424, z, z + 0.7, "c9bba8", C))
+	for i in 9:
+		var a := PI * 2.0 * i / 9.0
+		out.append(b(0.5 + cos(a) * 0.4 - 0.03, 0.5 + sin(a) * 0.4 - 0.03, 0.5 + cos(a) * 0.4 + 0.03, 0.5 + sin(a) * 0.4 + 0.03, 0.5, 14, "9c6652", C, 0.02))
+	out += [b(0.06, 0.46, 0.13, 0.54, 15, 58, PINE2, W, 0.01), b(0.87, 0.46, 0.94, 0.54, 15, 58, PINE2, W, 0.01), stick(Vector3(0.08, 0.5, 42), Vector3(0.96, 0.5, 42), 0.035, 0.035, PINE3), stick(Vector3(0.36, 0.5, 42), Vector3(0.64, 0.5, 42), 0.058, 0.058, "c2a673"),
+		stick(Vector3(0.96, 0.5, 42), Vector3(0.96, 0.5, 34), 0.016, 0.016, "55595c", M), stick(Vector3(0.96, 0.5, 34), Vector3(1.02, 0.5, 34), 0.016, 0.016, "55595c", M), stick(Vector3(0.5, 0.5, 42), Vector3(0.5, 0.5, 30), 0.012, 0.012, "c2a673"), cz(0.5, 0.5, 0.085, 21, 30, "8a6238", W), cz(0.5, 0.5, 0.09, 23, 24, "55595c", M), cz(0.5, 0.5, 0.09, 27.5, 28.5, "55595c", M)]
+	for i in 5:                                # 널 지붕: 가운데가 높고 양옆으로 내려와요
+		var k := i / 5.0
+		for s: float in [-1.0, 1.0]:
+			var v0 := 0.5 + s * k * 0.42
+			var v1 := 0.5 + s * (k + 0.24) * 0.42
+			out.append(b(-0.02, minf(v0, v1), 1.02, maxf(v0, v1), 63.0 - k * 17.0, 65.4 - k * 17.0, "7a4a34" if i % 2 == 0 else "6c4030", W, 0.01))
+	return out
+
+
+## 다리 위에 올린 물탱크
+func make_tank() -> Array:
+	var out: Array = []
+	for u: float in [0.16, 0.84]:
+		for v: float in [0.16, 0.84]:
+			out.append(stick(Vector3(u, v, 0), Vector3(0.5 + (u - 0.5) * 0.86, 0.5 + (v - 0.5) * 0.86, 62), 0.05, 0.045, PINE3))
+	for z: Array in [[4.0, 56.0], [56.0, 4.0]]:
+		out += [stick(Vector3(0.16, 0.84, z[0]), Vector3(0.82, 0.82, z[1]), 0.022, 0.022, PINE2), stick(Vector3(0.84, 0.16, z[0]), Vector3(0.82, 0.82, z[1]), 0.022, 0.022, PINE2)]
+	out += [b(0.08, 0.08, 0.92, 0.92, 60, 64, PINE, W, 0.015), cz(0.5, 0.5, 0.4, 64, 112, "7d8a90", M), cz(0.5, 0.5, 0.41, 111, 113, "5d686d", M)]
+	for z: float in [68.0, 82.0, 96.0]:
+		out.append(cz(0.5, 0.5, 0.41, z, z + 2.0, "5f6b70", M))
+	for i in 5:                                # 고깔 뚜껑
+		out.append(cz(0.5, 0.5, 0.42 - i * 0.085, 113 + i * 3.0, 116.2 + i * 3.0, "8d5a3c", M))
+	out += [stick(Vector3(0.5, 0.72, 62), Vector3(0.5, 0.72, 1), 0.03, 0.03, "8f979b", M), cz(0.5, 0.72, 0.05, 30, 33, "c2a04e", M), b(0.44, 0.76, 0.56, 0.79, 31, 32.4, "b03a2c", M), b(0.88, 0.44, 0.9, 0.56, 72, 100, "cfe2ea", G)]
+	return out
+
+
+## 벽돌 벽난로. 등은 -v 쪽, 아궁이는 +v 쪽
+func make_hearth() -> Array:
+	var out: Array = [b(0.04, 0.1, 0.96, 0.92, 0, 4, "8b8378", C, 0.02), b(0.1, 0.12, 0.27, 0.72, 4, 38, "96584a", C, 0.02), b(0.73, 0.12, 0.9, 0.72, 4, 38, "96584a", C, 0.02), b(0.1, 0.12, 0.9, 0.3, 4, 38, "3a2824", C), b(0.1, 0.12, 0.9, 0.72, 30, 40, "9d5f50", C, 0.02), b(0.26, 0.3, 0.74, 0.7, 4, 5, "241c1a", O), b(0.04, 0.08, 0.96, 0.8, 40, 44, PINE3, W, 0.02), b(0.2, 0.12, 0.8, 0.5, 44, 72, "96584a", C, 0.03)]
+	for z: float in [9.0, 15.0, 21.0, 27.0, 33.0]:
+		for u: Array in [[0.095, 0.275], [0.725, 0.905]]:
+			out.append(b(u[0], 0.3, u[1], 0.724, z, z + 0.8, "c9b5a2", C))
+	for z: float in [50.0, 57.0, 64.0]:
+		out.append(b(0.195, 0.2, 0.805, 0.504, z, z + 0.8, "c9b5a2", C))
+	out += [stick(Vector3(0.32, 0.55, 7), Vector3(0.68, 0.5, 7), 0.045, 0.045, "4a3322"), stick(Vector3(0.36, 0.44, 7), Vector3(0.66, 0.6, 9), 0.04, 0.04, "5a4030"), cz(0.2, 0.62, 0.04, 44, 50, "e8dcc0", C), b(0.62, 0.55, 0.78, 0.6, 44, 53, "7a5a34", W, 0.01), cz(0.4, 0.62, 0.035, 44, 48, "5f7f6a", G)]
+	return out
+
+
+## 지붕 위로 나온 굴뚝
+func make_chimney() -> Array:
+	var out: Array = [b(0.32, 0.32, 0.68, 0.68, -2, 32, "96584a", C, 0.03), b(0.27, 0.27, 0.73, 0.73, 32, 36, "8b8378", C, 0.02), cz(0.5, 0.5, 0.11, 36, 42, "6a3e32", C), cz(0.5, 0.5, 0.08, 41.6, 42.4, "140f0e", O)]
+	for z: float in [4.0, 10.0, 16.0, 22.0, 28.0]:
+		out.append(b(0.315, 0.315, 0.685, 0.685, z, z + 0.8, "c9b5a2", C))
+	return out
 
 
 ## 투광등: 삼각 다리 위에 네모난 등 둘, 밑에 움직임을 보는 눈. 앞은 -v 쪽

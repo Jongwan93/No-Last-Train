@@ -12,11 +12,14 @@ const KINDS := {
 	"flood": {"name": "투광등", "cost": {"scrap": 3, "part": 2, "wire": 2}, "cat": "yard", "out": true, "turns": 4, "secs": 8.0, "ahead": true, "desc": "앞에서 무엇이 움직이면 켜진다. 전기를 쓰고, 밝은 불은 멀리서도 보인다"},
 	"yardlamp": {"name": "마당등", "cost": {"scrap": 2, "part": 1, "wire": 1}, "cat": "yard", "out": true, "turns": 1, "secs": 6.0, "desc": "어두워지면 켜져서 마당을 밝힌다. 전기를 쓰고, 불빛은 좀비도 본다"},
 	"bell": {"name": "경보 종", "cost": {"scrap": 3, "plank": 2, "rope": 1}, "cat": "yard", "out": true, "turns": 1, "secs": 8.0, "desc": "가까운 문이나 담이 뚫리면 울려서 잠을 깨우고 사람들을 불러낸다. 좀비도 듣는다"},
+	"well": {"name": "우물", "cost": {"brick": 10, "mortar": 2, "plank": 2, "rope": 1}, "cat": "fac", "out": true, "turns": 1, "secs": 26.0, "soil": true, "desc": "물이 마르지 않는다. 끓여 마시는 게 좋다"},
+	"tank": {"name": "물탱크", "cost": {"plank": 6, "scrap": 6, "part": 2, "nails": 6}, "cat": "fac", "out": true, "turns": 1, "secs": 18.0, "desc": "빗물을 모아 가까운 세면대와 욕조, 조리대의 꼭지로 보낸다. 우물 곁에서 전기가 들어오면 펌프가 채운다"},
+	"hearth": {"name": "벽난로", "cost": {"brick": 12, "mortar": 3}, "cat": "home", "turns": 4, "secs": 20.0, "cozy": true, "desc": "방을 데우고 밝힌다. 굴뚝 연기는 낮에 멀리서도 보인다. 내가 지은 집이나 한 층짜리 건물 안에"},
 	"lamp": {"name": "스탠드", "cost": {"part": 1, "wire": 1, "plank": 1}, "cat": "deco", "turns": 1, "secs": 4.0, "cozy": true, "desc": "전기가 들어오면 켤 수 있다"},
 	"candles": {"name": "촛대", "cost": {"candle": 2, "scrap": 1}, "cat": "deco", "turns": 1, "secs": 2.0, "cozy": true, "desc": "전기가 없어도 켤 수 있다. 초가 다 타면 갈아 끼운다"},
 }
 ## 불이 켜지는 장치: [높이, 색, 밝기, 크기]
-const LAMPS := {"lamp": [44.0, "ffd9a0", 0.95, 1.8], "candles": [30.0, "ffb868", 0.7, 1.2], "flood": [10.0, "dfeaff", 1.35, 3.1], "yardlamp": [40.0, "ffdca0", 1.1, 2.4]}
+const LAMPS := {"lamp": [44.0, "ffd9a0", 0.95, 1.8], "candles": [30.0, "ffb868", 0.7, 1.2], "flood": [10.0, "dfeaff", 1.35, 3.1], "yardlamp": [40.0, "ffdca0", 1.1, 2.4], "hearth": [18.0, "ff9a50", 1.05, 1.9]}
 const HAUL := 2600.0               # 통발에 한 마리가 드는 시간. 미끼가 있으면 절반
 const FULL := 5                    # 통발에 드는 마릿수
 const WAX := 3600.0                # 초 한 벌이 타는 시간
@@ -56,6 +59,10 @@ static func why_not(p: Player, kind: String, cell: Vector2i) -> String:
 		if w.tile_at(cell) != "~" or w.barred(w.cell_of(p.position), p.facing):
 			return "물 위에 놓아야 한다"
 		return "이미 가까이에 하나 있다" if w.facilities.keys().any(func(c: Vector2i) -> bool: return (c - cell).length() < 3.0 and at(w, c).get("kind", "") == kind) else ""
+	if kind == "hearth" and not Plumbing.flue(w, cell):
+		return "굴뚝을 낼 수 있는 지붕 밑에 놓아야 한다"
+	if i.get("soil", false) and not w.tile_at(cell) in [",", ":"]:
+		return "흙이 드러난 땅을 파야 한다"
 	if i.get("shore", false) and to_water(w, cell) < 0:
 		return "물에 맞닿은 자리에 놓아야 한다"
 	if not w.is_open(cell) and w.tile_at(cell) != "f" or w.things_on(cell) or w.parked.has(cell) or w.facilities.has(cell):
@@ -175,6 +182,9 @@ static func hint(p: Player) -> String:
 	match f["kind"]:
 		"kiln": act = "E: 벽돌 굽기   "
 		"fishseat": act = "E: 앉아서 낚시하기   "
+		"well": act = "E: 물 긷기   "
+		"tank": act = "E: 물 쓰기   "
+		"hearth": act = "E: 장작 넣기   " if f["n"] > 0.0 else "E: 불 피우기   "
 		"flood": act = {"": "E: 늘 켜 두기   ", "on": "E: 꺼 두기   ", "off": "E: 움직일 때만 켜기   "}[f["tag"]]
 		"yardlamp": act = "E: 끄기   " if f["on"] else "E: 켜기   "
 		"bell": act = "E: 종 치기   "
@@ -189,6 +199,8 @@ static func use(main: Node, p: Player) -> void:
 	match f.get("kind", ""):
 		"kiln": main.open_ask(KilnAsk.new(p.near_cell))
 		"lamp", "candles", "yardlamp": switch(p, f)
+		"well", "tank": main.open_ask(main.home.water_ask())
+		"hearth": Plumbing.stoke(p, f)
 		"flood":
 			f["tag"] = {"": "on", "on": "off", "off": ""}[f["tag"]]
 			f["n"] = 0.0
@@ -224,7 +236,7 @@ static func switch(p: Player, f: Dictionary) -> void:
 
 ## 지금 빛이 나는지
 static func lit(w: WorldMap, cell: Vector2i, f: Dictionary) -> bool:
-	return LAMPS.has(f["kind"]) and f["on"] and (f["n"] > 0.0 if f["kind"] == "candles" else w.power_at(cell)) and (f["kind"] != "yardlamp" or w.darkness > 0.15)
+	return LAMPS.has(f["kind"]) and f["on"] and (f["n"] > 0.0 if f["kind"] in ["candles", "hearth"] else w.power_at(cell)) and (f["kind"] != "yardlamp" or w.darkness > 0.15)
 
 
 ## 이 칸의 빛이 지금 화면에 보이는지. home = 내가 든 건물. 지붕에 덮인 남의 방 불빛은 안 새요
@@ -245,7 +257,7 @@ static func lights(w: WorldMap, p: Player) -> Array[Array]:
 		var f: Dictionary = w.facilities[c]
 		if f["type"] == "U" and LAMPS.has(f["kind"]) and lit(w, c, f) and shows(w, c, home):
 			var l: Array = LAMPS[f["kind"]]
-			var wave: float = 1.0 if f["kind"] != "candles" else 0.9 + 0.1 * sin(Time.get_ticks_msec() * 0.007 + c.x)
+			var wave: float = 1.0 if not f["kind"] in ["candles", "hearth"] else 0.9 + 0.1 * sin(Time.get_ticks_msec() * 0.007 + c.x)
 			out.append([w.center_of(c) + (Vector2(Movers.SIDES[int(f["rot"])]) * 150.0 if f["kind"] == "flood" else Vector2.ZERO), l[0], Color(String(l[1])), w.darkness * float(l[2]) * wave, l[3]])
 	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0].distance_squared_to(p.position) < b[0].distance_squared_to(p.position))
 	return out.slice(0, 8)
@@ -255,7 +267,10 @@ static func lights(w: WorldMap, p: Player) -> Array[Array]:
 static func tick(w: WorldMap, secs: float) -> void:
 	for c: Vector2i in w.facilities:
 		var f: Dictionary = w.facilities[c]
-		if f["type"] == "U" and f["kind"] == "candles" and f["on"] and f["n"] > 0.0:
+		if f["type"] == "U" and f["kind"] == "tank":
+			if Plumbing.fill(w, f) < Plumbing.TANK and Plumbing.pumped(w, c):
+				f["n"] = minf(Plumbing.TANK, f["n"] + Plumbing.PUMP * secs)
+		if f["type"] == "U" and f["kind"] in ["candles", "hearth"] and f["on"] and f["n"] > 0.0:
 			f["n"] = maxf(0.0, f["n"] - secs)
 			if f["n"] <= 0.0:
 				f["on"] = false
@@ -287,6 +302,10 @@ static func draw(v: IsoView, cell: Vector2i, f: Dictionary) -> void:
 			var bob := sin(v._time * 1.6 + cell.x) * 1.2
 			v._m.circle(top + Vector2(0, 2), 15.0 + bob, Color(0.75, 0.88, 0.92, 0.07))
 			v._prop_art("h_creel/0", top + Vector2(0, bob * 0.6))
+		"hearth":
+			v._prop_art("h_hearth/%d" % turn, top)
+			if f["n"] > 0.0 and turn in [0, 3]:
+				Plumbing.flames(v, v._iso_t(cell.x + 0.5, cell.y + 0.5) + (Vector2(-7, 1) if turn == 0 else Vector2(7, 1)), f["n"])
 		"bell":
 			v._prop_art("h_bell%d/0" % v.get_tree().get_first_node_in_group("nightwatch").swing(cell, v._time), top)
 		"flood":

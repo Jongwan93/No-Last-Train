@@ -56,6 +56,8 @@ func tick(secs: float) -> void:
 	world.fireside = false
 	for cell: Vector2i in world.facilities:
 		var f: Dictionary = world.facilities[cell]
+		if f["type"] == "U" and f["kind"] == "hearth" and Plumbing.warms(world, cell, f, player):
+			world.fireside = true
 		if f["type"] != "Q":
 			continue
 		burn(world, cell, f)

@@ -118,6 +118,9 @@ const BUILDABLES: Array[Dictionary] = [
 	{"id": "f:cabinet", "name": "장식장", "cost": {"plank": 4, "nails": 4}, "zone": true, "desc": "아끼는 것들을 넣어 둔다 (안전 구역 안)"},
 	{"id": "f:loungesofa", "name": "긴 소파", "cost": {"plank": 4, "bandage": 4}, "zone": true, "desc": "거실 한쪽을 차지한다 (안전 구역 안)"},
 	{"id": "f:sofa", "name": "소파", "cost": {"plank": 3, "bandage": 2}, "zone": true, "desc": "눕기에도 나쁘지 않다 (안전 구역 안)"},
+	{"id": "f:sink", "name": "세면대", "cost": {"scrap": 3, "part": 1}, "zone": true, "desc": "가까운 물탱크에서 물이 나온다 (안전 구역 안)"},
+	{"id": "f:bathtub", "name": "욕조", "cost": {"scrap": 8, "part": 1}, "zone": true, "desc": "물탱크에서 물을 받는다. 전기나 벽난로가 있으면 뜨거운 물로 (안전 구역 안)"},
+	{"id": "f:toilet", "name": "변기", "cost": {"scrap": 4, "clay": 2}, "zone": true, "desc": "욕실이 욕실다워진다 (안전 구역 안)"},
 	# 맨 끝에 있어야 해요: 만드는 법을 모르면 목록에서 빠져요
 	{"id": "handcar", "name": "수동 궤도차", "cost": {"plank": 6, "part": 6, "scrap": 6}, "zone": false, "desc": "땅속이나 땅 위의 선로에 올린다. 손으로 저어서 달린다"},
 ]
