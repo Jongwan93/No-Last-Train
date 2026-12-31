@@ -90,6 +90,11 @@ static func has(id: String) -> bool:
 	return SIZE.has(id.get_slice("_", 0)) or Themes.SIZE.has(id)
 
 
+## 이 가구를 큰 기계 그림으로 그리는지. 가구의 cooler는 가게의 음료 냉장고고, 기계의 cooler는 공장 마당의 냉각탑이에요
+static func is_machine(type: String) -> bool:
+	return type != "cooler" and has(type)
+
+
 ## [폭, 깊이, 높이]. 도시의 명물은 themes.gd에 있어요
 static func box(id: String) -> Array:
 	return Themes.SIZE[id] if Themes.SIZE.has(id) else SIZE.get(id.get_slice("_", 0), [1, 1, 60])      # 없어진 것이 옛 저장에 남아 있기도 해요

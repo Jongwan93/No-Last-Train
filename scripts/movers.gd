@@ -18,7 +18,7 @@ static func target(p: Player) -> Vector2i:
 		return Vector2i(-1, -1)
 	var c := p.build_cell()
 	var f: Dictionary = p.world.furniture.get(c, {})
-	return c if p.world.tile_at(c) == "u" and LIGHT.has(f.get("type", "")) and not Plants.has(f["type"]) else Vector2i(-1, -1)
+	return c if p.world.tile_at(c) == "u" and LIGHT.has(f.get("type", "")) and not Plants.is_machine(f["type"]) else Vector2i(-1, -1)
 
 
 ## X키: 가구 들기. 들기 시작했으면 true

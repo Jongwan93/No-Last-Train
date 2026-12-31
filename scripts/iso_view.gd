@@ -3098,7 +3098,7 @@ func _draw_mach(cell: Vector2i, t: String, sec: Sector, body: Vector2, veil: boo
 	elif not one.is_empty():
 		main = Plants.root(cell, one)
 		one = world.furniture.get(main, {})
-		id = one.get("type", "")
+		id = one.get("type", "") if Plants.is_machine(one.get("type", "")) else ""
 	if id != "" and Plants.has(id):
 		var seen := 0.4 if int(Plants.box(id)[2]) > 50 and _behind(main) and Plants.hides(self, main, id, int(one["rot"]), body) else 1.0
 		_put_prop(cell, t, seen, _mach_light(main, Plants.span(id, int(one["rot"])), id))
@@ -4377,7 +4377,7 @@ func _draw_furniture(cell: Vector2i, alpha := 1.0) -> void:
 	var rot: int = f["rot"]
 	var root := Plants.root(cell, f)
 	var whole: Dictionary = world.furniture.get(root, {}) if root != cell else f
-	if Plants.has(whole.get("type", "")):
+	if Plants.is_machine(whole.get("type", "")):
 		var dull := 1.0 if not whole["searched"] or Buildings.FURNITURE[whole["type"]]["loot"] == "" else 0.88
 		Plants.draw(self, cell, root, whole["type"], int(whole["rot"]), Color(dull, dull, dull, alpha))
 		return

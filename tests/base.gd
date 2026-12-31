@@ -539,6 +539,7 @@ func maps(m) -> void:
 	ok(n > 50 and n < 160, "bookshelves hold maps: %d in 1000" % n)
 ## 도시의 지도를 다 모으면 온 땅이 빈틈없이 밝혀지고, 전국 지도는 한 번에 온 땅의 모양과 도시 이름을 보여 줘요
 func atlas(m) -> void:
+	if Art.ready(): var mixed := Buildings.FURNITURE.keys().filter(func(id): return Plants.is_machine(id) and Art.has("f_%s/0" % id)); ok(mixed.is_empty() and Art.has("f_cooler/0"), "furniture is never drawn as a factory machine %s" % [mixed])
 	var a = m.maps; var plan = m.world.plan; var h = m.hud; var p = m.player; await wait(0.3)
 	var t0 := Time.get_ticks_msec(); a._share(); var took := Time.get_ticks_msec() - t0; ok(took < 700, "sharing out the land: %d ms" % took)
 	var wrong := 0; var some := RandomNumberGenerator.new(); some.seed = 5
