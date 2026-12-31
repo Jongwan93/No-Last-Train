@@ -1216,6 +1216,8 @@ func _put_slice(id: int, b: Dictionary, d: int, x0: int, x1: int) -> void:
 				_dim_from(from, k)
 
 
+var _bare := Vector2i(-99999, -99999)      # 지붕 밑을 그리는 중인 칸
+
 func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 	# 한 프레임에 천 번 넘게 불리니까 구역에서 바로 읽어요.
 	var sec := world._sector_at(cell)
@@ -1234,9 +1236,15 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 				_draw_block(cell, world.floors.now, _sunk, 0.999)
 			return
 		if id < 0 and (world.slabs.has(cell) or t == "M"):
-			Carpentry.draw_cell(self, built, cell)      # 내가 지은 지붕과 망루. 안의 것은 벌써 그렸어요
-			return
-		if _open < 0 or id != _open:
+			if _bare != cell:
+				# 지붕을 걷었거나 비쳐 보이는 칸은 안에 놓은 것부터 그리고, 그 위에 지붕과 계단
+				if t != "M" and t != "^" and (built.under.has(cell) or built.faint.has(cell)):
+					_bare = cell
+					_draw_cell(cell, body, veil)
+					_bare = Vector2i(-99999, -99999)
+				Carpentry.draw_cell(self, built, cell)
+				return
+		elif _open < 0 or id != _open:
 			var h := WorldMap.height_of(top)
 			# 사람을 가리는 건물은 반투명하게 해서 안 보이는 일이 없게 해요.
 			var alpha := 1.0
@@ -1264,7 +1272,7 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 				if not _see_all():
 					_dim_from(from, 1.0 - 0.7 * _dusk())
 			return
-		if rooms.on and rooms.light(cell) < 0.06:
+		if id >= 0 and rooms.on and rooms.light(cell) < 0.06:
 			return                         # 안 보이는 방
 	if not world.bridges.is_empty():
 		_draw_bridge(cell)
@@ -2867,6 +2875,10 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 		else:
 			kind = look["floor"]
 			tint = Color(String(look["tint"]))
+		var redo: Dictionary = Decor.FLOORS.get(Decor.of(world, Vector2i(x, y)).get("floor", ""), {}) if not world.decor.is_empty() else {}
+		if not redo.is_empty():
+			kind = redo["art"]
+			tint = Color(String(redo["tint"]))
 	elif tile == "," or tile == "t" or tile == "R":
 		kind = "grass"
 		if world.season == 2:
@@ -2920,7 +2932,9 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 		return
 	if inside:
 		_m.tiled(Art.at(kind), pts, Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), tint)
-		if h % 29 == 0:
+		if world.decor.has(Vector2i(x, y)):
+			Decor.draw_rug(self, Vector2i(x, y))
+		elif h % 29 == 0:
 			_m.sprite(Art.at("blood%d" % (h % 4)), _iso_t(x + 0.5, y + 0.5).round(), Color(1, 1, 1, 0.55))
 		return
 	var from := Vector2(256 + ((x & 7) - (y & 7)) * 32, ((x & 7) + (y & 7)) * 16)
@@ -4961,7 +4975,7 @@ func _draw_build_cursor() -> void:
 			for c in world.bridge_spot(world.cell_of(player.position), player.facing, player.level, player.bridge_reach()):
 				_roof_marks.append(PackedVector2Array([_iso_t(c.x, c.y) + up, _iso_t(c.x + 1, c.y) + up, _iso_t(c.x + 1, c.y + 1) + up, _iso_t(c.x, c.y + 1) + up, _iso_t(c.x, c.y) + up]))
 		return
-	if player.hauling.is_empty() and (Doors.draw_ghost(self, player.build_list()[player.build_index]) or Carpentry.draw_ghost(self, player.build_list()[player.build_index])):
+	if player.hauling.is_empty() and (Doors.draw_ghost(self, player.build_list()[player.build_index]) or Decor.draw_ghost(self, player.build_list()[player.build_index]) or Carpentry.draw_ghost(self, player.build_list()[player.build_index])):
 		return
 	var cell := player.build_cell()
 	var t := world.tile_at(cell)

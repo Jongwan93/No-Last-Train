@@ -11,9 +11,24 @@ func home() -> Dictionary:
 	return {
 		"h_stove": one.call(make_stove()), "h_barrel": one.call(make_barrel()), "h_chest": one.call(make_chest()), "h_fridge": one.call(make_fridge()), "h_bank": one.call(make_bank()),
 		"h_phono": one.call(make_phono()), "h_rack": one.call(make_rack()), "h_trough": one.call(make_trough()),
+		"h_lamp": one.call(make_lamp()), "h_candles": one.call(make_candles()),
 		"h_kiln0": [make_kiln(false), 1, Vector2i(100, 130), Vector2i(50, 98)],
 		"h_kiln1": [make_kiln(true), 1, Vector2i(100, 130), Vector2i(50, 98)],
 	}
+
+
+## 갓을 씌운 스탠드
+func make_lamp() -> Array:
+	return [cz(0.5, 0.5, 0.17, 0, 2.2, "3a3632", M), cz(0.5, 0.5, 0.13, 2.0, 3.4, "4a453f", M), cz(0.5, 0.5, 0.025, 3, 40, "8a7248", M), cz(0.5, 0.5, 0.21, 36, 41, "e8d2a4", C), cz(0.5, 0.5, 0.185, 40.5, 45.5, "ecd9b0", C), cz(0.5, 0.5, 0.16, 45, 50, "f0dfba", C), cz(0.5, 0.5, 0.215, 35.4, 36.6, "a8824a", C), cz(0.5, 0.5, 0.165, 49.6, 50.6, "a8824a", C)]
+
+
+## 작은 탁자 위의 촛대
+func make_candles() -> Array:
+	var out: Array = [cz(0.5, 0.5, 0.26, 15, 17, PINE2, W), cz(0.5, 0.5, 0.05, 2, 15, PINE3, W), cz(0.5, 0.5, 0.17, 0, 2.2, PINE3, W), cz(0.5, 0.5, 0.09, 17, 18, "8a7a50", M), cz(0.5, 0.5, 0.02, 18, 23, "a08c58", M),
+		b(0.36, 0.485, 0.64, 0.515, 21.6, 22.8, "a08c58", M)]
+	for j: Array in [[0.37, 28.0], [0.5, 31.0], [0.63, 27.0]]:
+		out += [cz(j[0], 0.5, 0.05, 22.4, 23.6, "a08c58", M), cz(j[0], 0.5, 0.032, 23.4, j[1], "f2e8cf", O), cz(j[0], 0.5, 0.006, j[1], j[1] + 1.4, "2a221c", O)]
+	return out
 
 
 ## 진흙과 벽돌로 쌓은 가마. 아궁이는 앞쪽(+v)

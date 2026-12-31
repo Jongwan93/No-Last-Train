@@ -55,6 +55,7 @@ func lie_down(bed: Vector2i, soft: float = 0.0) -> String:
 	if player.tired < ENOUGH and not cycle.is_night:
 		return "아직 안 졸리다"
 	_soft = soft if soft > 0.0 else float(BEDS.get(world.furniture.get(bed, {}).get("type", ""), Woods.TENT if world.facilities.get(bed, {}).get("type", "") == "I" else COT))
+	_soft *= 1.0 + 0.35 * Decor.cozy(world, world.cell_of(player.position)) if soft <= 0.0 else 1.0
 	player.asleep = true
 	player.lying = world.center_of(bed) if soft <= 0.0 else player.position
 	player.building = false
@@ -145,7 +146,10 @@ func _process(delta: float) -> void:
 	if world.darkness < 0.5 and not cycle.is_night and (player.tired <= 0.0 or world.now - _since > 200.0 and cycle.clock < 200.0 and player.tired < 30.0):
 		if player.tired < 5.0:
 			player.vit.rested()
-		wake("푹 잤다" if player.tired < 5.0 else "날이 밝았다")
+		var snug := Decor.cozy(world, world.cell_of(player.position))
+		if player.tired < 5.0 and snug >= 0.5:
+			player.vit.cheer(10.0 * snug)
+		wake("오랜만에 집에서 잔 것 같다" if player.tired < 5.0 and snug >= 0.5 else ("푹 잤다" if player.tired < 5.0 else "날이 밝았다"))
 
 
 ## 문을 안 닫고 자면 떠돌던 좀비가 들어와요.

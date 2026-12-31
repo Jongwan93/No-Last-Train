@@ -4,7 +4,7 @@ extends UiWindow
 ## 집의 조각은 위에서 재료(판자, 통나무, 벽돌, 콘크리트)를 고르고 모양을 골라요. 칸을 누르면 바로 짓기 시작하고, 창은 띄워 둔 채로도 지어요.
 ## 무엇을 짓는지는 carpentry.gd, snares.gd, fixture.gd, player.gd의 BUILDABLES에 있어요.
 
-const CATS := {"home": "집", "door": "문", "yard": "담과 망루", "fac": "거점 시설", "trap": "함정", "furn": "가구와 탈것", "roof": "옥상"}
+const CATS := {"home": "집", "door": "문", "deco": "꾸미기", "yard": "담과 망루", "fac": "거점 시설", "trap": "함정", "furn": "가구와 탈것", "roof": "옥상"}
 const GRID := Rect2(118, 40, 340, 420)
 const TILE := Vector2(82, 100)
 const PER := 4
@@ -32,6 +32,8 @@ static func cat_of(b: Dictionary) -> String:
 		return "home" if Carpentry.cut(one)[0] in ["wall", "window", "door", "floor", "roof", "stair"] else "yard"
 	if one.begins_with("d:"):
 		return "door"
+	if one.begins_with("i:"):
+		return "deco"
 	if one.begins_with("s:") or one == "trap":
 		return "trap"
 	if one.begins_with("f:") or one == "handcar":
@@ -108,6 +110,13 @@ static func pics(one: String) -> Array:
 			"wire": return ["own_yard_0", "own_coil"]
 			"glass": return ["own_brick_yard_0", "own_shards"]
 			"stair": return ["o_stair/0"]
+	if one.begins_with("i:"):
+		var a := Decor.cut(one)
+		match a[0]:
+			"wall": return ["own_skin_" + a[1]]
+			"floor": return [Decor.FLOORS[a[1]]["art"]]
+			"rug": return ["own_rug_" + a[1]]
+			_: return ["own_hang_" + a[1] + ("0" if a[1] == "frame" else "")]
 	if one.begins_with("d:"):
 		return {"d:leaf": ["own_wall_0", "own_leaf"], "d:bar": ["own_wall_0", "own_leaf", "own_bar"], "d:card": ["own_wall_0", "own_leaf_slide", "own_eye", "own_card"], "d:slide": ["own_wall_0", "own_leaf_slide", "own_eye"]}.get(one, ["own_wall_0", "own_leaf_" + one.substr(2)])
 	if one.begins_with("s:"):
@@ -131,6 +140,16 @@ func _picture(one: String, r: Rect2, col := Color.WHITE) -> void:
 	if ids.is_empty():
 		return
 	var body: Array = Art.at(ids[0])
+	if one.begins_with("i:floor") or one.begins_with("i:wall") or one.begins_with("i:rug"):       # 무늬는 한 토막만
+		var sheet := Art.sheet_of(body)
+		var full: Vector2 = sheet[0].get_size()
+		var k := r.size.x / r.size.y
+		var part := Vector2(1.0, body[2].x / body[2].y / k) if body[2].x / body[2].y < k else Vector2(body[2].y * k / body[2].x, 1.0)
+		if one.begins_with("i:floor"):
+			part *= 0.45
+			col *= Color(String(Decor.FLOORS[Decor.cut(one)[1]]["tint"]))
+		draw_texture_rect_region(sheet[0], r, Rect2((body[0] + (Vector2.ONE - part) * body[1] * 0.5 - Vector2(sheet[1], 0)) * full, part * body[1] * full), col)
+		return
 	if ids.has("own_coil") or ids.has("own_shards"):          # 위에 얹는 것까지 칸 안에
 		r = Rect2(r.position + Vector2(0, r.size.y * 0.2), r.size * Vector2(1.0, 0.8))
 	var k := minf(r.size.x / body[2].x, r.size.y / body[2].y)
@@ -209,7 +228,7 @@ func _tiles(area: Rect2) -> int:
 		var hot := r.has_point(mouse)
 		if hot:
 			over = all[i]
-		var able := Masonry.can(player, b["cost"])
+		var able := Masonry.can(player, price(b))
 		box(r, Color("4c5a40") if all[i] == now else Color(1, 1, 1, 0.11 if hot else 0.05), 5, Color("d8b060") if all[i] == now else LINE)
 		_picture(b["id"], Rect2(r.position + Vector2(8, 5), TILE - Vector2(16, 40)), Color.WHITE if able else Color(1, 1, 1, 0.4))
 		_label(r, b["name"], INK if able else Color(1, 1, 1, 0.45))
@@ -242,9 +261,10 @@ func _info(i: int) -> void:
 	_picture(b["id"], Rect2(at + Vector2(14, 8), Vector2(INFO.size.x - 28, 112)))
 	text(at + Vector2(2, 152), b["name"], 16, Color("f0dfb4"), HORIZONTAL_ALIGNMENT_LEFT, INFO.size.x)
 	var y := para(at + Vector2(2, 176), b["desc"], INFO.size.x - 4) + 8.0
-	for item: String in b["cost"]:
+	var cost := price(b)
+	for item: String in cost:
 		var have := Masonry.have(player, item)
-		var need: int = b["cost"][item]
+		var need: int = cost[item]
 		Figure.icon(self, item, Rect2(at.x, y - 4, 32, 26))
 		text(Vector2(at.x + 40, y + 14), Gear.label(item), 14, INK, HORIZONTAL_ALIGNMENT_LEFT, 116)
 		text(Vector2(at.x + 150, y + 14), "%d / %d" % [have, need], 14, Color("a8c878") if have >= need else Color("f0705a"), HORIZONTAL_ALIGNMENT_RIGHT, 80)
@@ -257,10 +277,19 @@ func _info(i: int) -> void:
 		y += 29.0
 
 
+## 지금 자리에서 드는 것 (방의 넓이나 문의 상태에 따라 달라져요)
+func price(b: Dictionary) -> Dictionary:
+	if String(b["id"]).begins_with("i:"):
+		return Decor.cost_of(player, b)
+	return Doors.cost_of(player, b) if String(b["id"]).begins_with("d:") else b["cost"]
+
+
 ## 이것을 짓는 데 있어야 하는 연장
 static func tools(one: String) -> Array:
 	if one.begins_with("d:"):
 		return [Doors.TOOL[one.substr(2)]]
+	if one.begins_with("i:"):
+		return ["hammer"] if one.begins_with("i:hang") or one in ["i:wall.panel", "i:floor.oak", "i:floor.walnut"] else []
 	if one == "s:pit":
 		return ["shovel"]
 	if one.begins_with("c:") or one == "M":

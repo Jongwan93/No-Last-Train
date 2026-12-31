@@ -10,7 +10,7 @@ import own
 from own import N, Sheet, noise
 from shrink import prop
 
-MINE = ("own_log_", "own_brick_", "own_con_", "own_yard_", "own_mesh", "own_ygate", "own_coil", "own_shards", "own_leaf_", "own_bar", "own_eye", "own_card", "h_")
+MINE = ("own_log_", "own_brick_", "own_con_", "own_yard_", "own_mesh", "own_ygate", "own_coil", "own_shards", "own_leaf_", "own_bar", "own_eye", "own_card", "own_skin", "own_rug_", "own_hang_", "h_")
 rng = np.random.default_rng(181)
 own.rng = rng
 PINE = own.PINE
@@ -417,7 +417,143 @@ def small(kind):
     return s
 
 
+PAINT = {"white": (232, 228, 218), "cream": (236, 214, 174), "sky": (180, 202, 214), "sage": (176, 192, 158), "clay": (190, 134, 110)}
+
+
+def skin(kind, h):
+    """방 안쪽 벽에 바른 것. 아래에는 걸레받이, 위에는 몰딩"""
+    s = Sheet(32, h)
+    s.a[:] = 1
+    yy, xx = grid(s)
+    n = noise(h * N, 32 * N, 14, 14)
+    if kind in PAINT:
+        s.c[:] = np.array(PAINT[kind], np.float32) * (0.95 + 0.06 * n + 0.03 * noise(h * N, 32 * N, 2, 30))[..., None]
+    elif kind == "stripe":
+        band = ((xx / 4).astype(int) % 2)[..., None]
+        s.c[:] = np.where(band, np.array((222, 208, 180), np.float32), np.array((196, 170, 140), np.float32)) * (0.97 + 0.04 * n)[..., None]
+        thin = (np.abs(xx % 4 - 0.2) < 0.18)[..., None]
+        s.c[:] = np.where(thin, np.array((168, 122, 96), np.float32), s.c)
+    elif kind == "flower":
+        s.c[:] = np.array((230, 218, 200), np.float32) * (0.97 + 0.04 * n)[..., None]
+        for r in range(int(h / 6) + 1):
+            for q in range(4):
+                x, y = q * 8 + (4 if r % 2 else 0) + 2, r * 6 + 2
+                for a in range(5):
+                    s.dot(x + np.cos(a * 1.257) * 0.95, y + np.sin(a * 1.257) * 0.95, 0.62, (196, 112, 108))
+                s.dot(x, y, 0.45, (226, 186, 96))
+                s.line(x + 1.2, y + 1.4, x + 2.4, y + 2.8, 0.22, (128, 146, 104), False)
+    elif kind == "leaf":
+        s.c[:] = np.array((124, 150, 128), np.float32) * (0.95 + 0.06 * n)[..., None]
+        for r in range(int(h / 8) + 1):
+            for q in range(4):
+                x, y, w = q * 8 + (4 if r % 2 else 0), r * 8, 1 if (q + r) % 2 else -1
+                s.line(x, y + 7, x + w * 1.6, y + 0.6, 0.24, (84, 112, 92), False)
+                for t in (0.25, 0.5, 0.75):
+                    cx, cy = x + w * 1.6 * (1 - t), y + 0.6 + 6.4 * t
+                    for d in (-1, 1):
+                        s.line(cx, cy, cx + d * 1.8, cy - 1.2, 0.42, (162, 184, 150) if d > 0 else (98, 126, 104), False)
+    else:
+        for i in range(8):
+            s.board(i * 4, 0, i * 4 + 4, h, np.array(PINE[(i * 3) % 5]) * 0.94, False, False, 0.4)
+        s.board(0, h * 0.42, 32, h * 0.42 + 2.2, (148, 106, 68), nails=False)
+    if kind != "panel":
+        s.dim(0, 0, 32, 5, 0.94)
+    s.board(0, h - 5, 32, h, (226, 220, 206) if kind != "panel" else (120, 84, 54), nails=False, worn=0.15)
+    s.board(0, 0, 32, 1.8, (224, 218, 204) if kind != "panel" else (124, 88, 58), nails=False, worn=0.1)
+    s.dim(0, h - 5.5, 32, h - 5, 0.75)
+    return s
+
+
+def rug(kind):
+    s = Sheet(48, 48)
+    s.a[:] = 1
+    yy, xx = grid(s)
+    weave = 0.92 + 0.1 * noise(48 * N, 48 * N, 0.7, 0.7) + 0.05 * noise(48 * N, 48 * N, 6, 6)
+    base = {"red": (150, 56, 50), "blue": (60, 88, 124), "wool": (220, 210, 192)}[kind]
+    s.c[:] = np.array(base, np.float32) * weave[..., None]
+    if kind == "wool":
+        s.c[:] *= (0.86 + 0.22 * noise(48 * N, 48 * N, 1.6, 2.6))[..., None]
+    else:
+        a, b = ((214, 172, 108), (96, 30, 32)) if kind == "red" else ((206, 214, 216), (34, 54, 84))
+        d = np.abs(xx - 24) + np.abs(yy - 24)
+        for r0, r1, col in ((17, 19, a), (13, 14, a), (0, 7, b), (3, 4.2, a)):
+            m = ((d > r0) & (d < r1))[..., None]
+            s.c[:] = np.where(m, np.array(col, np.float32) * weave[..., None], s.c)
+        for cx, cy in ((0, 0), (48, 0), (0, 48), (48, 48)):
+            d = np.abs(xx - cx) + np.abs(yy - cy)
+            m = ((d < 8) & (d > 5.5) | (d < 2.5))[..., None]
+            s.c[:] = np.where(m, np.array(a, np.float32) * weave[..., None], s.c)
+    return s
+
+
+def picture(i):
+    """액자 넷: 바다, 산, 꽃병, 사람"""
+    s = Sheet(16, 18)
+    s.board(0, 0, 16, 18, (112, 76, 46), nails=False, worn=0.2)
+    s.board(1.6, 1.6, 14.4, 16.4, (232, 226, 210), nails=False, worn=0.05)
+    x0, y0, x1, y1 = 2.6, 2.6, 13.4, 15.4
+    if i == 0:
+        s.board(x0, y0, x1, 8.6, (158, 190, 206), nails=False, worn=0); s.board(x0, 8.6, x1, y1, (58, 104, 128), nails=False, worn=0)
+        s.dot(10.4, 5.4, 1.3, (244, 214, 140)); tip(s, 4.6, 3.2, 6.0, 10.2, (240, 238, 230)); s.line(4.2, 10.4, 8.4, 10.4, 0.5, (96, 60, 40), False)
+    elif i == 1:
+        s.board(x0, y0, x1, y1, (226, 188, 150), nails=False, worn=0); tip(s, 3.0, 7.0, 5.6, 13.0, (104, 118, 136)); tip(s, 7.2, 6.0, 7.4, 13.0, (78, 94, 112)); s.board(x0, 12.8, x1, y1, (84, 106, 76), nails=False, worn=0)
+    elif i == 2:
+        s.board(x0, y0, x1, y1, (206, 198, 176), nails=False, worn=0); s.board(6.6, 10.6, 9.6, 14.6, (84, 112, 138), nails=False, worn=0)
+        for x, y, c in ((5.6, 6.2, (204, 92, 84)), (8.2, 4.8, (232, 188, 84)), (10.6, 6.6, (176, 96, 140)), (8.0, 7.6, (222, 128, 104))):
+            s.line(8.0, 10.8, x, y, 0.28, (88, 118, 76), False); s.dot(x, y, 1.2, c); s.dot(x, y, 0.4, (90, 60, 40))
+    else:
+        s.board(x0, y0, x1, y1, (150, 142, 122), nails=False, worn=0); s.dot(8, 7.4, 2.1, (222, 188, 158)); s.dot(8, 5.8, 1.9, (70, 48, 36)); s.dot(8, 7.8, 1.6, (222, 188, 158)); s.board(4.8, 10.6, 11.2, y1, (92, 60, 66), nails=False, worn=0)
+    s.dim(1.6, 1.6, 14.4, 2.1, 0.6)
+    return s
+
+
+def hang(kind):
+    if kind == "curtain":
+        s = Sheet(26, 36)
+        for side in (0, 1):
+            for i in range(4):
+                x = i * 2.1 if side == 0 else 26 - (i + 1) * 2.1
+                s.board(x, 2, x + 2.2, 34 + (i % 2) * 0.8, np.array((172, 108, 88)) * (1.06 if i % 2 else 0.82), False, False, 0.05)
+        s.line(0.4, 1.6, 25.6, 1.6, 0.55, (196, 164, 96)); s.dot(0.9, 1.6, 0.9, (214, 184, 110)); s.dot(25.1, 1.6, 0.9, (214, 184, 110))
+        for x in (0.2, 17.8):
+            s.board(x, 20, x + 8, 21.4, (206, 170, 104), nails=False, worn=0)
+        return s
+    if kind == "clock":
+        s = Sheet(10, 12)
+        s.dot(5, 6, 4.9, (92, 62, 40)); s.dot(5, 6, 4.1, (238, 232, 216))
+        for a in range(12):
+            s.dot(5 + np.sin(a * np.pi / 6) * 3.4, 6 - np.cos(a * np.pi / 6) * 3.4, 0.32, (60, 50, 44))
+        return s
+    if kind == "shelf":
+        s = Sheet(22, 14)
+        for i, (w, h, c) in enumerate(((1.7, 7.4, (152, 62, 52)), (1.5, 6.6, (70, 96, 122)), (1.9, 7.8, (196, 160, 92)), (1.4, 6.2, (92, 118, 84)), (1.6, 7.0, (120, 84, 110)))):
+            s.board(1.6 + i * 1.75, 11 - h, 1.6 + i * 1.75 + w, 11, c, False, False, 0.1)
+        s.board(14.6, 8.2, 18.4, 11, (176, 104, 74), nails=False)
+        for a in (-1.0, -0.4, 0.3, 0.9):
+            s.line(16.5, 8.4, 16.5 + a * 3.4, 3.6 - abs(a), 0.5, (92, 132, 76), False); s.dot(16.5 + a * 3.4, 3.4 - abs(a), 0.95, (112, 154, 88))
+        s.board(0, 11, 22, 12.7, (150, 108, 68), nails=False); s.dim(0, 12.7, 22, 13.2, 0.4)
+        return s
+    if kind == "sconce":
+        s = Sheet(7, 13)
+        s.board(2.6, 6.4, 4.4, 12.4, (150, 124, 74), nails=False); tip(s, 0.6, 5.8, -1.5, 7.4, (242, 222, 172)); s.a[s.box(0, 0, 7, 1.2)] = 0
+        s.dim(0.4, 6.6, 6.6, 7.3, 0.8)
+        return s
+    s = Sheet(17, 18)                                                    # 뿔
+    s.board(5.6, 9.4, 11.4, 17.2, (112, 74, 44), nails=False)
+    s.dot(8.5, 11.6, 1.9, (222, 212, 190)); s.dot(7.8, 11.2, 0.45, (50, 40, 34)); s.dot(9.2, 11.2, 0.45, (50, 40, 34)); s.line(8.5, 12, 8.5, 15.2, 1.0, (214, 202, 178))
+    for d in (-1, 1):
+        s.line(8.5 + d * 1.1, 10, 8.5 + d * 4.6, 6.4, 0.75, (196, 178, 142)); s.line(8.5 + d * 4.6, 6.4, 8.5 + d * 5.6, 1.6, 0.6, (200, 182, 148))
+        s.line(8.5 + d * 4.8, 5.8, 8.5 + d * 7.6, 3.6, 0.48, (204, 188, 154)); s.line(8.5 + d * 3.0, 8, 8.5 + d * 3.0, 4.2, 0.48, (204, 188, 154))
+    return s
+
+
 def flats():
+    more = {}
+    for k in list(PAINT) + ["stripe", "flower", "leaf", "panel"]:
+        more["own_skin_" + k] = skin(k, 72)
+    more.update({"own_rug_" + k: rug(k) for k in ("red", "blue", "wool")})
+    more.update({"own_hang_" + k: hang(k) for k in ("curtain", "clock", "shelf", "sconce", "trophy")})
+    more.update({"own_hang_frame%d" % i: picture(i) for i in range(4)})
     out = {"own_leaf_" + k: leaf(k) for k in ("iron", "steel", "slide")}
     out.update({"own_bar": bar(True), "own_barhook": bar(False), "own_eye": small("eye"), "own_card": small("card")})
     out.update({"own_mesh": mesh(), "own_ygate": ygate(), "own_coil": coil(), "own_shards": shards()})
@@ -432,6 +568,7 @@ def flats():
     for i in range(3):
         out[f"own_brick_floor_{i}"], out[f"own_con_floor_{i}"] = paving(), con_floor()
         out[f"own_log_roof_{i}"], out[f"own_brick_roof_{i}"], out[f"own_con_roof_{i}"] = shakes(), tiles(), con_roof()
+    out.update(more)
     return {k: v.done() for k, v in out.items()}
 
 

@@ -7,10 +7,15 @@ extends RefCounted
 const NONE := Vector2i(-1, -1)
 const KINDS := {
 	"kiln": {"name": "벽돌 가마", "cost": {"clay": 12, "scrap": 2}, "cat": "fac", "out": true, "turns": 1, "secs": 12.0, "desc": "진흙을 넣고 불을 때면 벽돌과 기와가 구워진다. 지붕 없는 곳에"},
+	"lamp": {"name": "스탠드", "cost": {"part": 1, "wire": 1, "plank": 1}, "cat": "deco", "turns": 1, "secs": 4.0, "cozy": true, "desc": "전기가 들어오면 켤 수 있다"},
+	"candles": {"name": "촛대", "cost": {"candle": 2, "scrap": 1}, "cat": "deco", "turns": 1, "secs": 2.0, "cozy": true, "desc": "전기가 없어도 켤 수 있다. 초가 다 타면 갈아 끼운다"},
 }
+## 불이 켜지는 장치: [높이, 색, 밝기, 크기]
+const LAMPS := {"lamp": [44.0, "ffd9a0", 0.95, 1.8], "candles": [30.0, "ffb868", 0.7, 1.2]}
+const WAX := 3600.0                # 초 한 벌이 타는 시간
 const BLANK := {"type": "U", "kind": "", "rot": 0, "hp": 100.0, "on": false, "n": 0.0, "at": 0.0, "tag": "", "powered": false, "jobs": [], "items": {}, "wear": {}}
 ## 가마에 굽는 것: [나오는 것, 수, 진흙, 걸리는 시간]
-const BAKE := [["brick", 8, 8, 900.0], ["rooftile", 12, 8, 1100.0]]
+const BAKE := [["brick", 8, 8, 900.0], ["rooftile", 12, 8, 1100.0], ["tile", 14, 8, 1000.0]]
 const OVENS := 4                   # 한 번에 넣을 수 있는 무더기
 
 static var _all: Array[Dictionary] = []
@@ -73,7 +78,7 @@ static func build(p: Player, item: Dictionary) -> void:
 static func put(w: WorldMap, cell: Vector2i, kind: String, turn := 0) -> bool:
 	if not w.place_facility(cell, "U"):
 		return false
-	w.facilities[cell].merge({"kind": kind, "rot": turn, "at": w.now}, true)
+	w.facilities[cell].merge({"kind": kind, "rot": turn, "at": w.now, "n": WAX if kind == "candles" else 0.0, "on": LAMPS.has(kind)}, true)
 	w.changed.emit()
 	return true
 
@@ -101,6 +106,7 @@ static func hint(p: Player) -> String:
 	var act := ""
 	match f["kind"]:
 		"kiln": act = "E: 벽돌 굽기   "
+		"lamp", "candles": act = "E: 불 끄기   " if f["on"] else ("E: 초 갈아 끼우기   " if f["kind"] == "candles" and f["n"] <= 0.0 else "E: 불 켜기   ")
 	return act + "X: 철거"
 
 
@@ -109,6 +115,63 @@ static func use(main: Node, p: Player) -> void:
 	var f := at(p.world, p.near_cell)
 	match f.get("kind", ""):
 		"kiln": main.open_ask(KilnAsk.new(p.near_cell))
+		"lamp", "candles": switch(p, f)
+
+
+static func switch(p: Player, f: Dictionary) -> void:
+	if f["kind"] == "candles" and f["n"] <= 0.0:
+		if not Masonry.can(p, {"candle": 1}):
+			p.message.emit("향초가 없다")
+			return
+		Masonry.pay(p, {"candle": 1})
+		f["n"] = WAX
+		f["on"] = false
+	elif f["kind"] == "lamp" and not f["on"] and not p.world.power_at(p.near_cell):
+		p.message.emit("딸깍. 전기가 안 들어온다")
+	f["on"] = not f["on"]
+	Sfx.play("ui", p.position)
+	p.world.touch(p.near_cell)
+	p.world.changed.emit()
+
+
+## 지금 빛이 나는지
+static func lit(w: WorldMap, cell: Vector2i, f: Dictionary) -> bool:
+	return LAMPS.has(f["kind"]) and f["on"] and (f["n"] > 0.0 if f["kind"] == "candles" else w.power_at(cell))
+
+
+## 이 칸의 빛이 지금 화면에 보이는지. home = 내가 든 건물. 지붕에 덮인 남의 방 불빛은 안 새요
+static func shows(w: WorldMap, cell: Vector2i, home: int) -> bool:
+	if w.building_at(cell) >= 0:
+		return w.building_at(cell) == home
+	return not w.slabs.get(cell, {}).has("roof") or home == -2
+
+
+## 켜진 불들: [자리, 높이, 색, 밝기, 크기]. 가까운 것부터
+static func lights(w: WorldMap, p: Player) -> Array[Array]:
+	var here := w.cell_of(p.position)
+	var home := w.building_at(here)
+	if home < 0 and w.slabs.get(here, {}).has("roof"):
+		home = -2                              # 내가 지은 집 안
+	var out: Array[Array] = Decor.lights(w, p.position, home)
+	for c: Vector2i in w.facilities:
+		var f: Dictionary = w.facilities[c]
+		if f["type"] == "U" and LAMPS.has(f["kind"]) and lit(w, c, f) and shows(w, c, home):
+			var l: Array = LAMPS[f["kind"]]
+			var wave: float = 1.0 if f["kind"] == "lamp" else 0.9 + 0.1 * sin(Time.get_ticks_msec() * 0.007 + c.x)
+			out.append([w.center_of(c), l[0], Color(String(l[1])), w.darkness * float(l[2]) * wave, l[3]])
+	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0].distance_squared_to(p.position) < b[0].distance_squared_to(p.position))
+	return out.slice(0, 8)
+
+
+## 장치마다 시간이 가면 달라지는 것 (homestead.gd가 1초마다 불러요)
+static func tick(w: WorldMap, secs: float) -> void:
+	for c: Vector2i in w.facilities:
+		var f: Dictionary = w.facilities[c]
+		if f["type"] == "U" and f["kind"] == "candles" and f["on"] and f["n"] > 0.0:
+			f["n"] = maxf(0.0, f["n"] - secs)
+			if f["n"] <= 0.0:
+				f["on"] = false
+				w.touch(c)
 
 
 ## 짓기 창에 보일 그림
@@ -130,6 +193,14 @@ static func draw(v: IsoView, cell: Vector2i, f: Dictionary) -> void:
 			if hot:
 				v._m.circle(top + Vector2(0, -8), 15.0 + sin(v._time * 7.0), Color(1.0, 0.45, 0.12, 0.13))
 				smoke(v, top + Vector2(0, -58), 1.0)
+		"lamp", "candles":
+			v._prop_art("h_%s/0" % f["kind"], top)
+			if lit(v.world, cell, f):
+				var up := Vector2(0, -float(LAMPS[f["kind"]][0]) - 4.0)
+				v._m.circle(top + up, 13.0 + sin(v._time * 5.0 + cell.x), Color(1.0, 0.82, 0.5, 0.12 + 0.14 * v.world.darkness))
+				if f["kind"] == "candles":
+					for x: float in [-6.0, 0.0, 6.0]:
+						v._m.circle(top + Vector2(x, -31.0 - (3.0 if x == 0.0 else 0.0)), 1.5, Color(1.0, 0.86, 0.5))
 		_:
 			v._prop_art("h_%s/%d" % [f["kind"], turn], top)
 
@@ -189,7 +260,7 @@ class KilnAsk extends Ask:
 		jobs().append([b[0], b[1], world.now + b[3]])
 		world.touch(cell)
 		world.changed.emit()
-		Sfx.play("ignite", world.center_of(cell))
+		Sfx.play("crackle", world.center_of(cell))
 		return "불이 붙었다. 이제 기다리면 된다"
 
 	func alive() -> bool:

@@ -189,7 +189,7 @@ func on_day(day: int) -> void:
 	for who: String in of:
 		var r: Dictionary = of[who]
 		var f := facility(who)
-		r["mood"] = lerpf(r["mood"], 55.0, 0.18)
+		r["mood"] = lerpf(r["mood"], 55.0 + 35.0 * Decor.cozy(world, bed_of(who)), 0.18)       # 아늑한 방에서 지내면 오래 머물러요
 		if f.get("hungry", false):
 			r["mood"] = maxf(0.0, r["mood"] - 15.0)
 			_share(who)

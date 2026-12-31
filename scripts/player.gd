@@ -113,6 +113,10 @@ const BUILDABLES: Array[Dictionary] = [
 	{"id": "f:desk", "name": "책상", "cost": {"plank": 3}, "zone": true, "desc": "벽에 붙여 두면 좋다 (안전 구역 안)"},
 	{"id": "f:bookshelf", "name": "책장", "cost": {"plank": 4}, "zone": true, "desc": "벽을 채운다 (안전 구역 안)"},
 	{"id": "f:wardrobe", "name": "옷장", "cost": {"plank": 5}, "zone": true, "desc": "방이 방다워진다 (안전 구역 안)"},
+	{"id": "f:plant", "name": "화분", "cost": {"clay": 2, "compost": 1}, "zone": true, "desc": "창가에 두면 방에 생기가 돈다 (안전 구역 안)"},
+	{"id": "f:roundtable", "name": "둥근 식탁", "cost": {"plank": 4, "nails": 4}, "zone": true, "desc": "여럿이 둘러앉는다 (안전 구역 안)"},
+	{"id": "f:cabinet", "name": "장식장", "cost": {"plank": 4, "nails": 4}, "zone": true, "desc": "아끼는 것들을 넣어 둔다 (안전 구역 안)"},
+	{"id": "f:loungesofa", "name": "긴 소파", "cost": {"plank": 4, "bandage": 4}, "zone": true, "desc": "거실 한쪽을 차지한다 (안전 구역 안)"},
 	{"id": "f:sofa", "name": "소파", "cost": {"plank": 3, "bandage": 2}, "zone": true, "desc": "눕기에도 나쁘지 않다 (안전 구역 안)"},
 	# 맨 끝에 있어야 해요: 만드는 법을 모르면 목록에서 빠져요
 	{"id": "handcar", "name": "수동 궤도차", "cost": {"plank": 6, "part": 6, "scrap": 6}, "zone": false, "desc": "땅속이나 땅 위의 선로에 올린다. 손으로 저어서 달린다"},
@@ -2692,7 +2696,7 @@ func build_list() -> Array[Dictionary]:
 	# 시설 다음에 집 짓기 (carpentry.gd), 그다음이 가구예요
 	if _build_all.is_empty():
 		var n := BUILDABLES.find_custom(func(b: Dictionary) -> bool: return String(b["id"]).begins_with("f:"))
-		_build_all.assign(BUILDABLES.slice(0, n) + Fixture.all() + Carpentry.ALL + Doors.ALL + Snares.ALL + BUILDABLES.slice(n))
+		_build_all.assign(BUILDABLES.slice(0, n) + Fixture.all() + Carpentry.ALL + Doors.ALL + Decor.all() + Snares.ALL + BUILDABLES.slice(n))
 	return _build_all if has_skill("railcar") else _build_all.slice(0, -1)
 
 
@@ -2724,6 +2728,9 @@ func try_build() -> void:
 		return
 	if String(b["id"]).begins_with("d:"):
 		Doors.build(self, b)
+		return
+	if String(b["id"]).begins_with("i:"):
+		Decor.build(self, b)
 		return
 	if String(b["id"]).begins_with("s:"):
 		Snares.build(self, b)

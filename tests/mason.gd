@@ -61,4 +61,4 @@ func panel(m) -> void:
 		await wait(0.1); ok(b._buttons.size() > 3, "%s: %d things" % [k, b.shown().size()])
 	ok(seen.size() == p.build_list().size(), "nothing left out: %d of %d" % [seen.size(), p.build_list().size()])
 	for one in p.build_list(): if Art.ready() and not BuildPanel.STAND.has(one["id"]) and not BuildPanel.pics(one["id"]).any(func(n): return Art.has(n)): ok(false, "no picture of " + one["id"])
-	b.cat = "home"; b.mat = "brick"; b.pick(0); ok(p.building and p.build_list()[p.build_index]["id"] == "c:wall.brick" and m.build_open, "picked, and the window stays"); b.turn(1); ok(b.cat == "yard", "next page")
+	b.cat = "home"; b.mat = "brick"; b.pick(0); ok(p.building and p.build_list()[p.build_index]["id"] == "c:wall.brick" and m.build_open, "picked, and the window stays"); b.turn(1); ok(b.cat == "door", "next page")

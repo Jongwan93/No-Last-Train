@@ -321,8 +321,10 @@ func _daily(delta: float) -> float:
 	var sink := 1.0 + (0.6 if p.hunger > 70.0 or thirst > 70.0 else 0.0) + (0.4 if p.wet > 50.0 else 0.0) + (0.4 if dirt > 70.0 else 0.0) + (0.5 if infected and virus > 30.0 else 0.0)
 	if _friends():
 		sink -= 1.3
+	var snug := Decor.cozy(p.world, p.world.cell_of(p.position)) if p.vehicle == null and p.level == 0 and p.in_safe_zone else 0.0
+	sink -= 1.1 * snug
 	if p.asleep:
-		sink = -0.6
+		sink = -0.6 - 0.8 * snug
 	sink += 1.1 * guilt / 100.0 - 0.9 * proud / 100.0
 	guilt = maxf(0.0, guilt - delta / 430.0)          # 하루에 17쯤
 	proud = maxf(0.0, proud - delta / 260.0)
@@ -348,7 +350,7 @@ func _daily(delta: float) -> float:
 	if _chased > 0:
 		stress = minf(100.0, stress + (3.0 + 2.2 * _chased) * p.perk_f("panic", 1.0) * (0.5 if drunk > 25.0 else 1.0) * delta)
 	else:
-		stress = maxf(0.0, stress - (5.0 if p.in_safe_zone else 2.2) * (1.0 - 0.55 * doubt / 100.0) * (1.4 if fresh > 0.0 else 1.0) * delta)
+		stress = maxf(0.0, stress - (5.0 if p.in_safe_zone else 2.2) * (1.0 - 0.55 * doubt / 100.0) * (1.4 if fresh > 0.0 else 1.0) * (1.0 + Decor.cozy(p.world, p.world.cell_of(p.position)) if p.level == 0 and p.in_safe_zone else 1.0) * delta)
 	return (0.05 if thirst >= 99.0 and p.health > 4.0 else 0.0) * delta + (out_hp * delta if p.health > 15.0 else 0.0)
 
 

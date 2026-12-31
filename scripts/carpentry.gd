@@ -1004,15 +1004,18 @@ static func draw_piece(v: IsoView, e: Vector3i, b: Dictionary, tall: bool, insid
 			if plated:
 				_bar(v, e, 0.04, 0.96, THICK, THICK + 0.02, 0.0, STUB - 1.0, Color("9298a0"))
 		return
+	var skin: Array = Decor.skin(v.world, Vector2i(e.x, e.y)) if inside and alpha >= 1.0 else []
 	if b["id"] == "door":
 		var art := Art.at(pre + "studs_0" if inside else pre + "wall_%d" % (salt & 3))
+		if not skin.is_empty():
+			art = skin
 		m.face(art, foot, slope, 0.0, 0.0, tint, 0.0, 0.17)
 		m.face(art, foot, slope, 32.0 * 0.83, 0.0, tint, 0.83, 1.0)
 		if not shut:                       # 열린 문 너머는 어두워요
 			var far := foot + Vector2(32.0 * 0.83, 32.0 * 0.83 * slope)
 			var near := foot + Vector2(32.0 * 0.17, 32.0 * 0.17 * slope)
 			m.poly(PackedVector2Array([near + Vector2(0, -62), far + Vector2(0, -62), far, near]), Color(0.05, 0.045, 0.04, 0.35 * alpha))
-		var lintel := Art.at(pre + "wall_%d" % (salt & 3))
+		var lintel := Art.at(pre + "wall_%d" % (salt & 3)) if skin.is_empty() else skin
 		_top_strip(m, lintel, foot, slope, 10.0, tint)
 		var own: Dictionary = Doors.of(v.world, b["at"]) if b.has("at") else {}
 		var new: Array = Doors.art(v.world, b["at"]) if not own.is_empty() else []
@@ -1037,13 +1040,24 @@ static func draw_piece(v: IsoView, e: Vector3i, b: Dictionary, tall: bool, insid
 		var name := pre + ("window_%d" % (salt & 1) if b["id"] == "window" else ("studs_%d" % (salt & 1) if inside else "wall_%d" % (salt & 3)))
 		if b["id"] == "window" and not inside:
 			var a := foot + Vector2(8.0, 8.0 * slope)
-			m.poly(PackedVector2Array([a + Vector2(0, -55), a + Vector2(16, 16 * slope - 55), a + Vector2(16, 16 * slope - 31), a + Vector2(0, -31)]), Color(0.05, 0.045, 0.04, 0.45 * alpha))
+			var drawn: bool = not v.world.decor.is_empty() and Decor.of(v.world, Vector2i(e.x, e.y) + WorldMap.DIRS[e.z]).get("h%d" % (e.z + 1), "") == "curtain"
+			m.poly(PackedVector2Array([a + Vector2(0, -55), a + Vector2(16, 16 * slope - 55), a + Vector2(16, 16 * slope - 31), a + Vector2(0, -31)]), Color(Color("8a5a4c").darkened(0.25 + dim), alpha) if drawn else Color(0.05, 0.045, 0.04, 0.45 * alpha))
 		m.face(Art.at(name), foot, slope, 0.0, 0.0, tint)
-		if plated:
+		if not skin.is_empty():
+			if b["id"] == "window":            # 창틀은 두고 둘레만
+				m.face(skin, foot, slope, 0.0, 0.0, tint, 0.0, 0.1)
+				m.face(skin, foot, slope, 32.0 * 0.9, 0.0, tint, 0.9, 1.0)
+				m.face(skin, foot, slope, 0.0, 0.0, tint, 0.0, 1.0, 25.5)
+				_top_strip(m, skin, foot, slope, 12.0, tint)
+			else:
+				m.face(skin, foot, slope, 0.0, 0.0, tint)
+		if plated and skin.is_empty():
 			if b["id"] == "window":        # 창은 남기고 아래만 덮어요
 				m.face(Art.at("own_plate_%d" % (salt & 1)), foot, slope, 0.0, 0.0, tint, 0.0, 1.0, 30.0)
 			else:
 				m.face(Art.at("own_plate_%d" % (salt & 1)), foot, slope, 0.0, 0.0, tint)
+	if inside and alpha >= 1.0 and not v.world.decor.is_empty():
+		Decor.draw_hung(v, Vector2i(e.x, e.y), e.z, foot, slope, tint)
 	if hurt > 0.34:                        # 갈라진 자리
 		for i in 2 + int(hurt * 4.0):
 			var u := float((salt >> i * 3) & 7) / 8.0 * 26.0 + 3.0
@@ -1113,9 +1127,18 @@ static func _top_strip(m: IsoView.Mesh2, e: Array, foot: Vector2, slope: float, 
 static func draw_floor(v: IsoView, x: int, y: int, pts: PackedVector2Array) -> void:
 	var tint := Color("d8d0c4") if v.world.slabs.get(Vector2i(x, y), {}).has("roof") else Color.WHITE
 	var mat := laid(v.world, Vector2i(x, y), "floor")
+	var redo: Dictionary = Decor.of(v.world, Vector2i(x, y)) if not v.world.decor.is_empty() else {}
+	if redo.has("floor") and Art.ready():
+		var f: Dictionary = Decor.FLOORS[redo["floor"]]
+		v._m.tiled(Art.at(f["art"]), pts, Vector2(128 + ((x & 3) - (y & 3)) * 32, ((x & 3) + (y & 3)) * 16), Color(String(f["tint"])) * tint)
+		if redo.has("rug"):
+			Decor.draw_rug(v, Vector2i(x, y))
+		return
 	var name := ("own_floor_%d" if mat in ["", "wood", "log"] else "own_%s_floor_%%d" % mat) % (Region._hash(x, y) % 3)
 	if Art.ready() and Art.has(name):
 		_lay_art(v._m, name, pts, tint)
+		if redo.has("rug"):
+			Decor.draw_rug(v, Vector2i(x, y))
 	else:
 		v._m.poly(pts, MATS.get(mat, MATS["wood"])["col"] * tint)
 

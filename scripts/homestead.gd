@@ -102,6 +102,7 @@ func _process(delta: float) -> void:
 				if k.begins_with("born:"):
 					f["wear"][k] = int(f["wear"][k] + (secs * 0.86 if f.get("powered", false) else slow))
 	rot(player.stuff, player.born, "")
+	Fixture.tick(world, secs)
 
 
 ## 다 자란 닭이 밭 가까이에서 돌아다니는지. 벌레를 쪼아 먹어요
