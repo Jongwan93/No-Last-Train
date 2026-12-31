@@ -75,7 +75,9 @@ func aim_gap() -> float:
 
 
 func _draw() -> void:
-	paint(get_local_mouse_position() + _off)
+	# 영상을 찍을 때는 마우스 대신 정해 둔 자리에
+	var at := player.get_canvas_transform() * player.lens if player.lens.is_finite() else get_local_mouse_position()
+	paint(at + _off)
 
 
 func paint(at: Vector2) -> void:

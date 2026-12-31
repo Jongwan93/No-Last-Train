@@ -7,7 +7,8 @@
   받은 곳을 믿을 수 있을 때만 "추가 정보"를 누르고 "실행"을 고른다.
 
 조작
-  첫 화면의 "조작 안내"에 모두 적혀 있다.
+  첫 화면의 "조작과 요령"이나 게임 안에서 F1. 키보드 그림에서 키를 눌러 바꿀 수 있고,
+  할 수 있는 일은 짧은 영상으로 나온다.
 
 언어
   첫 화면의 설정이나 게임 안의 Esc 창에서 한국어와 영어를 고른다. 간판까지 바뀐다.
@@ -18,4 +19,4 @@
 
 How to play
   Double-click NoLastTrain.exe and keep NoLastTrain.pck beside it. Nothing to install.
-  The game is in Korean or English: pick one in Settings, or press L in the Esc window. Saves live in %APPDATA%\Godot\app_userdata\mygame.
+  The game is in Korean or English: pick one in Settings, or press L in the Esc window. Press F1 in game for the keys, which you can change, and short clips of what you can do. Saves live in %APPDATA%\Godot\app_userdata\mygame.

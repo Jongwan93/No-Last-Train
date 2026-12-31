@@ -82,6 +82,7 @@ static func load_settings() -> void:
 		for id: String in spots:
 			if typeof(spots[id]) == TYPE_ARRAY and spots[id].size() == 2:
 				windows[id] = [float(spots[id][0]), float(spots[id][1])]
+	Keys.restore(d.get("keys", {}))
 	show_goals = bool(d.get("show_goals", show_goals))
 	show_hints = bool(d.get("show_hints", show_hints))
 	hard = bool(d.get("hard", hard))
@@ -100,7 +101,7 @@ static func save_settings() -> void:
 	f.store_string(JSON.stringify({
 		"zombie_count": zombie_count, "runner_pct": runner_pct,
 		"special_pct": special_pct, "raid_pct": raid_pct, "loot_pct": loot_pct, "infect_pct": infect_pct,
-		"volume": volume, "bgm": bgm, "fullscreen": fullscreen, "lang": lang, "ui_pct": ui_pct, "windows": windows, "show_goals": show_goals, "show_hints": show_hints, "hard": hard, "kids_turn": kids_turn, "choices": choices,
+		"volume": volume, "bgm": bgm, "fullscreen": fullscreen, "lang": lang, "ui_pct": ui_pct, "windows": windows, "keys": Keys.saved(), "show_goals": show_goals, "show_hints": show_hints, "hard": hard, "kids_turn": kids_turn, "choices": choices,
 	}))
 	f.close()
 

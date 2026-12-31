@@ -24,7 +24,7 @@ static func font() -> SystemFont:
 
 
 func text(at: Vector2, s: String, size_px: int = 16, col: Color = INK, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
-	s = Lang.t(s)
+	s = Keys.say(Lang.t(s))
 	# 글자를 화면의 점에 딱 맞춰요. 창 크기나 화면 크기를 바꿔도 번지지 않아요
 	var to := get_screen_transform()
 	draw_string(font(), to.affine_inverse() * (to * at).round(), s, align, width, size_px, col, 3, TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL, to.get_scale().y)

@@ -957,12 +957,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			var turn: float = event.factor if event.factor > 0.0 else 1.0
 			_zoom_to(near * pow(ZOOM_STEP, turn if event.button_index == MOUSE_BUTTON_WHEEL_UP else -turn))
 		return
-	if not (event is InputEventKey and event.pressed and not event.echo):
+	var key := Keys.hit(event)       # 방금 누른 글쇠나 단추가 맡은 일
+	if key == 0:
 		return
 	if player.asleep:
 		sleep.wake("")
 		return
-	var key: int = event.physical_keycode
 	if key == KEY_ESCAPE:
 		# 열린 창이 있으면 그것부터 닫고, 없으면 멈춰요.
 		if not close_menus():
@@ -1283,11 +1283,7 @@ func _on_window_key(key: int, shift: bool) -> void:
 	if pause.is_open:
 		pause.press(key)
 		return
-	var e := InputEventKey.new()
-	e.physical_keycode = key
-	e.pressed = true
-	e.shift_pressed = shift
-	_unhandled_input(e)
+	_unhandled_input(Keys.press(key, shift))
 
 
 func _lie_down(bed: Vector2i) -> void:
@@ -1627,7 +1623,6 @@ func _wake_at_home() -> void:
 ## 언어를 바꿨을 때 (difficulty.gd의 next_lang 다음에 불러요)
 func speak() -> void:
 	get_window().title = Lang.t(StartScreen.NAME)
-	hud.speak()
 	view.reword()
 
 

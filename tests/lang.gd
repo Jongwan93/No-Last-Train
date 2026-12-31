@@ -6,6 +6,11 @@ func run() -> void:
 func hangul(s: String) -> bool:
 	for c in s: if c.unicode_at(0) >= 0xAC00 and c.unicode_at(0) <= 0xD7A3: return true
 	return false
+## 묶음 속의 글을 모두 옮겨 봐요 (못 옮긴 것은 Lang.missed에 쌓여요)
+func read_all(what: Variant) -> void:
+	if what is Dictionary: read_all(what.values())
+	elif what is Array: for one in what: read_all(one)
+	elif what is String and hangul(what): Lang.t(what)
 ## 옮긴 글: 이어 붙인 이름, 수, 토씨, 사전에 없는 이름
 func words() -> void:
 	ok(Lang.id == "ko" and Lang.t("붕대") == "붕대", "korean stays as it is")
@@ -18,7 +23,8 @@ func words() -> void:
 	for list: Dictionary in [Gear.WEAPONS, Items.LIST, Gear.ARMORS]: for id in list: n += 1; Lang.t(list[id]["name"])
 	bad = Lang.missed.keys(); ok(n > 200 and bad.is_empty(), "%d names of things %s" % [n, bad.slice(0, 8)])
 	for row in StartScreen.NAME.split("\n"): ok(not hangul(Lang.t(row)), "title: " + Lang.t(row))
-	for row in Hud.HELP.replace("\r", "").split("\n"): Lang.t(row)
+	for part in [Guide.JOBS.values(), Guide.LESSONS, Guide.TINTS, Guide.MODES]: read_all(part)
+	for k in Keys.NAMES: Lang.t(Keys.NAMES[k])
 	ok(Lang.missed.is_empty(), "the help text %s" % [Lang.missed.keys().slice(0, 3)])
 	var t := Time.get_ticks_usec(); for i in 200: Lang.t("처음 보는 글 %d번" % i)
 	ok(Time.get_ticks_usec() - t < 400000, "a new line takes %.2f ms" % ((Time.get_ticks_usec() - t) / 200000.0))
@@ -32,6 +38,6 @@ func signs() -> void:
 	Lang.use("ko"); ok(Art._at == before, "korean signs come back"); print("DONE signs FAILS ", fails); quit(fails)
 ## 설정과 멈춤 창에서 바꾸고, 다시 켜도 남는지
 func setting() -> void:
-	var m = boot(); await wait(0.5); Difficulty.next_lang(); m.speak(); ok(Lang.id == "en" and not hangul(m.hud._help_text.text), "the help turns to english")
+	var m = boot(); await wait(0.5); Difficulty.next_lang(); m.speak(); ok(Lang.id == "en" and Lang.t(m.hud.guide.title) == "Controls and tips", "the window of keys turns to english")
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://settings.json")); ok(d["lang"] == "en", "written down"); Difficulty.lang = ""; Difficulty.load_settings(); ok(Difficulty.lang == "en", "and read again")
-	Difficulty.next_lang(); m.speak(); ok(Lang.id == "ko" and hangul(m.hud._help_text.text), "and back"); print("DONE setting FAILS ", fails); quit(fails)
+	Difficulty.next_lang(); m.speak(); ok(Lang.id == "ko" and Lang.t(m.hud.guide.title) == m.hud.guide.title, "and back"); print("DONE setting FAILS ", fails); quit(fails)

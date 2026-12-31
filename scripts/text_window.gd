@@ -7,12 +7,12 @@ signal key_clicked(key: int, shift: bool)
 const FONT := 15
 const LINE_H := 21.0
 const GAP := 9.0                  # 빈 줄의 높이
-const KEYS := {"C": KEY_C, "E": KEY_E, "J": KEY_J, "K": KEY_K, "L": KEY_L, "Q": KEY_Q, "V": KEY_V, "Y": KEY_Y, "Tab": KEY_TAB, "F2": KEY_F2, "F4": KEY_F4, "Esc": KEY_ESCAPE}
+const KEYS := {"C": KEY_C, "E": KEY_E, "J": KEY_J, "K": KEY_K, "L": KEY_L, "Q": KEY_Q, "V": KEY_V, "Y": KEY_Y, "Tab": KEY_TAB, "F1": KEY_F1, "F2": KEY_F2, "F4": KEY_F4, "Esc": KEY_ESCAPE}
 
 var _text := ""
 var _lines: Array = []            # [글, y]
 var _hot: Array = []              # [Rect2, 키]
-var _numbered := RegEx.create_from_string("^ {2}(\\d|[A-Z]|Esc) {3}")
+var _numbered := RegEx.create_from_string("^ {2}(\\d|[A-Z]|Esc|F1) {3}")
 var _pair := RegEx.create_from_string("^ {2}(\\d) ◀.*▶ (\\d)$")
 var _foot := RegEx.create_from_string("^(Q|E|J|K|Tab|F2|F4): ")
 

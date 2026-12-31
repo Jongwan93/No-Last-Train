@@ -128,7 +128,7 @@ func draw_on(v: IsoView) -> void:
 			v._m.line(c + Vector2(0, -3), c + Vector2(0, -6), Color("26282b"), 1.2)
 	# 던질 자리: 손에 들고 있을 때만 바닥에 흐린 동그라미
 	if player.throwing != "" and player.vehicle == null:
-		var p: Vector2 = v._iso(landing(world.from_iso(player.get_global_mouse_position())))
+		var p: Vector2 = v._iso(landing(world.from_iso(player.pointer())))
 		var ring: PackedVector2Array = v._ellipse(p, 11.0, 5.5)
 		for i in ring.size():
 			v._m.line(ring[i], ring[(i + 1) % ring.size()], Color(1, 1, 1, 0.28), 1.4)

@@ -43,6 +43,7 @@ func open() -> void:
 
 func close() -> void:
 	is_open = false
+	hud.guide.visible = false
 	get_tree().paused = false
 	hud.set_trade("")
 
@@ -62,7 +63,8 @@ func text() -> String:
 		return _hard_text()
 	var lines: Array[String] = [
 		"잠깐 멈춤", "",
-		"  Esc   이어서 하기", "",
+		"  Esc   이어서 하기",
+		"  F1   조작과 요령", "",
 		"  1 ◀  소리 크기  %d%%  ▶ 2" % Difficulty.volume,
 		"  - ◀  배경음악  %d%%  ▶ =" % Difficulty.bgm,
 		"  3   전체 화면: %s" % ("켬" if Difficulty.fullscreen else "끔"),
@@ -80,12 +82,12 @@ func text() -> String:
 		lines.append("")
 		lines.append("한 번 더 누르면 %s" % ("처음 화면으로 간다" if _sure == "title" else "끝낸다") + ". 마지막 저장 뒤에 한 일은 사라진다")
 	lines.append("")
-	lines.append("조작 안내는 F1, 난이도는 F2 (이 창을 닫고 누르기)")
+	lines.append("난이도는 F2 (이 창을 닫고 누르기)")
 	return "\n".join(lines)
 
 
 func _input(event: InputEvent) -> void:
-	if not is_open or not event is InputEventKey:
+	if not is_open or not event is InputEventKey or hud.guide.catching():
 		return
 	get_viewport().set_input_as_handled()
 	if event.pressed and not event.echo:
@@ -110,7 +112,12 @@ func press(key: int) -> void:
 		return
 	match key:
 		KEY_ESCAPE:
-			close()
+			if not hud.close_help():
+				close()
+			return
+		KEY_F1:
+			hud.toggle_help()
+			Sfx.play("ui")
 			return
 		KEY_1, KEY_2:
 			Difficulty.volume = clampi(Difficulty.volume + (-10 if key == KEY_1 else 10), 0, 100)

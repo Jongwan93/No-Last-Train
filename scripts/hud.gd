@@ -4,10 +4,9 @@ extends CanvasLayer
 ##  - 시계를 찾아서 차면 오른쪽 위에 시계 (watch_face.gd)
 ##  - 숨이 차거나 피가 나면 오른쪽에 작은 그림 (moodles.gd)
 ##  - 탈것에 타면 아래 가운데에 계기판 (dashboard.gd)
-##  - H: 몸 상태 (body_panel.gd), I: 소지품 (bag_panel.gd), J: 수첩, F1: 조작 안내
+##  - H: 몸 상태 (body_panel.gd), I: 소지품 (bag_panel.gd), J: 수첩, F1: 조작과 요령 (guide.gd)
 
 var _font := UiPanel.font()
-var _help_text: Label
 var watch: WatchFace
 var moodles: Moodles
 var dash: Dashboard
@@ -17,7 +16,7 @@ var craft: CraftPanel
 var _hint: Label
 var _msg: Label
 var _msg_time := 0.0
-var _help: UiWindow
+var guide: Guide                   # 조작과 요령 (F1)
 var _hurt: ColorRect                # 맞았을 때와 체력이 낮을 때 화면이 붉어져요
 
 # 미니맵: 네모난 창 안에, 화면과 같은 방향이 되도록 지도를 45도 돌려서 보여 줘요. 가운데가 나예요.
@@ -78,28 +77,13 @@ func _ready() -> void:
 	page = TextWindow.new()
 	page.id = "page"
 	page.home = Vector2(-84, 116)
-	_help = UiWindow.new()
-	_help.id = "help"
-	_help.title = "조작 안내"
-	_help.home = Vector2(INF, 110)
-	_help.visible = false
-	for w: UiWindow in [body, bag, craft, admin, skills, page, _help]:
+	guide = Guide.new()
+	for w: UiWindow in [body, bag, craft, admin, skills, page, guide]:
 		add_child(w)
-	var l := _make_label(Vector2(18, UiWindow.BAR + 10), Vector2(10, 10), 14)
-	remove_child(l)
-	_help.add_child(l)
-	_help_text = l
 	cross = Crosshair.new()
 	cross.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(cross)
-	speak()
-	_help.closed.connect(close_help)
-
-
-## 조작 안내를 지금 언어로 적고 창을 그 크기로
-func speak() -> void:
-	_help_text.text = Lang.t(HELP.replace("\r", ""))      # 윈도에서 내려받으면 줄 끝에 \r이 붙어요
-	_help.size = _help_text.get_combined_minimum_size() + Vector2(36, UiWindow.BAR + 24)
+	guide.closed.connect(close_help)
 
 
 ## 화면 아래쪽 가운데에 뜨는 한 줄 글. up = 화면 아래 끝에서 떨어진 거리 (음수)
@@ -116,66 +100,10 @@ func _wide_label(up: float, font_size: int) -> Label:
 
 ## 화면 조각들에 플레이어와 시계를 이어 줘요.
 func setup(player: Player, cycle: DayCycle) -> void:
-	for part: UiPanel in [watch, moodles, dash, body, bag, craft, skills, thought]:
+	for part: UiPanel in [watch, moodles, dash, body, bag, craft, skills, guide, thought]:
 		part.player = player
 	watch.cycle = cycle
 	cross.player = player
-
-
-const HELP := """[ 움직이기 ]
-W A S D  걷기        Shift  달리기        Space  울타리나 세워 둔 차 넘기        마우스 휠  가까이, 멀리 보기
-계단은 걸어서 오르내린다. 상가나 병원에는 승강기도 있다 (문 앞에서 E, 문이 열리면 한 번 더 E). 옥상 끝에는 난간이 없으니 발밑을 조심하자.
-[ 싸우기 ]
-오른쪽 버튼 누르고 있기  조준        왼쪽 클릭  공격        조준 중 Space  밀치기        Z  무기 바꾸기        R  재장전
-근접 무기는 앞에 있는 적을 한꺼번에 때린다. 총은 가까울수록, 멈춰서 오래 겨눌수록 잘 맞는다. 연발총은 누르고 있으면 이어 나가지만, 막 쏘면 빗나간다.
-부착물은 총을 들고 소지품 창에서 단다. 조준경을 달면 조준할 때 마우스 쪽으로 더 멀리 보인다. 로켓은 가까이 쏘면 나도 다친다.
-소리 나는 것과 불붙는 것은 소지품 창에서 손에 들고, 왼쪽 클릭으로 던진다. X를 누르면 도로 넣는다.
-물린 상처는 병을 옮긴다. H 창에서 살펴보고 빨리 손써야 한다. 잘 먹고 잘 쉬면 몸이 이겨 내기도 한다.
-활과 석궁은 소리가 거의 안 난다. 나를 못 본 놈에게 쏘면 더 깊이 박힌다. 빗나간 화살과 쓰러진 놈에게 박혔던 화살은 지나가며 도로 줍는다.
-[ 농사 ]
-씨앗을 찾아 텃밭에 심는다. 제철이 아니면 더디고, 서리에는 얼어 죽는다. 흙이 마르기 전에 물을 준다.
-상한 음식을 장독에 삭히면 퇴비가 된다. 다 익은 것은 새가 물어 가니 허수아비를 세운다. 겨울에는 비닐을 덮는다.
-[ 숲 ]
-짐승은 무른 땅에 발자국을 남긴다. 다친 놈은 피를 흘린다. 날붙이로 손질하면 가죽이 나온다. 건조대에 말리고 반짇고리로 옷을 짓는다.
-버섯과 나물, 약초는 철마다 다르게 난다. 갓이 푸르스름한 버섯은 먹지 않는다. 모닥불과 천막은 짓기 창(B)에서 어디든 놓는다.
-[ 옷과 머리 ]
-맞을 때마다 옷이 해진다. 반짇고리로 만들기 창(O)에서 깁고, 소매와 무릎에 가죽을 덧대면 물려도 덜 다친다. 안 입는 옷은 뜯어서 감으로 쓴다.
-머리와 수염은 날마다 자란다. 긴 머리는 잡히기 쉽다. 가위나 면도기를 세면대 앞에서 쓰거나 이발 의자에 앉는다.
-[ 살피기 ]
-F 누르고 있기  상자, 가구, 바닥의 짐 뒤지기        E  문, 탈것, 상인, 작업대처럼 옆에 있는 것 쓰기
-침대나 소파를 바라보고 E를 누르면 잠을 잔다. 문을 닫고, 낮에 조용히 지냈을수록 편히 잔다. 자다가 아무 글쇠나 누르면 일어난다.
-잠긴 문과 차, 쓰러진 시체, 물가, 화덕, 전축, 길에서 만난 사람 옆에서도 E를 눌러 보자. 할 수 있는 일이 나온다.
-가방에는 칸이 있다. 자리가 없으면 줍지 못하고, 억지로 안고 가면 느려진다. 라디오, 테이프, 물통은 소지품 창에서 눌러서 쓴다.
-비가 오면 발소리가 묻히지만 옷이 젖는다. 벌레와 새가 울음을 그치면 가까이에 뭔가 있는 거다.
-새 떼가 날아오르면 그 소리에 좀비가 돌아본다. 들개는 등을 보이고 달리면 쫓아온다. 쓰러진 짐승 곁에서 F를 누르고 있으면 고기를 발라낸다.
-길 잃은 개나 가축에게 다가가 E를 누르면 먹이를 나눠 준다. 몇 번 받아먹으면 따라온다. 걸어서 다가가고, 막힌 안전 구역까지 데려가야 한다.
-내 짐승 곁에서 E  달걀, 젖, 털 거두기나 말에 올라타기        X  돌보기 (따라오게 하기, 먹이 주기, 잡기)
-H  몸 상태 (다친 곳에 붕대 감기)        I  소지품과 입은 것        G  먹고 마시기        K  교본 읽기        U  손전등
-Tab  기술 (그림에 마우스를 올리면 설명, 누르면 고르기)        J  수첩 (할 일과 의뢰)        M  지도 (도시마다 지도를 주워야 채워진다)        N  주변 지도 (위에서 휠로 가까이, 멀리)
-[ 만들기 ]
-O  만들기 (맨손으로 되는 일)        작업대 옆에서 E  연장이 필요한 일까지
-못, 철조망, 사슬, 톱날을 주우면 방망이와 도끼에 붙일 수 있다. 나무 창끝에는 식칼, 포크, 마체테를 묶는다. 테이프는 빠르고, 본드와 용접은 단단하다.
-쏜 자리에 떨어진 탄피는 걸어서 지나가면 줍는다. 화약과 납, 탄약 틀이 있으면 작업대에서 도로 채운다.
-버려진 차 옆에서 X를 누르면 문짝, 배선, 타이어를 떼어 낼 수 있다. 멀쩡한 차 옆에서 X를 누르면 그 철판으로 범퍼와 옆구리, 창문을 덧댄다. 렌치나 용접기가 있어야 한다.
-스프레이가 있으면 차를 칠하고 무늬도 그린다. 지붕에 받침을 세우면 기관총을 얹는다. 오른쪽 버튼을 누르고 있으면 몸을 내밀고 쏘지만, 그동안은 핸들을 못 잡는다. 동료가 타면 대신 맡는다.
-[ 짓기 ]
-망치와 판자, 못이 있으면 B의 "집 짓기"에서 벽과 문, 지붕을 고른다. 벽은 바라보는 쪽 칸 끝에 선다. 상한 벽은 같은 것으로 다시 짚으면 손보고, X로 뜯는다.
-"함정"에서는 깡통 줄과 철조망 줄, 대못 구덩이를 고른다. 깡통 소리에는 자다가도 깬다. 내가 친 줄에 나도 걸린다. 겨눈 채 천천히 걸으면 깡통 줄을 안 건드린다.
-B  무엇을 지을지 고르기        왼쪽 클릭, E  바라보는 칸에 짓기        E  바리케이드 걷기        X  옆 시설 철거, 짓기 그만두기
-X  앞에 있는 가구 안아 들기 (E  내려놓기, R  돌리기)
-Q  안전 구역의 창고에 고철 넣고 만든 물건 꺼내기
-옥상에서 B를 누르면 건너편 옥상까지 널빤지 다리를 놓을 수 있다. 옥상에는 건물 안 계단으로만 올라간다.
-출입구를 모두 막은 곳은 안전 구역이 된다. 작업대나 침상은 그 안에만 지을 수 있다.
-[ 탈것 ]
-E  타고 내리기        W  앞으로        S  브레이크와 후진        A D  핸들        C  연료 넣기        L  짐칸        F  경적
-X  차 옆에서 살펴보기 (부품 갈기, 철판 덧대기, 뜯기, 견인)이나 멈춘 차 안에서 지내기 (자기, 요리, 물, 커튼)
-T 누르고 있기  옆에서 수리 (부품)        Space  헬기와 비행기 뜨고 내리기 (비행기는 도로에서 속도를 낸 뒤)
-군부대의 견인차는 초대형 트레일러를 끈다. 트레일러 옆에서 E를 누르면 안으로 들어가고, X를 누르면 물을 잇는다.
-장갑차, 탱크, 자주포는 마우스로 포를 돌리고 왼쪽 클릭으로 쏜다. 큰 차는 운전 교본을 읽어야 몰 수 있다.
-[ 그 밖에 ]
-창은 게임을 멈추지 않는다. 제목줄을 끌어 옮기고, 번호가 붙은 줄은 눌러서도 고른다. 창 크기는 Esc 창에서 바꾼다.
-P  안전 구역에서 저장 (안전 구역에 들어갈 때와 아침에는 저절로 저장된다)
-F2  난이도        F3  소리 켜고 끄기        Esc  창 닫기, 잠깐 멈춤"""
 
 
 func _make_label(pos: Vector2, size: Vector2, font_size: int) -> Label:
@@ -220,7 +148,7 @@ func refresh(player: Player) -> void:
 	if map != null and map.visible:
 		map.signs = signs
 		map.job_at = job_at
-	_hint.text = Lang.t(player.hint) if Difficulty.show_hints and not player.dead else ""
+	_hint.text = Keys.say(Lang.t(player.hint)) if Difficulty.show_hints and not player.dead else ""
 
 
 func setup_minimap(world: WorldMap) -> void:
@@ -368,12 +296,12 @@ func toggle_minimap() -> void:
 
 
 func toggle_help() -> void:
-	_help.visible = not _help.visible
+	guide.visible = not guide.visible
 
 
 ## 조작 안내가 열려 있으면 닫고 true
 func close_help() -> bool:
-	if not _help.visible:
+	if not guide.visible:
 		return false
 	toggle_help()
 	return true
@@ -385,5 +313,5 @@ func set_trade(text: String) -> void:
 
 
 func show_message(text: String, seconds: float = 1.8) -> void:
-	_msg.text = Lang.t(text)
+	_msg.text = Keys.say(Lang.t(text))
 	_msg_time = seconds

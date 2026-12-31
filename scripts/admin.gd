@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 		if gliding:
 			_stop()
 		return
-	glide(way, delta * (FAST if Input.is_physical_key_pressed(KEY_SHIFT) else 1.0))
+	glide(way, delta * (FAST if Keys.down(KEY_SHIFT) else 1.0))
 
 
 ## 화면 방향 way로 미끄러져 가요. 벽도 물도 안 막아요

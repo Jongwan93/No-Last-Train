@@ -90,10 +90,10 @@ static func tick(p: Player, v: Vehicle, delta: float, want: bool) -> bool:
 			_fill(p, v)
 	if want:
 		v.gunner = p
-		var to := p.world.from_iso(p.get_global_mouse_position())
+		var to := p.world.from_iso(p.pointer())
 		var way := (to - spot(v)).angle()
 		v.aim = rotate_toward(v.aim, way, delta * TURN)
-		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and absf(angle_difference(v.aim, way)) < 0.16:
+		if Keys.down(Keys.ATTACK) and absf(angle_difference(v.aim, way)) < 0.16:
 			shoot(p, v)
 		return true
 	var mate := _mate(p)

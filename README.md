@@ -232,7 +232,7 @@ The game is in Korean and English, signs and graffiti included. Switch in the se
 | `J` / `M` / `N` | Notebook / full map / minimap |
 | `Esc` | Close a window, or pause |
 
-The full list is under **조작 안내** (Controls) on the title screen, or press `F1` in game. Opening your bag doesn't stop the world, so do it somewhere safe.
+These are the defaults. **조작과 요령** (Controls and tips), on the title screen or under `F1` in game, shows every key on a picture of the keyboard and mouse, lets you click one and move it to another, and explains the rest with short looping clips. Opening your bag doesn't stop the world, so do it somewhere safe.
 
 ## 🚧 Planned Service
 

@@ -11,7 +11,7 @@ SPEC = re.compile(r"%(?:%|[-+0]*[\d.]*[sdfx])")
 HANGUL = re.compile("[가-힣]")
 BREAK = {",", ":", ";", "=", ":=", "+=", "-=", "==", "!=", "<", ">", "<=", ">=", "%=", "->", "&&", "||"}
 WORDS = {"return", "if", "else", "elif", "and", "or", "not", "in", "is", "match", "while", "for", "var", "const", "as", "when"}
-MUTE = {"push_warning", "push_error", "print", "printerr", "assert"}
+MUTE = {"push_warning", "create_from_string", "push_error", "print", "printerr", "assert"}
 ANY, NUM = "\ue000", "\ue001"           # 빈자리: 아무 글 / 수
 
 

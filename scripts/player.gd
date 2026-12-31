@@ -525,59 +525,60 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if away or asleep or boarding.busy(self) or (event is InputEventKey and event.physical_keycode in taken):
+	if away or asleep or boarding.busy(self) or (event is InputEventKey and Keys.job(event.physical_keycode) in taken):
+		return
+	var key := Keys.hit(event)       # 방금 누른 글쇠나 단추가 맡은 일
+	if key == 0:
 		return
 	if vehicle != null:
 		# 타고 있을 때는 Space(이륙과 착륙)와 C(연료 넣기)만 받아요. 내리기는 E예요.
-		if event is InputEventKey and event.pressed and not event.echo and not dead:
-			if event.physical_keycode == KEY_SPACE:
+		if not dead:
+			if key == KEY_SPACE:
 				var note := vehicle.toggle_flight()
 				if note != "":
 					message.emit(note)
-			elif event.physical_keycode == KEY_C:
+			elif key == KEY_C:
 				refuel()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_C and not dead:
+	if key == KEY_C and not dead:
 		refuel()
 	# 오른쪽 버튼을 누르고 있으면 조준, 왼쪽 클릭으로 공격, 조준 중 Space로 밀치기
-	if event is InputEventMouseButton and event.pressed and not dead:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			if throwing != "" and lures != null:
-				var left := get_item(throwing) - 1
-				lures.throw(throwing, world.from_iso(get_global_mouse_position()))
-				_act_cooldown = 0.5
-				if left <= 0:
-					throwing = ""
-			elif building and not aiming:
-				try_build()
-			else:
-				_trigger = true
-				_aim_far = mark().distance_to(position)
-				attack(_aim_dir())
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_SPACE and not dead:
-			if aiming:
-				shove(_aim_dir())
-			else:
-				try_action()
-		elif event.physical_keycode == KEY_G and not dead:
-			eat_food()
-		elif event.physical_keycode == KEY_Q and not dead:
-			stash()
-		elif event.physical_keycode == KEY_X and not dead:
-			if throwing != "":
+	if key == Keys.ATTACK and not dead:
+		if throwing != "" and lures != null:
+			var left := get_item(throwing) - 1
+			lures.throw(throwing, world.from_iso(pointer()))
+			_act_cooldown = 0.5
+			if left <= 0:
 				throwing = ""
-			elif building:
-				building = false
-			elif not Lumber.tie(self) and not Movers.lift(self):
-				dismantle()
-		elif event.physical_keycode == KEY_Z and not dead:
-			cycle_weapon()
-			message.emit(Gear.WEAPONS[equipped]["name"])
-		elif event.physical_keycode == KEY_R and not hauling.is_empty():
-			hauling["turn"] = int(hauling["turn"]) + 1
-		elif event.physical_keycode in [KEY_R, KEY_V] and not dead:
-			start_reload()
+		elif building and not aiming:
+			try_build()
+		else:
+			_trigger = true
+			_aim_far = mark().distance_to(position)
+			attack(_aim_dir())
+	elif key == KEY_SPACE and not dead:
+		if aiming:
+			shove(_aim_dir())
+		else:
+			try_action()
+	elif key == KEY_G and not dead:
+		eat_food()
+	elif key == KEY_Q and not dead:
+		stash()
+	elif key == KEY_X and not dead:
+		if throwing != "":
+			throwing = ""
+		elif building:
+			building = false
+		elif not Lumber.tie(self) and not Movers.lift(self):
+			dismantle()
+	elif key == KEY_Z and not dead:
+		cycle_weapon()
+		message.emit(Gear.WEAPONS[equipped]["name"])
+	elif key == KEY_R and not hauling.is_empty():
+		hauling["turn"] = int(hauling["turn"]) + 1
+	elif key in [KEY_R, KEY_V] and not dead:
+		start_reload()
 
 
 # ---------------------------------------------------------------- 탈것
@@ -585,13 +586,13 @@ func _unhandled_input(event: InputEvent) -> void:
 func _input_dir() -> Vector2:
 	var arrows := not arrows_taken
 	var inp := Vector2.ZERO
-	if Input.is_physical_key_pressed(KEY_A) or (arrows and Input.is_physical_key_pressed(KEY_LEFT)):
+	if Keys.down(KEY_A) or (arrows and Input.is_physical_key_pressed(KEY_LEFT)):
 		inp.x -= 1.0
-	if Input.is_physical_key_pressed(KEY_D) or (arrows and Input.is_physical_key_pressed(KEY_RIGHT)):
+	if Keys.down(KEY_D) or (arrows and Input.is_physical_key_pressed(KEY_RIGHT)):
 		inp.x += 1.0
-	if Input.is_physical_key_pressed(KEY_W) or (arrows and Input.is_physical_key_pressed(KEY_UP)):
+	if Keys.down(KEY_W) or (arrows and Input.is_physical_key_pressed(KEY_UP)):
 		inp.y -= 1.0
-	if Input.is_physical_key_pressed(KEY_S) or (arrows and Input.is_physical_key_pressed(KEY_DOWN)):
+	if Keys.down(KEY_S) or (arrows and Input.is_physical_key_pressed(KEY_DOWN)):
 		inp.y += 1.0
 	return inp
 
@@ -606,7 +607,7 @@ func _drive(delta: float) -> void:
 	var held := boarding.holds(v)
 	if held or locks != null and locks.no_key(v):
 		inp = Vector2.ZERO             # 아직 타는 중이거나, 열쇠가 없어서 시동이 안 걸려요
-	manning = Roofgun.tick(self, v, delta, Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not held and (manning or not mouse_busy))
+	manning = Roofgun.tick(self, v, delta, Keys.down(Keys.AIM) and not held and (manning or not mouse_busy))
 	if manning:
 		inp = Vector2.ZERO             # 지붕으로 몸을 내민 동안은 핸들을 못 잡아요
 	if inp.y < 0.0 or v.air:
@@ -624,9 +625,9 @@ func _drive(delta: float) -> void:
 		return
 	if v.stats().has("gun") and not held:
 		# 포탑은 마우스를 따라 천천히 돌고, 왼쪽 버튼으로 쏴요
-		var to := world.from_iso(get_global_mouse_position())
+		var to := world.from_iso(pointer())
 		v.aim = rotate_toward(v.aim, (to - v.position).angle(), delta * 1.6)
-		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not mouse_busy and absf(angle_difference(v.aim, (to - v.position).angle())) < 0.12:
+		if Keys.down(Keys.ATTACK) and not mouse_busy and absf(angle_difference(v.aim, (to - v.position).angle())) < 0.12:
 			var said := v.fire(to)
 			if said != "":
 				message.emit(said)
@@ -668,7 +669,7 @@ func _drive(delta: float) -> void:
 ## 차에서 F를 누르고 있으면 경적이 울려요. 온 동네가 다 들어요
 func _honk(delta: float, v: Vehicle) -> void:
 	_horn -= delta
-	if _horn > 0.0 or v.stats()["skill"] not in ["drive", "bike"] or v.broken() or not Input.is_physical_key_pressed(KEY_F):
+	if _horn > 0.0 or v.stats()["skill"] not in ["drive", "bike"] or v.broken() or not Keys.down(KEY_F):
 		return
 	_horn = 0.42
 	Sfx.play("horn", v.position, 4.0, 1.25 if v.stats()["skill"] == "bike" else (0.7 if v.stats()["ram"] > 1.5 else 1.0))
@@ -836,7 +837,7 @@ func refuel() -> void:
 func _repair(delta: float) -> void:
 	var v := near_vehicle
 	if v == null or not v.can_repair() or v.kind == "handcar" and not has_skill("railcar") or parts < v.repair_cost() or moving \
-			or search_progress > 0.0 or not Input.is_physical_key_pressed(KEY_T):
+			or search_progress > 0.0 or not Keys.down(KEY_T):
 		repair_progress = 0.0
 		return
 	hint = "%s 고치는 중   내구도 %d%%   (남은 부품 %d)" % [v.label(), v.hp_pct(), parts]
@@ -1083,7 +1084,7 @@ func _move(delta: float) -> void:
 	# 화면 방향을 지도 방향으로 바꿔요. 지도가 45도 돌아가 보이기 때문이에요.
 	var dir := Vector2(inp.x + inp.y, inp.y - inp.x)
 	# 오른쪽 버튼을 누르고 있으면 조준: 걷는 방향과 상관없이 마우스 쪽을 바라봐요.
-	aiming = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and (aiming or not mouse_busy) and not dead
+	aiming = Keys.down(Keys.AIM) and (aiming or not mouse_busy) and not dead
 	if not aiming:
 		aim_time = 0.0
 	if aiming:
@@ -1104,7 +1105,7 @@ func _move(delta: float) -> void:
 	var mire := world.mire(position) if level == 0 and lift < 0.2 else 1.0
 	if level == 0 and not world.snares.is_empty():
 		mire *= Snares.drag(world, position)
-	sprinting = moving and hauling.is_empty() and not aiming and not exhausted and load <= 1.0 and legs < 0.6 and mire > 0.72 and Input.is_physical_key_pressed(KEY_SHIFT)
+	sprinting = moving and hauling.is_empty() and not aiming and not exhausted and load <= 1.0 and legs < 0.6 and mire > 0.72 and Keys.down(KEY_SHIFT)
 	var sprint_speed := SPRINT_SPEED * perk_f("sprint_speed", 1.0) * lerpf(1.0, 0.75, clampf((load - 0.5) / 0.5, 0.0, 1.0))
 	var speed := sprint_speed if sprinting else WALK_SPEED
 	if not hauling.is_empty():
@@ -1683,10 +1684,17 @@ var _aimed := Vector2.RIGHT       # 바로 앞에 겨누고 있던 쪽
 var _mark := Vector2.ZERO         # mark()가 마지막으로 셈한 자리와 그때
 var _mark_key := []
 
+var lens := Vector2.INF          # 영상을 찍을 때 마우스 대신 쓰는 자리 (게임 속 화면 좌표, tools/art/film.gd)
+
+## 마우스가 있는 자리 (게임 속 화면 좌표)
+func pointer() -> Vector2:
+	return lens if lens.is_finite() else get_global_mouse_position()
+
+
 ## 마우스가 겨눈 자리 (게임 좌표). 몸 위에 커서를 올리면 그놈이 선 자리예요.
 ## 아니면 커서를 가슴 높이로 쳐요. 터지는 것은 커서가 가리킨 바닥을 노려요.
 func mark() -> Vector2:
-	var at := get_global_mouse_position()
+	var at := pointer()
 	var key := [Engine.get_process_frames(), at, position]
 	if key != _mark_key:
 		_mark_key = key
@@ -2071,7 +2079,7 @@ func lamp_on_gun() -> bool:
 func _hold_trigger() -> void:
 	if not _trigger:
 		return
-	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if not Keys.down(Keys.ATTACK):
 		_trigger = false
 		return
 	var id := _attack_hand()
@@ -3290,7 +3298,7 @@ func _tear(delta: float) -> bool:
 	var info: Dictionary = Traces.THINGS[t["id"]]
 	if hint == "" or hint.begins_with("Space: 넘기") or hint.begins_with("Space: 기어올라") or hint.begins_with("E: 문"):
 		hint = (hint + "   " if hint.begins_with("Space") else "") + "X: %s 뜯어내기 (누르고 있기)" % info["name"]
-	if moving or building or not Input.is_physical_key_pressed(KEY_X):
+	if moving or building or not Keys.down(KEY_X):
 		return false
 	var was := search_progress
 	search_progress += delta / TEAR_TIME
@@ -3334,7 +3342,7 @@ func _search(delta: float) -> void:
 			hint = "F: 상자 뒤지기 (누르고 있기)"
 		else:
 			hint = "F: %s 뒤지기 (누르고 있기)" % Buildings.FURNITURE[furn["type"]]["name"]
-	if moving or not Input.is_physical_key_pressed(KEY_F):
+	if moving or not Keys.down(KEY_F):
 		search_progress = 0.0
 		return
 	if not crate and fmod(search_progress, 0.45) < delta / SEARCH_TIME:
@@ -3434,7 +3442,7 @@ func _butcher(delta: float) -> void:
 	var a := near_animal
 	if hint == "" or hint.begins_with("E: 문"):
 		hint = "F: %s 손질하기 (누르고 있기)" % a.info()["name"]
-	if moving or not Input.is_physical_key_pressed(KEY_F):
+	if moving or not Keys.down(KEY_F):
 		search_progress = 0.0
 		return
 	search_progress += delta / (BUTCHER_TIME * clampf(float(a.info()["body"]) / 14.0, 0.3, 1.2))

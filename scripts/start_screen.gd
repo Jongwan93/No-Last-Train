@@ -43,6 +43,8 @@ var _age := 0.0
 var _leaving := -1.0              # 0부터 1까지: 화면이 걷히는 중
 
 
+var _guide: Guide                 # 조작과 요령
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -66,6 +68,9 @@ func _ready() -> void:
 		_own = Difficulty.numbers()
 	if who == "":
 		who = main.world.random_name()
+	_guide = Guide.new()
+	add_child(_guide)
+	_guide.closed.connect(open.bind("title"))
 	main.hud.visible = false
 	for n: Node in [main.view, main.cam]:
 		n.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -83,6 +88,7 @@ func open(to: String) -> void:
 	mode = to
 	line = 0
 	_age = 0.0
+	_guide.visible = mode == "help"
 	_name_box.visible = mode == "new"
 	who = Lang.t(who)
 	_name_box.text = who
@@ -282,7 +288,7 @@ func _items() -> Array[Array]:
 		out.append(["이어하기", leave])
 	out.append(["새로 시작", open.bind("new")])
 	out.append(["설정", open.bind("set")])
-	out.append(["조작 안내", open.bind("help")])
+	out.append(["조작과 요령", open.bind("help")])
 	out.append(["끝내기", func() -> void: get_tree().quit()])
 	return out
 
@@ -567,18 +573,9 @@ func _draw_hard() -> void:
 	_button(Rect2(122, y + 18, 130, 44), "뒤로", false, open.bind("set"))
 
 
+## 조작과 요령: 게임 안에서 F1로 여는 것과 같은 창
 func _draw_help() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.035, 0.045, 0.82))
-	var y := size.y * 0.5 - 480.0
-	text(Vector2(118, y), "조작 안내", 40, Color("efe8d8"))
-	y += 44.0
-	for raw: String in Hud.HELP.split("\n"):
-		var row := Lang.t(raw.strip_edges())
-		var head := row.begins_with("[")
-		y += 8.0 if head else 0.0
-		text(Vector2(122, y + 18), row.trim_prefix("[ ").trim_suffix(" ]") if head else row, 16, GOLD if head else SOFT)
-		y += 24.0
-	_button(Rect2(122, y + 20, 130, 44), "뒤로", false, open.bind("title"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.035, 0.045, 0.6))
 
 
 func _draw_story() -> void:
