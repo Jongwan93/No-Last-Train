@@ -61,7 +61,7 @@ func tricks(m) -> void:
 	z.hurt(1700.0, at); ok(z.twice and room.state == Zombie.State.INVESTIGATE, "half dead, it screams"); z.hurt(1700.0, at); ok(z.is_queued_for_deletion(), "it can be killed")
 func guns(m) -> void:
 	await ready_yard(m); var p = m.player; p.aiming = true; p.aim_time = 3.0; p._aim_far = 400.0
-	var fire := func(id: String) -> void: p.weapons = {id: 0}; p.equipped = id; p.off_hand = ""; p.mags = {id: 9}; p._act_cooldown = 0.0; p.kick = 0.0; p.drift = 0.0; p.reload_t = 0.0; p.attack(Vector2.RIGHT)
+	var fire := func(id: String) -> void: p.weapons = {id: 0}; p.equipped = id; p.off_hand = ""; p.mags = {id: 9}; p._act_cooldown = 0.0; p.kick = 0.0; p.drift = 0.0; p.aim_time = 3.0; p.reload_t = 0.0; p.attack(Vector2.RIGHT)
 	var hp := func() -> Array: return m.zombies.get_children().filter(func(z): return not z.is_queued_for_deletion()).map(func(z): return snappedf(z.health / z.max_health, 0.01))
 	for i in 4: put(m, "brute", 160.0 + i * 60.0, 70.0 if i % 2 else 0.0)
 	fire.call("arcrifle"); ok(hp.call().all(func(v): return v < 1.0), "lightning jumps along: %s" % [hp.call()]); clear_out(m)
