@@ -5,7 +5,7 @@
 import glob, json, os, re, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-import air, base, facades, harbor, interiors, metro, plant, ride, sewers, town, town_walls, writing
+import air, base, facades, harbor, interiors, labs, metro, plant, ride, sewers, town, town_walls, writing
 from facades import Q, Face
 
 HANGUL = re.compile("[가-힣]")
@@ -147,6 +147,7 @@ def everything():
     out.update({k: (v, 0, 0, 2) for k, v in flat.items()})
     out.update({k: v for k, v in metro.all_of().items() if k != "plate_56"})
     out.update({k: v if isinstance(v, tuple) else (v, 0, 0, 2) for k, v in sewers.all_of().items()})
+    out.update(labs.all_of())
     paint = writing.all_of()
     out.update({k: v for k, v in paint.items() if k in {"t_" + w for w in writing.WORDS} or "paper" in k})
     for mod in (air, base, harbor, ride):

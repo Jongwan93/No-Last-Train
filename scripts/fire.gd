@@ -6,7 +6,7 @@ extends Node
 const MAX := 150                  # 한꺼번에 타는 칸
 const BEAT := 0.5
 const SPREAD_EVERY := 1.5
-const WOODEN: Array[String] = ["house", "lodge", "barn", "cabin", "church"]
+const WOODEN: Array[String] = ["house", "lodge", "hovel", "barn", "cabin", "church"]
 const BURNT_MAX := 1600
 
 var main: Node

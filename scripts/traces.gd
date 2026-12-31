@@ -95,6 +95,9 @@ const THINGS := {
 	# 지하철 (subway.gd)
 	"mrail": {"name": "난간", "solid": true, "fixed": true, "sheer": true, "turn": true}, "msign": {"name": "지하철 입구", "solid": true, "fixed": true, "sheer": true, "turn": true},
 	"manhole": {"flat": true, "fixed": true},
+	# 지하 연구소 (lab.gd): 마룻바닥의 뚜껑, 나선 계단의 난간, 카드로 여는 쇠문
+	"labtrap": {"flat": true, "fixed": true}, "labrail": {"name": "난간", "solid": true, "fixed": true, "sheer": true},
+	"labgate": {"name": "두꺼운 철문", "solid": true, "high": true, "up": 88.0, "sheer": true, "fixed": true, "turn": true}, "labgateopen": {"name": "열린 철문", "fixed": true, "turn": true},
 	"mhole": {"fixed": true}, "mup": {"fixed": true}, "mstep": {"flat": true, "fixed": true},
 	"mpillar": {"name": "기둥", "solid": true, "fixed": true, "sheer": true}, "mgate": {"name": "개찰구", "solid": true, "fixed": true}, "mticket": {"name": "발매기", "solid": true, "fixed": true, "sheer": true},
 	"mstop": {"name": "선로의 끝", "solid": true, "fixed": true, "sheer": true, "turn": true},
@@ -127,6 +130,7 @@ const SITES := {
 	"fort_dark": {"name": "불 끈 사람들", "zombies": 0.0},
 	"lair": {"name": "약탈자 소굴", "zombies": 0.3},
 	"haven": {"name": "", "zombies": 0.0},          # 지도에 안 나오는 산장 (story.gd)
+	"hovel": {"name": "", "zombies": 0.2},          # 지하 연구소를 감춘 허름한 집 (lab.gd)
 }
 const LAIR_RULES: Array[String] = [
 	"번호판을 뜯어 만든 팻말\n\n우리 구역.\n통행료: 가진 것 전부.\n\n밑에 줄 그은 이름이 열두 개 있다.",
@@ -1134,7 +1138,7 @@ static func _last_home(s: Sector, rng: RandomNumberGenerator) -> void:
 						continue
 					# 창문이 그려지는 칸에만 (iso_view.gd의 _block_art와 같은 셈이에요)
 					var phase := x - r.position.x if side == 0 else r.end.y - 1 - y
-					if not b["type"] in ["house", "lodge"]:
+					if not b["type"] in ["house", "lodge", "hovel"]:
 						phase = Region._hash(x, y) if side == 0 else Region._hash(y, x)
 					if phase & 1 == 0:
 						on_wall(s, c + (Vector2i(0, 1) if side == 0 else Vector2i(1, 0)), side, "nailed", 1, {"n": rng.randi_range(0, 2), "z": 40})

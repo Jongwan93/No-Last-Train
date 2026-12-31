@@ -277,7 +277,7 @@ func spots() -> Array:
 	if world.plan == null:
 		return []
 	var plan := world.plan
-	var here := Subway.up(world.sector_key(world.cell_of(player.position))) if player.position.y < 0.0 else world.sector_key(world.cell_of(player.position))
+	var here := world.sector_key(Subway.above(world.cell_of(player.position)))
 	var best := {}
 	var add := func(name: String, key: Vector2i) -> void:
 		var d := Vector2((Subway.up(key) if key.y < 0 else key) - here).length()
@@ -293,6 +293,9 @@ func spots() -> Array:
 		add.call("멈춰 선 막차", Subway.down(key))
 	for key: Vector2i in plan.sewers:
 		add.call(Sewer.CITY[plan.sewers[key]["city"]]["name"], Subway.down(key))
+	for i in plan.labs.size():
+		add.call("연구소 위의 낡은 집 " + String(Lab.NAMES[plan.labs[i]["theme"]]), plan.labs[i]["key"])
+		add.call("지하 연구소 " + String(Lab.NAMES[plan.labs[i]["theme"]]), Lab.main_key(i))
 	for a: Dictionary in plan.ashes:
 		add.call("불탄 마을", Vector2i(a["x"], a["y"]))
 	var out: Array = []

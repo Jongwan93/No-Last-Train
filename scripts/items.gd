@@ -124,6 +124,8 @@ const LIST := {
 	"rope": {"name": "밧줄", "weight": 0.5, "color": "b89a62", "group": "k", "price": 12, "rep": 0, "note": "창끝을 묶거나 통나무를 묶어 멘다"},
 	"chain": {"name": "쇠사슬", "weight": 0.9, "color": "8c949a", "group": "k", "price": 20, "rep": 0, "note": "몽둥이나 도끼 자루에 감는다"},
 	"sawblade": {"name": "둥근 톱날", "weight": 0.6, "color": "c2c9ce", "group": "k", "price": 34, "rep": 10, "note": "목공소에서 쓰던 것. 방망이에 박으면 무섭다"},
+	"labcard": {"name": "검은 출입증", "weight": 0.02, "color": "2c3036", "group": "o", "note": "마그네틱 띠가 달린 카드다. 이름 대신 해 뜨는 그림이 찍혀 있다"},
+	"redcard": {"name": "붉은 카드", "weight": 0.02, "color": "c8382c", "group": "o", "note": "귀퉁이에 '1회 사용'이라고 적혀 있다"},
 	"steel": {"name": "철판", "weight": 4.0, "color": "7d848a", "group": "k", "price": 26, "rep": 0, "note": "버려진 차의 문짝과 보닛에서 떼어 낸다. 차에 덧댄다"},
 	"fork": {"name": "큰 포크", "weight": 0.2, "color": "c4ccd2", "group": "k", "price": 6, "rep": 0, "note": "고기를 찍어 굽던 것. 창끝에 묶을 만하다"},
 	"whetstone": {"name": "숫돌", "weight": 0.5, "color": "8d8578", "group": "k", "price": 24, "rep": 0, "note": "날을 세운다. 닳지 않는다"},

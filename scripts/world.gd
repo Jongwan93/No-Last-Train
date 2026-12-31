@@ -383,6 +383,7 @@ func focus(pos: Vector2) -> void:
 	if k == _center:
 		return
 	_center = k
+	relief = LabRelief.new(k) if Lab.is_gate(k) else plan.relief      # 나선 계단의 깊이는 거기 있는 동안만
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
 			_ensure(k + Vector2i(dx, dy))
@@ -482,6 +483,8 @@ static func _cook(p_plan: Region, key: Vector2i, snap: Dictionary, path: String)
 			f.close()
 			if typeof(d) == TYPE_DICTIONARY and d.has("rows"):
 				s = Sector.from_snapshot(key, d)
+	if s != null and p_plan != null and p_plan.sites.get(key, "") == "hovel" and s.buildings.is_empty():
+		s = null                             # 연구소가 생기기 전에 저장한 빈 들판이에요
 	if s == null:
 		s = Sector.generate(p_plan, key)
 	Subway.open_ways(s, p_plan)
@@ -830,7 +833,7 @@ func paving_at(x: int, y: int) -> int:
 # ---------------------------------------------------------------- 층과 건물
 
 func inside(cell: Vector2i) -> bool:
-	return cell.x >= 0 and cell.x < width and cell.y < height and (cell.y >= 0 or cell.y < -Subway.GAP * 64 and cell.y >= low)
+	return cell.x >= 0 and cell.x < width and cell.y < height and (cell.y >= 0 or cell.y < -Subway.GAP * 64 and cell.y >= low or cell.y < 0 and (deep or Lab.slot_at(cell) >= 0))
 
 
 func _inside(cell: Vector2i) -> bool:
@@ -1624,6 +1627,11 @@ func things_on(cell: Vector2i) -> bool:
 ## 지도에 표시할 내 자리. 트레일러 안에 있으면 그 트레일러가 서 있는 데예요
 func on_map(pos: Vector2) -> Vector2:
 	return berth if aboard and berth != Vector2.INF else pos
+
+
+## 지금 지하 연구소에 있는지. 거기는 불이 환해요
+func in_lab() -> bool:
+	return deep and Lab.slot_of(_center) >= 0
 
 
 ## 가구를 들어내요 (movers.gd). 있던 가구를 돌려줘요

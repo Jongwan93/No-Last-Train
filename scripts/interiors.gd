@@ -117,6 +117,7 @@ const LOOKS := {
 	# 살림집. 벽 그림이 따로 없으면 민벽에 색만 입혀요
 	"sleep": {"floor": "floor_carpet", "tint": "b9a68e", "wall": "", "paint": "d9d2c4", "cap": "6e6254"},
 	"bowl": {"floor": "floor_neon", "tint": "5a4a86", "wall": "lobby", "paint": "3a3a6a", "cap": "1c1c34", "trim": "f0a040", "glow": ["ffb060", "8a7aff"]},
+	"shack": {"floor": "floor_wood", "tint": "655240", "wall": "", "paint": "7d6d55", "cap": "332a20"},      # 허름한 집 (lab.gd)
 	"den": {"floor": "floor_wood", "tint": "b98f62", "wall": "", "paint": "e2d9c6", "cap": "6e5a46"},
 	"homekit": {"floor": "floor_tile", "tint": "d9d2c2", "wall": "", "paint": "e6e2d2", "cap": "6e6a5c"},
 	"shop": {"floor": "floor_tile", "tint": "e4dccc", "wall": "shop", "paint": "ece6da", "cap": "5a564e"},
@@ -124,7 +125,7 @@ const LOOKS := {
 
 ## 방 종류 → 생김새
 const ROOM_LOOK := {
-	"trailerroom": "trailer", "trailerbath": "bath", "bowlhall": "bowl", "pinroom": "store",
+	"shack": "shack", "trailerroom": "trailer", "trailerbath": "bath", "bowlhall": "bowl", "pinroom": "store",
 	"thronehall": "royal", "castlehall": "royal", "banquet": "royal", "relics": "royal", "royalroom": "royalbed", "casinohall": "casino", "booth": "karaoke", "party": "karaoke", "karalobby": "karahall", "viproom": "vip", "viplobby": "vip", "pcroom": "pc", "pubroom": "pub", "cafehall": "cafe",
 	"washhall": "wash", "barberhall": "barber", "drughall": "drug", "herbhall": "herb", "convroom": "conv", "market": "market", "bookhall": "book", "eatroom": "eat", "foodcourt": "eat", "grillroom": "grill", "chinaroom": "china", "classroom": "class", "schoolhall": "class", "waitlobby": "class",
 	"waiting": "hosp", "nurse": "hosp", "ward": "hosp", "clinic": "hosp", "pharmacy": "hosp", "scanroom": "hosp", "surgery": "hosp", "infirmary": "hosp", "icu": "hosp", "erbay": "hosp", "infusion": "hosp",

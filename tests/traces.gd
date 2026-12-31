@@ -10,7 +10,7 @@ func at_site(m, id: String, off := Vector2i(32, 32)) -> Vector2i:
 func clear_out(m) -> void:
 	for z in m.zombies.get_children(): m.zombies.remove_child(z); z.queue_free()
 ## 지도 여러 장에서: 자리가 충분한지, 두 번 만들어도 같은지, 놓인 것이 규칙에 맞는지
-func plan(m) -> void:
+func plan0(m) -> void:
 	for sd in [777, 5]:
 		var t0 := Time.get_ticks_msec()
 		var p := Region.new(sd); var n := {}
@@ -22,6 +22,7 @@ func plan(m) -> void:
 		for k in p.sites:
 			if Traces._cheb(k, p.start_key) < 14: close += 1
 		ok(close >= 4, "some are near the start (%d)" % close)
+func plan1(m) -> void:
 	var p: Region = m.world.plan
 	var roofs := 0; var kinds := {}; var foes := 0; var bad := 0; var looked := 0; var stuck := 0; var took := 0
 	var keys: Array = p.sites.keys().slice(0, 40)
@@ -54,7 +55,7 @@ func plan(m) -> void:
 	ok(bad == 0, "things follow the rules (%d)" % bad)
 	ok(stuck == 0, "nobody stands in a wall (%d)" % stuck)
 	for id in Traces.THINGS:
-		if not id in ["manhole", "pwall", "hull", "ptower", "pgate", "pgateopen", "stand", "swall", "ride", "fairbox", "parkbox", "fairlamp", "stall", "zbar", "zgate", "cage", "offer", "bucket", "gate", "gateopen", "igateopen", "igatepost", "patch", "laundry", "alarm", "mrail", "msign", "mhole", "mup", "mstep", "mpillar", "mgate", "mticket", "mstop", "plate", "msignexit", "mmap", "cliff"]: ok(kinds.has(id) or id == "paint", "there is a " + id)
+		if not id in ["manhole", "pwall", "hull", "ptower", "pgate", "pgateopen", "stand", "swall", "ride", "fairbox", "parkbox", "fairlamp", "stall", "zbar", "zgate", "cage", "offer", "bucket", "gate", "gateopen", "igateopen", "igatepost", "patch", "laundry", "alarm", "mrail", "msign", "mhole", "mup", "mstep", "mpillar", "mgate", "mticket", "mstop", "plate", "msignexit", "mmap", "cliff", "labtrap", "labrail", "labgate", "labgateopen"]: ok(kinds.has(id) or id == "paint", "there is a " + id)
 ## 막은 골목: 동네 안에 있고, 담은 거의 다 집이고, 가구는 집과 집 사이와 골목 양 끝에만 있어요. 들판에는 없어요
 func blocks(m) -> void:
 	for sd in [777, 5]:

@@ -8,6 +8,7 @@ const NEAR_STAIR := 13                # 계단에서 이만큼(칸) 안이면 �
 const HALF := 0.5                     # 계단 한가운데에서의 높이 (건물 한 층 = 1)
 
 var main: Node
+var labs: Labs                        # 지하 연구소의 뚜껑과 문 (labs.gd)
 var world: WorldMap
 var player: Player
 
@@ -22,6 +23,14 @@ var _black := false
 var _said := 0.0
 var _thump := 0.0
 var _spots: Array[Array] = []         # 지금 켜져 있는 불빛 [어디, 색, 세기, 크기]
+
+
+func _ready() -> void:
+	labs = Labs.new()
+	labs.main = main
+	labs.world = world
+	labs.player = player
+	add_child(labs)
 
 
 func _process(delta: float) -> void:
@@ -75,6 +84,8 @@ func partner(stair: Vector2i) -> Vector2i:
 		return Vector2i(-1, -1)
 	var n := int(t["n"])
 	var key := world.sector_key(stair)
+	if Lab.has(world.plan, key):
+		return Lab.partner(world.plan, stair)
 	var here := _side(key, n)
 	var there := _side(Subway.up(key) if key.y < 0 else Subway.down(key), n)
 	if there.is_empty():
@@ -141,6 +152,8 @@ func cross(stair: Vector2i) -> bool:
 ## 맨홀 뚜껑(땅 위)이나 사다리(땅속)로 오르내려요. 놈들은 사다리를 못 타서 따라오지 못해요. 돌려주는 것은 알림
 func climb(cell: Vector2i) -> String:
 	var key := world.sector_key(cell)
+	if Lab.slot_of(key) >= 0 or world.thing_at(cell).get("id", "") == "labtrap":
+		return labs.climb(cell)
 	var up := key.y < 0
 	var there := Subway.up(key) if up else Subway.down(key)
 	var to := Sewer.way_of(world._ensure(there))
@@ -171,7 +184,7 @@ func _wade() -> void:
 	if not world.deep or player.dead:
 		return
 	var code := world.paving_at(world.cell_of(player.position).x, world.cell_of(player.position).y)
-	if code < Sewer.FIRST:
+	if code < Sewer.FIRST or code >= Lab.FIRST:
 		return
 	var flood := Weather.rain_at(world.now, world.seed) > 0.55
 	if flood and world.now - _wade_said > 400.0:
@@ -221,6 +234,10 @@ func _ready_twin() -> void:
 		return                       # 트레일러가 선 구역을 남겨 둬요 (rig.gd)
 	var here := world.cell_of(player.position)
 	var key := world.sector_key(here)
+	var lab := labs.twin_of(here)
+	if lab.x >= 0:
+		world.twin(lab)
+		return
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
 			var k := key + Vector2i(dx, dy)
@@ -253,6 +270,9 @@ func _light_up() -> void:
 		return
 	var here := world.cell_of(player.position)
 	var key := world.sector_key(here)
+	if Lab.slot_of(key) >= 0:
+		labs.lights(_spots)
+		return
 	var day: float = 1.0 - main.cycle.darkness
 	for dx in range(-1, 2):
 		for dy in range(-1, 2):
@@ -310,11 +330,12 @@ func _pipe_lights(k: Vector2i, one: Dictionary, day: float) -> void:
 # ---------------------------------------------------------------- 저장
 
 func to_save() -> Dictionary:
-	return {"known": known, "pipes": pipes.keys(), "been": been.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y])}
+	return {"known": known, "pipes": pipes.keys(), "labs": labs.to_save(), "been": been.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y])}
 
 
 func from_save(d: Dictionary) -> void:
 	known = d.get("known", false)
+	labs.from_save(d.get("labs", {}))
 	pipes.clear()
 	for name: String in d.get("pipes", []):
 		pipes[name] = true

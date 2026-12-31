@@ -74,10 +74,14 @@ static func up(key: Vector2i) -> Vector2i:
 
 ## 땅속 칸 바로 위의 지상 칸 (이미 지상이면 그대로)
 static func above(cell: Vector2i) -> Vector2i:
+	if cell.y < 0 and cell.y >= -GAP * S:
+		return Lab.above(cell)           # 연구소는 허름한 집의 밑이에요
 	return cell + Vector2i(0, DEEP * S) if cell.y < 0 else cell
 
 
 static func look(code: int) -> Dictionary:
+	if code >= Lab.FIRST:
+		return Lab.look(code)
 	return LOOKS[code - BED] if code >= BED and code - BED < LOOKS.size() else Sewer.look(code)
 
 
@@ -419,6 +423,8 @@ static func shaft_at(plan: Region, surface: Vector2i) -> int:
 # ---------------------------------------------------------------- 땅속 구역 짓기
 
 static func build(plan: Region, key: Vector2i) -> Sector:
+	if Lab.has(plan, key):
+		return Lab.build(plan, key)
 	if plan.sewers.has(up(key)):
 		return Sewer.build(plan, key)
 	var s := Sector.new(key)
@@ -1033,6 +1039,8 @@ static func _car_near(s: Sector, x: int, y: int, w: int) -> bool:
 # ---------------------------------------------------------------- 물어보기
 
 static func place_name(plan: Region, key: Vector2i) -> String:
+	if Lab.has(plan, key):
+		return Lab.place_name(plan, key)
 	var at := up(key)
 	if plan.sewers.has(at):
 		return Sewer.place_name(plan, at)
@@ -1043,6 +1051,8 @@ static func place_name(plan: Region, key: Vector2i) -> String:
 
 ## 땅속의 좀비 밀도. 역에는 막차를 기다리던 사람이 많았고, 터널에는 드문드문 있어요
 static func density(plan: Region, key: Vector2i) -> float:
+	if Lab.has(plan, key):
+		return 0.0                       # 정해 둔 자리의 놈들뿐이에요
 	var at := up(key)
 	if folk(plan, key) != "":
 		return 0.0

@@ -33,7 +33,9 @@ if __name__ == "__main__":
             for made in pool.map(facades.one_style, facades.CIVIL_STYLES) + [facades.signs(facades.CIVIL_SIGNS)]:
                 things.update({name: (im, 0, 0, 2) for name, im in made.items()})
             import sewers
+            import labs
             things.update(sewers.all_of())
+            things.update(labs.all_of())
     WIDE, GAP, UNIT = 8192, 4, 4
     top = np.zeros(WIDE // UNIT, np.int64)
     spots = {}

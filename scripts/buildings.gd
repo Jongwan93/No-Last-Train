@@ -250,6 +250,8 @@ const TYPES := {
 		"roof": Color("7a8f5a"), "wall": Color("c2c2a0"), "floor": Color("8f8f84")},
 	"beachshop": {"name": "해변 가게", "sign": true, "split": 2, "rooms": ["market", "eatroom"],
 		"roof": Color("4a8a94"), "wall": Color("e0d4b0"), "floor": Color("a8956c")},
+	"hovel": {"name": "낡은 집", "rooms": ["studio", "bedroom"], "floors": [1, 1], "low": true, "pitched": true, "skin": "siding",
+		"roof": Color("4e4438"), "wall": Color("7d7464"), "floor": Color("6a5644")},
 	"lodge": {"name": "산장", "sign": true, "split": 1, "rooms": ["studio", "bedroom", "workshop"], "upper": ["bedroom", "bedroom"], "floors": [2, 2], "pitched": true, "skin": "siding",
 		"roof": Color("5a4030"), "wall": Color("8a6a48"), "floor": Color("6f5238")},
 	"police": {"name": "경찰서", "sign": true, "bath": true, "rooms": ["office", "armsroom", "cells", "office", "armsroom"], "upper": ["office", "office", "dorm"], "floors": [2, 3],

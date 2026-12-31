@@ -394,6 +394,9 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		if site == "haven":
 			Traces.lay_haven(s, own, Traces.haven_plan(p_key))
 			s.built = true
+		elif site == "hovel":
+			Lab.lay_hovel(s, own, plan.labs[Lab.over(plan, p_key)])
+			s.built = true
 		elif site != "":
 			Traces.lay(s, own, site, flags)
 			s.built = true

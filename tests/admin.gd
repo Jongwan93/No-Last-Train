@@ -65,19 +65,25 @@ func floors(m) -> void:
 		while w.floors.now > 0 and t < 8.0: await wait(0.05); t += 0.05
 		send(KEY_LEFT, false); await wait(0.2); ok(w.floors.now == 0 and p.level == 0 and p.can_stand_here(), "out of the wall is the ground"); break
 ## 지하철과 먼 곳으로 가기
-func places(m) -> void:
+func places0(m) -> void:
 	var p = m.player; var a = m.admin; var w = m.world; a.switch(true)
 	var stop: Vector2i = w.plan.stops.keys()[0]; print(a.jump(stop)); await wait(0.5); ok(w.sector_key(w.cell_of(p.position)) == stop and not w.deep, "jump to a town")
 	quiet(m); await tapkey(KEY_PAGEDOWN); await wait(0.3); ok(w.deep and w.sector_key(w.cell_of(p.position)) == Subway.down(stop) and p.can_stand_here(), "down to the station %s" % w.place_name(p.position))
 	send(KEY_UP, true); send(KEY_RIGHT, true); await wait(2.0); send(KEY_UP, false); send(KEY_RIGHT, false); await wait(0.2); ok(p.position.y < 0.0, "stay below while flying"); a.jump(Subway.down(stop)); await wait(0.2)
-	await tapkey(KEY_PAGEUP); await wait(0.3); ok(not w.deep and p.position.y > 0.0 and p.can_stand_here(), "and back up")
-	var lost := 0; var went := 0; var list: Array = a.spots(); var names := {}
+	await tapkey(KEY_PAGEUP); await wait(0.3); ok(not w.deep and p.position.y > 0.0 and p.can_stand_here(), "and back up"); await visit(m, 0, 13)
+func places1(m) -> void:
+	m.admin.switch(true); await visit(m, 13, 26)
+## 갈 곳 목록의 from번째부터 to번째 앞까지 정말로 가 봐요
+func visit(m, from: int, to: int) -> void:
+	var p = m.player; var a = m.admin; var w = m.world
+	var lost := 0; var went := 0; var at := -1; var list: Array = a.spots(); var names := {}
 	for s in list:
 		names[s[0]] = true
-		if went >= 26: continue
+		at += 1
+		if at < from or at >= to: continue
 		went += 1; a.jump(s[1]); await process_frame; await process_frame
 		if not p.can_stand_here() or w.sector_key(w.cell_of(p.position)) != s[1]: lost += 1; print("lost at ", s, " ", w.sector_key(w.cell_of(p.position)))
-	ok(lost == 0 and names.size() == list.size() and list.size() > 60, "%d places, went to %d, %d lost" % [list.size(), went, lost])
+	ok(lost == 0 and went == to - from and names.size() == list.size() and list.size() > 60, "%d places, went to %d, %d lost" % [list.size(), went, lost])
 	for n in ["교도소", "종합운동장", "놀이공원", "동물원", "대학병원", "지하철역 승강장", "멈춰 선 막차", "승강장 장터", "불탄 마을"]: if not names.has(n): ok(false, "no " + n)
 ## 좌표로 가기와 지하철역 입구
 func coords(m) -> void:

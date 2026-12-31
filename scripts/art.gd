@@ -195,7 +195,7 @@ static func panes(wall: String) -> Array:
 
 ## 건물 종류마다 바깥벽의 모양 (tools/art/facades.py의 STYLES). 여러 개면 건물마다 하나를 골라요
 const FACADES := {
-	"house": ["siding"], "lodge": ["siding"], "beachshop": ["siding"], "kiosk": ["whitemodern"],
+	"house": ["siding"], "lodge": ["siding"], "hovel": ["siding"], "beachshop": ["siding"], "kiosk": ["whitemodern"],
 	"shop": ["mixed", "brickwhite", "bricktan", "concrete", "whitemodern", "brickred", "mixed", "panel"],
 	"office": ["glassblue", "glassdark", "glassgreen", "panel", "officetel", "limestone", "glassblue", "whitemodern"],
 	"warehouse": ["metal"], "garage": ["metal"], "hangar": ["metal"], "depot": ["metal"], "gym": ["metal"], "bowling": ["whitemodern"], "clubhouse": ["bricktan"], "railhouse": ["siding"], "teamstore": ["brickred"], "factory": ["plant"], "ramenworks": ["plant"], "drinkworks": ["metal"], "canworks": ["metal"], "carworks": ["plant"], "clothworks": ["brickred"], "woodworks": ["metal"], "tvworks": ["whitemodern"], "steelworks": ["metal"],
@@ -215,7 +215,7 @@ const SHOPFRONTS: Array[String] = ["mixed", "brickwhite", "bricktan", "brickdark
 const BANDED: Array[String] = ["mixed", "panel", "concrete", "brickred", "bricktan", "brickdark", "brickwhite", "limestone", "whitemodern", "officetel",
 	"conv", "cafe", "bookshop", "eatery", "chinahouse", "grillhouse", "pub", "hostclub", "singroom", "pczone", "tutor", "greengrocer", "washfront", "barberfront", "drugfront", "herbfront"]
 const FLOORS := {
-	"house": "floor_wood", "lodge": "floor_wood", "museum": "floor_wood", "gym": "floor_wood", "bar": "floor_wood", "bbq": "floor_wood",
+	"house": "floor_wood", "lodge": "floor_wood", "hovel": "floor_wood", "museum": "floor_wood", "gym": "floor_wood", "bar": "floor_wood", "bbq": "floor_wood",
 	"chinese": "floor_wood", "beachshop": "floor_wood", "apt_brick": "floor_wood", "apt_cement": "floor_wood", "apt_korea": "floor_wood", "school": "floor_wood",
 	"bookstore": "floor_wood", "cafe": "floor_wood", "restaurant": "floor_wood", "motel": "floor_wood", "hotel": "floor_wood", "hostess": "floor_wood",
 	"warehouse": "floor_bare", "garage": "floor_bare", "hangar": "floor_bare", "depot": "floor_bare", "factory": "floor_bare", "ramenworks": "floor_bare", "drinkworks": "floor_bare", "canworks": "floor_bare", "carworks": "floor_bare", "clothworks": "floor_bare", "woodworks": "floor_bare", "steelworks": "floor_bare", "partworks": "floor_bare", "powerhall": "floor_bare", "firehouse": "floor_bare", "armory": "floor_bare",

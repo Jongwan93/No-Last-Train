@@ -87,10 +87,11 @@ func _process(delta: float) -> void:
 ## 지금 있는 자리의 어둠과 날씨. 땅속은 낮에도 캄캄하고, 비도 폭염도 닿지 않아요.
 func set_air() -> void:
 	if world.deep:
-		world.darkness = 1.0
+		var lit := world.in_lab()      # 연구소에는 아직 불이 환해요
+		world.darkness = 0.1 if lit else 1.0
 		world.spell = ""
 		world.heat = 1.0
-		world.fog = 0.18
+		world.fog = 0.0 if lit else 0.18
 		world.rain = 0.0
 		world.wind = 0.1
 		world.flood = 0.0

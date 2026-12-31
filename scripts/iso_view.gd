@@ -914,7 +914,7 @@ func _find_talls(body: Vector2, elevated: bool) -> Array[Rect2i]:
 	return out
 
 
-const PITCHED: Array[String] = ["house", "lodge"]
+const PITCHED: Array[String] = ["house", "lodge", "hovel"]
 var _was_cut := {}                # 지난번에 잘라 그린 건물들
 var _was_open := [-1, -1]
 
@@ -1383,6 +1383,7 @@ func _draw_flat(key: Vector2i) -> void:
 			match String(t["id"]):
 				"mstep": _metro_step(cell, int(t.get("rot", 0)) == 1)
 				"manhole": Sewer.lid(self, cell)
+				"labtrap": Lab.lid(self, cell)
 				"note": _draw_note(cell, Vector2.ZERO, 1.0)
 				"hopscotch": _draw_hopscotch(cell, int(t.get("rot", 0)) == 1)
 				"dead", "smear", "scorch", "glass", "steps", "oil", "skid", "crack", "crater", "fissure", "blaze": pass      # _draw_aftermath
@@ -1544,6 +1545,8 @@ func _draw_thing(cell: Vector2i, t: Dictionary, h: float, alpha: float) -> void:
 		return
 	match t["id"]:
 		"zbar": Zoo.draw_bar(self, cell, t, alpha); return
+		"labgate", "labgateopen": Lab.draw_gate(self, cell, t, alpha); return
+		"labrail": LabRelief.draw_rail(self, cell, alpha); return
 		"bowl", "cliff", "airwall", "airjet", "gatepost", "hull": return                  # 관중석은 여덟 칸씩 묶어서 그려요 (venue.gd)
 		"zgate": Zoo.draw_leaf(self, cell, t, alpha); return
 		"ride": return                  # 놀이기구는 통째로 줄 세워서 그려요 (funfair.gd의 line_up)
@@ -3174,6 +3177,8 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 			var st := _glass(cell, x + (3 if right else 0) + k * 7, y + k * 5, k)
 			if b.has("ash"):
 				st = 4 if hash_c % 5 else 5        # 유리는 다 터졌어요
+			elif type == "hovel" and st < 4:
+				st = 4 + hash_c % 2               # 깨졌거나 널빤지로 막았거나 (lab.gd)
 			var e := Art.at("fac_%s_%s_%d_%d" % [mat, "g" if k == 0 else "u", st, (at + k if mat == "siding" else (at if mat == "palace" else hash_c + k)) & 1])
 			var tall := minf(WorldMap.height_of(k + 1), h) - z
 			_m.face(e, foot, slope, 0.0, z, hue, 0.0, 1.0, minf(tall, e[2].y))
@@ -3991,6 +3996,8 @@ func _deep_ground(x: int, y: int, tile: String) -> void:
 	if Sewer.is_water(code):
 		Sewer.water(self, x, y, pts, code)
 		return
+	if code == Lab.SPIRAL:
+		return                       # 나선 계단은 부채꼴 조각으로 (lab_relief.gd)
 	var tint := Color(String(look["tint"]))
 	tint = tint.darkened(0.04 + (sin(x * 0.7 + y * 0.31) + sin(y * 0.53 - x * 0.23)) * 0.03)
 	var mine := world.is_my_zone(Vector2i(x, y))
