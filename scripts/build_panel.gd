@@ -4,7 +4,7 @@ extends UiWindow
 ## 집의 조각은 위에서 재료(판자, 통나무, 벽돌, 콘크리트)를 고르고 모양을 골라요. 칸을 누르면 바로 짓기 시작하고, 창은 띄워 둔 채로도 지어요.
 ## 무엇을 짓는지는 carpentry.gd, snares.gd, fixture.gd, player.gd의 BUILDABLES에 있어요.
 
-const CATS := {"home": "집", "door": "문", "deco": "꾸미기", "yard": "담과 망루", "fac": "거점 시설", "trap": "함정", "furn": "가구와 탈것", "roof": "옥상"}
+const CATS := {"home": "집", "door": "문", "deco": "꾸미기", "yard": "담과 마당", "fac": "거점 시설", "trap": "함정", "furn": "가구와 탈것", "roof": "옥상"}
 const GRID := Rect2(118, 40, 340, 420)
 const TILE := Vector2(82, 100)
 const PER := 4
@@ -104,6 +104,7 @@ static func pics(one: String) -> Array:
 		match p[0]:
 			"door": return [pre + "wall_0", "own_leaf"]
 			"wall", "window", "rail", "floor", "roof", "plate": return [pre + p[0] + "_0"]
+			"pier": return ["own_floor_1"]
 			"gate": return ["own_gate"]
 			"mesh", "ygate": return ["own_" + p[0]]
 			"yard": return [pre + "yard_0"]
@@ -140,7 +141,7 @@ func _picture(one: String, r: Rect2, col := Color.WHITE) -> void:
 	if ids.is_empty():
 		return
 	var body: Array = Art.at(ids[0])
-	if one.begins_with("i:floor") or one.begins_with("i:wall") or one.begins_with("i:rug"):       # 무늬는 한 토막만
+	if one.begins_with("i:floor") or one.begins_with("i:wall") or one.begins_with("i:rug") or one == "c:pier":       # 무늬는 한 토막만
 		var sheet := Art.sheet_of(body)
 		var full: Vector2 = sheet[0].get_size()
 		var k := r.size.x / r.size.y

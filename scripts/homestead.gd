@@ -513,25 +513,32 @@ func fish() -> String:
 	return "낚싯줄을 던졌다. 가만히 기다린다"
 
 
-func _cast() -> void:
+## 자리에 앉았으면 그 자리, 아니면 (-1, -1)
+func _cast(seat := Vector2i(-1, -1)) -> void:
+	var sat := seat.x >= 0
 	var bait: bool = player.stuff.get("rotten", 0) > 0
-	var luck := (0.6 if bait else 1.0) * (0.7 if world.rain > 0.1 and not world.snowing() else 1.0) * (1.7 if world.season == 3 else 1.0)
+	var luck := (0.6 if bait else 1.0) * (0.7 if world.rain > 0.1 and not world.snowing() else 1.0) * (1.7 if world.season == 3 else 1.0) * (Fixture.fishy(world, seat) if sat else 1.0)
 	player.begin_chore(randf_range(9.0, 26.0) * luck, func() -> void:
 		if bait and randf() < 0.5:
 			player.add_item("rotten", -1)
-		if randf() < 0.72:
-			player.add_item("fish", 1)
-			player.gain_tree_xp("life", 5.0)
-			player.message.emit("찌가 쑥 들어갔다. 한 마리 잡았다")
+		if sat:
+			player.vit.cheer(1.5)                  # 물을 바라보고 앉아 있으면 마음이 풀려요
+			player.vit.stress = maxf(0.0, player.vit.stress - 12.0)
+		if randf() < (0.84 if sat else 0.72):
+			var big := sat and randf() < 0.18
+			player.add_item("fish", 3 if big else 1)
+			player.gain_tree_xp("life", 9.0 if big else 5.0)
+			player.message.emit("낚싯대가 활처럼 휜다. 팔뚝만 한 놈이다" if big else "찌가 쑥 들어갔다. 한 마리 잡았다")
 			Sfx.play("splash", player.position)
 			world.make_noise(player.position, 60.0)
-		elif randf() < 0.12:
+		elif not sat and randf() < 0.12:
 			player.add_item("rod", -1)
 			player.message.emit("낚싯대가 부러졌다")
 			return
 		else:
 			player.message.emit("미끼만 떼였다")
-		_cast())
+		if not sat or player.near_cell == seat:
+			_cast(seat))
 
 
 # ---------------------------------------------------------------- 보관함

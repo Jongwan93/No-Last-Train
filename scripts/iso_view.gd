@@ -2865,6 +2865,8 @@ func _ground_art(x: int, y: int, pts: PackedVector2Array, tile: String, paved: b
 		var dug := not flow.is_empty() and flow[(y & 63) * 64 + (x & 63)] == 2
 		if dug or world.tile_at(Vector2i(x, y - 1)) == "." or world.tile_at(Vector2i(x - 1, y)) == ".":
 			Canals.shade(self, x, y, not dug or world.plan.kind_at(Vector2i(x >> 6, y >> 6)) == Region.WILD)
+		if not world.slabs.is_empty():
+			Carpentry.pier_side(self, x, y)
 		return
 	if inside:
 		var type: String = world.buildings[_open]["type"]

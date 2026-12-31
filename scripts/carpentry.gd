@@ -30,7 +30,7 @@ const MATS := {
 	"brick": {"name": "벽돌", "hp": 3.4, "secs": 2.2, "burn": 0.0, "col": Color("a05a48"), "mend": {"brick": 2, "mortar": 1}, "back": {"brick": 4}},
 	"con": {"name": "콘크리트", "hp": 5.5, "secs": 2.8, "burn": 0.0, "col": Color("a3a39c"), "mend": {"mortar": 1}, "back": {"rebar": 1}},
 }
-const SECS := {"wall": 5.0, "window": 6.0, "door": 7.0, "rail": 2.5, "gate": 4.0, "yard": 4.0, "mesh": 5.0, "ygate": 7.0, "top": 5.0, "floor": 3.0, "roof": 5.0, "stair": 9.0, "plate": 6.0, "M": 14.0}
+const SECS := {"wall": 5.0, "window": 6.0, "door": 7.0, "rail": 2.5, "gate": 4.0, "yard": 4.0, "mesh": 5.0, "ygate": 7.0, "top": 5.0, "floor": 3.0, "pier": 5.0, "roof": 5.0, "stair": 9.0, "plate": 6.0, "M": 14.0}
 const ALL: Array[Dictionary] = [
 	{"id": "c:wall", "name": "판자벽", "cost": {"plank": 3, "nails": 4}, "zone": false, "desc": "바라보는 쪽 칸 끝에 세운다. 망치가 있어야 한다"},
 	{"id": "c:window", "name": "창 낸 벽", "cost": {"plank": 3, "nails": 6}, "zone": false, "desc": "밖을 내다보고 쏠 수 있다. 급하면 넘어 다닌다"},
@@ -62,6 +62,7 @@ const ALL: Array[Dictionary] = [
 	{"id": "c:ygate", "name": "널대문", "cost": {"plank": 4, "nails": 6, "scrap": 1}, "zone": false, "desc": "담에 다는 문. 차도 드나든다"},
 	{"id": "c:wire", "name": "철조망 얹기", "cost": {"barbwire": 1}, "zone": false, "desc": "울타리나 담 위에 감는다. 타고 넘던 놈이 걸려 떨어진다"},
 	{"id": "c:glass", "name": "유리 조각 박기", "cost": {"glassbottle": 2, "mortar": 1}, "zone": false, "desc": "벽돌담이나 콘크리트담 위에 박는다. 넘어오긴 해도 크게 다친다"},
+	{"id": "c:pier", "name": "잔교", "cost": {"plank": 3, "nails": 3, "log": 1}, "zone": false, "desc": "물 위에 말뚝을 박고 널을 깐다. 뭍에서부터 한 칸씩 이어 나간다"},
 	{"id": "M", "name": "망루", "cost": {"plank": 8, "nails": 14, "rope": 1}, "zone": false, "desc": "사다리로 올라가 멀리 내다본다. 밑동을 두드리면 무너진다"},
 	{"id": "c:plate", "name": "철판 덧대기", "cost": {"steel": 1, "nails": 6}, "zone": false, "desc": "세워 둔 벽이나 문에 박는다. 훨씬 오래 버틴다"},
 ]
@@ -215,6 +216,15 @@ static func why_not(p: Player, id: String, swap := false) -> String:
 		return "벽 너머에는 못 짓는다"
 	var s: Dictionary = world.slabs.get(front, {})
 	match id:
+		"pier":
+			if t != "~":
+				return "물 위에 놓아야 한다"
+			var off := 0
+			for y in range(-1, 2):
+				for x in range(-1, 2):
+					off += int(world.tile_at(front + Vector2i(x, y)) == "~")
+			if off == 9 and not world.slabs.get(here, {}).has("pier"):
+				return "뭍에서부터 이어 놓아야 한다"
 		"floor":
 			if s.has("floor") and not swap:
 				return "이미 마루가 깔려 있다"
@@ -290,6 +300,10 @@ static func build(p: Player, item: Dictionary) -> void:
 		return
 	# 다른 재료나 다른 조각으로 짚으면 그 자리에서 바꿔요
 	var swap := not old.is_empty() or id in ["floor", "roof"] and not laid(world, here + dir, id) in ["", m] and not world.barred(here, dir)
+	if id == "pier" and world.slabs.get(here + dir, {}).has("pier") or id == "floor" and world.slabs.get(here + dir, {}).has("pier"):
+		if id == "pier":
+			_pry(p, "floor", here + dir)
+		return
 	if not swap and _pry(p, id, here + dir):
 		return
 	var why := why_not(p, id, swap)
@@ -324,7 +338,10 @@ static func build(p: Player, item: Dictionary) -> void:
 				world.slabs[here + dir][id] = true if m == "wood" else m
 				_changed(world, Vector3i(here.x + dir.x, here.y + dir.y, 0))
 			else:
-				lay(world, here + dir, id, WorldMap.DIRS.find(dir), m)
+				lay(world, here + dir, "floor" if id == "pier" else id, WorldMap.DIRS.find(dir), m)
+				if id == "pier":
+					world.slabs[here + dir]["pier"] = true
+					world.touch(here + dir)
 		_noise(p, m), "squeak" if tool == "trowel" else "hammer")
 
 
@@ -616,6 +633,7 @@ static func strip(world: WorldMap, cell: Vector2i, id: String) -> void:
 		"floor":
 			world.set_tile(cell, s["t"])
 			s.erase("t")
+			s.erase("pier")
 		"roof":
 			world.set_roof(cell, 0)
 			if s.has("stair"):
@@ -1141,6 +1159,23 @@ static func draw_floor(v: IsoView, x: int, y: int, pts: PackedVector2Array) -> v
 			Decor.draw_rug(v, Vector2i(x, y))
 	else:
 		v._m.poly(pts, MATS.get(mat, MATS["wood"])["col"] * tint)
+
+
+## 잔교의 앞면과 말뚝. 물 칸(x, y)을 그린 다음에, 그 북쪽과 서쪽 칸의 잔교가 드리우는 만큼
+static func pier_side(v: IsoView, x: int, y: int) -> void:
+	for k in 2:
+		var c := Vector2i(x, y - 1) if k == 0 else Vector2i(x - 1, y)
+		if not v.world.slabs.get(c, {}).has("pier"):
+			continue
+		var a := v._iso_t(x, y) if k == 0 else v._iso_t(x, y + 1)
+		var b := v._iso_t(x + 1, y) if k == 0 else v._iso_t(x, y)
+		var dim := 0.18 if k == 0 else 0.36
+		v._m.poly(PackedVector2Array([a, b, b + Vector2(0, 13), a + Vector2(0, 13)]), Color(0.02, 0.05, 0.07, 0.55))
+		for t: float in [0.12, 0.88]:
+			var q := a.lerp(b, t)
+			v._m.line(q, q + Vector2(0, 12), WOOD.darkened(0.42 + dim * 0.5), 4.0)
+			v._m.line(q + Vector2(-1, 0), q + Vector2(-1, 11), WOOD.darkened(0.2 + dim * 0.5), 1.2)
+		v._m.poly(PackedVector2Array([a, b, b + Vector2(0, 4), a + Vector2(0, 4)]), WOOD.darkened(dim))
 
 
 static func _lay_art(m: IsoView.Mesh2, name: String, pts: PackedVector2Array, tint: Color) -> void:

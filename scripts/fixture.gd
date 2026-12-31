@@ -7,11 +7,15 @@ extends RefCounted
 const NONE := Vector2i(-1, -1)
 const KINDS := {
 	"kiln": {"name": "벽돌 가마", "cost": {"clay": 12, "scrap": 2}, "cat": "fac", "out": true, "turns": 1, "secs": 12.0, "desc": "진흙을 넣고 불을 때면 벽돌과 기와가 구워진다. 지붕 없는 곳에"},
+	"fishseat": {"name": "낚시 자리", "cost": {"plank": 2, "nails": 2, "rod": 1}, "cat": "yard", "turns": 4, "secs": 5.0, "shore": true, "desc": "걸상과 받침대, 물통. 앉아서 기다리면 더 잘 낚이고 마음도 놓인다. 잔교 끝이 좋다"},
+	"creel": {"name": "통발", "cost": {"wire": 2, "plank": 1, "rope": 1}, "cat": "yard", "turns": 1, "secs": 5.0, "water": true, "desc": "물에 가라앉혀 두면 저절로 고기가 든다. 상한 음식을 넣으면 더 잘 든다"},
 	"lamp": {"name": "스탠드", "cost": {"part": 1, "wire": 1, "plank": 1}, "cat": "deco", "turns": 1, "secs": 4.0, "cozy": true, "desc": "전기가 들어오면 켤 수 있다"},
 	"candles": {"name": "촛대", "cost": {"candle": 2, "scrap": 1}, "cat": "deco", "turns": 1, "secs": 2.0, "cozy": true, "desc": "전기가 없어도 켤 수 있다. 초가 다 타면 갈아 끼운다"},
 }
 ## 불이 켜지는 장치: [높이, 색, 밝기, 크기]
 const LAMPS := {"lamp": [44.0, "ffd9a0", 0.95, 1.8], "candles": [30.0, "ffb868", 0.7, 1.2]}
+const HAUL := 2600.0               # 통발에 한 마리가 드는 시간. 미끼가 있으면 절반
+const FULL := 5                    # 통발에 드는 마릿수
 const WAX := 3600.0                # 초 한 벌이 타는 시간
 const BLANK := {"type": "U", "kind": "", "rot": 0, "hp": 100.0, "on": false, "n": 0.0, "at": 0.0, "tag": "", "powered": false, "jobs": [], "items": {}, "wear": {}}
 ## 가마에 굽는 것: [나오는 것, 수, 진흙, 걸리는 시간]
@@ -45,6 +49,12 @@ static func why_not(p: Player, kind: String, cell: Vector2i) -> String:
 	var i: Dictionary = KINDS[kind]
 	if p.level > 0 or w.floors.now > 0 or cell.x < 0 or w.is_settlement(cell):
 		return "여기에는 놓을 수 없다"
+	if i.get("water", false):
+		if w.tile_at(cell) != "~" or w.barred(w.cell_of(p.position), p.facing):
+			return "물 위에 놓아야 한다"
+		return "이미 가까이에 하나 있다" if w.facilities.keys().any(func(c: Vector2i) -> bool: return (c - cell).length() < 3.0 and at(w, c).get("kind", "") == kind) else ""
+	if i.get("shore", false) and to_water(w, cell) < 0:
+		return "물에 맞닿은 자리에 놓아야 한다"
 	if not w.is_open(cell) and w.tile_at(cell) != "f" or w.things_on(cell) or w.parked.has(cell) or w.facilities.has(cell):
 		return "여기에는 놓을 수 없다"
 	if i.get("out", false) and w.roof_of(cell) > 0:
@@ -76,11 +86,66 @@ static func build(p: Player, item: Dictionary) -> void:
 
 
 static func put(w: WorldMap, cell: Vector2i, kind: String, turn := 0) -> bool:
-	if not w.place_facility(cell, "U"):
+	if KINDS[kind].get("water", false):
+		w._under[cell] = "~"
+		w.set_tile(cell, "U")
+		w.facilities[cell] = BLANK.duplicate(true)
+		w._sector_at(cell).busy_known = false
+	elif not w.place_facility(cell, "U"):
 		return false
+	if KINDS[kind].get("shore", false):
+		turn = to_water(w, cell)
 	w.facilities[cell].merge({"kind": kind, "rot": turn, "at": w.now, "n": WAX if kind == "candles" else 0.0, "on": LAMPS.has(kind)}, true)
 	w.changed.emit()
 	return true
+
+
+## 물이 있는 쪽 (Movers.SIDES의 번호). 없으면 -1
+static func to_water(w: WorldMap, cell: Vector2i) -> int:
+	for k in 4:
+		if w.tile_at(cell + Movers.SIDES[k]) == "~":
+			return k
+	return -1
+
+
+## 이 낚시 자리에서 기다리는 시간의 배수. 둘레에 물이 많을수록(잔교 끝) 짧아요
+static func fishy(w: WorldMap, cell: Vector2i) -> float:
+	var n := 0
+	for y in range(-2, 3):
+		for x in range(-2, 3):
+			n += int(w.tile_at(cell + Vector2i(x, y)) == "~")
+	return 0.8 - 0.35 * clampf(n / 18.0, 0.0, 1.0)
+
+
+## 통발에 든 마릿수
+static func caught(w: WorldMap, f: Dictionary) -> int:
+	return mini(FULL, int((w.now - f["at"]) / (HAUL * (0.5 if f["on"] else 1.0) * (1.6 if w.season == 3 else 1.0))))
+
+
+static func _haul(p: Player, f: Dictionary) -> void:
+	var n := caught(p.world, f)
+	var bait: bool = Masonry.can(p, {"rotten": 1})
+	if n <= 0 and (f["on"] or not bait):
+		p.message.emit("아직 비어 있다")
+		return
+	if p.busy_hands():
+		return
+	p.begin_chore(2.5, func() -> void:
+		if n > 0:
+			p.add_item("fish", n)
+			p.gain_tree_xp("life", 4.0 * n)
+		if bait:
+			Masonry.pay(p, {"rotten": 1})
+		f["on"] = bait
+		f["at"] = p.world.now
+		p.world.touch(p.near_cell)
+		Sfx.play("splash", p.position)
+		if n <= 0:
+			p.message.emit("미끼를 새로 넣었다")
+		elif bait:
+			p.message.emit("생선 %d마리를 꺼내고 미끼를 새로 넣었다" % n)
+		else:
+			p.message.emit("생선 %d마리를 꺼냈다" % n), "splash")
 
 
 ## X: 뜯어서 재료를 절반 돌려받아요
@@ -106,6 +171,8 @@ static func hint(p: Player) -> String:
 	var act := ""
 	match f["kind"]:
 		"kiln": act = "E: 벽돌 굽기   "
+		"fishseat": act = "E: 앉아서 낚시하기   "
+		"creel": act = "E: 건져 올리기   "
 		"lamp", "candles": act = "E: 불 끄기   " if f["on"] else ("E: 초 갈아 끼우기   " if f["kind"] == "candles" and f["n"] <= 0.0 else "E: 불 켜기   ")
 	return act + "X: 철거"
 
@@ -116,6 +183,14 @@ static func use(main: Node, p: Player) -> void:
 	match f.get("kind", ""):
 		"kiln": main.open_ask(KilnAsk.new(p.near_cell))
 		"lamp", "candles": switch(p, f)
+		"creel": _haul(p, f)
+		"fishseat":
+			if not p.busy_hands():
+				var way: Vector2i = Movers.SIDES[int(f["rot"])]
+				p.position = p.world.center_of(p.near_cell - way) + Vector2(way) * 14.0 if p.world.walkable(p.near_cell - way, 0) and not p.world.barred(p.near_cell, -way) else p.position
+				p.facing = way
+				main.home._cast(p.near_cell)
+				p.message.emit("자리에 앉아 찌를 바라본다")
 
 
 static func switch(p: Player, f: Dictionary) -> void:
@@ -193,6 +268,10 @@ static func draw(v: IsoView, cell: Vector2i, f: Dictionary) -> void:
 			if hot:
 				v._m.circle(top + Vector2(0, -8), 15.0 + sin(v._time * 7.0), Color(1.0, 0.45, 0.12, 0.13))
 				smoke(v, top + Vector2(0, -58), 1.0)
+		"creel":
+			var bob := sin(v._time * 1.6 + cell.x) * 1.2
+			v._m.circle(top + Vector2(0, 2), 15.0 + bob, Color(0.75, 0.88, 0.92, 0.07))
+			v._prop_art("h_creel/0", top + Vector2(0, bob * 0.6))
 		"lamp", "candles":
 			v._prop_art("h_%s/0" % f["kind"], top)
 			if lit(v.world, cell, f):

@@ -11,10 +11,37 @@ func home() -> Dictionary:
 	return {
 		"h_stove": one.call(make_stove()), "h_barrel": one.call(make_barrel()), "h_chest": one.call(make_chest()), "h_fridge": one.call(make_fridge()), "h_bank": one.call(make_bank()),
 		"h_phono": one.call(make_phono()), "h_rack": one.call(make_rack()), "h_trough": one.call(make_trough()),
-		"h_lamp": one.call(make_lamp()), "h_candles": one.call(make_candles()),
+		"h_fishseat": [make_fishseat(), 4, Vector2i(150, 130), Vector2i(75, 98)], "h_creel": one.call(make_creel()), "h_lamp": one.call(make_lamp()), "h_candles": one.call(make_candles()),
 		"h_kiln0": [make_kiln(false), 1, Vector2i(100, 130), Vector2i(50, 98)],
 		"h_kiln1": [make_kiln(true), 1, Vector2i(100, 130), Vector2i(50, 98)],
 	}
+
+
+## 걸상, 낚싯대 받침, 물통. 물은 -v 쪽
+func make_fishseat() -> Array:
+	var out: Array = [b(0.3, 0.52, 0.7, 0.86, 11, 13.5, PINE, W, 0.02)]
+	for u: float in [0.34, 0.66]:
+		for v: float in [0.57, 0.81]:
+			out.append(stick(Vector3(u, v, 0), Vector3(0.5 + (u - 0.5) * 0.8, 0.69 + (v - 0.69) * 0.8, 11.5), 0.03, 0.026, PINE3))
+	out += [stick(Vector3(0.74, 0.3, 0), Vector3(0.74, 0.3, 17), 0.025, 0.02, PINE3), stick(Vector3(0.74, 0.3, 16.5), Vector3(0.7, 0.26, 20), 0.016, 0.014, PINE3), stick(Vector3(0.74, 0.3, 16.5), Vector3(0.78, 0.34, 20), 0.016, 0.014, PINE3)]
+	out += [stick(Vector3(0.74, 0.62, 9), Vector3(0.74, 0.3, 18.6), 0.022, 0.018, "6d4a2c"), stick(Vector3(0.74, 0.3, 18.6), Vector3(0.74, -0.45, 40), 0.016, 0.006, "c8a868"), cz(0.71, 0.52, 0.035, 9, 13, "4a4f56", M)]
+	out += [cz(0.2, 0.68, 0.12, 0, 11, "5f7f94", M), cz(0.2, 0.68, 0.13, 10, 11.4, "8a9aa4", M), cz(0.2, 0.68, 0.1, 10.6, 11.6, "1f3a48", G), stick(Vector3(0.09, 0.68, 11), Vector3(0.2, 0.68, 18), 0.008, 0.008, "9aa4aa", M), stick(Vector3(0.31, 0.68, 11), Vector3(0.2, 0.68, 18), 0.008, 0.008, "9aa4aa", M)]
+	return out
+
+
+## 물에 잠긴 통발: 물 위로 나온 윗부분과 부표
+func make_creel() -> Array:
+	var out: Array = []
+	for i in 9:
+		var a := PI * 2.0 * i / 9.0
+		out.append(stick(Vector3(0.5 + cos(a) * 0.27, 0.5 + sin(a) * 0.27, 0), Vector3(0.5 + cos(a) * 0.13, 0.5 + sin(a) * 0.13, 12), 0.014, 0.012, PINE3))
+	for j: Array in [[0.27, 1.0], [0.215, 5.0], [0.16, 9.0]]:
+		for i in 12:
+			var a := PI * 2.0 * i / 12.0
+			var c := PI * 2.0 * (i + 1) / 12.0
+			out.append(stick(Vector3(0.5 + cos(a) * j[0], 0.5 + sin(a) * j[0], j[1]), Vector3(0.5 + cos(c) * j[0], 0.5 + sin(c) * j[0], j[1]), 0.012, 0.012, "9aa0a2", M))
+	out += [cz(0.5, 0.5, 0.13, 11.4, 12.6, PINE2, W), stick(Vector3(0.62, 0.5, 11), Vector3(0.86, 0.72, 2), 0.01, 0.01, "b89a68"), ball(0.88, 0.74, 0.08, 0, 7, "c8402e", G), cz(0.88, 0.74, 0.082, 3, 4.2, "efe8da", O)]
+	return out
 
 
 ## 갓을 씌운 스탠드
