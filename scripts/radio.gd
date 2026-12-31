@@ -255,6 +255,9 @@ func _local() -> Array:
 				continue
 			if n[1] == "grow":
 				out.append(["%s입니다. %s 쪽에 사람이 늘었답니다. 반가운 소식은 오랜만이네요." % [voice, forts.title(n[2])]])
+			elif n[1] == "smoke":
+				if forts.alive(n[2]) and not forts.smoking(n[2]):
+					out.append(["%s입니다. %s, 담 밑의 연기가 끊겼답니다. 밤마다 긁는 소리가 난대요. 근처에 계신 분들은 조심하세요." % [voice, forts.title(n[2])]])
 			elif main.cycle.day - int(n[0]) >= 2:
 				out.append(["%s입니다. %s, 불러도 대답이 없어요. 방송은 나오는데… 누가 가서 봐 주실래요?" % [voice, forts.title(n[2])]])
 	return out

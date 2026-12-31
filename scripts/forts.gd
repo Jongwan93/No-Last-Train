@@ -6,12 +6,16 @@ extends Node
 ##   0 다가가면 경고하고 쏨 → 1 총을 겨눔 → 2 총을 내리고 말을 함 → 3 문 앞에서 바꿔 줌 → 4 문을 열어 줌 → 5 잠자리와 동료
 ## 문 앞 상자에 물건을 두고, 근처 좀비를 치우고, 다친 사람을 데려오면 쌓여요.
 ## 요새마다 힘(power)이 있어서 돕지 않으면 천천히 기울다가 무너지고, 도우면 커져요. 무너진 자리는 뚫린 마을이 돼요.
+## 담 밑의 기피제(smoke)는 며칠이면 다 타요. 그 뒤로는 좀비가 담까지 다가오고 더 빨리 기울어요. 새 통은 연구원들(refuge.gd)에게서 얻어다 줄 수 있어요.
 
 const STEPS: Array[float] = [0.0, 15.0, 35.0, 60.0, 85.0]     # 태도가 바뀌는 믿음
 const WARN := 400.0               # 문에서 이만큼 다가오면 멈추라고 해요
 const SHOOT := 235.0              # 여기까지 오면 쏴요
 const GRACE := 1.8
 const NEAR_GATE := 120.0
+const SMOKE_DAYS := 4.0           # 기피제 한 통이 타는 날
+const SMOKE_MOST := 12.0
+const SMOKE_LOW := 2.0            # 이만큼 남으면 연기가 가늘어져요
 
 ## wants = 받으면 반기는 것 → 하나의 값어치, gives = 바꿔 주는 것 [물건, 개수, 값어치], rival = 사이가 나쁜 쪽
 const KINDS := {
@@ -145,7 +149,8 @@ func of(key: Vector2i) -> Dictionary:
 	r.seed = hash([key.x, key.y, world.seed, "folk"])
 	var kind: String = plan_of(key)["kind"]
 	state[key] = {"trust": KINDS[kind]["trust"], "power": r.randf_range(42.0, 78.0), "size": 1, "met": false, "fallen": 0, "ruined": false,
-		"given": 0.0, "wish": {}, "stock": [], "dead": 0, "care": 0, "lent": -9, "letter": [], "talked": 0, "grudge": "", "siege": 0.0, "boss": Traces.someone(r)}
+		"given": 0.0, "wish": {}, "stock": [], "dead": 0, "care": 0, "lent": -9, "letter": [], "talked": 0, "grudge": "", "siege": 0.0, "boss": Traces.someone(r),
+		"smoke": 4.0 + posmod(hash([key.x, key.y, world.seed, "smoke"]), 7)}
 	if kind == "orphan":
 		state[key]["kids"] = KID_CROWD
 		state[key]["power"] = r.randf_range(30.0, 48.0)
@@ -263,7 +268,14 @@ func pass_day(key: Vector2i, day: int, luck: float) -> void:
 	f["given"] = 0.0
 	f["dead"] = maxi(0, int(f["dead"]) - 1)
 	_refresh(key, day)
-	f["power"] = minf(100.0, f["power"] - lerpf(1.0, 4.4, luck) * (1.0 if f["met"] else 0.4) * (1.35 if cycle.season() == 3 else 1.0) * float(KINDS[plan_of(key)["kind"]].get("fade", 1.0)) * (0.8 + 0.2 * f["size"]))
+	f["power"] = minf(100.0, f["power"] - lerpf(1.0, 4.4, luck) * (1.0 if f["met"] else 0.4) * (1.35 if cycle.season() == 3 else 1.0) * float(KINDS[plan_of(key)["kind"]].get("fade", 1.0)) * (0.8 + 0.2 * f["size"]) * (1.0 if smoking(key) else 1.4))
+	if smoking(key):
+		f["smoke"] = maxf(0.0, float(f["smoke"]) - 1.0)
+		if not smoking(key):
+			news.append([day, "smoke", key])
+			world.set_smoke(key, false)
+			if here.has(key) and player.position.distance_to(gate_at(key)) < 1600.0:
+				player.message.emit("%s의 담 밑에서 오르던 연기가 끊겼다" % title(key))
 	if f["power"] > 82.0 and int(f["size"]) < 3:
 		f["size"] = int(f["size"]) + 1
 		f["power"] -= 18.0
@@ -345,6 +357,26 @@ func take_in(key: Vector2i, n: int) -> void:
 		_people(key)
 
 
+## 기피제가 타고 있는지
+func smoking(key: Vector2i) -> bool:
+	return float(of(key)["smoke"]) > 0.0
+
+
+## 새 통을 묻어요
+func light(key: Vector2i, n: int) -> void:
+	of(key)["smoke"] = minf(SMOKE_MOST, float(of(key)["smoke"]) + SMOKE_DAYS * n)
+	world.set_smoke(key, true)
+
+
+## 기피제가 떨어진 요새 가운데 가장 가까운 곳. 없으면 (-1, -1)
+func dry(from: Vector2i) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	for key: Vector2i in all_keys():
+		if key.y >= 0 and alive(key) and not smoking(key) and (best.x < 0 or Vector2(key - from).length_squared() < Vector2(best - from).length_squared()):
+			best = key
+	return best
+
+
 ## 물건을 준 만큼 힘이 돼요
 func feed(key: Vector2i, worth: float) -> void:
 	of(key)["power"] = minf(100.0, of(key)["power"] + worth / 5.0)
@@ -362,6 +394,7 @@ func arrive(key: Vector2i) -> void:
 	if not alive(key):
 		_ruin(key)
 		return
+	world.set_smoke(key, smoking(key))
 	world.set_ward(key, p["rect"])
 	here[key] = {"folk": [], "grace": 0.0, "heat": 0, "say": 0.0, "rule": 0.0, "seen": {}}
 	set_gate(key, false)
@@ -631,7 +664,7 @@ func lost(s: Survivor) -> void:
 
 # ---------------------------------------------------------------- 몰려온 밤
 
-## 기운이 다한 요새로 약탈자 떼가 몰려와요 (좀비는 기피제 때문에 못 와요). 같이 막아 주면 버티고, 아니면 무너져요
+## 기운이 다한 요새로 떼가 몰려와요. 기피제가 타고 있으면 약탈자, 다 탔으면 좀비예요. 같이 막아 주면 버티고, 아니면 무너져요
 func besiege(key: Vector2i) -> void:
 	var f := of(key)
 	if float(f["siege"]) > 0.0:
@@ -642,7 +675,10 @@ func besiege(key: Vector2i) -> void:
 	var p := plan_of(key)
 	var gate := gate_at(key)
 	var made := 0
-	var most := 16 if p["kind"] == "post" else 9
+	var dead := not smoking(key)
+	var most := (30 if dead else 16) if p["kind"] == "post" else (14 if dead else 9)
+	if dead:
+		world.soft_wards[key] = true
 	var inside := world.center_of((p["rect"] as Rect2i).get_center())
 	for i in 260:
 		if made >= most:
@@ -654,19 +690,24 @@ func besiege(key: Vector2i) -> void:
 			var out: Vector2i = p["gate"][0] + Vector2i(-randi_range(9, 24), randi_range(-4, 1)) if i % 2 == 0 else p["back"][0] + Vector2i(randi_range(9, 24), randi_range(-4, 1))
 			cell = out
 		if (world.is_open(cell) or p.has("under") and world.walkable(cell, 0)) and world.zone_of(cell) < 0:
+			made += 1
+			if dead:
+				var z: Zombie = main._make_zombie(cell, "brute" if made % 14 == 1 else "walker")
+				z.set_meta("siege", key)
+				z.alert(gate)
+				continue
 			var r := Raider.new()
 			r.world = world
 			r.player = player
-			r.camp = gate if made % 2 == 0 else gate.lerp(inside, 0.5)
+			r.camp = gate if made % 2 == 1 else gate.lerp(inside, 0.5)
 			r.position = world.center_of(cell)
-			r.weapon = "gun" if made % 3 == 0 else ("blade" if made % 3 == 1 else "")
+			r.weapon = "gun" if made % 3 == 1 else ("blade" if made % 3 == 2 else "")
 			r.set_meta("lair", true)
 			r.set_meta("siege", key)
 			main.raiders.add_child(r)
-			made += 1
 	Sfx.play_toward("gunshot", gate, -10.0, 0.7)
 	if player.position.distance_to(gate) < 2200.0:
-		player.message.emit("%s 쪽에서 종을 마구 친다. 약탈자 떼가 몰려가고 있다" % title(key))
+		player.message.emit(("%s 쪽에서 종을 마구 친다. 무리가 몰려가고 있다" if dead else "%s 쪽에서 종을 마구 친다. 약탈자 떼가 몰려가고 있다") % title(key))
 
 
 func _hold(key: Vector2i) -> void:
@@ -676,9 +717,15 @@ func _hold(key: Vector2i) -> void:
 	for r: Raider in get_tree().get_nodes_in_group("raiders"):
 		if r.has_meta("siege") and r.get_meta("siege") == key and not r.is_queued_for_deletion() and r.position.distance_to(gate) < 1500.0:
 			left += 1
+	for z: Zombie in main.zombies.get_children():
+		if z.has_meta("siege") and z.get_meta("siege") == key and not z.is_queued_for_deletion() and z.position.distance_to(gate) < 1500.0:
+			left += 1
+			if z.state != Zombie.State.CHASE and randf() < 0.3:
+				z.alert(gate)
 	if left > 2 and world.now < f["siege"]:
 		return
 	f["siege"] = 0.0
+	world.soft_wards.erase(key)
 	for r: Raider in get_tree().get_nodes_in_group("raiders"):
 		if r.has_meta("siege") and r.get_meta("siege") == key:
 			r.camp = Vector2.INF        # 남은 놈들은 흩어져요
@@ -1054,7 +1101,9 @@ func touch() -> bool:
 
 ## 물건을 건네요. 반기는 것이면 믿음과 힘이 돼요. 하루에 너무 많이 주면 덜 반가워해요
 func give(key: Vector2i, item: String, n: int) -> void:
-	var worth: float = KINDS[plan_of(key)["kind"]]["wants"].get(item, 1.0) * n
+	var worth: float = (34.0 if item == "smokecan" else float(KINDS[plan_of(key)["kind"]]["wants"].get(item, 1.0))) * n
+	if item == "smokecan":
+		light(key, n)
 	var f := of(key)
 	var k: float = 1.0 / (1.0 + f["given"] / 60.0)
 	f["given"] += worth
@@ -1064,7 +1113,7 @@ func give(key: Vector2i, item: String, n: int) -> void:
 
 ## 내가 가진 것 가운데 이 요새가 반기는 것들
 func offers(key: Vector2i) -> Array:
-	return KINDS[plan_of(key)["kind"]]["wants"].keys().filter(func(i: String) -> bool: return player.get_item(i) > 0)
+	return (["smokecan"] + KINDS[plan_of(key)["kind"]]["wants"].keys()).filter(func(i: String) -> bool: return player.get_item(i) > 0)
 
 
 ## 곁에 있는, 돌봐 줄 만한 사람
@@ -1254,8 +1303,15 @@ class FortAsk extends Ask:
 		out.append(["지킬 것을 묻기", func() -> void: line = Forts.KINDS[kind]["rule"]])
 		if m >= 2:
 			out.append(["다른 사람들 소식 묻기", _rumor])
-			out.append(["담 밑의 연기 나는 통이 무엇인지 묻기", func() -> void:
-				line = "숲에서 온 사람들이 주고 갔어요. 묻어 두면 그것들이 담까지 안 온다고요. 정말이더라고요. 꿀 냄새가 나는 사람들이었어요."])
+			if player.get_item("smokecan") > 0:
+				out.append(["기피제 통 건네기", func() -> void:
+					player.add_item("smokecan", -1)
+					forts.give(key, "smokecan", 1)
+					Sfx.play("pickup", player.position, -4.0)
+					line = ["이걸… 어디서 났어요? 아니, 됐어요. 고마워요. 오늘은 다들 자겠네요.", "당장 묻을게요. 나흘은 가요. 나흘이면 많은 거예요."][randi() % 2]])
+			out.append(["담 밑의 통이 무엇인지 묻기", func() -> void:
+				var left := float(st["smoke"])
+				line = "숲에서 온 사람들이 주고 갔어요. 타는 동안은 그것들이 담까지 안 온다고요. 정말이더라고요. 꿀 냄새가 나는 사람들이었어요." if left > Forts.SMOKE_LOW else ("거의 다 탔어요. 들어 보면 가벼워요. 그 사람들이 다시 오지 않으면… 모르겠네요." if left > 0.0 else "꺼졌어요. 어젯밤부터 그것들이 담을 긁어요. 그 숲 사람들, 어디 사는지 알아요?")])
 		return out
 
 	## 아이에게 말을 걸면

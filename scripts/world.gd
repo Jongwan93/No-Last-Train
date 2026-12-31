@@ -191,6 +191,8 @@ var _zone_of := {}            # 칸 → 안전 구역 번호
 var _zones := {}              # 안전 구역 번호 → {"cells", "walls", "trader", "mine"}
 var _next_zone := 0
 var wards := {}                   # 사람이 사는 요새: 구역 → 담까지의 네모 (forts.gd). 그 안은 언제나 안전 구역으로 쳐요
+var soft_wards := {}              # 좀비 떼가 몰려와서 담이 부서질 수 있는 요새
+var smokeless := {}               # 기피제가 다 타 버린 요새 (forts.gd). 좀비가 담까지 다가와요
 var homes := {}                   # 내가 차지한 큰 거점: 구역 → 담 안의 네모 (prison.gd)
 var grilles := {}                 # 쇠창살 칸. 너머가 보이고 창과 총이 닿지만, 아무도 못 부숴요 (prison.gd)
 var pens := {}                    # 감방 안의 칸 → 그 방의 문 칸
@@ -327,7 +329,7 @@ func _reset() -> void:
 	_wait_jobs()
 	built_rev += 1
 	for d: Dictionary in [built, slabs, snares, barricade_hp, fence_hp, loot, facilities, buildings, furniture, door_hp, broken_doors, traps,
-			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed, _tops_block, wards, _kept, homes, grilles, pens]:
+			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed, _tops_block, wards, soft_wards, smokeless, _kept, homes, grilles, pens]:
 		d.clear()
 	things_rev += 1
 	things_at.clear()
@@ -1821,7 +1823,7 @@ func can_break_fence(cell: Vector2i) -> bool:
 		var t := thing_at(thing_root(cell))
 		if Traces.THINGS.get(t.get("id", ""), {}).has("fixed") and t["id"] != "igate":
 			return false              # 콘크리트와 흙 방벽은 덩치도 못 부숴요
-		return not t.has("owner")
+		return not t.has("owner") or soft_wards.has(sector_key(cell))
 	if tile_at(cell) != "F":
 		return false
 	for dir in DIRS:
@@ -1901,11 +1903,22 @@ func set_ward(key: Vector2i, r: Rect2i) -> void:
 		_settlements[WARD] = true
 	else:
 		wards.erase(key)
+		soft_wards.erase(key)
 	_keep_rects()
 	changed.emit()
 
 
-## 사람들이 모여 사는 곳의 담 밑에는 기피제 통이 묻혀 있어요 (shelter.gd). 좀비는 그 둘레로 다가오지 않아요
+## 요새의 기피제가 타고 있는지
+func set_smoke(key: Vector2i, on: bool) -> void:
+	if on == smokeless.has(key):
+		if on:
+			smokeless.erase(key)
+		else:
+			smokeless[key] = true
+		_keep_rects()
+
+
+## 사람들이 모여 사는 곳의 담 밑에는 기피제 통이 묻혀 있어요 (refuge.gd). 타고 있는 동안 좀비는 그 둘레로 다가오지 않아요
 const WARD_GAP := 4                  # 담에서 이만큼 떨어진 데까지
 const SHOP_GAP := 7               # 상인의 자리에서 이만큼
 
@@ -1913,7 +1926,8 @@ func _keep_rects() -> void:
 	_kept.clear()
 	var all: Array[Rect2i] = []
 	for key: Vector2i in wards:
-		all.append((wards[key] as Rect2i).grow(WARD_GAP))
+		if not smokeless.has(key):
+			all.append((wards[key] as Rect2i).grow(WARD_GAP))
 	if not test_map:
 		for c: Vector2i in trader_cells:
 			all.append(Rect2i(c, Vector2i.ONE).grow(SHOP_GAP))

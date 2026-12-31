@@ -226,6 +226,27 @@ func rise(m) -> void:
 	ok(m.world.thing_at(Traces.spot(p, 7, 5)).get("text", "").contains("마지막"), "last page: " + str(m.world.thing_at(Traces.spot(p, 7, 5)).get("text", "")))
 	ok(not m.world.thing_at(Traces.spot(p, 0, 6)).has("owner"), "you can take the walls down")
 	await leave(m); await back(m); ok(f["ruined"] and not F.here.has(key) and m.world.walkable(p["gate"][0], 0), "still ruined")
+## 담 밑의 기피제는 며칠이면 다 타요. 연기는 막아 줄 뿐 숨겨 주지는 않아요
+func smoke(m) -> void:
+	m.cycle.clock = 600.0; var F = m.forts; var w = m.world; var p = m.player; var key := await at_fort(m, "clinic", -8); var f: Dictionary = F.of(key); f["trust"] = 50.0
+	var r: Rect2i = F.plan_of(key)["rect"]; var gate: Vector2 = F.gate_at(key); clear_out(m); ok(f["smoke"] >= 4.0 and w.kept_out(r.get_center()), "smoking at first: %d days" % f["smoke"])
+	# 둘레 안에 서 있으면 밖에서 바라보다가, 지치면 가요
+	var z: Zombie = m._make_zombie(w.past_ward(w.cell_of(gate)), "walker"); z.runs = true; var inside: Vector2 = z.position
+	for i in 40:
+		inside = inside.move_toward(gate, 12.0)
+		if w.kept_out(w.cell_of(inside)) and inside.distance_to(z.position) > 110.0: break
+	p.position = inside; p.god = true; z.look = p.position - z.position; var close := 0.0
+	for i in 14: await wait(0.1); close = maxf(close, float(w.kept_out(w.cell_of(z.position))))
+	ok(z.state == Zombie.State.CHASE and close == 0.0, "it sees me and waits outside"); z._longing = 99.0; await wait(0.3); ok(z.state != Zombie.State.CHASE and z._bored > w.now, "and gives up in the end"); clear_out(m)
+	# 다 타면 담까지 와요
+	f["smoke"] = 1.0; f["power"] = 60.0; F.news.clear(); F.pass_day(key, 5, 0.5); ok(not F.smoking(key) and w.smokeless.has(key) and not w.kept_out(r.get_center()) and w.zone_of(r.get_center()) == WorldMap.WARD, "burnt out"); ok(F.news.any(func(n): return n[1] == "smoke"), "on the air"); ok(F.dry(key) == key, "someone should bring a can")
+	var dry: float = f["power"]; F.pass_day(key, 6, 0.5); var lost: float = dry - f["power"]; f["smoke"] = 5.0; dry = f["power"]; F.pass_day(key, 6, 0.5); ok(lost > (dry - f["power"]) * 1.3, "and it sinks faster: %.1f, %.1f" % [lost, dry - f["power"]]); f["smoke"] = 0.0; w.set_smoke(key, false)
+	F.besiege(key); await wait(0.4); var dead: Array = m.zombies.get_children().filter(func(x): return x.has_meta("siege")); ok(dead.size() >= 8 and get_nodes_in_group("raiders").filter(func(x): return x.has_meta("siege")).is_empty() and w.soft_wards.has(key), "the dead come, not raiders (%d)" % dead.size())
+	for x in dead: x.hurt(9999.0, p.position)
+	await wait(0.6); ok(F.alive(key) and f["power"] >= 40.0 and not w.soft_wards.has(key), "held")
+	# 새 통
+	p.add_item("smokecan", 1); ok(F.offers(key)[0] == "smokecan", "the first thing they want"); var was: float = f["trust"]; F.give(key, "smokecan", 1); ok(F.smoking(key) and f["smoke"] == 4.0 and w.kept_out(r.get_center()) and f["trust"] > was, "smoking again")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(F.to_save())); F.from_save(kept); ok(F.of(key)["smoke"] == 4.0 and w.kept_out(r.get_center()), "kept in a save"); F.of(key)["smoke"] = 0.0; F.settle(); ok(not w.kept_out(r.get_center()), "and so is a cold can")
 func siege(m) -> void:
 	m.cycle.clock = 600.0
 	var F = m.forts

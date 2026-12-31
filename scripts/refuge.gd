@@ -3,7 +3,8 @@ extends Node
 ## 연구소에서 달아난 세 사람의 집. 로웬 박사의 할머니가 벌을 치던, 길도 없는 숲속의 집이에요.
 ##   로웬   바이러스를 만든 박사      하나   요람의 조수      이든   문과 전기를 보던 기사
 ## 셋은 할머니가 벌을 달래던 연기로 좀비가 싫어하는 기피제를 만들었고, 그 통을 사람들이 사는 곳마다 보냈어요.
-## 그래서 요새와 산장과 이 집의 둘레에는 좀비가 다가오지 못해요 (world.gd의 kept_out). 세 사람은 다치지 않아요: 이야기가 여기서 끊기면 안 되니까요.
+## 통이 타는 동안 그 둘레에는 좀비가 다가오지 못해요 (world.gd의 kept_out). 요새의 통은 며칠이면 다 타지만(forts.gd의 smoke), 이 집은 늘 새로 피워서 꺼지지 않아요.
+## 세 사람은 다치지 않아요: 이야기가 여기서 끊기면 안 되니까요. 첫 부탁을 들어준 뒤로는 통을 이틀에 두 개씩 나눠 줘요.
 ## 부탁을 차례로 들어주면 연구소가 있는 마을, 검은 출입증, 허름한 집, 치유약이 있는 연구소를 차례로 말로 알려 줘요. 지도에는 안 적히고 들은 말만 남아요 (trail.gd의 heard).
 
 const NAMES: Array[String] = ["로웬", "하나", "이든"]
@@ -24,7 +25,7 @@ const PAST := [
 	["나는 요람에서 일했어요. 환자들한테 아침마다 이름을 불러 줬어요. 나중에는 환자들이 내 이름을 불렀고요.", "거기 우는 사람을 만나면 먼저 재워 줘요. 울면 다 깨요. …재운다는 게 무슨 뜻인지 알죠.", "유리처럼 비치는 사람들은 눈으로 찾지 말아요. 발소리를 들어요. 그 사람들도 신발은 신었어요."],
 	["나는 문을 고치던 사람이에요. 그날 밤 문이 전부 열렸다고 하죠.\n아니에요. 열린 건 하나예요. 하나면 됐어요.", "검은 카드로 첫 문이 열려요. 붉은 문은 소장의 붉은 카드로만 열리고, 기계가 삼켜서 두 번은 못 써요.", "무기고에 방호복이 있어요. 물어도 안 뚫려요.\n입었으면 끝까지 벗지 말아요. 벗다가 죽은 사람을 셋 봤어요.", "불은 안 꺼져요. 땅속 전지가 이십 년은 가요. 내가 달았어요. 잘 달았죠."],
 ]
-const MIST: Array[String] = ["할머니가 벌통에 피우던 연기예요. 쓴쑥하고 재, 그리고 우리가 조금 보탠 것.\n그것들은 이 냄새를 길로 치지 않아요.", "사람들이 사는 데마다 통을 보냈어요. 담 밑에 묻어 두라고요.\n그것들은 담 앞에서 돌아가요. 사람은 못 막지만요.", "더 만들 수 있으면 온 도시에 뿌렸죠. 쓴쑥은 이 숲에서만 나요. 한 해에 스무 통이 다예요."]
+const MIST: Array[String] = ["할머니가 벌통에 피우던 연기예요. 쓴쑥하고 재, 그리고 우리가 조금 보탠 것.\n그것들은 이 냄새를 길로 치지 않아요.", "사람들이 사는 데마다 통을 보냈어요. 담 밑에 묻어 두라고요.\n며칠이면 다 타요. 타는 동안은 그것들이 담 앞에서 서성이다가 돌아가요. 사람은 못 막지만요.", "더 만들 수 있으면 온 도시에 뿌렸죠. 쓴쑥은 이 숲에서만 나요. 이틀에 두 통이 다예요."]
 
 var main: Node
 var world: WorldMap
@@ -34,6 +35,9 @@ var met := false                       # 이야기를 나눈 적이 있는지
 var step := 0                          # 들어준 부탁의 수 (TASKS의 몇 번째 차례인지)
 var told := {}                         # 누구한테 옛이야기를 몇 토막 들었는지
 var fed := 0                           # 꿀을 마지막으로 얻은 날
+var handed := -9                       # 기피제 통을 마지막으로 얻은 날
+const HAND_DAYS := 2
+const HAND_CANS := 2
 var warned := false                    # 치유약을 보여 줬는지
 var folk: Array[Survivor] = []
 var _cans := {}                        # 구역 → [네모, 기피제 통이 있는 칸들]
@@ -302,6 +306,8 @@ class TalkAsk extends Ask:
 				player.vit.cheer(12.0)
 				player.add_item("honey", 1)
 				line = "천천히 마셔요. 한 병은 가져가고요. 할머니는 손님을 빈손으로 안 보냈어요."])
+		if home.step > 0 and home.main.cycle.day - home.handed >= HAND_DAYS:
+			out.append(["사람들에게 가져다줄 기피제 통을 얻는다", func() -> void: line = home.hand_over()])
 		return out
 
 	func text() -> String:
@@ -321,6 +327,19 @@ class TalkAsk extends Ask:
 
 	func alive() -> bool:
 		return is_instance_valid(s) and not s.is_queued_for_deletion() and s.position.distance_to(player.position) < 130.0
+
+
+## 통을 내주고, 무전기를 고친 뒤라면 어디가 급한지도 알려 줘요
+func hand_over() -> String:
+	handed = main.cycle.day
+	player.add_item("smokecan", HAND_CANS)
+	Sfx.play("pickup", player.position, -4.0)
+	var out := "두 통이에요. 이틀에 이만큼밖에 못 만들어요. 한 통이면 나흘은 타요."
+	var key: Vector2i = main.forts.dry(world.sector_key(world.cell_of(player.position)))
+	if step >= 2 and key.x >= 0:
+		main.forts.of(key)["told"] = true
+		out += "\n무전으로 들었는데, %s 쪽이 꺼졌대요. 지도에 표시해 줄게요." % main.forts.title(key)
+	return out
 
 
 func about_cure(who: int) -> String:
@@ -346,7 +365,7 @@ func draw_on(v: IsoView) -> void:
 		for c: Vector2i in _cans[key][1]:
 			var at: Vector2 = v._iso(world.center_of(c))
 			if v._view.grow(80.0).has_point(at):
-				_can(v, at, absi(c.x * 7 + c.y * 13))
+				_can(v, at, absi(c.x * 7 + c.y * 13), 0 if world.smokeless.has(key) else (2 if float(main.forts.state.get(key, {}).get("smoke", 9.0)) <= Forts.SMOKE_LOW else 4))
 
 
 func _ring(r: Rect2i) -> Array[Vector2i]:
@@ -369,7 +388,8 @@ func _ring(r: Rect2i) -> Array[Vector2i]:
 	return out
 
 
-static func _can(v: IsoView, at: Vector2, salt: int) -> void:
+## puffs = 오르는 연기의 수. 거의 다 탔으면 가늘고, 꺼졌으면 없어요
+static func _can(v: IsoView, at: Vector2, salt: int, puffs := 4) -> void:
 	v._m.poly(v._ellipse(at + Vector2(3, 1), 11.0, 5.0), Color(0, 0, 0, 0.3))
 	v._m.poly(PackedVector2Array([at + Vector2(-7, -15), at + Vector2(7, -15), at + Vector2(7, 0), at + Vector2(-7, 0)]), Color("77807c"))
 	v._m.poly(PackedVector2Array([at + Vector2(1, -15), at + Vector2(7, -15), at + Vector2(7, 0), at + Vector2(1, 0)]), Color("5c6562"))
@@ -377,9 +397,9 @@ static func _can(v: IsoView, at: Vector2, salt: int) -> void:
 	v._m.poly(PackedVector2Array([at + Vector2(-7, -10), at + Vector2(7, -10), at + Vector2(7, -6), at + Vector2(-7, -6)]), Color("d9b23c"))
 	v._m.poly(v._ellipse(at + Vector2(0, -15), 7.0, 3.4), Color("98a19c"))
 	v._m.poly(v._ellipse(at + Vector2(0, -15), 3.0, 1.5), Color("2c302e"))
-	for i in 4:                                # 가늘게 오르는 연기
+	for i in puffs:                            # 가늘게 오르는 연기
 		var t := fposmod(v._time * 0.22 + i * 0.25 + salt * 0.137, 1.0)
-		v._m.poly(v._ellipse(at + Vector2(sin(t * 7.0 + salt) * 5.0 * t, -17 - 46.0 * t), 2.5 + 7.0 * t, 2.0 + 5.0 * t), Color(0.86, 0.88, 0.78, 0.2 * (1.0 - t)))
+		v._m.poly(v._ellipse(at + Vector2(sin(t * 7.0 + salt) * 6.0 * t, -17 - 84.0 * t), 2.5 + 10.0 * t, 2.0 + 7.0 * t), Color(0.88, 0.9, 0.8, 0.42 * (1.0 - t)))
 
 
 ## 벌통 하나 (iso_view.gd가 불러요). 칠이 다 달라요
@@ -407,7 +427,7 @@ static func draw_hive(v: IsoView, c: Vector2i, t: Dictionary, alpha: float) -> v
 # ---------------------------------------------------------------- 저장
 
 func to_save() -> Dictionary:
-	return {"met": met, "step": step, "told": told, "fed": fed}
+	return {"met": met, "step": step, "told": told, "fed": fed, "handed": handed}
 
 
 func from_save(d: Dictionary) -> void:
@@ -415,6 +435,7 @@ func from_save(d: Dictionary) -> void:
 	met = bool(d.get("met", false))
 	step = int(d.get("step", 0))
 	fed = int(d.get("fed", 0))
+	handed = int(d.get("handed", -9))
 	told = {}
 	for k: String in d.get("told", {}):
 		told[int(k)] = int(d["told"][k])

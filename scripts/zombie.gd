@@ -228,8 +228,8 @@ func chase_speed() -> float:
 
 
 func _on_noise(pos: Vector2, radius: float) -> void:
-	if position.distance_to(pos) > radius * 2.0 or world.kept_out(world.cell_of(pos)):
-		return                         # 기피제 너머의 소리는 없는 셈 쳐요
+	if position.distance_to(pos) > radius * 2.0 or world.kept_out(world.cell_of(pos)) and pos.distance_to(player.position) > 120.0:
+		return                         # 기피제 너머에서 사람들이 내는 소리는 없는 셈 쳐요
 	if dozing:
 		if position.distance_to(pos) <= radius * DEEP_SLEEP:
 			wake()
@@ -373,6 +373,14 @@ func _process(delta: float) -> void:
 		state = State.CHASE
 		target = player.position
 		_lost = 0.0
+		if world.kept_out(world.cell_of(player.position)):
+			_longing += delta
+			if _longing > LONGING + posmod(salt, 20):
+				_longing = 0.0
+				_bored = world.now + BORED
+				_start_wander()
+		else:
+			_longing = 0.0
 	elif state == State.CHASE:
 		_lost += delta
 		if _lost > LOSE_TIME:
@@ -761,7 +769,8 @@ func _can_see(dist: float) -> bool:
 	if player.ghost or player.vehicle != null and player.vehicle.below:
 		return false                   # 다리 밑의 배는 위에서 안 보여요
 	if world.kept_out(world.cell_of(player.position)):
-		return false                   # 기피제 냄새 속에 있는 사람은 못 찾아요
+		if world.now < _bored or level > 0 or player.level > 0:
+			return false               # 연기는 막아 줄 뿐 숨겨 주지는 않아요. 둘레 밖에서 한참 기다리다가 지쳐야 가요
 	if kind == "listener":
 		# 숨소리가 들릴 만큼 가까워야 알아요. 가만히 서 있으면 코앞을 지나가기도 해요.
 		return level == player.level and not player.away and dist < (52.0 if player.moving or player.vehicle != null else 21.0) and world.sight_clear(position, player.position)
@@ -852,6 +861,10 @@ func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void
 
 var _out := Vector2.INF            # 기피제 둘레에서 나가는 자리
 var _out_t := 0.0
+const LONGING := 30.0              # 기피제 둘레 안의 사람을 바라보며 이만큼은 서성여요
+const BORED := 45.0                # 지치고 나면 이만큼은 다시 안 봐요
+var _longing := 0.0
+var _bored := 0.0
 var _plank := Carpentry.NONE       # 두드리는 중인, 사람이 세운 벽 (carpentry.gd)
 
 ## 쫓는 사람이 안전 구역 안에 있어서 닿을 수 없으면, 그 구역의 바리케이드를 노려요.

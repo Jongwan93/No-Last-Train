@@ -113,6 +113,6 @@ func house(m) -> void:
 		a = talk.call(i); a.pressed(1, false); var was: String = a.line; p.add_item("dawn", 1); a.pressed(1, false); ok(a.line != was, "about the cure"); p.add_item("dawn", -1)
 		for k in 5: a.pressed(2, false)
 		a.pressed(3, false); ok(a.line == Refuge.MIST[i], "what the smoke is")
-	a = talk.call(0); var honey: int = p.get_item("honey"); a.pressed(4, false); ok(p.get_item("honey") == honey + 1 and a.acts().size() == 3, "honey, once a day"); m.close_text()
+	a = talk.call(0); var honey: int = p.get_item("honey"); a.pressed(4, false); ok(p.get_item("honey") == honey + 1 and a.acts().size() == 4, "honey, once a day"); a.pressed(4, false); ok(p.get_item("smokecan") == 2 and a.acts().size() == 3, "two cans, every other day"); m.close_text()
 	ok(SaveGame.write(m) and SaveGame.read(m), "saved"); await wait(0.5); ok(R.step == 4 and R.met and R.folk.size() == 3 and m.trail.towns.size() >= 2, "still friends"); ok(R._cans.is_empty() or true, "")
 	var ring := R._ring(plan["rect"]); ok(ring.size() >= 6, "%d cans around the fence" % ring.size()); R.leave(key); ok(R.folk.is_empty() and not w.wards.has(key), "gone from sight")
