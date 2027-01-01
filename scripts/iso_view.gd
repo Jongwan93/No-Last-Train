@@ -115,7 +115,8 @@ const FURN_ART := {
 		[0.44, 0.14, 0.56, 0.2, 21, 24, "25272a"], [0.3, 0.14, 0.7, 0.18, 24, 38, "1c1d20"], [0.33, 0.18, 0.67, 0.19, 26, 36, "6fa3c9"]],
 	"toilet": [[0.3, 0.0, 0.7, 0.2, 0, 24, "f1f3f4"], [0.32, 0.2, 0.68, 0.6, 0, 11, "f1f3f4"], [0.36, 0.24, 0.64, 0.56, 11, 12, "c5ccd1"]],
 	"sink": [[0.3, 0.0, 0.7, 0.3, 0, 16, "c5ccd1"], [0.2, 0.0, 0.8, 0.42, 16, 21, "f1f3f4"], [0.3, 0.08, 0.7, 0.34, 21, 22, "9fb8c9"],
-		[0.28, 0.0, 0.72, 0.03, 30, 48, "a9d3e6"]],
+		[0.47, 0.06, 0.53, 0.2, 22, 28, "8f9698"]],
+	"stall": [[0.3, 0.0, 0.7, 0.2, 0, 24, "f1f3f4"], [0.32, 0.2, 0.68, 0.6, 0, 11, "f1f3f4"], [0.0, 0.0, 0.05, 0.94, 7, 50, "6f8f98"], [0.95, 0.0, 1.0, 0.94, 7, 50, "6f8f98"], [0.0, 0.89, 1.0, 0.95, 50, 53, "a8aeb0"]],
 	"shelf": [[0.05, 0.05, 0.95, 0.5, 0, 4, "8d979f"], [0.05, 0.05, 0.95, 0.5, 18, 20, "8d979f"], [0.05, 0.05, 0.95, 0.5, 36, 38, "8d979f"],
 		[0.05, 0.05, 0.1, 0.5, 4, 36, "6c757c"], [0.9, 0.05, 0.95, 0.5, 4, 36, "6c757c"],
 		[0.14, 0.12, 0.42, 0.44, 4, 13, "c94f4f"], [0.5, 0.12, 0.86, 0.44, 4, 11, "e0b84c"],
@@ -468,8 +469,8 @@ static var _shade_order := PackedInt32Array()
 ## 몸을 돌리는 빠르기: [남은 각도에 곱하는 수, 적어도 이만큼(라디안/초)]
 const TURN_ME := [15.0, 4.5]
 const TURN_FAST := [28.0, 9.0]           # 겨누거나 휘두를 때
-const TURN_FOLK := [9.0, 3.2]
-const TURN_DEAD := [6.0, 2.0]            # 좀비는 굼뜨게 돌아요
+const TURN_FOLK := [12.0, 4.2]           # 걸음이 꺾이는 빠르기와 비슷해야 옆으로 미끄러지지 않아요 (world.gd의 steer)
+const TURN_DEAD := [8.5, 2.7]            # 좀비는 굼뜨게 돌아요
 
 
 ## 규칙에서 바라보는 쪽(look)은 바로 바뀌지만, 보이는 몸은 그쪽으로 부드럽게 돌아가요
@@ -505,7 +506,7 @@ func _tread(n: Node2D) -> void:
 	if absf(fposmod(off - go + 4.0, 8.0) - 4.0) > 0.62:      # 두 방향의 경계에서 깜빡이지 않게 조금 버텨요
 		go = posmod(roundi(off), 8)
 		n.set_meta("go", go)
-	n.set_meta("stride", fposmod(n.get_meta("stride", 0.0) + far * [0.075, 0.09, 0.11, 0.09][go % 4], TAU))
+	n.set_meta("stride", fposmod(n.get_meta("stride", 0.0) + Gait.turn(far, Gait.LEGS[go % 4], maxf(get_process_delta_time(), 0.008)), TAU))
 
 
 ## 방금 총을 쏴서 어깨가 밀린 정도 (0 ~ 1)
@@ -3339,6 +3340,8 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 					_m.face(soot, foot, slope, 0.0, z, Color(1, 1, 1, alpha * (burnt - 0.4)), 0.0, 1.0, minf(tall, soot[2].y))
 			if tall >= e[2].y - 1.0:
 				_storey_art(b, type, mat, right, foot, slope, z, k, at, span, mix, is_door, t == "d", floors, hue)
+		if not b.is_empty() and not b.has("ash") and (Signage.crowded(type) or Signage.shared(b, floors)) and Signage.ready():
+			Signage.draw(self, b, right, foot, slope, at, span, floors, WorldMap.height_of(hidden) if hidden > 0 else 0.0, h, tint)
 		if b.has("face") and not b.has("ash"):
 			_dress_wall(b, mat, right, foot, slope, h, at, span, mix, floors, tint, pitched)
 		if not b.is_empty():
@@ -3413,6 +3416,8 @@ func _storey_art(b: Dictionary, type: String, mat: String, right: bool, foot: Ve
 			_m.face(Art.at("aircon"), foot, slope, 18.0, z + 1.0, lit)
 	elif is_door:
 		_m.face(Art.at("door_" + door_art(mat) + ("" if closed else "_open")), foot, slope, 6.0, 0.0, lit)
+	if Signage.crowded(type) and Signage.ready():
+		return                                # 상가의 간판은 저마다 아무 데나 달려요 (signage.gd)
 	# 간판: 세 칸짜리라서 칸마다 3분의 1씩 그려요.
 	var many_shops := type == "mall"        # 가게가 여럿인 건물은 네 칸마다 하나씩 달아요
 	var kind := _sign_kind(b, mix, at / 4, k)
@@ -3474,7 +3479,7 @@ func _dress_wall(b: Dictionary, mat: String, right: bool, foot: Vector2, slope: 
 			_m.face(Art.at("crown_" + String(Themes.CROWN[mat])), foot, slope, 0.0, h, tint, (i & 1) * 0.5, (i & 1) * 0.5 + 0.5)
 	if b.has("scr") and floors >= 6 and span >= 7:
 		var i := at - (span - 3) / 2
-		var id := (int(b["scr"]) + (3 if right else 0)) % 8
+		var id := Signage.screen(b, right)
 		if i >= 0 and i < 3 and Art.has("screen_%d_a" % id):
 			# 도시에 전기가 있으면 밤에도 환해요
 			var on := 1.0 + 3.6 * _seen_night if world.mains else 0.62
@@ -4533,7 +4538,10 @@ func _draw_furniture(cell: Vector2i, alpha := 1.0) -> void:
 	if Art.ready() and Art.has("f_%s/%d" % [f["type"], rot]):
 		# 다 뒤진 가구는 조금 어두워요.
 		var tone := 1.0 if not f["searched"] or Buildings.FURNITURE[f["type"]]["loot"] == "" else 0.84
-		_prop_art("f_%s/%d" % [f["type"], rot], _iso_t(cell.x + 0.5, cell.y + 0.5), Color(tone, tone, tone))
+		var kind: String = f["type"]
+		if kind == "stall" and Region._hash(cell.x * 3, cell.y * 7) % 3 == 0:
+			kind = "stallb"                       # 문이 닫힌 칸
+		_prop_art("f_%s/%d" % [kind, rot], _iso_t(cell.x + 0.5, cell.y + 0.5), Color(tone, tone, tone))
 		if infants != null and Infants.BEDS.has(f["type"]):
 			infants.draw_in(self, cell, f["type"])
 		return
@@ -5683,7 +5691,7 @@ func _draw_zombie(z: Zombie) -> void:
 	var pose := "shamble"
 	if z.attack_t >= 0.0 or z.bashing or z.roar_t >= 0.0:
 		pose = "lunge"
-	elif z.state == Zombie.State.CHASE or z.kind == "listener":
+	elif z.striding:
 		pose = "reach"
 	var pal: Dictionary = ZOMBIE_LOOK
 	if z.kind == "climber":
@@ -5766,7 +5774,7 @@ func _draw_raider(r: Raider) -> void:
 	if Art.ready():
 		var arm: String = {"gun": "w_pistol", "blade": "w_knife"}.get(r.weapon, "w_club")
 		var salt := int(r.get_instance_id() / 64 % 9973)
-		_person_art(Folk.who(salt, true, false, [arm]), _raider_tint(salt), r.position, r.lift, yaw(r), r.anim_phase, r.moving, r.state == Raider.State.FLEE,
+		_person_art(Folk.who(salt, true, false, [arm]), _raider_tint(salt), r.position, r.lift, yaw(r), r.anim_phase, r.moving, r.running,
 			pose if pose != "" else "one", 1.0 - r.swing_t / 0.25, r.hurt_flash / 0.2, 1.0, 1.0, r if pose == "aim" else null)
 		return
 	_draw_person(r.position, r.lift, yaw(r), r.anim_phase, r.moving, r.state == Raider.State.FLEE,
@@ -5786,7 +5794,7 @@ func _draw_survivor(s: Survivor) -> void:
 	if s.hold != "":
 		who.append(s.hold)
 	var pose := "one" if s.hold != "" else ""
-	if s.frisking():
+	if s.frisking() or s.nerve != null and s.nerve.rummaging():
 		who.erase(s.hold)          # 총은 메고 두 손으로 뒤져요
 		pose = "aim"
 	elif s.hold == "w_pistol":
@@ -5811,7 +5819,7 @@ func _draw_survivor(s: Survivor) -> void:
 		_prop_art("j_mtowerf/0", _iso(s.position), Color.WHITE)
 		return
 	_person_art(who, tint,
-		s.position, 0.0, yaw(s), s.anim_phase, s.moving, false, pose, 1.0 - s.stab_t / 0.25, s.hurt_flash / 0.2, 1.0, 1.0, s if pose in ["aim", "aiml"] else null)
+		s.position, 0.0, yaw(s), s.anim_phase, s.moving, s.running, pose, 1.0 - s.stab_t / 0.25, s.hurt_flash / 0.2, 1.0, 1.0, s if pose in ["aim", "aiml"] else null)
 
 
 ## 거점 주민. 초록 옷을 입고, 경비는 창을 들어요.
@@ -5851,7 +5859,7 @@ func _expert_art(r: Resident, who: String, bag := false) -> void:
 		var c := r.position / WorldMap.TILE - Vector2(yaw(r).x + yaw(r).y, yaw(r).y - yaw(r).x).normalized() * -0.09
 		Funfair.box(self, c.x - 0.2, c.y - 0.2, c.x + 0.2, c.y + 0.2, 0.0, 14.0, Color("7d6243"))
 	_person_art(body, Art.tints(look["coat"], skin, look["pants"], Color("33302e"), look["hair"], Color("5a5a4a"), look.get("hat", Color("6b6b66"))),
-		r.position, 0.0, yaw(r), r.anim_phase, r.moving, r is Friend and r.moving and r.position.distance_to(player.position) > 190.0, pose, 1.0 - r.stab_t / 0.25, r.hurt_flash / 0.2)
+		r.position, 0.0, yaw(r), r.anim_phase, r.moving, r.running, pose, 1.0 - r.stab_t / 0.25, r.hurt_flash / 0.2)
 
 
 func _draw_friend(f: Friend) -> void:
@@ -5865,7 +5873,7 @@ func _draw_friend(f: Friend) -> void:
 		who.append_array(Gear.held_art(f.weapon if f.weapon != "" else "pipe"))
 	var coat: Color = [Color("7a5a8a"), Color("a8703a"), Color("4a7a8a"), Color("8a4a4a"), Color("5a6a4a")][salt % 5]
 	_person_art(who, Art.tints(coat, Folk.skin(salt), Color("4a4a56"), Color("33302e"), Folk.hair(salt), Color("5a5a4a")),
-		f.position, 0.0, yaw(f), f.anim_phase, f.moving, f.moving and f.position.distance_to(player.position) > 190.0, "swing" if f.stab_t > 0.0 else ("one" if who.size() > bare else ""), 1.0 - f.stab_t / 0.25, f.hurt_flash / 0.2)
+		f.position, 0.0, yaw(f), f.anim_phase, f.moving, f.running, "swing" if f.stab_t > 0.0 else ("one" if who.size() > bare else ""), 1.0 - f.stab_t / 0.25, f.hurt_flash / 0.2)
 
 
 func _draw_resident(r: Resident) -> void:
@@ -5895,7 +5903,7 @@ func _draw_resident(r: Resident) -> void:
 			var c := r.position / WorldMap.TILE - Vector2(yaw(r).x + yaw(r).y, yaw(r).y - yaw(r).x).normalized() * -0.09
 			Funfair.box(self, c.x - 0.2, c.y - 0.2, c.x + 0.2, c.y + 0.2, 0.0, 14.0, Color("7d6243"))
 		_person_art([look["body"], look["mop"], "w_pipe"] if armed else [look["body"], look["mop"]], Art.tints(look["coat"], skin, look["pants"], Color("33302e"), look["hair"]),
-			r.position, 0.0, yaw(r), r.anim_phase, r.moving, false, "sit" if r.sitting else (pose if pose != "" else ("one" if armed else "")), 1.0 - r.stab_t / 0.25, r.hurt_flash / 0.2)
+			r.position, 0.0, yaw(r), r.anim_phase, r.moving, r.running, "sit" if r.sitting else (pose if pose != "" else ("one" if armed else "")), 1.0 - r.stab_t / 0.25, r.hurt_flash / 0.2)
 		return
 	_draw_person(r.position, 0.0, yaw(r), r.anim_phase, r.moving, false, pose, pal, r.hurt_flash / 0.2)
 
@@ -5909,7 +5917,7 @@ func _draw_customer(c: Customer) -> void:
 	if Art.ready():
 		var salt := int(c.get_instance_id() / 64 % 9973)
 		_person_art(Folk.who(salt, true), Art.tints(_faded(c.shirt, 0.55, 0.92), Folk.skin(salt), RAGS[salt % RAGS.size()][1].lightened(0.1), Color("33302e"), Folk.hair(salt), Color("6a6450")),
-			c.position, 0.0, yaw(c), c.anim_phase, c.moving, c.scared, "", 0.0, c.hurt_flash / 0.2)
+			c.position, 0.0, yaw(c), c.anim_phase, c.moving, c.running, "", 0.0, c.hurt_flash / 0.2)
 		return
 	_draw_person(c.position, 0.0, yaw(c), c.anim_phase, c.moving, c.scared, "", pal, c.hurt_flash / 0.2)
 

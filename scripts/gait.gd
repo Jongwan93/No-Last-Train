@@ -10,6 +10,60 @@ const SOFT := 7.0                 # 쏠린 몸이 돌아오는 빠르기
 const BREATH := 0.0075
 const LURCH := 0.045              # 저들이 걸을 때 좌우로 휘청이는 정도
 
+## 걸음: 그림 한 바퀴(두 걸음)에 몸이 나아가는 길이 (미터). 그림을 다시 구워 보폭이 달라지면 여기만 고쳐요 (tools/art/bake_people.gd의 _pose).
+## 걸음의 진행도(anim_phase)는 늘 실제로 나아간 거리에서 나와요. 그래야 디딘 발이 땅에서 미끄러지지 않아요
+const GROUND := 0.02694           # 게임의 1픽셀이 땅 위의 몇 미터인지 (사람 그림은 1미터가 화면의 35픽셀)
+const WALK := 1.1
+const RUN := 2.0
+const LEGS := [0.91, 0.72, 0.47, 0.72]      # 겨눈 채 걷는 다리: 앞뒤, 비스듬히, 옆, 비스듬히
+const SHAMBLE := 0.89             # 저들이 어슬렁거릴 때
+const REACH := 1.9                # 저들이 성큼성큼 올 때
+const CRAWL := 1.15               # 두 팔로 몸을 끌 때
+const QUICK := 2.8                # 1초에 이 바퀴보다 빨리 발을 놀리지는 못해요
+const TROT := 170.0               # 이보다 빨리 가면 뛰는 걸음이에요 (픽셀/초. 몸집에 비례해요)
+const STRIDE := 58.0              # 저들이 이보다 빨리 가면 성큼성큼 걸어요
+const HITCH := 0.35               # 절뚝이는 걸음이 한 걸음마다 빨라졌다 느려지는 정도
+const LIMBS := {"kid": 0.61, "brute": 1.36, "giant": 1.79, "subject": 2.0, "heavy": 1.08, "climber": 0.94, "listener": 1.04, "screamer": 1.14, "ztall": 1.3}
+
+
+## d 픽셀을 나아가는 동안 걸음이 얼마나 진행되는지 (TAU = 두 걸음)
+static func turn(d: float, metres: float, delta: float) -> float:
+	return TAU * minf(d * GROUND / metres, QUICK * delta)
+
+
+## 사람의 한 걸음. way = 실제로 나아간 만큼. 빠르면 뛰는 그림으로 바꾸고, 몸은 나아가는 쪽을 봐요
+static func step(n: Node2D, way: Vector2, delta: float, size := 1.0) -> void:
+	var d := way.length()
+	if d <= 0.0:
+		return
+	n.moving = true
+	n.running = d > delta * TROT * size * (0.88 if n.running else 1.0)
+	n.anim_phase += turn(d, (RUN if n.running else WALK) * size, delta)
+	if d > 12.0 * delta:              # 밀려서 조금 움직인 것만으로는 돌아서지 않아요
+		n.look = Vector2(way.x - way.y, way.x + way.y)
+
+
+## 저들의 한 걸음
+static func lurch(z: Zombie, way: Vector2, delta: float) -> void:
+	var d := way.length()
+	var limb: float = LIMBS.get(z.build, 1.0)
+	z.moving = true
+	z.striding = d > delta * STRIDE * sqrt(limb) * (0.85 if z.striding else 1.0)
+	z.anim_phase += turn(d, CRAWL if z.kind == "half" else (REACH if z.striding else SHAMBLE) * limb, delta)
+	z.look = Vector2(way.x - way.y, way.x + way.y)
+
+
+## 절뚝이는 놈은 고르게 나아가지 않아요. 발을 딛고 몸을 넘길 때 쏠리고, 두 발이 다 닿으면 멈칫해요 (평균은 그대로예요)
+static func hitch(z: Zombie) -> float:
+	return 1.0 if z.striding or z.kind == "half" else (1.0 - HITCH * cos(z.anim_phase * 2.0)) / sqrt(1.0 - HITCH * HITCH)
+
+
+## 몸이 아직 안 돌아간 쪽으로는 천천히 가요. 등 뒤로 미끄러지지 않아요
+static func swing(n: Node2D, dir: Vector2) -> float:
+	if dir == Vector2.ZERO or not n.has_meta("yaw"):
+		return 1.0
+	return clampf(1.3 - 0.5 * absf(angle_difference(n.get_meta("yaw"), Vector2(dir.x - dir.y, dir.x + dir.y).angle())), 0.45, 1.0)
+
 
 ## 이 사람을 그린 점들(from부터)에 무게를 실어요
 static func weigh(v: IsoView, n: Node2D, m: IsoView.Mesh2, from: int) -> void:

@@ -1,7 +1,8 @@
 class_name People
 extends Node
 ## 요새 밖에서 만나는 사람들.
-##   떠도는 사람: 길에서 마주쳐요. 바꾸자는 사람, 도와 달라는 사람, 속이는 사람, 겁먹은 사람, 총부터 꺼내는 사람
+##   떠도는 사람: 길에서 마주쳐요. 바꾸자는 사람, 도와 달라는 사람, 속이는 사람, 겁먹은 사람, 총부터 꺼내는 사람, 저들을 잡으러 다니는 사냥꾼.
+##     저마다 나를 찾아온 까닭대로 움직이고, 사냥꾼 말고는 저들을 피해 숨어 다녀요 (wary.gd)
 ##   갇힌 사람: 동네 건물 안에서 창문을 두드려요. 너무 늦으면 두드리는 소리가 멎어요
 ##   둘이 다니는 아이들: 겁이 많아서 숨어요. 무기를 넣고 기다리면 나와요. 가까운 요새까지 데려다줄 수 있어요
 ##   약탈자 소굴: 늘 그 자리에 있어요. 빼앗긴 물건과 붙잡힌 사람이 있어요
@@ -117,7 +118,8 @@ func on_day(day: int) -> void:
 
 ## 길에서 누굴 만나요. kind를 비우면 아무나
 func meet(kind: String, at := Vector2.INF) -> Survivor:
-	if not at.is_finite():
+	var far := not at.is_finite()
+	if far:
 		var rng := RandomNumberGenerator.new()
 		rng.randomize()
 		var cell: Vector2i = main._cell_around_player(rng, main.view_reach() * 0.75, main.view_reach())
@@ -125,7 +127,9 @@ func meet(kind: String, at := Vector2.INF) -> Survivor:
 			return null
 		at = world.center_of(cell)
 	if kind == "":
-		kind = ["trade", "trade", "trade", "need", "need", "tip", "tip", "lie", "shy", "shy", "rob", "hurt", "kids"][randi() % 13]
+		kind = ["trade", "trade", "trade", "need", "need", "tip", "tip", "lie", "shy", "shy", "rob", "hurt", "kids", "cull"][randi() % 14]
+		if kind in ["trade", "shy"] and randf() < 0.3 and _crowd(1000.0) >= 9:
+			kind = "cull"                  # 놈들이 많은 데는 사냥꾼이 찾아와요
 	if kind == "hurt":
 		var f: Friend = main.company.meet(at)
 		f.health = 30.0
@@ -136,6 +140,8 @@ func meet(kind: String, at := Vector2.INF) -> Survivor:
 	s.bag = true
 	s.hold = {"rob": "w_pistol", "trade": "w_club", "shy": ""}.get(kind, "w_pipe" if randi() % 2 == 0 else "")
 	s.gun = kind == "rob"
+	if kind == "cull":
+		_arm(s)
 	s.mind = {"kind": kind, "wait": STAY, "said": false, "still": 0.0, "clue": randi(), "leave": false,
 		"swaps": [SWAPS[randi() % SWAPS.size()], SWAPS[randi() % SWAPS.size()]], "need": NEEDS[randi() % NEEDS.size()], "name": false}
 	# 벽보에서 본 사람일 때도 있어요
@@ -145,7 +151,25 @@ func meet(kind: String, at := Vector2.INF) -> Survivor:
 		s.mind["name"] = true
 	s.go = player.position + Vector2.from_angle(randf() * TAU) * 160.0
 	s.pace = 120.0
+	s.nerve = Wary.new(s)
+	if far and kind in ["trade", "need", "tip", "shy"] and randf() < 0.75:
+		s.nerve.find_chores(s.go)      # 오는 길에 이것저것 뒤져요
 	return s
+
+
+## 저들을 잡으러 다니는 사람의 차림
+func _arm(s: Survivor) -> void:
+	s.gun = true
+	s.hold = ["w_ar", "w_shotgun", "w_rifle"][randi() % 3]
+	s.vest = true
+	s.helmet = true
+	s.coat = [Color("4b5340"), Color("3c4048"), Color("5a5140")][randi() % 3]
+	s.hp = Wary.HUNTER_HP
+	s.health = s.hp
+
+
+func _crowd(reach: float) -> int:
+	return get_tree().get_nodes_in_group("zombies").filter(func(z: Zombie) -> bool: return z.level == 0 and z.position.distance_to(player.position) < reach).size()
 
 
 ## 큰아이와 동생. 큰아이만 말을 해요
@@ -324,6 +348,8 @@ func _roam(s: Survivor, dt: float) -> void:
 		return
 	if player.dead or player.vehicle != null and d > 200.0 and not m.get("follow", false):
 		return
+	if s.nerve != null and s.nerve.busy() and m.has("wait"):
+		m["wait"] += dt             # 저들을 피하느라 말할 겨를이 없어요
 	var kind: String = m["kind"]
 	if kind == "case" and main.choices.moves(s, dt) or main.visits.moves(s):
 		return
@@ -332,6 +358,9 @@ func _roam(s: Survivor, dt: float) -> void:
 		return
 	if kind == "guide":
 		_lead(s, d, dt)
+		return
+	if kind == "hunt":
+		_hunt(s, d, dt)
 		return
 	if kind == "shy":
 		# 다가가면 달아나고, 무기를 넣고 가만히 있으면 제 발로 와요
@@ -370,6 +399,43 @@ func _roam(s: Survivor, dt: float) -> void:
 		return
 	if m["wait"] <= 0.0:
 		send_off(s, Survivor.WALK)
+
+
+## 같이 사냥해요. 가까운 놈들부터 찾아가고, 다 잡으면 얻은 것을 나눠요
+func _hunt(s: Survivor, d: float, dt: float) -> void:
+	var m: Dictionary = s.mind
+	m["left"] = float(m.get("left", 260.0)) - dt
+	var goal := Vector2.INF
+	var best := 1300.0
+	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
+		if z.level == 0 and z.position.distance_to(s.position) < best:
+			best = z.position.distance_to(s.position)
+			goal = z.position
+	if d > 1500.0:
+		send_off(s, Survivor.WALK)
+		return
+	if s.nerve.kills >= Wary.JOB or m["left"] <= 0.0 or goal == Vector2.INF:
+		if d > 200.0:
+			s.go = player.position
+			s.pace = 150.0
+			return
+		s.go = Vector2.INF
+		var share: int = s.nerve.kills
+		if share > 0:
+			player.add_item("ammo:9mm", 4 + share * 2)
+			player.add_item("ammo:shell", 2 + share / 2)
+			player.add_item("can", 1 + share / 4)
+			s.say("%d마리. 오늘은 이만하면 됐다. 자, 네 몫이다" % share)
+			player.gain_tree_xp("gun", 4.0 + share)
+			player.vit.cheer(6.0)
+		else:
+			s.say("조용하네. 이 골목은 깨끗하다. 나는 다음 골목으로 간다")
+		m["kind"] = "done"
+		m["wait"] = 30.0
+		return
+	# 너무 앞서가지 않아요
+	s.go = goal if d < 420.0 else player.position
+	s.pace = 118.0 if d < 300.0 else 160.0
 
 
 ## 앞장서서 말하던 곳까지 데려가요. 뒤처지면 멈춰서 기다리고, 차에 타면 같이 타요.
@@ -428,6 +494,7 @@ func _greet(s: Survivor) -> void:
 		"need": line = s.mind["need"][2]
 		"tip", "lie": line = ["저기요! 혼자예요? 좋은 데를 아는데…", "잠깐만요. 할 이야기가 있어요."][randi() % 2]
 		"rob": line = "움직이지 마. 가방 내려놔."
+		"cull": line = ["거기, 안 물렸지? 이 골목 놈들을 치우는 중이다", "뒤로 물러서 있어. 총소리에 더 몰려온다", "사람이네. 쏠 뻔했다. 혼자 다니나?"][randi() % 3]
 	s.say(line)
 	if s.mind["kind"] == "rob":
 		Sfx.play("reload", s.position)
@@ -799,6 +866,23 @@ class RoamAsk extends Ask:
 					home.send_off(s, Survivor.WALK)
 					done = true])
 				return out
+			"cull":
+				out.append(["같이 잡으러 가자고 하기", func() -> void:
+					m["kind"] = "hunt"
+					s.nerve.kills = 0
+					s.say("좋다. 앞은 내가 본다. 너는 옆을 봐. 잡은 만큼 나눈다")
+					done = true])
+				out.append(["어떻게 싸우는지 묻기", func() -> void:
+					if m.get("taught", false):
+						line = "말로 배우는 건 여기까지다. 나머지는 몸으로 배워."
+						return
+					m["taught"] = true
+					player.gain_tree_xp("gun", 9.0)
+					line = ["거리부터 벌려. 팔이 닿기 전에 두 걸음 물러나고, 멈춰서 쏴. 뛰면서 쏘면 탄만 버린다.", "한 번 쏘면 이 동네가 다 듣는다. 그러니까 쏠 거면 나갈 길을 먼저 봐 둬."][randi() % 2]])
+			"hunt":
+				return [["여기까지만 하자고 하기", func() -> void:
+					m["left"] = 0.0
+					done = true]]
 			"rob":
 				out.append(["가방을 열어 보이기", _yield])
 				out.append(["싫다고 말하기", func() -> void:
@@ -959,6 +1043,8 @@ class RoamAsk extends Ask:
 			clue = []
 		if m["kind"] != "done" and not clue.is_empty():
 			m["look"] = clue[m["clue"] % clue.size()]
+		if m["kind"] in ["cull", "hunt"] or s.hp > Survivor.HP:
+			m["look"] = "총구는 땅을 보고, 손가락은 방아쇠 밖에 있다"
 		if m["kind"] in ["kids", "sib"]:
 			m["look"] = "동생 손을 놓지 않는다. 둘 다 신발이 짝짝이다" if m["kind"] == "kids" else "내 가방만 빤히 본다"
 			if m.get("alone", false):

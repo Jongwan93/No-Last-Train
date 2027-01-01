@@ -59,6 +59,7 @@ var refuge := Vector2i(-1, -1)     # 달아난 연구원들의 집 (refuge.gd)
 var crossing := Vector2i(-1, -1)   # 바깥세상으로 나가는 다리 앞의 검문소 (crossing.gd)
 var rim := false                   # 둘레의 강이 흐르는지 (자리를 다 잡은 뒤에 켜서, 다른 것들의 자리는 그대로예요)
 var ways := {}                      # 구역 → 고속도로와 고가도로 (highway.gd)
+var drowned := {}                   # 구역 → 물 위라서 걷어 낸 길의 비트. 뭍인 데까지만 깔아요 (shore.gd)
 var lines := {}                     # 구역 → 지상 철길이 난 쪽들 (railway.gd)
 var burrows := {}                  # 굴의 벽을 뚫고 살던 자리가 있는 지상 구역 → 종류 (burrows.gd)
 var park := {}                     # 놀이동산: {"rect", "gate", "dir", "castle", "cells": 구역 → 배치} (park.gd)
@@ -126,6 +127,7 @@ func _init(p_seed: int) -> void:
 	_fence_off()
 	Crossing.claim(self)
 	Lab.decoys(self)
+	Shore.mend(self)
 
 
 func _noise(n: FastNoiseLite, salt: int, freq: float, octaves: int) -> void:

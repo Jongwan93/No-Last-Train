@@ -424,14 +424,15 @@ static func neon(v: IsoView, theme: String, mix: int, lit: bool) -> float:
 
 
 ## 켜진 신호등: 신호마다 색이 바뀌어요. 전기가 끊기면 깜깜해요
-const HEADS := {"glass": [[-3.6, 0.5, 134], [-2.3, 0.5, 130], [0.5, 0.74, 92]], "neon": [[-3.3, 0.5, 138], [-2.3, 0.5, 138]], "post": [[0.5, 0.3, 88], [0.5, 0.7, 88]], "stripe": [[0.5, 0.5, 92]], "rust": [[-2.7, 0.5, 108]]}
+const HEADS := {"glass": [[-1.9, 0.5, 106], [0.5, 0.7, 72]], "neon": [[-1.9, 0.5, 106]], "post": [[0.5, 0.35, 66], [0.5, 0.65, 66]], "stripe": [[0.5, 0.5, 74]], "rust": [[-1.7, 0.5, 92]]}
+const HEAD := 0.55            # 신호등 머리의 크기 (street_props.gd의 HEAD)
 static func bulbs(sig: String, arm: int, lit: int) -> Array:
 	var out := []
 	for e: Array in HEADS.get(sig, []):
-		var p := Vector2(e[0] - 0.5, e[1] - 0.5) + Vector2(0.14 if arm in [0, 1] else -0.14, 0)       # 보이는 쪽 면
-		out.append([p.rotated(arm * PI * 0.5), e[2] + 5.6 + lit * 11.0])
+		var p := Vector2(e[0] - 0.5, e[1] - 0.5) + Vector2(0.14 if arm in [0, 1] else -0.14, 0) * HEAD       # 보이는 쪽 면
+		out.append([p.rotated(arm * PI * 0.5), e[2] + (5.6 + lit * 11.0) * HEAD])
 	if sig == "side":
-		out.append([Vector2(-2.92 + (2 - lit) * 0.37 - 0.5, -0.12 if arm in [1, 2] else 0.12).rotated(arm * PI * 0.5), 149.0])
+		out.append([Vector2(-1.83 + (2 - lit) * 0.205 - 0.5, -0.07 if arm in [1, 2] else 0.07).rotated(arm * PI * 0.5), 118.0])
 	return out
 
 
@@ -449,7 +450,7 @@ static func live(v: IsoView, cell: Vector2i, t: String, look: Dictionary) -> voi
 		var hot := Rides._hot(v)
 		var col: Color = [Color(0.3, 1.0, 0.55), Color(1.0, 0.78, 0.2), Color(1.0, 0.24, 0.16)][lit]
 		for e: Array in bulbs(look["sig"], arm, lit):
-			v._m.sprite(Art.at("bulb"), v._iso_t(cell.x + 0.5 + e[0].x, cell.y + 0.5 + e[0].y) - Vector2(0, e[1]), Color(col.r * hot.r, col.g * hot.g, col.b * hot.b, 1.0), 1.5)
+			v._m.sprite(Art.at("bulb"), v._iso_t(cell.x + 0.5 + e[0].x, cell.y + 0.5 + e[0].y) - Vector2(0, e[1]), Color(col.r * hot.r, col.g * hot.g, col.b * hot.b, 1.0), 1.5 * HEAD)
 	elif look["things"].has("steam"):
 		var all: Array = look["things"]
 		if all[Region._hash(cell.x * 5 + 1, cell.y * 3) % all.size()] == "steam":
