@@ -27,6 +27,8 @@ func flee(m) -> void:
 ## 오는 길에 뒤지고, 도움을 기다리는 사람은 숨어 있어요
 func chores(m) -> void:
 	var c: Vector2i = await lot(m); var w = m.world; m.people.set_process(false); var found := false
+	# 빈 들판일 수도 있으니 뒤질 만한 것을 둘레에 놓아요
+	for y in range(-20, 21, 4): for x in range(-20, 21, 4): if w.is_open(c + Vector2i(x, y)) and not Rect2i(0, 0, 15, 9).has_point(Vector2i(x, y)): w.set_tile(c + Vector2i(x, y), "x")
 	for i in 8:
 		var s = m.people.meet("trade"); if s == null: continue
 		if s.nerve != null and not s.nerve.chores.is_empty():

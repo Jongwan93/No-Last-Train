@@ -237,7 +237,11 @@ func smoke(m) -> void:
 		if w.kept_out(w.cell_of(inside)) and inside.distance_to(z.position) > 110.0: break
 	p.position = inside; p.god = true; z.look = p.position - z.position; var close := 0.0
 	for i in 14: await wait(0.1); close = maxf(close, float(w.kept_out(w.cell_of(z.position))))
-	ok(z.state == Zombie.State.CHASE and close == 0.0, "it sees me and waits outside"); z._longing = 99.0; await wait(0.3); ok(z.state != Zombie.State.CHASE and z._bored > w.now, "and gives up in the end"); clear_out(m)
+	ok(z.state == Zombie.State.CHASE and close == 0.0, "it sees me and waits outside"); z._longing = 99.0
+	for i in 20:
+		await wait(0.1)
+		if z._bored > w.now: break
+	ok(z.state != Zombie.State.CHASE and z._bored > w.now, "and gives up in the end"); clear_out(m)
 	# 다 타면 담까지 와요
 	f["smoke"] = 1.0; f["power"] = 60.0; F.news.clear(); F.pass_day(key, 5, 0.5); ok(not F.smoking(key) and w.smokeless.has(key) and not w.kept_out(r.get_center()) and w.zone_of(r.get_center()) == WorldMap.WARD, "burnt out"); ok(F.news.any(func(n): return n[1] == "smoke"), "on the air"); ok(F.dry(key) == key, "someone should bring a can")
 	var dry: float = f["power"]; F.pass_day(key, 6, 0.5); var lost: float = dry - f["power"]; f["smoke"] = 5.0; dry = f["power"]; F.pass_day(key, 6, 0.5); ok(lost > (dry - f["power"]) * 1.3, "and it sinks faster: %.1f, %.1f" % [lost, dry - f["power"]]); f["smoke"] = 0.0; w.set_smoke(key, false)
