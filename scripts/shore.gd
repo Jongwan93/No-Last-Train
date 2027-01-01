@@ -174,18 +174,40 @@ static func _join(plan: Region, out: Array, lost: Dictionary) -> void:
 static func _path(plan: Region, from: Array[Vector2i], id: Dictionary, mine: int, main: int) -> Array:
 	var cost := {}
 	var came := {}
-	var buckets := {}                      # 값 → 아직 안 본 [모퉁이, 오던 쪽]
+	var clear := {}                        # 구역 → 새 길을 내도 되는지 (한 번만 따져요)
+	var fees := {}                         # 변 → 물을 건너는지
+	var built := {}
+	for g: Dictionary in plan.grands:
+		for y in int(g["size"].y):
+			for x in int(g["size"].x):
+				built[g["at"] + Vector2i(x, y)] = true
+	# 다른 덩이까지 적어도 몇 구역인지. 가까운 쪽부터 찾으면 온 땅을 뒤지지 않아도 돼요
+	var far := PackedInt32Array()
+	far.resize(Region.SW * Region.SH)
+	far.fill(9999)
+	for v: Vector2i in id:
+		if id[v] != mine and plan.has(v):
+			far[v.y * Region.SW + v.x] = 0
+	for no in far.size():
+		if no % Region.SW > 0: far[no] = mini(far[no], far[no - 1] + 1)
+		if no >= Region.SW: far[no] = mini(far[no], far[no - Region.SW] + 1)
+	for no in range(far.size() - 1, -1, -1):
+		if no % Region.SW < Region.SW - 1: far[no] = mini(far[no], far[no + 1] + 1)
+		if no < far.size() - Region.SW: far[no] = mini(far[no], far[no + Region.SW] + 1)
+	var buckets := {}                      # 값 더하기 남은 거리 → 아직 안 본 [모퉁이, 오던 쪽, 값]
 	for v in from:
-		cost[[v, -1]] = 0
-		buckets.get_or_add(0, []).append([v, -1])
-	var now := 0
-	while now < 260:
-		if not buckets.has(now):
-			now += 1
+		if plan.has(v):
+			cost[[v, -1]] = 0
+			buckets.get_or_add(2 * far[v.y * Region.SW + v.x], []).append([v, -1, 0])
+	var sum := 0
+	while sum < 260:
+		if not buckets.has(sum):
+			sum += 1
 			continue
-		var s: Array = buckets[now].pop_back()
-		if buckets[now].is_empty():
-			buckets.erase(now)
+		var s: Array = buckets[sum].pop_back()
+		if buckets[sum].is_empty():
+			buckets.erase(sum)
+		var now: int = s.pop_back()
 		if cost[s] < now:
 			continue
 		var v: Vector2i = s[0]
@@ -195,36 +217,39 @@ static func _path(plan: Region, from: Array[Vector2i], id: Dictionary, mine: int
 				path.append(came[s][1])
 				s = came[s][0]
 			return path
-		var deep := _drowned(plan, v)
+		var deep := plan.has(v) and plan.is_wet(v) and _drowned(plan, v)
 		for i in 4:
 			if deep and int(s[1]) >= 0 and i != int(s[1]):
 				continue
+			if id.get(v + WAY[i], -1) == mine:
+				continue                       # 제 덩이 안은 걸을 까닭이 없어요
 			var e := edge(v, WAY[i])
 			if not plan.has(e[0]) or not plan.has(v + WAY[i]):
 				continue
 			var fee := 0
 			if not _has(plan, e):
-				if not _open(plan, e):
+				if not clear.has(e[0]):
+					clear[e[0]] = not built.has(e[0]) and _open(plan, e[0])
+				if not clear[e[0]]:
 					continue
-				fee = (9 if soaked(plan, e[0], e[1]) else 2) + (1 if int(s[1]) >= 0 and i != int(s[1]) else 0)
+				if not fees.has(e):
+					fees[e] = 9 if soaked(plan, e[0], e[1]) else 2
+				fee = int(fees[e]) + (1 if int(s[1]) >= 0 and i != int(s[1]) else 0)
 			var to := [v + WAY[i], i]
 			if cost.get(to, 9999) > now + fee:
 				cost[to] = now + fee
 				came[to] = [s, e]
-				buckets.get_or_add(now + fee, []).append(to)
+				var left := now + fee + 2 * far[to[0].y * Region.SW + to[0].x]
+				buckets.get_or_add(maxi(left, sum), []).append([to[0], i, now + fee])
 	return []
 
 
 ## 새 길을 내도 되는 변인지. 길은 이 구역의 변에 붙어 나고, 도시 구역끼리의 변은 원래 길이에요
-static func _open(plan: Region, e: Array) -> bool:
-	var k: Vector2i = e[0]
+static func _open(plan: Region, k: Vector2i) -> bool:
 	if k.x < 4 or k.y < 4 or k.x > Region.SW - 6 or k.y > Region.SH - 3:
 		return false
 	for d: Dictionary in [plan.places, plan.sites, plan.ports, plan.venues, plan.lines, plan.ways, plan.canals, plan.shafts, plan.stops, plan.burrows]:
 		if d.has(k):
-			return false
-	for g: Dictionary in plan.grands:
-		if Rect2i(g["at"], g["size"]).has_point(k):
 			return false
 	return plan.kind_at(k) == Region.WILD and (plan.relief == null or not plan.relief.rect.intersects(Rect2i(k * S, Vector2i(S, S))))
 
