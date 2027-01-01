@@ -16,6 +16,7 @@ const NEAR := 210.0               # 깨어 있는 좀비가 이 안에 오면 �
 const STIR := 760.0               # 이 안에서 좀비가 뭔가를 쫓고 있으면 푹 잠들지 못해요
 const STIR_MAX := 25.0            # 그렇게 뒤척이다가 이만큼 지나면 깨요 (초)
 const FOUND := 0.55               # 소음이 가득 찼을 때 밤 무리 하나가 나를 찾아낼 확률
+const SHUT := 0.4                 # 문을 닫고 자도 이만큼은 찾아와요. 낮에 시끄러웠을수록 더
 const PROWL := 0.05               # 문이 열린 곳에서 자면, 둘레의 좀비 한 마리가 한 시간 안에 들어올 확률
 
 var main: Node
@@ -98,7 +99,8 @@ func _on_noise(pos: Vector2, radius: float) -> void:
 		return
 	if world.facilities.get(world.cell_of(pos), {}).get("type", "") in ["G", "Q"]:
 		return
-	wake("무슨 소리에 잠이 깼다")
+	var knock := get_tree().get_nodes_in_group("zombies").any(func(z: Zombie) -> bool: return z.bashing and z.position.distance_to(pos) < 20.0)
+	wake("문 두드리는 소리에 잠이 깼다" if knock else "무슨 소리에 잠이 깼다")
 
 
 func _process(delta: float) -> void:
@@ -140,8 +142,7 @@ func _process(delta: float) -> void:
 	if player.hunger > 97.0:
 		wake("배가 고파서 깼다")
 		return
-	if not player.in_safe_zone:
-		_prowl(passed)
+	_prowl(passed)
 	# 밤에는 날이 밝을 때까지, 낮에는 피로가 풀릴 때까지 자요.
 	if world.darkness < 0.5 and not cycle.is_night and (player.tired <= 0.0 or world.now - _since > 200.0 and cycle.clock < 200.0 and player.tired < 30.0):
 		if player.tired < 5.0:
@@ -152,7 +153,17 @@ func _process(delta: float) -> void:
 		wake("오랜만에 집에서 잔 것 같다" if player.tired < 5.0 and snug >= 0.5 else ("푹 잤다" if player.tired < 5.0 else "날이 밝았다"))
 
 
-## 문을 안 닫고 자면 떠돌던 좀비가 들어와요.
+## 자는 곳이 얼마나 드러나 있는지 (0 ~ 1). 문을 닫아도 문일 뿐이에요. 기피제를 피운 데와 사람들이 지키는 곳만 마음을 놓아요
+func exposed() -> float:
+	if not player.in_safe_zone:
+		return 1.0
+	var cell := world.cell_of(player.position)
+	if player.level != 0 or world.kept_out(cell) or world.is_settlement(cell) or world.zone_of(cell) >= WorldMap.WARD:
+		return 0.0
+	return SHUT * lerpf(0.5, 1.4, cycle.heat / 100.0)
+
+
+## 자는 동안 떠돌던 좀비가 찾아와요. 문이 열려 있으면 그냥 들어오고, 닫혀 있으면 두드려요.
 func _prowl(passed: float) -> void:
 	_hour -= passed
 	if _hour > 0.0:
@@ -170,8 +181,23 @@ func _prowl(passed: float) -> void:
 	var odds := PROWL if player.vehicle == null else (PROWL * (0.12 if player.vehicle.curtain else 0.5))
 	if Woods.tented(player):
 		odds *= 0.6                       # 천막 안은 겉에서 안 보여요
+	odds *= exposed()
+	if close == null and cycle.is_night and randf() < odds * 2.0:
+		close = _stray()                  # 가까이에 없으면 먼 데서 흘러 들어와요
+		n = 99
+	n = mini(n, 6) if n != 99 else 99
 	if close != null and randf() > pow(1.0 - odds, n):
 		close.alert(player.position)
+
+
+## 멀리서 걸어오는 놈 하나. 설 자리가 없으면 null
+func _stray() -> Zombie:
+	for i in 24:
+		var at := player.position + Vector2.from_angle(randf() * TAU) * randf_range(950.0, 1250.0)
+		var c := world.cell_of(at)
+		if world.is_open(c) and world.walkable(c, 0) and world.zone_of(c) < 0 and not world.kept_out(c):
+			return main.make_zombie_at(world.center_of(c))
+	return null
 
 
 ## 너무 졸리면 깨어 있어도 가끔 눈이 스르르 감겨요. 돌려주는 값 = 감길 정도

@@ -994,6 +994,48 @@ func gaps(m) -> void:
 	for y in range(5, 9): for x in 9: w.set_tile(o + Vector2i(x, y), ",")
 	for y in range(5, 8): for x in range(2, 5): if x != 3 or y != 6: w.set_tile(o + Vector2i(x, y), "t")
 	w._rezone(o + Vector2i(3, 6)); ok(w.zone_of(o + Vector2i(3, 6)) < 0, "a ring of trees is no shelter")
+## 집으로 숨고 문을 닫아도, 쫓아오던 놈은 그 문을 두드려요
+func knock(m) -> void:
+	var p = m.player; var w = m.world; var c := Vector2i(-1, -1); var d := Vector2i.ZERO
+	for z in m.zombies.get_children(): z.free()
+	m.set_process(false)
+	for id in w.buildings:
+		var r: Rect2i = Buildings.rect_of(w.buildings[id])
+		if c.x >= 0 or not w.buildings[id]["type"] in ["house", "lodge"]: continue
+		for y in range(r.position.y, r.end.y): for x in range(r.position.x, r.end.x):
+			var q := Vector2i(x, y); var k := Sector.leaf_of(w.edge_of(q))
+			if c.x < 0 and w.tile_at(q) in ["d", "o"] and k >= 0 and w.building_at(q + WorldMap.DIRS[k]) != id and w.is_open(q + WorldMap.DIRS[k]) and [2, 3, 4, 5].all(func(n: int) -> bool: return w.is_open(q + WorldMap.DIRS[k] * n) and w.walkable(q + WorldMap.DIRS[k] * n, 0)): c = q; d = WorldMap.DIRS[k]
+	ok(c.x >= 0, "a front door %s %s" % [c, d]); if c.x < 0: return
+	if w.tile_at(c) == "o": w.toggle_door(c)
+	var door: Vector2i = c; p.set_process(false); p.position = w.center_of(c); var out: Vector2 = w.center_of(c + d)
+	var chase := func(n: int) -> Array:
+		var all := []
+		for i in n:
+			var z = m.make_zombie_at(out + Vector2(d) * (30.0 + 34.0 * i)); z.state = Zombie.State.CHASE; z.target = out; z._lost = Zombie.LOSE_TIME - 0.2; all.append(z)
+		return all
+	var z = chase.call(1)[0]; var t := 0.0; w.door_hp.erase(door); var first := -1.0
+	while t < 20.0 and w.tile_at(door) == "d":
+		p.health = 100.0; await wait(0.1); t += 0.1
+		if first < 0.0 and z.bashing: first = t
+	ok(first > 0.0 and first < 4.0, "knocks after %.1f s" % first); ok(w.tile_at(door) != "d" and t - first > 5.0 and t - first < 16.0, "the door held %.1f s" % (t - first))
+	t = 0.0
+	while t < 6.0 and not w.building_at(w.cell_of(z.position)) >= 0: p.health = 100.0; await wait(0.1); t += 0.1
+	ok(w.building_at(w.cell_of(z.position)) >= 0, "and it came in"); z.free()
+	# 옆에서 어슬렁거리던 놈도 같이
+	w.broken_doors.erase(door); w.door_hp.erase(door)
+	if w.tile_at(door) != "d": w.toggle_door(door)
+	ok(w.tile_at(door) == "d", "shut again"); p.health = 100.0; z = chase.call(1)[0]; var idle = m.make_zombie_at(out + Vector2(d) * 90.0 + Vector2(d.y, d.x) * 50.0); idle._start_wander(); t = 0.0
+	while t < 9.0 and idle._siege != door: p.health = 100.0; w.door_hp.erase(door); await wait(0.1); t += 0.1
+	ok(idle._siege == door, "others join in"); z.free(); idle.free()
+	# 안에서 난 소리
+	w.door_hp.erase(door); z = m.make_zombie_at(out + Vector2(d) * 120.0); z._start_wander(); w.make_noise(p.position, 400.0); t = 0.0
+	while t < 9.0 and not z.bashing: p.health = 100.0; await wait(0.1); t += 0.1
+	ok(z.bashing, "a noise inside brings it to the door"); z._give_up = 0.0; await wait(0.3); ok(z._siege == Vector2i(-1, -1) or z._siege == Zombie.NO_CELL, "and it tires of it"); z.free()
+	# 문을 닫고 자도 찾아와요
+	var s = m.sleep; p.asleep = true; p.in_safe_zone = true; m.cycle.is_night = true; m.cycle.heat = 60.0; var mild: float = s.exposed(); ok(mild > 0.1 and mild < 1.0, "a shut door is only a door %.2f" % mild)
+	z = m.make_zombie_at(out + Vector2(d) * 200.0); z._start_wander(); var hours := 0
+	while z.state == Zombie.State.WANDER and hours < 900: s._hour = 0.0; s._prowl(1.0); hours += 1
+	ok(z.state == Zombie.State.INVESTIGATE, "comes in the night after %d tries" % hours); p.asleep = false
 func stairchase(m) -> void:
 	var p = m.player; var w = m.world; var fl = w.floors
 	for z in m.zombies.get_children(): z.queue_free()

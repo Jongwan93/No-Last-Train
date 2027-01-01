@@ -60,7 +60,7 @@ const LOW_H := 72.0       # 1층짜리 건물의 높이
 const FLOOR_H := 54.0     # 2층부터 한 층마다 더해지는 높이
 
 const BARRICADE_HP := 100.0
-const DOOR_HP := 60.0          # 문 내구도 (좀비가 두드려 부숴요)
+const DOOR_HP := 110.0          # 문 내구도 (좀비가 두드려 부숴요)
 const GROUND := ".,:fo"         # 지상에서 걸을 수 있는 칸: 포장길, 풀밭, 모래, 건물 안 바닥, 열린 문
 const OPEN := ".,:"             # 그중 지붕 없는 맨땅 (짓거나 나타날 수 있는 곳)
 const FENCE_HP := 120.0        # 울타리 내구도 (덩치 좀비만 부술 수 있어요)
@@ -315,9 +315,12 @@ func _way_out(from: Vector2i) -> bool:
 	return false
 
 
-func by_bed(cell: Vector2i) -> bool:
+func by_bed(cell: Vector2i, sofa := false) -> bool:
 	for dir: Vector2i in DIRS:
-		if String(furniture.get(cell + dir, {}).get("type", "")).contains("bed"):
+		if barred(cell, dir):
+			continue
+		var type := String(furniture.get(cell + dir, {}).get("type", ""))
+		if type.contains("bed") or sofa and Sleep.BEDS.has(type):
 			return true
 	return false
 
