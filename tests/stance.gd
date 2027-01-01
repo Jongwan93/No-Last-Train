@@ -23,7 +23,7 @@ func holds(m) -> void:
 		if id == "held": continue
 		var all: Dictionary = Figure.poses[id]["layers"]
 		var miss := Gear.ARMORS.keys().filter(func(a): return not all.has(a) or (Gear.ARMORS[a]["slot"] == "back" and not all.has(a + "_")))
-		ok(miss.is_empty() and ["nude", "nude_f", "shirt", "hair", "hair2", "hair3", "beard", "beard2", "jacket_f", "gloves_f", "sealsuit_f"].all(func(a): return all.has(a)), "%s can wear everything %s" % [id, miss]); ok(ResourceLoader.exists("res://assets/art/pose_%s.png" % id), "its sheet")
+		ok(miss.is_empty() and ["nude", "nude_f", "shirt", "h_long", "h_long_s", "h_long_f", "h_long_fs", "beard", "beard2", "jacket_f", "gloves_f", "sealsuit_f"].all(func(a): return all.has(a)), "%s can wear everything %s" % [id, miss]); ok(ResourceLoader.exists("res://assets/art/pose_%s.png" % id), "its sheet")
 	# 총은 손에 쥔 자리가 손 안에 있고, 칸 밖으로 멀리 안 나가요
 	for id in Arsenal.GUNS:
 		var how: Array = Figure.stance(id, ""); var e: Dictionary = Figure.poses[how[0]]["l" if how[0] == "bow" else "r"]; var x := Vector2(e["x"][0], e["x"][1]); var h: Vector2 = Arsenal.hold(id)

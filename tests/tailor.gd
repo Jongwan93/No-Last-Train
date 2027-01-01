@@ -52,11 +52,11 @@ func pick_up(m, p) -> void:
 	for i in 40: p._search(0.2)
 	e = e.duplicate(); e.pressed = false; Input.parse_input_event(e); Input.flush_buffered_events(); await wait(0.05)
 func hair(m) -> void:
-	var p = await stock(m); p.god = true; p.stuff = {}; p.weapons = {"fists": 0}; p.worn = {}; p.lady = false; Tailor.fresh_face(p); ok(Tailor.hair_step(p) >= 1 and Mane.LIST.has(p.mane) and Tailor.beard_step(p) == 0, "fresh and shaved")
+	var p = await stock(m); p.god = true; p.stuff = {}; p.weapons = {"fists": 0}; p.worn = {}; p.lady = false; Tailor.fresh_face(p); print(p.mane); ok(Tailor.hair_step(p) >= 1 and Mane.LIST.has(p.mane) and Tailor.beard_step(p) == 0, "fresh and shaved")
 	var saw := {}; for d in 24: Tailor.grow(p, 7200.0); saw[[Tailor.hair_step(p), Tailor.beard_step(p)]] = d
 	print(saw); ok(Tailor.hair_step(p) == 3 and Tailor.beard_step(p) == 3 and saw.size() >= 4, "grown in time"); ok(p.warmth() > 0.1, "shaggy is warm"); ok(Tailor.grabbed(p, "head") and not Tailor.grabbed(p, "l_arm"), "can be grabbed"); p.give_armor("helmet"); p.worn["head"] = "helmet"; ok(not Tailor.grabbed(p, "head"), "not under a helmet"); p.worn = {}
 	var q = m.salon; m.open_salon(false); ok(q.open and q.mop == Tailor.mop(p), "opens as is"); ok(q.why_mop("h_bob").contains("가위나 칼") and q.why_mop("").contains("면도기"), "needs scissors"); ok(q.why_mop("h_braid") == "", "tying needs none")
-	q.mop = "h_braid"; ok(q.go() == "" and p.working() and not q.open, "tying"); finish(p); ok(Tailor.mop(p) == "h_braid" and p.hair == 3.0 and not Tailor.grabbed(p, "head"), "a braid is hard to grab: " + heard)
+	q.mop = "h_braid"; ok(q.go() == "" and p.working() and not q.open, "tying"); finish(p); ok(Tailor.mop(p) == "h_braid" and Tailor.hair_step(p) == 3 and not Tailor.grabbed(p, "head"), "a braid is hard to grab: " + heard)
 	p.stuff.merge({"scissors": 1, "razor": 1, "dyeblue": 1, "water": 1}); m.open_salon(false); q.mop = "h_perm"; q.go(); finish(p); ok(Tailor.hair_step(p) == 2 and Tailor.mop(p) == "h_perm" and heard.contains("삐뚤빼뚤"), "bob: " + heard)
 	m.open_salon(false); ok(q.why_mop("h_long").contains("자라야") and q.go() == "", "cannot be longer"); q.mop = "h_comma"; q.chin = 2; q.go(); finish(p); ok(Tailor.mop(p) == "h_comma" and Tailor.beard_step(p) == 2, "comma and a beard")
 	m.open_salon(false); ok(q.why_chin(3).contains("자라야"), "no longer beard"); q.chin = 0; q.go(); finish(p); ok(Tailor.beard_step(p) == 0 and Tailor.hair_step(p) == 1, "neat")
