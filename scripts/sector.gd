@@ -74,6 +74,7 @@ var spans := PackedInt32Array()       # 물 위에 놓인 철교의 바닥 칸�
 var rails_known := false
 var rails_next := 0               # 다시 물어볼 때 (밀리초)
 var rails_open: Array[Vector2i] = []   # 이웃 구역을 기다리는 칸들
+var lawns: Array = []               # 주택의 마당들 (lawns.gd). 만들 때만 써요
 var village := ""                 # 이 구역이 든 도시나 마을의 이름. 만들 때만 써요
 var street := {}                   # 그 도시의 길거리 (streets.gd). 만들 때만 써요
 var open := 0                      # 놀이동산 안쪽으로 이어진 쪽 (park.gd. 지을 때만 써요)
@@ -461,6 +462,8 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	Boating.furnish(s, plan)
 	Railway.finish(s, plan)
 	Highway.finish(s, plan)
+	if s.ash == 0:
+		Lawns.dress(s, s.lawns)
 	s.find_busy()
 	return s
 
@@ -1105,6 +1108,7 @@ func _home_lot(rng: RandomNumberGenerator, b: Rect2i, d: Dictionary) -> void:
 		drive.position.x += 1 if left else -1
 	fill_rect(drive, ".")
 	Buildings.build(self, rng, home, "house", 0)
+	lawns.append([b, home, drive, fenced])
 	if rng.randf() < 0.3 and drive.size.y >= 4:
 		_add_vehicle(rng, "any", drive.position + Vector2i(0, drive.size.y / 2), PI * 0.5, 0.35, Vector2(0.5, 0.0))
 	for y in range(b.position.y, b.end.y):
