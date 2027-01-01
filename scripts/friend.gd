@@ -18,6 +18,7 @@ var gift := "fighter"
 var bond := 30.0                  # 정이 든 정도 0 ~ 100
 var stay := false                 # 여기서 기다리라고 했는지
 var wild := false                 # 아직 같이 다니기로 하지 않은 사람
+var nerve: Wary = null
 var fed := true                   # 오늘 먹었는지
 var weapon := ""                  # 준 근접 무기
 var grip := 0                     # 그 무기에 남은 내구도
@@ -57,8 +58,14 @@ func _process(delta: float) -> void:
 	_cool -= delta
 	_talk(delta)
 	if wild:
-		_fight(delta, 90.0)
+		# 아직 혼자예요. 숨어서 기다리고, 들키면 달아나요 (wary.gd)
+		if nerve == null:
+			nerve = Wary.new(self)
+		nerve.live(delta, Vector2.INF, WALK)
 		return
+	if nerve != null:
+		nerve = null
+		remove_meta("hush")
 	_look_after(delta)
 	var far := position.distance_to(player.position)
 	_scared = health < 28.0
@@ -211,6 +218,9 @@ func _talk(delta: float) -> void:
 	if position.distance_to(player.position) > 340.0:
 		return
 	if wild:
+		if nerve != null and not nerve.near.is_empty():
+			_speak = 3.0              # 저들이 들을까 봐 숨을 죽여요
+			return
 		say(["저기요! 여기요…", "좀비 아니죠? 말 좀 해 봐요", "가지 마세요…"][randi() % 3])
 		_speak = 16.0
 		return

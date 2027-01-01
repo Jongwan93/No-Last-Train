@@ -5779,7 +5779,7 @@ func _draw_survivor(s: Survivor) -> void:
 	if s.hold != "":
 		who.append(s.hold)
 	var pose := "one" if s.hold != "" else ""
-	if s.frisking():
+	if s.frisking() or s.nerve != null and s.nerve.rummaging():
 		who.erase(s.hold)          # 총은 메고 두 손으로 뒤져요
 		pose = "aim"
 	elif s.hold == "w_pistol":

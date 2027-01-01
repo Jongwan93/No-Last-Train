@@ -46,10 +46,12 @@ var _warned := false               # 첫 발은 발치에 쏴요
 var kid := 0
 var tall := 1.0
 var inside := false                # 내 차에 타고 있어요 (choices.gd, people.gd)
+var nerve: Wary = null             # 길을 떠도는 사람의 조심성 (wary.gd)
+var hp := HP
 
 
 func _ready() -> void:
-	health = HP
+	health = hp
 	add_to_group("kids" if kid > 0 else "residents")
 	add_to_group("survivors")
 	if kid > 0:
@@ -101,8 +103,11 @@ func _process(delta: float) -> void:
 		return
 	stab_t = maxf(0.0, stab_t - delta)
 	hurt_flash = maxf(0.0, hurt_flash - delta)
-	health = minf(HP, health + 0.8 * delta)
+	health = minf(hp, health + 0.8 * delta)
 	_cool -= delta
+	if duty == "roam" and kid == 0 and not errand.is_finite():
+		_wander(delta)
+		return
 	_think -= delta
 	if _think <= 0.0:
 		_think = 0.28
@@ -127,6 +132,18 @@ func _process(delta: float) -> void:
 		_face(player.position - position)
 	else:
 		_live(delta)
+
+
+## 길을 떠도는 사람. 저들을 피해 다니다가 나를 찾아와요. 사냥꾼만 저들을 잡으러 다녀요
+func _wander(delta: float) -> void:
+	if nerve == null:
+		nerve = Wary.new(self)
+	if aim or fire:
+		_face(player.position - position)
+	if mind.get("kind", "") in ["cull", "hunt"]:
+		nerve.hunt(delta, go, pace)
+	else:
+		nerve.live(delta, go, pace, mind.get("kind", "") == "case" or mind.get("leave", false) and pace > 160.0)
 
 
 ## 가까운 좀비나 약탈자. 총이 있으면 멀리까지, 없으면 창이 닿는 데까지만 봐요
@@ -197,7 +214,7 @@ func _shoot(foe: Node2D) -> void:
 	Sfx.play("gunshot", position, -7.0 if mg else -5.0, 0.86 if mg else 1.1)
 	world.make_noise(position, GUN_NOISE)
 	var d := position.distance_to(foe.position)
-	var hit := randf() < lerpf(0.85, 0.4, d / sight())
+	var hit := randf() < lerpf(0.85, 0.4, d / sight()) + (0.12 if nerve != null else 0.0)
 	if foe == player:
 		hit = hit or randf() < 0.25        # 멀리 선 나도 맞혀요 (군부대 정문)
 		if not _warned:
@@ -213,7 +230,7 @@ func _shoot(foe: Node2D) -> void:
 	elif foe == player:
 		player.hurt(HURT_ME * (0.5 if mg else 1.0), "", false, "bullet", self)
 	else:
-		_strike(foe, GUN_DAMAGE * (0.85 if mg else (1.7 if perch > 0.0 else 1.0)))
+		_strike(foe, GUN_DAMAGE * (0.85 if mg else (1.7 if perch > 0.0 or hp > HP else 1.0)))
 
 
 ## 맞히려는 게 아니라 발치에 한 발 (inspection.gd)
@@ -231,10 +248,6 @@ func shoot_past(at: Vector2) -> void:
 ## 할 일이 없을 때: 보초는 자리를 지키고, 나머지는 마당을 오가요
 func _live(delta: float) -> void:
 	sitting = sitting and not moving
-	if duty == "roam":
-		if go.is_finite() and position.distance_to(go) > 14.0:
-			_step(delta, go, pace)
-		return
 	if post.is_finite():
 		if perch > 0.0 or mg:
 			if randf() < delta * 0.12:

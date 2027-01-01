@@ -557,7 +557,7 @@ func _hunt_people(delta: float) -> bool:
 			for p: Node2D in get_tree().get_nodes_in_group(group):
 				if p is Survivor and (p.duty == "expert" or p.perch > 0.0 or p.kid > 0 and not p.at_risk()) or world.kept_out(world.cell_of(p.position)):
 					continue
-				var d := p.position.distance_to(position)
+				var d := p.position.distance_to(position) / float(p.get_meta("hush", 1.0))      # 숨죽인 사람은 잘 안 보여요 (wary.gd)
 				if d < best and world.sight_clear(position, p.position):
 					best = d
 					_prey = p

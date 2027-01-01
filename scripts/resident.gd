@@ -211,5 +211,10 @@ func _walk(delta: float, goal: Vector2) -> void:
 	Gait.step(self, position - before, delta)
 
 
+## 걸음의 빠르기를 정해서 가요 (survivor.gd와 friend.gd)
+func _step(delta: float, goal: Vector2, _speed: float) -> void:
+	_walk(delta, goal)
+
+
 func _face(world_dir: Vector2) -> void:
 	look = Vector2(world_dir.x - world_dir.y, world_dir.x + world_dir.y)
