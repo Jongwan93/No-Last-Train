@@ -203,7 +203,7 @@ const FIT := {
 	"kitchen": [["line", "N", ["fridge", "stove", "counter", "counter"], 4], ["center", "dinetable"], ["mid", "W", "counter"]],
 	"bedroom": [["mid", "N", "bed"], ["line", "W", ["wardrobe", "bookshelf"], 2], ["mid", "E", "desk"], ["mid", "S", "wardrobe"]],
 	"bath": [["line", "N", ["bathtub", "toilet", "sink"], 3]],
-	"restroom": [["line", "N", ["stall"], 0], ["line", "S", ["sink"], 3]],
+	"restroom": [["loo"]],
 	"dining": [["center", "dinetable"], ["mid", "N", "bookshelf"], ["mid", "W", "plant"], ["mid", "E", "bookshelf"]],
 	"laundry": [["line", "N", ["washer", "dryer"], 2], ["mid", "W", "rack"], ["mid", "S", "foldtable"]],
 	"dressing": [["line", "N", ["wardrobe", "clothesrack"], 0], ["line", "W", ["clothesrack", "wardrobe"], 2]],
@@ -250,7 +250,6 @@ const FIT_MORE := {
 		[["mid", "W", "bed"], ["line", "N", ["wardrobe", "bookshelf"], 2], ["mid", "S", "desk"]],
 		[["mid", "N", "hotelbed"], ["line", "E", ["wardrobe", "wardrobe"], 2], ["mid", "S", "tv"], ["mid", "W", "desk"]],
 		[["mid", "E", "bed"], ["line", "S", ["desk", "bookshelf"], 2], ["mid", "W", "wardrobe"], ["mid", "N", "plant"]]],
-	"restroom": [[["line", "W", ["stall"], 0], ["line", "E", ["sink"], 3]]],
 	"dining": [[["center", "roundtable"], ["line", "W", ["bookshelf", "counter"], 2], ["mid", "S", "plant"]]],
 	"laundry": [[["line", "W", ["washer", "dryer", "rack"], 3]]],
 	"kidroom": [[["mid", "W", "bunk"], ["line", "N", ["bookshelf", "schooldesk"], 2], ["mid", "E", "wardrobe"]]],
@@ -525,6 +524,7 @@ static func fit(w: Sector, rng: RandomNumberGenerator, building: Rect2i, room: R
 			"grid": _grid(w, rng, building, room, gaps, op[1], op[2], op[3], op[4], op[5], op[6] if op.size() > 6 else op[4])
 			"set": _sets(w, rng, building, room, gaps, op[1], op[2], op[3], op[4], op[5])
 			"pairs": _pairs(w, rng, building, room, gaps, op[1])
+			"loo": _loo(w, rng, building, room, gaps)
 			"rows": _rows(w, rng, building, room, gaps, op[1], op[2])
 	if FILL.has(kind):
 		_fill(w, rng, building, room, gaps, FILL[kind][0], FILL[kind][1])
@@ -600,6 +600,38 @@ static func _line(w: Sector, rng: RandomNumberGenerator, building: Rect2i, room:
 			return
 		if _try(w, rng, building, gaps, c, ids[n % ids.size()], ROT[wall]):
 			n += 1
+
+
+## 여럿이 쓰는 화장실: 안쪽 벽(북쪽이나 서쪽)에 칸막이, 나머지 안쪽 벽에 세면대. 칸의 문 앞은 비워 둬요.
+## 앞쪽 벽은 낮게 그려져서 거기 걸린 세면대는 바닥에 놓인 것처럼 보여요
+static func _loo(w: Sector, rng: RandomNumberGenerator, building: Rect2i, room: Rect2i, gaps: Dictionary) -> void:
+	const INTO := {"N": Vector2i.DOWN, "W": Vector2i.RIGHT, "E": Vector2i.LEFT, "S": Vector2i.UP}
+	var walls: Array[String] = ["N", "W"]
+	if _side(w, room, "W").size() > _side(w, room, "N").size() or rng.randf() < 0.3:
+		walls.reverse()
+	walls.append_array(["E", "S"])
+	# 세면대 한 자리는 안쪽 벽의 끝에 먼저 잡아요. 칸막이가 벽을 다 차지하면 앞쪽 낮은 벽으로 밀려나요.
+	var sinks := 0
+	for wall: String in ["N", "W"]:
+		var ends := _side(w, room, wall)
+		ends.reverse()
+		for c: Vector2i in ends:
+			if sinks == 0 and ends.size() > 1 and _try(w, rng, building, gaps, c, "sink", ROT[wall]):
+				sinks = 1
+	var fronts := {}
+	var n := 0
+	for wall: String in walls:
+		for c in _side(w, room, wall):
+			if n < 4 and not fronts.has(c) and w.tile_at(c + INTO[wall]) == "f" and _try(w, rng, building, gaps, c, "stall", ROT[wall]):
+				fronts[c + INTO[wall]] = true
+				n += 1
+		if n > 0:
+			break
+	for strict: bool in [true, false]:      # 자리가 없으면 칸의 문 앞을 한 군데 내줘요
+		for wall: String in (["N", "W"] if sinks > 0 else walls):
+			for c in _side(w, room, wall):
+				if sinks < (2 if n > 2 else 1) and not (strict and fronts.has(c)) and _try(w, rng, building, gaps, c, "sink", ROT[wall]):
+					sinks += 1
 
 
 static func _mid(w: Sector, rng: RandomNumberGenerator, building: Rect2i, room: Rect2i, gaps: Dictionary, wall: String, id: String) -> void:

@@ -47,4 +47,17 @@ func stalls() -> void:
 		n += int(row.size() == 6); bad += bare
 	ok(n > 3 and bad == 0, "%d stations with six cubicles" % n)
 	for id in ["stall", "stallb", "sink"]: for r in 4: ok(Art.has("f_%s/%d" % [id, r]), "%s %d" % [id, r]) if r == 0 or not Art.has("f_%s/%d" % [id, r]) else null
+	# 가게와 사무실의 화장실: 칸막이와 세면대가 꼭 있고, 세면대는 낮게 그리는 앞쪽 벽에 걸리지 않아요
+	var loos := 0; var none := 0; var low := 0; var shut := 0
+	for i in 60:
+		var s := Sector.new(Vector2i(40 + i, 40)); s.fill_rect(Rect2i(s.ox, s.oy, 64, 64), "."); s.stamp_solid(); var rng := RandomNumberGenerator.new(); rng.seed = i
+		var r := Rect2i(s.ox + 8, s.oy + 8, 14 + i % 9, 12 + i % 5); Buildings.build(s, rng, r, ["office", "restaurant", "mall", "hospital"][i % 4], 2); shut += int(not Buildings._all_reachable(s, r))
+		for q in s.buildings[0]["rooms"]["0"]:
+			if q[4] != "restroom": continue
+			var got := {"stall": 0, "sink": 0}; loos += 1
+			for y in range(q[1], q[1] + q[3]): for x in range(q[0], q[0] + q[2]):
+				var f: Dictionary = s.furniture.get(Vector2i(x, y), {})
+				if got.has(f.get("type", "")): got[f["type"]] += 1; low += int(f["type"] == "sink" and x > q[0] and y > q[1])
+			if got["stall"] == 0 or got["sink"] == 0: none += 1; print(q, got)
+	print("loos %d, lacking %d, low %d, shut %d" % [loos, none, low, shut]); ok(loos > 20 and none == 0 and low == 0 and shut == 0, "restrooms have a cubicle and a basin")
 	ok(Buildings.FURNITURE.has("stall"), "a cubicle is furniture"); print("DONE stalls FAILS ", fails); quit(fails)
