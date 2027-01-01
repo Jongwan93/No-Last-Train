@@ -841,7 +841,7 @@ func _process(delta: float) -> void:
 	# 손전등은 바라보는 쪽을 비춰요. 탈것의 전조등은 더 멀리 가요.
 	var beam := Vector2(player.look.x, player.look.y * 0.5)
 	var driving := player.vehicle != null and not player.vehicle.kind in ["bicycle", "horse", "handcar"]
-	torch.energy = world.darkness * (0.95 if driving else 0.62 if world.deep else 0.72) * shine if player.has_light() else 0.0
+	torch.energy = world.darkness * (0.95 if driving else 0.58 if world.deep else 0.64) * shine if player.has_light() else 0.0
 	torch.texture_scale = (7.0 if driving else 5.0) * player.perk_f("lamp", 1.0) * (1.3 if player.lamp_on_gun() else 1.0)
 	torch.position = lamp.position
 	if beam != Vector2.ZERO:

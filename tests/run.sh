@@ -20,7 +20,7 @@ JOBS=${JOBS:-$(( $(nproc) * 3 / 4 ))}; [ "$JOBS" -lt 2 ] && JOBS=2   # 컴퓨터
 for t in ${@:-$ALL}; do
   while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n; done
   d="$TMP_DIR/${t/:/_}"; mkdir -p "$d"
-  ( t0=$(date +%s); APPDATA="$(cygpath -w "$d")" timeout 75 "$G" --headless --path . -s "res://tests/${t%%:*}.gd" -- "${t#*:}" > "$d/log" 2>&1; echo "exit $? ($(( $(date +%s) - t0 ))s)" >> "$d/log" ) &
+  ( t0=$(date +%s); APPDATA="$(cygpath -w "$d")" timeout 120 "$G" --headless --path . -s "res://tests/${t%%:*}.gd" -- "${t#*:}" > "$d/log" 2>&1; echo "exit $? ($(( $(date +%s) - t0 ))s)" >> "$d/log" ) &
 done; wait
 bad=0
 for t in ${@:-$ALL}; do

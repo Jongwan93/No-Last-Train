@@ -61,7 +61,8 @@ def ground(name):
         elif name.startswith("walk") or name in ("floor_tile", "roof", "floor_bare", "floor_small", "floor_checker", "floor_vinyl", "floor_marble"):
             soft = 1.0 if name.startswith("walk") or name == "floor_bare" else 0.55
             k = 1 - soft * (0.24 - 0.24 * big) - soft * 0.20 * np.clip(mid * 2.6 - 1.4, 0, 1) + 0.055 * grit * soft
-            k *= 1 - soft * 0.60 * lines(r, n, 7, 300, 0.7, 0.035)
+            if name != "roof":                           # 지붕은 넓게 이어져서 금이 있으면 같은 무늬가 줄지어 보여요
+                k *= 1 - soft * 0.60 * lines(r, n, 7, 300, 0.7, 0.035)
             k *= 1 - soft * 0.26 * np.clip(blur(r, n, 5) * 5 - 4.1, 0, 1)                                         # 까만 얼룩 (껌, 기름)
             one = one * k[..., None] * (1 - soft * (1 - np.array((1.0, 0.98, 0.94))))
             if name.startswith("walk"):
