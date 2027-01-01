@@ -182,7 +182,7 @@ func _initialize() -> void:
 	if part == "door":
 		# 차 문: 돌아가는 문짝과, 문이 열렸을 때 보이는 속과, 앉은 사람 위에 덮는 문 둘레 (doors.gd)
 		var made: Object = load(get_script().resource_path.get_base_dir() + "/doors.gd").new()
-		var pick: PackedStringArray = args[2].split(",") if args.size() > 2 else PackedStringArray()
+		var pick: PackedStringArray = args[2].split(",", false) if args.size() > 2 else PackedStringArray()
 		var only := args[3] if args.size() > 3 else ""      # leaf, in, jamb 가운데 하나만 다시 구울 때
 		var leaves: Dictionary = made.leaves() if only in ["", "leaf"] else {}
 		for id: String in leaves:
@@ -234,6 +234,16 @@ func _initialize() -> void:
 	quit()
 
 
+## 얼마나 낡았는지 (prop.gdshader의 old). 방 안의 것은 덜 낡고, 비바람을 맞은 것은 더 낡아요
+const SEAMED: Array[String] = ["car", "compact", "sports", "suv", "taxi", "police", "pickup"]
+func _age(id: String) -> float:
+	if id.begins_with("f_"):
+		return 0.46
+	if id.begins_with("v_door_"):
+		return 0.45
+	return 0.62 if id.begins_with("v_") else 0.78
+
+
 ## 한 물건을 n방향으로 찍어서 가로 8칸짜리 한 장으로 저장해요. way = 1이면 탈것 (앞 = +x)
 func _sheet(id: String, parts: Array, n: int, cell: Vector2i, foot: Vector2i, way: int, shadow := true) -> void:
 	# 한 줄(8방향)씩 찍어서 이어 붙여요. 큰 차를 한꺼번에 찍으면 그래픽 카드가 힘들어해요
@@ -259,6 +269,8 @@ func _sheet(id: String, parts: Array, n: int, cell: Vector2i, foot: Vector2i, wa
 			_send(r.material, parts, i, n, way)
 			var veh := (id.begins_with("v_") or id.begins_with("w_")) and not _spin
 			r.material.set_shader_parameter("yaw", TAU * i / n)
+			r.material.set_shader_parameter("old", _age(id))
+			r.material.set_shader_parameter("seam", 1.0 if SEAMED.has(id.trim_prefix("v_in_").trim_prefix("v_jamb_").trim_prefix("v_").get_slice("_", 0)) else 0.0)
 			r.material.set_shader_parameter("art", _art)
 			r.material.set_shader_parameter("cover", 1 if _cover else 0)
 			r.material.set_shader_parameter("coach", Vector4(_coach[0], _coach[1], _coach[2], _coach[3]))
@@ -316,6 +328,7 @@ func _big(id: String, parts: Array, cell: Vector2i, foot: Vector2i) -> void:
 	r.size = cell * SS
 	_view.add_child(r)
 	_send(r.material, parts, 0, 1, 0)
+	r.material.set_shader_parameter("old", _age(id))
 	for key: String in HARM:
 		r.material.set_shader_parameter(key, HARM[key])
 	for pair: Array in [["cell", Vector2(cell)], ["foot", Vector2(foot)], ["dirt", 0.35], ["glossy", 0.0], ["far", _far], ["reach", 0.9]]:

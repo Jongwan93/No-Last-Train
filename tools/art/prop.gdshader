@@ -30,6 +30,8 @@ uniform vec4 cave = vec4(0.0);         // 파낸 상자의 가운데 (차 기준
 uniform vec4 cavh = vec4(0.0);         // 반 크기, w = 차 폭의 반
 uniform vec4 cavx = vec4(0.0);         // 창문의 앞 선 (아래, 위), 뒤 선 (아래, 위)
 uniform vec2 cavz = vec2(0.0);         // 창문의 아래와 위 높이
+uniform float old = 0.75;     // 낡은 정도: 벗겨진 모서리, 흘러내린 때, 먼지, 흙탕 (0이면 새것)
+uniform float seam = 0.0;     // 1이면 승용차: 문짝과 덮개의 이음선, 손잡이를 그려요
 uniform float reach = 2.5;   // 그림자가 얼마나 멀리 지는지 (칸)
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -41,6 +43,16 @@ float noise(vec3 x) {
 vec3 into(vec3 p, int i) {
 	vec3 q = p - c0[i].xyz; float a = c0[i].w; float s = sin(a); float c = cos(a);
 	return vec3(c * q.x + s * q.y, -s * q.x + c * q.y, q.z);
+}
+// 잎 뭉치: 가장 가까운 잎까지의 거리(0~1쯤)와 그 잎의 번호
+float leaves(vec3 p, out float id) {
+	vec3 w = p * vec3(15.0, 15.0, 18.0); vec3 base = floor(w); float best = 9.0; id = 0.0;
+	for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+		vec3 c = base + vec3(float(x), float(y), float(z)); vec3 o = vec3(hash(c), hash(c + 7.1), hash(c + 13.7));
+		vec3 d = w - c - o; float a = o.x * 6.28; d.xy = vec2(cos(a) * d.x + sin(a) * d.y, -sin(a) * d.x + cos(a) * d.y) * vec2(0.7, 1.35);
+		float l = dot(d, d); if (l < best) { best = l; id = floor(hash(c + 3.3) * 97.0); }
+	}
+	return sqrt(best);
 }
 float one(vec3 p, int i) {
 	if (int(c2[i].x) == 8) {      // 두 끝의 굵기가 다른 둥근 막대: c0 = 한끝과 굵기, c1 = 다른 끝과 굵기
@@ -67,9 +79,20 @@ float one(vec3 p, int i) {
 	float safe = lean > 0.0 ? 0.92 / sqrt(1.0 + lean * lean) : 1.0;
 	h.xy *= 1.0 - c2[i].zw * up;
 	if (k == 0) { vec3 d = abs(q) - h + r; return (length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0) - r) * safe; }
-	if (k == 3) { float k0 = length(q / h); float k1 = length(q / (h * h)); return k0 * (k0 - 1.0) / max(k1, 0.001); }
+	if (k == 3) {
+		float k0 = length(q / h); float k1 = length(q / (h * h)); float d = k0 * (k0 - 1.0) / max(k1, 0.001);
+		if (c2[i].y == 5.0 && d < 0.14) { float id; float s = min(h.x, min(h.y, h.z)); d = (d + min(0.16, s * 0.9) * smoothstep(0.08, 0.75, leaves(p, id))) * 0.55; }
+		return d;
+	}
 	vec2 e = k == 1 ? vec2(length(q.xz) - h.x, abs(q.y) - h.y) : (k == 2 ? vec2(length(q.xy) - h.x, abs(q.z) - h.z) : vec2(length(q.yz) - h.y, abs(q.x) - h.x));
 	e += r; return (min(max(e.x, e.y), 0.0) + length(max(e, 0.0)) - r) * (k == 2 ? safe : 1.0);
+}
+// 비치는 둘레: 위는 하늘, 지평선은 뿌연 볕, 그 아래는 건물 그림자와 땅
+vec3 world_in(vec3 r) {
+	float a = atan(r.y, r.x) * 2.6; float roof = 0.10 + 0.20 * hash(vec3(floor(a * 1.7), 2.0, 5.0)) + 0.12 * hash(vec3(floor(a * 4.3), 7.0, 1.0));
+	vec3 sky = mix(vec3(1.05, 0.93, 0.74), vec3(0.42, 0.52, 0.64), smoothstep(0.05, 0.7, r.z));
+	sky *= 0.82 + 0.36 * noise(r * 3.4 + 2.0);
+	return mix(mix(vec3(0.10, 0.095, 0.09), vec3(0.17, 0.16, 0.15), noise(r * 9.0)), sky, smoothstep(roof - 0.015, roof + 0.015, r.z));
 }
 bool bent() { return crush.y > 0.0 || crushb.y > 0.0 || roll.x != 0.0 || roll.w > 0.0 || roofk.y > 1.0; }
 vec3 bend(vec3 p) {
@@ -219,7 +242,11 @@ void fragment() {
 		if (m == 1) {
 			// 나무: 긴 쪽을 따라 결이 나요
 			vec3 k = h.x >= h.y && h.x >= h.z ? vec3(3.0, 34.0, 34.0) : (h.y >= h.z ? vec3(34.0, 3.0, 34.0) : vec3(34.0, 34.0, 3.0));
-			col *= 0.72 + 0.56 * noise(q * k + sd); col *= 0.85 + 0.3 * noise(q * 6.0 + sd);
+			float grain = noise(q * k + sd) * 0.6 + noise(q * k * 2.3 + sd) * 0.4;
+			col *= 0.52 + 0.88 * grain; col *= 0.78 + 0.4 * noise(q * 5.0 + sd);
+			col *= 1.0 - 0.55 * smoothstep(0.045, 0.0, abs(noise(q * k * 0.45 + sd + 9.0) - 0.5)) * step(0.45, noise(q * 3.0 + sd));      // 마른 나무의 갈라진 금
+			n = normalize(n + 0.3 * (grain - 0.5) * vec3(0.6, 0.5, 0.4));
+			col = mix(col, vec3(dot(col, vec3(0.34))) * vec3(1.02, 1.0, 0.95), 0.25 * old);      // 볕과 비에 바랜 잿빛
 		} else if (m == 11) {
 			// 얼룩무늬
 			float k = noise(q * 2.6 + 3.0) * 0.75 + noise(q * 7.0) * 0.25; float j = noise(q * 2.9 + 21.0) * 0.75 + noise(q * 8.0 + 5.0) * 0.25;
@@ -227,14 +254,17 @@ void fragment() {
 			col *= 0.93 + 0.14 * noise(q * 9.0 + sd); shine = 0.1;
 		} else if (m == 2 || m == 6 || m == 10) {
 			// 칠한 쇠: 긁히고 녹슨 자국
-			col *= 1.0 + 0.24 * (1.0 - 0.8 * glossy) * (noise(q * 9.0 + sd) - 0.5); shine = 0.5 + 0.4 * glossy;
+			col *= 1.0 + 0.34 * (1.0 - 0.6 * glossy) * (noise(q * 9.0 + sd) - 0.5) + 0.16 * (noise(q * 37.0 + sd) - 0.5); shine = 0.5 + 0.4 * glossy;
+			if (glossy < 0.5) n = normalize(n + 0.16 * (vec3(noise(p * 24.0), noise(p * 24.0 + 9.0), noise(p * 24.0 + 17.0)) - 0.5));
 			float rust = smoothstep(0.66, 0.78, noise(q * 11.0 + sd) * 0.6 + noise(q * 31.0) * 0.4 + 0.12 * smoothstep(0.1, 0.0, p.z)) * dirt;
 			if (rust > 0.55) { col = vec3(0.30, 0.17, 0.10) * (0.7 + 0.6 * noise(q * 40.0)); m = 2; shine = 0.0; }
 		} else if (m == 3) {
 			vec3 w = q * 22.0 + sd; float a = noise(w); n = normalize(n - 0.35 * vec3(noise(w + vec3(0.2,0,0)) - a, noise(w + vec3(0,0.2,0)) - a, noise(w + vec3(0,0,0.2)) - a) / 0.2);
-			col *= 0.8 + 0.4 * noise(q * 7.0 + sd);
+			col *= 0.68 + 0.5 * noise(q * 7.0 + sd) + 0.16 * noise(q * 46.0 + sd);
+			float fold = noise(q * vec3(5.0, 5.0, 9.0) + sd + 3.0); n = normalize(n - 0.5 * vec3(noise(q * vec3(5.0, 5.0, 9.0) + sd + vec3(3.2, 3.0, 3.0)) - fold, noise(q * vec3(5.0, 5.0, 9.0) + sd + vec3(3.0, 3.2, 3.0)) - fold, 0.0) / 0.2);
+			col *= mix(vec3(0.74, 0.68, 0.58), vec3(1.0), smoothstep(0.28, 0.5, noise(q * 3.6 + sd + 31.0)));      // 밴 얼룩
 		} else if (m == 4) {
-			shine = 1.2; col *= 0.8 + 0.5 * smoothstep(-0.2, 0.3, q.z + q.x * 0.6 + 0.12 * noise(q * 8.0));
+			shine = 1.2; col *= 0.42 + 0.3 * smoothstep(-0.2, 0.3, q.z + q.x * 0.6 + 0.12 * noise(q * 8.0));
 		} else if (m == 12) {
 			// 다듬은 돌을 쌓은 벽: 줄눈이 어긋나게 물려요
 			float along = c2[who].x == 2.0 ? atan(q.y, q.x) * h.x : (abs(nq.x) > abs(nq.y) ? q.y : q.x);
@@ -254,9 +284,48 @@ void fragment() {
 			float a = noise(p * 3.1); vec3 w = p * 5.0; float k = noise(w);
 			n = normalize(n - 0.5 * vec3(noise(w + vec3(0.12,0,0)) - k, noise(w + vec3(0,0.12,0)) - k, noise(w + vec3(0,0,0.12)) - k) / 0.12);
 			col *= 0.72 + 0.34 * noise(vec3(p.xy * 0.8, p.z * 4.5)) + 0.22 * a; col *= mix(0.62, 1.0, smoothstep(0.0, 0.09, abs(noise(p * 1.7 + 4.0) - 0.5)));
-		} else if (m == 5) { col *= 0.55 + 0.9 * noise(q * 30.0 + sd); }
-		else col *= 0.9 + 0.2 * noise(q * 14.0 + sd);
+		} else if (m == 5) {
+			// 잎: 한 장 한 장 빛깔이 다르고, 사이가 깊고, 볕이 살짝 비쳐요
+			if (c2[who].x == 3.0) {
+				float id; float deep = leaves(p, id); col = mix(col, vec3(dot(col, vec3(0.33))) * vec3(1.02, 1.0, 0.72), 0.3);
+				col *= (0.58 + 0.72 * hash(vec3(id, 1.0, 2.0))) * mix(vec3(1.0), vec3(1.16, 1.02, 0.66), step(0.72, hash(vec3(id, 5.0, 2.0)))); col *= mix(1.15, 0.24, smoothstep(0.15, 0.78, deep));
+				n = normalize(n + 0.9 * (vec3(hash(vec3(id, 3.0, 9.0)), hash(vec3(id, 4.0, 9.0)), hash(vec3(id, 6.0, 9.0))) - 0.5));
+			} else col *= 0.45 + 1.0 * noise(q * 30.0 + sd);
+		} else {
+			// 콘크리트, 플라스틱, 돌: 얼룩, 패인 자국, 거친 결
+			col *= 0.80 + 0.26 * noise(q * 14.0 + sd) + 0.16 * noise(q * 41.0 + sd);
+			col *= 1.0 - 0.34 * old * smoothstep(0.58, 0.8, noise(p * 3.1 + sd + 5.0));
+			col *= 1.0 - 0.4 * old * smoothstep(0.70, 0.78, noise(p * 26.0 + 3.0));
+			n = normalize(n + 0.22 * old * (vec3(noise(p * 21.0), noise(p * 21.0 + 9.0), noise(p * 21.0 + 17.0)) - 0.5));
+		}
 		if (glossy > 0.0 && m == 10) col *= 0.86;
+		// 낡음: 모서리는 닳아 벗겨지고, 벽에는 때가 흘러내리고, 위에는 먼지가 앉고, 아래에는 흙이 튀어요
+		float bend_r = 0.016; float ridge = (mapd(p + vec3(bend_r, 0, 0)) + mapd(p - vec3(bend_r, 0, 0)) + mapd(p + vec3(0, bend_r, 0)) + mapd(p - vec3(0, bend_r, 0)) + mapd(p + vec3(0, 0, bend_r)) + mapd(p - vec3(0, 0, bend_r))) / bend_r;
+		if (seam > 0.5 && (m == 6 || m == 10) && !cabin) {
+			vec3 b = own_side(p); vec3 bn = own_side(n); float gap = 1.0;
+			if (abs(bn.y) > 0.6) {
+				for (int k = 0; k < 3; k++) { float x = 0.46 - 0.58 * float(k); gap = min(gap, smoothstep(0.004, 0.013, abs(b.x - x + 0.10 * (b.z - 0.4)))); }
+				if (b.z < 0.2) gap = 1.0;
+				for (int k = 0; k < 2; k++) { vec2 g = vec2(b.x + 0.03 + 0.58 * float(k), b.z - 0.47); if (abs(g.x) < 0.045 && abs(g.y) < 0.012) { col *= 0.35; } else if (abs(g.x) < 0.05 && abs(g.y - 0.016) < 0.005) col *= 1.25; }
+				col *= 1.0 - 0.22 * smoothstep(0.012, 0.004, abs(b.z - 0.34));      // 옆구리의 꺾인 선
+			}
+			col *= mix(0.32, 1.0, gap);
+		}
+		float edge = smoothstep(0.35, 1.1, ridge); float nook = smoothstep(-0.2, -1.1, ridge);
+		if (old > 0.0 && m != 4 && m != 7 && m != 5 && burn == 0.0) {
+			float worn = edge * smoothstep(0.38, 0.62, noise(p * 13.0 + sd) * 0.6 + noise(p * 33.0) * 0.4);
+			if (m == 2 || m == 6 || m == 10) {
+				if (worn * old > 0.30) { bool raw = noise(p * 8.0 + 3.0) > 0.52; col = raw ? vec3(0.42, 0.41, 0.39) : vec3(0.30, 0.165, 0.095) * (0.7 + 0.6 * noise(p * 40.0)); shine = raw ? 0.7 : 0.0; m = 2; }
+			} else col *= 1.0 + 0.5 * worn * old;
+			float side_on = 1.0 - smoothstep(0.35, 0.75, abs(n.z)); float along = abs(n.x) > abs(n.y) ? p.y : p.x;
+			float run = noise(vec3(along * 17.0, p.z * 1.1, sd)) * 0.65 + noise(vec3(along * 43.0, p.z * 2.3, sd + 4.0)) * 0.35;
+			col *= 1.0 - 0.50 * old * side_on * smoothstep(0.52, 0.74, run);
+			float dust = smoothstep(0.55, 0.95, n.z) * (0.35 + 0.65 * noise(p * 4.0 + 11.0)) * (glossy > 0.5 ? 0.30 : 0.42) * old;
+			vec3 silt = coat && m == 6 ? vec3(0.60) : vec3(0.47, 0.42, 0.34); col = mix(col, silt, dust); shine *= 1.0 - 1.4 * dust;
+			float mud = old * smoothstep(0.34, 0.02, p.z + 0.16 * (noise(p * 7.0) - 0.5)) * (0.35 + 0.65 * noise(p * vec3(11.0, 11.0, 5.0) + 2.0));
+			col = mix(col, coat && m == 6 ? vec3(0.34) : vec3(0.25, 0.205, 0.155), (glossy > 0.5 ? 0.85 : 0.45) * mud); shine *= 1.0 - mud;
+			col *= 1.0 - 0.55 * nook;
+		}
 		if (bare > 0.0 && m == 4) {
 			// 깨진 창: 안이 시커멓고, 가장자리에만 조각이 남았어요
 			float shard = step(0.8, noise(q * 15.0 + sd));
@@ -289,21 +358,29 @@ void fragment() {
 			vec4 mark = m == 6 || (cover == 1 && (m == 10 || m == 11)) ? painted(vec3(back * p.xy / 0.64, p.z * 39.192 / 26.0), vec3(back * n.xy, n.z)) : vec4(0.0);
 			col = mark.rgb * (0.94 + 0.12 * noise(q * 13.0)); coat = false; m = mark.w > 0.5 ? 6 : -1;
 		}
-		if (m != 7) col *= mix(1.0, 0.62 + 0.56 * noise(p * 5.0 + 9.0), 0.55 * dirt);
+		if (m != 7) col *= mix(1.0, 0.5 + 0.72 * noise(p * 5.0 + 9.0), 0.6 * dirt);
 		float sh = 1.0; float st = 0.02;
 		for (int i = 0; i < 24; i++) { float d = mapd(p + n * 0.006 + L * st) * (bent() ? 1.8 : 1.0); sh = min(sh, 10.0 * d / st); st += clamp(d, 0.012, 0.1); if (d < 0.0008 || st > 1.6) break; }
 		sh = clamp(sh, 0.0, 1.0);
 		float ao = 0.0; float sc = 1.0;
 		for (int i = 1; i < 5; i++) { float d = 0.02 + 0.035 * float(i); vec3 g = p + n * d; ao += (d - min(mapd(g) * (bent() ? 1.9 : 1.0), g.z + 0.02)) * sc; sc *= 0.7; }
-		ao = clamp(1.0 - 2.4 * ao, 0.22, 1.0);
-		vec3 lit = vec3(1.18, 1.12, 1.0) * max(dot(n, L), 0.0) * sh + vec3(0.38, 0.41, 0.47) * ao * (0.7 + 0.3 * n.z);
+		ao = clamp(1.0 - 2.4 * ao, 0.10, 1.0);
+		float wide = 0.0; for (int i = 1; i < 4; i++) { float d = 0.11 * float(i); wide += max(d - min(mapd(p + n * d), p.z + n.z * d + 0.02), 0.0); }
+		ao *= clamp(1.0 - 0.85 * wide, 0.35, 1.0);
+		// 볕은 세고 누렇게, 그늘은 깊고 푸르게, 땅에서 되비친 빛은 흙빛으로
+		vec3 lit = vec3(1.36, 1.22, 1.00) * max(dot(n, L), 0.0) * sh + vec3(0.27, 0.33, 0.42) * ao * (0.62 + 0.38 * n.z) + vec3(0.13, 0.10, 0.07) * ao * (0.5 - 0.5 * n.z);
+		if (m == 5) lit += vec3(0.20, 0.22, 0.05) * max(dot(-n, L), 0.0) * ao;
 		float spec = pow(max(dot(n, normalize(L - rd)), 0.0), 40.0) * shine * sh;
 		col = m == 7 ? col : col * lit + spec * 0.45;
-		if (glossy > 0.0 && (m == 4 || m == 6 || m == 10)) {
-			// 매끈한 차체와 유리에 비친 하늘
-			vec3 r = reflect(rd, n); float sky = smoothstep(0.05, 0.9, r.z); float rim = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
-			col += glossy * ((m == 4 ? 0.26 : 0.09) * sky + 0.2 * rim) * vec3(0.82, 0.92, 1.0) * (0.35 + 0.65 * ao);
+		if (m == 4 || (glossy > 0.0 && (m == 6 || m == 10)) || (m == 2 && shine > 0.2)) {
+			// 유리와 차체, 맨 쇠에 비친 하늘과 건물
+			vec3 r = reflect(rd, n); float rim = pow(1.0 - max(dot(n, -rd), 0.0), 4.0);
+			vec3 seen = world_in(r) * (0.3 + 0.7 * ao);
+			float k = m == 4 ? 0.30 + 0.6 * rim : (m == 2 ? 0.16 * shine : glossy * (0.20 + 0.55 * rim) * clamp(shine * 1.3, 0.0, 1.0));
+			float film = m == 4 ? old * (0.16 + 0.34 * smoothstep(0.35, 0.75, noise(p * 5.0 + 3.0))) : 0.0;      // 유리에 앉은 먼지
+			col = mix(mix(col, seen, k), vec3(0.50, 0.46, 0.39) * (0.35 + 0.75 * max(dot(n, L), 0.0) * sh), film);
 		}
+		if (m != 7) { col = max(col, 0.0); col = mix(col, 1.0 - exp(-1.35 * col), smoothstep(0.55, 1.1, max(col.r, max(col.g, col.b)))); }      // 밝은 데가 하얗게 뭉개지지 않게
 		if (m < 0) COLOR = vec4(0.0);
 		else COLOR = vec4(clamp(col, 0.0, 1.0), float((m == 7 ? 7 : (coat && m != 2 ? 6 : 1)) + 1) / 16.0);     // 7 = 스스로 빛나는 것
 	}

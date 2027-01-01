@@ -2082,6 +2082,7 @@ class Mesh2:
 	var pts := PackedVector2Array()
 	var cols := PackedColorArray()
 	var uvs := PackedVector2Array()   # 무늬 자리. 짧으면 나머지는 (0, 0) = 무늬 없는 흰 점
+	var marks: Array[Vector3i] = []   # 땅을 다 깐 다음에 때를 얹을 길 칸 (Grime.spread)
 	var right_from := 0          # 여기부터는 오른쪽 벽면, roof_from부터는 지붕 (건물 칸에서만 써요)
 	var roof_from := 0
 	var dim_k := -1.0            # dim을 만든 밝기
@@ -2702,6 +2703,7 @@ func _build_chunk(key: Vector2i, until := 0) -> void:
 			_ox = ox
 			_oy = oy
 			return
+	Grime.spread(self, _m)
 	if key.y < 0:
 		_draw_rails(key)
 	Venue.paint(self, key)
@@ -3113,7 +3115,7 @@ func _draw_curb(x: int, y: int, pts: PackedVector2Array) -> void:
 		var p := pts[i]
 		var q := pts[(i + 1) % 4]
 		var into := (pts[(i + 3) % 4] - p) * 0.09
-		_m.poly(PackedVector2Array([p, q, q + into, p + into]), Color(String(street_look(Vector2i(x, y)).get("curb", "d3d2cc"))))
+		_m.poly(PackedVector2Array([p, q, q + into, p + into]), Color(String(street_look(Vector2i(x, y)).get("curb", "d3d2cc"))) * Color(0.76, 0.73, 0.66))
 		if i == 1 or i == 2:
 			_m.line(p, q, Color(0, 0, 0, 0.38), 2.0)      # 턱의 그늘
 
@@ -3178,6 +3180,8 @@ func _draw_street(x: int, y: int, pts: PackedVector2Array, paved: bool, h: int) 
 					_m.line(_iso_t(x + 1, y), _iso_t(x + 1, y + 1), white, 1.5)
 		if y & 63 == 50 and (x & 63) > 4 and (x & 63) < 61 and x % 6 < 3 and world.plan != null and world.plan.places.get(Vector2i(x >> 6, y >> 6), "") == "airport":
 			_m.line(_iso_t(x, y + 0.5), _iso_t(x + 1, y + 0.5), white, 6.0)   # 활주로
+	if _alp == null:
+		_m.marks.append(Vector3i(x, y, int(paved) + (2 if world.is_settlement(Vector2i(x, y)) or world.is_my_zone(Vector2i(x, y)) else 0)))
 	if h % 131 == 0:
 		_blood(_iso_t(x + 0.5, y + 0.5), 8.0 + float(h % 9), h & 1023, 0.4)
 	elif h % 37 == 0:
@@ -3448,6 +3452,9 @@ static func _tint_of(mat: String, mix: int) -> Color:
 ## 벽 밖으로 나온 것들: 층마다의 기와 처마, 지붕 위로 솟은 앞면, 벽을 덮은 큰 화면
 func _dress_wall(b: Dictionary, mat: String, right: bool, foot: Vector2, slope: float, h: float, at: int, span: int, mix: int, floors: int, tint: Color, pitched: bool) -> void:
 	var rise := Vector2(32, 32.0 * slope)
+	if not b.is_empty():
+		var mid := Vector2i(int(b["x"]) + int(b["w"]) / 2, int(b["y"]) + int(b["h"]) / 2)
+		Grime.wall(_m, mat, right, foot, slope, h, at, span, mix, tint, world.is_settlement(mid) or world.is_my_zone(mid))
 	if Themes.EAVES.has(mat) and not pitched:
 		var col := Color(Color(Themes.EAVES[mat]).darkened(0.24 if right else 0.0), tint.a)
 		var out := Vector2(13, 6.5) if right else Vector2(-13, 6.5)
@@ -4684,7 +4691,7 @@ func _fence_art(cell: Vector2i, c: Vector2) -> void:
 		var slope := 0.5 if part[1] == "l" else -0.5
 		var from := 0.0 if part[2] else 0.5
 		_m.face(Art.at("fence%d" % var_id), c + Vector2(-16, -16.0 * slope), slope, from * 32.0, 0.0, Color.WHITE.darkened(0.25 if part[1] == "r" else 0.03), from, from + 0.5)
-	_m.grain(Art.at("grain"), c + Vector2(-2, -31), c + Vector2(2, -31), c + Vector2(2, 0), c + Vector2(-2, 0), [Color("8a6a48"), Color("e4e4de"), Color("66523f")][var_id], var_id)
+	_m.grain(Art.at("grain"), c + Vector2(-2, -31), c + Vector2(2, -31), c + Vector2(2, 0), c + Vector2(-2, 0), [Color("776650"), Color("bdb7a4"), Color("5a4c3c")][var_id], var_id)
 
 
 ## 칸 한가운데에 놓인 상자 모양 하나를 그려요. r = 반지름(칸 단위), h = 높이

@@ -833,15 +833,15 @@ func _process(delta: float) -> void:
 	var day_light: Color = [Color(1.0, 1.0, 1.0), Color(1.04, 1.01, 0.96), Color(1.04, 0.99, 0.93), Color(0.96, 0.99, 1.05)][cycle.season()]
 	# 비나 눈이 오는 날은 하늘이 흐려서 어둑하고, 번개가 치면 온 동네가 잠깐 환해져요.
 	day_light *= Color.WHITE.lerp(Color(0.86, 0.9, 0.96) if world.snowing() else Color(0.68, 0.74, 0.82), world.rain)
-	night_tint.color = day_light.lerp(Color(0.085, 0.09, 0.115) if world.deep else Color(0.19, 0.225, 0.355), world.darkness).lerp(Color(1.05, 1.12, 1.25), weather.flash * weather.flash * 0.85)
+	night_tint.color = day_light.lerp(Color(0.085, 0.09, 0.115) if world.deep else Color(0.145, 0.19, 0.265), world.darkness).lerp(Color(1.05, 1.12, 1.25), weather.flash * weather.flash * 0.85)
 	var shine := 1.0 - 0.7 * midway.glare      # 둘레가 환하면 내 불빛은 묻혀요
-	lamp.energy = world.darkness * 0.55 * shine
+	lamp.energy = world.darkness * 0.36 * shine
 	lamp.texture_scale = 2.6 * player.perk_f("lamp", 1.0)
 	lamp.position = world.iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H + 20)
 	# 손전등은 바라보는 쪽을 비춰요. 탈것의 전조등은 더 멀리 가요.
 	var beam := Vector2(player.look.x, player.look.y * 0.5)
 	var driving := player.vehicle != null and not player.vehicle.kind in ["bicycle", "horse", "handcar"]
-	torch.energy = world.darkness * (1.25 if driving else 0.7 if world.deep else 0.95) * shine if player.has_light() else 0.0
+	torch.energy = world.darkness * (0.95 if driving else 0.62 if world.deep else 0.72) * shine if player.has_light() else 0.0
 	torch.texture_scale = (7.0 if driving else 5.0) * player.perk_f("lamp", 1.0) * (1.3 if player.lamp_on_gun() else 1.0)
 	torch.position = lamp.position
 	if beam != Vector2.ZERO:

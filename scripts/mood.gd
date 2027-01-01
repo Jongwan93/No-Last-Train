@@ -10,10 +10,10 @@ uniform vec2 origin = vec2(0.0);      // 화면 왼쪽 위가 가리키는 월�
 uniform vec2 span = vec2(1280.0, 720.0);
 uniform float fog = 0.0;
 uniform float dark = 0.0;
-uniform float bright = 1.3;           // 한낮을 얼마나 환하게 할지
-uniform float fade = 0.06;            // 색을 얼마나 뺄지
-uniform float vignette = 0.26;
-uniform float grain = 0.01;
+uniform float bright = 1.30;          // 한낮을 얼마나 환하게 할지
+uniform float fade = 0.08;            // 색을 얼마나 뺄지
+uniform float vignette = 0.29;
+uniform float grain = 0.024;
 uniform float ash = 0.0;               // 불탄 마을의 매캐한 공기와 날리는 재
 uniform float lids = 0.0;             // 눈꺼풀이 감긴 정도 (1이면 감음)
 uniform float rain = 0.0;             // 비나 눈이 내리는 정도
@@ -68,9 +68,10 @@ void fragment() {
 	vec3 b4 = soft(SCREEN_UV, 4.0, SCREEN_PIXEL_SIZE);
 	vec3 b5 = soft(SCREEN_UV, 5.0, SCREEN_PIXEL_SIZE);
 	vec3 b6 = soft(SCREEN_UV, 6.0, SCREEN_PIXEL_SIZE);
-	c += (c - near) * 0.35;                                       // 가장자리를 또렷하게
+	c += (c - near) * 0.42;                                       // 가장자리를 또렷하게
+	c += (c - mix(b3, b4, 0.5)) * 0.20 * smoothstep(0.02, 0.2, dot(c, vec3(0.333)));      // 질감의 굴곡이 도드라지게 (넓은 대비)
 	// 빛이 공기에 번져요. 낮에는 아주 밝은 것만, 밤에는 등불마다 넓게
-	vec3 day_glow = max(near - 0.78, 0.0) * 0.25 + max(b3 - 0.7, 0.0) * 0.5 + max(b4 - 0.62, 0.0) * 0.5;
+	vec3 day_glow = max(near - 0.82, 0.0) * 0.2 + max(b3 - 0.72, 0.0) * 0.4 + max(b4 - 0.62, 0.0) * 0.45 + max(b6 - 0.45, 0.0) * 0.3;
 	vec3 night_glow = b3 * smoothstep(0.10, 0.55, max(b3.r, b3.g)) * 0.16 + b4 * smoothstep(0.08, 0.5, max(b4.r, b4.g)) * 0.16
 		+ b5 * smoothstep(0.06, 0.4, max(b5.r, b5.g)) * 0.17 + b6 * smoothstep(0.05, 0.4, max(b6.r, b6.g)) * 0.15;
 	c = max(c, 0.0) + mix(day_glow, night_glow, dark);
@@ -91,11 +92,33 @@ void fragment() {
 	c = 1.0 - pow(1.0 - min(c, 1.0), vec3(mix(bright, 1.0, dark)));   // 밝은 곳은 덜, 어두운 곳은 더 밝혀요
 	float g = dot(c, vec3(0.299, 0.587, 0.114));
 	c = mix(c, vec3(g), fade - 0.1 * (1.0 - dark));
-	c *= mix(mix(vec3(0.90, 0.97, 1.13), vec3(1.0), dark), vec3(1.05, 1.01, 0.94), smoothstep(0.08, 0.62, g));      // 그늘은 푸르게, 볕은 따뜻하게
-	c *= mix(vec3(1.0), vec3(1.10, 0.98, 0.84), gold * (1.0 - dark) * 0.8);
-	c += vec3(0.30, 0.15, 0.04) * gold * (1.0 - dark) * open_sky * 0.34 * pow(1.0 - UV.x, 2.0) * (1.0 - 0.5 * UV.y);       // 낮은 해가 왼쪽에서 비껴 들어요
-	c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);                 // 대비를 조금 올려요
-	c *= mix(vec3(1.02, 1.01, 0.98), mix(vec3(0.86, 0.96, 1.12), vec3(1.05, 1.0, 0.92), smoothstep(0.12, 0.5, g)), dark);      // 밤: 어둠은 푸르고 불빛은 따뜻해요
+	float day = 1.0 - dark;
+	// 낮: 그늘은 청록, 볕은 먼지 낀 누런빛. 밤: 어둠은 차갑고 불빛만 따뜻해요
+	c *= mix(mix(vec3(0.82, 0.99, 1.07), vec3(1.0), dark), vec3(1.07, 1.02, 0.90), smoothstep(0.06, 0.58, g));
+	c *= mix(vec3(1.0), vec3(1.15, 0.98, 0.80), gold * day * smoothstep(0.05, 0.45, g));
+	if (day > 0.02) {
+		// 멀리(화면 위쪽)일수록 햇빛 머금은 먼지가 끼어요
+		float air_k = open_sky * day * (0.35 + 0.65 * max(sunny, gold));
+		vec3 dusty = mix(vec3(0.70, 0.66, 0.54), vec3(0.95, 0.62, 0.33), gold);
+		float far_k = pow(1.0 - UV.y, 1.6);
+		c = mix(c, dusty, air_k * far_k * (0.13 + 0.15 * gold));
+		// 비껴 드는 햇살 줄기: 왼쪽 위에서 오른쪽 아래로
+		vec2 w = (origin + here);
+		float beam = noise(vec2((w.x - w.y * 0.9) / 210.0, TIME * 0.02)) * 0.6 + noise(vec2((w.x - w.y * 0.9) / 74.0, 9.0 + TIME * 0.03)) * 0.4;
+		beam = smoothstep(0.50, 0.86, beam) * (1.0 - 0.75 * UV.y) * (1.0 - 0.45 * UV.x);
+		c += mix(vec3(0.95, 0.84, 0.58), vec3(1.0, 0.62, 0.28), gold) * beam * air_k * (0.055 + 0.16 * gold);
+		// 볕 속에 떠다니는 먼지
+		vec2 q = w + vec2(TIME * 9.0, sin(TIME * 0.3) * 8.0 - TIME * 3.0); vec2 at = floor(q / 58.0); float r = hash(mod(at, 397.0));
+		vec2 spot = (fract(q / 58.0) - vec2(0.2 + 0.6 * fract(r * 13.0), 0.2 + 0.6 * fract(r * 29.0))) * 58.0;
+		c += vec3(1.0, 0.88, 0.62) * step(0.62, r) * smoothstep(1.3, 0.2, length(spot)) * (0.5 + 0.5 * sin(TIME * (0.6 + r) + r * 40.0)) * air_k * 0.30;
+	}
+	c += vec3(0.34, 0.16, 0.04) * gold * day * open_sky * 0.42 * pow(1.0 - UV.x, 2.0) * (1.0 - 0.5 * UV.y);       // 낮은 해가 왼쪽에서 비껴 들어요
+	// 필름의 눌린 대비: 어두운 데는 가라앉고, 밝은 데는 하얗게 타지 않아요
+	c = max(c, 0.0);
+	c = mix(c, c * c * (3.0 - 2.0 * min(c, 1.0)), 0.34);
+	c = mix(c, 1.0 - exp(-1.9 * c), smoothstep(0.55, 1.15, max(c.r, max(c.g, c.b))));
+	c += vec3(0.008, 0.013, 0.014) * day;                      // 가장 어두운 데도 먹먹하게
+	c *= mix(vec3(1.0), mix(vec3(0.80, 0.97, 1.07), vec3(1.05, 1.0, 0.92), smoothstep(0.12, 0.5, g)), dark);
 	if (fog > 0.01) {
 		vec2 w = (origin + UV * span) * vec2(1.0, 2.0);
 		float n = noise(w / 420.0 + vec2(TIME * 0.035, 0.0)) * 0.6 + noise(w / 150.0 - vec2(TIME * 0.05, TIME * 0.02)) * 0.4;

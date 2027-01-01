@@ -31,3 +31,25 @@ func lamps(m) -> void:
 	for i in 80: g.explode(at, 60.0)
 	for i in 120: g.update(0.05, s.lamps, m.torch, 0.0)
 	ok(g._flash.is_empty() and not g._pool.any(func(l: PointLight2D) -> bool: return l.enabled), "that dies away")
+## 벽과 길의 때: 그림이 다 있고, 늘 같은 모습이고, 사람이 사는 곳은 덜 더럽고, 낡은 길은 막히지 않아요
+func grime(m) -> void:
+	var v: IsoView = m.view; m.set_process(false); var lack: Array = []
+	for k: Array in [["leak", 6], ["rustrun", 3], ["peel", 5], ["crack", 5], ["soot", 2], ["moss", 4], ["rcrack", 7], ["hole", 3], ["puddle", 4], ["oil", 3], ["litter", 6], ["rubble", 4], ["leaves", 3]]:
+		for i: int in k[1]:
+			if not Art.has("g_%s%d" % [k[0], i]): lack.append("%s%d" % [k[0], i])
+	ok(lack.is_empty(), "every picture is there %s" % [lack])
+	var street := func(kept: int) -> PackedVector2Array:
+		var g := IsoView.Mesh2.new()
+		for x in range(0, 64): for y in range(0, 64): g.marks.append(Vector3i(x, y, kept))
+		Grime.spread(v, g); ok(g.marks.is_empty() or kept > 9, "each cell once"); return g.pts
+	var a: PackedVector2Array = street.call(0); ok(a.size() > 600 and a == street.call(0), "the same every time: %d points" % a.size()); ok(street.call(2).size() < a.size(), "tidier where people live")
+	var side := func(kept: bool) -> Array:
+		var g := IsoView.Mesh2.new()
+		for i in 40: Grime.wall(g, "brick", false, Vector2(i * 32.0, i * 16.0), 0.5, 216.0, i, 40, 77, Color.WHITE, kept)
+		var sum := 0.0
+		for c in g.cols: sum += c.a
+		return [g.pts.size(), sum, g.pts]
+	var old: Array = side.call(false); var home: Array = side.call(true); ok(old[0] > 400 and home[1] < old[1] * 0.85, "walls: %d points, %.0f against %.0f" % [old[0], home[1], old[1]])
+	var high := 0.0
+	for p: Vector2 in old[2]: high = minf(high, p.y - p.x * 0.5)
+	ok(high >= -217.0, "nothing hangs above the roof: %.0f" % high)
