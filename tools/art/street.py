@@ -1,6 +1,6 @@
 """도시마다 다른 길거리(street_props.gd)와 길바닥 무늬를 한 장(assets/art/street.png)에 모아요.
   godot --path . -s res://tools/art/bake_props.gd -- <폴더> street
-  python tools/art/street.py <폴더> assets/art
+  python tools/art/street.py <폴더> assets/art          (다시 구운 몇 가지만 갈아 끼우려면 끝에 patch)
 street.json: 이름 -> town.json과 같은 일곱 숫자. 게임에서는 무늬 자리의 x에 16을 더해서 구분해요 (iso_view.gd의 BOTH 셰이더)
 이름 끝의 g = 빛나는 곳만. 밤에 전기가 들어오면 그 위에 밝게 덧그려요"""
 import glob, json, os, sys
@@ -258,8 +258,34 @@ def lay(tex):
     return im, w // 2, 0, 2
 
 
+def patch(raw, out):
+    """다시 구운 것만 제자리에 갈아 끼워요. 예전 그림보다 크지 않아야 해요"""
+    with Pool(6) as pool:
+        things = {k: v for one in pool.map(thing, sorted(glob.glob(raw + "/*.png")), 1) for k, v in one.items()}
+    book = json.load(open(out + "/street.json"))
+    sheet = np.array(Image.open(out + "/street.png").convert("RGBA"))
+    who = {k.rsplit("/", 1)[0] for k in things}
+    for name in [k for k in book if k.rsplit("/", 1)[0] in who]:
+        x, y, w, h = book[name][:4]
+        sheet[y:y + h, x:x + w] = 0
+        if name not in things:
+            del book[name]
+    for name, (im, ax, ay, k) in things.items():
+        h, w = im.shape[:2]
+        x, y, w0, h0 = book[name][:4]
+        assert w <= w0 and h <= h0, (name, (w, h), (w0, h0))
+        sheet[y:y + h, x:x + w] = im
+        book[name] = [x, y, w, h, round(float(ax), 2), round(float(ay), 2), k]
+    Image.fromarray(sheet).save(out + "/street.png", compress_level=6)
+    json.dump(book, open(out + "/street.json", "w"), separators=(",", ":"))
+    print("갈아 끼운 것", len(things))
+
+
 if __name__ == "__main__":
     raw, out = sys.argv[1:3]
+    if "patch" in sys.argv:
+        patch(raw, out)
+        sys.exit()
     things, solid = {}, set()
     with Pool(6) as pool:
         floor = pool.apply_async(grounds)
