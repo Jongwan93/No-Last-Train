@@ -501,6 +501,11 @@ func sound(m) -> void:
 	var lost: Array = used.keys().filter(func(id): return not Sfx.has(id)); ok(lost.is_empty() and used.size() > 70, "%d sounds, none missing %s" % [used.size(), lost])
 	var list: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sound/sounds.json"))
 	ok(list["one"].keys().all(func(id): return Sfx._sets[id].size() == int(list["one"][id])), "every take is loaded")
+	# 크기: 모든 소리를 재 뒀고, 정해 둔 크기에 맞춰져요 (loud.gd)
+	Loud.trim("ui", "ui"); var raw: Array = Sfx._sets.keys().filter(func(id): return Sfx._sets[id].any(func(s): return not Loud._heard.has(s.get_meta("file", ""))))
+	raw += Sfx._inst._streams.keys().filter(func(id): return not Loud._heard.has(id)); ok(raw.is_empty(), "every sound is measured %s" % [raw])
+	var off: Array = Sfx._sets.keys().filter(func(id): return Sfx._sets[id].any(func(s): var f: String = s.get_meta("file"); return absf(float(Loud._heard[f]) + Loud.trim(id, f) - float(Loud.LEVEL.get(id, Loud.COMMON))) > 1.0)); ok(off.is_empty(), "and lands where it should %s" % [off])
+	ok(Loud.LEVEL["gunshot"] > Loud.LEVEL["lunge"] + 4.0 and Loud.LEVEL["lunge"] > Loud.LEVEL["door"] and Loud.LEVEL["door"] > Loud.LEVEL["step"] and Loud.LEVEL["step"] > Loud.LEVEL["ui"], "a gun over a snarl over a door over a footstep")
 	for z in m.zombies.get_children(): z.queue_free()
 	m.cycle.set_process(false); p.set_process(false); m.set_process(false); var c := yard(m, 9, 9); p.position = w.center_of(c + Vector2i(4, 4)); await wait(0.2)
 	# 음악: 만난 것만으로는 안 나와요. 쫓기면 주제가, 급해지면 겹이 얹히고, 따돌리면 사그라들고 한동안 쉬어요
