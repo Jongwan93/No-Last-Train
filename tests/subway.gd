@@ -228,7 +228,7 @@ func guests(m) -> void:
 		p.position = w.center_of(k * 64 + Vector2i(31, 37)); await wait(0.8); ok(F.inside(k, p.position) and not F.gate_open(k), "shut behind me"); ok(p.health >= 99.0, "welcome inside")
 		var lit: int = m.underground.lamps().size(); ok((lit > 6) == (kind != "dark"), "%d lamps" % lit)
 		if kind == "dark": p.light_on = true; await wait(0.6); ok(F.here[k]["rule"] > 0.0, "lights bother them"); p.light_on = false
-		var ask = Forts.FortAsk.new(F, k, F._speaker(k)); ask.player = p; ok(ask.acts().size() >= 3 and ask.text().contains(F.title(k)), "talk"); F.of(k)["trust"] = 70.0; var labels := []
+		var ask = Forts.FortAsk.new(F, k, F.here[k]["folk"].filter(func(z): return z.kid == 0)[0]); ask.player = p; ok(ask.acts().size() >= 3 and ask.text().contains(F.title(k)), "talk"); F.of(k)["trust"] = 70.0; var labels := []
 		for a in ask.acts(): labels.append(a[0])
 		ok(ask.acts().size() > 4, "%s" % [labels])
 		p.position = w.center_of(k * 64 + Vector2i(58, 33)); await wait(0.6); ok(F.gate_open(k), "the far gate lets me through"); p.position = w.center_of(k * 64 + Vector2i(63, 33)); await wait(1.0); ok(not F.inside(k, p.position), "out the other side")
