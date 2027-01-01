@@ -34,3 +34,17 @@ func papers() -> void:
 	ok(six.size() == 6, "six on one wall, six faces"); var kinds := {}
 	for i in 300: var t: Dictionary = Traces.flyer(rng); kinds[t["art"]] = true; bad += 0 if Art.has(t["art"]) and not t["text"].begins_with("찾습니다") else 1
 	ok(kinds.size() == Traces.FLYERS.size() and bad == 0, "%d other handbills" % kinds.size()); print("DONE papers FAILS ", fails); quit(fails)
+## 역의 화장실: 변기마다 칸막이가 있고, 세면대는 거울이 걸린 벽에 붙어 있어요
+func stalls() -> void:
+	Art.ready(); var p := Region.new(777); var n := 0; var bad := 0
+	for st in p.stops.keys().slice(0, 6):
+		var s := Sector.generate(p, Subway.down(st)); var row := []; var bare := 0
+		for c in s.furniture:
+			var f: Dictionary = s.furniture[c]
+			if f["type"] == "stall": row.append(c); bad += int(f["rot"] != 0 or not s.is_open(c + Vector2i.DOWN))
+			elif f["type"] == "toilet" and s.paving[(c.y - s.oy) * 64 + c.x - s.ox] == Subway.TOILET: bare += 1
+			elif f["type"] == "sink" and s.paving[(c.y - s.oy) * 64 + c.x - s.ox] == Subway.TOILET: bad += int(f["rot"] != 3 or not s.is_open(c + Vector2i.RIGHT))
+		n += int(row.size() == 6); bad += bare
+	ok(n > 3 and bad == 0, "%d stations with six cubicles" % n)
+	for id in ["stall", "stallb", "sink"]: for r in 4: ok(Art.has("f_%s/%d" % [id, r]), "%s %d" % [id, r]) if r == 0 or not Art.has("f_%s/%d" % [id, r]) else null
+	ok(Buildings.FURNITURE.has("stall"), "a cubicle is furniture"); print("DONE stalls FAILS ", fails); quit(fails)

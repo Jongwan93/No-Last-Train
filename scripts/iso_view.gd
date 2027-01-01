@@ -115,7 +115,8 @@ const FURN_ART := {
 		[0.44, 0.14, 0.56, 0.2, 21, 24, "25272a"], [0.3, 0.14, 0.7, 0.18, 24, 38, "1c1d20"], [0.33, 0.18, 0.67, 0.19, 26, 36, "6fa3c9"]],
 	"toilet": [[0.3, 0.0, 0.7, 0.2, 0, 24, "f1f3f4"], [0.32, 0.2, 0.68, 0.6, 0, 11, "f1f3f4"], [0.36, 0.24, 0.64, 0.56, 11, 12, "c5ccd1"]],
 	"sink": [[0.3, 0.0, 0.7, 0.3, 0, 16, "c5ccd1"], [0.2, 0.0, 0.8, 0.42, 16, 21, "f1f3f4"], [0.3, 0.08, 0.7, 0.34, 21, 22, "9fb8c9"],
-		[0.28, 0.0, 0.72, 0.03, 30, 48, "a9d3e6"]],
+		[0.47, 0.06, 0.53, 0.2, 22, 28, "8f9698"]],
+	"stall": [[0.3, 0.0, 0.7, 0.2, 0, 24, "f1f3f4"], [0.32, 0.2, 0.68, 0.6, 0, 11, "f1f3f4"], [0.0, 0.0, 0.05, 0.94, 7, 50, "6f8f98"], [0.95, 0.0, 1.0, 0.94, 7, 50, "6f8f98"], [0.0, 0.89, 1.0, 0.95, 50, 53, "a8aeb0"]],
 	"shelf": [[0.05, 0.05, 0.95, 0.5, 0, 4, "8d979f"], [0.05, 0.05, 0.95, 0.5, 18, 20, "8d979f"], [0.05, 0.05, 0.95, 0.5, 36, 38, "8d979f"],
 		[0.05, 0.05, 0.1, 0.5, 4, 36, "6c757c"], [0.9, 0.05, 0.95, 0.5, 4, 36, "6c757c"],
 		[0.14, 0.12, 0.42, 0.44, 4, 13, "c94f4f"], [0.5, 0.12, 0.86, 0.44, 4, 11, "e0b84c"],
@@ -4530,7 +4531,10 @@ func _draw_furniture(cell: Vector2i, alpha := 1.0) -> void:
 	if Art.ready() and Art.has("f_%s/%d" % [f["type"], rot]):
 		# 다 뒤진 가구는 조금 어두워요.
 		var tone := 1.0 if not f["searched"] or Buildings.FURNITURE[f["type"]]["loot"] == "" else 0.84
-		_prop_art("f_%s/%d" % [f["type"], rot], _iso_t(cell.x + 0.5, cell.y + 0.5), Color(tone, tone, tone))
+		var kind: String = f["type"]
+		if kind == "stall" and Region._hash(cell.x * 3, cell.y * 7) % 3 == 0:
+			kind = "stallb"                       # 문이 닫힌 칸
+		_prop_art("f_%s/%d" % [kind, rot], _iso_t(cell.x + 0.5, cell.y + 0.5), Color(tone, tone, tone))
 		if infants != null and Infants.BEDS.has(f["type"]):
 			infants.draw_in(self, cell, f["type"])
 		return

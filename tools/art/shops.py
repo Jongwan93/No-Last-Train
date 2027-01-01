@@ -1,5 +1,5 @@
 """제각각인 상가 간판, 벽보와 전단, 번화가의 광고 화면을 그려서 own.png의 아래에 이어 붙여요. 다시 돌리면 전에 붙인 것을 떼고 새로 붙여요.
-  python tools/art/shops.py assets/art            (보기만 하려면 끝에 그림 파일 이름을 붙여요)
+  python tools/art/shops.py assets/art            (보기만 하려면 끝에 그림 파일 이름을, 다시 구운 세면대와 화장실 칸도 넣으려면 그 폴더를 붙여요)
 간판 이름: shop_<업종>_<모양>_<번호>. 모양은 flat 네모난 판, chan 글자만 붙인 것, win 창문에 붙인 글자(한 칸에 한 자), blade 튀어나온 세로 간판, ban 현수막 (signage.gd가 골라 달아요)
 벽보: miss_<나이대>_<번호> 사람을 찾는 벽보, fly_<번호> 그 밖의 전단 (traces.gd). 광고 화면: screen_<번호>_a/b (town.png에 있던 얼굴 둘을 새로 그리고, 여덟 가지를 더했어요)"""
 import json, os, sys, zlib
@@ -649,8 +649,12 @@ def peek(things, path):
 if __name__ == "__main__":
     with Pool(8) as pool:
         things = all_of(pool)
-    if len(sys.argv) > 2:
+    if sys.argv[-1].endswith(".png"):
         peek(things, sys.argv[2]); print(len(things)); sys.exit()
-    import homes
+    import homes, glob, shrink
     homes.MINE = MINE
+    if len(sys.argv) > 2:                                              # 다시 구운 가구도 함께: bake_props.gd -- <폴더> furn sink,stall,stallb
+        for path in glob.glob(sys.argv[2] + "/f_*.png"):
+            things.update(shrink.prop(path))
+        homes.MINE += tuple({k.split("/")[0] + "/" for k in things if k.startswith("f_")})
     homes.join(things, sys.argv[1])
