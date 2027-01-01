@@ -248,6 +248,10 @@ func shoot_past(at: Vector2) -> void:
 ## 할 일이 없을 때: 보초는 자리를 지키고, 나머지는 마당을 오가요
 func _live(delta: float) -> void:
 	sitting = sitting and not moving
+	if duty == "roam":                 # 아이들. 어른은 _wander에서 조심조심 다녀요
+		if go.is_finite() and position.distance_to(go) > 14.0:
+			_step(delta, go, pace)
+		return
 	if post.is_finite():
 		if perch > 0.0 or mg:
 			if randf() < delta * 0.12:

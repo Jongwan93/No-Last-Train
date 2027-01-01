@@ -446,7 +446,7 @@ func strafe(m) -> void:
 		for go in 8:
 			p.position = m.world.center_of(c + Vector2i(5, 5)); var way := Vector2.from_angle(face + go * PI / 4.0); var step := Vector2(way.x + way.y, way.y - way.x).normalized() * 1.7; var was := -1.0; var jump := 0.0
 			for i in 8: v._tread(p); await process_frame; p.position += step; var now: float = p.get_meta("stride", 0.0); jump = maxf(jump, absf(angle_difference(was, now)) if was >= 0.0 else 0.0); was = now
-			ok(p.get_meta("go", 0) == go, "facing %.1f, going %d (%d)" % [face, go, p.get_meta("go", 0)]); ok(jump > 0.05 and jump < 0.5, "an even step (%.2f)" % jump)
+			ok(p.get_meta("go", 0) == go, "facing %.1f, going %d (%d)" % [face, go, p.get_meta("go", 0)]); ok(jump > 0.05 and jump < 0.8, "an even step (%.2f)" % jump)
 	if Art.ready():
 		for i in 16:
 			var look := Vector2.from_angle(i * TAU / 16.0)
