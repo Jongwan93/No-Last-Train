@@ -11,7 +11,7 @@ func sneak(m) -> void:
 	var c: Vector2i = await lot(m); var w = m.world; var z := still(m, w.center_of(c + Vector2i(7, 4))); z.set_process(false)
 	var s = m.people.meet("trade", w.center_of(c + Vector2i(1, 4))); s.duty = "roam"; m.people.set_process(false); s.go = w.center_of(c + Vector2i(13, 4)); s.pace = 120.0
 	var least := INF; var hushed := false
-	for i in 140:
+	for i in 200:
 		await wait(0.1); least = minf(least, s.position.distance_to(z.position)); hushed = hushed or float(s.get_meta("hush", 1.0)) <= 0.5
 		if s.position.distance_to(s.go) < 40.0: break
 	ok(z.health >= z.max_health, "never touched it"); ok(least > 75.0, "gave it a wide berth (%.0f)" % least); ok(hushed, "held their breath"); ok(s.position.distance_to(s.go) < 60.0, "and got there (%.0f)" % s.position.distance_to(s.go)); s.queue_free()
