@@ -34,3 +34,25 @@ func tenant(m) -> void:
 	var bid: int = w.building_at(at); ok(Decor.room(w, at).all(func(q: Vector2i) -> bool: return w.building_at(q) == bid), "stays in the house"); make(m, "i:wall.flower", at, Vector2i.UP); ok(w.decor.get(at, {}).get("wall", "") == "flower", "papered: " + heard); make(m, "i:floor.vinyl", at, Vector2i.UP); ok(w.decor.get(at, {}).get("floor", "") == "vinyl", "floored: " + heard)
 	var n: int = w.decor.size(); if int(w.buildings[bid]["roof"]) > 1: w.floors.enter(bid, 1) if w.floors.has_method("enter") else null
 	ok(n > 5, "%d cells done" % n)
+## 같은 가구의 다른 모습과 방마다 다른 배색 (wares.gd)
+func wares(m) -> void:
+	var p = await gear(m); var w = m.world; var gaps := []
+	for id in Wares.COUNT:
+		ok(Buildings.FURNITURE.has(id), "known " + id) if not Buildings.FURNITURE.has(id) else null
+		for i in range(1, Wares.COUNT[id] + 1): for k in 4: if Art.ready() and not Art.has("f_%s_%d/%d" % [id, i, k]): gaps.append("%s_%d/%d" % [id, i, k])
+	for id in Wares.POOL: for t in Wares.POOL[id]: for i in Wares.POOL[id][t]: if i > Wares.COUNT[id]: gaps.append("%s %s %d" % [id, t, i])
+	for id in Wares.COATS: for i in Wares.COATS[id].size():
+		var l := Wares.look("%s#%d" % [id, i]); var e := Wares.wall(l, 5) if Art.ready() else []
+		if not Interiors.LOOKS.has(id) or Art.ready() and (not Art.has(l["floor"]) or e[0].is_empty() or String(l["wall"]).begins_with("@") and not Art.has("own_skin_" + String(l["wall"]).substr(1))): gaps.append("%s#%d" % [id, i])
+	ok(gaps.is_empty(), "every look is drawn: %s" % [gaps.slice(0, 6)]); var seen := {}; var coats := {}; var twins := 0; var pairs := 0
+	for c in w.furniture:
+		var f: Dictionary = w.furniture[c]; var n := Wares.of(w, c, f); seen.get_or_add(f["type"], {})[n] = true; var g: Dictionary = w.furniture.get(c + Vector2i.RIGHT, {})
+		if f["type"] in ["rack", "crates"] and g.get("type", "") == f["type"] and w.building_at(c) == w.building_at(c + Vector2i.RIGHT): pairs += 1; twins += int(Wares.of(w, c + Vector2i.RIGHT, g) == n)
+	for id in w.buildings: for v in Interiors.looks(w.buildings[id], 0).values(): coats[v] = true
+	ok(seen.size() > 12 and seen.values().filter(func(d): return d.size() > 2).size() > 6, "varied: %s" % [seen.keys().map(func(k): return "%s %d" % [k, seen[k].size()])]); ok(coats.size() > 12, "%d coats nearby" % coats.size()); ok(pairs < 5 or twins * 4 < pairs, "side by side the same: %d of %d" % [twins, pairs])
+	var o := field(m) + Vector2i(1, 1); w.set_furniture(o + Vector2i.RIGHT, {"type": "sofa", "rot": 0, "searched": true, "items": {}, "skin": 3}); p.position = w.center_of(o); p.facing = Vector2i.RIGHT; p.look = Vector2.RIGHT
+	ok(Movers.lift(p), "lifting"); for i in 400: if p.hauling.is_empty(): await process_frame
+	ok(int(p.hauling.get("skin", -1)) == 3, "the same sofa in the arms: %s" % p.hauling); Movers.put(p); var at := Vector2i(-1, -1); for c in w.furniture: if w.furniture[c]["type"] == "sofa" and int(w.furniture[c].get("skin", -1)) == 3: at = c
+	ok(at.x >= 0, "put down at %s" % at); if at.x < 0: return
+	var s = w._sector_at(at); var snap: Dictionary = JSON.parse_string(JSON.stringify(w._snapshot(s))); ok(int(Sector.from_snapshot(s.key, snap).furniture[at].get("skin", -1)) == 3, "written down")
+	w.furniture[at] = {"type": "gondola", "rot": 0, "searched": true, "items": {}}; ok(Wares.of(w, at, w.furniture[at]) == Wares.BARE["gondola"], "emptied shelves look empty")

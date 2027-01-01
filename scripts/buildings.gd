@@ -250,9 +250,9 @@ const TYPES := {
 		"roof": Color("7a8f5a"), "wall": Color("c2c2a0"), "floor": Color("8f8f84")},
 	"beachshop": {"name": "해변 가게", "sign": true, "split": 2, "rooms": ["market", "eatroom"],
 		"roof": Color("4a8a94"), "wall": Color("e0d4b0"), "floor": Color("a8956c")},
-	"hovel": {"name": "낡은 집", "rooms": ["studio", "bedroom"], "floors": [1, 1], "low": true, "pitched": true, "skin": "siding",
+	"hovel": {"name": "낡은 집", "rooms": ["living", "kitchen", "bedroom"], "floors": [1, 1], "low": true, "pitched": true, "skin": "siding",
 		"roof": Color("4e4438"), "wall": Color("7d7464"), "floor": Color("6a5644")},
-	"lodge": {"name": "산장", "sign": true, "split": 1, "rooms": ["studio", "bedroom", "workshop"], "upper": ["bedroom", "bedroom"], "floors": [2, 2], "pitched": true, "skin": "siding",
+	"lodge": {"name": "산장", "sign": true, "split": 1, "rooms": ["living", "kitchen", "bedroom", "workshop"], "upper": ["bedroom", "bedroom"], "floors": [2, 2], "pitched": true, "skin": "siding",
 		"roof": Color("5a4030"), "wall": Color("8a6a48"), "floor": Color("6f5238")},
 	"police": {"name": "경찰서", "sign": true, "bath": true, "rooms": ["office", "armsroom", "cells", "office", "armsroom"], "upper": ["office", "office", "dorm"], "floors": [2, 3],
 		"roof": Color("3a4f78"), "wall": Color("aab4c4"), "floor": Color("6a707c")},
@@ -481,6 +481,8 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 		w.set_tile(stair_down(b, k), "v")
 	var notes: Array = []
 	for e in named:
+		if e[1] == "bath" and not Layouts.lives(b, k):
+			e[1] = "restroom"                # 가게와 사무실의 화장실에는 욕조가 없어요
 		if e[1] == "casinohall":
 			Themes.casino(w, rng, r, e[0], gaps)
 		elif type == "carrier" and k == 0 and e[1] == "hangarhall":
@@ -529,9 +531,8 @@ static func _name_rooms(rng: RandomNumberGenerator, b: Dictionary, k: int, flats
 		var kind: String = kinds[i % kinds.size()]
 		if bath and i == rooms.size() - 1:
 			kind = "bath"
-		elif type == "house" and k == 0 and int(b["roof"]) == 1 and plain <= 2:
-			# 방이 적은 집: 거실 겸 부엌 하나에 침실 하나, 단칸방이면 침대까지 한 방에 둬요.
-			kind = "bedroom" if i == 1 else ("studio" if plain == 2 else "oneroom")
+		elif type == "house" and plain == 1:
+			kind = "storage"             # 한 칸짜리는 사람이 사는 집이 아니라 헛간이에요
 		named.append([rooms[i], kind])
 
 

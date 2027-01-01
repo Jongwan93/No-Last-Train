@@ -606,10 +606,10 @@ def flats():
     return {k: v.done() for k, v in out.items()}
 
 
-def join(things, out):
+def join(things, out, mine=lambda k: k.startswith(MINE)):
     """own.png의 맨 아래에 이어 붙여요 (doors.py와 같아요)"""
     Image.MAX_IMAGE_PIXELS = None
-    book = {k: v for k, v in json.load(open(out + "/own.json")).items() if not k.startswith(MINE)}
+    book = {k: v for k, v in json.load(open(out + "/own.json")).items() if not mine(k)}
     old = np.array(Image.open(out + "/own.png").convert("RGBA"))
     y0 = -(-(max(v[1] + v[3] for v in book.values()) + 4) // 4) * 4
     WIDE, GAP = old.shape[1], 4

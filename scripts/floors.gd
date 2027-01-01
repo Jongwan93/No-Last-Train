@@ -218,7 +218,7 @@ static func pack(upper: Dictionary) -> Array:
 		var furn: Array = []
 		for c: Vector2i in rec["furniture"]:
 			var f: Dictionary = rec["furniture"][c]
-			furn.append([c.x, c.y, f["type"], f["rot"], f["searched"], f["items"]])
+			furn.append([c.x, c.y, f["type"], f["rot"], f["searched"], f["items"]] + ([f["skin"]] if f.has("skin") else []))
 		var piles: Array = []
 		for c: Vector3i in rec["loot"]:
 			piles.append([c.x, c.y, rec["loot"][c]["searched"], rec["loot"][c]["items"]])
@@ -241,7 +241,7 @@ static func unpack(list: Array) -> Dictionary:
 		if d.has("edge"):
 			rec["edge"] = String(d["edge"]).hex_decode()
 		for f: Array in d["furniture"]:
-			rec["furniture"][Vector2i(int(f[0]), int(f[1]))] = {"type": String(f[2]), "rot": int(f[3]), "searched": bool(f[4]), "items": Sector._items(f[5])}
+			rec["furniture"][Vector2i(int(f[0]), int(f[1]))] = {"type": String(f[2]), "rot": int(f[3]), "searched": bool(f[4]), "items": Sector._items(f[5])}.merged({"skin": int(f[6])} if f.size() > 6 else {})
 		for c: Array in d["loot"]:
 			rec["loot"][Vector3i(int(c[0]), int(c[1]), 0)] = {"searched": bool(c[2]), "items": Sector._items(c[3])}
 		for name in TABLES:

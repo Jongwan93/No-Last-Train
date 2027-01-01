@@ -1078,7 +1078,7 @@ func _home_lot(rng: RandomNumberGenerator, b: Rect2i, d: Dictionary) -> void:
 	var fenced := rng.randf() < 0.4
 	if fenced:
 		_fence(b)
-	var size := Vector2i(mini(b.size.x - 5, rng.randi_range(6, 9)), mini(b.size.y - 4, rng.randi_range(6, 8)))
+	var size := Vector2i(mini(b.size.x - 4, rng.randi_range(8, 11)), mini(b.size.y - 3, rng.randi_range(7, 10)))
 	var left := rng.randf() < 0.5    # 차 대는 길이 왼쪽인지
 	var home := Rect2i(Vector2i(b.end.x - size.x - 1 if left else b.position.x + 1, b.position.y + rng.randi_range(1, b.size.y - size.y - 1)), size)
 	if fenced:
@@ -1101,9 +1101,9 @@ func _home_lot(rng: RandomNumberGenerator, b: Rect2i, d: Dictionary) -> void:
 func _split(rng: RandomNumberGenerator, r: Rect2i, depth: int, d: Dictionary) -> void:
 	var along_x := r.size.x >= r.size.y
 	var length := r.size.x if along_x else r.size.y
-	if depth < 2 and length >= 12 and rng.randf() < 0.9:
+	if depth < 2 and length >= 14 and rng.randf() < 0.9:
 		var alley := rng.randi_range(1, 2)
-		var cut := rng.randi_range(5, length - 5 - alley)
+		var cut := rng.randi_range(6, length - 6 - alley)
 		if along_x:
 			_split(rng, Rect2i(r.position.x, r.position.y, cut, r.size.y), depth + 1, d)
 			_split(rng, Rect2i(r.position.x + cut + alley, r.position.y, r.size.x - cut - alley, r.size.y), depth + 1, d)
@@ -1339,7 +1339,7 @@ static func from_snapshot(p_key: Vector2i, d: Dictionary) -> Sector:
 			rooms[k] = b["rooms"][k].map(func(r: Array) -> Array: return [int(r[0]), int(r[1]), int(r[2]), int(r[3]), String(r[4])])
 		s.buildings[s.buildings.size() - 1]["rooms"] = rooms
 	for f: Array in d["furniture"]:
-		s.furniture[Vector2i(int(f[0]), int(f[1]))] = {"type": String(f[2]), "rot": int(f[3]), "searched": bool(f[4]), "items": _items(f[5])}
+		s.furniture[Vector2i(int(f[0]), int(f[1]))] = {"type": String(f[2]), "rot": int(f[3]), "searched": bool(f[4]), "items": _items(f[5])}.merged({"skin": int(f[6])} if f.size() > 6 else {})
 	for c: Array in d["loot"]:
 		s.loot[Vector3i(int(c[0]), int(c[1]), int(c[2]))] = {"searched": bool(c[3]), "items": _items(c[4])}
 	for one: Dictionary in d.get("things", []):

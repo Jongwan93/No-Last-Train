@@ -2274,7 +2274,7 @@ func _write_down(s: Sector) -> Dictionary:
 	var furn: Array = []
 	for c: Vector2i in s.furniture:
 		var f: Dictionary = furniture[c]
-		furn.append([c.x, c.y, f["type"], f["rot"], f["searched"], f["items"]])
+		furn.append([c.x, c.y, f["type"], f["rot"], f["searched"], f["items"]] + ([f["skin"]] if f.has("skin") else []))
 	var crates: Array = []
 	for k: Vector3i in s.loot:
 		crates.append([k.x, k.y, k.z, loot[k]["searched"], loot[k]["items"]])

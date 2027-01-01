@@ -2815,7 +2815,7 @@ func try_build() -> void:
 			ok = not world.things_on(cell)
 			if ok:
 				hauling = {"type": String(b["id"]).substr(2), "searched": true, "items": {}}
-				world.set_furniture(cell, {"type": hauling["type"], "rot": Movers.rot(self), "searched": true, "items": {}})
+				world.set_furniture(cell, {"type": hauling["type"], "rot": Movers.rot(self), "searched": true, "items": {}, "skin": 0})
 				hauling = {}
 		_:
 			ok = world.place_facility(cell, b["id"])

@@ -290,8 +290,9 @@ func _build(c: Vector2i, k: int, door: Vector2i, shut: bool, tall: bool) -> void
 	var slope := 0.5 if k == 0 else -0.5
 	var salt := Region._hash(c.x * 3 + 1, c.y * 5 + 2)
 	var bare: bool = look.is_empty() or look["wall"] == ""
-	var art := Art.at("inner_%d" % (salt & 3)) if bare else Art.at("in_%s_%d" % [look["wall"], [0, 1, 0, 2, 1, 3, 0, 2][salt & 7]])
-	var tint := (paint if bare else Color.WHITE).darkened(dim)
+	var made := [Art.at("inner_%d" % (salt & 3)), paint] if look.is_empty() else Wares.wall(look, salt)
+	var art: Array = made[0]
+	var tint: Color = made[1].darkened(dim)
 	var m := v._m
 	var skin: Array = Decor.skin(world, c) if rect.has_point(c) else []
 	if not skin.is_empty():

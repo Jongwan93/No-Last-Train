@@ -13,36 +13,58 @@ extends RefCounted
 ##   "=dining"    문짝 없이 트인 문간으로 이어지는 방
 ## "@"는 그 업종의 홀, "*"는 그 업종의 방들(차례로), 0은 그 업종의 방 폭으로 바뀌어요 (interiors.gd의 PLANS)
 
+## 살림집은 거실, 부엌, 침실, 욕실이 저마다 벽으로 나뉘어요. 거실과 부엌 사이는 문짝 없는 문간이에요
 const HOUSE := [
-	# 목장집: 한쪽은 거실과 부엌이 트였고, 짧은 복도를 따라 침실과 욕실
-	["x", 1.2, ["y", 1.2, "+living", 1.0, "+kitchen"], 1.0, ["y", 1.0, "bedroom", 1, "+corridor", 1.0, ["x", 2, "bath", 1.0, "bedroom"]]],
-	# 가운데 복도집: 현관에서 뒤까지 곧은 복도, 왼쪽은 거실, 오른쪽은 부엌과 침실
-	["x", 1.1, ["y", 1.3, "=living", 1.0, "bedroom"], 1, "+corridor", 1.0, ["y", 1.0, "=kitchen", 2, "bath", 1.0, "bedroom"]],
-	# 양쪽으로 갈라진 침실, 가운데가 거실
-	["x", 1.0, ["y", 1.0, "bedroom", 2, "bath"], 1.4, ["y", 1.3, "+living", 1.0, "+kitchen"], 1.0, ["y", 1.0, "bedroom", 1.0, "bedroom"]],
-	# 앞은 거실과 부엌, 뒤는 복도를 따라 방 셋
-	["y", 1.2, ["x", 1.4, "+living", 1.0, "+kitchen"], 1, "+corridor", 1.0, ["x", 1.0, "bedroom", 2, "bath", 1.0, "bedroom"]],
+	# 가운데 복도집: 한쪽은 거실과 부엌, 다른 쪽은 침실 둘과 그 사이의 욕실
+	["x", 1.2, ["y", 1.2, "=living", 1.0, "=kitchen"], 1, "+corridor", 1.0, ["y", 1.0, "bedroom", 1, "bath", 1.0, "bedroom"]],
+	# 앞은 거실과 식당, 뒤는 복도를 따라 침실, 욕실, 부엌
+	["y", 1.2, ["x", 1.4, "=living", 1.0, "=dining"], 1, "+corridor", 1.0, ["x", 1.0, "bedroom", 1, "bath", 1.0, "=kitchen"]],
 	# 거실이 모퉁이를 차지하고 침실이 기역자로 둘러싼 집
-	["y", 1.3, ["x", 1.4, "+living", 1.0, "bedroom"], 1.0, ["x", 1.2, "+kitchen", 2, "bath", 1.0, "bedroom"]],
+	["y", 1.3, ["x", 1.4, "+living", 1.0, "bedroom"], 1.0, ["x", 1.2, "=kitchen", 1, "bath", 1.0, "bedroom"]],
 	# 안방에 욕실이 딸린 집
-	["x", 1.3, ["y", 1.0, "+kitchen", 1.3, "+living"], 1.0, ["y", 1.0, ["x", 1.4, "bedroom", 1, "bath"], 1.0, "office"]],
+	["x", 1.3, ["y", 1.0, "=kitchen", 1.3, "+living"], 1.0, ["y", 1.0, ["x", 1.4, "bedroom", 1, "bath"], 1.0, "office"]],
 	# 서재가 있는 집
-	["y", 1.0, ["x", 1.0, "office", 1.5, "+living"], 1.0, ["x", 1.0, "+kitchen", 1, "+corridor", 1.2, ["y", 1, "bath", 1.0, "bedroom"]]],
+	["y", 1.0, ["x", 1.0, "office", 1.5, "+living"], 1.0, ["x", 1.0, "=kitchen", 1, "+corridor", 1.2, ["y", 1, "bath", 1.0, "bedroom"]]],
+	# 양쪽 날개: 침실 쪽과 살림 쪽
+	["x", 1.0, ["y", 1.0, "bedroom", 1, "bath", 1.0, "kidroom"], 1.4, ["y", 1.3, "+living", 1.0, ["x", 1.5, "=kitchen", 1, "laundry"]]],
+	# 현관 복도에서 갈라지는 집
+	["y", 1, "+corridor", 1.0, ["x", 1.2, ["y", 1.2, "=living", 1.0, "=kitchen"], 1.0, ["y", 1, "bath", 1.0, "bedroom"]]],
 ]
+## 작은 집. 방 넷이 저마다 제자리에 있어요
 const COTTAGE := [
-	["y", 1.4, "+studio", 1.0, ["x", 1.4, "bedroom", 1, "bath"]],
-	["x", 1.4, "+studio", 1.0, ["y", 1, "bath", 1.0, "bedroom"]],
-	["x", 1.0, "bedroom", 1.3, ["y", 1.0, "+studio", 1, "bath"]],
-	["y", 1, "bath", 1.0, "+oneroom"],
+	["x", 1.2, ["y", 1.3, "+living", 1, "bath"], 1.0, ["y", 1.0, "bedroom", 1.0, "=kitchen"]],
+	["y", 1.2, ["x", 1.2, "+living", 1.0, "=kitchen"], 1.0, ["x", 1, "bath", 1.0, "bedroom"]],
+	["x", 1.1, "+living", 1.0, ["y", 1.0, "bedroom", 1, "bath", 1.0, "=kitchen"]],
+	["y", 1.0, ["x", 1.0, "bedroom", 1, "bath", 1.0, "=kitchen"], 1.2, "+living"],
+]
+## 2층집의 아래층: 계단이 있는 벽을 따라 거실이나 복도가 나고, 침실은 위층에 있어요
+const DOWNSTAIRS := [
+	["y", 1.2, "+living", 1.0, ["x", 1.3, "=kitchen", 1, "bath"]],
+	["y", 1, "+corridor", 1.0, ["x", 1.3, "=living", 1.0, "=kitchen", 1, "bath"]],
+	["y", 1, "+corridor", 1.0, ["x", 1.2, "=living", 1.0, ["y", 1, "bath", 1.0, "=kitchen"]]],
+	["y", 1.2, "+living", 1.0, ["x", 1.0, "=dining", 1.0, "=kitchen", 1, "bath"]],
+]
+## 2층집인데 땅이 넓으면 아래층에도 침실이 있어요
+const HALLWAY := [
+	["y", 1, "+corridor", 1.0, ["x", 1.2, ["y", 1.2, "=living", 1.0, "=kitchen"], 1, "+corridor", 1.0, ["y", 1.0, "=dining", 1, "bath", 1.0, "bedroom"]]],
+	["y", 1, "+corridor", 1.0, ["x", 1.0, ["y", 1.0, "bedroom", 1, "laundry", 1.0, "office"], 1, "+corridor", 1.2, ["y", 1.3, "=living", 1, "bath", 1.0, "=kitchen"]]],
+	["y", 1.3, "+living", 1.0, ["x", 1.0, "=kitchen", 1.0, "=dining", 1, "bath", 1.0, "bedroom"]],
+]
+## 저택. 식당과 세탁실, 옷방이 따로 있고 욕실도 커요
+const MANSION := [
+	["y", 1.2, ["x", 1.4, "=living", 1, "+corridor", 1.0, "=dining", 1.0, "=kitchen"], 1, "+corridor", 1.0, ["x", 1.2, "bedroom", 2, "bath", 1.0, "bedroom", 1.0, "office"]],
+	["x", 1.2, ["y", 1.3, "=living", 1.0, "=dining", 1.0, "=kitchen"], 1, "+corridor", 1.0, ["y", 1.2, ["x", 1.5, "bedroom", 1, "dressing"], 2, "bath", 1.0, "bedroom", 1, "laundry"]],
+	["x", 1.0, ["y", 1.2, ["x", 1.4, "bedroom", 2, "bath"], 1.0, "bedroom", 1.0, "kidroom"], 1, "+corridor", 1.3, ["y", 1.3, "=living", 1.0, ["x", 1.0, "=kitchen", 1.0, "=dining"], 1, ["x", 1.0, "laundry", 1, "bath"]]],
 ]
 const UPSTAIRS := [
-	["y", 1, "+corridor", 1.0, ["x", 1.0, "bedroom", 2, "bath", 1.0, "bedroom"]],
-	["x", 4, ["y", 2, "+corridor", 1.0, "bedroom"], 1.0, ["y", 1.0, "bedroom", 2, "bath", 1.0, "bedroom"]],
-	["y", 1.0, ["x", 1.2, "+living", 1.0, "bedroom"], 1.0, ["x", 1.0, "bedroom", 2, "bath", 1.0, "office"]],
+	["y", 1, "+corridor", 1.0, ["x", 1.0, "bedroom", 1, "bath", 1.0, "bedroom"]],
+	["y", 1, "+corridor", 1.0, ["x", 1.2, "bedroom", 1.0, "kidroom"]],
+	["x", 4, ["y", 1, "+corridor", 1.0, "bedroom"], 1.0, ["y", 1.0, "bedroom", 1, "bath", 1.0, "bedroom"]],
+	["y", 1.0, ["x", 1.2, "+living", 1.0, "bedroom"], 1.0, ["x", 1.0, "bedroom", 1, "bath", 1.0, "office"]],
+	["y", 1, "+corridor", 1.0, ["x", 1.0, "bedroom", 1, "bath"]],
 	["x", 1.0, ["y", 1.0, "+living", 1, "bath"], 1.0, ["y", 1.0, "bedroom", 1.2, "bedroom"]],
-	["x", 1.0, ["y", 1.0, "bedroom", 1, "+corridor", 1.0, "bedroom"], 1.0, ["y", 1.2, "+living", 1.0, "+office"]],
-	["y", 1, "+corridor", 1.0, ["x", 1.0, "bedroom", 1, "+corridor", 1.0, ["y", 1.0, "bedroom", 2, "bath"]]],
-	["y", 2, "+corridor", 1.0, ["x", 1.0, "bedroom", 1, "bath", 1.0, "bedroom"]],
+	["y", 1, "+corridor", 1.0, ["x", 1.0, "office", 1.2, "bedroom"]],
+	["y", 1, "+corridor", 1.0, ["x", 1.0, "bedroom", 1, "+corridor", 1.0, ["y", 1.0, "kidroom", 1, "bath"]]],
 ]
 
 ## 통로에서 방으로 들어가는 업종 (노래방, 단란주점, 학원, 병원, 상가, 사무실, 경찰서)
@@ -107,12 +129,12 @@ const PARLOUR := [
 
 ## 아파트의 집들. 현관은 복도 쪽(위)이에요
 const FLATS := [
-	["y", 1.2, ["x", 1.2, "+studio", 1, "bath"], 1.0, "bedroom"],
-	["x", 1.3, "+studio", 1.0, ["y", 1, "bath", 1.0, "bedroom"]],
-	["y", 1.0, "+studio", 1.0, ["x", 1, "bath", 1.0, "bedroom"]],
-	["x", 1.0, ["y", 1.0, "+studio", 1, "bath"], 1.0, "bedroom"],
-	["y", 1, ["x", 1, "bath", 1.0, "+oneroom"], 1.0, "+oneroom"],
-	["x", 1.0, ["y", 1.2, "bedroom", 1.0, "bedroom"], 1.2, ["y", 1.3, "+studio", 1, "bath"]],
+	["x", 1.2, ["y", 1.2, "+living", 1.0, "=kitchen"], 1.0, ["y", 1, "bath", 1.0, "bedroom"]],
+	["y", 1.0, ["x", 1.0, "=kitchen", 1.4, "+living"], 1.0, ["x", 1.0, "bedroom", 1, "bath"]],
+	["y", 1, ["x", 1, "bath", 1.0, "+corridor"], 1.0, ["x", 1.2, ["y", 1.2, "=living", 1.0, "=kitchen"], 1.0, "bedroom"]],
+	["x", 1.0, ["y", 1.2, "bedroom", 1.0, "bedroom"], 1.2, ["y", 1.3, "+living", 1.0, ["x", 1.0, "=kitchen", 1, "bath"]]],
+	["x", 1.0, ["y", 1, "bath", 1.0, "bedroom"], 1.2, ["y", 1.0, "+living", 1.0, "=kitchen"]],
+	["y", 1.2, ["x", 1.2, "+living", 1.0, "bedroom"], 1.0, ["x", 1.2, "=kitchen", 1, "bath"]],
 ]
 const LODGINGS := {
 	"hotel": [["y", 1, ["x", 1, "suitebath", 1.0, "+hotelroom"], 1.0, "+hotelroom"], ["x", 1, ["y", 1, "suitebath", 1.0, "storage"], 1.0, "+hotelroom"], ["y", 1.0, "+hotellounge", 1.0, ["x", 1.4, "hotelroom", 1, "suitebath"]]],
@@ -121,11 +143,16 @@ const LODGINGS := {
 
 ## 이보다 좁으면 그 방 구실을 못 해요 (벽을 얇게 하면 한 칸씩 더 넓어져요). 없으면 2 x 2
 const LEAST := {
-	"corridor": Vector2i(1, 1), "bath": Vector2i(1, 2), "suitebath": Vector2i(1, 1), "storage": Vector2i(1, 2), "ward": Vector2i(3, 3), "surgery": Vector2i(3, 3), "scanroom": Vector2i(3, 3),
+	"corridor": Vector2i(1, 1), "bath": Vector2i(1, 2), "suitebath": Vector2i(1, 1), "storage": Vector2i(1, 1), "dressing": Vector2i(1, 1), "ward": Vector2i(3, 3), "surgery": Vector2i(3, 3), "scanroom": Vector2i(3, 3),
 	"erbay": Vector2i(3, 3), "icu": Vector2i(3, 3), "nicu": Vector2i(3, 3), "classroom": Vector2i(3, 4), "living": Vector2i(3, 3), "studio": Vector2i(2, 3), "cubiclehall": Vector2i(3, 3), "waiting": Vector2i(2, 3), "nurse": Vector2i(2, 3),
 }
+## 살림집의 방은 조금 좁아도 돼요
+const SNUG := {"living": Vector2i(2, 2), "bedroom": Vector2i(1, 2), "kidroom": Vector2i(1, 2), "kitchen": Vector2i(1, 2), "dining": Vector2i(1, 2), "office": Vector2i(1, 2),
+	"bath": Vector2i(1, 1), "corridor": Vector2i(1, 1), "laundry": Vector2i(1, 1), "dressing": Vector2i(1, 1), "storage": Vector2i(1, 1)}
+## 욕실을 줄이고 남은 자리에 두는 작은 방
+const CLOSETS: Array[String] = ["laundry", "storage", "dressing"]
 ## 이보다 넓으면 이상한 방 (칸 수)
-const MOST := {"bath": 16, "suitebath": 9, "bedroom": 32, "booth": 24, "viproom": 36, "office": 40, "cookroom": 44, "clinic": 50, "staffroom": 50, "meeting": 50, "storage": 60, "studio": 50, "oneroom": 40, "kitchen": 50,
+const MOST := {"bedroom": 24, "kidroom": 24, "laundry": 12, "dressing": 12, "dining": 30, "booth": 24, "viproom": 36, "office": 40, "cookroom": 44, "clinic": 50, "staffroom": 50, "meeting": 50, "storage": 60, "studio": 50, "oneroom": 40, "kitchen": 30,
 	"linehall": 4000, "linehalf": 2000, "cleanhall": 4000, "yellowbay": 2000, "subfab": 4000, "goodstore": 1200, "rawstore": 1200}
 
 var _rects: Array[Rect2i] = []
@@ -137,6 +164,8 @@ var _hall := ""
 var _pool: Array = []
 var _next := 0
 var _wide := 5
+var _home := false                       # 사람이 사는 층인지
+var _roomy := 0                          # 욕실의 크기: 0 보통, 1 저택이나 큰 건물
 
 
 # ---------------------------------------------------------------- 고르기
@@ -169,23 +198,36 @@ static func plan(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: int, s
 	one._hall = spec.get("hall", "corridor")
 	one._pool = spec.get("rooms", ["storage"])
 	one._wide = int(spec.get("bw", 5))
+	one._home = lives(b, k)
+	one._roomy = int(grand(b) or room.get_area() >= 260 or b["type"] == "castle")
 	var shop: bool = spec.get("core", false)
 	# 층이 하나 오를 때마다 다음 틀로 넘어가요. 틀마다 뒤집고 돌려 보면서 맞는 것을 찾아요
-	for strict: bool in [true, false]:
+	for loose: int in 3:
 		for n in pool.size():
 			var node = pool[(me / 7 + k * 2 + k / pool.size() + n) % pool.size()]
 			if shop:
 				node = ["y", 1, "+corridor", 1.0, ["unit", node]]
 			for way: int in ways:
-				if not one._lay(node, room, way, me + k * 3, strict) or not one._keeps(keep):
+				if not one._lay(node, room, way, me + k * 3, loose) or not one._keeps(keep):
 					continue
-				if one._build(w, rng, room, gaps, shop, keep):
+				if one._build(w, rng, room, gaps, shop, keep, loose):
 					for i in one._rects.size():
 						named.append([one._rects[i], one._kinds[i]])
 						if one._open[i] > 0 and one._unit[i] == 0:
 							public.append(one._rects[i])
 					return true
 	return false
+
+
+## 사람이 사는 층인지: 주택과 아파트, 가게 위의 살림집
+static func lives(b: Dictionary, k: int) -> bool:
+	var type: String = b["type"]
+	return type in ["house", "lodge", "hovel"] or Buildings.TYPES[type].get("plan", "") == "flats" or k > 0 and Interiors.SHOP_FLOORS.has(type) and "oneroom" in Buildings.TYPES[type].get("upper", [])
+
+
+## 저택인지. 욕실이 넓은 집은 드물어요
+static func grand(b: Dictionary) -> bool:
+	return b["type"] in ["house", "lodge"] and int(b["w"]) * int(b["h"]) >= 130
 
 
 static func _pool_of(b: Dictionary, k: int, spec: Dictionary) -> Array:
@@ -195,14 +237,20 @@ static func _pool_of(b: Dictionary, k: int, spec: Dictionary) -> Array:
 	var works := Plants.pool(b, k)
 	if not works.is_empty():
 		return works
-	if type == "house" or type == "lodge":
-		return (UPSTAIRS + (COTTAGE if small < 7 else [])) if k > 0 else ((HOUSE + COTTAGE.slice(0, 2)) if size.x * size.y >= 70 else COTTAGE + HOUSE.slice(4, 6))
+	if type in ["house", "lodge", "hovel"]:
+		if k > 0:
+			return UPSTAIRS
+		if grand(b):
+			return HALLWAY if int(b["roof"]) > 1 else MANSION
+		if int(b["roof"]) > 1:
+			return DOWNSTAIRS + (HALLWAY + HOUSE.slice(6) if small >= 7 else [])
+		return HOUSE + COTTAGE if size.x * size.y >= 48 else COTTAGE + HOUSE.slice(6)
 	var way: String = Buildings.TYPES[type].get("plan", "")
 	if way == "flats" or way == "hall" and k > 0:
 		return _lodgings(type, size)
 	if spec.is_empty():
 		# 가게 위층의 살림집
-		return UPSTAIRS + COTTAGE if k > 0 and Interiors.SHOP_FLOORS.has(type) else []
+		return (HOUSE if small >= 7 else []) + COTTAGE + DOWNSTAIRS if lives(b, k) else []
 	if spec["shape"] == "spine":
 		var big := maxi(size.x, size.y) >= 28 and small >= 10
 		return MEDICAL if big and spec["hall"] in ["waiting", "nurse"] else CORRIDOR
@@ -221,7 +269,7 @@ static func _lodgings(type: String, size: Vector2i) -> Array:
 		var c := ["unit", kinds[(i + 1) % kinds.size()]]
 		var d := ["unit", kinds[(i + 2) % kinds.size()]]
 		if mini(size.x, size.y) >= 10:
-			out.append(["x", 4, "+corridor", 1.0, ["y", 1.0, ["row", wide, ["fy", a], ["fy", c]], 1, "+corridor", 1.0, ["row", wide, d, a]]])
+			out.append(["x", 2, "+corridor", 1.0, ["y", 1.0, ["row", wide, ["fy", a], ["fy", c]], 1, "+corridor", 1.0, ["row", wide, d, a]]])
 			out.append(["y", 1.0, ["x", 5, "+corridor", 1.0, ["row", wide, ["fy", a], ["fy", d]]], 1, "+corridor", 1.0, ["row", wide, c, a, d]])
 		out.append(["y", 1, "+corridor", 1.0, ["row", wide + i % 2, a, c, d]])
 		out.append(["y", 1, "+corridor", 1.0, ["x", 1.0, a, 1.4, c] if mini(size.x, size.y) < 10 else ["x", 1.0, a, 1.3, c, 1.0, d]])
@@ -231,7 +279,7 @@ static func _lodgings(type: String, size: Vector2i) -> Array:
 # ---------------------------------------------------------------- 펼치기
 
 ## 틀을 room에 맞춰 펼쳐요. way의 비트: 1 좌우 뒤집기, 2 위아래 뒤집기, 4 가로세로 바꾸기
-func _lay(node: Variant, room: Rect2i, way: int, first: int, strict: bool) -> bool:
+func _lay(node: Variant, room: Rect2i, way: int, first: int, loose: int) -> bool:
 	_rects.clear()
 	_kinds.clear()
 	_open.clear()
@@ -251,9 +299,11 @@ func _lay(node: Variant, room: Rect2i, way: int, first: int, strict: bool) -> bo
 			q = Rect2i(q.position.y, q.position.x, q.size.y, q.size.x)
 		_rects[i] = Rect2i(room.position + q.position, q.size)
 		var least: Vector2i = LEAST.get(_kinds[i], Vector2i(2, 2))
+		if _home:
+			least = SNUG.get(_kinds[i], least) if loose < 2 else Vector2i.ONE
 		if mini(q.size.x, q.size.y) < least.x or maxi(q.size.x, q.size.y) < least.y:
 			return false
-		if strict and (q.get_area() > int(MOST.get(_kinds[i], 400)) or maxi(q.size.x, q.size.y) > 4 * mini(q.size.x, q.size.y) + 3 and _open[i] == 0):
+		if loose == 0 and (q.get_area() > int(MOST.get(_kinds[i], 400)) or maxi(q.size.x, q.size.y) > 4 * mini(q.size.x, q.size.y) + 3 and _open[i] == 0):
 			return false
 	return true
 
@@ -272,12 +322,10 @@ func _cut(node: Variant, r: Rect2i, unit: int, flip: bool) -> bool:
 		elif id == "*":
 			id = _pool[_next % _pool.size()]
 			_next += 1
-			if id == "bath" and r.get_area() > 16:
-				id = _pool[0]
-		_rects.append(r)
-		_kinds.append(id)
-		_open.append(how)
-		_unit.append(unit)
+		if id in ["bath", "suitebath"] and not _fits(r):
+			_trim(id, r, unit)
+			return true
+		_leaf(id, r, unit, how)
 		return true
 	match node[0]:
 		"unit":
@@ -327,6 +375,45 @@ func _cut(node: Variant, r: Rect2i, unit: int, flip: bool) -> bool:
 	return true
 
 
+func _leaf(id: String, r: Rect2i, unit: int, how := 0) -> void:
+	_rects.append(r)
+	_kinds.append(id)
+	_open.append(how)
+	_unit.append(unit)
+
+
+## 욕실로 알맞은 넓이인지 (벽을 얇게 하면 가로세로 한 칸씩 더 넓어져요)
+func _fits(r: Rect2i) -> bool:
+	var s := mini(r.size.x, r.size.y)
+	var l := maxi(r.size.x, r.size.y)
+	if _roomy > 0:
+		return s <= 2 and l <= 4 or s == 3 and l == 3
+	return s == 1 and l <= 2 or s == 2 and l == 2
+
+
+## 너무 넓은 욕실은 한쪽만 쓰고, 나머지는 벽을 세워 세탁실이나 창고로 써요
+func _trim(id: String, r: Rect2i, unit: int) -> void:
+	var x := r.size.x >= r.size.y
+	var long := maxi(r.size.x, r.size.y)
+	var most := (2 if mini(r.size.x, r.size.y) == 1 else 1) + _roomy
+	var use := mini(most, long - 2)
+	var rest := long - use - 1
+	var far := (_next + _rects.size()) % 2 == 1          # 욕실이 끝 쪽인지
+	var at := rest + 1 if far else 0
+	var other := 0 if far else use + 1
+	var mine := Rect2i(r.position + Vector2i(at, 0), Vector2i(use, r.size.y)) if x else Rect2i(r.position + Vector2i(0, at), Vector2i(r.size.x, use))
+	var left := Rect2i(r.position + Vector2i(other, 0), Vector2i(rest, r.size.y)) if x else Rect2i(r.position + Vector2i(0, other), Vector2i(r.size.x, rest))
+	if _fits(mine):
+		_leaf(id, mine, unit)
+	else:
+		_trim(id, mine, unit)
+	var big := mini(left.size.x, left.size.y) >= 2 and left.get_area() >= 6
+	if _home:
+		_leaf("office" if big else CLOSETS[(_next + _rects.size()) % 3], left, unit)
+	else:
+		_leaf("dressing" if id == "suitebath" else ("staffroom" if big and left.get_area() >= 9 else "storage"), left, unit)
+
+
 func _keeps(keep: Array[Vector2i]) -> bool:
 	for c in keep:
 		var ok := false
@@ -340,7 +427,7 @@ func _keeps(keep: Array[Vector2i]) -> bool:
 # ---------------------------------------------------------------- 벽과 문
 
 ## 방마다 닿을 수 있게 문을 내고, 되면 벽을 세워요
-func _build(w: Sector, rng: RandomNumberGenerator, room: Rect2i, gaps: Dictionary, shop: bool, keep: Array[Vector2i]) -> bool:
+func _build(w: Sector, rng: RandomNumberGenerator, room: Rect2i, gaps: Dictionary, shop: bool, keep: Array[Vector2i], loose := 0) -> bool:
 	var wide := room.size.x
 	var own := PackedInt32Array()            # 칸마다 방 번호. -1 벽, -2 트인 방 사이의 헐린 벽
 	own.resize(room.get_area())
@@ -438,11 +525,13 @@ func _build(w: Sector, rng: RandomNumberGenerator, room: Rect2i, gaps: Dictionar
 				cost -= 1
 			if _kinds[from] in ["bath", "suitebath"] or _kinds[to] == "bath" and _kinds[from] == "kitchen":
 				cost += 6
+			if _kinds[from] in CLOSETS:
+				cost += 5
 			if cost < worth:
 				worth = cost
 				best = Vector2i(from, to)
-		if best.x < 0:
-			return false
+		if best.x < 0 or loose == 0 and _home and worth >= 6:
+			return false                 # 욕실을 거쳐야 하거나, 부엌에서 바로 욕실로 들어가는 집
 		var spots: Array = walls[Vector2i(mini(best.x, best.y), maxi(best.x, best.y))]
 		spots = spots.filter(func(c: Vector2i) -> bool:
 			for k in keep:

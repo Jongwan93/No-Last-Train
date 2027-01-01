@@ -2828,7 +2828,7 @@ func _look_at(cell: Vector2i) -> Dictionary:
 		_looks_of = at
 		_looks = Interiors.looks(world.buildings[_open], at.y)
 		_glows = Interiors.glowing(world.buildings[_open], at.y)
-	return Interiors.LOOKS.get(_looks.get(cell, ""), {})
+	return Wares.look(_looks.get(cell, ""))
 
 
 ## 지금 들어가 있는 층에서 조명이 있는 방들
@@ -4099,7 +4099,9 @@ func _wall_art(cell: Vector2i, col: Color) -> void:
 		var salt := Region._hash(cell.x * 3 + 1, cell.y * 5 + 2)
 		var tint := (paper if look.is_empty() else Color.WHITE).darkened(0.24 if right else 0.0)
 		if not look.is_empty():
-			e = Art.at("in_%s_%d" % [look["wall"], [0, 1, 0, 2, 1, 3, 0, 2][salt & 7]])
+			var made := Wares.wall(look, salt)
+			e = made[0]
+			tint = made[1].darkened(0.24 if right else 0.0)
 		if tall and cell == lift:
 			_m.face(Art.at("lift_open" if cell == lift_open else "lift_shut"), foot, slope, 0.0, 0.0, tint if Interiors.lift_works(b) else tint.darkened(0.35))
 		elif tall:
@@ -4523,10 +4525,11 @@ func _draw_furniture(cell: Vector2i, alpha := 1.0) -> void:
 		var dull := 1.0 if not whole["searched"] or Buildings.FURNITURE[whole["type"]]["loot"] == "" else 0.88
 		Plants.draw(self, cell, root, whole["type"], int(whole["rot"]), Color(dull, dull, dull, alpha))
 		return
-	if Art.ready() and Art.has("f_%s/%d" % [f["type"], rot]):
+	var pic := Wares.art(world, cell, f, rot) if Art.ready() else ""
+	if Art.ready() and Art.has(pic):
 		# 다 뒤진 가구는 조금 어두워요.
 		var tone := 1.0 if not f["searched"] or Buildings.FURNITURE[f["type"]]["loot"] == "" else 0.84
-		_prop_art("f_%s/%d" % [f["type"], rot], _iso_t(cell.x + 0.5, cell.y + 0.5), Color(tone, tone, tone))
+		_prop_art(pic, _iso_t(cell.x + 0.5, cell.y + 0.5), Color(tone, tone, tone))
 		if infants != null and Infants.BEDS.has(f["type"]):
 			infants.draw_in(self, cell, f["type"])
 		return
