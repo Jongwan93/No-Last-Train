@@ -11,7 +11,7 @@ const TINT := {0: ["b8b8b8", 1], 1: ["c4c4c4", 0], 2: ["b8b8b8", 1], 3: ["a8a8a8
 const HUMAN := {"idle": 4, "walk": 12, "run": 12, "bidle": 4, "bwalk": 12, "brun": 12, "swing": 6, "gidle": 4, "gwalk": 12, "grun": 12,
 	"aim": 1, "aiml": 1, "lunge": 4, "air": 1, "climb": 4, "sit": 1, "down": 1,
 	"trip": 8, "knock": 8, "rise": 8, "riseb": 8, "ride": 4, "scoot": 4, "cyca": 4, "cycb": 4, "cycc": 4, "cycd": 4, "horse": 4,
-	"legs0": 8, "legs1": 8, "legs2": 8, "legs3": 8, "yield": 1}
+	"legs0": 8, "legs1": 8, "legs2": 8, "legs3": 8, "yield": 1, "kneel": 10, "rummage": 6}
 ## legs = 겨눈 채 걷는 다리: 앞, 오른쪽 앞, 오른쪽, 오른쪽 뒤. 나머지 넷은 이것을 거꾸로 돌려요. 다리만 쓰고 윗몸은 겨눈 그림을 얹어요
 ## 두 바퀴에 앉은 자세: 32방향이라, 네 장이 8방향 사이를 4로 나눈 방향이에요. 자리는 vehicles.gd의 두 바퀴와 맞춰요 (미터)
 ## seat = 엉덩이 [앞뒤, 높이], hands = [앞뒤, 좌우, 높이], feet = [앞뒤, 좌우, 높이], lean = 숙임
@@ -54,7 +54,7 @@ const TUMBLE := {
 const CHILD := {"idle": 4, "walk": 12, "run": 12, "sit": 1}
 ## 머리 모양은 다리만 굽는 동작이 필요 없어요
 const MOP := {"idle": 4, "walk": 12, "run": 12, "bidle": 4, "bwalk": 12, "brun": 12, "swing": 6, "gidle": 4, "gwalk": 12, "grun": 12,
-	"aim": 1, "aiml": 1, "lunge": 4, "air": 1, "climb": 4, "sit": 1, "down": 1, "yield": 1,
+	"aim": 1, "aiml": 1, "lunge": 4, "air": 1, "climb": 4, "sit": 1, "down": 1, "yield": 1, "kneel": 10, "rummage": 6,
 	"trip": 8, "knock": 8, "rise": 8, "riseb": 8, "ride": 4, "scoot": 4, "cyca": 4, "cycb": 4, "cycc": 4, "cycd": 4, "horse": 4}
 const HAND := {"bidle": 4, "bwalk": 12, "brun": 12}
 const LONG := {"gidle": 4, "gwalk": 12, "grun": 12, "aiml": 1, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}
@@ -106,6 +106,11 @@ const LOOKS := {
 	"victim2": {"anims": FALLEN, "zombie": true, "thin": 0.9, "long": true, "gape": 0.35, "torn": 0.3, "blood": Vector4(1.4, 1, 67, 0), "gore": Vector4(0.45, 0.0, 0, 0)},
 	"vsold": {"anims": FALLEN, "zombie": true, "helmet": true, "vest": true, "gape": 0.3, "torn": 0.15, "blood": Vector4(1.1, 1, 71, 0), "gore": Vector4(0.4, 0.0, 0, 0)},
 	"vburn": {"anims": FALLEN, "zombie": true, "thin": 0.82, "bald": true, "gape": 0.9, "torn": 0.9, "blood": Vector4(0.6, 1, 33, 0), "gore": Vector4(0.9, 0.7, 0, 1.0)},
+	"hathelm": {"anims": MOP, "hat": "helm", "only": true},
+	"hatwide": {"anims": MOP, "hat": "wide", "only": true},
+	"hatknit": {"anims": MOP, "hat": "knit", "only": true},
+	"hatpeak": {"anims": MOP, "hat": "peak", "only": true},
+	"hattall": {"anims": MOP, "hat": "tall", "only": true},
 	"hat": {"anims": HUMAN, "hat": true, "only": true},
 	"h_crop": {"anims": MOP, "mop": "crop", "only": true}, "h_quiff": {"anims": MOP, "mop": "quiff", "only": true}, "h_curl": {"anims": MOP, "mop": "curl", "only": true},
 	"h_shag": {"anims": MOP, "mop": "shag", "only": true}, "h_bob": {"anims": MOP, "mop": "bob", "woman": true, "only": true}, "h_pony": {"anims": MOP, "mop": "pony", "woman": true, "only": true},
@@ -365,25 +370,45 @@ func _knee(hip: Vector3, foot: Vector3, l1: float, l2: float, fwd: Vector3) -> V
 	return hip + dir * x + (fwd - dir * fwd.dot(dir)).normalized() * h
 
 
+## 발이 땅을 떠나 다시 딛기까지의 열쇠 자세: [때, 앞뒤, 높이, 발끝 들림]. 처음과 끝은 디딘 발의 끝과 처음이에요
+const WALK_SWING := [[0.0, -0.42, 0.1, -0.75], [0.22, -0.33, 0.185, -0.85], [0.5, 0.02, 0.13, -0.3], [0.78, 0.36, 0.085, 0.2], [1.0, 0.38, 0.0, 0.32]]
+const RUN_SWING := [[0.0, -0.48, 0.13, -0.95], [0.16, -0.55, 0.34, -1.45], [0.38, -0.27, 0.47, -1.35], [0.6, 0.13, 0.38, -0.6], [0.82, 0.41, 0.16, 0.0], [1.0, 0.32, 0.0, 0.1]]
+
+
+## 열쇠 자세들 사이를 매끈하게 이어요
+func _between(keys: Array, k: float) -> Array:
+	var j := 1
+	while j < keys.size() - 1 and keys[j][0] < k:
+		j += 1
+	var a: Array = keys[j - 1]
+	var b: Array = keys[j]
+	var before: Array = keys[maxi(0, j - 2)]
+	var after: Array = keys[mini(keys.size() - 1, j + 1)]
+	var span: float = b[0] - a[0]
+	var out: Array = []
+	for c in range(1, a.size()):
+		out.append(cubic_interpolate_in_time(a[c], b[c], before[c], after[c], k - a[0], span, before[0] - a[0], after[0] - a[0]))
+	return out
+
+
 ## 산 사람의 걸음: 뒤꿈치부터 딛고, 발바닥으로 구르고, 발끝으로 밀어요. [앞뒤, 높이, 발끝 들림]
+## 디딘 발은 뒤로 고르게 밀려나요. 0.8미터를 한 바퀴의 0.42 동안 딛어서 한 바퀴에 1.9미터를 가요 (gait.gd의 WALK)
 func _stride(p: float) -> Array:
 	p = fposmod(p, 1.0)
-	if p < 0.6:
-		var up := smoothstep(0.36, 0.6, p)
-		return [lerpf(0.33, -0.33, p / 0.6), up * 0.075, 0.34 * (1.0 - smoothstep(0.0, 0.12, p)) - 0.62 * up]
-	var k := (p - 0.6) / 0.4
-	var ease := k * k * (3.0 - 2.0 * k)
-	return [lerpf(-0.33, 0.33, ease), lerpf(0.075, 0.0, k) + sin(pow(k, 0.8) * PI) * 0.055, lerpf(-0.62, 0.34, smoothstep(0.1, 0.8, k))]
+	if p < 0.42:
+		var up := smoothstep(0.24, 0.42, p)
+		return [lerpf(0.38, -0.42, p / 0.42), up * 0.1, 0.32 * (1.0 - smoothstep(0.0, 0.09, p)) - 0.75 * up]
+	return _between(WALK_SWING, (p - 0.42) / 0.58)
 
 
-## 달음박질: 짧게 딛고 길게 떠요. 뒤로 찬 발은 엉덩이 가까이 접혀 올라가요
+## 달음박질: 짧게 딛고 길게 떠요. 뒤로 찬 발은 엉덩이 가까이 접혔다가 무릎부터 앞으로 나와요
+## 0.8미터를 한 바퀴의 0.25 동안 딛어서 한 바퀴에 3.2미터를 가요 (gait.gd의 RUN)
 func _sprint(p: float) -> Array:
 	p = fposmod(p, 1.0)
-	if p < 0.36:
-		var up := smoothstep(0.16, 0.36, p)
-		return [lerpf(0.27, -0.45, p / 0.36), up * 0.12, 0.1 * (1.0 - smoothstep(0.0, 0.1, p)) - 0.85 * up]
-	var k := (p - 0.36) / 0.64
-	return [lerpf(-0.45, 0.27, smoothstep(0.02, 0.92, k)) + 0.16 * sin(k * PI) * smoothstep(0.4, 0.75, k), lerpf(0.12, 0.0, k) + sin(pow(k, 0.72) * PI) * 0.33, lerpf(-1.35, 0.1, smoothstep(0.15, 0.9, k))]
+	if p < 0.25:
+		var up := smoothstep(0.1, 0.25, p)
+		return [lerpf(0.32, -0.48, p / 0.25), up * 0.13, 0.1 * (1.0 - smoothstep(0.0, 0.07, p)) - 0.95 * up]
+	return _between(RUN_SWING, (p - 0.25) / 0.75)
 
 
 ## 걸을 때 발의 자리: [앞뒤, 높이, 발끝 들림]
@@ -438,12 +463,12 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	if kind.begins_with("legs"):
 		go = int(kind.right(1)) * PI * 0.25
 		# 옆으로는 발이 엇갈리지 않게 보폭을 줄이고 다리를 벌려요
-		var far := Vector2(cos(go) * 0.25, sin(go) * 0.13).length()
-		fl = _step(t, far, 0.08); fr = _step(t + 0.5, far, 0.08)
+		var far := Vector2(cos(go) * 0.38, sin(go) * 0.2).length()
+		fl = _step(t, far, 0.1); fr = _step(t + 0.5, far, 0.1)
 		fl[2] *= cos(go); fr[2] *= cos(go)
-		go = atan2(sin(go) * 0.13, cos(go) * 0.25)
+		go = atan2(sin(go) * 0.2, cos(go) * 0.38)
 		spread = 0.105 + 0.03 * absf(sin(go))
-		lean = 0.08; twist = 0.25; bob = -0.045 + 0.018 * cos(ph * 2.0)
+		lean = 0.08; twist = 0.25; bob = -0.06 - 0.02 * cos(ph * 2.0)      # iso_view.gd의 _person_art가 윗몸을 여기에 맞춰요
 		ar = [1.42, -0.22, 0.1]; al = [1.35, -0.45, 0.35]
 	match kind:
 		"idle":
@@ -460,8 +485,8 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 			al = [-0.45 * cos(ph), 0.14, 0.35]; ar = [0.45 * cos(ph), 0.14, 0.35]
 			if fine:
 				fl = _stride(t); fr = _stride(t + 0.5); spread = 0.072; sway = sin(ph)
-				lean = 0.055; bob = -0.04 - 0.02 * cos(ph * 2.0 - 0.3); twist = 0.17 * cos(ph)
-				al = [0.06 - 0.5 * cos(ph - 0.15), 0.11, 0.3 + 0.16 * maxf(0.0, -cos(ph - 0.4))]; ar = [0.06 + 0.5 * cos(ph - 0.15), 0.11, 0.3 + 0.16 * maxf(0.0, cos(ph - 0.4))]
+				lean = 0.07; bob = -0.046 - 0.036 * cos(ph * 2.0 + 0.2); twist = 0.2 * cos(ph)
+				al = [0.02 - 0.47 * cos(ph - 0.15), 0.11, 0.32 + 0.3 * maxf(0.0, -cos(ph - 0.4))]; ar = [0.02 + 0.47 * cos(ph - 0.15), 0.11, 0.32 + 0.3 * maxf(0.0, cos(ph - 0.4))]
 				head = Vector3(0.03, 0.0, 0)
 		"run":
 			fl = _step(t, 0.42, 0.26); fr = _step(t + 0.5, 0.42, 0.26)
@@ -469,9 +494,10 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 			al = [-0.85 * cos(ph), 0.16, 1.35]; ar = [0.85 * cos(ph), 0.16, 1.35]
 			if fine:
 				fl = _sprint(t); fr = _sprint(t + 0.5); spread = 0.066; sway = 0.5 * sin(ph)
-				lean = 0.22; bob = -0.045 - 0.042 * cos(ph * 2.0 - 2.2); twist = 0.26 * cos(ph)
-				al = [0.02 - 0.95 * cos(ph - 0.1), 0.1, 1.5 + 0.25 * cos(ph)]; ar = [0.02 + 0.95 * cos(ph - 0.1), 0.1, 1.5 - 0.25 * cos(ph)]
-				head = Vector3(0.06, 0.0, 0)
+				# 디딜 때 몸이 내려앉고, 두 발이 다 뜬 동안 솟아요. 팔은 팔꿈치를 접은 채 앞으로는 짧게, 뒤로는 길게 쳐요
+				lean = 0.2; bob = -0.07 - 0.05 * cos(ph * 2.0 - 1.7); twist = 0.24 * cos(ph - 0.2)
+				al = [-0.12 - 0.78 * cos(ph - 0.25), 0.13, 1.62 - 0.3 * cos(ph - 0.25)]; ar = [-0.12 + 0.78 * cos(ph - 0.25), 0.13, 1.62 + 0.3 * cos(ph - 0.25)]
+				head = Vector3(0.1, 0.0, 0)
 		"swing":
 			# 어깨 뒤로 젖혔다가 앞으로 내려쳐요
 			var k := smoothstep(0.0, 0.55, t)
@@ -486,6 +512,22 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		"sit":
 			fl = [0.24, 0.12, 0.0]; fr = [0.2, 0.12, 0.0]; lean = 0.3; bob = -0.3
 			al = [1.05, 0.1, 0.25]; ar = [1.05, 0.1, 0.25]
+		"kneel":
+			# 한쪽 무릎을 꿇고 앉아서 두 손으로 뒤져요. 앞의 세 장은 앉는 동안이고, 나머지 일곱 장이 되풀이돼요
+			var i := roundi(t * 10.0)
+			var k := smoothstep(0.0, 1.0, minf(1.0, (i + 1) / 4.0))
+			var w := (i - 3) / 7.0 * TAU if i >= 3 else 0.0
+			fl = [lerpf(0.1, 0.27, k), 0.0, 0.0]; fr = [lerpf(-0.06, -0.36, k), lerpf(0.0, 0.03, k), lerpf(0.0, -1.05, k)]
+			lean = lerpf(0.12, 0.98, k) + 0.03 * sin(w); bob = lerpf(-0.02, -0.43, k); spread = lerpf(0.09, 0.105, k); twist = 0.16 * sin(w) * k
+			al = [lerpf(0.2, 1.3, k) + 0.16 * sin(w), 0.02, lerpf(0.3, 0.32, k) + 0.2 * cos(w)]
+			ar = [lerpf(0.2, 1.22, k) + 0.2 * sin(w + 2.4), 0.02, lerpf(0.3, 0.36, k) + 0.26 * cos(w + 2.4)]
+			head = Vector3(lerpf(0.1, 0.34, k), 0.06 * sin(w), 0)
+		"rummage":
+			# 서서 서랍과 선반을 뒤져요
+			fl = [0.09, 0.0, 0.0]; fr = [-0.07, 0.0, 0.0]; spread = 0.1; sway = 0.3 * sin(ph)
+			lean = 0.3 + 0.03 * sin(ph); bob = -0.035; twist = 0.14 * sin(ph)
+			al = [0.85 + 0.2 * sin(ph), 0.02, 0.62 - 0.3 * sin(ph)]; ar = [0.8 - 0.22 * sin(ph + 0.5), 0.02, 0.66 + 0.3 * sin(ph + 0.5)]
+			head = Vector3(0.3, 0.05 * sin(ph), 0)
 		"yield":
 			fl = [-0.38, 0.03, -1.1]; fr = [-0.4, 0.03, -1.1]; lean = 0.03; bob = -0.4; spread = 0.12
 			al = [2.75, 0.34, 0.75]; ar = [2.7, 0.36, 0.8]; head = Vector3(0.22, 0.05, 0)
@@ -741,7 +783,9 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	if look.get("beard", false):
 		_bone(hc - hd * 0.07 + hf * 0.05 - s * 0.03, 0.036, hc - hd * 0.07 + hf * 0.05 + s * 0.03, 0.036, 4, 0.03, 0.0)
 		_bone(hc - hd * 0.09 + hf * 0.065, 0.034, hc - hd * 0.16 + hf * 0.07, 0.016, 4, 0.03, 0.0)
-	if look.get("hat", false):
+	if look.get("hat", false) is String:
+		_hat(look["hat"], hc, hd, hf, s)
+	elif look.get("hat", false):
 		_bone(hc + hd * 0.062 - hf * 0.012 - s * 0.01, 0.104, hc + hd * 0.062 - hf * 0.012 + s * 0.01, 0.104, 10, 0.02, 43.0)
 		_bone(hc + hd * 0.052 + hf * 0.1 - s * 0.045, 0.016, hc + hd * 0.052 + hf * 0.1 + s * 0.045, 0.016, 10, 0.05, 43.0)
 		_bone(hc + hd * 0.046 + hf * 0.13 - s * 0.03, 0.012, hc + hd * 0.046 + hf * 0.13 + s * 0.03, 0.012, 10, 0.05, 43.0)
@@ -772,7 +816,7 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 		var d2: Vector3 = (-ut * cos(a2) + fc * sin(a2) + st * side * (arm[1] * 0.3)).normalized()
 		var el := sh + d1 * 0.28 * reach
 		var wr := el + d2 * 0.235 * reach
-		if (zombie or TUMBLE.has(kind) and fell == 0.0) and not kind in ["down", "back", "curl"]:
+		if (zombie or kind == "kneel" or TUMBLE.has(kind) and fell == 0.0) and not kind in ["down", "back", "curl"]:
 			# 손이 땅을 뚫지 않게
 			wr.y = maxf(wr.y, 0.1 if not half else 0.05)
 			el.y = maxf(el.y, 0.07)
@@ -899,7 +943,7 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 
 	if fell != 0.0:
 		_tip(f, fell)
-	if TUMBLE.has(kind):
+	if TUMBLE.has(kind) or kind == "kneel":
 		for one: Array in _prims:      # 바닥을 뚫지 않게
 			one[0].y = maxf(one[0].y, one[1] * 0.8)
 			one[2].y = maxf(one[2].y, one[3] * 0.8)
@@ -910,6 +954,34 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	if kind == "down":
 		_chest_front = Vector3.ZERO      # 엎드려 있어서 가슴이 안 보여요
 		_lay(f, s)
+
+
+## 야구모자 말고 다른 모자들. helm 안전모와 철모, wide 밀짚모자, knit 비니와 털모자, peak 정모, tall 조리모
+func _hat(shape: String, hc: Vector3, hd: Vector3, hf: Vector3, s: Vector3) -> void:
+	match shape:
+		"helm":
+			_bone(hc + hd * 0.058 - hf * 0.012 - s * 0.012, 0.113, hc + hd * 0.058 - hf * 0.012 + s * 0.012, 0.113, 10, 0.02, 43.0)
+			_bone(hc + hd * 0.02 - hf * 0.05 - s * 0.05, 0.07, hc + hd * 0.02 - hf * 0.05 + s * 0.05, 0.07, 10, 0.03, 43.0)
+			_bone(hc + hd * 0.045 + hf * 0.1 - s * 0.05, 0.014, hc + hd * 0.045 + hf * 0.1 + s * 0.05, 0.014, 10, 0.03, 43.0)
+		"wide":
+			_bone(hc + hd * 0.066 - hf * 0.01 - s * 0.006, 0.1, hc + hd * 0.1 - hf * 0.01 + s * 0.006, 0.086, 10, 0.02)
+			for ring: Array in [[0.122, 12, 0.034, 0.056], [0.158, 16, 0.026, 0.049]]:      # 챙
+				for i: int in ring[1]:
+					var a: float = i * TAU / ring[1]
+					var b: float = (i + 1) * TAU / ring[1]
+					_bone(hc + hd * ring[3] + (hf * cos(a) + s * sin(a)) * ring[0], ring[2], hc + hd * ring[3] + (hf * cos(b) + s * sin(b)) * ring[0], ring[2], 10, 0.008)
+		"knit":
+			_bone(hc + hd * 0.056 - hf * 0.014 - s * 0.006, 0.105, hc + hd * 0.072 - hf * 0.018 + s * 0.006, 0.101, 10, 0.03)
+			_bone(hc + hd * 0.02 - hf * 0.045 - s * 0.045, 0.068, hc + hd * 0.02 - hf * 0.045 + s * 0.045, 0.068, 10, 0.03)
+		"peak":
+			_bone(hc + hd * 0.05 - hf * 0.012 - s * 0.008, 0.101, hc + hd * 0.05 - hf * 0.012 + s * 0.008, 0.101, 10, 0.02, 43.0)
+			_bone(hc + hd * 0.118 - hf * 0.03 - s * 0.05, 0.062, hc + hd * 0.126 + hf * 0.03 + s * 0.05, 0.062, 10, 0.04, 43.0)
+			_bone(hc + hd * 0.118 - hf * 0.03 + s * 0.05, 0.062, hc + hd * 0.126 + hf * 0.03 - s * 0.05, 0.062, 10, 0.04, 43.0)
+			_bone(hc + hd * 0.04 + hf * 0.098 - s * 0.042, 0.013, hc + hd * 0.04 + hf * 0.098 + s * 0.042, 0.013, 10, 0.03, 43.0)
+			_bone(hc + hd * 0.03 + hf * 0.12 - s * 0.022, 0.01, hc + hd * 0.03 + hf * 0.12 + s * 0.022, 0.01, 10, 0.03, 43.0)
+		"tall":
+			_bone(hc + hd * 0.055 - hf * 0.012, 0.1, hc + hd * 0.13 - hf * 0.014, 0.088, 10, 0.02)
+			_bone(hc + hd * 0.17 - hf * 0.02 - s * 0.03, 0.085, hc + hd * 0.17 - hf * 0.02 + s * 0.03, 0.085, 10, 0.05)
 
 
 ## 산 사람의 몸. 무늬 번호 30 윗옷의 몸통, 31 소매, 32 허벅지, 33 정강이, 35 신발, 36 밑창, 40 얼굴, 41 목과 귀, 42 손, 43 모자, 44 머리카락

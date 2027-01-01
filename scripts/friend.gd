@@ -174,10 +174,7 @@ func _step(delta: float, goal: Vector2, speed: float) -> void:
 		return
 	var step := WorldMap.steer(self, to, delta) * minf(speed * (0.6 if health < 28.0 else 1.0) * delta, to.length())
 	var before := position
-	if world.can_stand(position + Vector2(step.x, 0), RADIUS, 0):
-		position.x += step.x
-	if world.can_stand(position + Vector2(0, step.y), RADIUS, 0):
-		position.y += step.y
+	position = world.tread(position, step, RADIUS, 0)
 	if position != before:
 		Gait.step(self, position - before, delta)
 	elif position.distance_to(player.position) > 900.0 and not stay:

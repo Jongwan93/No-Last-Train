@@ -251,9 +251,9 @@ const TYPES := {
 		"roof": Color("7a8f5a"), "wall": Color("c2c2a0"), "floor": Color("8f8f84")},
 	"beachshop": {"name": "해변 가게", "sign": true, "split": 2, "rooms": ["market", "eatroom"],
 		"roof": Color("4a8a94"), "wall": Color("e0d4b0"), "floor": Color("a8956c")},
-	"hovel": {"name": "낡은 집", "rooms": ["studio", "bedroom"], "floors": [1, 1], "low": true, "pitched": true, "skin": "siding",
+	"hovel": {"name": "낡은 집", "rooms": ["living", "kitchen", "bedroom"], "floors": [1, 1], "low": true, "pitched": true, "skin": "siding",
 		"roof": Color("4e4438"), "wall": Color("7d7464"), "floor": Color("6a5644")},
-	"lodge": {"name": "산장", "sign": true, "split": 1, "rooms": ["studio", "bedroom", "workshop"], "upper": ["bedroom", "bedroom"], "floors": [2, 2], "pitched": true, "skin": "siding",
+	"lodge": {"name": "산장", "sign": true, "split": 1, "rooms": ["living", "kitchen", "bedroom", "workshop"], "upper": ["bedroom", "bedroom"], "floors": [2, 2], "pitched": true, "skin": "siding",
 		"roof": Color("5a4030"), "wall": Color("8a6a48"), "floor": Color("6f5238")},
 	"police": {"name": "경찰서", "sign": true, "bath": true, "rooms": ["office", "armsroom", "cells", "office", "armsroom"], "upper": ["office", "office", "dorm"], "floors": [2, 3],
 		"roof": Color("3a4f78"), "wall": Color("aab4c4"), "floor": Color("6a707c")},
@@ -482,6 +482,8 @@ static func plan_floor(w: Sector, rng: RandomNumberGenerator, b: Dictionary, k: 
 		w.set_tile(stair_down(b, k), "v")
 	var notes: Array = []
 	for e in named:
+		if e[1] == "bath" and not Layouts.lives(b, k):
+			e[1] = "restroom"                # 가게와 사무실의 화장실에는 욕조가 없어요
 		if e[1] == "casinohall":
 			Themes.casino(w, rng, r, e[0], gaps)
 		elif type == "carrier" and k == 0 and e[1] == "hangarhall":
@@ -530,9 +532,8 @@ static func _name_rooms(rng: RandomNumberGenerator, b: Dictionary, k: int, flats
 		var kind: String = kinds[i % kinds.size()]
 		if bath and i == rooms.size() - 1:
 			kind = "bath"
-		elif type == "house" and k == 0 and int(b["roof"]) == 1 and plain <= 2:
-			# 방이 적은 집: 거실 겸 부엌 하나에 침실 하나, 단칸방이면 침대까지 한 방에 둬요.
-			kind = "bedroom" if i == 1 else ("studio" if plain == 2 else "oneroom")
+		elif type == "house" and plain == 1:
+			kind = "storage"             # 한 칸짜리는 사람이 사는 집이 아니라 헛간이에요
 		named.append([rooms[i], kind])
 
 
@@ -852,7 +853,8 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 			if rng.randf() < 0.3:
 				items["bandage"] = 1
 			if rng.randf() < 0.45:
-				items["a:" + _pick(rng, ["scarf", "cargo", "gloves", "sneakers", "schoolbag", "glasses", "watch", "leatherpants", "hikebag", "jeans", "raincoat"], [5, 4, 3, 3, 3, 3, 4, 1, 1, 2, 3])] = 1
+				items["a:" + _pick(rng, ["scarf", "cargo", "gloves", "sneakers", "schoolbag", "glasses", "watch", "leatherpants", "hikebag", "jeans", "raincoat",
+					"flannel", "hoodie", "darkhood", "beanie", "blazer", "waistcoat", "dresspants", "dressshoes", "tracktop", "trackpants", "strawhat", "bibs", "rubberboots"], [5, 4, 3, 3, 3, 3, 4, 1, 1, 2, 3, 2, 2, 1, 2, 1, 1, 2, 2, 1, 1, 1, 1, 1])] = 1
 		"books":
 			# 책장: 기술 경험치를 주는 책이나, 탈것 교본이 나와요.
 			var r := rng.randf()
@@ -914,7 +916,7 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 			if rng.randf() < 0.2:
 				items["money"] = rng.randi_range(3, 20)
 			if rng.randf() < 0.35:
-				items["a:" + _pick(rng, ["pads", "shinguard", "gloves", "sneakers", "schoolbag", "watch"], [3, 3, 2, 2, 2, 2])] = 1
+				items["a:" + _pick(rng, ["pads", "shinguard", "gloves", "sneakers", "schoolbag", "watch", "guardshirt", "guardcap", "slacks", "scrubs", "scrubpants", "labcoat", "chefcoat", "chefpants", "toque", "courier", "couriercap", "leotard"], [6, 6, 4, 4, 4, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])] = 1
 		"guns":
 			# 경찰서 총기함: 탄약은 흔하고 총은 가끔
 			if rng.randf() < 0.7:
@@ -929,7 +931,7 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 			elif r < 0.42:
 				items["a:vest"] = 1
 			if rng.randf() < 0.25:
-				items["a:" + _pick(rng, ["pads", "shinguard", "gasmask"], [2, 2, 1])] = 1
+				items["a:" + _pick(rng, ["pads", "shinguard", "gasmask", "policeshirt", "policecap", "huntvest", "huntcap"], [4, 4, 2, 2, 2, 1, 1])] = 1
 		"arms":
 			if rng.randf() < 0.6:
 				items["ammo:rifle"] = rng.randi_range(4, 10)
@@ -943,14 +945,14 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 			elif r < 0.38:
 				items["a:vest"] = 1
 			if rng.randf() < 0.45:
-				items["a:" + _pick(rng, ["armyhelmet", "armyboots", "armybag", "gasmask", "goggles"], [2, 4, 1, 2, 2])] = 1
+				items["a:" + _pick(rng, ["armyhelmet", "armyboots", "armybag", "gasmask", "goggles", "fatigues", "camopants", "fieldcap"], [2, 4, 1, 2, 2, 2, 2, 2])] = 1
 		"fire":
 			if rng.randf() < 0.3:
 				items["w:hatchet"] = 1
 			if rng.randf() < 0.25:
 				items["a:hardhat"] = 1
 			if rng.randf() < 0.3:
-				items["a:" + _pick(rng, ["gasmask", "workboots", "gloves"], [1, 2, 2])] = 1
+				items["a:" + _pick(rng, ["gasmask", "workboots", "gloves", "firecoat", "firepants", "fireboots", "firehelmet"], [1, 2, 2, 2, 2, 2, 2])] = 1
 			if rng.randf() < 0.5:
 				items["bandage"] = rng.randi_range(1, 2)
 		"tools":
@@ -963,7 +965,7 @@ static func roll(rng: RandomNumberGenerator, kind: String, far: float) -> Dictio
 			if rng.randf() < 0.08:
 				items["w:pipe"] = 1
 			if rng.randf() < 0.3:
-				items["a:" + _pick(rng, ["hardhat", "goggles", "dustmask", "gloves", "workboots", "cargo"], [2, 2, 3, 3, 2, 2])] = 1
+				items["a:" + _pick(rng, ["hardhat", "goggles", "dustmask", "gloves", "workboots", "cargo", "safetyvest", "overalls", "overallpants", "linejacket"], [2, 2, 3, 3, 2, 2, 1, 1, 1, 1])] = 1
 		"cargo":
 			var pick: String = ["food", "plank", "scrap", "bandage", "fuel"][rng.randi_range(0, 4)]
 			items[pick] = 1 if pick == "fuel" else rng.randi_range(2, 4) + bonus

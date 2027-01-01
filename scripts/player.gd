@@ -268,6 +268,9 @@ var rig: Rig = null
 var hauling := {}                  # 두 팔에 안고 옮기는 가구 (movers.gd)
 var _stair := Vector2i(-1, -1)    # 지금 밟고 있는 계단 칸
 var _stair_from := Vector2.ZERO   # 그 계단에 들어선 쪽
+var _stair_out := Vector2i.ZERO    # 층을 바꾼 뒤 저절로 걸어 나오는 쪽 (계단의 앞)
+var _stair_done_at := Vector2i(-1, -1)
+var _stair_hold := false          # 방금 나왔어요. 누르던 글쇠를 놓거나 돌아서야 다시 계단에 들어서요
 var _stair_done := false          # 이 계단으로 벌써 층을 바꿨는지 (칸에서 나갔다 와야 다시 움직여요)
 var _rise := 0.0                  # 계단을 밟아서 지금 층 바닥보다 얼마나 높은지
 var _fall := 0.0                  # 떨어져서 다칠 정도
@@ -328,6 +331,12 @@ var skills := {}                  # 배운 기술 id → true
 
 var swing_t := 0.0                # 휘두르거나 미는 동작이 남은 시간
 var swing_kind := ""              # "hit" 또는 "shove"
+var swing_len := 0.22             # 그 동작이 다 해서 걸리는 시간
+var rooted := false               # 치는 동안 발을 디디고 서 있는지
+var stoop := ""                   # 뒤지는 자세: "kneel" 무릎을 꿇고 바닥의 것을, "rummage" 서서 서랍과 선반을
+var stoop_t := 0.0                # 0 = 서 있음, 1 = 다 앉음
+var _stoop_w := 0.0               # 손을 놀린 시간
+var _stoop_as := "rummage"
 var _act_cooldown := 0.0
 var in_safe_zone := false
 var storms: Storms = null          # 태풍, 홍수, 눈보라 (storms.gd)
@@ -336,6 +345,8 @@ var _snow_told := false
 var hurt_flash := 0.0             # 맞았을 때 잠깐 붉어지는 시간
 var exhausted := false
 var sprinting := false
+var edging := false                # 좁은 틈을 몸을 옆으로 돌려 지나가는 중
+var _edge_t := 0.0
 var facing := Vector2i.DOWN
 var hint := ""
 
@@ -470,6 +481,7 @@ func _process(delta: float) -> void:
 		var a := _find_action()
 		hint = a.get("hint", "")
 		_search(delta)
+		_bend(delta)
 		_look_around()
 		if hint == "":
 			if not hauling.is_empty():
@@ -1100,9 +1112,28 @@ func _move(delta: float) -> void:
 	# 키 입력은 화면 기준이에요 (W = 화면 위쪽).
 	var inp := _input_dir()
 
+	if swinging() and _stair_out == Vector2i.ZERO and not glide:
+		# 치는 동안에는 발을 디디고 서요. 걸으면서 휘두르지 않아요
+		inp = Vector2.ZERO
+		_pace = Vector2.ZERO
 	moving = inp != Vector2.ZERO
 	# 화면 방향을 지도 방향으로 바꿔요. 지도가 45도 돌아가 보이기 때문이에요.
 	var dir := Vector2(inp.x + inp.y, inp.y - inp.x)
+	if _stair_out != Vector2i.ZERO:
+		# 계단 칸을 나와서 앞 칸에 다 설 때까지
+		var here := world.cell_of(position)
+		var over := here - _stair_out
+		if is_stair(here) or _stair_done_at == over and (position - world.center_of(over)).dot(Vector2(_stair_out)) < WorldMap.TILE * 0.82 and _can_step(position + Vector2(_stair_out) * 2.0):
+			if is_stair(here):
+				_stair_done_at = here
+			dir = Vector2(_stair_out)              # 다 올랐거나 내려왔어요. 계단 앞까지 걸어 나와요
+			inp = Vector2(dir.x - dir.y, dir.x + dir.y).normalized()
+			moving = true
+		else:
+			_stair_out = Vector2i.ZERO
+			_stair_hold = true
+	elif _stair_hold and (not moving or not _at_stair(dir)):
+		_stair_hold = false
 	# 오른쪽 버튼을 누르고 있으면 조준: 걷는 방향과 상관없이 마우스 쪽을 바라봐요.
 	aiming = Keys.down(Keys.AIM) and (aiming or not mouse_busy) and not dead
 	if not aiming:
@@ -1116,7 +1147,7 @@ func _move(delta: float) -> void:
 			aim_time = minf(aim_time, hold_secs(gun(gun_in_hand())))
 		look = Vector2(aim.x - aim.y, aim.x + aim.y).normalized()
 		facing = Vector2i(signi(roundi(aim.x)), 0) if absf(aim.x) >= absf(aim.y) else Vector2i(0, signi(roundi(aim.y)))
-	elif moving:
+	elif moving and not edging and swing_t <= 0.0:
 		look = inp
 
 	var load := load_ratio()
@@ -1125,7 +1156,13 @@ func _move(delta: float) -> void:
 	var mire := world.mire(position) if level == 0 and lift < 0.2 else 1.0
 	if level == 0 and not world.snares.is_empty():
 		mire *= Snares.drag(world, position)
-	sprinting = moving and hauling.is_empty() and not aiming and not exhausted and load <= 1.0 and legs < 0.6 and mire > 0.72 and Keys.down(KEY_SHIFT)
+	_edge_t = EDGE_HOLD if moving and level == 0 and not glide and world.pinched(position) else _edge_t - delta
+	edging = moving and _edge_t > 0.0 and hauling.is_empty()
+	if edging and not aiming:
+		# 어깨를 틈 쪽으로 돌려요. 보던 쪽에서 덜 도는 쪽으로
+		var side := Vector2(-inp.y, inp.x)
+		look = side if side.dot(look) >= 0.0 else -side
+	sprinting = moving and not edging and hauling.is_empty() and not aiming and not exhausted and load <= 1.0 and legs < 0.6 and mire > 0.72 and Keys.down(KEY_SHIFT)
 	var sprint_speed := SPRINT_SPEED * perk_f("sprint_speed", 1.0) * lerpf(1.0, 0.75, clampf((load - 0.5) / 0.5, 0.0, 1.0))
 	var speed := sprint_speed if sprinting else WALK_SPEED
 	if not hauling.is_empty():
@@ -1139,6 +1176,8 @@ func _move(delta: float) -> void:
 		building = false
 	if world.relief != null and level == 0:
 		speed *= world.relief.pace(position, dir)      # 산길의 오르막
+	if edging:
+		speed *= EDGE_WALK
 	if _stair.x >= 0 and not _stair_done:
 		speed *= 0.95 if has_skill("climber") else STAIR_WALK
 	if not aiming:
@@ -1148,21 +1187,35 @@ func _move(delta: float) -> void:
 	if not moving and _pace.length() < 8.0:
 		_pace = Vector2.ZERO
 	var step := _pace * delta
+	if moving:
+		step += _line_up(dir, speed * delta)
 
 	# 가로와 세로를 따로 시도해서, 벽에 비스듬히 닿아도 미끄러지듯 움직여요.
 	var before := position
 	var blocked_x := false
 	var blocked_y := false
-	if step.x != 0.0:
-		if _can_step(position + Vector2(step.x, 0)):
-			position.x += step.x
-		else:
-			blocked_x = true
-	if step.y != 0.0:
-		if _can_step(position + Vector2(0, step.y)):
-			position.y += step.y
-		else:
-			blocked_y = true
+	if level == 0 and step != Vector2.ZERO:
+		step = world.skirt(position, step, RADIUS)
+	if step != Vector2.ZERO and _can_step(position + step):
+		position += step
+	else:
+		if step.x != 0.0:
+			if _can_step(position + Vector2(step.x, 0)):
+				position.x += step.x
+			else:
+				blocked_x = true
+		if step.y != 0.0:
+			if _can_step(position + Vector2(0, step.y)):
+				position.y += step.y
+			else:
+				blocked_y = true
+	if moving and level == 0 and hauling.is_empty() and position.distance_to(before) < speed * delta * 0.3:
+		# 똑바로는 못 들어가는 틈이에요. 몸을 모로 세우면 지나갈 수 있는지 봐요
+		var slip := _slip(dir.normalized(), speed * delta * (1.0 if edging else EDGE_WALK))
+		if slip != Vector2.ZERO:
+			position += slip
+			blocked_x = false
+			blocked_y = false
 	if blocked_x:
 		_pace.x = 0.0
 	if blocked_y:
@@ -1222,10 +1275,12 @@ func _move(delta: float) -> void:
 
 
 ## 그 자리로 걸어갈 수 있는지. 계단도 밟고, 옥상 끝에서는 막히지 않고 떨어져요. 막는 것은 벽과 더 높은 건물뿐이에요.
-func _can_step(pos: Vector2) -> bool:
+func _can_step(pos: Vector2, girth := RADIUS) -> bool:
+	if not _stair_clear(pos):
+		return false
 	for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		var c := world.cell_of(pos + off * RADIUS)
-		if world.walkable(c, level):
+		var c := world.cell_of(pos + off * girth)
+		if world.walkable(c, level) or level == 0 and world.beside(c, pos, girth):
 			continue
 		if level == 0:
 			var t := world.tile_at(c)
@@ -1237,7 +1292,75 @@ func _can_step(pos: Vector2) -> bool:
 			return false
 		elif level == 1 and world.deck_at(world.cell_of(position)) in range(Highway.LIP, Highway.TORN):      # 고가의 난간
 			return false
-	return world._clear_of_walls(pos, RADIUS) if level == 0 else level != 1 or Loft.clear(world, pos, RADIUS)
+	return world._clear_of_walls(pos, girth) if level == 0 else level != 1 or Loft.clear(world, pos, girth)
+
+
+const SLIM := 7.0                  # 몸을 모로 세웠을 때의 반지름
+const EDGE_WALK := 0.42            # 옆걸음의 빠르기
+const EDGE_HOLD := 0.14
+
+## 몸을 모로 세우고 앞의 틈으로 밀어 넣는 한 걸음. 틈이 아니라 벽이면 ZERO
+func _slip(way: Vector2, far: float) -> Vector2:
+	var side := Vector2(-way.y, way.x)
+	for s: float in [0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0]:
+		var fits := true
+		for k: float in [5.0, 12.0, 20.0, 28.0]:
+			fits = fits and _can_step(position + side * s + way * k, SLIM)
+		if not fits:
+			continue
+		for step: Vector2 in [way * far + side * clampf(s, -far, far), side * clampf(s, -far, far)]:
+			if step != Vector2.ZERO and _can_step(position + step, SLIM):
+				return step
+	return Vector2.ZERO
+
+
+## 이 칸이 앞이 정해진 계단이면 그 앞쪽, 아니면 ZERO
+func stair_front(cell: Vector2i) -> Vector2i:
+	return world.floors.front(cell, level) if is_stair(cell) else Vector2i.ZERO
+
+
+## 계단은 앞으로만 들어서고 앞으로만 나와요. 난간과 벽 쪽으로는 못 지나가요
+func _stair_clear(pos: Vector2) -> bool:
+	var here := world.cell_of(position)
+	var open := stair_front(here)
+	var inside := open != Vector2i.ZERO
+	var corners: Array[Vector2i] = []
+	for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var c := world.cell_of(pos + off * RADIUS)
+		corners.append(c)
+		if open == Vector2i.ZERO:
+			open = stair_front(c)
+	if open == Vector2i.ZERO:
+		return true
+	if not inside and (_stair_hold or stair_front(here - open) != open or underground != null and underground.closed(here - open)):
+		return false
+	for c in corners:
+		if stair_front(c) != open and stair_front(c - open) != open:
+			return false
+	return true
+
+
+## 이쪽으로 가면 바로 앞이 계단인지
+func _at_stair(dir: Vector2) -> bool:
+	var here := world.cell_of(position)
+	for d in WorldMap.DIRS:
+		if stair_front(here + d) == -d and dir.normalized().dot(Vector2(d)) > 0.3:
+			return true
+	return false
+
+
+## 계단 앞에서 살짝 비켜 서 있으면 가운데로 맞춰 줘요
+func _line_up(dir: Vector2, reach: float) -> Vector2:
+	var here := world.cell_of(position)
+	for d in WorldMap.DIRS:
+		if stair_front(here + d) != -d or dir.normalized().dot(Vector2(d)) < 0.6 or _stair_hold:
+			continue
+		var side := Vector2(absi(d.y), absi(d.x))
+		var off := (world.center_of(here) - position).dot(side)
+		# 나란한 계단이 옆에 있으면 그쪽으로는 넘어가도 돼요
+		if absf(off) > WorldMap.TILE * 0.5 - RADIUS - 1.0 and stair_front(here + d - Vector2i(side) * int(signf(off))) != -d:
+			return side * clampf(off, -reach, reach)
+	return Vector2.ZERO
 
 
 ## 이 칸이 지금 층의 계단인지 (옥상에서는 내려가는 문)
@@ -1266,6 +1389,9 @@ func _on_stairs(before: Vector2, delta: float) -> void:
 			_stair_done = false
 			var d := before - mid
 			_stair_from = Vector2(signf(d.x), 0) if absf(d.x) > absf(d.y) else Vector2(0, signf(d.y))
+			var open := stair_front(cell)
+			if open != Vector2i.ZERO:
+				_stair_from = Vector2(open)
 		if not _stair_done:
 			var k := clampf(0.5 - (position - mid).dot(_stair_from) / WorldMap.TILE, 0.0, 1.0)
 			var up := level == 0 and world.tile_at(cell) == "^"
@@ -1273,7 +1399,11 @@ func _on_stairs(before: Vector2, delta: float) -> void:
 				_change_floor(up)
 				return
 			want = _storey(up) * k * (1.0 if up else -1.0)
+			if world.thing_at(cell).get("id", "") == "mhole":
+				want -= Underground.LIP * (1.0 - k)
 			_rise = want
+	if level == 0 and want == 0.0 and world.thing_at(cell).get("id", "") == "mstep":
+		want = -Underground.LIP * underground.dip(cell, position) if underground != null else 0.0
 	var was := level
 	var ramp := Highway.tread(world, self) if level < 2 and world.floors.now == 0 else 0.0
 	if level != was:                   # 비탈 꼭대기에서 층이 바뀌어도 몸의 높이는 그대로예요
@@ -1516,6 +1646,7 @@ func _change_floor(going_up: bool) -> void:
 		message.emit("계단 끝이 막혀 있다")
 	else:
 		_rise = -half if going_up else half
+	_stair_out = fl.front(_stair, level)
 	lift = world.lift_of(level) + _rise
 	world.set_view_level(level)
 	stamina = maxf(0.0, stamina - STAIR_COST)
@@ -1528,10 +1659,10 @@ func _change_floor(going_up: bool) -> void:
 func _go_under(going_up: bool) -> void:
 	_stair_done = true
 	if underground == null or not underground.cross(_stair):
-		_rise = 0.0
-		lift = 0.0
+		_stair_out = stair_front(_stair)      # 막혔어요. 돌아서 나와요
 		return
 	_stair = world.cell_of(position)
+	_stair_out = stair_front(_stair)
 	_rise = (-1.0 if going_up else 1.0) * Underground.HALF
 	lift = _rise
 	stamina = maxf(0.0, stamina - STAIR_COST)
@@ -1781,9 +1912,17 @@ func _foes() -> Array:
 		+ Animal.targets(get_tree()).filter(func(a: Animal) -> bool: return a.rec.is_empty())
 
 
-func _start_swing(kind: String, dir: Vector2, cooldown: float) -> void:
+## 몸을 디디고 휘두르거나 찌르거나 미는 중인지
+func swinging() -> bool:
+	return rooted and swing_t > 0.0
+
+
+## stand = 발을 멈추고 치는 것인지. 총은 걸으면서도 쏴요
+func _start_swing(kind: String, dir: Vector2, cooldown: float, stand := true) -> void:
 	swing_kind = kind
-	swing_t = 0.22
+	rooted = stand and kind != "shoot"
+	swing_len = clampf(cooldown * 0.7, 0.26, 0.42) if rooted else 0.22
+	swing_t = swing_len
 	_act_cooldown = cooldown
 	look = Vector2(dir.x - dir.y, dir.x + dir.y)
 
@@ -2817,7 +2956,7 @@ func try_build() -> void:
 			ok = not world.things_on(cell)
 			if ok:
 				hauling = {"type": String(b["id"]).substr(2), "searched": true, "items": {}}
-				world.set_furniture(cell, {"type": hauling["type"], "rot": Movers.rot(self), "searched": true, "items": {}})
+				world.set_furniture(cell, {"type": hauling["type"], "rot": Movers.rot(self), "searched": true, "items": {}, "skin": 0})
 				hauling = {}
 		_:
 			ok = world.place_facility(cell, b["id"])
@@ -2995,7 +3134,10 @@ func open_door(cell: Vector2i, by_key := false) -> void:
 	if world.toggle_door(cell):
 		if world.fits.has(cell) and world.tile_at(cell) == "d":
 			Doors.shut(self, cell)
-		Sfx.play("door", position)
+		if Doors.twin(world, cell):
+			Sfx.play("carslide", position, -3.0, 0.72)
+		else:
+			Sfx.play("door", position)
 		world.make_noise(position, NOISE_DOOR * perk_f("step_noise", 1.0))
 
 
@@ -3327,6 +3469,7 @@ func _tear(delta: float) -> bool:
 		hint = (hint + "   " if hint.begins_with("Space") else "") + "X: %s 뜯어내기 (누르고 있기)" % info["name"]
 	if moving or building or not Keys.down(KEY_X):
 		return false
+	_stoop_as = "rummage"
 	var was := search_progress
 	search_progress += delta / TEAR_TIME
 	if int(was * 3.0) != int(search_progress * 3.0):
@@ -3350,6 +3493,31 @@ func _tear(delta: float) -> bool:
 	return true
 
 
+## 뒤지는 동안 몸을 굽혀요. 바닥의 것은 한쪽 무릎을 꿇고, 서랍과 선반은 서서 뒤져요
+func _bend(delta: float) -> void:
+	if moving or swing_t > 0.0 or aiming:
+		stoop_t = 0.0
+	elif search_progress > 0.0:
+		if stoop != _stoop_as:
+			stoop = _stoop_as
+			stoop_t = 0.0
+		if stoop_t <= 0.0:
+			_stoop_w = 0.0
+		stoop_t = minf(1.0, stoop_t + delta / 0.3)
+		_stoop_w += delta
+	else:
+		stoop_t = maxf(0.0, stoop_t - delta / 0.25)
+	if stoop_t <= 0.0:
+		stoop = ""
+
+
+## 그 자세의 진행도 (Art.frame의 t). 앉는 세 장 뒤로 일곱 장이 되풀이돼요
+func stoop_part() -> float:
+	if stoop == "rummage":
+		return fposmod(_stoop_w / 0.95, 1.0)
+	return (float(int(stoop_t * 2.99)) if stoop_t < 1.0 else 3.0 + int(_stoop_w / 0.13) % 7) / 10.0 + 0.01
+
+
 func _search(delta: float) -> void:
 	if _tear(delta):
 		return
@@ -3364,14 +3532,22 @@ func _search(delta: float) -> void:
 	if not crate and furn.is_empty():
 		_butcher(delta)
 		return
+	var body := corpses.nearest(position, level) if crate and corpses != null else Vector2.INF
+	_stoop_as = "kneel" if crate else "rummage"
 	if hint == "" or hint.begins_with("E: 문"):
 		if crate:
-			hint = "F: 상자 뒤지기 (누르고 있기)"
+			hint = "F: 주머니 뒤지기 (누르고 있기)" if body.is_finite() else "F: 상자 뒤지기 (누르고 있기)"
 		else:
 			hint = "F: %s 뒤지기 (누르고 있기)" % Buildings.FURNITURE[furn["type"]]["name"]
 	if moving or not Keys.down(KEY_F):
 		search_progress = 0.0
 		return
+	if search_progress == 0.0:
+		var to := (body if body.is_finite() else world.center_of(cell if crate else near_furniture)) - position
+		if to.length() > 5.0:
+			look = Vector2(to.x - to.y, to.x + to.y).normalized()
+		if crate:
+			Sfx.play("rustle", position, -5.0)
 	if not crate and fmod(search_progress, 0.45) < delta / SEARCH_TIME:
 		world.jolted.emit(near_furniture, 0.22)      # 서랍을 여닫느라 조금씩 흔들려요
 	search_progress += delta / (SEARCH_TIME * perk_f("search_time", 1.0) * (1.0 + 0.5 * vit.hands_lost()))
@@ -3469,6 +3645,7 @@ func _butcher(delta: float) -> void:
 	var a := near_animal
 	if hint == "" or hint.begins_with("E: 문"):
 		hint = "F: %s 손질하기 (누르고 있기)" % a.info()["name"]
+	_stoop_as = "kneel"
 	if moving or not Keys.down(KEY_F):
 		search_progress = 0.0
 		return
@@ -3823,6 +4000,11 @@ func apply_job(id: String, with_items: bool) -> void:
 	var j := Jobs.find(id)
 	job = j["id"]
 	traits = j["traits"].duplicate()
+	for cloth_: String in Gear.START_CLOTHES:      # 하던 일의 옷차림 그대로예요
+		_lose_armor(cloth_)
+	for cloth_: String in j["wear"]:
+		armors[cloth_] = true
+		_put_on(Gear.ARMORS[cloth_]["slot"], cloth_)
 	refresh_perks()
 	carry_cap = CARRY_CAP + perk_f("carry_add", 0.0)
 	health = max_health()

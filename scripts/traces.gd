@@ -808,6 +808,14 @@ static func lay_haven(s: Sector, rng: RandomNumberGenerator, p: Dictionary) -> v
 		s.things[c]["owner"] = 1
 
 
+## 여기를 막으면 옆 칸이 외톨이로 갇히는지
+static func _corks(s: Sector, c: Vector2i) -> bool:
+	for d in DIRS:
+		if s.is_open(c + d) and not DIRS.any(func(k: Vector2i) -> bool: return k != -d and s.is_open(c + d + k)):
+			return true
+	return false
+
+
 static func _stock(rng: RandomNumberGenerator, kind: String) -> Dictionary:
 	return {"apt": {"water": 3, "can": rng.randi_range(2, 4)}, "army": {"ammo:rifle": rng.randi_range(8, 18), "ammo:9mm": 10}, "clinic": {"bandage": rng.randi_range(3, 5), "disinfect": 2},
 		"farm": {"food": rng.randi_range(5, 8), "veg": 4, "seed_potato": 2, "wateringcan": 1}, "faith": {"candle": 3, "food": rng.randi_range(2, 4)}, "orphan": {"can": rng.randi_range(1, 2), "water": 1}}[kind]
@@ -844,7 +852,7 @@ static func lay_village(s: Sector, rng: RandomNumberGenerator, f: Dictionary) ->
 	var made := 0
 	for e: Array in [[3, 10, "P"], [4, 10, "P"], [5, 10, "P"], [6, 10, "P"], [8, 10, "D"], [10, 10, "D"], [9, 10, "D"], [7, 10, "D"]]:
 		var c := spot(f, e[0], e[1])
-		if _by_door(s, c) or made >= 2 and e[2] == "D":
+		if _by_door(s, c) or _corks(s, c) or made >= 2 and e[2] == "D":
 			continue
 		made += int(e[2] == "D")
 		_facility(s, c, Farm.BLANK.merged({"ready": rng.randi_range(0, 2)}, true) if e[2] == "P" else {"type": "D", "resident": "", "role": 0, "hungry": false})

@@ -131,6 +131,30 @@ static func leaf(m: IsoView.Mesh2, e: Array, foot: Vector2, slope: float, x: flo
 	m.quad(e, PackedVector2Array([a - up, b - up, b, a]), PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]), tint)
 
 
+## 두 짝짜리 회색 철문: 승강기처럼 가운데서 갈라져 양옆 벽 속으로 들어가요. hollow = 너머가 어두운지 (밖에서 볼 때)
+static func part(m: IsoView.Mesh2, foot: Vector2, slope: float, x: float, shake: float, open: float, tint: Color, hollow := true) -> void:
+	var e := Art.at("door_steel")
+	var size: Vector2 = e[2]
+	var at := func(u: float, z: float) -> Vector2: return foot + Vector2(x + u, (x + u) * slope - z + shake * 1.2)
+	var a := 1.6 / 20.0 * size.x
+	var b := 18.4 / 20.0 * size.x
+	var mid := (a + b) * 0.5
+	var top := size.y * 0.95
+	if hollow:
+		m.face(e, foot, slope, x, 0.0, tint)            # 문틀
+	m.poly(PackedVector2Array([at.call(a, top), at.call(b, top), at.call(b, 0.0), at.call(a, 0.0)]), Color(0.03, 0.03, 0.04, tint.a if hollow else tint.a * 0.3))
+	var gone := clampf(open, 0.0, 1.0) * (mid - a) * 0.86
+	for right: bool in [false, true]:
+		var from := mid + gone if right else a          # 화면에서 문짝이 보이는 자리
+		var to := b if right else mid - gone
+		var u0 := mid if right else a + gone            # 그림에서는 안쪽 모서리 쪽이 보여요
+		var u1 := b - gone if right else mid
+		m.quad(e, PackedVector2Array([at.call(from, top), at.call(to, top), at.call(to, 0.0), at.call(from, 0.0)]),
+			PackedVector2Array([Vector2(u0, size.y - top), Vector2(u1, size.y - top), Vector2(u1, size.y), Vector2(u0, size.y)]), tint)
+		var lip := from if right else to
+		m.line(at.call(lip, top), at.call(lip, 0.0), Color(0.16, 0.18, 0.2, tint.a), 0.9)
+
+
 ## 갈라진 금. p(u, z)는 문짝 위의 자리(0 ~ 1, 높이 0 ~ 1)를 화면으로 옮겨요
 static func cracks(m: IsoView.Mesh2, many: int, salt: int, p: Callable) -> void:
 	for i in many * 3:
@@ -181,6 +205,9 @@ func over(c: Vector2i, b: Dictionary, k: float) -> void:
 				v._m.face(Art.at("door_" + kind + "_open"), foot, slope, 6.0, 0.0, tint)
 			Doors.panel(v._m, Doors.art(w, c), foot, slope, 6.0, big, shake, open if open >= 0.0 else float(t != "d"), slides, tint)
 			Doors.extras(v._m, fit, foot, slope, 6.0, big, shake, t == "d", tint)
+			continue
+		if open >= 0.0 and kind == "steel":
+			part(v._m, foot, slope, 6.0, shake, open, tint)       # 두 짝짜리 철문은 좌우로 미끄러져요
 			continue
 		if open >= 0.0:
 			v._m.face(Art.at("door_" + kind + "_open"), foot, slope, 6.0, 0.0, tint)

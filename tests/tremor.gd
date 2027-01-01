@@ -20,7 +20,7 @@ func doors(m) -> void:
 	var most := 0.0; var turned := 0; var was := t.at(c)
 	for i in 30: v._time += 0.02; var now := t.at(c); turned += int(now * was < 0.0); was = now; most = maxf(most, absf(now)) if i > 8 else most
 	ok(turned >= 4 and most < 0.4 and t.at(c) == 0.0, "back and forth %d times, then quiet" % turned); t.tick(); ok(t.live.is_empty() and t.scars(c) == 0, "forgotten")
-	w.damage_barrier(c, 20.0); var one := t.scars(c); w.damage_barrier(c, 25.0); ok(one >= 1 and t.scars(c) > one, "cracks %d then %d" % [one, t.scars(c)]); v.queue_redraw(); await frames(2)
+	w.damage_barrier(c, 36.0); var one := t.scars(c); w.damage_barrier(c, 46.0); ok(one >= 1 and t.scars(c) > one, "cracks %d then %d" % [one, t.scars(c)]); v.queue_redraw(); await frames(2)
 	m.player.position = w.center_of(c + Vector2i.UP); v.set_process(true); await frames(20); v.set_process(false); w.damage_barrier(c, 1.0); v.queue_redraw(); await frames(2); ok(v.rooms.on, "and from the inside")
 	w.door_hp.erase(c); ok(w.toggle_door(c) and t.turn(c) == 0.0, "starts shut"); v._time += 0.06; ok(t.turn(c) > 0.3 and t.turn(c) < 1.0, "half way %.2f" % t.turn(c)); v.queue_redraw(); await frames(2)
 	v._time += 0.2; t.tick(); ok(t.turn(c) == -1.0, "open"); w.toggle_door(c); v._time += 0.06; ok(t.turn(c) < 0.7 and t.turn(c) > 0.0, "and shut again"); v.set_process(true); await frames(20)

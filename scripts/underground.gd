@@ -5,6 +5,7 @@ extends Node
 
 const FOLLOW := 420.0                 # 이 안에서 쫓던 좀비는 계단으로 따라와요
 const NEAR_STAIR := 13                # 계단에서 이만큼(칸) 안이면 건너편을 미리 만들어 둬요
+const LIP := 0.16                     # 땅 위 계단의 얕은 칸 끝에서 이만큼 내려가요
 const HALF := 0.5                     # 계단 한가운데에서의 높이 (건물 한 층 = 1)
 
 var main: Node
@@ -197,6 +198,19 @@ func _wade() -> void:
 			Sfx.play("splash", player.position, -15.0, randf_range(0.85, 1.15))
 			world.make_noise(player.position, 130.0)
 	_was = player.position
+
+
+## 얕은 계단 칸에서 얼마나 내려왔는지 0~1. 철판으로 덮었으면 0
+func dip(step: Vector2i, pos: Vector2) -> float:
+	if shut(Subway.down(world.sector_key(step))):
+		return 0.0
+	var way := -1.0 if int(world.thing_at(step).get("rot", 0)) == 0 else 1.0
+	return clampf(0.5 + (pos.y - world.center_of(step).y) * way / WorldMap.TILE, 0.0, 1.0)
+
+
+## 철판으로 덮은 입구라서 들어설 수 없는지. 다가서면 안에서 한마디 해요
+func closed(stair: Vector2i) -> bool:
+	return world.thing_at(stair).get("id", "") == "mhole" and _barred(Subway.down(world.sector_key(stair)))
 
 
 ## 계단 밑이 막힌 승강장인지

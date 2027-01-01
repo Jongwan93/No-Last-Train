@@ -8,7 +8,8 @@ extends RefCounted
 const NEW := 100
 ## 해지는 옷과 그 감. 쇠나 플라스틱으로 된 것은 여기 없어요
 const SOFT := {"jacket": "leather", "raincoat": "cloth", "fleece": "cloth", "furcoat": "leather", "furhat": "leather", "scarf": "cloth", "gloves": "leather",
-	"jeans": "denim", "cargo": "cloth", "leatherpants": "leather", "moccasins": "leather"}
+	"jeans": "denim", "cargo": "cloth", "leatherpants": "leather", "moccasins": "leather",
+	"policeshirt": "cloth", "guardshirt": "cloth", "firecoat": "cloth", "fatigues": "cloth", "labcoat": "cloth", "scrubs": "cloth", "flannel": "cloth", "safetyvest": "cloth", "overalls": "cloth", "linejacket": "cloth", "chefcoat": "cloth", "bibs": "denim", "courier": "cloth", "tracktop": "cloth", "leotard": "cloth", "hoodie": "cloth", "darkhood": "cloth", "waistcoat": "cloth", "huntvest": "cloth", "blazer": "cloth", "slacks": "cloth", "firepants": "cloth", "camopants": "cloth", "scrubpants": "cloth", "dresspants": "cloth", "overallpants": "cloth", "chefpants": "cloth", "trackpants": "cloth"}
 ## 덧대는 감 1 천, 2 데님, 3 가죽: 더 막아 주는 비율, 덜 해지는 비율, 물려도 이빨이 안 닿는 비율, 한 번 기우면 나아지는 양
 const PATCH: Array[String] = ["", "p_cloth", "p_denim", "p_leather"]
 const GUARD: Array[float] = [0.0, 0.05, 0.12, 0.22]
@@ -21,7 +22,8 @@ const WHERE := {"head": "머리", "neck": "목", "torso": "몸통", "arms": "소
 ## 물감. 천에 들일 때와 머리에 들일 때 같이 써요
 const DYES: Array[String] = ["", "d_red", "d_yellow", "d_green", "d_blue", "d_black", "d_white"]
 const COLORS: Array[Color] = [Color.WHITE, Color("b5483c"), Color("dab24c"), Color("658f56"), Color("4f74b0"), Color("45464e"), Color("f0ebdf")]
-const DYEABLE: Array[String] = ["jacket", "raincoat", "fleece", "scarf", "jeans", "cargo", "leatherpants", "sneakers", "schoolbag", "hikebag"]
+const DYEABLE: Array[String] = ["jacket", "raincoat", "fleece", "scarf", "jeans", "cargo", "leatherpants", "sneakers", "schoolbag", "hikebag",
+	"labcoat", "scrubs", "flannel", "tracktop", "leotard", "hoodie", "darkhood", "waistcoat", "blazer", "slacks", "scrubpants", "dresspants", "trackpants", "beanie"]
 
 ## 머리와 수염. 날마다 이만큼 자라요
 const DAY := 7200.0

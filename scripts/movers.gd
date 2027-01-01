@@ -30,11 +30,14 @@ static func lift(p: Player) -> bool:
 	if c.x < 0:
 		return false
 	p.begin_chore(LIFT_TIME, func() -> void:
+		var skin := Wares.of(p.world, c, p.world.furniture.get(c, {"type": ""}))
 		var f: Dictionary = p.world.take_furniture(c)
 		if f.is_empty():
 			return
 		p.hauling = f
 		p.hauling["turn"] = 0
+		if skin > 0:
+			p.hauling["skin"] = skin
 		if f["type"] == "genny":
 			p.hauling.merge(Power.found(p.world, c))
 		p.building = false
@@ -99,4 +102,4 @@ static func draw(v: IsoView, p: Player) -> void:
 		Lumber.draw_load(v, p)
 		return
 	var at := v._iso(p.position + Vector2(p.facing) * WorldMap.TILE * 0.42) - Vector2(0, 15)
-	v._prop_art("f_%s/%d" % [p.hauling["type"], rot(p)], at, Color.WHITE, Color.WHITE, 1.0, false)
+	v._prop_art(Wares.art(p.world, p.build_cell(), p.hauling if p.hauling.has("skin") else p.hauling.merged({"skin": 0}), rot(p)), at, Color.WHITE, Color.WHITE, 1.0, false)

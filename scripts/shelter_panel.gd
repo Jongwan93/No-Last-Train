@@ -69,7 +69,7 @@ static func person(ci: CanvasItem, who: String, foot: Vector2, k: float, shade :
 	var held := Experts.held(who)
 	var body: Array = [look["body"], look["mop"]]
 	if look.has("hat"):
-		body.append("hat")
+		body.append(look["brim"])
 	body.append_array(held)
 	var tint := Art.tints(look["coat"], look["skin"], look["pants"], Color("33302e"), look["hair"], Color("5a5a4a"), look.get("hat", Color("6b6b66")))
 	var f := Art.frame(look["body"], Vector2(0.45, 1.0), 0.0, false, false, "long" if Experts.long(who) else ("one" if not held.is_empty() else ""), 0.0, 0.0)

@@ -7,7 +7,7 @@ extends Node
 
 const LOOPS: Array[String] = ["wind", "howl", "rain", "roof", "bugs", "crowd", "flies", "room", "heart", "organ"]
 ## 가장 클 때의 크기 (dB)
-const LOUD := {"wind": -12.0, "howl": -13.0, "rain": -9.0, "roof": -7.0, "bugs": -21.0, "crowd": -13.0, "flies": -15.0, "room": -15.0, "heart": -5.0, "organ": -8.0}
+const LOUD := {"wind": -12.0, "howl": -13.0, "rain": -12.0, "roof": -8.0, "bugs": -21.0, "crowd": -13.0, "flies": -15.0, "room": -15.0, "heart": -5.0, "organ": -8.0}
 const HUSH_RANGE := 430.0         # 좀비가 이 안에 있으면 벌레와 새가 울음을 그쳐요
 const CROWD_NEAR := 500.0         # 이보다 가까운 좀비는 제 목소리로 들려요
 const CROWD_FAR := 2300.0

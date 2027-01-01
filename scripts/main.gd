@@ -675,7 +675,7 @@ func _ready() -> void:
 		trail.arrive(key)
 		refuge.arrive(key)
 		experts.arrive(key)
-	world.zone_formed.connect(func() -> void: hud.show_message("출입구를 다 막았다. 여기서는 마음 놓고 쉴 수 있다", 2.5))
+	world.zone_formed.connect(func() -> void: hud.show_message("들어올 데를 다 막았다. 문이 버티는 동안은 숨을 돌릴 수 있다", 2.5))
 	world.fence_broken.connect(func(c: Vector2i) -> void:
 		hud.show_message("덩치가 울타리를 부쉈다!", 2.0)
 		Sfx.play("break", world.center_of(c))
@@ -1684,7 +1684,7 @@ func _wake_at_home() -> void:
 				var cell := Vector2i(x, y)
 				if world.tile_at(cell) != "f" or not world.walkable(cell, 0) or world.building_at(cell) != id:
 					continue
-				var cost := far + (0.0 if world.zone_of(cell) >= 0 else 1000.0) + (0.0 if world.by_bed(cell) else 3.0)
+				var cost := far + (0.0 if world.zone_of(cell) >= 0 else 1000.0) + (0.0 if world.by_bed(cell) else (6.0 if world.by_bed(cell, true) else 24.0))
 				if cost < least:
 					least = cost
 					best = cell

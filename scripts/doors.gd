@@ -42,6 +42,23 @@ static func leaf(w: WorldMap, cell: Vector2i) -> String:
 	return "" if w.fits.is_empty() else String(w.fits.get(cell, {}).get("leaf", ""))
 
 
+## 두 짝짜리 회색 철문인지 (승강기처럼 좌우로 열려요)
+static func twin(w: WorldMap, cell: Vector2i) -> bool:
+	var id := w.building_at(cell)
+	if id < 0 or leaf(w, cell) != "":
+		return false
+	var b: Dictionary = w.buildings[id]
+	var k := Sector.leaf_of(w.edge_of(cell))
+	var beyond: Vector2i = cell + WorldMap.DIRS[k] if k >= 0 else cell
+	if w.building_at(beyond) != id:
+		return IsoView.door_art(b.get("face", Art.facade(b["type"], Region._hash(int(b["x"]), int(b["y"]))))) == "steel"
+	var looks := Interiors.looks(b, w.floors.now)
+	for c: Vector2i in [cell, beyond]:
+		if Wares.look(looks.get(c, "")).get("wall", "") in Rooms.STEEL_ROOMS:
+			return true
+	return false
+
+
 ## 이 사람이 바라보는 문. 없으면 NONE
 static func target(p: Player) -> Vector2i:
 	return p.world.door_beside(p.world.cell_of(p.position), p.facing) if p.level == 0 else NONE

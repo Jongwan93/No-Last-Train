@@ -32,7 +32,9 @@ static func _free(p: Player) -> bool:
 static func tree(p: Player) -> Vector2i:
 	var here := p.world.cell_of(p.position)
 	var c := here + p.facing
-	if not _free(p) or p.world.tile_at(c) != "t" or p.world.barred(here, p.facing) or p.world.is_settlement(c):
+	if p.world.tile_at(here) == "t" and (p.world.center_of(here) - p.position).dot(Vector2(p.facing)) > 6.0:
+		c = here                       # 나무가 선 칸 안, 줄기 바로 옆이에요
+	if not _free(p) or p.world.tile_at(c) != "t" or c != here and p.world.barred(here, p.facing) or p.world.is_settlement(c):
 		return NONE
 	return c
 
@@ -139,6 +141,8 @@ static func _chop(p: Player, c: Vector2i) -> void:
 static func _fall(p: Player, c: Vector2i) -> void:
 	var w := p.world
 	var way := c - w.cell_of(p.position)
+	if way == Vector2i.ZERO:
+		way = p.facing
 	var root := w.center_of(c)
 	var spot := c + way if w.walkable(c + way, 0) and not w.barred(c, way) else c
 	p.notch = [NONE, 0.0]

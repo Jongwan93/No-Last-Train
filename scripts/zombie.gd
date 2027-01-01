@@ -49,7 +49,9 @@ const SPEED_SHAMBLE := 105.0        # 안 뛰는 보통 좀비가 쫓아올 때 
 const SPEED_INVESTIGATE := 80.0
 const SIGHT_RANGE := 270.0          # 지상에 있는 사람을 보는 거리
 const SIGHT_RANGE_ROOF := 150.0     # 보통 좀비는 지붕 위 사람을 가까이 있을 때만 알아봐요
-const DOOR_PATIENCE := 20.0          # 문을 이만큼 두드리다 안 부서지면 포기해요
+const DOOR_PATIENCE := 26.0          # 소리만 들은 문은 이만큼 두드리다 안 부서지면 포기해요
+const GRUDGE := [50.0, 110.0]        # 들어가는 것을 본 집이면 이만큼은 안 떠나요
+const RALLY := 150.0                 # 두드리는 놈을 보고 이 안의 다른 놈들도 같은 문에 달라붙어요
 const LOSE_TIME := 3.5              # 이만큼 못 보면 추격을 포기해요
 const ATTACK_RANGE := 24.0
 const ATTACK_WINDUP := 0.35         # 팔을 뻗고 나서 실제로 때리기까지
@@ -122,6 +124,7 @@ var _waypoint := Vector2.ZERO
 var _wait := 0.0
 var _give_up := 0.0
 var _door_tried := false
+var _sure := false                 # 그 안에 사람이 있는 것을 알아요
 var _siege := NO_CELL               # 부수려는 바리케이드 칸
 var _bash := 0.0
 var _trap_cd := 0.0
@@ -299,12 +302,32 @@ func wake() -> void:
 			under = ""
 
 
+## 쫓던 사람이 눈앞에서 집 안으로 숨었으면 그 집을 기억해요. 문 앞에서 돌아서지 않고 두드려요
+func _recall() -> void:
+	var cell := world.cell_of(player.position)
+	_give_up = DOOR_PATIENCE
+	if player.away or world.kept_out(cell) or target.distance_to(player.position) > 340.0 or not world.is_indoor(cell) and world.zone_of(cell) < 0:
+		return
+	_give_up = _rng.randf_range(GRUDGE[0], GRUDGE[1])
+	target = player.position
+	_sure = true
+	_door_tried = false
+	_blocked = false
+	_repath = 0.0
+
+
 ## 이 지점을 확인하러 가게 해요 (소리를 들었을 때, 밤 습격으로 몰려올 때).
 func alert(pos: Vector2) -> void:
 	wake()
 	if state == State.CHASE:
 		return
+	if _siege != NO_CELL and world.center_of(_siege).distance_to(pos) < 340.0:
+		return                         # 벌써 그 집 문을 두드리는 중이에요
+	if state != State.INVESTIGATE or target.distance_to(pos) > 60.0:
+		_door_tried = false
+		_sure = false
 	state = State.INVESTIGATE
+	_siege = NO_CELL
 	target = pos
 	_repath = 0.0
 	_wait = 0.0
@@ -391,6 +414,7 @@ func _process(delta: float) -> void:
 		if _lost > LOSE_TIME:
 			state = State.INVESTIGATE   # 마지막으로 본 곳까지 가 봐요
 			_wait = 0.0
+			_recall()
 
 	if kind in Strain.KIN and Strain.act(self, delta, dist, sees):
 		_shuffle(dist)
@@ -514,10 +538,11 @@ func _on_ground(delta: float, dist: float, same_level: bool) -> void:
 			_assault(delta)
 		State.INVESTIGATE:
 			# 소리나 사람이 사라진 곳이 닫힌 문 뒤면, 한동안 그 문을 두드려요.
-			if _siege != NO_CELL:
+			if _siege != NO_CELL or _plank != Carpentry.NONE:
 				_give_up -= delta
-				if world.tile_at(_siege) != "d" or _give_up <= 0.0:
+				if _siege != NO_CELL and not world.can_bash(_siege) or _plank != Carpentry.NONE and not world.built.has(_plank) or _give_up <= 0.0:
 					_siege = NO_CELL
+					_plank = Carpentry.NONE
 					_blocked = false
 					_repath = 0.0
 				else:
@@ -526,8 +551,11 @@ func _on_ground(delta: float, dist: float, same_level: bool) -> void:
 			elif _blocked and not _door_tried:
 				_door_tried = true
 				_siege = world.door_toward(position, target)
-				_give_up = DOOR_PATIENCE
-				if _siege != NO_CELL:
+				if not _sure or _give_up <= 0.0:
+					_give_up = DOOR_PATIENCE
+				elif _siege == NO_CELL:
+					_update_siege()        # 문이 없으면 막아 둔 판자라도
+				if _siege != NO_CELL or _plank != Carpentry.NONE:
 					return
 			if position.distance_to(target) < 28.0 or _blocked:
 				_wait += delta
@@ -838,6 +866,7 @@ func _start_wander() -> void:
 	_blocked = false
 	_siege = NO_CELL
 	_door_tried = false
+	_sure = false
 	_repath = 0.0
 	_wait = _rng.randf_range(1.0, 3.5)
 	if kind == "half":
@@ -875,10 +904,15 @@ func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void
 		speed *= Snares.drag(world, position)
 	var step := WorldMap.steer(self, to, delta) * minf(speed * Gait.hitch(self) * delta, to.length())
 	var before := position
-	if can_go(position + Vector2(step.x, 0)):
-		position.x += step.x
-	if can_go(position + Vector2(0, step.y)):
-		position.y += step.y
+	if level == 0:
+		step = world.skirt(position, step, RADIUS)
+	if can_go(position + step):
+		position += step
+	else:
+		if can_go(position + Vector2(step.x, 0)):
+			position.x += step.x
+		if can_go(position + Vector2(0, step.y)):
+			position.y += step.y
 	if world.deck_at(world.cell_of(position)) > 0 or _on_way:
 		var up := Highway.tread(world, self)
 		_on_way = world.deck_at(world.cell_of(position)) > 0
@@ -1102,7 +1136,25 @@ func _pound(delta: float, at: Vector2, blow: Callable) -> void:
 		_bash = BASH_INTERVAL
 		world.make_noise(position, BASH_NOISE)
 		Sfx.play("bash", position)
+		_rally()
 		blow.call()
+
+
+## 옆에서 어슬렁거리던 놈들도 두드리는 쪽으로 몰려와 같은 문을 두드려요
+func _rally() -> void:
+	if level != 0 or _siege == NO_CELL or world.tile_at(_siege) != "d" or _grid_world != world:
+		return
+	var here := world.cell_of(position)
+	for y in range(-3, 4):
+		for x in range(-3, 4):
+			for z: Zombie in _grid.get(here + Vector2i(x, y), []):
+				if z == self or not is_instance_valid(z) or z.level != 0 or z.dozing or z.tied or z._siege != NO_CELL or z.state == State.CHASE or z.kind == "half" or z.titan() or z.position.distance_to(position) > RALLY:
+					continue
+				z.state = State.INVESTIGATE
+				z.target = target
+				z._siege = _siege
+				z._sure = _sure
+				z._give_up = maxf(_give_up, 12.0)
 
 
 func _face(world_dir: Vector2) -> void:

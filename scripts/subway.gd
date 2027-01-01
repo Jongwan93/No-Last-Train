@@ -958,6 +958,7 @@ static func _entrance(s: Sector, plan: Region, n: int, wide: int) -> void:
 	var walk := cols.duplicate()
 	var cross := cols.duplicate()
 	var gates := cols.duplicate()
+	var hard := cols.duplicate()             # cols와 같지만 가로수와 길가 물건은 옮길 수 있는 것으로 쳐요
 	for y in S:
 		for x in S:
 			var c := Vector2i(s.ox + x, s.oy + y)
@@ -966,6 +967,7 @@ static func _entrance(s: Sector, plan: Region, n: int, wide: int) -> void:
 				bad = true
 			var i := (y + 1) * (S + 1) + x + 1
 			cols[i] = cols[i - 1] + cols[i - S - 1] - cols[i - S - 2] + int(bad)
+			hard[i] = hard[i - 1] + hard[i - S - 1] - hard[i - S - 2] + int(bad and not (s.tiles[y * S + x] in ["k", "x"] and s.roof[y * S + x] == 0 and not s.things.has(c)))
 			var p := s.paving[y * S + x]
 			var paved := s.tiles[y * S + x] == "."
 			road[i] = road[i - 1] + road[i - S - 1] - road[i - S - 2] + int(paved and p != Sector.WALK and p != Sector.STALL)
@@ -977,7 +979,9 @@ static func _entrance(s: Sector, plan: Region, n: int, wide: int) -> void:
 	var aim := Vector2(32, 18 if n == 0 else 44)
 	var best := INF
 	var at := Vector2i(-1, -1)
-	for loose in 2:                          # 둘레가 다 트인 자리가 없으면 좁은 데라도
+	for loose in 3:                          # 둘레가 다 트인 자리가 없으면 좁은 데라도, 그래도 없으면 가로수를 치우고
+		if loose == 2:
+			cols = hard
 		for y in range(2, S - 6):
 			for x in range(2, S - w - 2):
 				var top := y - (1 if south else 2)
@@ -1002,6 +1006,8 @@ static func _entrance(s: Sector, plan: Region, n: int, wide: int) -> void:
 	for y in range(-1, 4):
 		for x in range(-1, w + 1):
 			var i := (at.y + y) * S + at.x + x
+			if x >= 0 and x < w and s.tiles[i] in ["k", "x"]:
+				s.tiles[i] = "."
 			if s.tiles[i] == ".":
 				s.paving[i] = Sector.WALK
 	var rows := [0, 1, 2] if south else [2, 1, 0]      # 뒷난간, 깊은 칸, 얕은 칸

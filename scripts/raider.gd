@@ -172,6 +172,8 @@ func _fight(delta: float, foe: Node2D) -> void:
 		if _cool <= 0.0:
 			_shoot(foe, dist)
 		return
+	if swing_t > 0.0 and weapon != "gun":
+		return                         # 휘두르는 동안에는 발을 디디고 서요
 	if dist > ATTACK_RANGE - 4.0:
 		_walk(delta, SPEED, foe.position)
 	else:

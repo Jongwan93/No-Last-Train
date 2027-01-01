@@ -218,7 +218,7 @@ static func pack(upper: Dictionary) -> Array:
 		var furn: Array = []
 		for c: Vector2i in rec["furniture"]:
 			var f: Dictionary = rec["furniture"][c]
-			furn.append([c.x, c.y, f["type"], f["rot"], f["searched"], f["items"]])
+			furn.append([c.x, c.y, f["type"], f["rot"], f["searched"], f["items"]] + ([f["skin"]] if f.has("skin") else []))
 		var piles: Array = []
 		for c: Vector3i in rec["loot"]:
 			piles.append([c.x, c.y, rec["loot"][c]["searched"], rec["loot"][c]["items"]])
@@ -241,7 +241,7 @@ static func unpack(list: Array) -> Dictionary:
 		if d.has("edge"):
 			rec["edge"] = String(d["edge"]).hex_decode()
 		for f: Array in d["furniture"]:
-			rec["furniture"][Vector2i(int(f[0]), int(f[1]))] = {"type": String(f[2]), "rot": int(f[3]), "searched": bool(f[4]), "items": Sector._items(f[5])}
+			rec["furniture"][Vector2i(int(f[0]), int(f[1]))] = {"type": String(f[2]), "rot": int(f[3]), "searched": bool(f[4]), "items": Sector._items(f[5])}.merged({"skin": int(f[6])} if f.size() > 6 else {})
 		for c: Array in d["loot"]:
 			rec["loot"][Vector3i(int(c[0]), int(c[1]), 0)] = {"searched": bool(c[2]), "items": Sector._items(c[3])}
 		for name in TABLES:
@@ -403,8 +403,36 @@ func climb_time(z: Zombie, p: Player) -> float:
 	return 1.0 + STEP_TIME * n * (0.45 if z.kind == "climber" else 1.0) + (6.0 if now > 0 and not _door_open() else 0.0)
 
 
+## 계단의 앞. 여기로만 오르내리고, 뒤와 옆은 벽과 난간이에요. 집에 놓은 널계단처럼 앞이 따로 없으면 ZERO
+func front(stair: Vector2i, level: int) -> Vector2i:
+	var t := world.thing_at(stair)
+	if t.get("id", "") in ["mhole", "mup"]:
+		return Vector2i.UP if int(t.get("rot", 0)) == 1 else Vector2i.DOWN
+	var b := world.building_at(stair)
+	if b < 0 or world.slabs.has(stair):
+		return Vector2i.ZERO
+	var info: Dictionary = world.buildings[b]
+	var order: Array[Vector2i] = [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP]
+	if level > 0:
+		for dir in order:
+			if world.roof_of(stair + dir) == level:
+				return dir
+		return Vector2i.ZERO
+	var two := Buildings.stairs_of(Buildings.rect_of(info), info["type"], info.get("thin", false))
+	if two.size() == 2 and two[1].y > two[0].y:
+		order = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
+	for kinds: String in ["fodB", "u"]:
+		for dir in order:
+			if kinds.contains(world.tile_at(stair + dir)) and not world.barred(stair, dir):
+				return dir
+	return Vector2i.ZERO
+
+
 ## 계단 옆에 내려설 칸. 없으면 (-1, -1)
 func landing(stair: Vector2i, level: int) -> Vector2i:
+	var open := front(stair, level)
+	if open != Vector2i.ZERO:
+		return stair + open if world.walkable(stair + open, level) and (level > 0 or not world.barred(stair, open)) else NO
 	for dir: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP]:
 		if world.walkable(stair + dir, level) and (level > 0 or not world.barred(stair, dir)):
 			return stair + dir

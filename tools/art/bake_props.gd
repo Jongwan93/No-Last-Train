@@ -22,6 +22,7 @@ var _shader := Shader.new()
 var _out := ""
 var _far := 6.0                    # 얼마나 먼 데서부터 살피는지 (큰 기계는 멀리서)
 var _spin := false                 # 둥근 막대도 차와 함께 돌려요 (armor_parts.gd)
+var _dirt := 0.35               # 얼룩진 정도 (새것 같은 가구는 낮게)
 var _lay := 0                      # 1이면 가로세로를 바꿔 찍어요 (큰 기계)
 var _art := 0                      # 차에 칠하는 무늬 (prop.gdshader의 art)
 var _cover := false                # 정해진 색의 쇠에도 그려요
@@ -47,6 +48,17 @@ func _initialize() -> void:
 			if args.size() > 2 and not args[2].split(",").has(id):
 				continue
 			await _sheet("f_" + id, all[id], 4, Vector2i(88, 100), Vector2i(44, 76), 0)
+	if part == "goods":
+		# 같은 가구의 다른 모습들. goods.py가 own.png에 모아요
+		_dirt = 0.1
+		var base := _furniture()
+		base.merge(load(get_script().resource_path.get_base_dir() + "/interior_props.gd").new().all())
+		var made: Dictionary = load(get_script().resource_path.get_base_dir() + "/goods_props.gd").new().goods(base)
+		for id: String in made:
+			if args.size() <= 2 or args[2].split(",").has(id) or args[2].split(",").has(id.rsplit("_", true, 1)[0]):
+				await _sheet("f_" + id, made[id], 4, Vector2i(88, 100), Vector2i(44, 76), 0)
+		quit()
+		return
 	if part in ["", "site"]:
 		var all := _sites()
 		for id: String in all:
@@ -298,7 +310,7 @@ func _sheet(id: String, parts: Array, n: int, cell: Vector2i, foot: Vector2i, wa
 			r.material.set_shader_parameter("carve", 0)
 			for key: String in _door:
 				r.material.set_shader_parameter(key, _door[key])
-			for pair: Array in [["cell", Vector2(cell)], ["foot", Vector2(foot)], ["dirt", (0.1 if _harm.is_empty() else 0.75) if veh else 0.35], ["glossy", (1.0 if _harm.is_empty() else 0.35) if veh else 0.0],
+			for pair: Array in [["cell", Vector2(cell)], ["foot", Vector2(foot)], ["dirt", (0.1 if _harm.is_empty() else 0.75) if veh else _dirt], ["glossy", (1.0 if _harm.is_empty() else 0.35) if veh else 0.0],
 					["far", _far], ["reach", 0.45 if id.begins_with("f_") else (0.9 if id.begins_with("s_") or id.begins_with("j_") else (3.2 if shadow else 0.0))]]:
 				r.material.set_shader_parameter(pair[0], pair[1])
 		for k in 2:

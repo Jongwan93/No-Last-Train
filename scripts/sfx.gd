@@ -40,6 +40,7 @@ static func file(name: String, loop: bool) -> AudioStream:
 		return null
 	var s: AudioStreamOggVorbis = load(path)
 	s.loop = loop
+	s.set_meta("file", name)
 	return s
 
 
@@ -70,6 +71,11 @@ func _ready() -> void:
 			var fx := AudioEffectPanner.new()
 			fx.pan = PANS[i]
 			AudioServer.add_bus_effect(at, fx)
+	if AudioServer.get_bus_effect_count(0) == 0:
+		# 총과 폭발이 한꺼번에 겹쳐도 찢어지지 않게
+		var top := AudioEffectHardLimiter.new()
+		top.ceiling_db = -0.8
+		AudioServer.add_bus_effect(0, top)
 	# 벽 너머에서 나는 소리가 지나는 길: 높은 소리가 죽어요
 	for i in PANS.size():
 		if AudioServer.get_bus_index("wall%d" % i) < 0:
@@ -120,6 +126,7 @@ func _side(pos: Vector2) -> int:
 
 func _start(sound: String, db: float, pitch: float, side: int, which := -1, shut := false) -> void:
 	var stream: AudioStream = _streams.get(sound)
+	var file := sound
 	if _sets.has(sound):
 		var all: Array = _sets[sound]
 		var i := which % all.size() if which >= 0 else _rng.randi() % all.size()
@@ -127,6 +134,7 @@ func _start(sound: String, db: float, pitch: float, side: int, which := -1, shut
 			i = (i + 1) % all.size()
 		_said[sound] = i
 		stream = all[i]
+		file = stream.get_meta("file", sound)
 	if stream == null:
 		return
 	# 쉬고 있는 것부터 써요. 다 바쁘면 가장 오래된 것을 끊어요
@@ -137,7 +145,8 @@ func _start(sound: String, db: float, pitch: float, side: int, which := -1, shut
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
 	p.stream = stream
-	p.volume_db = db + (2.0 if shut else 0.0)
+	# 소리마다 정해 둔 크기에 맞춰요 (loud.gd). 키우는 쪽은 절반만 들어서 혼자 튀지 않아요
+	p.volume_db = (db if db < 0.0 else db * 0.5) + Loud.trim(sound, file) + (2.0 if shut else 0.0)
 	p.bus = ("wall%d" if shut else "pan%d") % side
 	p.pitch_scale = _rng.randf_range(0.95, 1.05) * pitch
 	p.play()

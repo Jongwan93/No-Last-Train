@@ -43,7 +43,7 @@ func house(m) -> void:
 	ok(w.broken_doors.has(c), "kicked in"); make(m, "d:leaf", a, d); ok(not w.broken_doors.has(c), "a new leaf: " + heard); if w.tile_at(c) == "o": w.toggle_door(c)
 	make(m, "c:plate", a, d); ok(w.fits.get(c, {}).get("plate", 0.0) == Carpentry.PLATE, "plate on a house door: " + heard); var n := 0
 	while w.tile_at(c) == "d" and n < 99: w.damage_barrier(c, 20.0); n += 1
-	ok(n == 19 and not w.fits.has(c), "it held %d blows and is gone" % n); make(m, "d:iron", a, d); ok(Doors.leaf(w, c) == "iron" and not w.broken_doors.has(c), "an iron door in the hole")
+	ok(n == 22 and not w.fits.has(c), "it held %d blows and is gone" % n); make(m, "d:iron", a, d); ok(Doors.leaf(w, c) == "iron" and not w.broken_doors.has(c), "an iron door in the hole")
 	if w.tile_at(c) == "o": w.toggle_door(c)
 	m.fire._burned(Vector3i(c.x, c.y, 0)) if m.fire.has_method("_burned") else null; ok(w.tile_at(c) == "d", "iron does not burn")
 ## 센서문: 전기가 있어야 돌고, 좀비에게도 열려요. 카드가 있으면 나와 우리 편에게만

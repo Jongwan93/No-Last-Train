@@ -222,7 +222,7 @@ const TREES := {
 		{"name": "꿰뚫는 길", "note": "한 번에 여럿을, 깊숙이", "skills": [
 			{"id": "skewer", "name": "꼬챙이", "need": 5, "desc": "맞은 놈 바로 뒤에 선 놈까지 꿰뚫는다", "perks": {"spear.skewer": 1.5}},
 			{"id": "deep_flesh", "name": "살 깊이", "need": 7, "desc": "덩치, 부푼 놈, 거인에게 창 피해 +40%", "perks": {"spear.big": 1.4}},
-			{"id": "lunge", "name": "내지르기", "need": 9, "desc": "한 걸음 파고들며 찌른다. 창 피해 +35%", "but": "창을 찌를 때 스태미나 소모 +40%", "perks": {"spear.dmg": 1.35, "spear.step": 26.0, "spear.tire": 1.4}},
+			{"id": "lunge", "name": "내지르기", "need": 9, "desc": "팔을 끝까지 뻗어 멀리 찌른다. 창 피해 +35%", "but": "창을 찌를 때 스태미나 소모 +40%", "perks": {"spear.dmg": 1.35, "spear.reach": 1.18, "spear.tire": 1.4}},
 			{"id": "run_through", "name": "깊이 박기", "need": 11, "desc": "창 피해 +80%", "but": "열에 한 번은 창이 몸에 박혀 손을 떠난다. 다시 주워야 한다", "perks": {"spear.dmg": 1.8, "spear.stuck": 0.1}},
 		]},
 		{"name": "문지기의 길", "note": "아무도 이 앞을 지나지 못한다", "skills": [

@@ -40,7 +40,7 @@ if __name__ == "__main__":
     raw, out = sys.argv[1:3]
     Image.MAX_IMAGE_PIXELS = None
     things = {}
-    with Pool(8) as pool:
+    with Pool(int(os.environ.get("JOBS", 8))) as pool:
         jobs = [(k, f"{raw}/{k}", w) for k in ("whole", "half") for w in sorted({os.path.basename(p).split("-")[0] for p in glob.glob(f"{raw}/{k}/*.png")})]
         for k, got in pool.imap_unordered(folk, jobs, 1):
             for key, one in got.items():
