@@ -133,8 +133,9 @@ func touch() -> bool:
 
 
 ## 주머니에서 나온 것. 좀비가 되기 전에 살던 사람이 갖고 있던 것들이에요
-func pockets(c: Dictionary) -> String:
-	c["searched"] = true
+func fill(c: Dictionary) -> void:
+	if c["searched"] or c.has("items"):
+		return
 	var got := {}
 	var man: bool = Aftermath.PEOPLE.has(c["kind"])
 	for e: Array in [["battery", 0.05], ["water", 0.07], ["can", 0.05], ["painkiller", 0.05], ["bandage", 0.09], ["ammo:9mm", 0.1], ["pick", 0.03], ["firecracker", 0.02],
@@ -151,18 +152,38 @@ func pockets(c: Dictionary) -> String:
 		# 변한 살은 유리관에 담아 갈 만해요 (연구원들이 찾아요)
 		if c["kind"] == "subject" or not c["kind"] in ["doctor", "suit", "heavy"] and randf() < 0.4:
 			got["tissue"] = 3 if c["kind"] == "subject" else 1
-	var cash := randi_range(1, 14) if randf() < 0.3 else 0
-	player.money += cash
+	if randf() < 0.3:
+		got["money"] = randi_range(1, 14)
+	if randf() < 0.45:
+		got[Trinkets.POCKET.pick_random()] = 1
+	c["items"] = got
+
+
+## 약탈자는 적어 둔 쪽지를 갖고 있기도 해요
+func note_on(c: Dictionary) -> String:
+	return main.radio.eaves.scrap_of_paper() if c["kind"] == "raider" and randf() < 0.6 else ""
+
+
+## 뒤지기 창으로 들여다봤을 때
+func peeked(c: Dictionary) -> void:
+	var paper := note_on(c)
+	if paper != "":
+		player.message.emit("주머니에서 나왔다: " + paper)
+
+
+## 쓸 만한 것을 다 챙겨요. 잡동사니는 놔둬요
+func pockets(c: Dictionary) -> String:
+	fill(c)
+	c["searched"] = true
+	var got: Dictionary = c.get("items", {})
+	c["items"] = Trinkets.sift(got)
 	var out: Array[String] = []
-	if cash > 0:
-		out.append("%d원" % cash)
 	for id: String in got:
 		player.add_item(id, got[id])
-		out.append(Gear.label(id) if got[id] == 1 else "%s %d" % [Gear.label(id), got[id]])
-	if c["kind"] == "raider" and randf() < 0.6:
-		var paper: String = main.radio.eaves.scrap_of_paper()
-		if paper != "":
-			out.append(paper)
+		out.append("%d원" % got[id] if id == "money" else (Gear.label(id) if got[id] == 1 else "%s %d" % [Gear.label(id), got[id]]))
+	var paper := "" if c.get("seen", false) else note_on(c)
+	if paper != "":
+		out.append(paper)
 	return "주머니에 아무것도 없다" if out.is_empty() else "주머니에서 나왔다: " + ", ".join(out)
 
 
@@ -247,7 +268,7 @@ class BodyAsk extends Ask:
 
 func to_save() -> Array:
 	return list.map(func(c: Dictionary) -> Array:
-		return [roundi(c["pos"].x), roundi(c["pos"].y), snappedf(c["look"].angle(), 0.01), c["kind"], c["floor"], int(c["at"]), int(c["searched"]), int(c["opened"]), c["salt"], c.get("pose", ""), c.get("n", -1)])
+		return [roundi(c["pos"].x), roundi(c["pos"].y), snappedf(c["look"].angle(), 0.01), c["kind"], c["floor"], int(c["at"]), int(c["searched"]), int(c["opened"]), c["salt"], c.get("pose", ""), c.get("n", -1), c.get("items", 0), int(c.get("seen", false)), int(c.get("flat", false))])
 
 
 func from_save(a: Array) -> void:
@@ -258,4 +279,9 @@ func from_save(a: Array) -> void:
 		if c.size() > 9 and String(c[9]) != "":
 			one["pose"] = String(c[9])
 			one["n"] = int(c[10])
+		if c.size() > 11 and c[11] is Dictionary:
+			one["items"] = Sector._items(c[11])
+			one["seen"] = int(c[12]) > 0
+		if c.size() > 13 and int(c[13]) > 0:
+			one["flat"] = true
 		return one)

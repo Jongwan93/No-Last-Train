@@ -12,6 +12,7 @@ func boot() -> Node:
 	var m: Node = load("res://scripts/main.gd").new()
 	m.skip_intro = true
 	m.map_seed = 777
+	Grip.odds = 0.0          # 시험이 운을 타지 않게. 붙잡기는 scuffle.gd가 켜고 봐요
 	root.add_child(m)
 	return m
 func run() -> void:

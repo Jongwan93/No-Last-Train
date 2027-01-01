@@ -357,11 +357,13 @@ func explode(at: Vector2, r: float) -> void:
 
 
 ## 쓰러진 좀비를 그 자리에 남겨요.
-func corpse(pos: Vector2, look: Vector2, kind: String, salt := -1) -> void:
+func corpse(pos: Vector2, look: Vector2, kind: String, salt := -1, flat := false) -> void:
 	if kind != "kid":
 		_stain(pos, randf_range(13.0, 19.0) * (2.0 if kind in ["giant", "subject"] else 1.0))
 	if bodies != null:
 		bodies.add(pos, look, kind, _floor_of(pos), salt)
+		if flat:
+			bodies.list.back()["flat"] = true      # 나자빠진 채로 끝났으면 그 모습 그대로 누워 있어요
 
 
 ## 소화기의 흰 가루
@@ -2127,7 +2129,7 @@ func _draw_corpses() -> void:
 			var skin: PackedColorArray = own[1].duplicate()
 			for i in skin.size() if rot > 0.0 else 0:
 				skin[i] = skin[i].lerp(Color("3d3a2c"), rot)
-			_person_art([own[0]] if own[0] != "" else Folk.who(salt), skin, c["pos"], 0.0, c["look"], 0.0, false, false, "down", 0.0, 0.0, fade)
+			_person_art([own[0]] if own[0] != "" else Folk.who(salt), skin, c["pos"], 0.0, c["look"], 0.0, false, false, "knock" if c.get("flat", false) and Art.can(own[0], "knock") else "down", 0.99, 0.0, fade)
 			modulate_corpse = 1.0
 			continue
 		_m.poly(_ellipse(_iso(c["pos"]), 17.0, 8.0), Color(0.35, 0.05, 0.05, 0.45 * fade))
@@ -3393,6 +3395,9 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 				break
 			var hue := tint
 			var st := _glass(cell, x + (3 if right else 0) + k * 7, y + k * 5, k)
+			if k == 0 and not world.panes.is_empty():
+				st = [st, 4, 4, 5][Panes.state(world, Vector3i(x, y, 3 if right else 1))]
+			var bare := k == 0 and not world.panes.is_empty() and Panes.state(world, Vector3i(x, y, 3 if right else 1)) == Panes.CLEAR
 			if b.has("ash"):
 				st = 4 if hash_c % 5 else 5        # 유리는 다 터졌어요
 			elif type == "hovel" and st < 4:
@@ -3404,6 +3409,8 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 			if st == 3 and (_seen_night > 0.0 or park > 0) and not (mat == "palace" and at & 1) and (park > 0 or k == 0 and _my_wall(cell) or world.power_at(cell)):
 				_glare = park / 4.0
 				_shine(e, "%s_%s" % [mat, "g" if k == 0 else "u"], foot, slope, z, tall, alpha, hash_c + k)
+			if bare:
+				_gape("%s_g" % mat, e[2], foot, slope, tall, tint)
 			if b.has("ash"):
 				var soot := Art.at("soot%d" % ((hash_c + k) % 3))
 				var burnt := Ashes.burn(b, x, y)
@@ -3690,6 +3697,29 @@ func _shine(e: Array, wall: String, foot: Vector2, slope: float, z: float, tall:
 		var u1: float = float(r[2]) * size.x
 		_m.quad(e, PackedVector2Array([a - Vector2(0, high), b - Vector2(0, high), b - Vector2(0, low), a - Vector2(0, low)]),
 			PackedVector2Array([Vector2(u0, size.y - high), Vector2(u1, size.y - high), Vector2(u1, size.y - low), Vector2(u0, size.y - low)]), col)
+
+
+## 유리를 다 걷어 낸 창: 창살까지 없는 뚫린 구멍. 안쪽 아래로 방바닥이 희미하게 보여요
+func _gape(wall: String, size: Vector2, foot: Vector2, slope: float, tall: float, hue: Color) -> void:
+	var l := 1.0
+	var r := 0.0
+	var high := 0.0
+	var low := size.y
+	for one: Array in Art.panes(wall):
+		l = minf(l, one[0])
+		r = maxf(r, one[2])
+		low = minf(low, size.y * (1.0 - float(one[3])))
+		high = maxf(high, minf(size.y * (1.0 - float(one[1])), tall))
+	if r - l < 0.1 or high - low < 4.0:
+		return
+	var a := foot + Vector2(size.x * l, size.x * l * slope)
+	var b := foot + Vector2(size.x * r, size.x * r * slope)
+	var mid := lerpf(low, high, 0.42)
+	var dark := Color(0.035, 0.04, 0.045, hue.a)
+	var deep := Color(0.13, 0.11, 0.085, hue.a)
+	_m.poly(PackedVector2Array([a - Vector2(0, high), b - Vector2(0, high), b - Vector2(0, mid), a - Vector2(0, mid)]), dark)
+	_m.poly_c(PackedVector2Array([a - Vector2(0, mid), b - Vector2(0, mid), b - Vector2(0, low), a - Vector2(0, low)]), PackedColorArray([dark, dark, deep, deep]))
+	_m.line(a - Vector2(0, low), b - Vector2(0, low), Color(hue.lightened(0.15), hue.a), 1.6)      # 창턱
 
 
 ## 건물 한 칸. floors = 그릴 층수, h = 그 높이. 뾰족지붕이면 그 위에 지붕이 얹혀요.
@@ -5719,19 +5749,30 @@ func _draw_aim() -> void:
 
 
 func _draw_player() -> void:
-	if player.away or (player.vehicle != null and not player.dead):
+	_marked = player.marked()
+	if player.away or (player.vehicle != null and not player.dead) or player.dead and is_instance_valid(player.turned) and player.turned.floored <= RISE:
 		return   # 타고 있을 때는 탈것과 함께 그려요
 	var pose := player.pose
 	if player.dead:
 		pose = "down"
 	elif pose == "" and player.swing_t > 0.0:
-		pose = "swing" if player.swing_kind == "hit" else ("aim" if player.swing_kind == "shoot" else "lunge")
+		pose = {"hit": "swing", "shoot": "aim", "stomp": ""}.get(player.swing_kind, "lunge")
+	elif pose == "" and not player.held_by.is_empty() and not player.moving:
+		pose = "lunge"                # 두 손으로 밀어내며 버텨요
 	elif pose == "" and player.aiming and (player.gun_in_hand() != "" or Shield.has(player)):
 		pose = "aim"
 	elif pose == "" and player.stoop != "":
 		pose = player.stoop
 	if player.aiming and not player.dead:
 		_draw_aim()
+	if player.yelled > 0.0:            # 외침이 퍼져 나가요
+		for i in 3:
+			var k := 1.0 - player.yelled / 0.9 - i * 0.16
+			if k > 0.0:
+				var ring := _ellipse(_iso(player.position) - Vector2(0, player.lift * WorldMap.LOW_H), 24.0 + k * 130.0, 12.0 + k * 65.0)
+				ring.append(ring[0])
+				for j in ring.size() - 1:
+					_m.line(ring[j], ring[j + 1], Color(1, 1, 1, 0.3 * (1.0 - k)), 1.6)
 	if Woods.tented(player):
 		return
 	if player.asleep and Art.ready():
@@ -5742,6 +5783,8 @@ func _draw_player() -> void:
 	else:
 		_draw_person(player.position, player.lift, yaw(player), player.anim_phase,
 			player.moving, player.sprinting, pose if player.down_t < 0.0 else "down", _player_look(), player.hurt_flash / 0.3)
+	if not player.lit.is_empty():
+		_glow(player.lit)
 	# 탑에서 겨눈 붉은 조준점들이 몸 위를 느리게 떠돌아요
 	for i in player.dots:
 		var at := _iso(player.position) - Vector2(0, 30) + Vector2(sin(_time * (1.1 + i * 0.37) + i * 2.1) * 5.0, cos(_time * (0.9 + i * 0.29) + i * 4.0) * 11.0)
@@ -5759,6 +5802,21 @@ func _draw_player() -> void:
 		var at := _iso(player.position) - Vector2(18, player.lift * WorldMap.LOW_H + 62)
 		_m.rect(Rect2(at, Vector2(36, 6)), Color(0, 0, 0, 0.6))
 		_m.rect(Rect2(at + Vector2(1, 1), Vector2(34 * work, 4)), Color("f2c94c"))
+
+
+## 창에서 들여다보는 통이 주황빛으로 빛나요
+func _glow(s: Dictionary) -> void:
+	var c: Vector2i = s["cell"]
+	var a := 0.34 + 0.12 * sin(_time * 4.0)
+	var at := _iso_t(c.x + 0.5, c.y + 0.5) - Vector2(0, world.lift_of(player.level) * WorldMap.LOW_H)
+	if s["kind"] == "furn" and Art.ready() and not Plants.is_machine(s["type"]) and world.furniture.has(c):
+		var pic := Wares.art(world, c, world.furniture[c], int(world.furniture[c]["rot"]))
+		if Art.has(pic):
+			_prop_art(pic, at, Color(1.0, 0.58, 0.16, a))
+			return
+	if s["kind"] == "body":
+		at = _iso(s["box"]["pos"]) - Vector2(0, world.lift_of(player.level) * WorldMap.LOW_H)
+	_m.poly(_ellipse(at, 24.0 if s["kind"] == "body" else 19.0, 12.0 if s["kind"] == "body" else 9.5), Color(1.0, 0.58, 0.16, a))
 
 
 ## 플레이어의 겉모습: 입은 옷의 색이 보여요.
@@ -5833,9 +5891,14 @@ static func _zombie_tint(kind: String, salt: int) -> Array:
 	return [BODIES[salt % BODIES.size()], Art.tints(rag[0], skin, rag[1], Color("35302a"), HAIR[salt / 3 % HAIR.size()])]
 
 
+const RISE := 0.9                # 나자빠진 놈이 몸을 일으키는 시간
+
+
 func _draw_zombie(z: Zombie) -> void:
+	if z == player.turned and z.floored > RISE:
+		return                         # 아직은 쓰러진 내 모습으로 보여요
 	var pose := "shamble"
-	if z.attack_t >= 0.0 or z.bashing or z.roar_t >= 0.0:
+	if z.attack_t >= 0.0 or z.bashing or z.roar_t >= 0.0 or z.grip_t >= 0.0:
 		pose = "lunge"
 	elif z.striding:
 		pose = "reach"
@@ -5849,6 +5912,8 @@ func _draw_zombie(z: Zombie) -> void:
 		return
 	if Art.ready():
 		var t := clampf(z.attack_t / Zombie.ATTACK_WINDUP, 0.0, 1.0) if z.attack_t >= 0.0 else fposmod(_time * 1.6, 1.0)
+		if z.grip_t >= 0.0:
+			t = 0.42 + 0.1 * sin(_time * 21.0 + z.salt)      # 붙들고 흔들어요
 		if z.roar_t >= 0.0:
 			t = 0.35 + 0.06 * sin(_time * 34.0)      # 두 팔을 벌리고 소리를 질러요
 		if z.leap_t > 0.0:
@@ -5864,9 +5929,16 @@ func _draw_zombie(z: Zombie) -> void:
 			var burnt := z.kind == "walker" and world.ash_near(world.cell_of(z.position)) > 0.6      # 불탄 마을의 놈들은 다 까맣게 탔어요
 			own = _zombie_tint(z.kind, z.salt - z.salt % BODIES.size() + BODIES.size() - 1 if burnt else z.salt)
 			z.set_meta("look", own)
-		var stuck: bool = z.has_meta("quills") and pose != "down"
+		if z.floored > 0.0 and Art.can(own[0], "knock"):
+			# 뒤로 나자빠졌다가, 몸을 일으켜요
+			var since := z.fell_all - z.floored
+			pose = "riseb" if z.floored < RISE else "knock"
+			t = 1.0 - z.floored / RISE if pose == "riseb" else minf(0.99, since / 0.5)
+		var stuck: bool = z.has_meta("quills") and not pose in ["down", "knock", "riseb"]
 		if stuck:
 			_stuck(z, yaw(z).angle(), false)
+		if z == _marked:
+			_rim(own[0], z, pose, t)
 		_person_art([own[0]], Strain.ice(z, own[1]), z.position, z.lift + Strain.hop(z), yaw(z), z.anim_phase, z.moving, true, pose, t, z.hurt_flash / 0.2, Strain.fade(z))
 		if stuck:
 			_stuck(z, yaw(z).angle(), true)
@@ -5966,6 +6038,18 @@ func _draw_survivor(s: Survivor) -> void:
 		return
 	_person_art(who, tint,
 		s.position, 0.0, yaw(s), s.anim_phase, s.moving, s.running, pose, 1.0 - s.stab_t / 0.25, s.hurt_flash / 0.2, 1.0, 1.0, s if pose in ["aim", "aiml"] else null)
+
+
+var _marked: Node2D = null        # 겨눈 놈 (player.gd의 marked)
+const RIM := Color(6.0, 0.8, 0.4, 0.8)
+
+## 겨눈 몸 둘레의 붉은 테두리
+func _rim(who: String, z: Zombie, pose: String, t: float) -> void:
+	var f := Art.frame(who, yaw(z), z.anim_phase, z.moving, true, pose, t, _time)
+	var at := _iso(z.position) - Vector2(0, (z.lift + Strain.hop(z)) * WorldMap.LOW_H)
+	for lay: Array in Art.layers(who, f[0], f[1]):
+		for off: Vector2 in [Vector2(-1.1, 0), Vector2(1.1, 0), Vector2(0, -1.1), Vector2(0, 1.1)]:
+			_m.sprite(lay[1], at + off, RIM)
 
 
 ## 거점 주민. 초록 옷을 입고, 경비는 창을 들어요.
@@ -6073,7 +6157,7 @@ static func _raider_tint(salt: int) -> PackedColorArray:
 
 
 ## 플레이어: 입은 옷의 색, 멘 가방, 쓴 모자, 손에 든 무기가 그대로 보여요.
-func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: float, moving: bool, bare := false, ph := INF) -> void:
+func player_tint() -> PackedColorArray:
 	var skin := Color("dcb094")
 	var bald := Tailor.hair_step(player) == 0
 	var tint := Art.tints(Color("8a6052"), skin, Color("4a5160"), Color("3a3634"), skin.darkened(0.22) if bald else Tailor.hair_color(player))
@@ -6091,6 +6175,13 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 		# 몸에 바른 것이 옷에 말라붙어 있어요.
 		for i in [0, 1, 2]:
 			tint[i] = tint[i].lerp(Color("5a1e1a"), 0.62 * minf(1.0, player.vit.guts / 45.0))
+	return tint
+
+
+func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: float, moving: bool, bare := false, ph := INF) -> void:
+	var bald := Tailor.hair_step(player) == 0
+	var seal: bool = player.sealed()
+	var tint := player_tint()
 	var who: Array[String] = ["woman" if player.lady else "human"]
 	if player.worn.has("back"):
 		who.append("pack")
@@ -6132,6 +6223,9 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 	if tread != null:
 		_tread(tread)
 	var legs: Array = Art.tread(look, tread.get_meta("go", 0), tread.get_meta("stride", 0.0), who[0]) if tread != null and moving else []
+	var stamp: bool = tread == player and player.swing_t > 0.0 and player.swing_kind == "stomp"
+	if stamp:
+		legs = Art.stamp(look, t, who[0])
 	var f := Art.frame(who[0], look, ph, moving and legs.is_empty(), fast, pose, t, _time)
 	if not _aboard and _waist <= 0.0 and height - surface < 30.0 and not pose in ["ride", "scoot", "cycle", "horse"]:
 		_cast_shadow(who, f, legs, pos, ground - Vector2(0, surface), alpha, big)
@@ -6139,7 +6233,7 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 		var c := tint[lay[0]].lerp(Color(1.0, 0.3, 0.25), hurt)
 		c.a = alpha
 		_m.sprite(lay[1], at, c, big)
-	if not legs.is_empty():
+	if not legs.is_empty() and not stamp:
 		at.y += (float({"aim": -0.03, "aiml": -0.04, "swing": -0.05, "lunge": -0.07}.get(pose, -0.015)) + 0.06 + 0.02 * cos(tread.get_meta("stride", 0.0) * 2.0)) * 30.3 * big      # 걸음에 맞춰 윗몸도 오르내려요
 	for one: String in who:
 		for lay: Array in Art.layers(one, f[0], f[1]):

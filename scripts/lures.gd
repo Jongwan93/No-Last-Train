@@ -93,6 +93,20 @@ func _land(l: Dictionary) -> void:
 			break
 
 
+const NOISE_YELL := 620.0
+var _hoarse := 0.0                # 다음에 소리 지를 수 있을 때까지
+
+## 소리를 질러 저들을 불러요. 사람들 곁이 아니라 내 쪽으로 끌 때 써요
+func yell() -> void:
+	if world.now < _hoarse:
+		return
+	_hoarse = world.now + 1.4
+	Sfx.play("shout", player.position, 2.0, 1.12 if player.lady else 0.95)
+	player.vit.loud = 5.0
+	world.make_noise(player.position, NOISE_YELL)
+	player.yelled = 0.9
+
+
 ## 에어혼: 손에 들고 바로 울려요. 여섯 번쯤 쓰면 비어요
 func honk() -> String:
 	Sfx.play("airhorn", player.position, 4.0)

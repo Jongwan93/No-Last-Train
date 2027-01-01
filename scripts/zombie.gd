@@ -16,6 +16,7 @@ extends Node2D
 ## 위층이나 옥상에 있는 사람은 계단으로 쫓아와요 (floors.gd).
 
 enum State { WANDER, INVESTIGATE, CHASE }
+const RISING := 0.9             # 나자빠진 놈이 몸을 일으키기 시작하는 때 (남은 시간)
 
 # 종류별 수치
 const DEEP_SLEEP := 0.5            # 자는 놈은 소리를 이만큼만 멀리서 들어요
@@ -96,6 +97,10 @@ var rush_t := 0.0                   # 거인이 달려드는 남은 시간
 var stun := 0.0                     # 맞거나 밀려서 비틀거리는 남은 시간
 var hurt_flash := 0.0
 var floored := 0.0                # 나자빠져서 못 일어나는 남은 시간 (melee.gd)
+var pane_hurt := 0.0               # 창을 두드린 만큼 (panes.gd)
+var fell_all := 0.0               # 나자빠진 때부터 다 일어날 때까지
+var grip_t := -1.0                # 0 이상이면 사람을 붙들고 있은 시간 (grip.gd)
+var slack := 0.0                  # 붙든 손이 풀린 정도. 1이면 놓쳐요
 var snag_k := 0.45                 # 굼떠졌을 때의 빠르기
 var snag_t := 0.0                 # 철조망 감은 무기에 맞아 굼떠져 있는 시간
 
@@ -347,6 +352,8 @@ func _process(delta: float) -> void:
 	if chill > 0.0 and stun <= 0.0:
 		chill = 0.0 if chill >= 1.0 else maxf(0.0, chill - 0.09 * delta)
 	if player.dead:
+		if player.turned == self:
+			_wake_as(delta)
 		return
 	if position.distance_squared_to(player.position) > ACTIVE_RANGE * ACTIVE_RANGE:
 		return
@@ -360,6 +367,8 @@ func _process(delta: float) -> void:
 			Sfx.play("groan", position, -4.0, throat(), salt)
 			state = State.WANDER
 			alert(player.position if position.distance_to(player.position) < 420.0 else position)
+		return
+	if grip_t >= 0.0 and Grip.hold(self, delta):
 		return
 	if floored > 0.0:
 		floored -= delta
@@ -427,6 +436,9 @@ func _process(delta: float) -> void:
 				if Melee.parry(player, self):
 					_cooldown = ATTACK_COOLDOWN
 					return
+				if Grip.seize(self):
+					attack_t = -1.0
+					return
 				player.hurt(_stats["damage"], "", false, "zombie", self)
 				if not player.sealed():
 					player.knock(position, KNOCK.get(kind, 0.0))
@@ -452,6 +464,17 @@ func _process(delta: float) -> void:
 			_on_ground(delta, dist, same_level)
 	_separate()
 	_shuffle(dist)
+
+
+## 조금 전까지 나였던 몸. 누워 있다가 일어나 비척비척 걸어가요
+func _wake_as(delta: float) -> void:
+	floored = maxf(0.0, floored - delta)
+	if floored > 0.0:
+		return
+	if position.distance_to(target) < 20.0:
+		target = position + Vector2.from_angle(_rng.randf() * TAU) * 260.0
+	_walk(delta, SPEED_WANDER, target, false)
+	player.position = position         # 눈은 아직 그 몸을 따라가요
 
 
 ## 사람이 다른 층에 있으면 계단(이나 그 건물의 문)으로 가요. 그러는 중이면 true
@@ -511,6 +534,9 @@ func _on_ground(delta: float, dist: float, same_level: bool) -> void:
 					_bash_at(delta, door)
 					_repath = 0.0
 					_blocked = world.tile_at(door) == "d"
+					return
+				if Panes.batter(self, delta):
+					_repath = 0.0
 					return
 			# 덩치: 길이 막히면 옆의 울타리나 바리케이드를 부숴요.
 			if heavy() and _blocked and player.level == 0:
@@ -681,7 +707,7 @@ func hurt(amount: float, from_pos: Vector2, alert_to_player: bool = true) -> voi
 			Sfx.play("gore", position, -5.0)
 		elif not has_meta("by_fort") and position.distance_to(player.position) < 500.0:
 			player.vit.feel("guilt", 5.0, "작았다. 신발 끈이 두 번 묶여 있었다")
-		get_tree().call_group("fx_view", "corpse", position, look, kind, salt)
+		get_tree().call_group("fx_view", "corpse", position, look, kind, salt, floored > RISING)
 		if kind == "mother":
 			get_tree().call_group("infants", "leave", self)
 		if has_meta("cell"):
@@ -804,7 +830,10 @@ func armor() -> float:
 func fell(seconds: float) -> void:
 	if titan() or kind == "half" or tied or dozing or rise > 0.0 or health <= 0.0:
 		return
-	floored = maxf(floored, seconds * (0.5 if kind in ["brute", "fat", "heavy"] else 1.0))
+	if floored <= 0.0:
+		fell_all = 0.0
+	floored = maxf(floored, maxf(1.5, seconds) * (0.5 if kind in ["brute", "fat", "heavy"] else 1.0))
+	fell_all = maxf(fell_all, floored)
 	attack_t = -1.0
 	bashing = false
 	Sfx.play("land", position, -4.0)
@@ -888,7 +917,7 @@ func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void
 			speed *= world.relief.pace(position, goal - position)
 	_repath -= delta
 	if _repath <= 0.0:
-		var next := world.crowd_step(position, goal, level, state != State.WANDER)
+		var next := world.crowd_step(position, goal, level, state != State.WANDER, true)
 		if next == WorldMap.LATER:
 			_repath = 0.03   # 다른 좀비들이 길을 찾는 중이에요. 가던 대로 가다가 다시 물어봐요
 		else:
@@ -897,6 +926,8 @@ func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void
 			if track_block:
 				_blocked = _waypoint.distance_to(position) < 3.0
 	var to := _waypoint - position
+	if level == 0 and not world.panes.is_empty() and Panes.cross(self, _waypoint):
+		return
 	if to.length() < 2.0:
 		_repath = 0.0   # 중간 지점에 도착했으니 바로 다음 길을 찾아요
 		return

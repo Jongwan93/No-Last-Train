@@ -306,8 +306,16 @@ func _build(c: Vector2i, k: int, door: Vector2i, shut: bool, tall: bool) -> void
 		elif tall:
 			m.face(art, foot, slope, 0.0, 0.0, tint)
 			# 바깥벽에는 안에서도 창문이 보여요
-			if bare and not rect.has_point(c + WorldMap.DIRS[k]) and salt % 3 == 0:
-				m.face(Art.at("inwin_%d" % [0, 1, 2, 5][salt >> 4 & 3]), foot, slope, 7.0, 24.0, Color.WHITE.darkened(dim))
+			var pane := Panes.state(world, Vector3i(c.x, c.y, k)) if _at.y == 0 and not world.panes.is_empty() else 0
+			if pane > 0 or bare and not rect.has_point(c + WorldMap.DIRS[k]) and salt % 3 == 0:
+				m.face(Art.at("inwin_%d" % ([0, 1, 2, 5][salt >> 4 & 3] if pane == 0 else (5 if pane == 3 else (0 if pane == 2 else 4)))), foot, slope, 7.0, 24.0, Color.WHITE.darkened(dim))
+				if pane == 2:      # 유리도 창살도 없이 뚫려서 바깥이 그대로 보여요
+					var l := foot + Vector2(9.5, 9.5 * slope - 26.5)
+					var r := foot + Vector2(22.5, 22.5 * slope - 26.5)
+					var sky := Color("a7b0aa").darkened(dim)
+					var far := Color("5c5f55").darkened(dim)
+					m.poly_c(PackedVector2Array([l - Vector2(0, 25), r - Vector2(0, 25), r - Vector2(0, 9), l - Vector2(0, 9)]), PackedColorArray([sky, sky, far, far]))
+					m.poly(PackedVector2Array([l - Vector2(0, 9), r - Vector2(0, 9), r, l]), Color("3d4036").darkened(dim))
 			if rect.has_point(c) and not world.decor.is_empty():
 				Decor.draw_hung(v, c, k, foot, slope, Color.WHITE.darkened(dim))
 		else:

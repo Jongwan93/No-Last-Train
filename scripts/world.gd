@@ -197,6 +197,7 @@ var _last_key := Vector2i(-9999, -9999)
 var _last: Sector = null
 var _next_bid := 0
 var _under := {}              # 바리케이드나 시설을 놓은 칸의 원래 바닥 글자
+var panes := {}               # 깨졌거나 막은 1층 창문 (panes.gd)
 var _zone_of := {}            # 칸 → 안전 구역 번호
 var _zones := {}              # 안전 구역 번호 → {"cells", "walls", "trader", "mine"}
 var _next_zone := 0
@@ -342,7 +343,7 @@ func _reset() -> void:
 	_wait_jobs()
 	built_rev += 1
 	for d: Dictionary in [built, slabs, snares, barricade_hp, fence_hp, loot, facilities, buildings, furniture, door_hp, broken_doors, fits, decor, traps,
-			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed, _tops_block, wards, soft_wards, smokeless, _kept, homes, grilles, pens]:
+			pending_left, parked, trader_cells, _sectors, _snaps, _on_disk, _beds_far, _under, _zone_of, _zones, _settlements, _claimed, _tops_block, wards, soft_wards, smokeless, _kept, homes, grilles, pens, panes]:
 		d.clear()
 	things_rev += 1
 	things_at.clear()
@@ -1362,7 +1363,7 @@ func next_step(from_pos: Vector2, target_pos: Vector2, level: int = 0) -> Vector
 
 
 ## start에서 갈 수 있는 곳 중 goal에 가장 가까운 칸과, 그리로 가는 첫 칸과 그다음 칸
-func _search(start: Vector2i, goal: Vector2i, level: int) -> Array[Vector2i]:
+func _search(start: Vector2i, goal: Vector2i, level: int, through := false) -> Array[Vector2i]:
 	var came := {start: start}
 	var queue: Array[Vector2i] = [start]
 	var best := start
@@ -1381,7 +1382,7 @@ func _search(start: Vector2i, goal: Vector2i, level: int) -> Array[Vector2i]:
 		var shut := edge_of(c) if level == 0 else (Loft.bits(self, c) if level == 1 else 0)
 		for k in 4:
 			var nb := c + DIRS[k]
-			if shut & 1 << k == 0 and not came.has(nb) and (_threads(nb, level) or nb == goal and WEAVE.contains(tile_at(nb))):
+			if (shut & 1 << k == 0 or through and Panes.open(self, c, k)) and not came.has(nb) and (_threads(nb, level) or nb == goal and WEAVE.contains(tile_at(nb))):
 				came[nb] = c
 				queue.append(nb)
 
@@ -1398,6 +1399,7 @@ func _search(start: Vector2i, goal: Vector2i, level: int) -> Array[Vector2i]:
 class Flow:
 	var goal := Vector2i.ZERO
 	var level := 0
+	var through := false          # 깨진 창으로도 넘는 좀비들의 지도인지
 	var came := {}
 	var queue: Array[Vector2i] = []
 	var head := 0
@@ -1435,7 +1437,8 @@ func _path_left() -> bool:
 
 ## next_step과 같은데, 좀비 떼처럼 여럿이 같은 곳으로 갈 때 써요 (shared). 길 지도를 같이 써서 훨씬 빨라요.
 ## 이번 프레임에 길찾기를 너무 많이 했으면 LATER를 돌려줘요.
-func crowd_step(from_pos: Vector2, target_pos: Vector2, level: int, shared: bool) -> Vector2:
+func crowd_step(from_pos: Vector2, target_pos: Vector2, level: int, shared: bool, through := false) -> Vector2:
+	through = through and level == 0 and not panes.is_empty()
 	var start := cell_of(from_pos)
 	var goal := cell_of(target_pos)
 	if start == goal or not _threads(start, level):
@@ -1444,10 +1447,11 @@ func crowd_step(from_pos: Vector2, target_pos: Vector2, level: int, shared: bool
 		return next_step(from_pos, target_pos, level) if _path_left() else LATER
 	var main: Flow = null
 	for f in _flows:
-		if f.level == level and f.goal == goal and f.gap < 0.0:
+		if f.level == level and f.goal == goal and f.gap < 0.0 and f.through == through:
 			main = f
 	if main == null:
 		main = _add_flow(Flow.new(goal, level))
+		main.through = through
 	if _spread(main, start):
 		var step: Vector2i = main.came[start]
 		return target_pos if step == goal else _foothold(step, from_pos, main.came[step], level)
@@ -1455,20 +1459,21 @@ func crowd_step(from_pos: Vector2, target_pos: Vector2, level: int, shared: bool
 		# 아직 여기까지 안 번졌어요. 목표가 조금 전에 있던 곳으로 가는 길이라도 알면 그리로 가요.
 		for i in range(_flows.size() - 1, -1, -1):
 			var f := _flows[i]
-			if f.gap < 0.0 and f.level == level and f.came.has(start) and f.goal != start \
+			if f.gap < 0.0 and f.level == level and f.through == through and f.came.has(start) and f.goal != start \
 					and maxi(absi(f.goal.x - goal.x), absi(f.goal.y - goal.y)) <= 4:
 				return _foothold(f.came[start], from_pos, f.came[f.came[start]], level)
 		return LATER
 	# 목표까지 갈 길이 없어요: 갈 수 있는 곳 중 목표에 가장 가까운 칸으로 가요.
 	for f in _flows:
-		if f.gap >= 0.0 and f.aim == goal and f.level == level and _spread(f, start):
+		if f.gap >= 0.0 and f.aim == goal and f.level == level and f.through == through and _spread(f, start):
 			if Vector2(start - goal).length_squared() <= f.gap:
 				return center_of(start)
 			return _foothold(f.came[start], from_pos, f.came[f.came[start]], level)
 	if not _path_left():
 		return LATER
-	var way := _search(start, goal, level)
+	var way := _search(start, goal, level, through)
 	var side := Flow.new(way[0], level)
+	side.through = through
 	side.aim = goal
 	side.gap = Vector2(way[0] - goal).length_squared()
 	_add_flow(side)
@@ -1497,7 +1502,7 @@ func _spread(f: Flow, start: Vector2i) -> bool:
 			var shut := edge_of(c) if f.level == 0 else (Loft.bits(self, c) if f.level == 1 else 0)
 			for k in 4:
 				var nb := c + DIRS[k]
-				if shut & 1 << k == 0 and not f.came.has(nb) and _threads(nb, f.level) and not (skirt and kept_out(nb)):
+				if (shut & 1 << k == 0 or f.through and Panes.open(self, c, k)) and not f.came.has(nb) and _threads(nb, f.level) and not (skirt and kept_out(nb)):
 					f.came[nb] = c
 					f.queue.append(nb)
 			if f.came.has(start):
@@ -2442,7 +2447,7 @@ func to_save() -> Dictionary:
 	var known: Array = []
 	for c: Vector2i in trader_cells:
 		known.append([c.x, c.y])
-	return {"seed": seed, "start": [start_cell.x, start_cell.y], "sectors": keys, "beds": beds, "traders": known, "cellars": plan.cellars.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
+	return {"seed": seed, "start": [start_cell.x, start_cell.y], "sectors": keys, "beds": beds, "traders": known, "panes": Panes.to_save(self), "cellars": plan.cellars.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y]),
 		"bridges": bridges.keys().map(func(k: Vector3i) -> Array: return [k.x, k.y, k.z, bridges[k].x, bridges[k].y]),
 		"zips": ziplines.map(func(z: Dictionary) -> Array: return [z["a"].x, z["a"].y, z["la"], z["b"].x, z["b"].y, z["lb"]])}
 
@@ -2477,6 +2482,7 @@ func from_save(data: Dictionary) -> void:
 	for name: String in data.get("snaps", {}):
 		var parts := name.split(",")
 		_snaps[Vector2i(int(parts[0]), int(parts[1]))] = data["snaps"][name]
+	Panes.from_save(self, data.get("panes", []))
 	for z: Array in data.get("zips", []):
 		ziplines.append({"a": Vector2i(int(z[0]), int(z[1])), "la": int(z[2]), "b": Vector2i(int(z[3]), int(z[4])), "lb": int(z[5])})
 	for b: Array in data.get("bridges", []):

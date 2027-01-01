@@ -324,6 +324,8 @@ static func weight_of(item: String) -> float:
 
 ## 화면에 보여줄 이름
 static func label(item: String) -> String:
+	if item == "money":
+		return "돈"
 	if item.begins_with("w:"):
 		return WEAPONS[item.substr(2)]["name"]
 	if item.begins_with("a:"):

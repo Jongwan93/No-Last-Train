@@ -92,6 +92,51 @@ func f_shove(m) -> void:
 		while t < 2.0 and not m.zombies.get_children().any(func(z): return z.position.distance_to(p.position) < 38.0): await roll(0.05); t += 0.05
 		p.stamina = 100.0; p._act_cooldown = 0.0; await tap(KEY_SPACE); await roll(0.75)
 	button(MOUSE_BUTTON_RIGHT, false); await roll(0.3)
+## 붙잡혔다가 뿌리치고, 비틀거리는 놈을 넘어뜨려 밟아요
+func f_loose(m) -> void:
+	var p = await ready_set(m, 2.6); var o: Vector2 = p.position; p.god = false; p.health = 100.0; Grip.odds = 0.0; seed(5)
+	var z := dead_at(m, o + way(1.0, 0.42) * 95.0, true); _lead = Vector2(20, 0); snapcam(m); aim(m, o + way(1, 0) * 90)
+	var t := 0.0
+	while t < 2.5 and z.position.distance_to(p.position) > 36.0: await roll(0.05); t += 0.05
+	z.attack_t = -1.0; z.stun = 0.0; Grip.odds = 1.0; print("JOBS seized ", Grip.seize(z)); await roll(0.5)
+	for i in 4:
+		if z.grip_t < 0.0: break
+		p.stamina = 100.0; await tap(KEY_SPACE); await roll(0.24)
+	Grip.odds = 0.0; await roll(1.3)
+func f_stomp(m) -> void:
+	var p = await ready_set(m, 2.6); var o: Vector2 = p.position; var z := dead_at(m, o + way(1.0, 0.0) * 27.0); z.health = 90.0; z.set_meta("seen", 1.0); z.look = Vector2(-1, 0.1); z.fell(9.0); p.armors["workboots"] = 90; p.worn["feet"] = "workboots"; snapcam(m); aim(m, z.position); await roll(0.9)
+	for i in 3:
+		p.stamina = 100.0; p._act_cooldown = 0.0; button(MOUSE_BUTTON_LEFT, true); await roll(0.1); button(MOUSE_BUTTON_LEFT, false); await roll(0.75)
+	await roll(0.5)
+func f_yell(m) -> void:
+	var p = await ready_set(m, 1.7); var o: Vector2 = p.position; p.perks["seen_range"] = 0.05; var zs := []
+	for i in 5: var z := dead_at(m, o + way(-1.0, -0.45 + i * 0.2) * (190.0 + (i % 2) * 36)); z.look = Vector2(-1, 0); zs.append(z)
+	_lead = Vector2(-90, -10); snapcam(m); await roll(0.8); await tap(KEY_Y); await roll(1.5); hold(KEY_W, true); hold(KEY_D, true); hold(KEY_SHIFT, true); await roll(1.5); hold(KEY_W, false); hold(KEY_D, false); hold(KEY_SHIFT, false); await roll(0.2)
+## 이 집의 뒷벽에서 안에서 보이는 창
+func rear(w, b: Dictionary) -> Vector2i:
+	for x in range(b["x"] + 1, b["x"] + b["w"] - 1):
+		var q := Vector2i(x, b["y"])
+		if Panes.at(w, q, Vector2i.UP) != Panes.NONE and w.walkable(q, 0) and w.walkable(q + Vector2i.DOWN, 0): return q
+	return Vector2i(-1, -1)
+## 밖이 트인 1층 창문: [창 안쪽 칸, 바깥 칸]
+func sill(m) -> Array:
+	var w = m.world; var best := []; var far := INF
+	for b in w.buildings.values():
+		if not Buildings.thin(b["type"]) or b["roof"] > 2 or b["type"] != "house": continue
+		for x in range(b["x"] + 1, b["x"] + b["w"] - 1):
+			var c := Vector2i(x, b["y"] + b["h"] - 1); var q: float = Vector2(c).distance_to(Vector2(w.start_cell))
+			if q < far and Panes.at(w, c + Vector2i.DOWN, Vector2i.UP) != Panes.NONE and w.walkable(c, 0) and _open(w, c) and w.walkable(c + Vector2i.UP, 0): far = q; best = [c, c + Vector2i.DOWN]
+	return best
+func quick(secs: float) -> void: Engine.time_scale = 2.0; await roll(secs); Engine.time_scale = 1.0
+func f_window(m) -> void:
+	var p = await ready_set(m, 2.3); var w = m.world; var c := sill(m); p.position = w.center_of(c[1]); p.facing = Vector2i.UP; p.look = Vector2(1, -1); p.planks = 4; p.worn["hands"] = "gloves"; await wait(0.8); clear(m); snapcam(m); p.facing = Vector2i.UP; p.look = Vector2(1, -1); await roll(0.5)
+	await tap(KEY_SPACE); await roll(0.8); p._act_cooldown = 0.0; await tap(KEY_SPACE); await roll(1.4)
+	# 안에서는 뒷벽의 창이 보여요: 유리를 걷어 내고 판자로 막아요
+	var q := Vector2i(-1, -1)
+	for b in w.buildings.values():
+		if b["type"] == "house" and q.x < 0: q = rear(w, b)
+	Panes.put(w, Panes.at(w, q, Vector2i.UP), Panes.SHARDS); p.position = w.center_of(q); snapcam(m); await wait(0.6)
+	p.facing = Vector2i.UP; p.look = Vector2(1, -1); await roll(0.5); await tap(KEY_E); await quick(1.7); await roll(0.4); p.facing = Vector2i.UP; await tap(KEY_E); await quick(2.8); await roll(0.9); print("JOBS pane ", Panes.state(w, Panes.at(w, q, Vector2i.UP)))
 func f_gun(m) -> void:
 	var p = await ready_set(m, 2.0); give(p, "pistol", 0); p.mags = {"pistol": 12}; p.ammo = {"9mm": 30}; var o: Vector2 = p.position; seed(3)
 	var a := dead_at(m, o + way(1.0, 0.0) * 330.0); a.health = 60.0; var b := dead_at(m, o + way(1.0, -0.3) * 290.0); b.health = 60.0
@@ -127,7 +172,8 @@ func chest(m, types := []) -> Array:
 func f_search(m) -> void:
 	var p = await ready_set(m); var c := chest(m, ["fridge", "wardrobe", "drawer", "shelf", "cabinet"]); if c.is_empty(): c = chest(m)
 	p.position = m.world.center_of(c[1]); p.facing = c[0] - c[1]; p.look = Vector2(p.facing.x - p.facing.y, p.facing.x + p.facing.y); await wait(1.0); clear(m); snapcam(m)
-	p.look = Vector2(p.facing.x - p.facing.y, p.facing.x + p.facing.y); await roll(0.4); hold(KEY_F, true); await roll(2.2); hold(KEY_F, false); await roll(0.8)
+	p.look = Vector2(p.facing.x - p.facing.y, p.facing.x + p.facing.y); m.world.furniture[c[0]]["items"] = {"can": 2, "battery": 1, "lighter": 1, "photo": 1, "spoon": 1}; await roll(0.4); m.hud.loot.position = Vector2(820, 130); await tap(KEY_F); await roll(3.4)
+	hold(KEY_F, true); await roll(2.0); hold(KEY_F, false); await roll(0.6)
 ## 좀비들이 문 앞에 몰려와 두드려요
 var _knock := 0.0
 func pound(t: float, m, zs: Array, c: Vector2i, hard: float) -> void:
@@ -136,7 +182,7 @@ func pound(t: float, m, zs: Array, c: Vector2i, hard: float) -> void:
 ## 문 앞이 훤히 트였는지
 func _open(w, c: Vector2i) -> bool:
 	for y in range(1, 3): if not w.walkable(c + Vector2i(0, y), 0): return false
-	for x in range(-1, 4): for y in range(1, 5): if w.tile_at(c + Vector2i(x, y)) == "t": return false
+	for x in range(-1, 4): for y in range(1, 5): if w.tile_at(c + Vector2i(x, y)) in ["t", "J"]: return false
 	return true
 func front(m) -> Vector2i:
 	var w = m.world

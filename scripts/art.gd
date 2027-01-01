@@ -293,6 +293,18 @@ static func tread(look: Vector2, go: int, stride: float, who := "human") -> Arra
 	return layers(who, anim, way[0] * 8 + int(fposmod(stride if go < 4 else -stride, TAU) / TAU * 8.0) % 8 + way[1])
 
 
+## 발밑의 것을 짓밟는 다리
+static func stamp(look: Vector2, t: float, who := "human") -> Array:
+	if not _people.get(who, {}).has("legst"):
+		return []
+	var way := _way(who, look, "legst")
+	return layers(who, "legst", way[0] * 6 + clampi(int(t * 6.0), 0, 5) + way[1])
+
+
+static func can(who: String, anim: String) -> bool:
+	return _people.get(who, {}).has(anim)
+
+
 const HALF := 100000                   # 장 번호에 이만큼 더하면 사이 방향(22.5도 돌아간 쪽)의 그림이에요
 
 

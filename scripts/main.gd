@@ -31,6 +31,7 @@ const PLACE_BIAS: Array[Dictionary] = [
 var trade_open := false
 var skills_open := false
 var craft_open := false            # 만들기 창 (craft_panel.gd)
+var loot_open := false             # 둘레 뒤지기 창 (loot_panel.gd)
 var craft_here := false            # 작업대에서 연 것이면, 작업대를 떠날 때 닫혀요
 var gear_tab := 0                 # 장비 쪽에서 보고 있는 갈래 (Trader.TABS)
 var gear_page := false             # 상인 창에서 장비 쪽을 보고 있는지
@@ -633,6 +634,7 @@ func _ready() -> void:
 	hud.skills.closed.connect(func() -> void: skills_open = false)
 	hud.shelter.experts = experts
 	hud.craft.closed.connect(func() -> void: craft_open = false)
+	hud.loot.closed.connect(func() -> void: loot_open = false)
 	hud.build.closed.connect(func() -> void: build_open = false)
 	hud.body.closed.connect(func() -> void: body_open = false)
 	hud.page.closed.connect(func() -> void:
@@ -781,6 +783,14 @@ func _process(delta: float) -> void:
 		build_open = false
 	hud.bag.visible = bag_open
 	hud.craft.visible = craft_open
+	if player.peeked:
+		player.peeked = false
+		loot_open = not loot_open
+		if loot_open:
+			hud.loot.open()
+	if loot_open and (player.dead or player.vehicle != null or hud.loot.spots.is_empty() and hud.loot.visible):
+		loot_open = false
+	hud.loot.visible = loot_open
 	hud.build.visible = build_open
 	hud.skills.visible = skills_open
 	hud.body.visible = body_open
@@ -1116,6 +1126,8 @@ func _unhandled_input(event: InputEvent) -> void:
 						pass
 					elif player.near_door.x < 0 and Masonry.use(player):
 						pass
+					elif player.near_door.x < 0 and Panes.use(player):
+						pass
 					elif player.level == 1 and Loft.use(self, player):
 						pass
 					elif Moat.use(player):
@@ -1216,6 +1228,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if key == KEY_Y and trade_open:
 		hud.show_message(near_trader().hire(player, world), 3.0)
+		return
+	if key == KEY_Y and not player.dead and player.vehicle == null and not player.asleep and not player.away:
+		lures.yell()
 		return
 	if key == KEY_U and not player.dead:
 		player.light_on = not player.light_on
@@ -1454,10 +1469,11 @@ func close_menus() -> bool:
 	var any := close_text()
 	any = hud.shelter.visible or any
 	hud.shelter.visible = false
-	any = hud.close_help() or bag_open or craft_open or body_open or hud.admin.visible or any
+	any = hud.close_help() or bag_open or craft_open or loot_open or body_open or hud.admin.visible or any
 	hud.admin.visible = false
 	bag_open = false
 	craft_open = false
+	loot_open = false
 	body_open = false
 	any = lift.step_out() or lock_panel.open or salon.open or any
 	lock_panel.shut()
@@ -2507,10 +2523,26 @@ func _bed_key(n: int, bed: Vector2i) -> String:
 ## 죽으면 그 사람은 끝이에요. 지녔던 물건과 돈, 기술은 전부 사라져요.
 ## 주민이 있으면 그중 한 명이 침상 옆에서 뒤를 잇고, 없으면 새 생존자가 도시 한가운데 광장으로 들어와요.
 ## 어느 쪽이든 거점과 창고, 가게 금고, 지도는 그대로 남아요.
+## 내 몸이 내 옷을 입은 채로 일어나요
+func _rise_as_one() -> void:
+	var z: Zombie = make_zombie_at(player.position, "walker")
+	if z == null:
+		return
+	var tint := view.player_tint()
+	tint[1] = Color("8f9a7c")
+	z.set_meta("look", ["zombie2" if player.lady else "zombie", tint])
+	z.fell_all = 99.0
+	z.floored = 3.2
+	z.target = z.position
+	z._face(Vector2(player.look.x + player.look.y, player.look.y - player.look.x))
+	player.turned = z
+
+
 func _on_player_died() -> void:
 	# 병에 걸린 채 죽으면 그 몸이 일어나요.
-	if player.vit.infected and player.level == 0:
-		make_zombie_at(player.position, "walker")
+	var risen := player.level == 0 and player.vehicle == null and (player.vit.infected or player.bitten_down)
+	if risen:
+		_rise_as_one()
 	# 같이 다니던 사람이 있으면 그 사람이 뒤를 이어요.
 	var mates: Array = company.mates()
 	var beds: Array = world.occupied_beds() if mates.is_empty() else []
@@ -2537,7 +2569,7 @@ func _on_player_died() -> void:
 				break
 		hud.show_message("%s이(가) 쓰러졌다. 주민 %s이(가) 뒤를 잇는다" % [player.char_name, heir], 3.5)
 	var carried := player.get_item("dawn") > 0 and not crossing.drop()
-	await get_tree().create_timer(2.5).timeout
+	await get_tree().create_timer(2.5 if not risen else 7.5).timeout
 	if not beds.is_empty():
 		world.set_resident(beds[0], "")
 	player.become(heir, spot)

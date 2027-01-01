@@ -39,7 +39,7 @@ func infection(m) -> void:
 	p.set_process(true); p.position = m.world.center_of(yard(m, 5, 5)); v.reset(); v.bite(wound(), true); v.virus = 99.99; v.antibody = 0.0
 	var before: int = m.zombies.get_child_count(); await wait(1.2)
 	ok(p.dead and m.zombies.get_child_count() == before + 1, "the infected dead get up")
-	await wait(2.6); ok(not p.dead and not v.infected and p.stuff.is_empty(), "the heir is healthy")
+	await wait(7.8); ok(not p.dead and not v.infected and p.stuff.is_empty(), "the heir is healthy")
 func surgery(m) -> void:
 	quiet(m); var p = m.player; var v = p.vit; p.position = m.world.center_of(yard(m, 5, 5)); await wait(0.2)
 	p.wounds["l_hand"] = wound(); v.bite(p.wounds["l_hand"], true)

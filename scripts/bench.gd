@@ -97,6 +97,7 @@ const MATERIALS := [
 	["dyegreen", 1, {"greens": 4}, [], false, 8.0, "splash", "산나물을 으깨 물을 짜낸다"],
 	["dyeblack", 1, {"acorn": 4, "nails": 2}, [], false, 12.0, "splash", "떫은 도토리 물에 쇠를 담그면 까매진다"],
 	["rope", 1, {"bandage": 3}, [], false, 8.0, "step", "천을 길게 꼬아 줄을 만든다"],
+	["journal", 1, {"paper": 4, "glue": 1}, [], false, 10.0, "page", "종이를 엮어 표지를 붙인다"],
 	["whetstone", 1, {"scrap": 1, "lime": 1}, [], true, 14.0, "squeak", "석회 반죽에 쇳가루를 섞어 굳힌다"],
 	["powder", 1, {"firecracker": 2}, [], false, 8.0, "step", "폭죽을 까서 화약만 모은다"],
 	["lead", 6, {"carbattery": 1}, ["hammer"], false, 12.0, "hammer", "배터리를 깨서 납판을 꺼낸다"],

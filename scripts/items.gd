@@ -139,6 +139,22 @@ const LIST := {
 	"tissue": {"name": "조직 표본", "weight": 0.05, "color": "9a4a5a", "group": "o", "note": "유리관에 담은 살점. 아직도 조금씩 움직인다"},
 	"labdisk": {"name": "소장의 기록 장치", "weight": 0.1, "color": "3a4650", "group": "o", "note": "해 뜨는 그림이 찍힌 저장 장치. 읽을 줄 아는 사람이 있다면"},
 	"smokecan": {"name": "기피제 통", "weight": 2.4, "color": "77807c", "group": "o", "note": "노란 띠를 두른 양철통. 쓴쑥과 재 냄새가 난다. 담 밑에 여러 개를 둘러 묻어야 듣는다"},
+	# 잡동사니 (trinkets.gd). junk = 쓸모없지만 누가 살던 데면 있는 것
+	"deck": {"name": "트럼프 한 벌", "weight": 0.1, "color": "c8453a", "group": "o", "junk": true, "use": "놀기", "price": 6, "rep": 0, "note": "혼자서도 할 수 있는 놀이가 있다"},
+	"magazine": {"name": "낡은 잡지", "weight": 0.2, "color": "b87a5a", "group": "o", "junk": true, "use": "읽기", "price": 4, "rep": 0, "note": "지난해 여름호. 읽고 나면 종이로 쓴다"},
+	"photo": {"name": "남의 가족사진", "weight": 0.01, "color": "d8c8a0", "group": "o", "junk": true, "use": "보기", "note": "모르는 얼굴들이 웃고 있다"},
+	"flyer": {"name": "전단지", "weight": 0.01, "color": "d8d0a8", "group": "o", "junk": true, "use": "읽기", "note": "구겨진 종이 한 장"},
+	"wallet": {"name": "남의 지갑", "weight": 0.1, "color": "6a4630", "group": "o", "junk": true, "use": "열기", "note": "불룩하지만 영수증일지도 모른다"},
+	"teddy": {"name": "곰 인형", "weight": 0.25, "color": "a87a4a", "group": "o", "junk": true, "use": "안기", "price": 7, "rep": 0, "note": "누가 오래 안고 잔 티가 난다"},
+	"paper": {"name": "종이 뭉치", "weight": 0.03, "color": "e0d8c4", "group": "o", "junk": true, "note": "엮으면 공책이 된다"},
+	"comb": {"name": "빗", "weight": 0.03, "color": "3a3438", "group": "o", "junk": true, "note": "이가 두 개 빠졌다"},
+	"thimble": {"name": "골무", "weight": 0.01, "color": "b8bcc0", "group": "o", "junk": true, "note": "손가락 하나는 지켜 준다"},
+	"pencil": {"name": "몽당연필", "weight": 0.01, "color": "e0b040", "group": "o", "junk": true, "note": "끝을 씹은 자국이 있다"},
+	"spoon": {"name": "숟가락", "weight": 0.05, "color": "c0c8cc", "group": "o", "junk": true, "note": "손잡이가 조금 휘었다"},
+	"toothbrush": {"name": "칫솔", "weight": 0.02, "color": "6ab0c8", "group": "o", "junk": true, "note": "쓰던 것이다"},
+	"keyring": {"name": "남의 열쇠 꾸러미", "weight": 0.08, "color": "b8a060", "group": "o", "junk": true, "note": "어느 집 것인지 알 수 없다"},
+	"marbles": {"name": "유리구슬", "weight": 0.05, "color": "6a9ac8", "group": "o", "junk": true, "note": "주머니 속에서 잘그락거린다"},
+	"mug": {"name": "이 빠진 머그잔", "weight": 0.3, "color": "d8d4c8", "group": "o", "junk": true, "note": "'세계 최고의 사원'이라고 적혀 있다"},
 	"scraps": {"name": "오려 둔 글", "weight": 0.05, "color": "d8cfb4", "group": "o", "use": "펼치기", "note": "신문과 잡지와 남의 쪽지를 오려 모은 것"},
 	"redcard": {"name": "붉은 카드", "weight": 0.02, "color": "c8382c", "group": "o", "note": "귀퉁이에 '1회 사용'이라고 적혀 있다"},
 	"steel": {"name": "철판", "weight": 4.0, "color": "7d848a", "group": "k", "price": 26, "rep": 0, "note": "버려진 차의 문짝과 보닛에서 떼어 낸다. 차에 덧댄다"},
@@ -224,6 +240,7 @@ const LOOT_FAR := {
 ## 가구나 상자를 뒤졌을 때 여기 있는 것들을 더해요.
 ## rng는 읽기만 해요: 난수를 더 뽑으면 그 뒤에 놓이는 가구가 달라져서 옛 저장과 안 맞아요.
 static func add_loot(items: Dictionary, rng: RandomNumberGenerator, kind: String, far: float) -> Dictionary:
+	Trinkets.add(items, rng, kind)
 	if not LOOT.has(kind):
 		return items
 	var own := RandomNumberGenerator.new()
@@ -271,6 +288,8 @@ static func use(p: Player, id: String) -> String:
 		return "%s 없다" % ko(LIST[id]["name"], "이가")
 	if LIST[id].has("eat"):
 		return p.home.eat(id) if p.home != null else ""
+	if LIST[id].get("junk", false):
+		return Trinkets.use(p, id)
 	match LIST[id]["use"]:
 		"켜기" when id == "radio":
 			p.radio.main.open_ask(Radio.RadioAsk.new(p.radio))

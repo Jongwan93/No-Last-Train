@@ -305,6 +305,10 @@ var near_trader := false          # 상인 가판대 바로 옆에 있는지
 var stash_scrap := 0              # 안전 구역 창고에 넣어둔 고철
 var food_boost := 0.0             # 음식 효과가 남은 시간
 var search_progress := 0.0        # 0~1, 상자를 뒤지는 진행도
+var digging := {}                 # 창으로 들여다보는 중인 통 (rummage.gd)
+var lit := {}                     # 창에서 고른 통. 주황빛으로 빛나요
+var peeked := false               # F를 짧게 눌렀어요 (main.gd가 창을 열고 닫아요)
+var _tap := 0.0
 var repair_progress := 0.0        # 0~1, 탈것을 고치는 진행도
 
 var fr_level := 0                 # 프리러닝 레벨
@@ -392,6 +396,10 @@ const AIM_WALK := 0.7             # 조준하면서 걸을 때의 속도 배율
 var light_on := true              # 손전등 (U키). 밤에 앞을 비추지만 좀비 눈에도 잘 띄어요
 var moving := false
 var dots := 0                    # 나를 겨눈 붉은 조준점의 수 (inspection.gd)
+var bitten_down := false          # 저들에게 물려 죽었는지
+var yelled := 0.0                 # 소리를 지르는 중 (머리 위에 소리 물결이 보여요)
+var turned: Zombie = null         # 죽은 뒤 일어난 내 몸 (main.gd)
+var held_by: Array = []           # 나를 붙들고 있는 놈들 (grip.gd)
 var anim_phase := 0.0             # 걷기/달리기 동작의 진행도
 var pose := ""                    # "" = 평소, "climb" = 매달려 오르기, "air" = 공중
 
@@ -422,6 +430,7 @@ func _dress() -> void:
 
 
 func _process(delta: float) -> void:
+	yelled = maxf(0.0, yelled - delta)
 	hurt_flash = maxf(0.0, hurt_flash - delta)
 	food_boost = maxf(0.0, food_boost - delta)
 	swing_t = maxf(0.0, swing_t - delta)
@@ -479,7 +488,7 @@ func _process(delta: float) -> void:
 			health = minf(health_cap(), health + ZONE_REGEN * perk_f("zone_regen", 1.0) * delta)
 		_hold_trigger()
 		var a := _find_action()
-		hint = a.get("hint", "")
+		hint = a.get("hint", "") if held_by.is_empty() else "Space: 뿌리치기 (거푸 누르기)"
 		_search(delta)
 		_bend(delta)
 		_look_around()
@@ -536,6 +545,9 @@ func _process(delta: float) -> void:
 							hint = Blueprint.hint(self) if Blueprint.hint(self) != "" else Upkeep.hint(self)
 						if hint == "":
 							hint = Woods.hint(self)
+						if Panes.hint(self) != "":
+							var up: String = a.get("hint", "")
+							hint = Panes.hint(self) + ("   " + up if up != "" else "")
 		if near_kind == "" and near_vehicle == null and near_pet == null and Snares.near(self) != Snares.NONE:
 			hint += ("   " if hint != "" else "") + "X: %s 걷기" % Snares.KINDS[world.snares[Snares.near(self)]["k"]]["name"]
 		elif near_kind == "" and near_vehicle == null and near_pet == null and not world.fits.is_empty() and Doors.top_of(Doors.of(world, Doors.target(self))) != "":
@@ -589,7 +601,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_aim_far = mark().distance_to(position)
 			attack(_aim_dir())
 	elif key == KEY_SPACE and not dead:
-		if aiming:
+		if Grip.struggle(self):
+			pass
+		elif aiming:
 			shove(_aim_dir())
 		else:
 			try_action()
@@ -1162,7 +1176,7 @@ func _move(delta: float) -> void:
 		# 어깨를 틈 쪽으로 돌려요. 보던 쪽에서 덜 도는 쪽으로
 		var side := Vector2(-inp.y, inp.x)
 		look = side if side.dot(look) >= 0.0 else -side
-	sprinting = moving and not edging and hauling.is_empty() and not aiming and not exhausted and load <= 1.0 and legs < 0.6 and mire > 0.72 and Keys.down(KEY_SHIFT)
+	sprinting = moving and not edging and hauling.is_empty() and not aiming and not exhausted and load <= 1.0 and legs < 0.6 and mire > 0.72 and held_by.is_empty() and Keys.down(KEY_SHIFT)
 	var sprint_speed := SPRINT_SPEED * perk_f("sprint_speed", 1.0) * lerpf(1.0, 0.75, clampf((load - 0.5) / 0.5, 0.0, 1.0))
 	var speed := sprint_speed if sprinting else WALK_SPEED
 	if not hauling.is_empty():
@@ -1171,6 +1185,8 @@ func _move(delta: float) -> void:
 	if corpses != null and not corpses.dragging.is_empty():
 		speed *= Corpses.DRAG_SPEED
 	speed *= arm_f("walk", 1.0)
+	if not held_by.is_empty():
+		speed *= Grip.drag(self)
 	if aiming:
 		speed *= AIM_WALK * (arm_f("block_walk", 1.0) if Shield.up(self) else 1.0)
 		building = false
@@ -1509,6 +1525,9 @@ func try_action() -> void:
 		message.emit("두 팔이 차 있다")
 		return
 	var a := _find_action()
+	if a.has("do"):
+		a["do"].call()
+		return
 	if not a.has("kind"):
 		return
 	if a["kind"] == "blocked":
@@ -1558,7 +1577,7 @@ func _find_action() -> Dictionary:
 	if level == 0 and world.edge_of(cell) | world.edge_of(front) != 0:
 		# 얇은 벽 앞: 문만 있어요
 		var leaf := world.door_beside(cell, facing)
-		return {"hint": "E: 문 열기"} if leaf.x >= 0 and world.tile_at(leaf) == "d" else {}
+		return {"hint": "E: 문 열기"} if leaf.x >= 0 and world.tile_at(leaf) == "d" else ({} if leaf.x >= 0 else Panes.action(self))
 	var surf := world.surface_of(front)
 	var heavy := {"kind": "blocked", "msg": "짐이 너무 무거워서 줄에 매달릴 수 없다", "hint": "짐이 너무 무겁다"}
 
@@ -1857,9 +1876,26 @@ func mark() -> Vector2:
 	return _mark
 
 
+var _mark_on: Node2D = null       # 마우스가 가리키는 몸
+
+## 겨눈 채 치거나 쏘면 맞을 놈. 둘레에 붉은 테두리가 보여요 (iso_view.gd)
+func marked() -> Node2D:
+	if not aiming or dead or vehicle != null:
+		return null
+	if gun_in_hand() != "":
+		mark()
+		return _mark_on if is_instance_valid(_mark_on) else null
+	var best: Node2D = null
+	for z: Node2D in _zombies_in_front(_aim_dir(), float(Gear.WEAPONS[equipped]["reach"]) * arm_f("reach", 1.0)):
+		if best == null or z.position.distance_squared_to(position) < best.position.distance_squared_to(position):
+			best = z
+	return best
+
+
 func mark_of(at: Vector2) -> Vector2:
 	var best := INF
 	var on := Vector2.ZERO
+	_mark_on = null
 	for z: Node2D in _foes():
 		if z.is_queued_for_deletion() or z.get("level") < 0 or absf(z.position.x - position.x) > 2400.0 or absf(z.position.y - position.y) > 2400.0:
 			continue
@@ -1879,6 +1915,7 @@ func mark_of(at: Vector2) -> Vector2:
 		if absf(off.x) <= wide and off.y <= 6.0 and off.y >= -tall and absf(off.x) - foot.y * 0.01 < best:
 			best = absf(off.x) - foot.y * 0.01
 			on = z.position
+			_mark_on = z
 	if best < INF:
 		return on
 	var id := gun_in_hand()
@@ -1934,6 +1971,8 @@ func attack(dir: Vector2) -> void:
 	if not _can_fight() or vit.cutting != "":
 		return
 	var id := _attack_hand()
+	if id == "fists" and Grip.stomp(self, dir):
+		return
 	var w: Dictionary = Gear.WEAPONS[id]
 	if w["gun"]:
 		_shoot(dir, w, id)
@@ -2650,7 +2689,7 @@ func armor_text() -> String:
 
 ## 오른쪽 클릭: 밀쳐서 거리를 벌려요. 피해는 없지만 좀비가 잠깐 비틀거려요.
 func shove(dir: Vector2) -> void:
-	if not _can_fight():
+	if not _can_fight() or Grip.stomp(self, dir):
 		return
 	var shove_cost: float = SHOVE_COST * perk_f("shove_cost", 1.0)
 	if stamina < shove_cost:
@@ -2663,9 +2702,10 @@ func shove(dir: Vector2) -> void:
 		Shield.bash(self, dir)
 		return
 	for z: Node2D in _zombies_in_front(dir, SHOVE_RANGE):
+		var swayed: bool = z is Zombie and z.stun > 0.0
 		z.call("push", position, SHOVE_PUSH * perk_f("shove_push", 1.0), SHOVE_STUN)
-		if z is Zombie and randf() < perk_f("shove_fell", 0.0):
-			z.fell(1.6)
+		if z is Zombie and randf() < Grip.tip(self, swayed):
+			z.fell(2.2)
 		gain_tree_xp("might", 2.0)
 		Sfx.play("shove")
 
@@ -3518,8 +3558,42 @@ func stoop_part() -> float:
 	return (float(int(stoop_t * 2.99)) if stoop_t < 1.0 else 3.0 + int(_stoop_w / 0.13) % 7) / 10.0 + 0.01
 
 
+## 통 안을 들여다봐요. 움직이거나 때리면 처음부터예요
+func _dig(delta: float) -> void:
+	if moving or swing_t > 0.0 or aiming or not held_by.is_empty():
+		search_progress = 0.0
+		return
+	_stoop_as = "rummage" if digging["kind"] == "furn" else "kneel"
+	if search_progress == 0.0:
+		var to := Rummage.spot(self, digging) - position
+		if to.length() > 5.0:
+			look = Vector2(to.x - to.y, to.x + to.y).normalized()
+		Sfx.play("rustle", position, -5.0)
+	if digging["kind"] == "furn" and fmod(search_progress, 0.45) < delta / SEARCH_TIME:
+		world.jolted.emit(digging["cell"], 0.22)
+	search_progress += delta / (SEARCH_TIME * perk_f("search_time", 1.0) * (1.0 + 0.5 * vit.hands_lost()))
+	if search_progress >= 1.0:
+		search_progress = 0.0
+		Rummage.found(self, digging)
+		digging = {}
+
+
+## F를 짧게 눌렀다 뗐는지
+func _tapped(delta: float) -> void:
+	if Keys.down(KEY_F):
+		_tap += delta
+	else:
+		if _tap > 0.0 and _tap < 0.3 and (not lit.is_empty() or not Rummage.spots(self).is_empty()):
+			peeked = true
+		_tap = 0.0
+
+
 func _search(delta: float) -> void:
+	_tapped(delta)
 	if _tear(delta):
+		return
+	if not digging.is_empty() and not Keys.down(KEY_F):
+		_dig(delta)
 		return
 	var cell := world.cell_of(position)
 	var crate := world.has_loot(cell, level)
@@ -3536,9 +3610,9 @@ func _search(delta: float) -> void:
 	_stoop_as = "kneel" if crate else "rummage"
 	if hint == "" or hint.begins_with("E: 문"):
 		if crate:
-			hint = "F: 주머니 뒤지기 (누르고 있기)" if body.is_finite() else "F: 상자 뒤지기 (누르고 있기)"
+			hint = "F: 주머니 뒤지기 (누르고 있으면 다 챙기기)" if body.is_finite() else "F: 상자 뒤지기 (누르고 있으면 다 챙기기)"
 		else:
-			hint = "F: %s 뒤지기 (누르고 있기)" % Buildings.FURNITURE[furn["type"]]["name"]
+			hint = "F: %s 뒤지기 (누르고 있으면 다 챙기기)" % Buildings.FURNITURE[furn["type"]]["name"]
 	if moving or not Keys.down(KEY_F):
 		search_progress = 0.0
 		return
@@ -3566,12 +3640,22 @@ func _search(delta: float) -> void:
 		world.touch(near_furniture)
 		world.changed.emit()
 	items = items.duplicate()
-	var dropped := items.has("drop")
+	var box: Dictionary = furn if not crate else {}
+	var dropped: bool = items.has("drop") or box.get("seen", false)
 	if not dropped:      # 내려놓은 것을 다시 줍는 건 뒤지는 게 아니에요
 		gain_tree_xp("stealth", 4.0)
 		habits.add("search")
 		if forts != null:
 			forts.took(cell)
+	if not crate:                 # 잡동사니는 통에 남겨 둬요
+		furn["items"] = Trinkets.sift(items)
+	var rest := stow(items, dropped)
+	if not rest.is_empty():
+		world.drop_loot(cell, level, rest)
+
+
+## 꺼낸 것을 가방에 넣고, 무엇을 얻었는지 알려요. 안 들어가는 것을 돌려줘요. keep = 이미 있는 무기와 옷은 통에 그대로 둬요
+func stow(items: Dictionary, dropped: bool, keep := false) -> Dictionary:
 	var rest := {}                 # 가방에 안 들어가서 두고 가는 것
 	var wear_left := {}               # 버렸던 무기를 다시 주우면 닳은 만큼 그대로예요
 	for name: String in items.keys():
@@ -3601,6 +3685,12 @@ func _search(delta: float) -> void:
 				parts.append(got)
 				Sfx.play("page")
 			continue
+		if keep and Gear.is_single(name) and get_item(name) > 0:
+			rest[name] = n
+			for tag: String in ["born:" + name, name if name.begins_with("a:") else name.substr(2)]:
+				if wear_left.has(tag):
+					rest[tag if tag.begins_with("born:") else "wear:" + tag] = wear_left[tag]
+			continue
 		if Gear.is_single(name) and get_item(name) > 0:
 			# 이미 있는 옷은 찢어서 붕대로 써요. 나머지는 두고 가요.
 			if name.begins_with("a:") and Gear.ARMORS[name.substr(2)].get("rip", false):
@@ -3628,13 +3718,12 @@ func _search(delta: float) -> void:
 		elif wear_left.has(name.substr(2)):
 			weapons[name.substr(2)] = wear_left[name.substr(2)]
 		parts.append(Gear.label(name) if n == 1 else "%s %d" % [Gear.label(name), n])
-	if not rest.is_empty():
-		world.drop_loot(cell, level, rest)
 	if parts.is_empty():
-		message.emit("비어 있다" if rest.is_empty() else "가방에 자리가 없어서 발밑에 뒀다")
+		message.emit("비어 있다" if rest.is_empty() else "가방에 자리가 없다")
 	else:
 		message.emit("찾았다: " + ", ".join(parts) + ("" if rest.is_empty() else "   (나머지는 가방에 안 들어간다)"))
 		Sfx.play("pickup")
+	return rest
 
 
 ## 쓰러진 짐승 곁에서 F를 누르고 있으면 고기를 발라내요. 날붙이가 없으면 절반은 못 건져요.
@@ -4032,6 +4121,7 @@ func apply_job(id: String, with_items: bool) -> void:
 ## 거점과 창고, 가게 금고는 그대로 남아요.
 func become(new_name: String, pos: Vector2) -> void:
 	char_name = new_name
+	turned = null
 	if vehicle != null:
 		vehicle.rider = null
 		vehicle.speed = 0.0
@@ -4197,6 +4287,7 @@ func hurt(amount: float, part: String = "", blunt: bool = false, by: String = ""
 	get_tree().call_group("fx_shake", "shake", 7.0)
 	get_tree().call_group("fx_view", "burst", position, lift, Color("c0392b"), 5)
 	if health <= 0.0:
+		bitten_down = by == "zombie"
 		_die()
 
 

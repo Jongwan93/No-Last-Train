@@ -21,7 +21,7 @@ const RIDES := {
 	"cyc": {"seat": [-0.17, 1.04], "hands": [0.36, 0.23, 1.05], "feet": [0.0, 0.1, 0.3], "lean": 0.62},
 	"horse": {"seat": [-0.06, 1.58], "hands": [0.3, 0.09, 1.72], "feet": [0.12, 0.3, 0.82], "lean": 0.12},
 }
-## 자주 보는 좀비들은 떠밀려 나자빠지고 도로 일어나는 모습이 있어요 (8방향만)
+## 자주 보는 좀비들은 떠밀려 나자빠지고 도로 일어나는 모습이 있어요
 const ROUSED := {"idle": 4, "shamble": 8, "reach": 8, "lunge": 6, "down": 1, "knock": 6, "riseb": 6}
 const ZOMBIE := {"idle": 4, "shamble": 8, "reach": 8, "lunge": 6, "down": 1}
 const FALLEN := {"down": 1, "back": 1, "curl": 1, "slump": 1}
