@@ -3335,6 +3335,8 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 					_m.face(soot, foot, slope, 0.0, z, Color(1, 1, 1, alpha * (burnt - 0.4)), 0.0, 1.0, minf(tall, soot[2].y))
 			if tall >= e[2].y - 1.0:
 				_storey_art(b, type, mat, right, foot, slope, z, k, at, span, mix, is_door, t == "d", floors, hue)
+		if not b.is_empty() and not b.has("ash") and (Signage.crowded(type) or Signage.shared(b, floors)) and Signage.ready():
+			Signage.draw(self, b, right, foot, slope, at, span, floors, WorldMap.height_of(hidden) if hidden > 0 else 0.0, h, tint)
 		if b.has("face") and not b.has("ash"):
 			_dress_wall(b, mat, right, foot, slope, h, at, span, mix, floors, tint, pitched)
 		if not b.is_empty():
@@ -3409,6 +3411,8 @@ func _storey_art(b: Dictionary, type: String, mat: String, right: bool, foot: Ve
 			_m.face(Art.at("aircon"), foot, slope, 18.0, z + 1.0, lit)
 	elif is_door:
 		_m.face(Art.at("door_" + door_art(mat) + ("" if closed else "_open")), foot, slope, 6.0, 0.0, lit)
+	if Signage.crowded(type) and Signage.ready():
+		return                                # 상가의 간판은 저마다 아무 데나 달려요 (signage.gd)
 	# 간판: 세 칸짜리라서 칸마다 3분의 1씩 그려요.
 	var many_shops := type == "mall"        # 가게가 여럿인 건물은 네 칸마다 하나씩 달아요
 	var kind := _sign_kind(b, mix, at / 4, k)
@@ -3467,7 +3471,7 @@ func _dress_wall(b: Dictionary, mat: String, right: bool, foot: Vector2, slope: 
 			_m.face(Art.at("crown_" + String(Themes.CROWN[mat])), foot, slope, 0.0, h, tint, (i & 1) * 0.5, (i & 1) * 0.5 + 0.5)
 	if b.has("scr") and floors >= 6 and span >= 7:
 		var i := at - (span - 3) / 2
-		var id := (int(b["scr"]) + (3 if right else 0)) % 8
+		var id := Signage.screen(b, right)
 		if i >= 0 and i < 3 and Art.has("screen_%d_a" % id):
 			# 도시에 전기가 있으면 밤에도 환해요
 			var on := 1.0 + 3.6 * _seen_night if world.mains else 0.62
