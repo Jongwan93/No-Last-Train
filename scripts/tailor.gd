@@ -27,7 +27,7 @@ const DYEABLE: Array[String] = ["jacket", "raincoat", "fleece", "scarf", "jeans"
 const DAY := 7200.0
 const HAIR_DAY := 0.09
 const BEARD_DAY := 0.24
-const NATURAL: Array[Color] = [Color("4a3426"), Color("2b2523"), Color("6a4a30"), Color("54382a"), Color("3a3230"), Color("8a5c38"), Color("7c3b26")]
+const NATURAL: Array[Color] = [Color("4a3426"), Color("2b2523"), Color("6a4a30"), Color("54382a"), Color("3a3230"), Color("8a5c38"), Color("7c3b26"), Color("c99f63"), Color("8c8078"), Color("1e1c20")]
 
 
 static func code(p: Player, id: String) -> int:
@@ -205,7 +205,7 @@ static func colour(p: Player, id: String, b: String) -> void:
 # ---------------------------------------------------------------- 머리와 수염
 
 static func fresh_face(p: Player) -> void:
-	p.hair = randf_range(0.8, 1.3) if not p.lady else 2.0
+	Mane.cut(p, Folk.MOPS["woman" if p.lady else "human"].pick_random())
 	p.beard = 0.0
 	p.hair_dye = 0
 	p.hair_own = randi() % NATURAL.size()
@@ -213,7 +213,8 @@ static func fresh_face(p: Player) -> void:
 
 static func grow(p: Player, secs: float) -> void:
 	p.hair = minf(3.0, p.hair + secs / DAY * HAIR_DAY)
-	p.beard = minf(3.0, p.beard + secs / DAY * BEARD_DAY)
+	if not p.lady:
+		p.beard = minf(3.0, p.beard + secs / DAY * BEARD_DAY)
 
 
 ## 0 민머리, 1 짧은 머리, 2 귀를 덮는 머리, 3 어깨를 넘는 머리
@@ -223,10 +224,7 @@ static func hair_step(p: Player) -> int:
 
 ## 몸에 겹쳐 그릴 머리 모양
 static func mop(p: Player) -> String:
-	match hair_step(p):
-		1: return "h_crop" if p.hair < 0.75 else "h_quiff"
-		2: return "h_bob" if p.lady else "h_shag"
-	return "h_long"
+	return Mane.of(p)
 
 
 ## 0 없음, 1 까칠한 수염, 2 턱수염, 3 가슴까지 내려온 수염
@@ -245,7 +243,7 @@ static func shag(p: Player) -> float:
 
 ## 묶지 않은 긴 머리는 잡혀요. 머리에 뭘 쓰면 괜찮아요
 static func grabbed(p: Player, part: String) -> bool:
-	return hair_step(p) == 3 and not p.worn.has("head") and Body.PARTS[part]["group"] in ["head", "neck"]
+	return hair_step(p) == 3 and not Mane.tied(mop(p)) and not p.worn.has("head") and Body.PARTS[part]["group"] in ["head", "neck"]
 
 
 ## 얼굴을 비춰 볼 데가 곁에 있는지
@@ -256,89 +254,3 @@ static func mirror(p: Player) -> bool:
 			if p.level == 0 and p.world.furniture.get(c + Vector2i(x, y), {}).get("type", "") in ["sink", "barberchair", "bathtub", "wardrobe"]:
 				return true
 	return false
-
-
-## 가위, 면도기, 물감을 쓰거나 이발 의자에 앉으면 뜨는 창
-class TrimAsk extends Ask:
-	var chair := false            # 이발소에는 가위도 면도날도 있어요
-	var dyeing := false
-
-	func _init(p: Player, at_shop := false, colours := false) -> void:
-		player = p
-		chair = at_shop
-		dyeing = colours
-
-	func can(tool: String) -> bool:
-		return chair or Bench.has_tool(player, tool)
-
-	func acts() -> Array:
-		var h := Tailor.hair_step(player)
-		var b := Tailor.beard_step(player)
-		var out: Array = []
-		if dyeing:
-			for i in range(1, Tailor.DYES.size()):
-				var id: String = Bench.BINDS[Tailor.DYES[i]]["cost"].keys()[0]
-				out.append([Bench.BINDS[Tailor.DYES[i]]["name"], "" if player.get_item(id) > 0 and player.get_item("water") > 0 else "물감과 물이 있어야 한다", colour.bind(i, id)])
-			return out
-		var cut := "" if can("cut") else "가위나 칼이 있어야 한다"
-		var shave := "" if can("shave") else "면도기나 칼이 있어야 한다"
-		if h == 3:
-			out.append(["귀를 덮는 길이로 자르기", cut, crop.bind(1.75, -1.0)])
-		if h >= 2:
-			out.append(["짧게 치기", cut, crop.bind(0.9, -1.0)])
-		if h >= 1:
-			out.append(["머리를 밀기", shave, crop.bind(0.0, -1.0)])
-		if b == 3:
-			out.append(["수염 다듬기", cut, crop.bind(-1.0, 1.1)])
-		if b >= 1:
-			out.append(["수염 밀기", shave, crop.bind(-1.0, 0.0)])
-		if h >= 1:
-			out.append(["물들이기", "", func() -> void: dyeing = true])
-		return out
-
-	func text() -> String:
-		var lines: Array[String] = ["물들이기" if dyeing else "머리와 수염", "",
-			"[ %s, %s ]" % [["민머리", "짧은 머리", "귀를 덮는 머리", "어깨를 넘는 머리"][Tailor.hair_step(player)], ["수염 없음", "까칠한 수염", "덥수룩한 수염", "가슴까지 내려온 수염"][Tailor.beard_step(player)]]]
-		var all := acts()
-		for i in all.size():
-			lines.append("  %d   %s%s" % [i + 1, all[i][0], "" if all[i][1] == "" else "      (%s)" % all[i][1]])
-		lines.append_array(["", "거울이 있다" if chair or Tailor.mirror(player) else "비춰 볼 거울이 없다", "E: 물러서기"])
-		return "\n".join(lines)
-
-	func alive() -> bool:
-		return not player.dead and player.vehicle == null
-
-	func pressed(n: int, _shift: bool) -> String:
-		var all := acts()
-		if n < 1 or n > all.size():
-			return ""
-		if all[n - 1][1] != "":
-			return all[n - 1][1]
-		if player.busy_hands():
-			return "손이 비어 있어야 한다"
-		all[n - 1][2].call()
-		return ""
-
-	func crop(to: float, chin: float) -> void:
-		var good := chair or Tailor.mirror(player)
-		var p := player
-		p.begin_chore(9.0, func() -> void:
-			if to >= 0.0:
-				p.hair = to
-				if to < 0.3:
-					p.hair_dye = 0
-			if chin >= 0.0:
-				p.beard = chin
-			p.vit.cheer(12.0 if good else 3.0)
-			p.message.emit("거울 속에 아는 얼굴이 돌아왔다" if good else "손끝으로 더듬어 잘랐다. 삐뚤빼뚤하다"), "clack")
-
-	func colour(i: int, id: String) -> void:
-		var p := player
-		p.begin_chore(12.0, func() -> void:
-			if p.get_item(id) <= 0 or p.get_item("water") <= 0 or Tailor.hair_step(p) == 0:
-				return
-			p.add_item(id, -1)
-			p.add_item("water", -1)
-			p.hair_dye = i
-			p.vit.cheer(10.0)
-			p.message.emit("머리를 헹궜다. 딴사람 같다"), "splash")

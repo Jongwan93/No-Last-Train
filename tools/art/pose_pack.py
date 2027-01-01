@@ -28,6 +28,16 @@ def layer(path):
     return (os.path.basename(path)[:-4], *crop(small(np.asarray(Image.open(path).convert("RGBA")), W, H)))
 
 
+def plain(im, own, shine):
+    """머리카락은 게임에서 머리색을 곱하니까 밝기만 남겨요. own = 밝기를 맞출 본래 그림. shine = 윤기 (흰색, 투명도만 달라요)"""
+    a = np.asarray(im).astype(np.float32)
+    if shine: a[..., :3] = 255
+    else:
+        b = np.asarray(own).astype(np.float32); light = lambda c: c[..., :3] @ np.array([0.3, 0.59, 0.11], np.float32)
+        a[..., :3] = np.clip(light(a) * 0.62 * 255 / max(1.0, light(b)[b[..., 3] > 230].mean()), 0, 255)[..., None]
+    return Image.fromarray(a.astype(np.uint8))
+
+
 def pack(pics, name):
     """큰 것부터 줄 맞춰. pics = {이름: 그림} → {이름: [x, y, w, h]}"""
     x = y = tall = 0; spots = {}
@@ -50,6 +60,10 @@ if __name__ == "__main__":
             pics, boxes = {}, {}
             for name, im, box in pool.map(layer, [f"{src}/{id}/{f}" for f in sorted(os.listdir(f"{src}/{id}"))]):
                 if im: pics[name], boxes[name] = im, list(box[:2])
+            hair = {n: im for n, im in pics.items() if n.startswith("h_")}
+            for name, im in hair.items():
+                tail = name[2:].partition("_")[2]      # "", s 윤기, f 옷 앞, fs 옷 앞의 윤기
+                pics[name] = plain(im, hair["_".join(name.split("_")[:2])], tail.endswith("s"))
             book[id]["layers"] = {k: v + boxes[k] for k, v in pack(pics, "pose_" + id).items()}
     pics = {}
     for folder in sys.argv[2:]:

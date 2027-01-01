@@ -434,6 +434,13 @@
    - 장애물: 모래주머니(너머로 쏠 수 있음), 말뚝 방책(두드리는 놈이 찔림), 콘크리트 방벽(가장 튼튼함), 쇠 고슴도치(차만 막음, 장갑차와 전차는 밀고 감), 전기 철조망(전기가 흐르면 태우고 굳힘, 나도 다침)
    - 시설과 바리케이드 밑의 땅이 회색 네모로 보이던 것을 고쳐서 풀밭은 풀밭 그대로 보임
    - 시험은 `sentry:*`.
+199. [완료] 머리 모양 열여섯 가지 (`mane.gd`, `salon.gd`)
+   - 바짝 민 머리, 짧게 내린 머리, 쉼표 머리, 넘긴 머리, 가르마, 곱슬, 울프컷, 단발, 앞머리 단발, 물결 단발, 긴 생머리, 긴 물결 머리, 반묶음, 높이 묶은 머리, 틀어 올린 머리, 땋은 머리. 남자와 여자 모두 할 수 있고, 거리의 작은 사람과 가방 창의 큰 사람이 같은 모양으로 보임. 타고난 색도 열 가지로 늘림
+   - 새 사람을 만드는 화면에서 얼굴 그림을 보고 고름. 거리의 생존자들도 이 가운데 하나씩
+   - 게임 안에서는 가위나 면도기, 물감을 쓰거나 이발 의자에 앉으면 머리 손질 창이 뜸. 얼굴을 눌러 머리와 수염과 색을 대 보고, 마음에 들면 한꺼번에 함. 지금보다 긴 머리는 자라기를 기다려야 하고, 어깨를 넘는 머리끼리는 가위 없이 묶고 풂. 묶은 머리는 저들에게 잡히지 않음
+   - 머리는 계속 자람. 다음 길이로 넘어가면 그 길이의 수수한 모양이 되니 다시 손질해야 함
+   - 큰 그림은 밝기만 구워 두고 머리색을 곱함. 윤기(`_s`)와 옷 앞으로 넘어온 머리(`_f`)는 따로. 굽기는 `bake_figure.gd -- <폴더> hair all [lady]` 뒤에 `pose_pack.py`. 작은 그림은 `bake_people.gd`로 굽고 `tools/art/mane.py`가 `turns.png` 밑에 덧붙임 (`mane.json`)
+   - 시험은 `tailor:hair`, `motion:folk`
 
 ## 조작
 - 아래는 처음 키. 조작과 요령 창(F1)에서 바꿀 수 있음
@@ -640,6 +647,7 @@
 - `scripts/snares.gd`: 설치하는 함정(깡통 줄, 철조망 줄, 대못 구덩이). 그림은 `tools/art/hand_props.gd`
 - `scripts/farm.gd`: 텃밭의 작물과 철, 물, 거름, 벌레, 돌보는 창. 그림은 `tools/art/hand_props.gd`의 crops()
 - `scripts/woods.gd`: 짐승의 발자국, 가죽, 숲에서 나는 것, 모닥불과 천막. 옷 그림은 `tools/art/figure.gdshader`에서 굽고 `tools/art/add_layers.py`가 덧붙임
+- `scripts/mane.gd`, `salon.gd`: 머리 모양의 목록, 머리 손질 창
 - `scripts/tailor.gd`: 해지는 옷과 깁기, 덧대기, 물들이기, 자라는 머리와 수염. 걷는 그림의 긴 머리와 수염은 `tools/art/armed.py`가 모음
 - `scripts/paintwork.gd`: 차의 색과 무늬. 무늬 그림은 `tools/art/armor_parts.gd`의 PATTERNS와 `prop.gdshader`의 painted()
 - `scripts/roofgun.gd`: 지붕 기관총 얹기와 쏘기 (나와 동료)
@@ -667,6 +675,7 @@
 - `tools/art/train_props.gd`: 객차와 기관차와 화차, 승강장과 선로 옆의 물건 굽기 (놀이기구와 같은 장에 담김)
 - `tools/art/sight_props.gd`, `sight.py`: 역의 시계탑과 광장의 물건 굽기, 한 장으로 모으기
 - `tools/art/village_props.gd`: 작은 마을의 상징물과 밭 굽기 (항구와 같은 장에 담김)
+- `tools/art/mane.py`: 나중에 더한 머리 모양들을 `turns.png` 밑에 덧붙이기
 - `tools/art/armed.py`: 손에 드는 근접 무기와 차에 덧댄 것들을 한 장으로 모으기
 - `tools/art/doors.gd`, `doors.py`: 차 문과 문 안쪽을 굽고 `own.png`에 덧붙이기
 - `tools/art/armor_parts.gd`: 차에 덧댄 것들만 따로 굽기 (차는 투명하게 세워 둠)

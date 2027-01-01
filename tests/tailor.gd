@@ -52,17 +52,21 @@ func pick_up(m, p) -> void:
 	for i in 40: p._search(0.2)
 	e = e.duplicate(); e.pressed = false; Input.parse_input_event(e); Input.flush_buffered_events(); await wait(0.05)
 func hair(m) -> void:
-	var p = await stock(m); p.god = true; p.stuff = {}; p.weapons = {"fists": 0}; p.worn = {}; Tailor.fresh_face(p); ok(Tailor.hair_step(p) == 1 and Tailor.beard_step(p) == 0, "short and shaved")
+	var p = await stock(m); p.god = true; p.stuff = {}; p.weapons = {"fists": 0}; p.worn = {}; p.lady = false; Tailor.fresh_face(p); ok(Tailor.hair_step(p) >= 1 and Mane.LIST.has(p.mane) and Tailor.beard_step(p) == 0, "fresh and shaved")
 	var saw := {}; for d in 24: Tailor.grow(p, 7200.0); saw[[Tailor.hair_step(p), Tailor.beard_step(p)]] = d
 	print(saw); ok(Tailor.hair_step(p) == 3 and Tailor.beard_step(p) == 3 and saw.size() >= 4, "grown in time"); ok(p.warmth() > 0.1, "shaggy is warm"); ok(Tailor.grabbed(p, "head") and not Tailor.grabbed(p, "l_arm"), "can be grabbed"); p.give_armor("helmet"); p.worn["head"] = "helmet"; ok(not Tailor.grabbed(p, "head"), "not under a helmet"); p.worn = {}
-	var q := Tailor.TrimAsk.new(p); q.main = m; q.world = m.world; print(q.text()); ok(q.pressed(1, false).contains("가위나 칼"), "needs scissors"); p.stuff.merge({"scissors": 1, "razor": 1, "dyeblue": 1, "water": 1})
-	q.pressed(1, false); ok(p.working(), "cutting"); finish(p); ok(Tailor.hair_step(p) == 2 and heard.contains("삐뚤빼뚤"), "bob: " + heard)
-	for name in ["수염 다듬기", "짧게 치기", "수염 밀기"]:
-		var i := q.acts().map(func(a): return a[0]).find(name); ok(i >= 0, name); q.pressed(i + 1, false); finish(p)
-	ok(Tailor.hair_step(p) == 1 and Tailor.beard_step(p) == 0, "neat"); q.pressed(q.acts().size(), false); ok(q.dyeing and q.acts().size() == 6, q.text()); q.pressed(1, false); ok(not p.working(), "no red dye"); q.pressed(4, false); finish(p); ok(p.hair_dye == 4 and Tailor.hair_color(p) == Tailor.COLORS[4] and not p.stuff.has("water"), "blue")
-	q.dyeing = false; q.pressed(1, false); finish(p); ok(Tailor.hair_step(p) == 0 and p.hair_dye == 0, "bald"); var shop := Tailor.TrimAsk.new(p, true); p.hair = 3.0; p.stuff = {}; ok(shop.acts()[0][1] == "", "the barber has everything")
+	var q = m.salon; m.open_salon(false); ok(q.open and q.mop == Tailor.mop(p), "opens as is"); ok(q.why_mop("h_bob").contains("가위나 칼") and q.why_mop("").contains("면도기"), "needs scissors"); ok(q.why_mop("h_braid") == "", "tying needs none")
+	q.mop = "h_braid"; ok(q.go() == "" and p.working() and not q.open, "tying"); finish(p); ok(Tailor.mop(p) == "h_braid" and p.hair == 3.0 and not Tailor.grabbed(p, "head"), "a braid is hard to grab: " + heard)
+	p.stuff.merge({"scissors": 1, "razor": 1, "dyeblue": 1, "water": 1}); m.open_salon(false); q.mop = "h_perm"; q.go(); finish(p); ok(Tailor.hair_step(p) == 2 and Tailor.mop(p) == "h_perm" and heard.contains("삐뚤빼뚤"), "bob: " + heard)
+	m.open_salon(false); ok(q.why_mop("h_long").contains("자라야") and q.go() == "", "cannot be longer"); q.mop = "h_comma"; q.chin = 2; q.go(); finish(p); ok(Tailor.mop(p) == "h_comma" and Tailor.beard_step(p) == 2, "comma and a beard")
+	m.open_salon(false); ok(q.why_chin(3).contains("자라야"), "no longer beard"); q.chin = 0; q.go(); finish(p); ok(Tailor.beard_step(p) == 0 and Tailor.hair_step(p) == 1, "neat")
+	m.open_salon(false); q.dye = 1; ok(q.go().contains("물이 있어야"), "no red dye"); ok(not p.working(), "nothing done"); q.dye = 4; q.go(); finish(p); ok(p.hair_dye == 4 and Tailor.hair_color(p) == Tailor.COLORS[4] and not p.stuff.has("water"), "blue")
+	m.open_salon(false); q.mop = ""; q.go(); finish(p); ok(Tailor.hair_step(p) == 0 and Tailor.mop(p) == "" and p.hair_dye == 0, "bald"); Tailor.grow(p, 7200.0 * 30); ok(Tailor.hair_step(p) >= 2, "grows back"); p.hair = 3.0; p.stuff = {}; m.open_salon(true); ok(q.why_mop("h_bob") == "" and q.why_mop("") == "", "the barber has everything"); ok(m.close_menus() and not q.open, "closes")
+	for id in Mane.LIST: Mane.cut(p, id); ok(Tailor.mop(p) == id and Tailor.hair_step(p) == Mane.LIST[id]["step"], id)
+	Mane.cut(p, "h_wave"); ok(SaveGame.write(m), "save"); p.mane = ""; ok(SaveGame.read(m) and Tailor.mop(p) == "h_wave", "kept"); p.lady = true; p.beard = 0.0; Tailor.grow(p, 7200.0 * 9); ok(p.beard == 0.0, "no beard"); p.lady = false
 	if Figure.ready() and Art.ready():
-		for id in ["hair2", "hair3", "beard", "beard2"]: ok(Figure.at["layers"].has(id), id)
-		for who in ["h_crop", "h_quiff", "h_shag", "h_bob", "h_long", "beardl"]: for i in 16: ok(not Art.layers(who, "idle", i % 8 * 4 + (Art.HALF if i >= 8 else 0)).is_empty(), "%s %d" % [who, i]) if i % 5 == 0 else null
+		for pose in Figure.poses: if pose != "held": for id in Mane.LIST: ok(Figure.poses[pose]["layers"].has(id) and Figure.poses[pose]["layers"].has(id + "_s"), "%s %s" % [pose, id])
+		for id in ["beard", "beard2"]: ok(Figure.at["layers"].has(id), id)
+		for who in Mane.LIST.keys() + ["beardl"]: for i in 16: ok(not Art.layers(who, "idle", i % 8 * 4 + (Art.HALF if i >= 8 else 0)).is_empty(), "%s %d" % [who, i]) if i % 5 == 0 else null
 		var t := Time.get_ticks_usec(); Figure._plain("jeans", Figure.at["layers"]["jeans"], Figure.tex); print("gray ", (Time.get_ticks_usec() - t) / 1000, "ms"); ok(Figure._gray.has("jeans"), "plain copy")
-	p.become("다음", p.position); ok(p.cloth.is_empty() and Tailor.hair_step(p) == 1, "a new face")
+	p.become("다음", p.position); ok(p.cloth.is_empty() and Tailor.hair_step(p) >= 1, "a new face")

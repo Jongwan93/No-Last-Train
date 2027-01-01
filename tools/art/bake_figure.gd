@@ -10,8 +10,10 @@ const LAYERS := {"nude": 0, "doll": 1, "parts": 2, "shirt": 10,
 	"jacket": 11, "raincoat": 12, "fleece": 13, "vest": 14, "riot": 15, "tirevest": 16, "platevest": 17, "furcoat": 18, "sealsuit": 19, "sealarmy": 73,
 	"jeans": 20, "cargo": 21, "leatherpants": 22, "sneakers": 25, "workboots": 26, "armyboots": 27, "moccasins": 28, "shinguard": 30, "ironshin": 31,
 	"gloves": 35, "tapeglove": 36, "watch": 37, "pads": 40, "ironpads": 41, "scarf": 45, "chainneck": 46,
-	"helmet": 50, "hardhat": 51, "armyhelmet": 52, "potlid": 53, "furhat": 54, "glasses": 55, "goggles": 56, "dustmask": 57, "gasmask": 58, "hair": 60, "hair2": 61, "hair3": 62, "beard": 63, "beard2": 64,
-	"schoolbag": 65, "hikebag": 66, "armybag": 67, "schoolbag_": 68, "hikebag_": 69, "armybag_": 70, "hidebag": 71, "hidebag_": 72}
+	"helmet": 50, "hardhat": 51, "armyhelmet": 52, "potlid": 53, "furhat": 54, "glasses": 55, "goggles": 56, "dustmask": 57, "gasmask": 58, "beard": 63, "beard2": 64,
+	"schoolbag": 65, "hikebag": 66, "armybag": 67, "schoolbag_": 68, "hikebag_": 69, "armybag_": 70, "hidebag": 71, "hidebag_": 72,
+	"h_buzz": 80, "h_crop": 81, "h_comma": 82, "h_quiff": 83, "h_part": 84, "h_curl": 85, "h_shag": 86, "h_bob": 87, "h_bang": 88, "h_perm": 89, "h_long": 90, "h_wave": 91, "h_half": 92, "h_pony": 93, "h_bun": 94, "h_braid": 95}
+const FALLS := ["h_long", "h_wave", "h_half", "h_pony", "h_braid", "h_perm"]      # 옷 위로 넘어오는 머리
 
 ## 칸에 넣을 그림은 옷만 따로, 잘 보이는 쪽으로 돌려서 구워요. [옆, 위]
 const TURN := {"sealsuit": [0.4, 0.05], "sealarmy": [0.4, 0.05], "sneakers": [0.75, 0.35], "workboots": [0.7, 0.2], "armyboots": [0.7, 0.15], "moccasins": [0.75, 0.35], "furhat": [0.5, 0.08], "hidebag": [2.65, 0.15], "helmet": [0.5, 0.12], "hardhat": [0.5, 0.15], "armyhelmet": [0.5, 0.1], "potlid": [0.45, 0.05],
@@ -40,11 +42,15 @@ func _poses(args: PackedStringArray, view: SubViewport, mat: ShaderMaterial, r: 
 		var id := one + tail
 		DirAccess.make_dir_recursive_absolute(args[0] + "/" + id)
 		for name: String in LAYERS:
-			if name in ["doll", "parts"] or not (args[1] == "all" or name in args[1].split(",")):
+			if name in ["doll", "parts"] or not (args[1] == "all" or name in args[1].split(",") or args[1] == "hair" and name.begins_with("h_")):
 				continue
-			for near in ([false, true] if name in ARMS else [false]):
+			var ways: Array = ["", "_f"] if name in ARMS else [""]
+			if name.begins_with("h_"):                   # _s = 윤기
+				ways = ["", "_s", "_f", "_fs"] if name in FALLS else ["", "_s"]
+			for way: String in ways:
 				mat.set_shader_parameter("layer", LAYERS[name])
-				mat.set_shader_parameter("near_only", near)
+				mat.set_shader_parameter("near_only", way.begins_with("_f"))
+				mat.set_shader_parameter("sheen", way.ends_with("s"))
 				var out: Image
 				for i in STRIPS:
 					mat.set_shader_parameter("mid", Vector2(0.0, 0.93 + CELL.y * 0.5 - (i + 0.5) * CELL.y / STRIPS))
@@ -54,7 +60,7 @@ func _poses(args: PackedStringArray, view: SubViewport, mat: ShaderMaterial, r: 
 					if out == null:
 						out = Image.create(im.get_width(), im.get_height() * STRIPS, false, im.get_format())
 					out.blit_rect(im, Rect2i(Vector2i.ZERO, im.get_size()), Vector2i(0, i * im.get_height()))
-				out.save_png("%s/%s/%s%s.png" % [args[0], id, name, "_f" if near else ""])
+				out.save_png("%s/%s/%s%s.png" % [args[0], id, name, way])
 		print(id)
 	var f := FileAccess.open(args[0] + "/poses.json", FileAccess.WRITE)
 	var at := {}
@@ -86,6 +92,8 @@ func _initialize() -> void:
 		return
 	var jobs: Array = []                    # [파일 이름, 무엇, 따로 구울 때의 각도 [옆, 위]]
 	for id: String in LAYERS:
+		if id.begins_with("h_"):             # 머리 모양은 자세마다만 구워요
+			continue
 		jobs.append([id, LAYERS[id], []])
 		if LAYERS[id] > 10 and (LAYERS[id] < 68 or id in ["hidebag", "sealarmy"]) and not (LAYERS[id] >= 60 and LAYERS[id] < 65):
 			jobs.append(["i_" + id, LAYERS[id], TURN.get(id, [0.0, 0.0])])

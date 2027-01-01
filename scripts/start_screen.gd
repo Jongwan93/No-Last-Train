@@ -10,7 +10,7 @@ const SOFT := Color(0.9, 0.88, 0.82, 0.72)
 const NEAR := {"title": 1.75, "new": 2.3, "town": 2.3, "set": 1.75, "hard": 1.75, "help": 1.75, "story": 1.05, "end": 1.05}   # 뒤에 보이는 동네를 얼마나 가까이 볼지
 
 const ANY := "?"
-const HAIR := [0.6, 1.2, 2.0, 2.8]      # 고를 수 있는 머리 길이 (tailor.gd의 hair_step)
+const PER := 8                    # 머리 모양을 한 줄에 몇 개 (mane.gd)
 const GROUPS := ["작은 마을", "도시", "큰 도시"]
 const RISKS := [
 	"저들이 적고 숨 돌릴 틈이 있다. 대신 주울 것도 금방 바닥난다.",
@@ -33,7 +33,7 @@ var era := 1                      # 언제 시작하는지 (Era.LIST의 몇 번�
 var maps := false                 # 모든 도시의 지도를 갖고 시작할지 (시작한 뒤에는 못 바꿔요)
 var town := ""                    # 어느 도시에서 눈을 뜰지. "" 조용한 시작 마을, ANY 아무 데나
 var lady := randf() < 0.5         # 여자의 몸인지
-var cut := 0                      # 머리 모양: HAIR의 몇 번째
+var mane := ""                    # 머리 모양 (mane.gd)
 var tone := randi() % Tailor.NATURAL.size()
 var line := 0                     # 글쇠로 고르고 있는 줄
 var lines: Array[String] = []     # 도입 글
@@ -73,7 +73,8 @@ func _ready() -> void:
 		_own = Difficulty.numbers()
 	if who == "":
 		who = main.world.random_name()
-	cut = 2 if lady else 1
+	if mane == "":
+		mane = Folk.MOPS["woman" if lady else "human"].pick_random()
 	_me = Player.new()
 	_guide = Guide.new()
 	add_child(_guide)
@@ -101,14 +102,14 @@ func _exit_tree() -> void:
 static func face(p: Player, d: Dictionary) -> void:
 	if d.has("lady"):
 		p.lady = d["lady"]
-		p.hair = d["hair"]
+		Mane.cut(p, d["mane"])
 		p.hair_own = d["tone"]
 		p.hair_dye = 0
 		p.beard = 0.0
 
 
 func looks() -> Dictionary:
-	return {"lady": lady, "hair": HAIR[cut], "tone": tone}
+	return {"lady": lady, "mane": mane, "tone": tone}
 
 
 func open(to: String) -> void:
@@ -421,18 +422,18 @@ func _draw_new() -> void:
 func _body(to: bool) -> void:
 	if lady != to:
 		lady = to
-		cut = 2 if lady else 1
+		mane = "h_wave" if lady else "h_comma"
 
 
 ## 가운데에 선 사람과, 그 밑의 몸과 머리 고르기. 고른 직업이 들고 시작하는 것을 걸치고 있어요
 func _draw_me() -> void:
 	var mid := (420.0 + size.x - 570.0) * 0.5
 	var room := size.x - 990.0
-	var foot := Vector2(mid, size.y * 0.5 + 300.0)
+	var foot := Vector2(mid, size.y * 0.5 + 246.0)
 	if room < 330.0:
 		return
 	_me.lady = lady
-	_me.hair = HAIR[cut]
+	Mane.cut(_me, mane)
 	_me.hair_own = tone
 	_me.worn = {}
 	_me.equipped = "fists"
@@ -448,37 +449,26 @@ func _draw_me() -> void:
 	draw_set_transform(Vector2.ZERO)
 	Figure.person(self, _me, foot, k * (1.0 + 0.0022 * sin(_age * 1.7)))      # 숨을 쉬어요
 
-	var y := foot.y + 42.0
+	var each := minf(72.0, room / PER)
+	var y := foot.y + 30.0
+	box(Rect2(mid - PER * each * 0.5 - 12.0, y - 9.0, PER * each + 20.0, 64.0 + 2.0 * (each + 2.0)), UiWindow.GLASS, 8, LINE)
+	var x := mid - (2.0 * 104.0 + 14.0 + Tailor.NATURAL.size() * 34.0) * 0.5
 	for i in 2:
-		_button(Rect2(mid - 164.0 + i * 168.0, y, 160, 38), ["남자", "여자"][i], lady == (i == 1), _body.bind(i == 1), 16)
-	y += 48.0
-	var x := mid - (HAIR.size() * 54.0 + 18.0 + Tailor.NATURAL.size() * 34.0) * 0.5
-	for i in HAIR.size():
-		var r := Rect2(x + i * 54.0, y, 48, 48)
-		_button(r, "", cut == i, func() -> void: cut = i)
-		_mop(r.get_center(), i)
-	x += HAIR.size() * 54.0 + 18.0
+		_button(Rect2(x + i * 104.0, y, 98, 38), ["남자", "여자"][i], lady == (i == 1), _body.bind(i == 1), 16)
+	x += 2.0 * 104.0 + 14.0
 	for i in Tailor.NATURAL.size():
-		var r := Rect2(x + i * 34.0, y + 8.0, 32, 32)
+		var r := Rect2(x + i * 34.0, y + 3.0, 32, 32)
 		draw_circle(r.get_center(), 13.0, Tailor.NATURAL[i].lightened(0.12), true, -1.0, true)
 		draw_arc(r.get_center(), 14.5, 0.0, TAU, 28, INK if tone == i else Color(1, 1, 1, 0.45 if _over(r) else 0.16), 2.0 if tone == i else 1.2, true)
 		_hot.append([r, func() -> void: tone = i])
-
-
-## 머리 모양 단추의 작은 옆얼굴 없는 두상: 길이만 달라요
-func _mop(at: Vector2, i: int) -> void:
-	var col := Tailor.NATURAL[tone].lightened(0.30)
-	var long: float = [0.0, 0.0, 9.0, 18.0][i]
-	at.y -= [0.0, 0.0, 3.0, 6.0][i]
-	if long > 0.0:
-		var wide := 12.5 if i == 2 else 13.5
-		draw_colored_polygon(PackedVector2Array([at + Vector2(-12, -3), at + Vector2(12, -3), at + Vector2(wide, long + 3.0), at + Vector2(wide - 3.0, long + 6.0), at + Vector2(3.0 - wide, long + 6.0), at + Vector2(-wide, long + 3.0)]), col)
-	draw_circle(at + Vector2(0, -3), 12.0 if i > 0 else 11.0, col, true, -1.0, true)
-	if i == 1:
-		draw_colored_polygon(PackedVector2Array([at + Vector2(-11, -8), at + Vector2(-5, -17), at + Vector2(9, -15), at + Vector2(12, -5)]), col)
-	draw_set_transform(at + Vector2(0, 3), 0.0, Vector2(0.80, 1.0))
-	draw_circle(Vector2.ZERO, 10.5, Color("d9ad90"), true, -1.0, true)
-	draw_set_transform(Vector2.ZERO)
+	y += 46.0
+	var ids: Array = Mane.LIST.keys()
+	x = mid - PER * each * 0.5
+	for i in ids.size():
+		var r := Rect2(x + i % PER * each, y + i / PER * (each + 1.0), each - 4.0, each - 3.0)
+		_button(r, "", mane == ids[i], func() -> void: mane = ids[i])
+		box(r.grow(-3.0), Color("414a52"), 4)
+		Figure.bust(self, r.grow(-2.0), lady, ids[i], Tailor.NATURAL[tone])
 
 
 ## 이 크기의 도시 이름들. rank -1이면 전부

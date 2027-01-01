@@ -150,6 +150,52 @@ static func _coat(ci: CanvasItem, how: Array, id: String, foot: Vector2, k: floa
 			ci.draw_texture_rect_region(_sheet(how[half]), dst, Rect2(e[0] + from, e[1], to - from, e[3]))
 
 
+## 머리카락: 밝기만 있는 그림에 머리색을 곱하고, 머릿결의 윤기를 얹어요. part "_f" = 옷 앞으로 넘어온 것
+static func _mane(ci: CanvasItem, how: Array, id: String, part: String, foot: Vector2, k: float, tone: Color, seen := Rect2()) -> void:
+	if id == "" or not poses[how[0]]["layers"].has(id + part):
+		return
+	if part != "":                               # 옷에 드리운 그늘
+		_lay(ci, how, id + part, foot + Vector2(0.006, 0.010) * METER * k, k, Color(0, 0, 0, 0.30), seen)
+	_lay(ci, how, id + part, foot, k, tone, seen)
+	_lay(ci, how, id + (part + "s" if part != "" else "_s"), foot, k, tone.lerp(Color.WHITE, 0.42), seen)
+
+
+## 그림 한 겹을 색을 곱해서. seen = 보이는 곳
+static func _lay(ci: CanvasItem, how: Array, id: String, foot: Vector2, k: float, col: Color, seen := Rect2()) -> void:
+	for half in (1 if how[0] == how[1] else 2):
+		var all: Dictionary = poses[how[half]]["layers"]
+		if not all.has(id):
+			continue
+		var e: Array = all[id]
+		var mid := clampf(MID.x - e[4], 0.0, e[2])
+		var from := mid if half == 1 else 0.0
+		var to: float = mid if half == 0 and how[0] != how[1] else e[2]
+		var dst := Rect2(foot + (Vector2(e[4] + from, e[5]) - MID) * k, Vector2(to - from, e[3]) * k)
+		var part := dst.intersection(seen) if seen.has_area() else dst
+		if part.has_area():
+			ci.draw_texture_rect_region(_sheet(how[half]), part, Rect2(Vector2(e[0] + from, e[1]) + (part.position - dst.position) / k, part.size / k), col)
+
+
+## 머리 모양을 고르는 칸의 얼굴. r 안에 어깨까지만 보여요. chin = 수염, near = 턱 쪽으로 얼마나 당겨 볼지
+static func bust(ci: CanvasItem, r: Rect2, lady: bool, id: String, tone: Color, chin := 0, near := 1.0) -> void:
+	if not ready():
+		return
+	var pose := "one_c_w" if lady else "one_c"
+	var how := [pose, pose]
+	var k := r.size.x / (0.40 * METER) * near
+	var foot := Vector2(r.get_center().x, r.position.y + (1.900 - 0.21 * (near - 1.0)) * METER * k)
+	_lay(ci, how, "nude", foot, k, Color.WHITE, r)
+	_mane(ci, how, id, "", foot, k, tone, r)
+	if chin > 0 and poses[pose]["layers"].has("beard"):
+		var e: Array = poses[pose]["layers"]["beard2" if chin == 3 else "beard"]
+		var dst := Rect2(foot + (Vector2(e[4], e[5]) - MID) * k, Vector2(e[2], e[3]) * k)
+		var part := dst.intersection(r)
+		if part.has_area():
+			ci.draw_texture_rect_region(_plain(pose + "/" + ("beard2" if chin == 3 else "beard"), e, _sheet(pose)), part, Rect2((part.position - dst.position) / k, part.size / k), Color(tone, 0.4 if chin == 1 else 1.0))
+	_lay(ci, how, "shirt", foot, k, Color(0.62, 0.66, 0.74), r)
+	_mane(ci, how, id, "_f", foot, k, tone, r)
+
+
 ## 지금 차림 그대로의 사람. foot = 두 발 사이의 바닥
 static func person(ci: CanvasItem, p: Player, foot: Vector2, k: float) -> void:
 	if not ready():
@@ -169,17 +215,18 @@ static func person(ci: CanvasItem, p: Player, foot: Vector2, k: float) -> void:
 		if p.cloth.has(id) and not near:
 			_mends(ci, p, id, how, foot, k)
 	var sealed: bool = on.get("body", "") in SEALS
+	var mop := "" if sealed or on.get("head", "") in FACE_HID else Tailor.mop(p)
+	if on.has("head"):
+		mop = Mane.under(mop)
 	put.call(on.get("back", ""))                 # 등에 멘 가방은 몸 뒤에
 	put.call("nude")
 	if sealed:
 		put.call(on["body"])
 	else:
 		if not on.get("head", "") in FACE_HID:
-			var mop := Tailor.hair_step(p)
 			var chin := Tailor.beard_step(p)
 			var tone := Tailor.hair_color(p)
-			if mop > 0:
-				_coat(ci, how, ["", "hair", "hair2", "hair3"][mop], foot, k, tone)
+			_mane(ci, how, mop, "", foot, k, tone)
 			if chin > 0:
 				_coat(ci, how, "beard2" if chin == 3 else "beard", foot, k, Color(tone, 0.4 if chin == 1 else 1.0))
 		var shoes: String = on.get("feet", "")
@@ -193,6 +240,7 @@ static func person(ci: CanvasItem, p: Player, foot: Vector2, k: float) -> void:
 		put.call(on.get("body", ""))
 	if on.has("back"):
 		put.call(on["back"] + "_")               # 앞으로 온 멜빵
+	_mane(ci, how, mop, "_f", foot, k, Tailor.hair_color(p))      # 옷 위로 넘어온 머리
 	if not sealed:
 		for slot: String in ["neck", "shoulder", "hands", "wrist", "eyes", "mask", "head"]:
 			put.call(on.get(slot, ""))

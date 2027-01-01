@@ -66,6 +66,7 @@ var watch: Nightwatch             # 투광등과 마당등, 경보 종
 var sentry: Sentry               # 저절로 쏘는 총 (sentry.gd)
 var doors: Doors                  # 빗장과 철문, 저절로 열리는 문
 var lock_panel: LockPanel
+var salon: Salon
 var events: WorldEvents           # 헬기, 보급품, 떠도는 무리
 var radio: Radio
 var corpses: Corpses
@@ -625,6 +626,9 @@ func _ready() -> void:
 	lock_panel.locks = locks
 	lock_panel.player = player
 	hud.add_child(lock_panel)
+	salon = Salon.new()
+	salon.player = player
+	hud.add_child(salon)
 	hud.bag.closed.connect(func() -> void: bag_open = false)
 	hud.skills.closed.connect(func() -> void: skills_open = false)
 	hud.shelter.experts = experts
@@ -1391,6 +1395,12 @@ func open_lock(cell: Vector2i, car: Vehicle) -> void:
 	lock_panel.begin(cell, car)
 
 
+## 머리 손질 창을 띄워요. shop = 이발 의자에 앉았는지
+func open_salon(shop: bool) -> void:
+	close_text()
+	salon.begin(shop)
+
+
 ## 앞에 있는 쪽지나 벽보를 읽어요.
 func read_note() -> void:
 	var t := world.thing_at(player.near_note) if player.level == 0 else world.top_at(player.near_note)
@@ -1449,8 +1459,9 @@ func close_menus() -> bool:
 	bag_open = false
 	craft_open = false
 	body_open = false
-	any = lift.step_out() or lock_panel.open or any
+	any = lift.step_out() or lock_panel.open or salon.open or any
 	lock_panel.shut()
+	salon.shut()
 	return hud.close_world_map() or any
 
 

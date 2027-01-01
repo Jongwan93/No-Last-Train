@@ -109,7 +109,12 @@ const LOOKS := {
 	"hat": {"anims": HUMAN, "hat": true, "only": true},
 	"h_crop": {"anims": MOP, "mop": "crop", "only": true}, "h_quiff": {"anims": MOP, "mop": "quiff", "only": true}, "h_curl": {"anims": MOP, "mop": "curl", "only": true},
 	"h_shag": {"anims": MOP, "mop": "shag", "only": true}, "h_bob": {"anims": MOP, "mop": "bob", "woman": true, "only": true}, "h_pony": {"anims": MOP, "mop": "pony", "woman": true, "only": true},
-	"h_long": {"anims": MOP, "mop": "long", "woman": true, "only": true}, "beardl": {"anims": MOP, "beard": true, "only": true},
+	"h_long": {"anims": MOP, "mop": "long", "woman": true, "only": true},
+	# 나중에 더한 머리 모양들은 mane.py가 turns.png의 밑에 모아요
+	"h_buzz": {"anims": MOP, "mop": "buzz", "only": true}, "h_comma": {"anims": MOP, "mop": "comma", "only": true}, "h_part": {"anims": MOP, "mop": "part", "only": true},
+	"h_bang": {"anims": MOP, "mop": "bang", "woman": true, "only": true}, "h_perm": {"anims": MOP, "mop": "perm", "woman": true, "only": true}, "h_wave": {"anims": MOP, "mop": "wave", "woman": true, "only": true},
+	"h_half": {"anims": MOP, "mop": "half", "woman": true, "only": true}, "h_bun": {"anims": MOP, "mop": "bun", "woman": true, "only": true}, "h_braid": {"anims": MOP, "mop": "braid", "woman": true, "only": true},
+	 "beardl": {"anims": MOP, "beard": true, "only": true},
 	"w_club": {"anims": {"bidle": 4, "bwalk": 12, "brun": 12, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "club", "only": true},
 	"w_pipe": {"anims": {"bidle": 4, "bwalk": 12, "brun": 12, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "pipe", "only": true},
 	"w_hatchet": {"anims": {"bidle": 4, "bwalk": 12, "brun": 12, "swing": 6, "trip": 8, "knock": 8, "rise": 8, "riseb": 8}, "weapon": "hatchet", "only": true},
@@ -969,6 +974,10 @@ func _head(look: Dictionary, hc: Vector3, hd: Vector3, hf: Vector3, s: Vector3, 
 func _mop(id: String, hc: Vector3, hd: Vector3, hf: Vector3, x: Vector3, k: float) -> void:
 	var at := func(side: float, up: float, front: float) -> Vector3: return hc + (x * side + hd * up + hf * front) * k
 	var lock := func(a: Vector3, ra: float, b: Vector3, rb: float, mix := 0.03) -> void: _bone(a, ra * k, b, rb * k, 4, mix, 44.0, 0.0, hf)
+	if id == "buzz":                # 바짝 민 머리는 얇은 밑머리뿐이에요
+		lock.call(at.call(0.0, 0.056, -0.014), 0.0825, at.call(0.0, 0.046, -0.032), 0.082, 0.03)
+		lock.call(at.call(0.0, 0.0, -0.05), 0.06, at.call(0.0, 0.045, -0.042), 0.075, 0.03)
+		return
 	# 머리통을 덮는 밑머리: 이마는 드러나요
 	lock.call(at.call(0.0, 0.058, -0.022), 0.085, at.call(0.0, 0.05, -0.034), 0.085, 0.03)
 	lock.call(at.call(0.0, 0.0, -0.05), 0.066, at.call(0.0, 0.045, -0.042), 0.08, 0.03)
@@ -978,6 +987,24 @@ func _mop(id: String, hc: Vector3, hd: Vector3, hf: Vector3, x: Vector3, k: floa
 			for i in 5:
 				var u := (i - 2) * 0.026
 				lock.call(at.call(u, 0.112, -0.03), 0.03, at.call(u * 1.15 + 0.006, 0.118 - absf(u) * 0.3, 0.052), 0.019, 0.02)
+		"comma":
+			# 쉼표 머리: 한쪽 가르마에서 이마를 비껴 흘러내려 끝이 안으로 말려요
+			for i in 6:
+				var u := i / 5.0
+				var tip: Vector3 = at.call(0.03 + u * 0.052, 0.062 - u * 0.012, 0.082 - u * 0.034)
+				lock.call(at.call(-0.04, 0.122 + u * 0.008, 0.045 - u * 0.07), 0.027, at.call(0.0 + u * 0.045, 0.13 - u * 0.02, 0.06 - u * 0.06), 0.026, 0.018)
+				lock.call(at.call(0.0 + u * 0.045, 0.13 - u * 0.02, 0.06 - u * 0.06), 0.026, tip, 0.018, 0.018)
+				lock.call(tip, 0.017, at.call(0.012 + u * 0.05, 0.046 - u * 0.012, 0.084 - u * 0.03), 0.006, 0.01)
+			for i in 4:
+				lock.call(at.call(-0.045, 0.12, 0.04 - i * 0.035), 0.026, at.call(-0.085, 0.055, 0.03 - i * 0.03), 0.014, 0.02)
+		"part":
+			# 가운데에서 갈라 양옆으로 넘긴 머리
+			for u: float in [-1.0, 1.0]:
+				for i in 5:
+					var v := i / 4.0
+					var bend: Vector3 = at.call(u * 0.059, 0.112 - v * 0.01, 0.058 - v * 0.075)
+					lock.call(at.call(u * 0.008, 0.128, 0.05 - v * 0.08), 0.024, bend, 0.026, 0.016)
+					lock.call(bend, 0.026, at.call(u * 0.093, 0.038 - 0.01 * (i % 2), 0.045 - v * 0.07), 0.012, 0.016)
 		"quiff":
 			# 옆 가르마를 타서 앞머리를 부풀려 넘긴 머리
 			for i in 6:
@@ -1017,6 +1044,75 @@ func _mop(id: String, hc: Vector3, hd: Vector3, hf: Vector3, x: Vector3, k: floa
 				lock.call(at.call(u * 0.092, -0.035, 0.022), 0.03, at.call(u * 0.07, -0.082, 0.032), 0.014, 0.02)
 				lock.call(at.call(u * 0.06, 0.04, -0.055), 0.054, at.call(u * 0.058, -0.075, -0.045), 0.032, 0.04)
 			lock.call(at.call(0.0, 0.02, -0.07), 0.062, at.call(0.0, -0.08, -0.06), 0.034, 0.04)
+		"bang":
+			# 눈썹까지 내려온 앞머리와 턱까지 오는 단발
+			for i in 7:
+				var u := -0.066 + i * 0.022
+				lock.call(at.call(u * 0.5, 0.128, 0.0), 0.028, at.call(u * 1.05, 0.1 - absf(u) * 0.2, 0.066 - absf(u) * 0.25), 0.02, 0.018)
+				lock.call(at.call(u * 1.05, 0.1 - absf(u) * 0.2, 0.066 - absf(u) * 0.25), 0.02, at.call(u * 1.12, 0.056, 0.086 - absf(u) * 0.4), 0.013, 0.014)
+			for u: float in [-1.0, 1.0]:
+				lock.call(at.call(u * 0.07, 0.085, 0.0), 0.04, at.call(u * 0.096, -0.02, 0.016), 0.033, 0.03)
+				lock.call(at.call(u * 0.096, -0.02, 0.016), 0.033, at.call(u * 0.076, -0.088, 0.024), 0.019, 0.02)
+				lock.call(at.call(u * 0.06, 0.04, -0.055), 0.056, at.call(u * 0.06, -0.08, -0.045), 0.034, 0.04)
+			lock.call(at.call(0.0, 0.02, -0.07), 0.064, at.call(0.0, -0.085, -0.06), 0.036, 0.04)
+		"perm", "wave":
+			# 물결치며 내려오는 머리. perm은 어깨까지, wave는 가슴까지
+			for i in 6:
+				var u := -0.062 + i * 0.025
+				lock.call(at.call(0.028, 0.13, -0.008), 0.027, at.call(u * 1.15 - 0.012, 0.106 - absf(u - 0.02) * 0.5, 0.06), 0.016, 0.018)
+			var falls := 4 if id == "perm" else 6
+			for u: float in [-1.0, 1.0]:
+				for row in 3:
+					var z: float = [0.03, -0.02, -0.07][row]
+					var was: Vector3 = at.call(u * [0.074, 0.082, 0.05][row], 0.07, z)
+					for i in falls:
+						var out := (0.022 if i % 2 == 0 else -0.004) + i * 0.002
+						var to: Vector3 = at.call(u * ([0.082, 0.088, 0.05][row] + out), 0.07 - (i + 1) * 0.05, z + (0.012 if (i + row) % 2 == 0 else -0.008) + (i * 0.006 if row == 0 else 0.0))
+						var last := i == falls - 1
+						lock.call(was, 0.033, to, 0.012 if last else 0.03, 0.012)
+						was = to
+			lock.call(at.call(0.0, 0.0, -0.08), 0.062, at.call(0.0, -0.1 if id == "perm" else -0.2, -0.085), 0.046, 0.04)
+		"half":
+			# 앞머리는 뒤로 넘겨 묶고 뒷머리는 늘어뜨려요
+			for i in 7:
+				var u := -0.06 + i * 0.02
+				lock.call(at.call(u * 1.1, 0.1 - absf(u) * 0.4, 0.056), 0.017, at.call(u * 0.5, 0.128, -0.02), 0.028, 0.02)
+				lock.call(at.call(u * 0.5, 0.128, -0.02), 0.028, at.call(0.0, 0.08, -0.108), 0.022, 0.02)
+			lock.call(at.call(-0.02, 0.085, -0.115), 0.024, at.call(0.02, 0.085, -0.115), 0.024, 0.01)
+			for u: float in [-1.0, 1.0]:
+				lock.call(at.call(u * 0.07, 0.07, 0.03), 0.014, at.call(u * 0.084, -0.05, 0.046), 0.006, 0.012)
+				lock.call(at.call(u * 0.07, 0.05, -0.01), 0.034, at.call(u * 0.09, -0.08, -0.004), 0.03, 0.03)
+				lock.call(at.call(u * 0.09, -0.08, -0.004), 0.03, at.call(u * 0.084, -0.23, 0.02), 0.01, 0.02)
+				lock.call(at.call(u * 0.05, 0.03, -0.06), 0.055, at.call(u * 0.06, -0.18, -0.08), 0.042, 0.04)
+			lock.call(at.call(0.0, 0.0, -0.085), 0.058, at.call(0.0, -0.27, -0.09), 0.022, 0.04)
+		"bun":
+			# 정수리에 틀어 올린 머리
+			for i in 7:
+				var u := -0.06 + i * 0.02
+				lock.call(at.call(u * 1.15, 0.096 - absf(u) * 0.45, 0.056), 0.016, at.call(u * 0.3, 0.136, -0.02), 0.022, 0.02)
+			for u: float in [-1.0, 1.0]:
+				lock.call(at.call(u * 0.076, 0.07, 0.014), 0.018, at.call(u * 0.08, -0.03, 0.034), 0.006, 0.012)
+				lock.call(at.call(u * 0.07, 0.01, -0.03), 0.03, at.call(u * 0.03, 0.12, -0.05), 0.03, 0.03)
+			for i in 7:
+				var a := i * TAU / 7.0
+				var b := a + 1.5
+				lock.call(at.call(cos(a) * 0.027, 0.163 + 0.004 * (i % 3), -0.03 + sin(a) * 0.027), 0.021, at.call(cos(b) * 0.024, 0.172 + 0.004 * (i % 2), -0.03 + sin(b) * 0.024), 0.018, 0.008)
+		"braid":
+			# 한쪽 어깨 앞으로 땋아 내린 머리
+			for i in 6:
+				var u := -0.062 + i * 0.025
+				lock.call(at.call(-0.026, 0.13, -0.006), 0.026, at.call(u * 1.15 + 0.014, 0.104 - absf(u + 0.02) * 0.5, 0.06), 0.015, 0.018)
+			for u: float in [-1.0, 1.0]:
+				lock.call(at.call(u * 0.072, 0.075, 0.008), 0.034, at.call(u * 0.084, -0.03, 0.006), 0.022, 0.03)
+				lock.call(at.call(u * 0.06, 0.02, -0.06), 0.05, at.call(0.03 + u * 0.02, -0.085, -0.05), 0.026, 0.03)
+			var was: Vector3 = at.call(0.07, -0.07, -0.02)
+			for i in 7:
+				var v := (i + 1) / 7.0
+				var to: Vector3 = at.call(0.07 + 0.045 * sin(v * PI * 0.8), -0.07 - v * 0.27, -0.02 + v * 0.13)
+				var odd := 1.0 if i % 2 == 0 else -1.0
+				lock.call(was + x * 0.011 * odd * k, 0.027 - v * 0.007, to - x * 0.006 * odd * k, 0.017 - v * 0.005, 0.004)
+				was = to
+			lock.call(was, 0.014, was - hd * 0.05 * k, 0.005, 0.006)
 		"pony":
 			# 뒤로 높이 묶은 머리
 			for i in 5:

@@ -326,7 +326,7 @@ static func use(p: Player, id: String) -> String:
 				return "푸시식, 소화기가 비었다"
 			return "불을 껐다" if n > 0 else "흰 가루가 뿌옇게 날린다"
 		"자르기", "물들이기":
-			p.home.main.open_ask(Tailor.TrimAsk.new(p, false, LIST[id]["use"] == "물들이기"))
+			p.home.main.open_salon(false)
 			return ""
 		"울리기":
 			return p.lures.honk() if p.lures != null else ""

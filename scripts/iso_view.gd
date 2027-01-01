@@ -5934,7 +5934,7 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 	if player.worn.has("back"):
 		who.append("pack")
 	if not bald and not seal:
-		who.append(Tailor.mop(player))
+		who.append(Mane.under(Tailor.mop(player)) if player.worn.has("head") else Tailor.mop(player))
 	if Tailor.beard_step(player) >= 2 and not bald and not seal:
 		who.append("beardl")
 	if player.worn.has("head") and not (seal and player.worn["body"] == "sealsuit") or seal and player.worn["body"] == "sealarmy":

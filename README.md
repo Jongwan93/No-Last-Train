@@ -314,6 +314,7 @@ These are the defaults. **조작과 요령** (Controls and tips), on the title s
 - [x] People who look like people: men and women with their own faces, hairstyles, skin and hair colours, open jackets over T-shirts, and laces on their shoes
 - [x] Bodies with weight: smoother twelve-frame strides, leaning into a run and rocking back when you stop, breathing, flinching, recoil, bent knees on landing, dust under running feet, and the dead lurching as they walk
 - [x] See who you are before you start: a full-length portrait on the new-game screen wearing what your job gives you, with a choice of body, hairstyle and hair colour
+- [x] Sixteen hairstyles, from a buzz cut and comma bangs to a wolf cut, waves, a half-up and a braid: pick one from real portraits before you start, then find scissors and a mirror, or a barber's chair, to change it. Hair keeps growing, and tied-up hair is harder for the dead to grab
 - [x] Bows and crossbows that hardly make a sound, arrows you carve and pull back out of the dead, and tripwires of tin cans, barbed wire lines and spike pits to set around your home
 - [x] Real farming: ten crops with their own seasons, seeds to find and save, watering, compost, bugs, birds and scarecrows, and plastic tunnels that carry a garden through the winter
 - [x] Life in the woods: footprints and blood trails to follow, hides to cure and sew into leather and fur clothes, seasonal mushrooms, herbs, berries and acorns to forage, and tents and campfires anywhere outdoors

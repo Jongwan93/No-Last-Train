@@ -730,12 +730,14 @@ func _trim() -> Array:
 			if day - float(log.get("trim", -9.0)) < 4.0:
 				return "더 자를 머리가 없다"
 			log["trim"] = day
-			player.hair = minf(player.hair, 1.0)
+			var mop := Tailor.mop(player)            # 하던 모양은 그대로, 삐져나온 것만 쳐요
+			if mop != "":
+				player.hair = minf(player.hair, Mane.LIST[mop]["long"])
 			player.beard = 0.0
 			player.vit.cheer(15.0)
 			player.vit.dirt = maxf(0.0, player.vit.dirt - 12.0)
 			return "거울 속에 아는 얼굴이 돌아왔다"), "사람 꼴을 하고 있으면 마음이 덜 무너진다"],
-		["머리 모양을 고른다", func() -> void: main.open_ask(Tailor.TrimAsk.new(player, true)), "가위도 면도날도 여기 있다"]]
+		["머리 모양을 고른다", func() -> void: main.open_salon(true), "가위도 면도날도 여기 있다"]]
 
 
 # ---------------------------------------------------------------- 영화관, 도서관, 놀이터, 묘지, 수영장, 한약방 (commons.gd)

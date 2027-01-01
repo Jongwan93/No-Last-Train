@@ -34,6 +34,6 @@ func folk(m) -> void:
 			for i in 60: steps[Art.frame(b, Vector2.RIGHT, i * TAU / 60.0, true, false, "", 0.0, 0.0)[1]] = true
 			ok(steps.size() == 12, "every one of them is used"); for h in Folk.MOPS[b]: for anim in Art._people[b]: ok(Art._people[h].has(anim) or anim.begins_with("legs"), "%s/%s" % [h, anim]) if not Art._people[h].has(anim) else null
 			for w in ["w_pipe", "w_bat", "w_katana", "w_rifle"]: for anim in ["bwalk", "brun", "gwalk", "grun"]: if Art._people[w].has(anim): ok(Art._people[w][anim].size() == 96, "%s/%s keeps step" % [w, anim])
-	var p = m.player; p.lady = true; p.hair = 2.0; ok(Tailor.mop(p) == "h_bob", "a bob"); ok(SaveGame.write(m), "save"); p.lady = false; ok(SaveGame.read(m) and p.lady, "remembered")
-	var s := StartScreen.new(); s.main = m; s.lady = true; s.cut = 3; s.tone = 2; var d := s.looks(); p.lady = false; StartScreen.face(p, d); ok(p.lady and Tailor.hair_step(p) == 3 and p.hair_own == 2, "as chosen"); s.free()
+	var p = m.player; p.lady = true; p.mane = ""; p.hair = 2.0; ok(Tailor.mop(p) == "h_bob", "a bob"); ok(SaveGame.write(m), "save"); p.lady = false; ok(SaveGame.read(m) and p.lady, "remembered")
+	var s := StartScreen.new(); s.main = m; s.lady = true; s.mane = "h_long"; s.tone = 2; var d := s.looks(); p.lady = false; StartScreen.face(p, d); ok(p.lady and Tailor.hair_step(p) == 3 and p.hair_own == 2, "as chosen"); s.free()
 	if Figure.ready(): for id in ["one_a", "one_b", "one_c", "one_d", "pistol", "short", "rifle", "long", "bow", "pole", "sword"]: ok(Figure.poses.has(id + "_w") and Figure.poses[id]["layers"].keys().all(func(a: String) -> bool: return a.ends_with("_f") or Figure.poses[id + "_w"]["layers"].has(a)) and ResourceLoader.exists("res://assets/art/pose_%s_w.png" % id), id + " for her")

@@ -192,6 +192,7 @@ var hair := 1.0                   # 머리와 수염이 자란 길이 (tailor.gd
 var beard := 0.0
 var hair_dye := 0
 var hair_own := 0
+var mane := ""                     # 고른 머리 모양 (mane.gd). 비었으면 길이에 맞는 수수한 모양
 var lady := false                 # 여자의 몸 (시작할 때 골라요)
 var worn := {}                    # 걸치는 칸(gear.gd의 SLOTS) → 입은 것
 ## 예전 이름: 몸과 머리에 걸친 것
@@ -4047,7 +4048,7 @@ func to_save() -> Dictionary:
 		"parts": parts, "traps": traps, "stash_parts": stash_parts, "stash_ammo": stash_ammo, "stash_traps": stash_traps, "has_pipe": has_pipe,
 		"char_name": char_name, "job": job, "traits": traits,
 		"weapons": weapons, "equipped": equipped, "mags": mags, "ammo": ammo, "mods": mods, "gun_mods": gun_mods,
-		"armors": armors.keys(), "cloth": cloth, "hair": [hair, beard, hair_dye, hair_own], "lady": lady, "worn": worn, "off_hand": off_hand, "wounds": wounds, "hunger": hunger, "wet": wet, "tired": tired,
+		"armors": armors.keys(), "cloth": cloth, "hair": [hair, beard, hair_dye, hair_own, mane], "lady": lady, "worn": worn, "off_hand": off_hand, "wounds": wounds, "hunger": hunger, "wet": wet, "tired": tired,
 		"fr_level": fr_level, "fr_xp": fr_xp, "skill_points": skill_points, "skills": skills.keys(),
 		"hands": true, "tree_level": tree_level, "tree_xp": tree_xp, "tree_points": tree_points,
 		"light_on": light_on, "fuel": fuel, "feeds": feeds, "wool": wool, "manuals": manuals, "prof": prof, "reading": reading, "read_done": read_done,
@@ -4143,6 +4144,7 @@ func from_save(d: Dictionary) -> void:
 	beard = float(mop[1])
 	hair_dye = int(mop[2])
 	hair_own = int(mop[3])
+	mane = String(mop[4]) if mop.size() > 4 else ""
 	wounds = Body.from_save(d.get("wounds", {}))
 	vit.from_save(d.get("vit", {}))
 	stuff = {}
