@@ -147,6 +147,7 @@ static func look(who: String) -> Dictionary:
 		out["hair"] = Color(String(j["hair"]))
 	if j.has("hat"):
 		out["hat"] = Color(String(j["hat"]))
+		out["brim"] = {"cook": "hattall", "carpenter": "hathelm", "signal": "hathelm", "farmer": "hatwide", "surgeon": "hatknit"}.get(of(who), "hat")
 	return out
 
 

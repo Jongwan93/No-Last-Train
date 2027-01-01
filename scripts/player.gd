@@ -331,6 +331,12 @@ var skills := {}                  # 배운 기술 id → true
 
 var swing_t := 0.0                # 휘두르거나 미는 동작이 남은 시간
 var swing_kind := ""              # "hit" 또는 "shove"
+var swing_len := 0.22             # 그 동작이 다 해서 걸리는 시간
+var rooted := false               # 치는 동안 발을 디디고 서 있는지
+var stoop := ""                   # 뒤지는 자세: "kneel" 무릎을 꿇고 바닥의 것을, "rummage" 서서 서랍과 선반을
+var stoop_t := 0.0                # 0 = 서 있음, 1 = 다 앉음
+var _stoop_w := 0.0               # 손을 놀린 시간
+var _stoop_as := "rummage"
 var _act_cooldown := 0.0
 var in_safe_zone := false
 var storms: Storms = null          # 태풍, 홍수, 눈보라 (storms.gd)
@@ -475,6 +481,7 @@ func _process(delta: float) -> void:
 		var a := _find_action()
 		hint = a.get("hint", "")
 		_search(delta)
+		_bend(delta)
 		_look_around()
 		if hint == "":
 			if not hauling.is_empty():
@@ -1105,6 +1112,10 @@ func _move(delta: float) -> void:
 	# 키 입력은 화면 기준이에요 (W = 화면 위쪽).
 	var inp := _input_dir()
 
+	if swinging() and _stair_out == Vector2i.ZERO and not glide:
+		# 치는 동안에는 발을 디디고 서요. 걸으면서 휘두르지 않아요
+		inp = Vector2.ZERO
+		_pace = Vector2.ZERO
 	moving = inp != Vector2.ZERO
 	# 화면 방향을 지도 방향으로 바꿔요. 지도가 45도 돌아가 보이기 때문이에요.
 	var dir := Vector2(inp.x + inp.y, inp.y - inp.x)
@@ -1136,7 +1147,7 @@ func _move(delta: float) -> void:
 			aim_time = minf(aim_time, hold_secs(gun(gun_in_hand())))
 		look = Vector2(aim.x - aim.y, aim.x + aim.y).normalized()
 		facing = Vector2i(signi(roundi(aim.x)), 0) if absf(aim.x) >= absf(aim.y) else Vector2i(0, signi(roundi(aim.y)))
-	elif moving and not edging:
+	elif moving and not edging and swing_t <= 0.0:
 		look = inp
 
 	var load := load_ratio()
@@ -1899,9 +1910,17 @@ func _foes() -> Array:
 		+ Animal.targets(get_tree()).filter(func(a: Animal) -> bool: return a.rec.is_empty())
 
 
-func _start_swing(kind: String, dir: Vector2, cooldown: float) -> void:
+## 몸을 디디고 휘두르거나 찌르거나 미는 중인지
+func swinging() -> bool:
+	return rooted and swing_t > 0.0
+
+
+## stand = 발을 멈추고 치는 것인지. 총은 걸으면서도 쏴요
+func _start_swing(kind: String, dir: Vector2, cooldown: float, stand := true) -> void:
 	swing_kind = kind
-	swing_t = 0.22
+	rooted = stand and kind != "shoot"
+	swing_len = clampf(cooldown * 0.7, 0.26, 0.42) if rooted else 0.22
+	swing_t = swing_len
 	_act_cooldown = cooldown
 	look = Vector2(dir.x - dir.y, dir.x + dir.y)
 
@@ -3448,6 +3467,7 @@ func _tear(delta: float) -> bool:
 		hint = (hint + "   " if hint.begins_with("Space") else "") + "X: %s 뜯어내기 (누르고 있기)" % info["name"]
 	if moving or building or not Keys.down(KEY_X):
 		return false
+	_stoop_as = "rummage"
 	var was := search_progress
 	search_progress += delta / TEAR_TIME
 	if int(was * 3.0) != int(search_progress * 3.0):
@@ -3471,6 +3491,31 @@ func _tear(delta: float) -> bool:
 	return true
 
 
+## 뒤지는 동안 몸을 굽혀요. 바닥의 것은 한쪽 무릎을 꿇고, 서랍과 선반은 서서 뒤져요
+func _bend(delta: float) -> void:
+	if moving or swing_t > 0.0 or aiming:
+		stoop_t = 0.0
+	elif search_progress > 0.0:
+		if stoop != _stoop_as:
+			stoop = _stoop_as
+			stoop_t = 0.0
+		if stoop_t <= 0.0:
+			_stoop_w = 0.0
+		stoop_t = minf(1.0, stoop_t + delta / 0.3)
+		_stoop_w += delta
+	else:
+		stoop_t = maxf(0.0, stoop_t - delta / 0.25)
+	if stoop_t <= 0.0:
+		stoop = ""
+
+
+## 그 자세의 진행도 (Art.frame의 t). 앉는 세 장 뒤로 일곱 장이 되풀이돼요
+func stoop_part() -> float:
+	if stoop == "rummage":
+		return fposmod(_stoop_w / 0.95, 1.0)
+	return (float(int(stoop_t * 2.99)) if stoop_t < 1.0 else 3.0 + int(_stoop_w / 0.13) % 7) / 10.0 + 0.01
+
+
 func _search(delta: float) -> void:
 	if _tear(delta):
 		return
@@ -3485,14 +3530,22 @@ func _search(delta: float) -> void:
 	if not crate and furn.is_empty():
 		_butcher(delta)
 		return
+	var body := corpses.nearest(position, level) if crate and corpses != null else Vector2.INF
+	_stoop_as = "kneel" if crate else "rummage"
 	if hint == "" or hint.begins_with("E: 문"):
 		if crate:
-			hint = "F: 상자 뒤지기 (누르고 있기)"
+			hint = "F: 주머니 뒤지기 (누르고 있기)" if body.is_finite() else "F: 상자 뒤지기 (누르고 있기)"
 		else:
 			hint = "F: %s 뒤지기 (누르고 있기)" % Buildings.FURNITURE[furn["type"]]["name"]
 	if moving or not Keys.down(KEY_F):
 		search_progress = 0.0
 		return
+	if search_progress == 0.0:
+		var to := (body if body.is_finite() else world.center_of(cell if crate else near_furniture)) - position
+		if to.length() > 5.0:
+			look = Vector2(to.x - to.y, to.x + to.y).normalized()
+		if crate:
+			Sfx.play("rustle", position, -5.0)
 	if not crate and fmod(search_progress, 0.45) < delta / SEARCH_TIME:
 		world.jolted.emit(near_furniture, 0.22)      # 서랍을 여닫느라 조금씩 흔들려요
 	search_progress += delta / (SEARCH_TIME * perk_f("search_time", 1.0) * (1.0 + 0.5 * vit.hands_lost()))
@@ -3590,6 +3643,7 @@ func _butcher(delta: float) -> void:
 	var a := near_animal
 	if hint == "" or hint.begins_with("E: 문"):
 		hint = "F: %s 손질하기 (누르고 있기)" % a.info()["name"]
+	_stoop_as = "kneel"
 	if moving or not Keys.down(KEY_F):
 		search_progress = 0.0
 		return

@@ -158,6 +158,15 @@ static func bare(id: String) -> String:
 
 
 ## 손에 든 그림의 이름들: 무기와 그 위에 겹치는 것 (tools/art/bake_people.gd). behind = 방패를 앞에 세우고 그 옆으로 세워 든 모습
+## 모자의 모양 (그림 이름). 나머지는 챙 달린 야구모자예요
+const BRIMS := {"potlid": "hathelm", "helmet": "hathelm", "hardhat": "hathelm", "armyhelmet": "hathelm", "firehelmet": "hathelm", "sealarmy": "hathelm",
+	"furhat": "hatknit", "beanie": "hatknit", "strawhat": "hatwide", "policecap": "hatpeak", "guardcap": "hatpeak", "toque": "hattall"}
+
+
+static func brim(id: String) -> String:
+	return BRIMS.get(id, "hat")
+
+
 static func held_art(id: String, behind := false) -> Array[String]:
 	var w: Dictionary = WEAPONS[id]
 	if behind and not w["gun"]:

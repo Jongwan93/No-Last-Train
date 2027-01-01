@@ -74,8 +74,6 @@ static func swing(p: Player, dir: Vector2, id: String, weak: float, pace: float)
 	dmg *= Shield.answer(p, s)
 	p.rest_t = 0.0
 	var reach: float = w["reach"] * p.arm_f("reach", 1.0, s)
-	if p.arm_f("step", 0.0, s) > 0.0 and p._zombies_in_front(dir, reach * 0.55).is_empty():
-		_creep(p, dir, p.arm_f("step", 0.0, s))
 	var hits: Array = p._zombies_in_front(dir, reach, SPREAD - p.arm_f("wide", 0.0, s))
 	if p.arm_f("skewer", 1.0, s) > 1.0 and not hits.is_empty():
 		for z: Node2D in p._zombies_in_front(dir, reach * p.arm_f("skewer", 1.0, s), 0.93):
@@ -212,15 +210,6 @@ static func _quake(p: Player) -> void:
 	p.get_tree().call_group("fx_shake", "shake", 8.0)
 
 
-## 한 걸음 파고들어요. 발 디딜 데가 없으면 그 앞에서 멈춰요
-static func _creep(p: Player, dir: Vector2, far: float) -> void:
-	for i in 5:
-		var next := p.position + dir * far / 5.0
-		if not p.world.can_stand(next, Player.RADIUS, p.level):
-			return
-		p.position = next
-
-
 ## 양옆이 막힌 좁은 데 (문간, 복도, 골목, 계단)
 static func narrow(p: Player) -> bool:
 	var c := p.world.cell_of(p.position)
@@ -251,7 +240,7 @@ static func parry(p: Player, z: Zombie) -> bool:
 	var id := p.equipped if Gear.arm(p.equipped) == s else p.off_hand
 	p.parry_t = PARRY_REST
 	p.stamina -= 5.0
-	p._start_swing("stab" if Gear.WEAPONS[id].get("stab", false) else "hit", to, 0.2)
+	p._start_swing("stab" if Gear.WEAPONS[id].get("stab", false) else "hit", to, 0.2, false)
 	z.hurt(Gear.WEAPONS[id]["damage"] * p.arm_f("dmg", 1.0) * 0.6, p.position)
 	if _up(z):
 		z.push(p.position, 34.0, 0.8)

@@ -994,6 +994,24 @@ func gaps(m) -> void:
 	for y in range(5, 9): for x in 9: w.set_tile(o + Vector2i(x, y), ",")
 	for y in range(5, 8): for x in range(2, 5): if x != 3 or y != 6: w.set_tile(o + Vector2i(x, y), "t")
 	w._rezone(o + Vector2i(3, 6)); ok(w.zone_of(o + Vector2i(3, 6)) < 0, "a ring of trees is no shelter")
+## 칠 때는 발을 멈추고, 뒤질 때는 무릎을 꿇어요
+func moves(m) -> void:
+	for z in m.zombies.get_children(): z.free()
+	m.set_process(false); var c := yard(m, 10, 8); var p = m.player; var w = m.world; p.position = w.center_of(c + Vector2i(4, 4)); p.stamina = 100.0
+	p.weapons = {"club": 900, "spear": 900}; p.equipped = "club"; await wait(0.2)
+	hold(KEY_D, true); await wait(0.3); var v0: float = p._pace.length(); ok(p.moving and v0 > 100.0, "walking"); p.attack(Vector2.RIGHT); var at: Vector2 = p.position; await wait(0.16)
+	ok(p.swinging() and p.position.distance_to(at) < 6.0 and not p.moving, "stands still while swinging (%.1f)" % p.position.distance_to(at)); await wait(0.5); ok(p.position.distance_to(at) > 20.0, "and walks on"); hold(KEY_D, false); await wait(0.3)
+	p.equipped = "spear"; at = p.position
+	for i in 12: p._act_cooldown = 0.0; p.stamina = 100.0; p.attack(Vector2.RIGHT); await wait(0.05)
+	ok(p.position == at, "twelve thrusts and not a step forward"); await wait(0.5)
+	w.drop_loot(w.cell_of(p.position), 0, {"scrap": 1}); hold(KEY_F, true); await wait(0.5)
+	ok(p.stoop == "kneel" and p.stoop_t >= 1.0 and p.search_progress > 0.0, "kneels to search"); var part: float = p.stoop_part(); await wait(0.2); ok(p.stoop_part() != part, "hands at work"); hold(KEY_F, false); await wait(0.5); ok(p.stoop == "", "and gets up")
+	if Art.ready():
+		for who in ["human", "woman", "pack", "hat", "hathelm", "hatwide", "hatknit", "hatpeak", "hattall", "beardl"] + Folk.MOPS["human"] + Folk.MOPS["woman"]:
+			for pose in ["kneel", "rummage"]: for i in 16:
+				var f: Array = Art.frame(who, Vector2.from_angle(i * TAU / 16.0), 0.0, false, false, pose, 0.45, 0.0); if f[0] != pose or Art.layers(who, f[0], f[1]).is_empty() and who != "beardl": ok(false, "%s %s %d" % [who, pose, i])
+		for id in Gear.BRIMS.values(): for anim in Art._people["hat"]: if not anim.begins_with("legs") and not Art._people[id].has(anim): ok(false, "%s %s" % [id, anim])
+		ok(true, "every layer kneels")
 ## 집으로 숨고 문을 닫아도, 쫓아오던 놈은 그 문을 두드려요
 func knock(m) -> void:
 	var p = m.player; var w = m.world; var c := Vector2i(-1, -1); var d := Vector2i.ZERO

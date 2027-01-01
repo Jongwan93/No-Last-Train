@@ -5714,6 +5714,8 @@ func _draw_player() -> void:
 		pose = "swing" if player.swing_kind == "hit" else ("aim" if player.swing_kind == "shoot" else "lunge")
 	elif pose == "" and player.aiming and (player.gun_in_hand() != "" or Shield.has(player)):
 		pose = "aim"
+	elif pose == "" and player.stoop != "":
+		pose = player.stoop
 	if player.aiming and not player.dead:
 		_draw_aim()
 	if Woods.tented(player):
@@ -5722,7 +5724,7 @@ func _draw_player() -> void:
 		_player_art(player.lying, BED_TOP + world.lift_of(player.level), Vector2(1, -0.5), "down", 1.0, false)
 		return
 	if Art.ready():
-		_player_art(player.position, player.lift, yaw(player), pose, player.down_part() if player.down_t >= 0.0 and not player.dead else 1.0 - player.swing_t / 0.22, player.moving)
+		_player_art(player.position, player.lift, yaw(player), pose, player.down_part() if player.down_t >= 0.0 and not player.dead else (player.stoop_part() if player.stoop != "" and pose == player.stoop else 1.0 - player.swing_t / player.swing_len), player.moving)
 	else:
 		_draw_person(player.position, player.lift, yaw(player), player.anim_phase,
 			player.moving, player.sprinting, pose if player.down_t < 0.0 else "down", _player_look(), player.hurt_flash / 0.3)
@@ -5900,12 +5902,12 @@ func _draw_raider(r: Raider) -> void:
 		"skin": Color("c99b78"), "shirt": Color("26262b"), "pants": Color("1c1c20"),
 		"shoes": Color("0f0f12"), "hair": Color("a3261f"), "pack": true,
 	}
-	var pose := ("aim" if r.weapon == "gun" else "swing") if r.swing_t > 0.0 else ("air" if r.lift > 0.2 else "")
+	var pose := "rummage" if r.state == Raider.State.LOOT and r.swing_t > 0.0 else ("aim" if r.weapon == "gun" else "swing") if r.swing_t > 0.0 else ("air" if r.lift > 0.2 else "")
 	if Art.ready():
 		var arm: String = {"gun": "w_pistol", "blade": "w_knife"}.get(r.weapon, "w_club")
 		var salt := int(r.get_instance_id() / 64 % 9973)
 		_person_art(Folk.who(salt, true, false, [arm]), _raider_tint(salt), r.position, r.lift, yaw(r), r.anim_phase, r.moving, r.state == Raider.State.FLEE,
-			pose if pose != "" else "one", 1.0 - r.swing_t / 0.25, r.hurt_flash / 0.2, 1.0, 1.0, r if pose == "aim" else null)
+			pose if pose != "" else "one", fposmod(_time / 0.95, 1.0) if pose == "rummage" else 1.0 - r.swing_t / 0.25, r.hurt_flash / 0.2, 1.0, 1.0, r if pose == "aim" else null)
 		return
 	_draw_person(r.position, r.lift, yaw(r), r.anim_phase, r.moving, r.state == Raider.State.FLEE,
 		pose, pal, r.hurt_flash / 0.2)
@@ -5975,7 +5977,7 @@ func _expert_art(r: Resident, who: String, bag := false) -> void:
 		body.append("pack")
 	body.append(look["mop"])
 	if look.has("hat"):
-		body.append("hat")
+		body.append(look["brim"])
 	var held := Experts.held(who)
 	if r.sitting:
 		held.clear()
@@ -6083,7 +6085,7 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 	if Tailor.beard_step(player) >= 2 and not bald and not seal:
 		who.append("beardl")
 	if player.worn.has("head") and not (seal and player.worn["body"] == "sealsuit") or seal and player.worn["body"] == "sealarmy":
-		who.append("hat")
+		who.append(Gear.brim(player.worn["body"] if seal else player.worn["head"]))
 	var hand: String = player.equipped if not bare else "fists"
 	var guard := not bare and Shield.has(player)
 	if hand != "fists":
@@ -6095,7 +6097,7 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 	elif pose == "" and (hand != "fists" or guard):
 		pose = "one"
 	_person_art(who, tint, pos, lift, look, player.anim_phase if ph == INF else ph, moving, player.sprinting, pose, t, player.hurt_flash / 0.3, 1.0, 1.0,
-		player if (player.aiming or player.edging) and pose in ["", "one", "long", "aim", "aiml"] else null)
+		player if (player.aiming or player.edging or player.swing_t > 0.0) and pose in ["", "one", "long", "aim", "aiml", "swing", "lunge"] else null)
 
 
 ## 새 그림으로 사람 하나. who = 겹쳐 그릴 그림들 (몸, 가방, 모자, 무기), tint = 재질마다 곱할 색,
@@ -6124,7 +6126,7 @@ func _person_art(who: Array, tint: PackedColorArray, pos: Vector2, lift: float, 
 		c.a = alpha
 		_m.sprite(lay[1], at, c, big)
 	if not legs.is_empty():
-		at.y += (float({"aim": -0.03, "aiml": -0.04}.get(pose, -0.015)) + 0.045 - 0.018 * cos(tread.get_meta("stride", 0.0) * 2.0)) * 30.3 * big      # 걸음에 맞춰 윗몸도 오르내려요
+		at.y += (float({"aim": -0.03, "aiml": -0.04, "swing": -0.05, "lunge": -0.07}.get(pose, -0.015)) + 0.06 + 0.02 * cos(tread.get_meta("stride", 0.0) * 2.0)) * 30.3 * big      # 걸음에 맞춰 윗몸도 오르내려요
 	for one: String in who:
 		for lay: Array in Art.layers(one, f[0], f[1]):
 			if not legs.is_empty() and one in Folk.BODIES and (lay[0] == 2 or lay[0] == 3):

@@ -44,6 +44,16 @@ func lies_at(pos: Vector2, level: int) -> bool:
 	return false
 
 
+## 곁에 누운 몸의 자리. 없으면 INF
+func nearest(pos: Vector2, level: int) -> Vector2:
+	var here := world.floors.now if level == 0 else -9
+	var best := Vector2.INF
+	for c: Dictionary in list:
+		if c["floor"] == here and c["pos"].distance_squared_to(pos) < minf(3600.0, best.distance_squared_to(pos)):
+			best = c["pos"]
+	return best
+
+
 func _process(delta: float) -> void:
 	if not dragging.is_empty():
 		_drag()

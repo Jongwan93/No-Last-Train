@@ -30,7 +30,7 @@ static var _english := {}              # 이름 → 영어판
 static var _korean := {}               # 이름 → 갈아 끼운 동안 치워 둔 원래 그림
 static var _held := {}                 # "누구" → armed.png에 있는 것
 static var _folk := {}                 # "누구/동작" → atlas.png의 밑에 새로 모은 산 사람들 (folk.py)
-static var _mane := {}                 # 나중에 더한 머리 모양들. turns.png의 밑에 모았어요 (mane.py)
+static var _mane := {}                 # "누구/동작" → 나중에 더한 머리 모양, 모자, 뒤지는 자세들. turns.png의 밑에 모았어요 (mane.py)
 static var _px4 := Vector2.ONE
 static var street: Texture2D           # 도시마다 다른 길거리 (street.png). x에 16을 더해요
 static var air: Texture2D              # 공항의 비행기와 시설 (air.png). x에 12를 더해요
@@ -143,9 +143,10 @@ static func _gather() -> void:
 		return
 	book = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/mane.json"))
 	for who: String in book["@whole"]:
-		_people[who] = book["@whole"][who]
-		_halves[who] = book["@half"].get(who, {})
-		_mane[who] = true
+		_people.get_or_add(who, {}).merge(book["@whole"][who], true)
+		_halves.get_or_add(who, {}).merge(book["@half"].get(who, {}), true)
+		for anim: String in book["@whole"][who]:
+			_mane[who + "/" + anim] = true
 
 
 ## 글씨가 있는 그림을 그 언어의 것으로 갈아 끼워요 (lang.gd)
@@ -276,7 +277,7 @@ static func layers(who: String, anim: String, i: int) -> Array:
 		# 처음 쓰는 장은 여기서 그리기 좋은 모양으로 바꿔 둬요.
 		var made := []
 		for e: Array in f:
-			made.append([int(e[0]), _entry(e, 1, _second.has(who + "/" + anim), half or _mane.has(who) or _third.has(who + "/" + anim), _held.has(who)) if not _folk.has(who + "/" + anim) else _entry(e, 1)])
+			made.append([int(e[0]), _entry(e, 1, _second.has(who + "/" + anim), half or _mane.has(who + "/" + anim) or _third.has(who + "/" + anim), _held.has(who)) if not _folk.has(who + "/" + anim) else _entry(e, 1)])
 		all[i] = made
 		f = made
 	return f
@@ -364,7 +365,7 @@ static func frame(who: String, look: Vector2, ph: float, moving: bool, fast: boo
 	var n := all.size() / 8
 	if step >= 0.0:
 		i = int(step * n)
-	if pose in ["swing", "lunge", "trip", "knock", "rise", "riseb"]:
+	if pose in ["swing", "lunge", "trip", "knock", "rise", "riseb", "kneel", "rummage"]:
 		i = clampi(int(t * n), 0, n - 1)
 	var way := _way(who, look, anim)
 	return [anim, way[0] * n + i % n + way[1]]
