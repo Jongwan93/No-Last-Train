@@ -437,7 +437,7 @@ func _draw_me() -> void:
 	_me.hair_own = tone
 	_me.worn = {}
 	_me.equipped = "fists"
-	for id: String in Gear.START_CLOTHES + Array(Jobs.LIST[job]["items"].keys()).filter(func(i: String) -> bool: return i.begins_with("a:")).map(func(i: String) -> String: return i.substr(2)):
+	for id: String in Jobs.LIST[job]["wear"]:
 		_me.worn[Gear.ARMORS[id]["slot"]] = id
 	for item: String in Jobs.LIST[job]["items"]:
 		if item.begins_with("w:") and _me.equipped == "fists":

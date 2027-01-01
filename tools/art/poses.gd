@@ -50,9 +50,10 @@ static func all() -> Dictionary:
 		"l": {"at": s - d * 0.27, "axis": d, "way": Vector3(-0.80, -0.05, 0.55), "r": 0.017, "pole": Vector3(0.9, -0.35, -0.3)}}, true)
 	# 한 손씩 따로 드는 자세. 몸은 같고, 화면 왼쪽 반과 오른쪽 반을 골라 붙여요
 	var one := {"turn": [-0.10, -0.03, -0.02], "stance": [0.014, -0.006, 0.050, 0.060], "stance2": [0.025, 0.015, 0.0]}
-	var up := Vector3(-0.15, 0.989, 0.0).normalized()
+	var up := Vector3(-0.42, 0.907, 0.0).normalized()
 	var down := Vector3(-0.10, -0.995, 0.0).normalized()
-	var blade := {"at": Vector3(-0.268, 1.135, 0.235), "along": up, "axis": up, "way": Vector3(0.50, 0.10, 0.86), "r": 0.016, "pole": Vector3(-0.12, -1.0, -0.45)}
+	# 팔꿈치를 옆구리에 붙이고 아래팔은 비스듬히 앞으로. 쥔 것의 끝이 앞으로 조금 나와서 엄지와 검지의 고리가 보여요
+	var blade := {"at": Vector3(-0.255, 1.030, 0.215), "along": up, "axis": up + Vector3(0, 0, 0.50), "way": Vector3(0.62, -0.30, 0.72), "r": 0.016, "pole": Vector3(-0.55, -0.55, -0.75)}
 	var piece := {"at": Vector3(-0.305, 0.860, 0.110), "along": down, "axis": Vector3(-down.y, down.x, 0.0), "way": down + Vector3(0, 0, 0.12), "r": 0.016, "point": true, "pole": Vector3(-0.7, -0.2, -0.7)}
 	var free := {"at": Vector3(-0.262, 0.840, 0.085), "axis": Vector3(0.62, 0.0, 0.78), "way": Vector3(0.05, -1.0, 0.16), "r": 0.0, "loose": 0.85, "pole": Vector3(-0.6, 0.0, -0.8)}
 	var guard := {"at": Vector3(-0.225, 1.120, 0.250), "axis": Vector3(0.10, 1.0, 0.0), "way": Vector3(0.65, 0.1, 0.72), "r": 0.016, "pole": Vector3(-0.15, -1.0, -0.4)}

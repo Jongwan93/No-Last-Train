@@ -385,7 +385,7 @@ static func hold(gun: String) -> Vector2:
 		return Vector2.ZERO
 	var a: Dictionary = _book[gun]["a"]
 	if not a.has("hand") and a.has("pull"):                # 권총 손잡이가 없는 총은 방아쇠 뒤 개머리판의 목을 쥐어요
-		return Vector2(a["pull"][0] - 4.5, a["pull"][1] - 1.6)
+		return Vector2(a["pull"][0] - 5.6, a["pull"][1] - 0.2)
 	var p: Array = a.get("hand", [_book[gun]["long"] * 0.3, 4.0])
 	return Vector2(p[0], p[1])
 

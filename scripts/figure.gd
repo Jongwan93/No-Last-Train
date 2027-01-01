@@ -18,6 +18,10 @@ const LENGTH := {"knife": [0.34, 0.15], "club": [0.82, 0.13], "pipe": [0.8, 0.13
 const SWORDS := ["katana", "longsword", "greatblade"]
 const GRIP := {"axe": 0.62, "fireaxe": 0.62, "pickaxe": 0.62, "sledge": 0.62, "shovel": 0.58, "spear": 0.55, "woodspear": 0.55, "forkspear": 0.55, "machetespear": 0.55, "glassspear": 0.55, "katana": 0.20, "longsword": 0.17, "greatblade": 0.20}      # 두 손으로 들 때 윗손의 자리
 const FACE_HID: Array[String] = ["helmet", "potlid"]      # 머리카락까지 덮는 것
+const LOW: Array[String] = ["sneakers", "dressshoes"]      # 바짓단 아래에 신는 것. 장화는 바지 위
+const TALL_BOOTS: Array[String] = ["rubberboots", "fireboots"]      # 바짓단이 안으로 들어가요
+## 속에 받쳐 입은 것까지 그린 웃옷. 이걸 입으면 티셔츠를 따로 안 그려요
+const WHOLE: Array[String] = ["policeshirt", "guardshirt", "firecoat", "fatigues", "labcoat", "scrubs", "flannel", "safetyvest", "overalls", "linejacket", "chefcoat", "bibs", "courier", "tracktop", "leotard", "hoodie", "darkhood", "waistcoat", "huntvest", "blazer"]
 const SEALS: Array[String] = ["sealsuit", "sealarmy"]    # 온몸을 덮어서 다른 옷이 안 보여요
 
 static var tex: Texture2D
@@ -216,8 +220,10 @@ static func person(ci: CanvasItem, p: Player, foot: Vector2, k: float) -> void:
 			_mends(ci, p, id, how, foot, k)
 	var sealed: bool = on.get("body", "") in SEALS
 	var mop := "" if sealed or on.get("head", "") in FACE_HID else Tailor.mop(p)
+	var below := Rect2()                         # 모자 위로는 머리카락이 안 솟아요
 	if on.has("head"):
 		mop = Mane.under(mop)
+		below = Rect2(foot - Vector2(METER, 1.79 * METER) * k, Vector2(METER * 2.0, METER * 2.0) * k)
 	put.call(on.get("back", ""))                 # 등에 멘 가방은 몸 뒤에
 	put.call("nude")
 	if sealed:
@@ -226,17 +232,21 @@ static func person(ci: CanvasItem, p: Player, foot: Vector2, k: float) -> void:
 		if not on.get("head", "") in FACE_HID:
 			var chin := Tailor.beard_step(p)
 			var tone := Tailor.hair_color(p)
-			_mane(ci, how, mop, "", foot, k, tone)
+			_mane(ci, how, mop, "", foot, k, tone, below)
 			if chin > 0:
 				_coat(ci, how, "beard2" if chin == 3 else "beard", foot, k, Color(tone, 0.4 if chin == 1 else 1.0))
 		var shoes: String = on.get("feet", "")
-		if shoes == "sneakers":                  # 운동화는 바짓단 아래, 장화는 바지 위
+		if shoes in LOW:
 			put.call(shoes)
-		put.call(on.get("legs", ""))
-		if shoes != "sneakers":
+		if shoes in TALL_BOOTS and on.has("legs") and not p.cloth.has(on["legs"]):
+			_lay(ci, how, on["legs"], foot, k, Color.WHITE, Rect2(foot - Vector2(METER, METER * 2.0) * k, Vector2(METER * 2.0, METER * 1.65) * k))
+		else:
+			put.call(on.get("legs", ""))
+		if not shoes in LOW:
 			put.call(shoes)
 		put.call(on.get("shin", ""))
-		put.call("shirt")
+		if not on.get("body", "") in WHOLE:
+			put.call("shirt")
 		put.call(on.get("body", ""))
 	if on.has("back"):
 		put.call(on["back"] + "_")               # 앞으로 온 멜빵
@@ -247,7 +257,7 @@ static func person(ci: CanvasItem, p: Player, foot: Vector2, k: float) -> void:
 	_wield(ci, p, p.equipped, false, how, foot, k)
 	_wield(ci, p, p.off_hand, true, how, foot, k)
 	put.call("nude", true)                       # 무기를 감싸 쥔 손가락과 소매
-	for id: String in [on["body"]] if sealed else ["shirt", on.get("body", ""), on.get("hands", ""), on.get("wrist", "")]:
+	for id: String in [on["body"]] if sealed else ["" if on.get("body", "") in WHOLE else "shirt", on.get("body", ""), on.get("hands", ""), on.get("wrist", "")]:
 		put.call(id, true)
 	if p.off_hand == Shield.ID:                  # 방패는 왼손 앞에 세워 들어요
 		var tall := 0.94 * METER * k

@@ -57,13 +57,16 @@ if __name__ == "__main__":
     with ProcessPoolExecutor(8) as pool:
         for id in book:
             if not os.path.isdir(f"{src}/{id}"): continue
-            pics, boxes = {}, {}
+            pics, boxes, old = {}, {}, book[id]["layers"]
+            sheet = Image.open(os.path.join(OUT, f"pose_{id}.png")).convert("RGBA") if old else None
             for name, im, box in pool.map(layer, [f"{src}/{id}/{f}" for f in sorted(os.listdir(f"{src}/{id}"))]):
                 if im: pics[name], boxes[name] = im, list(box[:2])
             hair = {n: im for n, im in pics.items() if n.startswith("h_")}
             for name, im in hair.items():
                 tail = name[2:].partition("_")[2]      # "", s 윤기, f 옷 앞, fs 옷 앞의 윤기
                 pics[name] = plain(im, hair["_".join(name.split("_")[:2])], tail.endswith("s"))
+            for name, (x, y, w, h, bx, by) in old.items():      # 이번에 안 구운 옷은 지금 그림에서 그대로 옮겨요
+                if name not in pics: pics[name], boxes[name] = sheet.crop((x, y, x + w, y + h)), [bx, by]
             book[id]["layers"] = {k: v + boxes[k] for k, v in pack(pics, "pose_" + id).items()}
     pics = {}
     for folder in sys.argv[2:]:

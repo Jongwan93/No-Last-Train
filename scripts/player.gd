@@ -3821,6 +3821,11 @@ func apply_job(id: String, with_items: bool) -> void:
 	var j := Jobs.find(id)
 	job = j["id"]
 	traits = j["traits"].duplicate()
+	for cloth_: String in Gear.START_CLOTHES:      # 하던 일의 옷차림 그대로예요
+		_lose_armor(cloth_)
+	for cloth_: String in j["wear"]:
+		armors[cloth_] = true
+		_put_on(Gear.ARMORS[cloth_]["slot"], cloth_)
 	refresh_perks()
 	carry_cap = CARRY_CAP + perk_f("carry_add", 0.0)
 	health = max_health()
