@@ -4,7 +4,7 @@
 import json, os, sys, zlib
 from multiprocessing import Pool
 import numpy as np
-from bake import R, TAU, T, band, burst, ends, env, noise, norm, peak, put, room, squash, thud, voice, drift
+from bake import R, TAU, T, band, burst, ends, env, growl, noise, norm, peak, put, room, squash, thud, voice, drift
 
 
 def screech(g, i):         # 우는 놈: 숨을 들이켜고, 귀청이 떨어지게
@@ -25,9 +25,9 @@ def sizzle(g, i):          # 바닥이 녹는 소리
     for _ in range(26): put(x, burst(g, 0.02, 700, 4000, 7), g.uniform(0, 1.2), g.uniform(0.2, 0.7))
     return x
 
-def pounce(g, i):          # 짐승처럼 으르렁대며 뛰어요
-    hz = g.uniform(78, 96)
-    a = voice(g, 0.75, [(0, hz), (0.25, hz * 2.7), (1, hz * 1.1)], ["o", "a", "e"], [(0, 0.3), (0.2, 1), (0.6, 0.7), (1, 0)], 0.74, 1, 0.35, 1.0, 0.4, 6, 0, 3000)
+def pounce(g, i):          # 짐승처럼 크르릉대며 뛰어요
+    hz = g.uniform(70, 86)
+    a = growl(g, 0.85, [(0, hz), (0.25, hz * 1.24), (1, hz * 0.9)], ["x", "a", "a", "m"], [(0, 0.35), (0.2, 1), (0.6, 0.75), (1, 0)], 0.76, ((0, 32), (1, 20)), 0.8, 0.5, 0.4, 5.5, 3000)
     return room(a, g, 0.5, 0.2)
 
 def zap(g, i):             # 방전 소총

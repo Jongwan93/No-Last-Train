@@ -97,19 +97,62 @@ def voice(g, dur, pitch, vowels, loud, size=1.0, rough=0.5, breath=0.3, fry=0.4,
 
 SWELL = [(0, 0), (0.18, 0.7), (0.45, 1), (0.75, 0.6), (1, 0)]
 
-def groan(g, i):
-    she = i % 3 == 2; hz = g.uniform(150, 185) if she else g.uniform(72, 104); d = g.uniform(1.3, 2.3)
-    p = [(0, hz * 0.85), (g.uniform(0.2, 0.5), hz * g.uniform(1.05, 1.3)), (1, hz * g.uniform(0.55, 0.75))]
-    v = [["m", "o", "a"], ["u", "x", "o"], ["m", "x", "a", "u"], ["o", "a", "x"]][g.integers(4)]
-    return room(voice(g, d, p, v, SWELL, 1.13 if she else g.uniform(0.84, 0.96), g.uniform(0.5, 0.95), g.uniform(0.2, 0.45), g.uniform(0.3, 0.8), g.uniform(0.2, 0.6)), g, 0.5, 0.18)
+def growl(g, dur, pitch, vowels, loud, size=0.9, trill=((0, 27), (1, 19)), deep=0.85, breath=0.45, wet=0.35, drive=3.0, bright=2600):
+    """그르르릉: 목구멍이 떨릴 때마다 닫혔다 열려요. 엔진처럼 들리지 않게 세 가지를 지켜요.
+    하나, 떨림의 간격과 세기가 저마다 달라요 (고르면 모터가 돼요). 둘, 음높이는 거의 그대로예요 (크게 솟았다 내려오면 오토바이가 돼요).
+    셋, 목젖이 1초에 스무 번 남짓 막았다 터뜨려서 '르르르'가 들려요. trill = 그 빠르기, deep = 막히는 깊이"""
+    n = int(dur * R); f = env(n, *pitch) * (1 + 0.07 * drift(g, n, 6)); tr = env(n, *trill)
+    src = np.zeros(n); at = 0.0
+    while at < n - 1:                                          # 성대: 들쭉날쭉한 떨림 하나하나
+        hz = f[int(at)]; m = int(R * g.uniform(0.35, 0.6) / hz); s = np.arange(m) / m
+        one = np.sin(np.pi * s ** 0.7) ** 2 * (1 + 0.22 * noise(g, m) * s); k = np.exp(g.normal(0, 0.34)) * (0.35 if g.random() < 0.1 else 1)
+        a = int(at); src[a:a + m] += (np.diff(one, prepend=0) * R / 1100 * k)[:n - a]
+        at += R / hz * max(0.6, 1 + g.normal(0, 0.04))
+    flap = np.zeros(n); at = 0.0
+    while at < n - 1:                                          # 목젖: 탁 열리고 스르르 닫혀요
+        m = int(R / tr[int(at)] * max(0.5, 1 + g.normal(0, 0.2))); s = np.arange(m) / m; k = np.exp(g.normal(0, 0.3)); a = int(at)
+        flap[a:a + m] = (np.minimum(1, s / 0.12) * np.exp(-2.6 * np.maximum(0, s - 0.12)) * k)[:n - a]; at += m
+    flap = band(flap, 0, 180, order=1); gate = 1 - 0.8 * deep + 0.8 * deep * flap
+    hiss = band(noise(g, n), 220, 2600) * (0.25 + 0.75 * np.clip(flap, 0, 1.4))
+    x = src / (np.std(src) + 1e-9) * (1 - 0.55 * breath) + hiss / (np.std(hiss) + 1e-9) * breath * 0.34
+    pos = np.clip((np.linspace(0, len(vowels) - 1, n) if len(vowels) > 1 else np.zeros(n)) + 0.22 * drift(g, n, 3), 0, len(vowels) - 1); y = np.zeros(n)
+    for i, v in enumerate(vowels): y += mouth(x, v, size) * np.clip(1 - np.abs(pos - i), 0, 1)
+    shut = mouth(x, "m", size * 0.8); o = np.clip(flap, 0, 1)                 # 막힌 동안에는 코로만 새요
+    y = band((y * o + 0.6 * shut * (1 - o)) * gate, 0, 2100, order=1)
+    y = y / (np.std(y) + 1e-9) * 0.22; b = np.zeros(n)
+    for _ in range(int(dur * 34 * wet)):                       # 가래
+        m = int(R * g.uniform(0.005, 0.02)); s = np.arange(m) / R; h = g.uniform(240, 1000)
+        put(b, np.sin(TAU * (h * s + h * 14 * s * s)) * np.sin(np.pi * np.arange(m) / m) ** 2, g.uniform(0, dur), g.uniform(0.1, 0.5))
+    y = squash((band(y, 150, R) + b * 0.3 * wet) * env(n, *loud), drive)
+    return ends(band(y, 0, bright, order=1) * 0.75 + 0.25 * band(y, 0, bright * 2, order=2), 0.01, 0.06)
+
+def after(g, *parts):      # 숨을 고르며 이어지는 으르렁: (소리, 앞의 것과 사이 시간, 크기)
+    out = np.zeros(int(R * sum(len(x) / R + max(0, gap) for x, gap, _ in parts)) + 1); at = 0.0
+    for x, gap, k in parts: at += gap; put(out, x, at, k); at += len(x) / R
+    return out
+
+SWELL = [(0, 0), (0.18, 0.7), (0.45, 1), (0.75, 0.6), (1, 0)]
+
+def groan(g, i):           # 그르르… 그르르릉. 사람의 목에서 나오는 것이라 끝은 콧소리로 닫혀요
+    she = i % 3 == 2; hz = g.uniform(112, 138) if she else g.uniform(64, 90); size = 1.1 if she else g.uniform(0.84, 0.97)
+    v = [["x", "a", "m"], ["u", "x", "m"], ["x", "o", "m"], ["o", "x", "u"]][g.integers(4)]; fast = g.uniform(23, 30)
+    def one(d, k, loud): return growl(g, d, [(0, hz * k), (0.35, hz * k * g.uniform(1.03, 1.14)), (1, hz * k * 0.84)], v, loud, size, ((0, fast), (1, fast * g.uniform(0.6, 0.78))), g.uniform(0.78, 0.92), g.uniform(0.35, 0.6), g.uniform(0.15, 0.5), g.uniform(2.4, 3.4))
+    last = one(g.uniform(1.0, 1.6), 0.96, [(0, 0), (0.1, 0.8), (0.35, 1), (0.75, 0.55), (1, 0)])
+    if i % 3 == 1: return room(last, g, 0.45, 0.15)            # 한 번에 길게
+    return room(after(g, (one(g.uniform(0.35, 0.6), 1.05, [(0, 0), (0.2, 1), (0.7, 0.7), (1, 0)]), 0, 0.75), (last, g.uniform(0.05, 0.16), 1.0)), g, 0.45, 0.15)
 
 def wheeze(g, i):          # 숨만 남은 목소리
     a = voice(g, 0.9, [(0, 96), (1, 60)], ["u", "x"], [(0, 0), (0.4, 1), (1, 0)], 0.9, 1, 1.0, 0.9, 0.5, 1.6)
     b = voice(g, 0.7, [(0, 70), (1, 128)], ["x", "i"], [(0, 0), (0.7, 0.8), (1, 0)], 0.95, 1, 1.0, 0.6, 0.2, 1.6)
     return np.concatenate([a, np.zeros(int(0.12 * R)), b])
 
-def gurgle(g, i):          # 목에 물이 찬 뚱뚱한 놈
-    return room(voice(g, g.uniform(1.4, 2.0), [(0, 58), (0.4, 76), (1, 44)], ["o", "u", "o"], SWELL, 0.74, 0.9, 0.35, 0.8, 1.0, 3.2), g, 0.4, 0.15)
+def gurgle(g, i):          # 목에 물이 찬 뚱뚱한 놈: 꾸르륵, 그르르
+    d = g.uniform(1.3, 1.8)
+    x = growl(g, d, [(0, 66), (0.4, 72), (1, 58)], ["o", "x", "u"], SWELL, 0.78, ((0, 17), (0.5, 21), (1, 12)), 0.95, 0.4, 1.0, 2.8, 2200); b = np.zeros(len(x))
+    for _ in range(int(d * 16)):                               # 끓어오르는 물거품: 위로 휘는 음
+        m = int(R * g.uniform(0.025, 0.07)); s = np.arange(m) / R; h = g.uniform(190, 480)
+        put(b, np.sin(TAU * (h * s + h * 5 * s * s)) * np.sin(np.pi * np.arange(m) / m) ** 1.5, g.uniform(0, d * 0.9), g.uniform(0.2, 1))
+    return room(x + 0.28 * b * env(len(b), *SWELL), g, 0.4, 0.15)
 
 def cry(g, i):             # 갓난아이: 숨이 넘어가게 세 번. 목이 쉬어서 한 옥타브 아래가 섞여요
     out = np.zeros(int(3.3 * R)); at = 0.05; hz = [430, 470, 395][i]
@@ -120,21 +163,22 @@ def cry(g, i):             # 갓난아이: 숨이 넘어가게 세 번. 목이 �
         put(out, band(noise(g, m), 900, 4200) * np.hanning(m), at, 0.16); at += g.uniform(0.2, 0.32)
     return room(out, g, 0.7, 0.22)
 
-def snarl(g, i):           # 나를 봤을 때: 숨을 들이켜다 터지는 괴성
-    hz = g.uniform(125, 170) * (1.45 if i == 2 else 1); d = g.uniform(0.95, 1.35)
-    a = voice(g, 0.22, [(0, hz * 0.8), (1, hz * 1.4)], ["x", "i"], [(0, 0), (0.8, 0.45), (1, 0.2)], 1, 1, 1, 0.2, 0, 1.4)
-    b = voice(g, d, [(0, hz * 1.1), (0.16, hz * g.uniform(2.0, 2.6)), (0.6, hz * 1.7), (1, hz * 0.8)], ["x", "a", "e", "a"], [(0, 0.5), (0.1, 1), (0.6, 0.85), (1, 0)], 1.18 if i == 2 else 0.98, 0.9, 0.35, 0.6, 0.35, 5, 0, 4200)
-    low = voice(g, d, [(0, hz * 0.5), (0.2, hz * 0.8), (1, hz * 0.4)], ["o", "a"], [(0, 0.3), (0.2, 1), (1, 0)], 0.8, 1, 0.3, 0.8, 0.3, 4)
-    return room(np.concatenate([a, b + 0.55 * low]), g, 0.9, 0.3)
+def snarl(g, i):           # 나를 봤을 때: 숨을 들이켜고 크르르르악. 음이 솟지 않고 입이 벌어지면서 커져요
+    she = i == 2; hz = g.uniform(128, 150) if she else g.uniform(82, 108); d = g.uniform(1.0, 1.35); size = 1.16 if she else 0.95; fast = g.uniform(27, 33)
+    m = int(0.2 * R); a = mouth(band(noise(g, m), 500, 5000), "x", 1.05) * env(m, (0, 0), (0.75, 1), (1, 0.1)); a = a / (np.std(a) + 1e-9) * 0.06
+    b = growl(g, d, [(0, hz * 0.95), (0.25, hz * 1.22), (0.6, hz * 1.14), (1, hz * 0.85)], ["x", "a", "a", "x", "m"], [(0, 0.35), (0.16, 1), (0.55, 0.9), (1, 0)], size, ((0, fast), (0.5, fast * 0.86), (1, fast * 0.6)), 0.8, 0.6, 0.3, 5, 3800)
+    low = growl(g, d, [(0, hz * 0.62), (1, hz * 0.55)], ["o", "x", "m"], [(0, 0.5), (0.2, 1), (1, 0)], 0.8, ((0, fast * 0.7), (1, fast * 0.45)), 0.9, 0.35, 0.3, 4)
+    return room(after(g, (a, 0, 1), (b + 0.5 * low, 0.0, 1)), g, 0.8, 0.26)
 
-def lunge(g, i):           # 덮칠 때의 짧은 으르렁
-    hz = g.uniform(105, 150)
-    return voice(g, g.uniform(0.42, 0.6), [(0, hz), (0.35, hz * 1.9), (1, hz * 0.9)], ["o", "a", "x"], [(0, 0.2), (0.25, 1), (0.7, 0.7), (1, 0)], g.uniform(0.86, 1.02), 0.9, 0.35, 0.75, 0.5, 4.5, 0, 3400)
+def lunge(g, i):           # 덮칠 때의 짧은 크릉
+    hz = g.uniform(84, 118); fast = g.uniform(29, 36)
+    return growl(g, g.uniform(0.45, 0.62), [(0, hz), (0.35, hz * 1.2), (1, hz * 0.86)], ["x", "a", "m"], [(0, 0.3), (0.2, 1), (0.65, 0.75), (1, 0)], g.uniform(0.86, 1.02), ((0, fast), (1, fast * 0.7)), 0.75, 0.55, 0.45, 4.5, 3400)
 
-def zdie(g, i):            # 쓰러질 때: 꺾이는 목소리, 새는 숨, 피거품
-    hz = g.uniform(110, 150); a = voice(g, 0.55, [(0, hz * 1.6), (0.3, hz * 1.2), (1, hz * 0.6)], ["a", "x", "o"], [(0, 1), (0.6, 0.7), (1, 0.2)], 0.92, 1, 0.4, 0.7, 0.6, 4)
-    b = voice(g, 1.2, [(0, hz * 0.6), (1, hz * 0.28)], ["o", "u", "m"], [(0, 0.55), (0.5, 0.35), (1, 0)], 0.88, 1, 0.75, 1, 1.0, 2.5)
-    return room(np.concatenate([a, b]), g, 0.5, 0.15)
+def zdie(g, i):            # 쓰러질 때: 컥 막히고, 떨림이 점점 벌어지다 멎어요
+    hz = g.uniform(92, 122)
+    a = growl(g, 0.4, [(0, hz * 1.25), (1, hz * 0.95)], ["a", "x"], [(0, 1), (0.5, 0.8), (1, 0.1)], 0.94, ((0, 34), (1, 24)), 0.7, 0.6, 0.6, 4, 3200)
+    b = growl(g, g.uniform(1.0, 1.4), [(0, hz * 0.8), (1, hz * 0.6)], ["x", "u", "m"], [(0, 0.6), (0.4, 0.5), (1, 0)], 0.88, ((0, 21), (0.5, 12), (1, 6)), 0.97, 0.7, 1.0, 2.5)
+    return room(after(g, (a, 0, 1), (b, 0.06, 1)), g, 0.5, 0.15)
 
 def clicker(g, i):         # 눈먼 놈: 목구멍 깊은 데서 딱, 딱딱딱
     n = int(1.25 * R); out = np.zeros(n); at = 0.02; gap = g.uniform(0.10, 0.14)
@@ -144,12 +188,12 @@ def clicker(g, i):         # 눈먼 놈: 목구멍 깊은 데서 딱, 딱딱딱
     rasp = voice(g, 1.25, [(0, 88), (1, 60)], ["x", "u"], [(0, 0.1), (0.5, 0.5), (1, 0)], 0.9, 1, 0.9, 1, 0.2, 2)
     return room(norm(out) + 0.3 * rasp, g, 0.8, 0.35)
 
-def roar(g, i):            # 거인의 고함: 큰 가슴 셋이 겹쳐요
-    n = int(2.6 * R); out = np.zeros(n)
-    for hz, size, k in ((46, 0.55, 1.0), (69, 0.64, 0.8), (118, 0.8, 0.5)):
-        put(out, voice(g, 2.5, [(0, hz * 0.9), (0.18, hz * 1.7), (0.6, hz * 1.35), (1, hz * 0.7)], ["o", "a", "a", "o"], [(0, 0.1), (0.15, 1), (0.65, 0.9), (1, 0)], size, 1, 0.4, 0.9, 0.35, 6), 0.0, k)
-    put(out, band(noise(g, n), 25, 140) * env(n, (0, 0), (0.2, 1), (0.7, 0.7), (1, 0)), 0, 1.6)
-    return room(squash(out, 1.6), g, 2.2, 0.5, 60, 2600)
+def roar(g, i):            # 거인의 고함: 큰 가슴 셋이 저마다 그르렁대요
+    n = int(2.7 * R); out = np.zeros(n)
+    for hz, size, k, fast in ((52, 0.56, 1.0, 13), (71, 0.66, 0.85, 19), (104, 0.82, 0.55, 26)):
+        put(out, growl(g, 2.55, [(0, hz * 0.95), (0.2, hz * 1.18), (0.6, hz * 1.1), (1, hz * 0.8)], ["x", "a", "a", "o"], [(0, 0.15), (0.15, 1), (0.6, 0.9), (1, 0)], size, ((0, fast * 1.15), (1, fast * 0.6)), 0.82, 0.5, 0.35, 5.5), 0.0, k)
+    put(out, band(noise(g, n), 30, 150) * (0.4 + 0.6 * np.clip(drift(g, n, 24) + 0.5, 0, 1)) * env(n, (0, 0), (0.2, 1), (0.7, 0.7), (1, 0)), 0, 1.0)
+    return room(squash(out, 1.6), g, 2.0, 0.42, 60, 2600)
 
 def far(g, i):             # 멀리서 바람에 실려 오는 신음
     x = groan(g, i) if i < 3 else snarl(g, i)
@@ -478,7 +522,7 @@ def death(g, i):
 # ---------------------------------------------------------------- 무엇을 몇 개나. 크기는 제일 큰 값 기준
 
 ONE = {  # 이름: (만드는 함수, 몇 가지, 크기)
-    "groan": (groan, 9, 0.55), "wheeze": (wheeze, 2, 0.45), "gurgle": (gurgle, 3, 0.6), "alert": (snarl, 4, 0.8), "lunge": (lunge, 4, 0.7), "zdie": (zdie, 4, 0.65), "cry": (cry, 3, 0.7), "click": (clicker, 3, 0.6),
+    "groan": (groan, 9, 0.55), "wheeze": (wheeze, 2, 0.45), "gurgle": (gurgle, 3, 0.8), "alert": (snarl, 4, 0.8), "lunge": (lunge, 4, 0.8), "zdie": (zdie, 4, 0.65), "cry": (cry, 3, 0.7), "click": (clicker, 3, 0.6),
     "roar": (roar, 2, 0.95), "stomp": (stomp, 3, 0.95), "far": (far, 5, 0.6), "far_scream": (far_scream, 2, 0.55), "far_shots": (far_shots, 3, 0.6), "far_dog": (far_dog, 2, 0.5), "far_metal": (far_metal, 3, 0.5),
     "far_door": (far_door, 2, 0.6), "far_siren": (far_siren, 1, 0.45), "thunder": (rumble, 2, 0.95), "hurt": (person, 3, 0.6), "shout": (shout, 2, 0.6), "chatter": (chatter, 8, 0.45), "squelch": (squelch, 2, 0.4), "cough": (cough, 2, 0.5), "sneeze": (sneeze, 2, 0.55), "pant": (pant, 3, 0.4),
     "step": (step_road, 5, 0.4), "step_grass": (step_grass, 4, 0.32), "step_wood": (step_wood, 4, 0.42), "step_snow": (step_snow, 3, 0.36), "drag": (drag, 5, 0.42),
