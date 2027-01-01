@@ -12,7 +12,7 @@ from PIL import Image
 from shrink import R, person
 
 WIDE, GAP, UNIT, FINE = 8192, 3, 2, 1.75
-BRIEF = {"ride", "scoot", "cyca", "cycb", "cycc", "cycd", "horse", "climb", "trip", "knock", "rise", "riseb"}      # 잠깐 보이거나 탈것에 가려지는 자세는 조금 성기게
+BRIEF = {"ride", "scoot", "cyca", "cycb", "cycc", "cycd", "horse", "climb", "trip", "knock", "rise", "riseb", "legst"}      # 잠깐 보이거나 탈것에 가려지는 자세는 조금 성기게
 
 
 def thin(one, k):
@@ -45,7 +45,7 @@ if __name__ == "__main__":
         for k, got in pool.imap_unordered(folk, jobs, 1):
             for key, one in got.items():
                 who, anim, d, i, m = key[1:].split("/")
-                things[k, who, anim, int(d), int(i), int(m)] = thin(one, 0.84) if anim in BRIEF and one[3] == FINE else one
+                things[k, who, anim, int(d), int(i), int(m)] = thin(one, 0.79) if anim in BRIEF and one[3] == FINE else one
     old = np.asarray(Image.open(out + "/atlas.png").convert("RGBA"))
     foot = json.load(open(out + "/folk.json"))["@foot"] if os.path.exists(out + "/folk.json") else old.shape[0]
     top = np.zeros(WIDE // UNIT, np.int64)

@@ -19,7 +19,7 @@ if __name__ == "__main__":
         for k, got in pool.imap_unordered(folk, jobs, 1):
             for key, one in got.items():
                 who, anim, d, i, m = key[1:].split("/")
-                things[k, who, anim, int(d), int(i), int(m)] = thin(one, 0.84) if anim in BRIEF and one[3] == FINE else one
+                things[k, who, anim, int(d), int(i), int(m)] = thin(one, 0.79) if anim in BRIEF and one[3] == FINE else one
     old = np.asarray(Image.open(out + "/turns.png").convert("RGBA"))
     foot = json.load(open(out + "/mane.json"))["@foot"] if os.path.exists(out + "/mane.json") else old.shape[0]
     top, spots, same = np.zeros(WIDE // UNIT, np.int64), {}, {}

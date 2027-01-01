@@ -14,7 +14,7 @@ const LURCH := 0.045              # 저들이 걸을 때 좌우로 휘청이는 
 ## 걸음의 진행도(anim_phase)는 늘 실제로 나아간 거리에서 나와요. 그래야 디딘 발이 땅에서 미끄러지지 않아요
 const GROUND := 0.02694           # 게임의 1픽셀이 땅 위의 몇 미터인지 (사람 그림은 1미터가 화면의 35픽셀)
 const WALK := 1.9
-const RUN := 3.2
+const RUN := 3.0
 const LEGS := [1.38, 1.1, 0.73, 1.1]      # 겨눈 채 걷는 다리: 앞뒤, 비스듬히, 옆, 비스듬히
 const SHAMBLE := 0.89             # 저들이 어슬렁거릴 때
 const REACH := 1.9                # 저들이 성큼성큼 올 때
@@ -104,6 +104,8 @@ static func weigh(v: IsoView, n: Node2D, m: IsoView.Mesh2, from: int) -> void:
 		lean -= look.x * 0.05 * kick
 		tall += look.y * 0.016 * kick
 	var ph: float = n.anim_phase if n.get("anim_phase") != null else 0.0
+	if n is Zombie and go.length() <= 6.0 and n.attack_t < 0.0 and n.grip_t < 0.0 and n.floored <= 0.0 and not n.dozing and n.rise <= 0.0:
+		lean += 0.035 * sin(v._time * 1.9 + float(n.salt % 29))      # 가만히 서 있을 때도 몸이 흔들려요
 	if n is Zombie and go.length() > 6.0 and not n.runs:
 		lean += LURCH * sin(ph + 0.6)
 		tall += 0.014 * sin(ph * 2.0)
