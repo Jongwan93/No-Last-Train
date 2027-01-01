@@ -326,7 +326,7 @@ func _step(a: Act, delta: float) -> void:
 			var far := _length(a.path)
 			var pace := maxf(WALK / WorldMap.TILE, far / 0.85) * delta      # 긴 차를 돌아갈 때는 뛰어요
 			a.gone += pace
-			a.ph += pace * WorldMap.TILE * 0.05
+			a.ph += Gait.turn(pace * WorldMap.TILE, Gait.WALK, maxf(delta, 0.008))
 			if a.gone >= far:
 				if a.out:
 					_finish(a)

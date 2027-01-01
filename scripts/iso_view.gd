@@ -468,8 +468,8 @@ static var _shade_order := PackedInt32Array()
 ## 몸을 돌리는 빠르기: [남은 각도에 곱하는 수, 적어도 이만큼(라디안/초)]
 const TURN_ME := [15.0, 4.5]
 const TURN_FAST := [28.0, 9.0]           # 겨누거나 휘두를 때
-const TURN_FOLK := [9.0, 3.2]
-const TURN_DEAD := [6.0, 2.0]            # 좀비는 굼뜨게 돌아요
+const TURN_FOLK := [12.0, 4.2]           # 걸음이 꺾이는 빠르기와 비슷해야 옆으로 미끄러지지 않아요 (world.gd의 steer)
+const TURN_DEAD := [8.5, 2.7]            # 좀비는 굼뜨게 돌아요
 
 
 ## 규칙에서 바라보는 쪽(look)은 바로 바뀌지만, 보이는 몸은 그쪽으로 부드럽게 돌아가요
@@ -505,7 +505,7 @@ func _tread(n: Node2D) -> void:
 	if absf(fposmod(off - go + 4.0, 8.0) - 4.0) > 0.62:      # 두 방향의 경계에서 깜빡이지 않게 조금 버텨요
 		go = posmod(roundi(off), 8)
 		n.set_meta("go", go)
-	n.set_meta("stride", fposmod(n.get_meta("stride", 0.0) + far * [0.075, 0.09, 0.11, 0.09][go % 4], TAU))
+	n.set_meta("stride", fposmod(n.get_meta("stride", 0.0) + Gait.turn(far, Gait.LEGS[go % 4], maxf(get_process_delta_time(), 0.008)), TAU))
 
 
 ## 방금 총을 쏴서 어깨가 밀린 정도 (0 ~ 1)
@@ -5676,7 +5676,7 @@ func _draw_zombie(z: Zombie) -> void:
 	var pose := "shamble"
 	if z.attack_t >= 0.0 or z.bashing or z.roar_t >= 0.0:
 		pose = "lunge"
-	elif z.state == Zombie.State.CHASE or z.kind == "listener":
+	elif z.striding:
 		pose = "reach"
 	var pal: Dictionary = ZOMBIE_LOOK
 	if z.kind == "climber":
@@ -5759,7 +5759,7 @@ func _draw_raider(r: Raider) -> void:
 	if Art.ready():
 		var arm: String = {"gun": "w_pistol", "blade": "w_knife"}.get(r.weapon, "w_club")
 		var salt := int(r.get_instance_id() / 64 % 9973)
-		_person_art(Folk.who(salt, true, false, [arm]), _raider_tint(salt), r.position, r.lift, yaw(r), r.anim_phase, r.moving, r.state == Raider.State.FLEE,
+		_person_art(Folk.who(salt, true, false, [arm]), _raider_tint(salt), r.position, r.lift, yaw(r), r.anim_phase, r.moving, r.running,
 			pose if pose != "" else "one", 1.0 - r.swing_t / 0.25, r.hurt_flash / 0.2, 1.0, 1.0, r if pose == "aim" else null)
 		return
 	_draw_person(r.position, r.lift, yaw(r), r.anim_phase, r.moving, r.state == Raider.State.FLEE,
@@ -5804,7 +5804,7 @@ func _draw_survivor(s: Survivor) -> void:
 		_prop_art("j_mtowerf/0", _iso(s.position), Color.WHITE)
 		return
 	_person_art(who, tint,
-		s.position, 0.0, yaw(s), s.anim_phase, s.moving, false, pose, 1.0 - s.stab_t / 0.25, s.hurt_flash / 0.2, 1.0, 1.0, s if pose in ["aim", "aiml"] else null)
+		s.position, 0.0, yaw(s), s.anim_phase, s.moving, s.running, pose, 1.0 - s.stab_t / 0.25, s.hurt_flash / 0.2, 1.0, 1.0, s if pose in ["aim", "aiml"] else null)
 
 
 ## 거점 주민. 초록 옷을 입고, 경비는 창을 들어요.
@@ -5844,7 +5844,7 @@ func _expert_art(r: Resident, who: String, bag := false) -> void:
 		var c := r.position / WorldMap.TILE - Vector2(yaw(r).x + yaw(r).y, yaw(r).y - yaw(r).x).normalized() * -0.09
 		Funfair.box(self, c.x - 0.2, c.y - 0.2, c.x + 0.2, c.y + 0.2, 0.0, 14.0, Color("7d6243"))
 	_person_art(body, Art.tints(look["coat"], skin, look["pants"], Color("33302e"), look["hair"], Color("5a5a4a"), look.get("hat", Color("6b6b66"))),
-		r.position, 0.0, yaw(r), r.anim_phase, r.moving, r is Friend and r.moving and r.position.distance_to(player.position) > 190.0, pose, 1.0 - r.stab_t / 0.25, r.hurt_flash / 0.2)
+		r.position, 0.0, yaw(r), r.anim_phase, r.moving, r.running, pose, 1.0 - r.stab_t / 0.25, r.hurt_flash / 0.2)
 
 
 func _draw_friend(f: Friend) -> void:
@@ -5858,7 +5858,7 @@ func _draw_friend(f: Friend) -> void:
 		who.append_array(Gear.held_art(f.weapon if f.weapon != "" else "pipe"))
 	var coat: Color = [Color("7a5a8a"), Color("a8703a"), Color("4a7a8a"), Color("8a4a4a"), Color("5a6a4a")][salt % 5]
 	_person_art(who, Art.tints(coat, Folk.skin(salt), Color("4a4a56"), Color("33302e"), Folk.hair(salt), Color("5a5a4a")),
-		f.position, 0.0, yaw(f), f.anim_phase, f.moving, f.moving and f.position.distance_to(player.position) > 190.0, "swing" if f.stab_t > 0.0 else ("one" if who.size() > bare else ""), 1.0 - f.stab_t / 0.25, f.hurt_flash / 0.2)
+		f.position, 0.0, yaw(f), f.anim_phase, f.moving, f.running, "swing" if f.stab_t > 0.0 else ("one" if who.size() > bare else ""), 1.0 - f.stab_t / 0.25, f.hurt_flash / 0.2)
 
 
 func _draw_resident(r: Resident) -> void:
@@ -5888,7 +5888,7 @@ func _draw_resident(r: Resident) -> void:
 			var c := r.position / WorldMap.TILE - Vector2(yaw(r).x + yaw(r).y, yaw(r).y - yaw(r).x).normalized() * -0.09
 			Funfair.box(self, c.x - 0.2, c.y - 0.2, c.x + 0.2, c.y + 0.2, 0.0, 14.0, Color("7d6243"))
 		_person_art([look["body"], look["mop"], "w_pipe"] if armed else [look["body"], look["mop"]], Art.tints(look["coat"], skin, look["pants"], Color("33302e"), look["hair"]),
-			r.position, 0.0, yaw(r), r.anim_phase, r.moving, false, "sit" if r.sitting else (pose if pose != "" else ("one" if armed else "")), 1.0 - r.stab_t / 0.25, r.hurt_flash / 0.2)
+			r.position, 0.0, yaw(r), r.anim_phase, r.moving, r.running, "sit" if r.sitting else (pose if pose != "" else ("one" if armed else "")), 1.0 - r.stab_t / 0.25, r.hurt_flash / 0.2)
 		return
 	_draw_person(r.position, 0.0, yaw(r), r.anim_phase, r.moving, false, pose, pal, r.hurt_flash / 0.2)
 
@@ -5902,7 +5902,7 @@ func _draw_customer(c: Customer) -> void:
 	if Art.ready():
 		var salt := int(c.get_instance_id() / 64 % 9973)
 		_person_art(Folk.who(salt, true), Art.tints(_faded(c.shirt, 0.55, 0.92), Folk.skin(salt), RAGS[salt % RAGS.size()][1].lightened(0.1), Color("33302e"), Folk.hair(salt), Color("6a6450")),
-			c.position, 0.0, yaw(c), c.anim_phase, c.moving, c.scared, "", 0.0, c.hurt_flash / 0.2)
+			c.position, 0.0, yaw(c), c.anim_phase, c.moving, c.running, "", 0.0, c.hurt_flash / 0.2)
 		return
 	_draw_person(c.position, 0.0, yaw(c), c.anim_phase, c.moving, c.scared, "", pal, c.hurt_flash / 0.2)
 

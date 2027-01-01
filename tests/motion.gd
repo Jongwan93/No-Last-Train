@@ -37,3 +37,20 @@ func folk(m) -> void:
 	var p = m.player; p.lady = true; p.mane = ""; p.hair = 2.0; ok(Tailor.mop(p) == "h_bob", "a bob"); ok(SaveGame.write(m), "save"); p.lady = false; ok(SaveGame.read(m) and p.lady, "remembered")
 	var s := StartScreen.new(); s.main = m; s.lady = true; s.mane = "h_long"; s.tone = 2; var d := s.looks(); p.lady = false; StartScreen.face(p, d); ok(p.lady and Tailor.hair_step(p) == 3 and p.hair_own == 2, "as chosen"); s.free()
 	if Figure.ready(): for id in ["one_a", "one_b", "one_c", "one_d", "pistol", "short", "rifle", "long", "bow", "pole", "sword"]: ok(Figure.poses.has(id + "_w") and Figure.poses[id]["layers"].keys().all(func(a: String) -> bool: return a.ends_with("_f") or Figure.poses[id + "_w"]["layers"].has(a)) and ResourceLoader.exists("res://assets/art/pose_%s_w.png" % id), id + " for her")
+## 발이 땅에서 미끄러지지 않아요: 걸음은 나아간 거리만큼만 나아가고, 몸은 가는 쪽을 봐요
+func steps(m) -> void:
+	var c := yard(m, 16, 9); var p = m.player; var w = m.world; p.position = w.center_of(c + Vector2i(1, 7)); p.set_process(false); w.rain = 0.0; w.blizzard = 0.0
+	ok(absf(Gait.turn(Gait.WALK / Gait.GROUND, Gait.WALK, 9.0) - TAU) < 0.001, "one turn of the drawing is one pair of steps"); ok(Gait.turn(500.0, 1.0, 0.1) < TAU * 0.3, "legs only go so fast")
+	for how in [["walker", Zombie.SPEED_WANDER, false], ["walker", Zombie.SPEED_SHAMBLE, true], ["brute", Zombie.SPEED_WANDER, false], ["kid", 90.0, true]]:
+		var z = m.make_zombie_at(w.center_of(c + Vector2i(2, 2)), how[0]); z.set_process(false); z.salt = 0; z._build(); var far := 0.0; var was: Vector2 = z.position; var slid := 0.0; var fast := []; var goal: Vector2 = w.center_of(c + Vector2i(12, 2))
+		await process_frame
+		for i in 60:
+			if i % 6 == 0: await process_frame
+			z._walk(1.0 / 60.0, how[1], goal, false); far += z.position.distance_to(was); fast.append(z.position.distance_to(was) * 60.0); slid = maxf(slid, absf(z.look.angle_to(Vector2(z.position.x - was.x - z.position.y + was.y, z.position.x - was.x + z.position.y - was.y)))); was = z.position
+		var metres: float = (Gait.REACH if how[2] else Gait.SHAMBLE) * Gait.LIMBS.get(z.build, 1.0); ok(z.striding == how[2] and absf(z.anim_phase - TAU * far * Gait.GROUND / metres) < 0.35, "%s at %d: %.1f turns over %.1f m" % [how[0], how[1], z.anim_phase / TAU, far * Gait.GROUND]); ok(slid < 0.01, "facing the way it goes")
+		ok(absf(far - how[1]) < how[1] * 0.15, "no slower for it (%.0f)" % far); ok(how[2] or fast.max() > fast.min() * 1.6, "one lurch at a time: %.0f to %.0f" % [fast.min(), fast.max()]); z.queue_free()
+	var f := Friend.new(); f.world = w; f.player = p; f.company = m.company if "company" in m else null; f.set_process(false); f.position = w.center_of(c + Vector2i(2, 4)); m.residents.add_child(f); f.set_process(false)
+	for how in [[Friend.WALK, false, Gait.WALK], [Friend.RUN, true, Gait.RUN]]:
+		f.position = w.center_of(c + Vector2i(2, 4)); f.anim_phase = 0.0; var from: Vector2 = f.position; for i in 30: f._step(1.0 / 60.0, w.center_of(c + Vector2i(13, 4)), how[0])
+		ok(f.running == how[1] and f.anim_phase <= TAU * f.position.distance_to(from) * Gait.GROUND / how[2] + 0.01, "a friend at %d" % how[0])
+	p.set_meta("yaw", 0.0); ok(Gait.swing(p, Vector2(1, -1)) == 1.0 and Gait.swing(p, Vector2(-1, 1)) < 0.5, "turning round costs a step")

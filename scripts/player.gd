@@ -1141,6 +1141,8 @@ func _move(delta: float) -> void:
 		speed *= world.relief.pace(position, dir)      # 산길의 오르막
 	if _stair.x >= 0 and not _stair_done:
 		speed *= 0.95 if has_skill("climber") else STAIR_WALK
+	if not aiming:
+		speed *= Gait.swing(self, dir)
 	# 발이 바로 멈추거나 꺾이지 않게 속도를 짧게 이어 줘요 (0.1초쯤)
 	_pace = _pace.move_toward(dir.normalized() * speed, maxf(speed, SPRINT_SPEED) * delta / EASE)
 	if not moving and _pace.length() < 8.0:
@@ -1182,7 +1184,7 @@ func _move(delta: float) -> void:
 	var moved := dist > 0.0
 	if moved and level == 0 and not world.snares.is_empty():
 		Snares.mine(self, before)
-	anim_phase += dist * (0.05 if sprinting else 0.062)
+	anim_phase += Gait.turn(dist, Gait.RUN if sprinting else Gait.WALK, delta)
 	_stumble()
 
 	# 발소리: 달리면 멀리까지 들리고, 걸으면 바로 옆에서만 들려요.

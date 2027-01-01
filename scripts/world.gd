@@ -1025,7 +1025,7 @@ static func steer(who: Node2D, to: Vector2, delta: float) -> Vector2:
 	if to.length() >= 20.0 and had != Vector2.ZERO:
 		# 각도로 돌아요. 정반대로 돌아설 때도 멈칫하지 않아요
 		var turn := had.angle_to(want)
-		way = had.rotated(signf(turn) * minf(absf(turn), maxf(absf(turn) * (1.0 - exp(-11.0 * delta)), 4.0 * delta)))
+		way = had.rotated(signf(turn) * minf(absf(turn), maxf(absf(turn) * (1.0 - exp((-8.0 if who is Zombie else -11.0) * delta)), (2.6 if who is Zombie else 4.0) * delta)))
 	who.set_meta("way", way)
 	return way
 

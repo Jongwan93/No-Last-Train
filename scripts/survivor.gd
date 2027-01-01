@@ -45,7 +45,6 @@ var _warned := false               # 첫 발은 발치에 쏴요
 ## 좀비한테 자꾸 물리면 쓰러졌다가 아이 좀비가 되어 일어나요 (bite)
 var kid := 0
 var tall := 1.0
-var running := false
 var inside := false                # 내 차에 타고 있어요 (choices.gd, people.gd)
 
 
@@ -95,7 +94,6 @@ func resident_name() -> String:
 
 func _process(delta: float) -> void:
 	moving = false
-	running = false
 	if inside:
 		position = player.position
 		return
@@ -279,11 +277,8 @@ func _step(delta: float, goal: Vector2, speed: float) -> void:
 		position.y += step.y
 	var d := position.distance_to(before)
 	if d > 0.0:
-		moving = true
-		running = speed > WALK * 1.5
 		sitting = false
-		anim_phase += d * (0.062 if kid == 0 else 0.08)
-		_face(to)
+		Gait.step(self, position - before, delta, 1.0 if kid == 0 else 0.61)
 
 
 func say(text: String) -> void:
