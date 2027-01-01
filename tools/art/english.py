@@ -5,7 +5,7 @@
 import glob, json, os, re, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-import air, base, facades, harbor, interiors, labs, metro, plant, ride, sewers, town, town_walls, writing
+import air, base, facades, harbor, interiors, labs, metro, plant, ride, sewers, shops, town, town_walls, writing
 from facades import Q, Face
 
 HANGUL = re.compile("[가-힣]")
@@ -148,6 +148,7 @@ def everything():
     out.update({k: v for k, v in metro.all_of().items() if k != "plate_56"})
     out.update({k: v if isinstance(v, tuple) else (v, 0, 0, 2) for k, v in sewers.all_of().items()})
     out.update(labs.all_of())
+    out.update(shops.all_of())
     paint = writing.all_of()
     out.update({k: v for k, v in paint.items() if k in {"t_" + w for w in writing.WORDS} or "paper" in k})
     for mod in (air, base, harbor, ride):
@@ -163,6 +164,7 @@ if __name__ == "__main__":
     ImageFont.FreeTypeFont.getlength = lambda self, s, *a, **more: wide_of(tr(s), self.size) if HANGUL.search(s) else LEN0(self, s, *a, **more)
     facades.blade, facades.pair, interiors.strip = blade, pair, strip
     writing.WORDS = {k: tr(v) if HANGUL.search(v) else v for k, v in writing.WORDS.items()}
+    shops.LATIN = True
     after = everything()
     things = {k: v for k, v in after.items() if k not in before or v[0].shape != before[k][0].shape or not np.array_equal(v[0], before[k][0])}
     # 지금 쓰는 그림과 자리가 어긋나지 않았는지

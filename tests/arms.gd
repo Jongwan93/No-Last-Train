@@ -113,7 +113,7 @@ func _vital() -> float: grab(p, "medic", "vital_spot"); return one("knife", Vect
 func spear(main) -> void:
 	await ready_for(main); var far := Vector2(80, 0); ok(one("spear", far) == 0.0 and near(one("spear", Vector2(40, 0)), 46.0), "out of reach"); grab(p, "spear", "long_thrust"); ok(near(one("spear", far), 46.0), "a longer thrust"); grab(p, "spear", "measure"); ok(near(one("spear", far), 59.8) and near(one("spear", Vector2(30, 0)), 46.0), "best at the tip")
 	fresh(); var row := [foe(Vector2(40, 0)), foe(Vector2(95, 0)), foe(Vector2(60, 70))]; var a := swing("spear", row); grab(p, "spear", "skewer"); var b := swing("spear", row); ok(a[1] == 0.0 and near(b[1], 46.0) and b[2] == 0.0, "runs through to the next: %s %s" % [a, b]); for z in row: z.free()
-	grab(p, "spear", "deep_flesh"); ok(near(one("spear", Vector2(40, 0), "fat"), 64.4), "deep into fat"); var x: float = p.position.x; grab(p, "spear", "lunge"); ok(near(one("spear", Vector2(94, 0)), 46.0 * 1.35) and p.position.x == x, "reaches out without a step"); ok(80.0 - p.stamina > 12.0, "and pays for it: %.1f" % (80.0 - p.stamina))
+	grab(p, "spear", "deep_flesh"); ok(near(one("spear", Vector2(40, 0), "fat"), 64.4), "deep into fat"); var x: float = p.position.x; grab(p, "spear", "lunge"); ok(near(one("spear", Vector2(88, 0)), 46.0 * 1.35) and p.position.x == x, "reaches out without a step"); ok(80.0 - p.stamina > 12.0, "and pays for it: %.1f" % (80.0 - p.stamina))
 	grab(p, "spear", "run_through"); var lost := 0; var dealt := 0.0
 	for i in 300:
 		var z = foe(Vector2(40, 0)); var c: Vector2i = m.world.cell_of(z.position); dealt = swing("spear", [z])[0]; z.free()

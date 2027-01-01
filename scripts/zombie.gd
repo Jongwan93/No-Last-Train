@@ -113,6 +113,7 @@ var chill := 0.0                   # 얼마나 얼었는지. 1이면 꽁꽁 얼�
 var look := Vector2(0, 1)
 var moving := false
 var anim_phase := 0.0
+var striding := false              # 성큼성큼 오는 중 (gait.gd)
 
 var _stats: Dictionary = KINDS["walker"]
 var _rng := RandomNumberGenerator.new()
@@ -584,7 +585,7 @@ func _hunt_people(delta: float) -> bool:
 			for p: Node2D in get_tree().get_nodes_in_group(group):
 				if p is Survivor and (p.duty == "expert" or p.perch > 0.0 or p.kid > 0 and not p.at_risk()) or world.kept_out(world.cell_of(p.position)):
 					continue
-				var d := p.position.distance_to(position)
+				var d := p.position.distance_to(position) / float(p.get_meta("hush", 1.0))      # 숨죽인 사람은 잘 안 보여요 (wary.gd)
 				if d < best and world.sight_clear(position, p.position):
 					best = d
 					_prey = p
@@ -756,7 +757,8 @@ func _giant(delta: float, dist: float) -> bool:
 func _charge(delta: float) -> void:
 	rush_t -= delta
 	moving = true
-	anim_phase += delta * RUSH_SPEED * 0.045
+	striding = true
+	anim_phase += Gait.turn(RUSH_SPEED * delta, Gait.REACH * Gait.LIMBS["giant"], delta)
 	_face(_rush_way)
 	var next := position + _rush_way * RUSH_SPEED * delta
 	if player.level == level and player.position.distance_to(next) < 36.0 and absf(player.lift - lift) < 0.3:
@@ -900,7 +902,7 @@ func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void
 		return
 	if level == 0 and not world.snares.is_empty():
 		speed *= Snares.drag(world, position)
-	var step := WorldMap.steer(self, to, delta) * minf(speed * delta, to.length())
+	var step := WorldMap.steer(self, to, delta) * minf(speed * Gait.hitch(self) * delta, to.length())
 	var before := position
 	if level == 0:
 		step = world.skirt(position, step, RADIUS)
@@ -924,11 +926,8 @@ func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void
 		stun = 0.6
 	if level == 0 and not world.snares.is_empty():
 		Snares.tread(world, self, before)
-	var d := position.distance_to(before)
-	if d > 0.0:
-		moving = true
-		anim_phase += d * 0.06
-		_face(to)
+	if position != before:
+		Gait.lurch(self, position - before, delta)
 
 
 var _out := Vector2.INF            # 기피제 둘레에서 나가는 자리

@@ -25,6 +25,7 @@ var hurt_flash := 0.0
 var look := Vector2(0, 1)
 var moving := false
 var anim_phase := 0.0
+var running := false                # 뛰는 걸음으로 그려요 (gait.gd)
 var shirt := Color.WHITE
 
 var _home := Vector2.ZERO
@@ -109,11 +110,7 @@ func _walk(delta: float, speed: float, goal: Vector2) -> void:
 	var step := WorldMap.steer(self, to, delta) * minf(speed * delta, to.length())
 	var before := position
 	position = world.tread(position, step, RADIUS, 0)
-	var d := position.distance_to(before)
-	if d > 0.0:
-		moving = true
-		anim_phase += d * 0.062
-		_face(to)
+	Gait.step(self, position - before, delta)
 
 
 func _face(world_dir: Vector2) -> void:

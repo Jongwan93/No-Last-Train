@@ -18,6 +18,7 @@ const FURNITURE := {
 	"bookshelf": {"name": "책장", "loot": "books"},
 	"desk": {"name": "책상", "loot": "desk"},
 	"toilet": {"name": "변기", "loot": ""},
+	"stall": {"name": "화장실 칸", "loot": ""},
 	"sink": {"name": "세면대", "loot": "medicine"},
 	"shelf": {"name": "진열대", "loot": "goods"},
 	"register": {"name": "계산대", "loot": "cash"},

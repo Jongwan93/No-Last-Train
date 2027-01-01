@@ -94,6 +94,7 @@ var busy_known := false
 var tops := {}                    # 칸 → 그 칸 건물의 옥상에 남긴 것
 var deck := PackedByteArray()      # 칸마다 고속도로의 높이 (highway.gd). 길이 없으면 빈 표
 var span := {}                     # 고가의 조각들: 줄 → [조각, ...]
+var drowned := 0                   # 물 위라서 걷어 낸 변 (shore.gd). 만들 때만 써요
 var strip := 0                     # 고가가 시내를 지나는 쪽들. 그 밑은 건물을 안 지어요
 var foes: Array = []              # 처음 다가갔을 때 여기 있는 좀비들 [x, y, 종류]
 var hold := Rect2i()              # 막은 골목이 차지한 땅 (traces.gd). 동네는 그 둘레에 지어요
@@ -357,6 +358,7 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 	s.town = plan.rank_at(p_key)
 	s.tier = plan.tier_at(Vector2i(s.ox + 32, s.oy + 32))
 	s.ash = plan.ash_at(p_key) if Era.traced() else 0
+	s.drowned = int(plan.drowned.get(p_key, 0))
 	s._terrain(plan)
 	s.canal = plan.canals.get(p_key, {})
 	var flow := Canals.mask(plan, p_key)
@@ -390,6 +392,9 @@ static func generate(plan: Region, p_key: Vector2i) -> Sector:
 		s.built = true
 	elif s.kind == Region.WILD:
 		s._roads(flags)
+		if Shore.corner(plan, p_key) and not plan.ports.has(p_key):
+			s.fill_rect(Rect2i(s.ox, s.oy, ROAD, ROAD), ".")
+			s._paint.append([Rect2i(s.ox, s.oy, ROAD, ROAD), ASPHALT])
 		if not flow.is_empty() and flags == 0 and not plan.lines.has(p_key) and not plan.is_wet(p_key) and not int(s.canal["way"]) in Canals.WAYS:
 			Canals.footbridge(s, flow)
 		if site == "haven":
@@ -710,10 +715,21 @@ func _far_from_town(plan: Region, at: Vector2) -> float:
 
 ## 구역의 서쪽 변(1)과 북쪽 변(2)을 따라 도로를 깔아요. 물 위에서는 다리가 돼요.
 func _roads(flags: int) -> void:
-	if flags & 1:
-		fill_rect(Rect2i(ox, oy, ROAD, S), ".")
-	if flags & 2:
-		fill_rect(Rect2i(ox, oy, S, ROAD), ".")
+	_strips(flags, ROAD)
+
+
+## 물에 잠기는 변은 뭍인 데까지만 깔아요 (shore.gd)
+func _strips(flags: int, wide: int) -> void:
+	for bit: int in [1, 2]:
+		var r := Rect2i(ox, oy, wide, S) if bit == 1 else Rect2i(ox, oy, S, wide)
+		if drowned & bit != 0:
+			for y in range(r.position.y, r.end.y):
+				for x in range(r.position.x, r.end.x):
+					var i := (y - oy) * S + x - ox
+					if not tiles[i] in ["~", ":"]:
+						tiles[i] = "."
+		elif flags & bit != 0:
+			fill_rect(r, ".")
 
 
 ## 야외 도로변의 외딴 건물: 농가, 길가 가게, 헛간
@@ -810,8 +826,7 @@ func _city(rng: RandomNumberGenerator, grade: int, core: float) -> void:
 		for lx in S:
 			if lx >= AVENUE and ly >= AVENUE and tiles[ly * S + lx] == ".":
 				paving[ly * S + lx] = WALK
-	fill_rect(Rect2i(ox, oy, AVENUE, S), ".")
-	fill_rect(Rect2i(ox, oy, S, AVENUE), ".")
+	_strips(3, AVENUE)
 	var gap: int = street.get("gap", 3)
 	var way: int = canal.get("way", 0)
 	if street.get("inner", "") in ["water", "brook"]:

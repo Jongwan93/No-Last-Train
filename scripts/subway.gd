@@ -661,10 +661,10 @@ static func _hall(s: Sector, rng: RandomNumberGenerator, plan: Region, over: Vec
 	_door(s, rng, 15, y0 + 7)
 	for one: Array in [[5, 0, "desk", 0], [7, 0, "cabinet", 0], [9, 0, "locker", 0], [10, 0, "locker", 0], [12, 0, "firstaid", 0], [5, 3, "sofa", 3], [8, 4, "desk", 2]]:
 		_furn(s, rng, one[0], y0 + int(one[1]), one[2], one[3])
-	for i in 4:
-		_furn(s, rng, 6 + i * 2, y0 + 6, "toilet", 0)
-	for i in 3:
-		_furn(s, rng, 6 + i * 2, y1, "sink", 2)
+	for i in 6:
+		_furn(s, rng, 5 + i, y0 + 6, "stall", 0)      # 칸막이로 나뉜 화장실
+	for i in 2:
+		_furn(s, rng, 5, y1 - i, "sink", 3)           # 거울은 이 벽에 걸려 있어요. 첫 칸의 문 앞은 비워 둬요
 	# 편의점과 기계실
 	_fill(s, 49, y0, 58, y0 + 4, STORE)
 	_door(s, rng, 48, y0 + 2)

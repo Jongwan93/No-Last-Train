@@ -21,6 +21,7 @@ var bed := Vector2i.ZERO
 var look := Vector2(0, 1)
 var moving := false
 var anim_phase := 0.0
+var running := false                # 뛰는 걸음으로 그려요 (gait.gd)
 var stab_t := 0.0                   # 찌르는 동작이 남은 시간
 var health := MAX_HEALTH
 var hurt_flash := 0.0
@@ -204,11 +205,12 @@ func _walk(delta: float, goal: Vector2) -> void:
 	var step := WorldMap.steer(self, to, delta) * minf(SPEED * world.mire(position) * delta, to.length())
 	var before := position
 	position = world.tread(position, step, RADIUS, 0)
-	var d := position.distance_to(before)
-	if d > 0.0:
-		moving = true
-		anim_phase += d * 0.062
-		_face(to)
+	Gait.step(self, position - before, delta)
+
+
+## 걸음의 빠르기를 정해서 가요 (survivor.gd와 friend.gd)
+func _step(delta: float, goal: Vector2, _speed: float) -> void:
+	_walk(delta, goal)
 
 
 func _face(world_dir: Vector2) -> void:

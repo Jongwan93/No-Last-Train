@@ -1322,8 +1322,9 @@ static func _mourning(s: Sector, rng: RandomNumberGenerator) -> void:
 		var c: Vector2i = e[0]
 		var along := Vector2i(1, 0) if e[1] == 0 else Vector2i(0, 1)
 		var n := 0
+		var seen := {}
 		for k in range(-3, 4):
-			if k != 0 and on_wall(s, c + along * k, e[1], "paper", 1, {"n": rng.randi_range(0, 2), "text": poster(rng), "z": rng.randi_range(22, 30)}):
+			if k != 0 and on_wall(s, c + along * k, e[1], "paper", 1, missing(rng, seen)):
 				n += 1
 		if n < 3:
 			continue
@@ -1331,9 +1332,50 @@ static func _mourning(s: Sector, rng: RandomNumberGenerator) -> void:
 		return
 
 
-static func poster(rng: RandomNumberGenerator) -> String:
+## 사람을 찾는 벽보 한 장. 나이대에 맞는 사진이 붙어요. seen = 이 벽에 이미 붙은 사진들
+static func missing(rng: RandomNumberGenerator, seen := {}) -> Dictionary:
+	var age := rng.randi_range(6, 71)
+	var photo := ""
+	for i in 8:
+		photo = "miss_%d_%d" % [0 if age < 13 else (1 if age < 36 else (2 if age < 58 else 3)), rng.randi_range(0, FACES - 1)]
+		if not seen.has(photo):
+			break
+		age = rng.randi_range(6, 71)
+	seen[photo] = true
+	return {"n": rng.randi_range(0, 2), "art": photo, "text": poster(rng, age), "z": rng.randi_range(19, 31)}
+
+
+static func poster(rng: RandomNumberGenerator, age: int) -> String:
 	var who := someone(rng)
-	return "찾습니다\n\n%s, %d살\n%s\n마지막으로 본 곳: %s\n%s" % [who, rng.randi_range(6, 71), _any(rng, WEARING), _any(rng, LAST_SEEN), _any(rng, PLEAS)]
+	var worn: String = _any(rng, WEARING)
+	if worn == "교복 차림" and (age < 13 or age > 18) or worn == "작업복, 턱수염" and age < 25:
+		worn = WEARING[0]
+	return "찾습니다\n\n%s, %d살\n%s\n마지막으로 본 곳: %s\n%s" % [who, age, worn, _any(rng, LAST_SEEN), _any(rng, PLEAS)]
+
+
+## 그 일이 있기 전부터 붙어 있던 전단들. 차례는 fly_* 그림과 같아요 (tools/art/shops.py)
+const FACES := 7
+const FLYERS: Array[String] = [
+	"강아지를 찾습니다\n\n이름은 보리. 겁이 많고 사람을 잘 따른다.\n붉은 목줄을 했다.",
+	"고양이를 찾습니다\n\n창문으로 나가서 사흘째 안 들어온다.\n참치 냄새를 맡으면 나온다.",
+	"원룸\n\n보증금 없음. 바로 입주.\n누가 밑에 적었다: 창문 튼튼함?",
+	"수학 과외\n\n중학생, 고등학생. 첫 수업은 무료.\n번호표가 세 장 뜯겨 나갔다.",
+	"골목 음악회\n\n토요일 저녁, 비가 오면 쉽니다.\n그 토요일은 오지 않았다.",
+	"헌혈하세요\n\n피가 모자랍니다.\n날짜는 모두가 아프기 시작한 그 주다.",
+	"차 삽니다\n\n폐차도 됩니다. 어디든 갑니다.",
+	"연극 마지막 등대지기\n\n소극장 봄. 마지막 공연이라고 적혀 있다.",
+	"나눔 장터\n\n안 쓰는 물건을 가져오세요.\n사과와 잼도 있습니다.",
+	"영화 복도 끝\n\n불을 끄지 마라.",
+	"포장이사\n\n당일 이사, 사다리차 있음.\n떠나려던 사람이 많았는지 번호가 다 뜯겼다.",
+	"구의원 후보 2번\n\n한결같이 곁에 있겠습니다.\n누가 얼굴 옆에 적었다: 지금 어디 있나?",
+	"손 씻기\n\n비누로 삼십 초. 열이 나면 집에 머무르세요.",
+	"파마 반값\n\n새로 연 미용실. 개업 첫 주만.",
+]
+
+
+static func flyer(rng: RandomNumberGenerator) -> Dictionary:
+	var i := rng.randi_range(0, FLYERS.size() - 1)
+	return {"n": 3, "art": "fly_%d" % i, "text": FLYERS[i], "z": rng.randi_range(19, 31)}
 
 
 static func _writing(s: Sector, rng: RandomNumberGenerator, want: int) -> void:
@@ -1352,8 +1394,12 @@ static func _writing(s: Sector, rng: RandomNumberGenerator, want: int) -> void:
 		if crowd:
 			continue
 		if rng.randf() < 0.3:
-			if on_wall(s, c, e[1], "paper", 1, {"n": rng.randi_range(0, 2), "text": poster(rng), "z": rng.randi_range(22, 30)}):
+			if on_wall(s, c, e[1], "paper", 1, missing(rng) if rng.randf() < 0.45 else flyer(rng)):
 				want -= 1
+				# 전단은 붙은 자리에 또 붙어요
+				var along := Vector2i(1, 0) if e[1] == 0 else Vector2i(0, 1)
+				if rng.randf() < 0.4:
+					on_wall(s, c + along, e[1], "paper", 1, flyer(rng))
 		elif rng.randf() < 0.12:
 			if on_wall(s, c, e[1], "paper", 1, {"n": 4, "text": _any(rng, ORDERS), "z": 26}):
 				want -= 1

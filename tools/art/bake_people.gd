@@ -420,6 +420,19 @@ func _step(p: float, reach: float, lift: float) -> Array:
 	return [lerpf(-reach, reach, smoothstep(0.0, 1.0, k)), sin(k * PI) * lift, -0.5 * (1.0 - k) + 0.35 * k]
 
 
+## 저들의 걸음. 디딘 발은 뒤로 고르게 밀려나서, 몸이 나아간 만큼만 가면 땅에서 미끄러지지 않아요.
+## far = 한 바퀴에 나아가는 길이 (미터, gait.gd의 DEAD와 같아야 해요), on = 디디고 있는 몫, drag = 끌리는 정도 (0 = 들어 옮겨요)
+func _limp(p: float, far: float, on: float, lift: float, drag := 0.0) -> Array:
+	p = fposmod(p, 1.0)
+	var front := far * on * 0.46
+	var back := front - far * on
+	if p < on:
+		var up := smoothstep(on * 0.66, on, p)
+		return [lerpf(front, back, p / on), up * 0.07 * (1.0 - drag), 0.2 * (1.0 - smoothstep(0.0, 0.1, p)) * (1.0 - drag) - 0.5 * up]
+	var k := (p - on) / (1.0 - on)
+	return [lerpf(back, front, k * k * (3.0 - 2.0 * k)), lerpf(0.07 * (1.0 - drag), 0.0, k) + sin(pow(k, 0.8) * PI) * lift, lerpf(-0.5 - 0.35 * drag, 0.2 - 0.3 * drag, smoothstep(0.15, 0.9, k))]
+
+
 func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 	_prims = []
 	var zombie: bool = look.get("zombie", false)
@@ -530,12 +543,13 @@ func _pose(look: Dictionary, anim: String, t: float, ang: float) -> void:
 			al = [1.35 + 0.3 * k, 0.16, 0.5 - 0.4 * k]; ar = [1.55 + 0.2 * k, 0.12, 0.6 - 0.5 * k]; head = Vector3(-0.1, 0.1, 0)
 		"shamble":
 			# 한쪽 다리를 끌어요
-			fl = _step(t, 0.19, 0.06); fr = _step(t + 0.5, 0.13, 0.015)
-			lean = 0.24 + 0.04 * sin(ph); bob = -0.06 + 0.025 * cos(ph); twist = 0.2 + 0.12 * cos(ph)
+			fl = _limp(t, 0.89, 0.62, 0.05); fr = _limp(t + 0.56, 0.89, 0.46, 0.015, 1.0)
+			lean = 0.24 + 0.05 * sin(ph); bob = -0.06 + 0.025 * cos(ph); twist = 0.2 + 0.12 * cos(ph)
 			al = [0.5 + 0.15 * sin(ph), 0.16, 0.7]; ar = [-0.05 - 0.2 * cos(ph), 0.12, 0.12]; head = Vector3(0.14, 0.32, 0)
 		"reach":
-			fl = _step(t, 0.27, 0.1); fr = _step(t + 0.5, 0.2, 0.04)
-			lean = 0.34 + 0.05 * sin(ph); bob = -0.07 + 0.03 * cos(ph * 2.0); twist = 0.16 * cos(ph)
+			# 성큼성큼 덮쳐 와요. 두 발이 다 뜨는 때가 잠깐 있어요
+			fl = _limp(t, 1.9, 0.46, 0.16); fr = _limp(t + 0.52, 1.9, 0.4, 0.09, 0.3)
+			lean = 0.38 + 0.06 * sin(ph); bob = -0.1 - 0.035 * cos(ph * 2.0 - 1.4); twist = 0.22 * cos(ph)
 			al = [1.4 + 0.14 * sin(ph), 0.12, 0.3]; ar = [1.2 - 0.16 * sin(ph), 0.18, 0.55]; head = Vector3(-0.15, 0.18, 0)
 	var fell := 0.0
 	if TUMBLE.has(kind):
