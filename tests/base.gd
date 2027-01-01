@@ -942,6 +942,58 @@ func lift(m) -> void:
 			if s.tile_at(Interiors.lift_front(e)) != "f" or not s.walled(Interiors.lift_of(e), WorldMap.DIRS.find(-Interiors.lift_way(e))) or not Buildings._all_reachable(s, r): bad += 1
 	ok(bad == 0 and broken > 0 and broken < all, "lift doors clear on every floor (%d bad, %d of %d out of order)" % [bad, broken, all])
 ## 좀비가 계단으로 쫓아오고, 계단 앞을 막으면 안전해요
+## 나무와 나무 사이, 나무와 집 사이를 지나가요
+func gaps(m) -> void:
+	var p = m.player; var w = m.world; var o := yard(m, 9, 9); m.set_process(false)
+	for z in m.zombies.get_children(): z.free()
+	p.god = true
+	var go := func(from: Vector2, d: Vector2i, secs: float) -> Array:
+		p.position = from; p._pace = Vector2.ZERO; p.edging = false; p._edge_t = 0.0; await wait(0.1)
+		for k in keys_to(d): hold(k, true)
+		var edged := 0.0; var t := 0.0; var last: Vector2 = p.position; var still := 0.0; var clear := true
+		while t < secs:
+			await process_frame; var dt: float = root.get_process_delta_time(); t += dt
+			if p.edging: edged += dt
+			still = still + dt if p.position.distance_to(last) < 0.05 else 0.0
+			last = p.position
+			for dy in range(-1, 2): for dx in range(-1, 2):
+				var c: Vector2i = w.cell_of(last) + Vector2i(dx, dy)
+				if w.tile_at(c) == "t" and last.distance_to(w.center_of(c)) < 8.0 + 6.5: clear = false
+		for k in keys_to(d): hold(k, false)
+		await wait(0.1)
+		return [p.position - from, edged, clear]
+	# 한 줄로 늘어선 나무들
+	for x in 9: w.set_tile(o + Vector2i(x, 4), "t")
+	var r: Array = await go.call(w.center_of(o + Vector2i(4, 2)) + Vector2(24, 0), Vector2i.DOWN, 2.2)
+	ok(r[0].y > 96.0 and r[1] > 0.15 and r[2], "between two trees %s, sideways %.2f s" % [r[0].round(), r[1]])
+	r = await go.call(w.center_of(o + Vector2i(4, 2)), Vector2i.DOWN, 2.4)
+	ok(r[0].y > 96.0 and r[2], "round a trunk dead ahead %s" % r[0].round())
+	r = await go.call(w.center_of(o + Vector2i(1, 2)), Vector2i.RIGHT, 1.0)
+	ok(r[0].x > 110.0 and r[1] == 0.0, "open ground stays quick %s" % r[0].round())
+	# 좀비도 그 사이로 따라와요
+	p.position = w.center_of(o + Vector2i(4, 7))
+	var z = m.make_zombie_at(w.center_of(o + Vector2i(4, 1))); z.kind = "normal"; z.state = Zombie.State.CHASE
+	var t := 0.0
+	while z.position.distance_to(p.position) > 44.0 and t < 9.0: z.alert(p.position); z.state = Zombie.State.CHASE; z.target = p.position; await wait(0.1); t += 0.1
+	ok(z.position.distance_to(p.position) <= 44.0 and t < 7.0, "zombie came through in %.1f s, %d away" % [t, z.position.distance_to(p.position)])
+	z.free()
+	# 나무 바로 옆에 붙어 서도 닿아요
+	p.position = w.center_of(o + Vector2i(4, 4)) + Vector2(23, 0)
+	z = m.make_zombie_at(w.center_of(o + Vector2i(2, 1))); t = 0.0
+	while z.position.distance_to(p.position) > 44.0 and t < 7.0: z.alert(p.position); z.state = Zombie.State.CHASE; z.target = p.position; await wait(0.1); t += 0.1
+	ok(z.position.distance_to(p.position) <= 44.0, "no hiding beside a trunk")
+	z.free()
+	# 나무와 벽 사이는 모로 서서
+	for x in 9: w.set_tile(o + Vector2i(x, 4), "," if x == 4 else "#")
+	w.set_tile(o + Vector2i(4, 4), "t")
+	r = await go.call(w.center_of(o + Vector2i(4, 2)) + Vector2(-15, 0), Vector2i.DOWN, 3.4)
+	ok(r[0].y > 96.0 and r[1] > 0.3 and r[2], "between a trunk and a wall %s, sideways %.2f s" % [r[0].round(), r[1]])
+	r = await go.call(w.center_of(o + Vector2i(1, 2)), Vector2i.DOWN, 1.4)
+	ok(r[0].y < 70.0 and r[1] == 0.0, "a wall is still a wall %s" % r[0].round())
+	# 나무로 둘러싼 자리는 안전하지 않아요
+	for y in range(5, 9): for x in 9: w.set_tile(o + Vector2i(x, y), ",")
+	for y in range(5, 8): for x in range(2, 5): if x != 3 or y != 6: w.set_tile(o + Vector2i(x, y), "t")
+	w._rezone(o + Vector2i(3, 6)); ok(w.zone_of(o + Vector2i(3, 6)) < 0, "a ring of trees is no shelter")
 func stairchase(m) -> void:
 	var p = m.player; var w = m.world; var fl = w.floors
 	for z in m.zombies.get_children(): z.queue_free()

@@ -873,10 +873,15 @@ func _walk(delta: float, speed: float, goal: Vector2, track_block: bool) -> void
 		speed *= Snares.drag(world, position)
 	var step := WorldMap.steer(self, to, delta) * minf(speed * delta, to.length())
 	var before := position
-	if can_go(position + Vector2(step.x, 0)):
-		position.x += step.x
-	if can_go(position + Vector2(0, step.y)):
-		position.y += step.y
+	if level == 0:
+		step = world.skirt(position, step, RADIUS)
+	if can_go(position + step):
+		position += step
+	else:
+		if can_go(position + Vector2(step.x, 0)):
+			position.x += step.x
+		if can_go(position + Vector2(0, step.y)):
+			position.y += step.y
 	if world.deck_at(world.cell_of(position)) > 0 or _on_way:
 		var up := Highway.tread(world, self)
 		_on_way = world.deck_at(world.cell_of(position)) > 0

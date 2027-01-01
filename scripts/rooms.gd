@@ -336,6 +336,7 @@ func _door(c: Vector2i, k: int, door: Vector2i, shut: bool, tall: bool, foot: Ve
 	var slides := kind == "slide"
 	var leaf := Color("767d84") if kind != "" else Color("9a6a3a") if look.is_empty() else Color(String(look.get("trim", look["paint"]))).lerp(Color("7a5a3e"), 0.6)
 	var broken := world.broken_doors.has(door)
+	var twin: bool = kind == "" and look.get("wall", "") in STEEL_ROOMS      # 두 짝짜리 철문
 	if broken:
 		leaf = leaf.lerp(Color("4a3a2a"), 0.6)
 	var hinge := 0.18
@@ -355,6 +356,14 @@ func _door(c: Vector2i, k: int, door: Vector2i, shut: bool, tall: bool, foot: Ve
 		Doors.panel(m, Doors.art(world, door), foot, slope, 6.0, Vector2(20, DOOR_H - 1.0), 0.0, _turn if _turn >= 0.0 else 1.0, true, Color.WHITE.darkened(0.0 if k == 0 else 0.2))
 	elif slides and not shut:
 		pass
+	elif twin and not broken and (_turn >= 0.0 or not shut):
+		var open := _turn if _turn >= 0.0 else 1.0
+		if tall:
+			Tremor.part(m, foot, slope, 6.0, 0.0, open, Color.WHITE.darkened(0.0 if k == 0 else 0.2), false)
+		else:
+			var wing := (0.5 - hinge) * (1.0 - open * 0.86)
+			_box(c, k, hinge, hinge + wing, -0.035, 0.035, 0.0, DOOR_H - 6.0, Color("7a8388"))
+			_box(c, k, 1.0 - hinge - wing, 1.0 - hinge, -0.035, 0.035, 0.0, DOOR_H - 6.0, Color("7a8388"))
 	elif _turn >= 0.0 and not broken and not slides:
 		_swing(c, k, hinge, tall, leaf, look, kind)
 	elif shut:

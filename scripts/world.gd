@@ -1033,9 +1033,122 @@ static func steer(who: Node2D, to: Vector2, delta: float) -> Vector2:
 func can_stand(pos: Vector2, radius: float, level: int) -> bool:
 	# 원의 네 귀퉁이가 전부 걸을 수 있는 칸 위에 있어야 해요.
 	for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		if not walkable(cell_of(pos + off * radius), level):
+		var c := cell_of(pos + off * radius)
+		if not walkable(c, level) and (level != 0 or not beside(c, pos, radius)):
 			return false
 	return _clear_of_walls(pos, radius) if level == 0 else level != 1 or Loft.clear(self, pos, radius)
+
+
+# 칸을 다 차지하지 않는 것들의 굵기(반지름). 나무는 줄기만 막고, 그 옆으로는 지나갈 수 있어요
+const SLIM := {"t": 8.0, "k": 7.0, "l": 5.0, "x": 16.0}
+const WEAVE := "tkl"              # 그중 길찾기가 옆으로 비켜 지나가는 것
+const SNUG := 20.0                # 양옆이 이보다 가까우면 몸을 돌려야 지나가요
+
+
+## 나무나 가로등이 선 칸에서, 이 자리의 몸이 줄기에 안 닿는지
+func beside(cell: Vector2i, pos: Vector2, radius: float) -> bool:
+	var thick: float = SLIM.get(tile_at(cell), 0.0)
+	return thick > 0.0 and not parked.has(cell) and inside(cell) and pos.distance_to(center_of(cell)) >= thick + radius - 0.05
+
+
+## 가려는 걸음이 줄기에 닿으면 옆으로 둘러 가는 걸음으로 바꿔요
+func skirt(pos: Vector2, step: Vector2, radius: float) -> Vector2:
+	var to := pos + step
+	for off: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var c := cell_of(to + off * radius)
+		var thick: float = SLIM.get(tile_at(c), 0.0)
+		if thick <= 0.0:
+			continue
+		var mid := center_of(c)
+		var gap := thick + radius
+		if to.distance_to(mid) >= gap:
+			continue
+		var out := (pos - mid).normalized() if pos.distance_squared_to(mid) > 1.0 else Vector2(step.y, -step.x).normalized()
+		var side := Vector2(-out.y, out.x)
+		if side.dot(step) < 0.0:
+			side = -side
+		return mid + (out * gap + side * step.length()).normalized() * gap - pos
+	return step
+
+
+## 한 걸음 옮긴 자리. 줄기는 둘러 가고, 벽에 비스듬히 닿으면 미끄러져요
+func tread(pos: Vector2, step: Vector2, radius: float, level: int) -> Vector2:
+	if level == 0:
+		step = skirt(pos, step, radius)
+	if can_stand(pos + step, radius, level):
+		return pos + step
+	if can_stand(pos + Vector2(step.x, 0), radius, level):
+		pos.x += step.x
+	if can_stand(pos + Vector2(0, step.y), radius, level):
+		pos.y += step.y
+	return pos
+
+
+## 나무와 나무, 차와 차 사이처럼 몸을 옆으로 돌려야 하는 좁은 틈인지
+func pinched(pos: Vector2) -> bool:
+	var here := cell_of(pos)
+	var near := false
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			var c := here + Vector2i(x, y)
+			near = near or parked.has(c) or SLIM.has(tile_at(c))
+	if not near:
+		return false
+	var shut := 0
+	for k in 8:
+		if _touches(here, pos, Vector2.from_angle(k * PI / 4.0) * SNUG):
+			shut |= 1 << k
+	for k in 4:
+		if shut & 1 << k and shut & 1 << k + 4:
+			return true
+	return false
+
+
+func _touches(here: Vector2i, pos: Vector2, arm: Vector2) -> bool:
+	var at := pos + arm
+	var c := cell_of(at)
+	if not joined(here, c):
+		return true
+	var v: Variant = parked.get(c, parked.get(cell_of(at + arm * 0.5)))
+	if v != null and is_instance_valid(v):
+		return v.gap_to(at) < float(Vehicle.KINDS[v.kind]["wide"]) * TILE * 0.5
+	var thick: float = SLIM.get(tile_at(c), 0.0)
+	return at.distance_to(center_of(c)) < thick if thick > 0.0 else not walkable(c, 0)
+
+
+## 길찾기가 지나갈 수 있는 칸인지. 나무가 선 칸도 둘레가 트여 있으면 줄기 옆으로 지나가요
+func _threads(cell: Vector2i, level: int) -> bool:
+	if walkable(cell, level):
+		return true
+	if level != 0 or not WEAVE.contains(tile_at(cell)) or parked.has(cell) or not inside(cell):
+		return false
+	var free := 0
+	for dir in DIRS:
+		var nb := cell + dir
+		if (walkable(nb, 0) or WEAVE.contains(tile_at(nb)) and not parked.has(nb)) and not barred(cell, dir):
+			free += 1
+	return free >= 3
+
+
+## 길찾기로 이 칸에 들어설 때 밟을 자리. 나무가 선 칸이면 줄기 옆이에요
+func _foothold(cell: Vector2i, from_pos: Vector2, after: Vector2i, level: int) -> Vector2:
+	var mid := center_of(cell)
+	if level != 0 or walkable(cell, 0):
+		return mid
+	var best := mid
+	var least := INF
+	for dir in DIRS:
+		var p := mid + Vector2(dir) * 23.0
+		if not can_stand(p, 10.0, 0):
+			continue
+		var far := from_pos.distance_to(p) + p.distance_to(center_of(after))
+		for leg: Vector2 in [from_pos, center_of(after)]:
+			if Geometry2D.get_closest_point_to_segment(mid, leg, p).distance_to(mid) < 18.0:
+				far += 60.0
+		if far < least:
+			least = far
+			best = p
+	return best
 
 
 func set_view_level(level: int) -> void:
@@ -1235,19 +1348,17 @@ func reach_clear(a: Vector2, b: Vector2, level: int = 0) -> bool:
 func next_step(from_pos: Vector2, target_pos: Vector2, level: int = 0) -> Vector2:
 	var start := cell_of(from_pos)
 	var goal := cell_of(target_pos)
-	if not walkable(start, level):
-		return target_pos
-	if start == goal:
+	if start == goal or not _threads(start, level):
 		return target_pos
 	var way := _search(start, goal, level)
 	if way[0] == start:
 		return center_of(start)
 	if way[1] == goal:
 		return target_pos
-	return center_of(way[1])
+	return _foothold(way[1], from_pos, way[2], level)
 
 
-## start에서 갈 수 있는 곳 중 goal에 가장 가까운 칸과, 그리로 가는 첫 칸
+## start에서 갈 수 있는 곳 중 goal에 가장 가까운 칸과, 그리로 가는 첫 칸과 그다음 칸
 func _search(start: Vector2i, goal: Vector2i, level: int) -> Array[Vector2i]:
 	var came := {start: start}
 	var queue: Array[Vector2i] = [start]
@@ -1267,15 +1378,17 @@ func _search(start: Vector2i, goal: Vector2i, level: int) -> Array[Vector2i]:
 		var shut := edge_of(c) if level == 0 else (Loft.bits(self, c) if level == 1 else 0)
 		for k in 4:
 			var nb := c + DIRS[k]
-			if shut & 1 << k == 0 and not came.has(nb) and walkable(nb, level):
+			if shut & 1 << k == 0 and not came.has(nb) and (_threads(nb, level) or nb == goal and WEAVE.contains(tile_at(nb))):
 				came[nb] = c
 				queue.append(nb)
 
 	_spent += head
 	var step := best
+	var after := best
 	while came[step] != start:
+		after = step
 		step = came[step]
-	return [best, step]
+	return [best, step, after]
 
 
 ## 여럿이 같은 곳으로 갈 때 같이 쓰는 길 지도. 목표에서부터 거꾸로 번져 나가면서, 칸마다 목표 쪽 옆 칸을 적어요.
@@ -1322,7 +1435,7 @@ func _path_left() -> bool:
 func crowd_step(from_pos: Vector2, target_pos: Vector2, level: int, shared: bool) -> Vector2:
 	var start := cell_of(from_pos)
 	var goal := cell_of(target_pos)
-	if start == goal or not walkable(start, level):
+	if start == goal or not _threads(start, level):
 		return target_pos
 	if not shared:
 		return next_step(from_pos, target_pos, level) if _path_left() else LATER
@@ -1334,21 +1447,21 @@ func crowd_step(from_pos: Vector2, target_pos: Vector2, level: int, shared: bool
 		main = _add_flow(Flow.new(goal, level))
 	if _spread(main, start):
 		var step: Vector2i = main.came[start]
-		return target_pos if step == goal else center_of(step)
+		return target_pos if step == goal else _foothold(step, from_pos, main.came[step], level)
 	if main.head < main.queue.size() and main.head < FLOW_MAX:
 		# 아직 여기까지 안 번졌어요. 목표가 조금 전에 있던 곳으로 가는 길이라도 알면 그리로 가요.
 		for i in range(_flows.size() - 1, -1, -1):
 			var f := _flows[i]
 			if f.gap < 0.0 and f.level == level and f.came.has(start) and f.goal != start \
 					and maxi(absi(f.goal.x - goal.x), absi(f.goal.y - goal.y)) <= 4:
-				return center_of(f.came[start])
+				return _foothold(f.came[start], from_pos, f.came[f.came[start]], level)
 		return LATER
 	# 목표까지 갈 길이 없어요: 갈 수 있는 곳 중 목표에 가장 가까운 칸으로 가요.
 	for f in _flows:
 		if f.gap >= 0.0 and f.aim == goal and f.level == level and _spread(f, start):
 			if Vector2(start - goal).length_squared() <= f.gap:
 				return center_of(start)
-			return center_of(f.came[start])
+			return _foothold(f.came[start], from_pos, f.came[f.came[start]], level)
 	if not _path_left():
 		return LATER
 	var way := _search(start, goal, level)
@@ -1356,7 +1469,7 @@ func crowd_step(from_pos: Vector2, target_pos: Vector2, level: int, shared: bool
 	side.aim = goal
 	side.gap = Vector2(way[0] - goal).length_squared()
 	_add_flow(side)
-	return center_of(way[1])
+	return _foothold(way[1], from_pos, way[2], level)
 
 
 func _add_flow(f: Flow) -> Flow:
@@ -1374,14 +1487,14 @@ func _spread(f: Flow, start: Vector2i) -> bool:
 		return false
 	var was := f.head
 	var skirt := f.level == 0 and not _kept.is_empty() and not kept_out(f.goal)      # 사람들이 사는 곳은 돌아서 가요
-	if walkable(f.goal, f.level):
+	if walkable(f.goal, f.level) or f.level == 0 and WEAVE.contains(tile_at(f.goal)):
 		while f.head < f.queue.size() and f.head < FLOW_MAX and _spent + f.head - was < PATH_BUDGET:
 			var c := f.queue[f.head]
 			f.head += 1
 			var shut := edge_of(c) if f.level == 0 else (Loft.bits(self, c) if f.level == 1 else 0)
 			for k in 4:
 				var nb := c + DIRS[k]
-				if shut & 1 << k == 0 and not f.came.has(nb) and walkable(nb, f.level) and not (skirt and kept_out(nb)):
+				if shut & 1 << k == 0 and not f.came.has(nb) and _threads(nb, f.level) and not (skirt and kept_out(nb)):
 					f.came[nb] = c
 					f.queue.append(nb)
 			if f.came.has(start):
@@ -2083,7 +2196,7 @@ func _flood_zone(start: Vector2i, open: Dictionary) -> int:
 				walls[nb] = true
 				if parked[nb].used:
 					mine = true   # 내가 쓰는 차로 막았으면 내 거점이에요
-			elif GROUND.contains(t) or t == "d" and edge_of(nb) > 15:
+			elif GROUND.contains(t) or WEAVE.contains(t) or t == "d" and edge_of(nb) > 15:      # 나무 사이로는 드나들 수 있어요
 				if open.has(nb) or cells.size() >= ZONE_MAX_CELLS or _on_border(nb):
 					is_open_land = true
 					break
@@ -2103,6 +2216,7 @@ func _flood_zone(start: Vector2i, open: Dictionary) -> int:
 		for c in cells:
 			open[c] = true
 		return -1
+	cells = cells.filter(func(c: Vector2i) -> bool: return not WEAVE.contains(tile_at(c)))
 	return _add_zone({"cells": cells, "walls": walls.keys(), "trader": trader, "mine": mine, "own": own.keys()})
 
 

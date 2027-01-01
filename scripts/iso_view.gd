@@ -186,9 +186,34 @@ uniform sampler2D mark : filter_linear_mipmap;
 uniform sampler2D armed : filter_linear_mipmap;
 uniform sampler2D hand : filter_linear_mipmap;
 uniform sampler2D words : filter_linear_mipmap;
+uniform vec2 hole_at = vec2(0.0);
+uniform vec2 hole_r = vec2(90.0, 250.0);
 varying vec4 own;
-void vertex() { own = COLOR; }
-void fragment() { if (UV.x > 29.5) COLOR = own * texture(words, UV - vec2(30.0, 0.0)); else if (UV.x > 27.5) COLOR = own * texture(hand, UV - vec2(28.0, 0.0)); else if (UV.x > 25.5) COLOR = own * texture(armed, UV - vec2(26.0, 0.0)); else if (UV.x > 23.5) COLOR = own * texture(mark, UV - vec2(24.0, 0.0)); else if (UV.x > 21.5) COLOR = own * texture(civil, UV - vec2(22.0, 0.0)); else if (UV.x > 19.5) COLOR = own * texture(sight, UV - vec2(20.0, 0.0)); else if (UV.x > 17.5) COLOR = own * texture(harbor, UV - vec2(18.0, 0.0)); else if (UV.x > 15.5) COLOR = own * texture(street, UV - vec2(16.0, 0.0)); else if (UV.x > 13.5) COLOR = own * texture(base, UV - vec2(14.0, 0.0)); else if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0)); }"""
+varying vec2 spot;
+void vertex() { own = COLOR; spot = VERTEX; }
+void fragment() {
+	// 무늬 자리의 y에 2씩 더해 둔 것은 나를 가리는 건물이에요. 내 둘레만 동그랗게 비쳐요
+	float veil = floor(UV.y * 0.5 + 0.0001);
+	if (veil > 0.5) {
+		vec2 at = UV - vec2(0.0, veil * 2.0);
+		vec4 mine = own;
+		mine.a *= 1.0 - min(veil / 16.0, 1.0) * 0.9 * (1.0 - smoothstep(hole_r.x, hole_r.y, length((spot - hole_at) * vec2(0.9, 1.1))));
+		vec2 dx = dFdx(at); vec2 dy = dFdy(at);
+		if (at.x > 29.5) COLOR = mine * textureGrad(words, at - vec2(30.0, 0.0), dx, dy);
+		else if (at.x > 27.5) COLOR = mine * textureGrad(hand, at - vec2(28.0, 0.0), dx, dy);
+		else if (at.x > 15.5 && at.x < 17.5) COLOR = mine * textureGrad(street, at - vec2(16.0, 0.0), dx, dy);
+		else if (at.x > 7.5 && at.x < 9.5) COLOR = mine * textureGrad(town, at - vec2(8.0, 0.0), dx, dy);
+		else if (at.x > 5.5 && at.x < 7.5) COLOR = mine * textureGrad(plant, at - vec2(6.0, 0.0), dx, dy);
+		else if (at.x > 17.5 && at.x < 19.5) COLOR = mine * textureGrad(harbor, at - vec2(18.0, 0.0), dx, dy);
+		else if (at.x > 19.5 && at.x < 21.5) COLOR = mine * textureGrad(sight, at - vec2(20.0, 0.0), dx, dy);
+		else if (at.x > 21.5 && at.x < 23.5) COLOR = mine * textureGrad(civil, at - vec2(22.0, 0.0), dx, dy);
+		else if (at.x > 23.5 && at.x < 25.5) COLOR = mine * textureGrad(mark, at - vec2(24.0, 0.0), dx, dy);
+		else if (at.x > 11.5 && at.x < 13.5) COLOR = mine * textureGrad(air, at - vec2(12.0, 0.0), dx, dy);
+		else if (at.x > 13.5 && at.x < 15.5) COLOR = mine * textureGrad(base, at - vec2(14.0, 0.0), dx, dy);
+		else COLOR = mine * textureGrad(TEXTURE, at, dx, dy);
+	}
+	else if (UV.x > 29.5) COLOR = own * texture(words, UV - vec2(30.0, 0.0)); else if (UV.x > 27.5) COLOR = own * texture(hand, UV - vec2(28.0, 0.0)); else if (UV.x > 25.5) COLOR = own * texture(armed, UV - vec2(26.0, 0.0)); else if (UV.x > 23.5) COLOR = own * texture(mark, UV - vec2(24.0, 0.0)); else if (UV.x > 21.5) COLOR = own * texture(civil, UV - vec2(22.0, 0.0)); else if (UV.x > 19.5) COLOR = own * texture(sight, UV - vec2(20.0, 0.0)); else if (UV.x > 17.5) COLOR = own * texture(harbor, UV - vec2(18.0, 0.0)); else if (UV.x > 15.5) COLOR = own * texture(street, UV - vec2(16.0, 0.0)); else if (UV.x > 13.5) COLOR = own * texture(base, UV - vec2(14.0, 0.0)); else if (UV.x > 11.5) COLOR = own * texture(air, UV - vec2(12.0, 0.0)); else if (UV.x > 9.5) COLOR = own * texture(ride, UV - vec2(10.0, 0.0)); else if (UV.x > 7.5) COLOR = own * texture(town, UV - vec2(8.0, 0.0)); else if (UV.x > 5.5) COLOR = own * texture(plant, UV - vec2(6.0, 0.0)); else if (UV.x > 3.5) COLOR = own * texture(turns, UV - vec2(4.0, 0.0)); else if (UV.x > 1.5) COLOR = own * texture(beasts, UV - vec2(2.0, 0.0));
+}"""
 
 
 var sun: Sunshine                 # 해와 그림자
@@ -940,6 +965,16 @@ func _draw_layer() -> void:
 func _find_talls(body: Vector2, elevated: bool) -> Array[Rect2i]:
 	var out: Array[Rect2i] = []
 	_cut.clear()
+	_fade.clear()
+	var home := Rect2i()               # 들어가 있는 집. 그 앞을 가리는 이웃집도 비쳐요
+	var wide := 0.0
+	if _open >= 0:
+		home = Buildings.rect_of(world.buildings[_open])
+		wide = clampf((home.size.x + home.size.y) * 13.0, 0.0, 330.0)
+	_hole = lerpf(_hole, wide, 1.0 - exp(-8.0 * get_process_delta_time()))
+	if material != null:
+		material.set_shader_parameter("hole_at", body)
+		material.set_shader_parameter("hole_r", Vector2(85.0 + _hole * 0.8, 250.0 + _hole))
 	var here := world.cell_of(player.position)
 	if _tall_list.is_empty():
 		_ghosts.clear()
@@ -968,7 +1003,7 @@ func _find_talls(body: Vector2, elevated: bool) -> Array[Rect2i]:
 			_mach_list.append_array(sec.high)
 		for id: int in world.buildings:
 			var b: Dictionary = world.buildings[id]
-			if b["roof"] >= 2:
+			if b["roof"] >= (1 if Art.ready() else 2):
 				var at := Buildings.rect_of(b)
 				_tall_list.append([id, at, b["roof"], world.iso_t(at.position.x, at.end.y).x, world.iso_t(at.end.x, at.position.y).x,
 					world.iso_t(at.position.x, at.position.y).y, world.iso_t(at.end.x, at.end.y).y, float(b.get("cap", 0))])
@@ -987,12 +1022,40 @@ func _find_talls(body: Vector2, elevated: bool) -> Array[Rect2i]:
 		var r: Rect2i = t[1]
 		var left: float = t[3] - _ox
 		var right: float = t[4] - _ox
+		if Art.ready():
+			var near := 0.0
+			if home.size.x > 0 and Rect2i(home.position, home.size + Vector2i(6, 6)).intersects(r) and (r.position.x >= home.end.x or r.position.y >= home.end.y):
+				near = 1.0
+			elif not elevated and (r.end.x > here.x and r.end.y > here.y) and not r.has_point(here):
+				# 내 몸을 가리면 비치고, 가리기 직전부터 서서히 옅어져요
+				var top := _roofline(r, clampf(body.x, left, right)) - high - (44.0 if world.buildings[id]["type"] in PITCHED else 4.0)
+				near = clampf((body.y + 95.0 - top) / 70.0, 0.0, 1.0) * clampf((95.0 - maxf(left - body.x, body.x - right)) / 70.0, 0.0, 1.0)
+			if near > 0.03:
+				_cut[id] = false
+				_fade[id] = ceili(near * 16.0)
+			if (n > NEAR_FLOORS or t[7] > 0.0) and r.end.x + r.end.y - 2 > _d1:
+				out.append(r)
+			continue
 		if not elevated and (r.end.x > here.x and r.end.y > here.y) and not r.has_point(here) \
 				and body.x > left - CUT_SIDE and body.x < right + CUT_SIDE and _roofline(r, clampf(body.x, left, right)) - high < body.y + CUT_DOWN:
 			_cut[id] = false
 		elif (n > NEAR_FLOORS or t[7] > 0.0) and r.end.x + r.end.y - 2 > _d1:
 			out.append(r)
 	return out
+
+
+var _fade := {}                   # 나를 가리는 건물 → 얼마나 비치게 할지 (1 ~ 16)
+var _hole := 0.0
+
+
+## from부터 그린 것도 그 건물과 같이 비치게 해요
+func _veil_from(from: int, id: int) -> void:
+	var much: int = _fade.get(id, 0)
+	if much == 0 or from >= _m.pts.size():
+		return
+	_m.pad()
+	for i in range(from, _m.uvs.size()):
+		_m.uvs[i] += Vector2(0, 2.0 * much)
 
 
 const PITCHED: Array[String] = ["house", "lodge", "hovel"]
@@ -1079,8 +1142,9 @@ func _draw_row(d: int, x0: int, x1: int, body: Vector2, veil: bool) -> void:
 					if not _cut[id]:
 						_cut[id] = true
 						_put_ghost(id)
-					next = last + 1
-					continue
+					if not _fade.has(id):
+						next = last + 1
+						continue
 				if deep > WorldMap.height_of(b["roof"]) + OVERTOP and not b.has("cap"):
 					next = last + 1         # 지붕 끝까지 화면 아래에 있어요
 					continue
@@ -1157,6 +1221,8 @@ func _gather_strewn() -> void:
 func _whole(id: int, b: Dictionary, d: int, body: Vector2, veil: bool) -> bool:
 	if id == _open or (world.floors.now > 0 and id == world.floors.bid):
 		return false
+	if Art.ready():
+		return true
 	if veil:
 		var y := (d + 1) * WorldMap.ISO_H * 0.5 - _oy
 		if body.y > y - WorldMap.height_of(b["roof"]) - 24.0 and body.y < y + 24.0:
@@ -1203,7 +1269,7 @@ func _put_slice(id: int, b: Dictionary, d: int, x0: int, x1: int) -> void:
 		_fresh += Time.get_ticks_usec() - since
 	else:
 		made.rebase(Vector2(_ox, _oy))
-	_join(made)
+	_join(made, _fade.get(id, 0))
 	var k := 1.0 - 0.7 * _dusk()
 	var bright := k >= 1.0 or _see_all() or _floodlit(Vector2i(x0, d - x0))
 	if bright:
@@ -1235,12 +1301,14 @@ func _put_slice(id: int, b: Dictionary, d: int, x0: int, x1: int) -> void:
 	for cell in made.tops:
 		var from := _m.cols.size()
 		_draw_top(cell, b["roof"], 1.0)
+		_veil_from(from, id)
 		if not bright:
 			_dim_from(from, k)
 	for cell in made.crates:
 		if world.loot.has(Vector3i(cell.x, cell.y, b["roof"])):
 			var from := _m.cols.size()
 			_draw_crate(cell, b["roof"], 1.0)
+			_veil_from(from, id)
 			if not bright:
 				_dim_from(from, k)
 
@@ -1281,11 +1349,12 @@ func _draw_cell(cell: Vector2i, body: Vector2, veil: bool) -> void:
 				if not _cut[id]:
 					_cut[id] = true
 					_put_ghost(id)
-				return
-			if veil and _covers(cell, h, body):
+				if not _fade.has(id):
+					return
+			if veil and not Art.ready() and _covers(cell, h, body):
 				alpha = 0.3
 			# 들어가 있는 건물의 앞쪽을 가리는 이웃 건물도 비쳐 보이게 해요.
-			if _open >= 0:
+			if _open >= 0 and not Art.ready():
 				var ob: Dictionary = world.buildings[_open]
 				if x >= ob["x"] and cell.y >= ob["y"] and x < ob["x"] + ob["w"] + 5 and cell.y < ob["y"] + ob["h"] + 5:
 					alpha = 0.25
@@ -1457,7 +1526,7 @@ func _draw_marks(d: int) -> void:
 		if c.x < xr.x or c.x > xr.y:
 			continue
 		var id := world.building_at(c - (Vector2i(0, 1) if e[1] == 0 else Vector2i(1, 0)))
-		if id >= 0 and (id == _open or _cut.has(id) or (world.floors.now > 0 and id == world.floors.bid)):
+		if id >= 0 and (id == _open or _cut.has(id) and not _fade.has(id) or (world.floors.now > 0 and id == world.floors.bid)):
 			continue
 		var from := _m.cols.size()
 		var art: Array = Art.at(e[2])
@@ -1469,6 +1538,8 @@ func _draw_marks(d: int) -> void:
 		_m.quad(art, PackedVector2Array([a - up, b - up, b, a]), PackedVector2Array([Vector2(art[2].x * e[6], 0), Vector2(art[2].x * e[7], 0), Vector2(art[2].x * e[7], art[2].y), Vector2(art[2].x * e[6], art[2].y)]), e[8])
 		if not _see_all() and not sight.cell_seen(c):
 			_dim_from(from, 1.0 - 0.7 * _dusk())
+		if _fade.has(id):
+			_veil_from(from, id)
 
 
 ## 땅바닥에 붙은 것들: 탄피, 핏자국, 끌린 자국, 쪽지. 땅 덩어리를 만들 때 같이 그려 둬요.
@@ -1887,11 +1958,11 @@ func _draw_signs() -> void:
 	for id: int in world.buildings:
 		var b: Dictionary = world.buildings[id]
 		var look: Dictionary = Buildings.TYPES[b["type"]]
-		if (b["type"] != "apt_korea" if Art.ready() else not look.has("sign")) or id == _open or _cut.has(id) or id == world.floors.bid:
+		if (b["type"] != "apt_korea" if Art.ready() else not look.has("sign")) or id == _open or _cut.has(id) and not _fade.has(id) or id == world.floors.bid:
 			continue
 		var h := WorldMap.height_of(b["roof"])
 		var at := _iso_t(b["x"] + b["w"], b["y"] + b["h"]) - Vector2(0, h + 6.0)
-		if not _view.has_point(at):
+		if not _view.has_point(at) or _fade.has(id) and at.distance_to(_iso(player.position)) < 240.0:
 			continue
 		var text: String = look["name"]
 		if b["type"] == "apt_korea":
@@ -2431,6 +2502,7 @@ func _stale(cell: Vector2i) -> void:
 
 
 func _put_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
+	var much: int = _fade.get(world.building_at(cell), 0) if not _fade.is_empty() else 0
 	if alpha < 1.0:
 		_draw_block(cell, roof, h, alpha)
 		return
@@ -2450,7 +2522,7 @@ func _put_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
 		_blocks[cell] = made
 	else:
 		made.rebase(Vector2(_ox, _oy))
-	_join(made)
+	_join(made, much)
 	# 밤에는 지붕과, 내 쪽을 향하지 않은 벽에 손전등 빛이 안 닿아요.
 	var k := 1.0 - 0.7 * _dusk()
 	if k >= 1.0 or _see_all() or _floodlit(cell):
@@ -2466,11 +2538,11 @@ func _put_block(cell: Vector2i, roof: int, h: float, alpha: float) -> void:
 
 
 ## 만들어 둔 모양의 점과 무늬 자리를 이어 붙여요 (색은 부르는 쪽에서).
-func _join(made: Mesh2) -> void:
-	if not made.uvs.is_empty():
+func _join(made: Mesh2, much := 0) -> void:
+	if not made.uvs.is_empty() or much > 0:
 		_batch.pad()
 		made.pad()
-		_batch.uvs.append_array(made.uvs)
+		_batch.uvs.append_array(made.uvs if much == 0 else Transform2D(0.0, Vector2(0, 2.0 * much)) * made.uvs)
 	_batch.pts.append_array(made.pts)
 
 
@@ -2511,7 +2583,7 @@ func _put_prop(cell: Vector2i, t: String, alpha: float, lit := -1.0) -> void:
 			if cell.y < 0:
 				look = int(_cutaway == Vector2i(cell.x >> 6, cell.y >> 6))
 		"^", "v":
-			look = 1 if world.thing_at(cell).is_empty() else 2
+			look = 1 if world.thing_at(cell).is_empty() else 2 + int(_plated(cell))
 		"u":
 			var f: Dictionary = world.furniture.get(cell, {})
 			if f.is_empty():
@@ -3336,7 +3408,7 @@ func _block_art(cell: Vector2i, b: Dictionary, floors: int, h: float, alpha: flo
 			if tall >= e[2].y - 1.0:
 				_storey_art(b, type, mat, right, foot, slope, z, k, at, span, mix, is_door, t == "d", floors, hue)
 		if b.has("face") and not b.has("ash"):
-			_dress_wall(b, mat, right, foot, slope, h, at, span, mix, floors, tint, pitched)
+			_dress_wall(b, mat, right, foot, slope, h, at, span, mix, floors, tint, pitched, world.roof_of(beside))
 		if not b.is_empty():
 			_ivy(cell, right, foot, slope, h, mix, alpha)
 		# 처마 밑의 옅은 그늘
@@ -3408,7 +3480,10 @@ func _storey_art(b: Dictionary, type: String, mat: String, right: bool, foot: Ve
 		elif (mat == "villa" or mat == "concrete" or mat == "mixed") and (at * 3 + k * 5 + mix) % 7 == 0:
 			_m.face(Art.at("aircon"), foot, slope, 18.0, z + 1.0, lit)
 	elif is_door:
-		_m.face(Art.at("door_" + door_art(mat) + ("" if closed else "_open")), foot, slope, 6.0, 0.0, lit)
+		if not closed and door_art(mat) == "steel":
+			Tremor.part(_m, foot, slope, 6.0, 0.0, 1.0, lit)
+		else:
+			_m.face(Art.at("door_" + door_art(mat) + ("" if closed else "_open")), foot, slope, 6.0, 0.0, lit)
 	# 간판: 세 칸짜리라서 칸마다 3분의 1씩 그려요.
 	var many_shops := type == "mall"        # 가게가 여럿인 건물은 네 칸마다 하나씩 달아요
 	var kind := _sign_kind(b, mix, at / 4, k)
@@ -3446,15 +3521,15 @@ static func _tint_of(mat: String, mix: int) -> Color:
 
 
 ## 벽 밖으로 나온 것들: 층마다의 기와 처마, 지붕 위로 솟은 앞면, 벽을 덮은 큰 화면
-func _dress_wall(b: Dictionary, mat: String, right: bool, foot: Vector2, slope: float, h: float, at: int, span: int, mix: int, floors: int, tint: Color, pitched: bool) -> void:
+func _dress_wall(b: Dictionary, mat: String, right: bool, foot: Vector2, slope: float, h: float, at: int, span: int, mix: int, floors: int, tint: Color, pitched: bool, next_door := 0) -> void:
 	var rise := Vector2(32, 32.0 * slope)
 	if Themes.EAVES.has(mat) and not pitched:
 		var col := Color(Color(Themes.EAVES[mat]).darkened(0.24 if right else 0.0), tint.a)
 		var out := Vector2(13, 6.5) if right else Vector2(-13, 6.5)
 		var tex := Art.at("tiles" if Art.has("tiles") else "shingle")
 		for k in range(1, floors + 1):
-			if k < floors and k > 1 and mat == "hanok":
-				continue
+			if k < floors and k > 1 and mat == "hanok" or k <= next_door:
+				continue              # 옆집이 맞붙은 층에는 처마가 나올 자리가 없어요
 			var z := h if k == floors else WorldMap.height_of(k)
 			var a := foot - Vector2(0, z + (5.0 if k == floors else 1.0))
 			var low := out + Vector2(0, 9)
@@ -3882,17 +3957,53 @@ func _draw_stairs(cell: Vector2i, up: bool) -> void:
 	if not way.is_empty():
 		_metro_stairs(cell, up, int(way.get("rot", 0)) == 1)
 		return
+	var open := world.floors.front(cell, 0)
+	if open == Vector2i.ZERO:
+		open = Vector2i.DOWN
+	# 앞에서 s만큼 들어간 데부터 e까지, 옆으로 a에서 b까지의 네모 (칸 안의 0~1)
+	var part := func(s: float, e: float, a: float, b: float) -> Rect2:
+		match open:
+			Vector2i.DOWN: return Rect2(x + a, y + 1.0 - e, b - a, e - s)
+			Vector2i.UP: return Rect2(x + a, y + s, b - a, e - s)
+			Vector2i.RIGHT: return Rect2(x + 1.0 - e, y + a, e - s, b - a)
+		return Rect2(x + s, y + a, e - s, b - a)
+	var block := func(r: Rect2, z0: float, z1: float, col: Color) -> void: _slab(r.position.x, r.position.y, r.end.x, r.end.y, z0, z1, col)
+	var near := open == Vector2i.DOWN or open == Vector2i.RIGHT      # 앞이 화면 쪽인지
+	var stone := Color("a39f95")
+	var iron := Color("4c5259")
 	if up:
-		for i in 5:
-			_slab(x + 0.08, y + 0.02 + i * 0.0, x + 0.92, y + 0.98 - i * 0.19, i * 9.0, (i + 1) * 9.0, Color("8d8a82").lightened(0.03 * i))
+		# 여덟 단을 오르면 꺾이는 참이에요. 거기서 돌아서 위층의 계단 앞으로 나와요
+		var steps: Array = range(8)
+		if near:
+			steps.reverse()
+		_rail(part, open, 0, 7.0, 46.0, iron)
+		for i: int in steps:
+			block.call(part.call(0.02 + i * 0.1, 0.12 + i * 0.1 if i < 7 else 1.0, 0.07, 0.93), 0.0, (i + 1) * 5.2, stone.lightened(0.025 * i))
+			var lip: Rect2 = part.call(0.02 + i * 0.1, 0.045 + i * 0.1, 0.07, 0.93)
+			_m.poly(PackedVector2Array([_iso_t(lip.position.x, lip.position.y) - Vector2(0, (i + 1) * 5.2), _iso_t(lip.end.x, lip.position.y) - Vector2(0, (i + 1) * 5.2), _iso_t(lip.end.x, lip.end.y) - Vector2(0, (i + 1) * 5.2), _iso_t(lip.position.x, lip.end.y) - Vector2(0, (i + 1) * 5.2)]), Color("5c5a55"))
+		_rail(part, open, 1, 7.0, 46.0, iron)
 		return
-	_m.poly(PackedVector2Array([_iso_t(x + 0.06, y + 0.06), _iso_t(x + 0.94, y + 0.06), _iso_t(x + 0.94, y + 0.94), _iso_t(x + 0.06, y + 0.94)]), Color("0d0e10"))
+	_m.poly(PackedVector2Array([_iso_t(x, y), _iso_t(x + 1, y), _iso_t(x + 1, y + 1), _iso_t(x, y + 1)]), Color("0d0e10"))
+	for i in 7:
+		var r: Rect2 = part.call(i * 0.14, i * 0.14 + 0.125, 0.06, 0.94)
+		_m.poly(PackedVector2Array([_iso_t(r.position.x, r.position.y), _iso_t(r.end.x, r.position.y), _iso_t(r.end.x, r.end.y), _iso_t(r.position.x, r.end.y)]), stone.darkened(0.08 + i * 0.135))
+	# 난간: 뒤와 양옆. 앞으로만 드나들어요
+	_rail(part, open, 2, 0.0, 0.0, iron)
+	_rail(part, open, 0, 0.0, 0.0, iron)
+	_rail(part, open, 1, 0.0, 0.0, iron)
+
+
+## 계단 난간 한쪽. side 0 = 화면에서 먼 옆, 1 = 가까운 옆, 2 = 뒤. low에서 high로 올라가요
+func _rail(part: Callable, open: Vector2i, side: int, low: float, high: float, iron: Color) -> void:
 	for i in 4:
-		var v := y + 0.9 - i * 0.2
-		_m.poly(PackedVector2Array([_iso_t(x + 0.1, v - 0.14), _iso_t(x + 0.9, v - 0.14), _iso_t(x + 0.9, v), _iso_t(x + 0.1, v)]), Color("8d8a82").darkened(0.15 + i * 0.2))
-	# 난간
-	_slab(x + 0.04, y + 0.04, x + 0.1, y + 0.96, 0.0, 20.0, Color("5a5f66"))
-	_slab(x + 0.04, y + 0.02, x + 0.96, y + 0.08, 0.0, 20.0, Color("5a5f66"))
+		var s := 0.06 + i * 0.29
+		var r: Rect2 = part.call(s, s + 0.03, 0.03, 0.06) if side == 0 else (part.call(s, s + 0.03, 0.94, 0.97) if side == 1 else part.call(0.94, 0.97, s, s + 0.03))
+		var z := lerpf(low, high, i / 3.0) * 0.9
+		_slab(r.position.x, r.position.y, r.end.x, r.end.y, z, z + 21.0, iron)
+	var a: Rect2 = part.call(0.06, 0.06, 0.045, 0.045) if side == 0 else (part.call(0.06, 0.06, 0.955, 0.955) if side == 1 else part.call(0.955, 0.955, 0.06, 0.06))
+	var b: Rect2 = part.call(0.96, 0.96, 0.045, 0.045) if side == 0 else (part.call(0.96, 0.96, 0.955, 0.955) if side == 1 else part.call(0.955, 0.955, 0.96, 0.96))
+	for z: float in [11.0, 21.0]:
+		_m.line(_iso_t(a.position.x, a.position.y) - Vector2(0, low * 0.9 + z), _iso_t(b.position.x, b.position.y) - Vector2(0, high * 0.9 + z), iron.lightened(0.18 if z > 20.0 else 0.0), 2.6 if z > 20.0 else 1.6)
 
 
 ## 길가에 놓인 것: 가로등, 벤치, 소화전, 쓰레기통, 자판기... 무엇인지는 칸 좌표로 정해져요.
@@ -4408,7 +4519,35 @@ func _deep_wall(cell: Vector2i) -> void:
 
 ## 땅 위의 계단 입구에서 얕은 칸. south = 남쪽으로 내려가요
 func _metro_step(cell: Vector2i, south: bool) -> void:
+	if _plated(cell):
+		_metro_plate(cell, false)
+		return
 	_metro_down(cell, south, 0)
+
+
+## 밑에 사는 사람들이 철판으로 덮어 둔 입구인지 (underground.gd의 shut)
+func _plated(cell: Vector2i) -> bool:
+	return cell.y >= 0 and world.plan != null and player != null and player.underground != null and player.underground.shut(Subway.down(world.sector_key(cell)))
+
+
+## 계단을 덮은 철판. deep = 안쪽 칸에는 가로막이 서 있어요
+func _metro_plate(cell: Vector2i, deep: bool) -> void:
+	var x := float(cell.x)
+	var y := float(cell.y)
+	_slab(x, y, x + 1.0, y + 1.0, 0.0, 2.5, Color("7c8286"))
+	for i in 3:
+		_m.line(_iso_t(x + 0.1, y + 0.2 + i * 0.3) - Vector2(0, 2.5), _iso_t(x + 0.9, y + 0.2 + i * 0.3) - Vector2(0, 2.5), Color("959b9f"), 1.4)
+	for c: Vector2 in [Vector2(0.08, 0.08), Vector2(0.92, 0.08), Vector2(0.08, 0.92), Vector2(0.92, 0.92)]:
+		_m.poly(_ellipse(_iso_t(x + c.x, y + c.y) - Vector2(0, 2.5), 2.0, 1.0), Color("4a4e52"))
+	if not deep:
+		return
+	for u: float in [0.1, 0.84]:
+		_slab(x + u, y + 0.4, x + u + 0.06, y + 0.5, 2.5, 30.0, Color("5a5f64"))
+	for k in 2:
+		_slab(x + 0.02, y + 0.5, x + 0.98, y + 0.55, 12.0 + k * 10.0, 19.0 + k * 10.0, Color("e0a42c"))
+		for i in 5:
+			var a := _iso_t(x + 0.04 + i * 0.2, y + 0.55) - Vector2(0, 12.0 + k * 10.0)
+			_m.poly(PackedVector2Array([a, a + Vector2(5, 2.5), a + Vector2(8, -3.0), a + Vector2(3, -5.5)]), Color("2a2a2c"))
 
 
 ## 내려가는 계단의 두 칸 가운데 하나 (part 0 = 얕은 쪽, 1 = 깊은 쪽). 내려갈수록 어두워져요
@@ -4426,6 +4565,9 @@ func _metro_down(cell: Vector2i, south: bool, part: int) -> void:
 
 ## 지하철의 계단. up = 땅속에서 올라가는 계단, south = 남쪽으로 오르거나 내려가요
 func _metro_stairs(cell: Vector2i, up: bool, south: bool) -> void:
+	if not up and _plated(cell):
+		_metro_plate(cell, true)
+		return
 	if not up:
 		_metro_down(cell, south, 1)
 		return
@@ -5953,7 +6095,7 @@ func _player_art(pos: Vector2, lift: float, look: Vector2, pose: String, t: floa
 	elif pose == "" and (hand != "fists" or guard):
 		pose = "one"
 	_person_art(who, tint, pos, lift, look, player.anim_phase if ph == INF else ph, moving, player.sprinting, pose, t, player.hurt_flash / 0.3, 1.0, 1.0,
-		player if player.aiming and pose in ["", "one", "long", "aim", "aiml"] else null)
+		player if (player.aiming or player.edging) and pose in ["", "one", "long", "aim", "aiml"] else null)
 
 
 ## 새 그림으로 사람 하나. who = 겹쳐 그릴 그림들 (몸, 가방, 모자, 무기), tint = 재질마다 곱할 색,

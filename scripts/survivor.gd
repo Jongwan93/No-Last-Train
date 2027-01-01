@@ -273,10 +273,7 @@ func _step(delta: float, goal: Vector2, speed: float) -> void:
 		return
 	var step := WorldMap.steer(self, to, delta) * minf(speed * world.mire(position) * delta, to.length())
 	var before := position
-	if world.can_stand(position + Vector2(step.x, 0), RADIUS, 0):
-		position.x += step.x
-	if world.can_stand(position + Vector2(0, step.y), RADIUS, 0):
-		position.y += step.y
+	position = world.tread(position, step, RADIUS, 0)
 	var d := position.distance_to(before)
 	if d > 0.0:
 		moving = true

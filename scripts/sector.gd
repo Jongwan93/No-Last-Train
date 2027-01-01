@@ -313,7 +313,7 @@ func find_zones() -> void:
 				if mine_at.has(nb):
 					continue
 				var t := tiles[nb]
-				if WorldMap.GROUND.contains(t) or t == "d" and edge[nb] > 15:
+				if WorldMap.GROUND.contains(t) or WorldMap.WEAVE.contains(t) or t == "d" and edge[nb] > 15:
 					if done[nb] == 1 or at.size() >= WorldMap.ZONE_MAX_CELLS:
 						open = true
 						break
@@ -334,7 +334,8 @@ func find_zones() -> void:
 			continue
 		var cells: Array[Vector2i] = []
 		for i in at:
-			cells.append(_cell(i))
+			if not WorldMap.WEAVE.contains(tiles[i]):
+				cells.append(_cell(i))
 		shut.append({"cells": cells, "walls": walls.keys(), "trader": trader, "mine": mine})
 
 

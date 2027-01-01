@@ -403,8 +403,36 @@ func climb_time(z: Zombie, p: Player) -> float:
 	return 1.0 + STEP_TIME * n * (0.45 if z.kind == "climber" else 1.0) + (6.0 if now > 0 and not _door_open() else 0.0)
 
 
+## 계단의 앞. 여기로만 오르내리고, 뒤와 옆은 벽과 난간이에요. 집에 놓은 널계단처럼 앞이 따로 없으면 ZERO
+func front(stair: Vector2i, level: int) -> Vector2i:
+	var t := world.thing_at(stair)
+	if t.get("id", "") in ["mhole", "mup"]:
+		return Vector2i.UP if int(t.get("rot", 0)) == 1 else Vector2i.DOWN
+	var b := world.building_at(stair)
+	if b < 0 or world.slabs.has(stair):
+		return Vector2i.ZERO
+	var info: Dictionary = world.buildings[b]
+	var order: Array[Vector2i] = [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP]
+	if level > 0:
+		for dir in order:
+			if world.roof_of(stair + dir) == level:
+				return dir
+		return Vector2i.ZERO
+	var two := Buildings.stairs_of(Buildings.rect_of(info), info["type"], info.get("thin", false))
+	if two.size() == 2 and two[1].y > two[0].y:
+		order = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
+	for kinds: String in ["fodB", "u"]:
+		for dir in order:
+			if kinds.contains(world.tile_at(stair + dir)) and not world.barred(stair, dir):
+				return dir
+	return Vector2i.ZERO
+
+
 ## 계단 옆에 내려설 칸. 없으면 (-1, -1)
 func landing(stair: Vector2i, level: int) -> Vector2i:
+	var open := front(stair, level)
+	if open != Vector2i.ZERO:
+		return stair + open if world.walkable(stair + open, level) and (level > 0 or not world.barred(stair, open)) else NO
 	for dir: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP]:
 		if world.walkable(stair + dir, level) and (level > 0 or not world.barred(stair, dir)):
 			return stair + dir
